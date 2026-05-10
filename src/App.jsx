@@ -1835,7 +1835,7 @@ function StacksManageSheet({ protocols, onClose, renameProtocol, addProtocol, re
   const STACK_COLORS = ["var(--accent)", "#a78bfa", "#22d3ee", "#fbbf24", "#fb7185", "#a855f7"];
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"85%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
@@ -1989,7 +1989,7 @@ function ScanStackModal({ stack, onClose }) {
   if (!stack) return null;
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.88)", backdropFilter:"blur(10px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.88)", backdropFilter:"blur(10px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 360ms var(--ease-spring)", maxHeight:"92%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
@@ -2311,7 +2311,7 @@ function EditStackModal({ stack, customCompounds, onClose, updateProtocol }) {
   };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"92%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
@@ -2537,7 +2537,7 @@ function LogModal({ onClose, onSave, customCompounds=[], prefill=null }) {
   }));
 
   return (
-    <div style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 0.2s ease" }}>
+    <div style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 0.2s ease" }}>
       <div style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 32px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)", maxHeight:"86%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 18px" }}/>
 
@@ -4046,7 +4046,7 @@ function PublishStackModal({ onClose, userProtocols, onPublish }) {
   const [desc, setDesc] = useState("");
   const [cat, setCat] = useState("Cutting");
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"90%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
@@ -4361,7 +4361,7 @@ function MessageThread({ creatorId, creators, onClose, thread, addMessage }) {
   };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{
         background:C.surface, borderRadius:"24px 24px 0 0",
         padding:"20px 16px 18px",
@@ -4483,7 +4483,7 @@ function PostComposer({ onClose, onSave }) {
   const attachedTemplate = attached ? COMMUNITY_TEMPLATES.find(t=>t.id===attached) : null;
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms cubic-bezier(0.34, 1.56, 0.64, 1)", maxHeight:"80%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
 
@@ -4596,7 +4596,7 @@ function CreatorSheet({ creatorId, creators, onClose, addProtocol }) {
   };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms cubic-bezier(0.34, 1.56, 0.64, 1)", maxHeight:"86%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
 
@@ -5206,7 +5206,7 @@ function LogSymptomModal({ onClose, onSave, customSymptoms, addCustomSymptom, do
   const LS = { fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", display:"block", marginBottom:5, fontFamily:C.font };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"90%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
 
@@ -5389,7 +5389,7 @@ function SymptomDetailSheet({ symptomId, entries, customSymptoms, onClose }) {
   const peak = Math.max(...myEntries.map(e=>e.severity));
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"86%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
 
@@ -5943,7 +5943,7 @@ function InteractionWarning({ compoundNames, labsLatest, onClose, onProceed, add
   if (interactions.length === 0 && counters.length === 0) return null;
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:60, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:60, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 24px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"86%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 14px" }}/>
 
@@ -6974,7 +6974,7 @@ function AddFoodModal({ mealId, onClose, onSave, favorites, toggleFavorite }) {
   ];
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"90%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
 
@@ -7305,7 +7305,7 @@ function GoalsModal({ goals, setGoals, demographics, setDemographics, onClose })
   const PRESETS = computePresets();
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"90%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
@@ -8279,7 +8279,7 @@ function BloodworkUploadSheet({ onClose, onSave }) {
   };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{
         background:C.surface, borderRadius:"24px 24px 0 0",
         padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none",
@@ -8516,7 +8516,7 @@ function ManualEntrySheet({ onClose }) {
   const [panel, setPanel] = useState("hormones");
   const selectedPanel = BLOODWORK_PANELS.find(p => p.id === panel);
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{
         background:C.surface, borderRadius:"24px 24px 0 0",
         padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none",
@@ -9326,7 +9326,7 @@ function SiteLogModal({ onClose, preselectSite, onSave }) {
   };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{
         background:C.surface, borderRadius:"24px 24px 0 0",
         padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none",
@@ -9473,7 +9473,7 @@ function MoreSheet({ onClose, onPick }) {
     { id:"customize",    ic:"spark",   l:"Settings",       sub:"Units, accent, layout",             c:C.violet       },
   ];
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 0.2s ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 0.2s ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 32px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 18px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:18 }}>
@@ -9861,7 +9861,7 @@ function LibScreen({ customCompounds, addCustomCompound, protocols, addProtocol,
 
 function StackPickerModal({ compound, stacks, onClose, onPick }) {
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"85%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
@@ -9932,7 +9932,7 @@ function CustomCompoundModal({ onClose, onSave }) {
   const LS = { fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", display:"block", marginBottom:5, fontFamily:C.font };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 0.2s ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 0.2s ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)", maxHeight:"80%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:16 }}>
@@ -10340,7 +10340,7 @@ function ProtocolsScreen({ protocols, addProtocol, removeProtocol, duplicateProt
 
 function TemplatePreviewModal({ template, onClose, onAdopt }) {
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 0.2s ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 0.2s ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)", maxHeight:"80%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:6 }}>
@@ -10414,7 +10414,7 @@ function CreateProtocolModal({ customCompounds, onClose, onSave }) {
   const LS = { fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", display:"block", marginBottom:5, fontFamily:C.font };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 0.2s ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 0.2s ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)", maxHeight:"86%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:16 }}>
@@ -10682,7 +10682,7 @@ function CSVImportModal({ onClose, onImport }) {
   const TEMPLATE = "date,time,compound,amount,unit,route,notes\n2025-01-15,08:00,BPC-157,250,mcg,SubQ,Morning dose\n2025-01-15,20:00,Ipamorelin,200,mcg,SubQ,Pre-bed";
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"88%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
@@ -10784,7 +10784,7 @@ function EditDoseModal({ dose, onClose, onSave }) {
   const LS = { fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", display:"block", marginBottom:5, fontFamily:C.font };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 0.2s ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 0.2s ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)", maxHeight:"80%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:16 }}>
@@ -12440,7 +12440,7 @@ function ProgressScreen({ userName, unitSystem = "imperial" }) {
       </div>
 
       {showWeightModal && (
-        <div onClick={()=>setShowWeightModal(false)} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms var(--ease-soft)" }}>
+        <div onClick={()=>setShowWeightModal(false)} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
           <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)" }}>
             <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
             <div style={{ fontSize:19, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.025em", marginBottom:14 }}>Log weight</div>
@@ -12618,7 +12618,7 @@ function LogLiftModal({ onClose, onSave }) {
   const LS = { fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", display:"block", marginBottom:5, fontFamily:C.font };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:50, animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"92%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
@@ -13679,7 +13679,7 @@ export default function App() {
 
       <div style={{ minHeight:"100vh", width:"100%", background:`radial-gradient(ellipse 70% 40% at 50% 0%, ${a.dim} 0%, #040405 65%)`, display:"flex", alignItems:"center", justifyContent:"center", transition:"background 0.4s ease" }}>
 
-        {/* Full-screen — fills the viewport on all devices, no phone outline */}
+        {/* Full-screen — fills the viewport on all devices */}
         <div style={{
           width:"100%", height:"100vh", maxWidth:480, position:"relative", flexShrink:0, overflow:"hidden",
           background:C.bg,
