@@ -1,4 +1,28 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback, useContext, createContext, Fragment } from "react";
+import { Capacitor } from "@capacitor/core";
+import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
+
+// Native-camera capture (iOS/Android via Capacitor). On plain web this returns
+// null so callers can fall back to a hidden <input type="file"> picker. The
+// helper swallows user-cancel + permission-deny so we don't toast on those.
+async function captureNativePhoto() {
+  if (typeof Capacitor === "undefined" || !Capacitor.isNativePlatform()) return null;
+  try {
+    const photo = await Camera.getPhoto({
+      quality: 80,
+      allowEditing: false,
+      resultType: CameraResultType.DataUrl,
+      // "Prompt" lets the user choose between camera and photo library —
+      // matches the iOS/Android native action sheet users expect.
+      source: CameraSource.Prompt,
+    });
+    return photo.dataUrl || null;
+  } catch (e) {
+    // Cancel / permission-deny lands here. Returning null routes the caller
+    // back to the web file-picker fallback if appropriate.
+    return null;
+  }
+}
 
 // ─── HAPTICS ──────────────────────────────────────────────────────────────────
 // Browser vibration API. Works on Android Chrome/Edge/Firefox. iOS Safari
@@ -106,159 +130,507 @@ const PEPTIDES = [
 // cat: peptide | sarm | steroid | glp1 | ai | prolactin | fgfr3 | hormone | medication | vitamin | supplement
 // route: SubQ, IM, oral, sublingual, transdermal, IV, intranasal, topical
 // Each compound has: id, name, cat, cls, hl (half-life), risk, unit, defaultRoute, desc
+// ─── CLASS-BASED MECHANISM FALLBACKS ─────────────────────────────────────────
+// One concise mechanism per pharmacological class. Used as a fallback in the
+// Library when a specific compound doesn't have a hand-authored mechanism
+// in COMPOUND_DETAILS. Keep each entry 1–2 sentences, focused on the *how*.
+const CLASS_MECHANISMS = {
+  "17aa":               "17α-alkylated oral androgen. The 17α-methyl group resists first-pass liver metabolism, enabling oral absorption — at the cost of significant hepatotoxicity.",
+  "19-nor":             "19-nortestosterone derivative (nandrolone class). Strong anabolic, mild androgenic, with notable progestogenic activity — drives lean tissue but suppresses libido/HPTA.",
+  "5α-reductase":       "Inhibits 5α-reductase, the enzyme that converts testosterone to dihydrotestosterone (DHT). Lowers scalp/prostate DHT; can blunt libido and erectile function in sensitive users.",
+  "ACE inhibitor":      "Blocks the angiotensin-converting enzyme so angiotensin I isn't converted to angiotensin II. Result: vasodilation, lower blood pressure, and reduced cardiac afterload.",
+  "ARB / PPARγ partial agonist": "Angiotensin-II receptor blocker that also partially activates PPARγ, improving insulin sensitivity alongside its blood-pressure-lowering effect.",
+  "Adaptogen":          "Modulates the HPA stress axis — typically reducing cortisol excursions and improving stress resilience without acute sedation or stimulation.",
+  "Adrenal hormone":    "Substrate for the adrenal steroidogenesis pathway. Used to replace or augment adrenal output, often as a downstream precursor for sex hormones.",
+  "Alkaloid":           "Plant-derived nitrogenous compound that binds specific receptors or enzymes — exact target depends on the alkaloid, but most modulate glucose, neurotransmission, or vascular tone.",
+  "Amino acid":         "Building block for proteins and peptide hormones. Acts as a substrate, signalling molecule, or precursor depending on the specific amino acid.",
+  "Amylin analogue":    "Mimics pancreatic amylin — slows gastric emptying, blunts post-meal glucagon, and increases satiety. Synergistic with GLP-1 agonists for appetite control.",
+  "Androgen blend":     "Mixed-ester androgen preparation — combines short and long esters so a single injection releases testosterone over staggered timeframes.",
+  "Androgen":           "Binds androgen receptors throughout the body, driving protein synthesis, erythropoiesis, libido, and virilization. Suppresses endogenous LH/FSH via negative feedback.",
+  "Anti-angiogenic":    "Disrupts blood-vessel growth, primarily in adipose tissue or tumor vasculature. Reduces fat mass by selectively starving fat cells.",
+  "Antimicrobial":      "Disrupts microbial membranes or metabolism — typically cathelicidin or defensin family, with broad-spectrum activity and immunomodulatory side effects.",
+  "Antioxidant":        "Neutralizes reactive oxygen species (ROS) or supports endogenous glutathione pathways, reducing oxidative damage at the cellular level.",
+  "Anxiolytic":         "Modulates GABAergic or melanocortin-related anxiety pathways without sedation. Improves cognitive focus alongside the anxiolysis.",
+  "Aromatase inhibitor":"Blocks the aromatase enzyme so testosterone can't be converted to estradiol. Lowers circulating estrogen — useful when E2 climbs on TRT, harmful if overdone.",
+  "Biguanide":          "Activates AMP-activated protein kinase (AMPK), suppressing hepatic gluconeogenesis and improving peripheral insulin sensitivity. Modest weight effect, strong glucose effect.",
+  "Bile acid":          "Bile-acid signalling activates FXR and TGR5 receptors, modulating cholesterol homeostasis, gallbladder function, and gut microbiome.",
+  "Bold derivative":    "Boldenone-class androgen — long-ester injectable with mild androgenic profile and significant red-blood-cell stimulation.",
+  "Botanical":          "Plant-extract compound with mixed phytochemical action. Effects depend on the specific botanical — often hormonal, adaptogenic, or vasoactive.",
+  "CNP analogue":       "C-type natriuretic peptide analogue. Activates NPR-B at the growth plate to drive long-bone elongation — used in achondroplasia research.",
+  "Choline source":     "Provides choline for acetylcholine synthesis and membrane phospholipid production. Supports cognition, attention, and cell-membrane integrity.",
+  "Copper peptide":     "Glycyl-L-histidyl-L-lysine bound to copper. Drives collagen synthesis, wound-healing signalling, and anti-inflammatory cytokine modulation.",
+  "DHB":                "1-testosterone derivative (dihydroboldenone). Strong tissue-building with notable androgenic activity and injection-site irritation.",
+  "DHT-derivative":     "Dihydrotestosterone-based steroid that can't aromatize to estrogen. Hardening/strength effects without water retention; can drive hair loss and lipid issues.",
+  "Dopamine agonist":   "Binds D2 dopamine receptors. Suppresses prolactin secretion from the pituitary — useful for prolactinemia or as a libido aid.",
+  "Ecdysteroid":        "Insect/plant steroid that activates estrogen receptor β in mammals (not androgen receptors). May modestly enhance protein synthesis without HPTA suppression.",
+  "Essential fatty acid":"Omega-3 and omega-6 precursors for anti-inflammatory eicosanoids and cell-membrane integrity. EPA/DHA modulate inflammation and triglycerides.",
+  "Estrogen":           "Binds estrogen receptors (ERα/ERβ). Drives feminizing effects, bone retention, and lipid modulation — used in HRT and feminizing protocols.",
+  "FGFR inhibitor":     "Inhibits fibroblast growth factor receptors. Targets cartilage and growth signalling — researched for skeletal-growth disorders.",
+  "FGFR1-3 inhibitor":  "Selective FGFR1/2/3 inhibitor that blocks downstream MAPK signalling. Researched for achondroplasia and FGFR-driven cancers.",
+  "Fat-soluble vitamin":"Stored in fatty tissues; cofactor for calcium handling, blood clotting, antioxidant defence, or cell signalling depending on the specific vitamin.",
+  "Flavonoid":           "Polyphenol with antioxidant and receptor-modulating activity. Common targets include GABA-A receptors, adenosine receptors, and aromatase.",
+  "GH fragment":        "Fragment of the human growth hormone molecule retaining lipolytic (fat-burning) activity but without the IGF-1 growth signalling.",
+  "GH secretagogue":    "Stimulates pituitary GH release through the ghrelin or GHRH receptor — increases pulsatile GH and downstream IGF-1.",
+  "GHRH analogue":      "Mimics endogenous growth-hormone-releasing hormone, binding GHRH receptors on the pituitary to drive natural GH pulses.",
+  "GHRP":               "Ghrelin-mimetic peptide that binds the GHSR-1a receptor on the pituitary, triggering a sharp GH pulse. Pairs synergistically with GHRH analogues.",
+  "GIP/GLP-1 dual":     "Activates both GIP and GLP-1 receptors. The dual incretin action gives stronger glucose control and weight loss than GLP-1 alone.",
+  "GIP/GLP-1/GCG triple":"Triple agonist hitting GIP, GLP-1, and glucagon receptors. Glucagon arm adds energy expenditure on top of appetite suppression.",
+  "GLP-1 agonist":      "Mimics glucagon-like peptide-1: stimulates glucose-dependent insulin secretion, slows gastric emptying, and suppresses appetite via central pathways.",
+  "Gonadotropin":       "Mimics LH (or FSH). In men, LH analogues stimulate Leydig-cell testosterone production — used during TRT to preserve testicular function.",
+  "Growth factor":      "Recombinant or synthetic growth-factor peptide. Binds tyrosine-kinase receptors to drive tissue-specific proliferation and differentiation.",
+  "Growth hormone":     "Recombinant human growth hormone. Binds the GH receptor directly — drives lipolysis, protein synthesis, and IGF-1 production from the liver.",
+  "Hormone":            "Endogenous signalling molecule replaced or supplemented exogenously. Target receptors and effects vary by hormone identity.",
+  "Immunomodulator":    "Tunes T-cell, B-cell, or innate-immune activity. Used for chronic infections, autoimmune dysregulation, or post-viral recovery.",
+  "Irreversible FGFR":  "Covalently binds FGFR kinases, providing prolonged inhibition versus reversible analogues. Used in oncology research.",
+  "Melanocortin":       "Activates MC1R/MC3R/MC4R receptors. Drives pigmentation (MC1R), libido and erection (MC4R), and modest appetite suppression.",
+  "Mineral":            "Inorganic ion serving as a cofactor for enzymes or as an electrolyte. Deficiencies blunt performance, sleep, and hormone production.",
+  "Mitochondrial":      "Targets mitochondrial membrane integrity (e.g. cardiolipin) or biogenesis pathways. Restores cellular energy production in stressed tissue.",
+  "Myostatin inhibitor":"Blocks myostatin/activin signalling, removing the brake on muscle growth. Dramatic mass gains, with concerns about tendon stiffness.",
+  "NAD+ precursor":     "Substrate for NAD+ synthesis. Restores cellular NAD+ levels that decline with age, supporting sirtuin activity and DNA-repair pathways.",
+  "NNMT inhibitor":     "Inhibits nicotinamide N-methyltransferase, redirecting methyl-donor and NAD+ flux. Reduces fat-cell expansion in research models.",
+  "Neuropeptide":       "Endogenous peptide signalling molecule that modulates brain circuits — typically affecting sleep, anxiety, or stress response.",
+  "Neurosteroid":       "Steroid synthesized in or acting on the brain. Modulates GABA-A or NMDA receptors to affect anxiety, sleep, and cognition.",
+  "Nootropic":          "Enhances BDNF, acetylcholine, or stress resilience. Improves focus and learning without overt stimulant effects.",
+  "PDE5 inhibitor":     "Blocks phosphodiesterase-5, raising cGMP in smooth muscle. Causes vasodilation — used for erectile function and pulmonary hypertension.",
+  "PPARδ agonist":      "Activates PPARδ in muscle, switching fuel preference toward fatty-acid oxidation. Significant endurance gains; carcinogenicity concerns at high doses.",
+  "Performance":        "Performance-supporting compound — typically energy substrate or vasodilator. Mechanism varies; often acts on creatine, nitric oxide, or carnitine pathways.",
+  "Polyamine":          "Cellular polyamine (spermidine class). Drives autophagy and may extend healthspan in animal models.",
+  "Progestin":          "Synthetic progesterone-receptor agonist. Used in contraception, HRT, or stacked with estrogens for feminizing protocols.",
+  "Pseudovitamin":      "Vitamin-like compound (e.g. choline analogues, coenzymes) that's not strictly essential but supports specific enzymatic pathways.",
+  "REV-ERB agonist":    "Activates the circadian REV-ERB nuclear receptor. Shifts fuel selection and may mimic exercise-induced muscle adaptations.",
+  "Rapid insulin":      "Short-acting insulin analogue. Onset ~15 min, peak ~1 hr — used to cover meals or for short-acting glucose disposal.",
+  "Regular insulin":    "Human insulin without modifications. Onset ~30 min, peak 2–4 hr — broader window than rapid analogues.",
+  "SARM":               "Selective androgen-receptor modulator — binds AR with tissue selectivity, driving muscle/bone effects while sparing prostate and skin somewhat.",
+  "SERM":               "Selective estrogen-receptor modulator. Acts as an estrogen antagonist at the pituitary (raising LH/FSH) but agonist at bone and lipid receptors.",
+  "Stable peptide":     "Engineered peptide with non-natural amino acids or modifications that resist enzymatic degradation, extending half-life beyond the natural sequence.",
+  "Tetrapeptide":       "Short four-residue peptide. Often acts as a signalling fragment or telomere-modulator depending on sequence.",
+  "Thymosin β4 frag":   "Active fragment of thymosin β4. Drives cell migration, angiogenesis, and anti-inflammatory signalling in damaged tissue.",
+  "Thyroid hormone":    "T3 or T4 — binds thyroid receptors to upregulate basal metabolic rate, mitochondrial activity, and protein turnover.",
+  "Trace mineral":      "Mineral required in microgram quantities as an enzymatic cofactor. Even small deficiencies meaningfully impair function.",
+  "Vasodilator":        "Relaxes vascular smooth muscle, increasing blood flow and lowering blood pressure. Mechanism varies (nitric oxide, calcium channels, adenosine).",
+  "Vasopressin analogue":"Mimics antidiuretic hormone — increases water reabsorption in kidney tubules and can drive vasoconstriction at higher doses.",
+  "Wakefulness agent":  "Modulates dopamine transporter and orexin signalling to promote wakefulness without classical amphetamine-like stimulation.",
+  "Water-soluble vitamin":"Cofactor for enzymes in energy metabolism, neurotransmitter synthesis, or red-blood-cell production. Excess is excreted, not stored.",
+  "mTOR inhibitor":     "Inhibits the mammalian target of rapamycin complex 1. Triggers autophagy and reduces anabolic signalling — researched for longevity.",
+  "α-MSH fragment":     "Fragment of α-melanocyte-stimulating hormone. Acts on melanocortin receptors with selectivity for anti-inflammatory effects.",
+  "α-glucosidase inhibitor":"Blocks intestinal α-glucosidase, slowing carbohydrate digestion. Blunts post-meal glucose spikes.",
+};
+
 const LIBRARY = [
   // ── PEPTIDES ──
-  { id:1,   name:"BPC-157",          cat:"peptide", cls:"Stable peptide",     hl:"~4h",    risk:"Low",    unit:"mcg", route:"SubQ",       desc:"Body protection compound. Accelerates healing of tendons, gut lining, and muscle tissue via growth factor signalling." },
-  { id:2,   name:"TB-500",           cat:"peptide", cls:"Thymosin β4 frag",   hl:"~48h",   risk:"Low",    unit:"mg",  route:"SubQ",       desc:"Promotes cell migration and angiogenesis. Used for soft-tissue injury recovery and anti-inflammatory effects." },
-  { id:3,   name:"Ipamorelin",       cat:"peptide", cls:"GHRP",               hl:"~2h",    risk:"Low",    unit:"mcg", route:"SubQ",       desc:"Selective GH secretagogue with minimal cortisol or prolactin bleed. Ideal for long-term pulsatile GH support." },
-  { id:4,   name:"CJC-1295 no DAC",  cat:"peptide", cls:"GHRH analogue",      hl:"~30min", risk:"Low",    unit:"mcg", route:"SubQ",       desc:"Amplifies natural GH pulses. Stack with Ipamorelin for synergistic GH release." },
-  { id:5,   name:"CJC-1295 DAC",     cat:"peptide", cls:"GHRH analogue",      hl:"~8d",    risk:"Low",    unit:"mcg", route:"SubQ",       desc:"DAC-linked variant with extended half-life. Once-weekly dosing creates a 'GH bleed' effect." },
-  { id:6,   name:"GHRP-2",           cat:"peptide", cls:"GHRP",               hl:"~17min", risk:"Low",    unit:"mcg", route:"SubQ",       desc:"Strong GH secretagogue. Higher cortisol and prolactin response than Ipamorelin. Hunger pang is common." },
-  { id:7,   name:"GHRP-6",           cat:"peptide", cls:"GHRP",               hl:"~30min", risk:"Low",    unit:"mcg", route:"SubQ",       desc:"Older GHRP with strong appetite stimulation. Useful for bulking phases or appetite issues." },
-  { id:8,   name:"Sermorelin",       cat:"peptide", cls:"GHRH analogue",      hl:"~12min", risk:"Low",    unit:"mcg", route:"SubQ",       desc:"GHRH 1-29. Stimulates pituitary GH release. Often prescribed for adult GH deficiency." },
-  { id:9,   name:"Tesamorelin",      cat:"peptide", cls:"GHRH analogue",      hl:"~26min", risk:"Low",    unit:"mg",  route:"SubQ",       desc:"FDA-approved for HIV-related lipodystrophy. Strong visceral fat reduction." },
-  { id:10,  name:"HGH (Somatropin)", cat:"peptide", cls:"Growth hormone",     hl:"~3h",    risk:"Medium", unit:"IU",  route:"SubQ",       desc:"Recombinant human GH. Powerful for body composition and recovery; can cause water retention and IGF-1 elevation." },
-  { id:11,  name:"IGF-1 LR3",        cat:"peptide", cls:"Growth factor",      hl:"~20h",   risk:"Medium", unit:"mcg", route:"SubQ",       desc:"Long-Arg3 IGF-1 with extended activity. Site-specific muscle growth potential; risk of hypoglycaemia." },
-  { id:12,  name:"Hexarelin",        cat:"peptide", cls:"GHRP",               hl:"~55min", risk:"Low",    unit:"mcg", route:"SubQ",       desc:"Strongest GH-releasing GHRP. Tachyphylaxis can develop quickly — short cycles only." },
-  { id:13,  name:"PT-141",           cat:"peptide", cls:"Melanocortin",       hl:"~6h",    risk:"Medium", unit:"mg",  route:"SubQ",       desc:"Bremelanotide. Central-acting peptide for libido. Monitor blood pressure — transient increases are common." },
-  { id:14,  name:"Melanotan II",     cat:"peptide", cls:"Melanocortin",       hl:"~2h",    risk:"Medium", unit:"mcg", route:"SubQ",       desc:"Activates MC1R for tanning and appetite suppression. Careful titration required — nausea common." },
-  { id:15,  name:"Epithalon",        cat:"peptide", cls:"Tetrapeptide",       hl:"~1h",    risk:"Low",    unit:"mg",  route:"SubQ",       desc:"Telomerase activator associated with longevity research and circadian rhythm normalisation." },
-  { id:16,  name:"Selank",           cat:"peptide", cls:"Anxiolytic",         hl:"~1h",    risk:"Low",    unit:"mg",  route:"intranasal", desc:"Synthetic tuftsin analogue. Reduces anxiety and improves cognitive clarity without sedation or dependency." },
-  { id:17,  name:"Semax",            cat:"peptide", cls:"Nootropic",          hl:"~1h",    risk:"Low",    unit:"mg",  route:"intranasal", desc:"ACTH analogue. Boosts BDNF, focus, and resilience to stress. Russian-developed, intranasal-administered." },
-  { id:18,  name:"LL-37",            cat:"peptide", cls:"Antimicrobial",      hl:"~2h",    risk:"Medium", unit:"mcg", route:"SubQ",       desc:"Cathelicidin-derived peptide with broad antimicrobial and immunomodulatory properties." },
-  { id:19,  name:"Thymosin Alpha-1", cat:"peptide", cls:"Immunomodulator",    hl:"~2h",    risk:"Low",    unit:"mg",  route:"SubQ",       desc:"Modulates T-cell function. Used for chronic infections, autoimmune support, and immune resilience." },
-  { id:20,  name:"DSIP",             cat:"peptide", cls:"Neuropeptide",       hl:"~1h",    risk:"Low",    unit:"mg",  route:"SubQ",       desc:"Delta sleep-inducing peptide. Modulates sleep architecture, reduces cortisol, may improve REM quality." },
-  { id:21,  name:"AOD-9604",         cat:"peptide", cls:"GH fragment",        hl:"~4h",    risk:"Low",    unit:"mcg", route:"SubQ",       desc:"hGH 176-191 fragment. Lipolytic without IGF-1 elevation. Slow but clean fat-loss effect." },
-  { id:22,  name:"5-Amino-1MQ",      cat:"peptide", cls:"NNMT inhibitor",     hl:"~6h",    risk:"Low",    unit:"mg",  route:"oral",       desc:"NNMT inhibitor that increases NAD+ in adipocytes. Anti-obesity research focus." },
-  { id:23,  name:"GHK-Cu",           cat:"peptide", cls:"Copper peptide",     hl:"~1h",    risk:"Low",    unit:"mg",  route:"SubQ",       desc:"Stimulates collagen synthesis, wound healing, and anti-inflammatory pathways. Popular in skin and hair protocols." },
-  { id:24,  name:"KPV",              cat:"peptide", cls:"α-MSH fragment",     hl:"~1h",    risk:"Low",    unit:"mcg", route:"SubQ",       desc:"Tripeptide derived from α-MSH. Anti-inflammatory, particularly in gut and skin." },
-  { id:25,  name:"MOTS-c",           cat:"peptide", cls:"Mitochondrial",      hl:"~2h",    risk:"Low",    unit:"mg",  route:"SubQ",       desc:"Mitochondrial-derived peptide. Supports metabolic health, exercise capacity, and insulin sensitivity." },
-  { id:26,  name:"SS-31",            cat:"peptide", cls:"Mitochondrial",      hl:"~3h",    risk:"Low",    unit:"mg",  route:"SubQ",       desc:"Elamipretide. Targets cardiolipin to restore mitochondrial function. Researched in heart failure." },
-  { id:27,  name:"Adipotide",        cat:"peptide", cls:"Anti-angiogenic",    hl:"~3h",    risk:"High",   unit:"mg",  route:"SubQ",       desc:"Targets adipose vasculature. Significant fat loss but raised concerns over kidney safety." },
-  { id:28,  name:"Cagrilintide",     cat:"peptide", cls:"Amylin analogue",    hl:"~7d",    risk:"Medium", unit:"mg",  route:"SubQ",       desc:"Long-acting amylin analogue. Often paired with semaglutide for synergistic appetite control." },
+  { id:1,   name:"BPC-157",          cat:"peptide", cls:"Stable peptide",     hl:"~4h",    risk:"Low",    unit:"mcg", route:"SubQ",
+    desc:"Body Protection Compound — a 15-amino-acid pentadecapeptide derived from a protective fragment of human gastric juice. Most-studied 'healing peptide' in the community for tendon, ligament, and gut-lining repair, with growing interest in soft-tissue rehab and inflammatory bowel disease research.",
+    mech:"Promotes angiogenesis (new blood-vessel growth in damaged tissue) and accelerates fibroblast migration and collagen synthesis. Modulates the nitric oxide and dopamine systems systemically, which is why effects are seen far beyond the injection site." },
+  { id:2,   name:"TB-500",           cat:"peptide", cls:"Thymosin β4 frag",   hl:"~48h",   risk:"Low",    unit:"mg",  route:"SubQ",
+    desc:"Synthetic active fragment of thymosin β4 — a naturally occurring 43-amino-acid peptide. Originally researched in cardiovascular wound-healing contexts; now widely used for soft-tissue injury recovery and inflammation reduction.",
+    mech:"Binds and sequesters G-actin, regulating cytoskeletal dynamics so cells can migrate into damaged tissue. Stimulates endothelial cell migration and capillary formation, accelerating repair throughout the body, not just at the injection site." },
+  { id:3,   name:"Ipamorelin",       cat:"peptide", cls:"GHRP",               hl:"~2h",    risk:"Low",    unit:"mcg", route:"SubQ",
+    desc:"Selective growth-hormone secretagogue developed in the 1990s. Considered the cleanest GHRP because it doesn't significantly elevate cortisol or prolactin like older agents in its class.",
+    mech:"Mimics ghrelin at the GHSR-1a receptor on pituitary somatotrophs, triggering a sharp, pulsatile release of GH. Selectivity for the GH pathway (sparing the HPA axis) is why cortisol and prolactin stay flat — unlike GHRP-2/6." },
+  { id:4,   name:"CJC-1295 no DAC",  cat:"peptide", cls:"GHRH analogue",      hl:"~30min", risk:"Low",    unit:"mcg", route:"SubQ",
+    desc:"Modified GHRH analogue with four amino-acid substitutions for enzymatic stability. Without the Drug Affinity Complex linker it has a short half-life and is dosed multiple times daily, usually paired with a GHRP.",
+    mech:"Binds the GHRH receptor on pituitary somatotrophs and amplifies endogenous GH pulses. Synergizes with GHRPs because the two pathways (GHRH increases pulse amplitude, GHRP increases frequency) hit the same somatotrophs through different routes." },
+  { id:5,   name:"CJC-1295 DAC",     cat:"peptide", cls:"GHRH analogue",      hl:"~8d",    risk:"Low",    unit:"mcg", route:"SubQ",
+    desc:"Same modified GHRH backbone as no-DAC, conjugated to a Drug Affinity Complex linker that binds serum albumin. Half-life extends to ~8 days, enabling once-weekly dosing but trading off pulsatility for a steady 'bleed'.",
+    mech:"The DAC linker binds albumin so the peptide circulates much longer, creating continuous GHRH receptor stimulation rather than discrete pulses. Sustained signalling raises IGF-1 baseline but may blunt the natural pulse architecture." },
+  { id:6,   name:"GHRP-2",           cat:"peptide", cls:"GHRP",               hl:"~17min", risk:"Low",    unit:"mcg", route:"SubQ",
+    desc:"Older-generation GH-releasing peptide. Stronger raw GH output than Ipamorelin but with significantly more side-channel activation — cortisol, prolactin, and appetite all rise alongside the GH pulse.",
+    mech:"Ghrelin-mimetic agonist at the GHSR-1a receptor. Has notable secondary effects on the HPA axis (cortisol/prolactin) and central appetite circuits, which Ipamorelin spares — making GHRP-2 the harder-edged option in the class." },
+  { id:7,   name:"GHRP-6",           cat:"peptide", cls:"GHRP",               hl:"~30min", risk:"Low",    unit:"mcg", route:"SubQ",
+    desc:"First-generation GHRP, characterised by a strong hunger pang within 30 minutes of dosing. Sometimes useful where appetite has been suppressed (cuts on stims, GLP-1 transitions); a nuisance otherwise.",
+    mech:"Ghrelin-mimetic GHSR-1a agonist. The strong central ghrelin activation drives both the GH pulse and the hallmark appetite spike. Mild cortisol/prolactin bleed accompanies the GH release." },
+  { id:8,   name:"Sermorelin",       cat:"peptide", cls:"GHRH analogue",      hl:"~12min", risk:"Low",    unit:"mcg", route:"SubQ",
+    desc:"Synthetic version of GHRH 1-29 — the natural active fragment of growth-hormone-releasing hormone. FDA-approved for pediatric GH deficiency; off-label adult use is widespread.",
+    mech:"Binds the GHRH receptor on pituitary somatotrophs and stimulates natural pulsatile GH release. Because it's the natural fragment, the body's own feedback loops stay intact and tachyphylaxis is uncommon." },
+  { id:9,   name:"Tesamorelin",      cat:"peptide", cls:"GHRH analogue",      hl:"~26min", risk:"Low",    unit:"mg",  route:"SubQ",
+    desc:"Modified GHRH analogue with extended stability over native GHRH. FDA-approved (Egrifta) for HIV-associated visceral lipodystrophy; one of the most studied GHRH analogues clinically.",
+    mech:"GHRH receptor agonist on the anterior pituitary, driving GH pulses that preferentially reduce visceral adipose tissue. Visceral fat is GH-receptor-rich, hence the targeted body-composition effect rather than uniform fat loss." },
+  { id:10,  name:"HGH (Somatropin)", cat:"peptide", cls:"Growth hormone",     hl:"~3h",    risk:"Medium", unit:"IU",  route:"SubQ",
+    desc:"Recombinant human growth hormone — synthesized via recombinant DNA in E. coli or mammalian cells. Powerful body-composition and recovery effects, but adds water retention and pushes IGF-1 well above physiological range.",
+    mech:"Binds the GH receptor directly throughout the body, bypassing the pituitary feedback loop. Drives lipolysis in adipocytes, protein synthesis in muscle, and IGF-1 production from the liver — IGF-1 mediates most of the downstream growth effects." },
+  { id:11,  name:"IGF-1 LR3",        cat:"peptide", cls:"Growth factor",      hl:"~20h",   risk:"Medium", unit:"mcg", route:"SubQ",
+    desc:"Long-Arg3 IGF-1 — an analogue of insulin-like growth factor 1 with a 13-amino-acid extension at the N-terminus. Bypasses GH signalling and acts directly on IGF-1 receptors with much longer half-life than native IGF-1.",
+    mech:"Binds IGF-1 receptors on muscle, bone, and other tissues directly. The Arg3 substitution prevents binding to IGFBPs, so circulating activity is dramatically higher than native IGF-1 — but this also means hypoglycaemia risk if the dose is mistimed." },
+  { id:12,  name:"Hexarelin",        cat:"peptide", cls:"GHRP",               hl:"~55min", risk:"Low",    unit:"mcg", route:"SubQ",
+    desc:"Most potent of the natural GHRP class. Powerful GH pulses on first dose but rapid tachyphylaxis — the GH response often blunts within 2-3 weeks of continuous use.",
+    mech:"GHSR-1a ghrelin agonist with stronger receptor affinity than other GHRPs. Also has direct cardiac-protective effects independent of GH. Repeated dosing rapidly downregulates the receptor, hence the short usable cycle length." },
+  { id:13,  name:"PT-141",           cat:"peptide", cls:"Melanocortin",       hl:"~6h",    risk:"Medium", unit:"mg",  route:"SubQ",
+    desc:"Bremelanotide — synthetic α-melanocyte-stimulating hormone (α-MSH) analogue. FDA-approved (Vyleesi) for hypoactive sexual desire disorder in premenopausal women; widely used off-label across genders.",
+    mech:"Central melanocortin receptor agonist (MC3R, MC4R) — activates pro-sexual neural circuits in the hypothalamus directly, not via the vascular pathway like PDE5 inhibitors. Transient BP increases come from sympathetic activation associated with melanocortin signalling." },
+  { id:14,  name:"Melanotan II",     cat:"peptide", cls:"Melanocortin",       hl:"~2h",    risk:"Medium", unit:"mcg", route:"SubQ",
+    desc:"Non-selective melanocortin receptor agonist. Used for tanning and appetite suppression. Titration is critical — nausea, dizziness, and flushing are universal on early doses.",
+    mech:"Agonist at MC1R (drives melanogenesis in skin for the tan), MC3R and MC4R (libido, appetite suppression, sympathetic tone). The non-selective receptor binding is why side effects are broad — and why pre-existing moles can darken or enlarge." },
+  { id:15,  name:"Epithalon",        cat:"peptide", cls:"Tetrapeptide",       hl:"~1h",    risk:"Low",    unit:"mg",  route:"SubQ",
+    desc:"Russian-developed tetrapeptide (Ala-Glu-Asp-Gly) researched by the Khavinson group for longevity and pineal-gland function. Mainstream literature is sparse; Russian gerontology research has shown modest lifespan effects in animal models.",
+    mech:"Activates telomerase activity in somatic cells in vitro, slowing telomere shortening. Restores natural pineal melatonin rhythm and may improve circadian regulation. Most clinical signal comes from Russian gerontology trials, not Western RCTs." },
+  { id:16,  name:"Selank",           cat:"peptide", cls:"Anxiolytic",         hl:"~1h",    risk:"Low",    unit:"mg",  route:"intranasal",
+    desc:"Heptapeptide derivative of the immunomodulator tuftsin, developed in Russia. Used clinically there for generalised anxiety with a strikingly clean side-effect profile — no sedation, no dependence, no withdrawal.",
+    mech:"Modulates GABAergic signalling and enkephalin/serotonin pathways in the brain. Unlike benzodiazepines, it doesn't bind the GABA-A receptor directly — it modulates the surrounding networks, which is why the anxiolysis comes without sedation or dependence." },
+  { id:17,  name:"Semax",            cat:"peptide", cls:"Nootropic",          hl:"~1h",    risk:"Low",    unit:"mg",  route:"intranasal",
+    desc:"Heptapeptide modeled on the 4-10 fragment of ACTH but without the steroidogenic effects. Russian-developed; used clinically there for stroke recovery and cognitive enhancement.",
+    mech:"Raises brain-derived neurotrophic factor (BDNF) and modulates dopaminergic and serotonergic signalling. Provides neuroprotection during ischemic events. Intranasal dosing is required because the peptide doesn't survive oral or transdermal routes." },
+  { id:18,  name:"LL-37",            cat:"peptide", cls:"Antimicrobial",      hl:"~2h",    risk:"Medium", unit:"mcg", route:"SubQ",
+    desc:"Human cathelicidin — the only one we produce. Researched for chronic infections (Lyme, post-viral) and immune dysregulation; remains investigational, with limited long-term safety data.",
+    mech:"Disrupts microbial membranes via direct insertion and pore formation, with broad activity against bacteria, fungi, and enveloped viruses. Also modulates host immune signalling — bridges innate immunity and inflammation control bidirectionally." },
+  { id:19,  name:"Thymosin Alpha-1", cat:"peptide", cls:"Immunomodulator",    hl:"~2h",    risk:"Low",    unit:"mg",  route:"SubQ",
+    desc:"28-amino-acid peptide naturally produced by the thymus. Approved in some countries (Zadaxin) for chronic hepatitis B and C; off-label use spans immune dysfunction, post-viral recovery, and adjuvant cancer support.",
+    mech:"Modulates T-cell maturation and function, restoring balanced immune signalling rather than broadly stimulating or suppressing. Affects dendritic cell maturation and natural killer cell activity, which underlies its use in chronic viral infections." },
+  { id:20,  name:"DSIP",             cat:"peptide", cls:"Neuropeptide",       hl:"~1h",    risk:"Low",    unit:"mg",  route:"SubQ",
+    desc:"Delta sleep-inducing peptide — a 9-amino-acid neuropeptide originally isolated from rabbit cerebral venous blood during thalamic stimulation. Researched for sleep architecture, stress modulation, and chronic pain.",
+    mech:"Acts on multiple receptor systems involved in delta-wave sleep generation. Lowers cortisol secretion and may improve REM-stage quality. Despite decades of research, the precise receptor target remains incompletely characterised." },
+  { id:21,  name:"AOD-9604",         cat:"peptide", cls:"GH fragment",        hl:"~4h",    risk:"Low",    unit:"mcg", route:"SubQ",
+    desc:"Modified C-terminal fragment of growth hormone (residues 176-191). Originally developed by Metabolic Pharmaceuticals as an oral obesity therapy; never achieved drug status but used as a peptide injection today.",
+    mech:"Retains the lipolytic activity of full hGH without binding the GH receptor — so it drives fat loss without IGF-1 elevation or growth-related side effects. Stimulates lipolysis and inhibits lipogenesis at the adipocyte level directly." },
+  { id:22,  name:"5-Amino-1MQ",      cat:"peptide", cls:"NNMT inhibitor",     hl:"~6h",    risk:"Low",    unit:"mg",  route:"oral",
+    desc:"Small-molecule nicotinamide N-methyltransferase (NNMT) inhibitor. Researched at multiple academic centres for adipocyte energy metabolism and obesity.",
+    mech:"Inhibits NNMT in adipocytes, redirecting methyl-donor SAM and cellular NAD+ flux. Reduces fat-cell expansion and induces an energy-burning phenotype in white adipose tissue. Oral bioavailability sets it apart from injectable peptides." },
+  { id:23,  name:"GHK-Cu",           cat:"peptide", cls:"Copper peptide",     hl:"~1h",    risk:"Low",    unit:"mg",  route:"SubQ",
+    desc:"Tripeptide (Gly-His-Lys) chelated to copper, naturally present in human plasma. Plasma levels decline ~60% from age 20 to 60, which is the rationale for supplementation.",
+    mech:"Activates collagen, elastin, and proteoglycan production in fibroblasts. Modulates anti-inflammatory cytokines and stimulates hair-follicle stem cells. Topical routes give skin/hair effects; SubQ adds systemic anti-inflammatory action." },
+  { id:24,  name:"KPV",              cat:"peptide", cls:"α-MSH fragment",     hl:"~1h",    risk:"Low",    unit:"mcg", route:"SubQ",
+    desc:"Tripeptide (Lys-Pro-Val) — the C-terminal fragment of α-melanocyte-stimulating hormone. Researched primarily for inflammatory conditions of the gut (colitis) and skin (eczema, acne).",
+    mech:"Inhibits pro-inflammatory NF-κB signalling and reduces mast-cell activation. Provides α-MSH-like anti-inflammatory effects without the pigmentation or appetite changes of the full hormone — a clean cytokine-modulating profile." },
+  { id:25,  name:"MOTS-c",           cat:"peptide", cls:"Mitochondrial",      hl:"~2h",    risk:"Low",    unit:"mg",  route:"SubQ",
+    desc:"16-amino-acid mitochondrial-derived peptide encoded within the mitochondrial 12S rRNA gene. Discovered around 2015 and rapidly entered metabolic-health and exercise-capacity research.",
+    mech:"Activates AMPK in skeletal muscle, mimicking exercise-induced metabolic adaptation. Improves insulin sensitivity, glucose uptake, and mitochondrial efficiency. Endogenous MOTS-c levels decline with age — replacement is the therapeutic hypothesis." },
+  { id:26,  name:"SS-31",            cat:"peptide", cls:"Mitochondrial",      hl:"~3h",    risk:"Low",    unit:"mg",  route:"SubQ",
+    desc:"Elamipretide — tetrapeptide targeting cardiolipin on the inner mitochondrial membrane. Currently in trials for Barth syndrome, heart failure, and primary mitochondrial diseases.",
+    mech:"Selectively binds cardiolipin, stabilising the inner mitochondrial membrane and restoring oxidative phosphorylation in stressed cells. Doesn't disrupt healthy mitochondria — only rescues the dysfunctional ones, which is the targeting advantage." },
+  { id:27,  name:"Adipotide",        cat:"peptide", cls:"Anti-angiogenic",    hl:"~3h",    risk:"High",   unit:"mg",  route:"SubQ",
+    desc:"Pro-apoptotic peptidomimetic researched by the MD Anderson group. Significant fat loss in obese primate trials but largely abandoned in mainstream research over kidney toxicity concerns.",
+    mech:"Pro-apoptotic peptide that targets blood vessels supplying adipose tissue — selectively starves fat cells by destroying their blood supply. The same selective vasculature-targeting mechanism is what raised concerns about kidney vasculature off-target effects." },
+  { id:28,  name:"Cagrilintide",     cat:"peptide", cls:"Amylin analogue",    hl:"~7d",    risk:"Medium", unit:"mg",  route:"SubQ",
+    desc:"Long-acting analogue of amylin developed by Novo Nordisk. Combined with semaglutide as the CagriSema combination, currently in Phase 3 trials for obesity with weight-loss numbers approaching tirzepatide's.",
+    mech:"Activates amylin (AMY1, AMY2, AMY3) and calcitonin receptors. Slows gastric emptying and reduces glucagon secretion. Synergises with GLP-1 agonists because the two appetite-control axes complement rather than overlap." },
 
   // ── SARMs ──
-  { id:40,  name:"Ostarine (MK-2866)", cat:"sarm", cls:"SARM",               hl:"~24h",   risk:"Medium", unit:"mg",  route:"oral",       desc:"Mild SARM, popular for cutting and recomp. Suppression possible at higher doses or longer cycles." },
-  { id:41,  name:"Ligandrol (LGD-4033)", cat:"sarm", cls:"SARM",             hl:"~24h",   risk:"Medium", unit:"mg",  route:"oral",       desc:"Strong anabolic SARM. Notable suppression of natural test. Often used for bulking." },
-  { id:42,  name:"RAD-140 (Testolone)", cat:"sarm", cls:"SARM",              hl:"~16h",   risk:"High",   unit:"mg",  route:"oral",       desc:"Potent SARM with hepatotoxicity reports. Aggressive strength gains, significant suppression." },
-  { id:43,  name:"Cardarine (GW-501516)", cat:"sarm", cls:"PPARδ agonist",   hl:"~24h",   risk:"Medium", unit:"mg",  route:"oral",       desc:"Endurance-focused. Animal studies showed cancer concerns at very high doses; human risk debated." },
-  { id:44,  name:"MK-677 (Ibutamoren)", cat:"sarm", cls:"GH secretagogue",   hl:"~24h",   risk:"Medium", unit:"mg",  route:"oral",       desc:"Oral GH secretagogue. Drives appetite, sleep depth, and IGF-1; can cause water retention and insulin resistance." },
-  { id:45,  name:"Andarine (S4)",    cat:"sarm", cls:"SARM",                 hl:"~4h",    risk:"Medium", unit:"mg",  route:"oral",       desc:"Older SARM with vision side effects (yellow-tint, night blindness) due to retinal binding." },
-  { id:46,  name:"YK-11",            cat:"sarm", cls:"Myostatin inhibitor", hl:"~12h",    risk:"High",   unit:"mg",  route:"oral",       desc:"Myostatin inhibitor with strong anabolic effects. Hepatotoxicity and joint stiffness reported." },
-  { id:47,  name:"S23",              cat:"sarm", cls:"SARM",                 hl:"~12h",   risk:"High",   unit:"mg",  route:"oral",       desc:"Most suppressive SARM. Used in animal contraceptive studies — full HPTA shutdown likely." },
-  { id:48,  name:"ACP-105",          cat:"sarm", cls:"SARM",                 hl:"~9h",    risk:"Medium", unit:"mg",  route:"oral",       desc:"Newer non-steroidal SARM. Limited long-term data. Mild on lipids in early reports." },
-  { id:49,  name:"SR9009 (Stenabolic)", cat:"sarm", cls:"REV-ERB agonist",   hl:"~4h",    risk:"Medium", unit:"mg",  route:"oral",       desc:"REV-ERB agonist for endurance. Poor oral bioavailability — practical results often disappointing." },
+  { id:40,  name:"Ostarine (MK-2866)", cat:"sarm", cls:"SARM",               hl:"~24h",   risk:"Medium", unit:"mg",  route:"oral",
+    desc:"Enobosarm — the original tissue-selective androgen receptor modulator, developed by GTx for muscle wasting in cancer and elderly patients. Phase 2 trials never reached approval, but it remains the most-used SARM in off-label fitness contexts.",
+    mech:"Partial agonist at the androgen receptor with high selectivity for muscle and bone tissue. Co-activator recruitment differs between muscle (strong anabolic) and prostate (minimal effect), which is what produces the tissue selectivity. HPTA suppression is real but milder than other SARMs." },
+  { id:41,  name:"Ligandrol (LGD-4033)", cat:"sarm", cls:"SARM",             hl:"~24h",   risk:"Medium", unit:"mg",  route:"oral",
+    desc:"Higher-potency SARM developed by Ligand Pharmaceuticals. Stronger anabolic effect than Ostarine; used widely for bulking phases. Known for meaningful HPTA suppression even at low doses.",
+    mech:"Selective androgen receptor modulator with full agonist activity in muscle and bone tissue. High AR binding affinity drives strong protein synthesis and IGF-1 elevation — but also explains the suppression: pituitary AR signalling fully shuts down LH at typical doses." },
+  { id:42,  name:"RAD-140 (Testolone)", cat:"sarm", cls:"SARM",              hl:"~16h",   risk:"High",   unit:"mg",  route:"oral",
+    desc:"Potent SARM developed by Radius Health for breast cancer and muscle wasting. Aggressive strength gains, but the SARM most consistently associated with hepatotoxicity in case reports — multiple liver-injury hospitalisations published.",
+    mech:"High-affinity AR ligand with neuroprotective effects (the original Radius research target). Drives strong muscle protein synthesis with greater tissue selectivity than testosterone. The hepatotoxicity mechanism is unclear — possibly mitochondrial dysfunction in hepatocytes." },
+  { id:43,  name:"Cardarine (GW-501516)", cat:"sarm", cls:"PPARδ agonist",   hl:"~24h",   risk:"Medium", unit:"mg",  route:"oral",
+    desc:"Technically not a SARM but commonly grouped with them. PPARδ agonist developed by GlaxoSmithKline for endurance and metabolic syndrome. GSK abandoned development after rodent carcinogenicity at very high doses; human cancer risk at typical use doses remains debated.",
+    mech:"Activates PPARδ — switches muscle fuel preference from glucose toward fatty-acid oxidation. Increases mitochondrial biogenesis and capillary density in muscle. Endurance, fat-loss, and lipid improvements all result from this metabolic shift." },
+  { id:44,  name:"MK-677 (Ibutamoren)", cat:"sarm", cls:"GH secretagogue",   hl:"~24h",   risk:"Medium", unit:"mg",  route:"oral",
+    desc:"Orally bioavailable ghrelin mimetic developed by Merck. Strong GH and IGF-1 elevation. Studied for sarcopenia in elderly populations; never reached approval due to side-effect concerns.",
+    mech:"Ghrelin receptor agonist acting on the pituitary like an oral GHRP — drives sustained GH pulses without injection. The sustained elevated GH/IGF-1 explains the water retention, insulin resistance, and appetite spike seen at higher doses." },
+  { id:45,  name:"Andarine (S4)",    cat:"sarm", cls:"SARM",                 hl:"~4h",    risk:"Medium", unit:"mg",  route:"oral",
+    desc:"Older SARM developed by GTx. Notorious for ocular side effects — yellowish tint and reduced night vision — caused by binding to androgen receptors on retinal photoreceptor proteins. Mostly abandoned by users for that reason alone.",
+    mech:"Tissue-selective AR ligand similar to Ostarine but with off-target binding to retinal photoreceptor proteins. The vision changes resolve on discontinuation. Anabolic profile otherwise standard for the SARM class." },
+  { id:46,  name:"YK-11",            cat:"sarm", cls:"Myostatin inhibitor", hl:"~12h",    risk:"High",   unit:"mg",  route:"oral",
+    desc:"Misclassified as a SARM — actually a synthetic steroid based on the DHT skeleton with myostatin-inhibiting activity. Strong anabolic effects but concerning hepatotoxicity reports given its steroid backbone.",
+    mech:"Acts on the androgen receptor in muscle AND inhibits myostatin signalling — removing the natural brake on muscle growth. The dual mechanism explains aggressive gains alongside joint stiffness, as muscle outpaces tendon adaptation." },
+  { id:47,  name:"S23",              cat:"sarm", cls:"SARM",                 hl:"~12h",   risk:"High",   unit:"mg",  route:"oral",
+    desc:"Most suppressive SARM ever studied. Originally researched as a male hormonal contraceptive — induces full, reversible HPTA shutdown. Used in animal contraception research; off-label fitness use is fringe and risky.",
+    mech:"Full agonist at the androgen receptor with extreme tissue-selectivity for the HPTA-suppressive effects. Reduces LH and FSH to near-zero, halting spermatogenesis. The anabolic effects are almost an afterthought to the suppression." },
+  { id:48,  name:"ACP-105",          cat:"sarm", cls:"SARM",                 hl:"~9h",    risk:"Medium", unit:"mg",  route:"oral",
+    desc:"Newer non-steroidal SARM with limited long-term human data. Early reports suggest it's milder on lipids than other SARMs but with similar HPTA suppression.",
+    mech:"Selective androgen receptor partial agonist with a neuroprotective profile (original research focus). Cleaner than first-generation SARMs in animal lipid studies, but still meaningfully suppresses LH and FSH at effective doses." },
+  { id:49,  name:"SR9009 (Stenabolic)", cat:"sarm", cls:"REV-ERB agonist",   hl:"~4h",    risk:"Medium", unit:"mg",  route:"oral",
+    desc:"REV-ERB nuclear receptor agonist researched by the Scripps Research Institute for endurance and metabolic syndrome. Often grouped with SARMs commercially but mechanistically unrelated.",
+    mech:"Activates the REV-ERB nuclear receptor, shifting circadian metabolic outputs and increasing mitochondrial biogenesis in muscle. The practical issue: oral bioavailability is poor, so most ingested SR9009 never reaches systemic circulation at meaningful concentrations." },
 
   // ── STEROIDS ──
-  { id:60,  name:"Testosterone Cypionate",   cat:"steroid", cls:"Androgen",  hl:"~8d",    risk:"Medium", unit:"mg", route:"IM",   desc:"Long-ester test. Standard TRT compound. Twice-weekly dosing keeps levels stable." },
-  { id:61,  name:"Testosterone Enanthate",   cat:"steroid", cls:"Androgen",  hl:"~7d",    risk:"Medium", unit:"mg", route:"IM",   desc:"Similar to Cyp with slightly shorter half-life. Common in Europe and bodybuilding circles." },
-  { id:62,  name:"Testosterone Propionate",  cat:"steroid", cls:"Androgen",  hl:"~2d",    risk:"Medium", unit:"mg", route:"IM",   desc:"Short-ester test. EOD dosing required. Less water retention than long esters." },
-  { id:63,  name:"Testosterone Undecanoate", cat:"steroid", cls:"Androgen",  hl:"~21d",   risk:"Medium", unit:"mg", route:"IM",   desc:"Very long-ester test. Used in clinical TRT (Aveed). Monthly+ dosing." },
-  { id:64,  name:"Testosterone Suspension",  cat:"steroid", cls:"Androgen",  hl:"~1d",    risk:"Medium", unit:"mg", route:"IM",   desc:"Unesterified test in water. Daily injection. Pre-workout use in some bodybuilding contexts." },
-  { id:65,  name:"Sustanon 250",             cat:"steroid", cls:"Androgen blend", hl:"~varies", risk:"Medium", unit:"mg", route:"IM", desc:"Four-ester test blend. Designed for clinical monthly dosing; bodybuilding uses weekly+." },
-  { id:66,  name:"Trenbolone Acetate",       cat:"steroid", cls:"19-nor",    hl:"~3d",    risk:"High",   unit:"mg", route:"IM",   desc:"Highly potent 19-nor. Strong recomposition; significant side effects — sweating, anxiety, BP." },
-  { id:67,  name:"Trenbolone Enanthate",     cat:"steroid", cls:"19-nor",    hl:"~7d",    risk:"High",   unit:"mg", route:"IM",   desc:"Long-ester tren. Smoother blood levels than Ace, but side effects equally serious." },
-  { id:68,  name:"Nandrolone Decanoate (Deca)", cat:"steroid", cls:"19-nor", hl:"~14d",   risk:"Medium", unit:"mg", route:"IM",   desc:"Classic mass-builder. Slow ester. Risk of progestogenic side effects and 'deca dick'." },
-  { id:69,  name:"Nandrolone Phenylpropionate (NPP)", cat:"steroid", cls:"19-nor", hl:"~3d", risk:"Medium", unit:"mg", route:"IM", desc:"Short-ester nandrolone. Faster on/off than Deca. EOD dosing typical." },
-  { id:70,  name:"Masteron (Drostanolone)",  cat:"steroid", cls:"DHT-derivative", hl:"~2d", risk:"Medium", unit:"mg", route:"IM",  desc:"Aesthetic compound. Hardening, mild anti-estrogen activity. Popular for cuts." },
-  { id:71,  name:"Primobolan (Methenolone)", cat:"steroid", cls:"DHT-derivative", hl:"~10d", risk:"Low", unit:"mg", route:"IM",   desc:"Mild long-ester. Minimal side effects but expensive and frequently faked." },
-  { id:72,  name:"Equipoise (Boldenone)",    cat:"steroid", cls:"Bold derivative", hl:"~14d", risk:"Medium", unit:"mg", route:"IM", desc:"Veterinary-origin. Slow lean gains, increased appetite and red blood cell count." },
-  { id:73,  name:"Anavar (Oxandrolone)",     cat:"steroid", cls:"DHT-derivative", hl:"~9h", risk:"Low", unit:"mg", route:"oral",   desc:"Mild oral DHT-derivative. Strength and recomp. Mild hepatotoxicity at doses >40mg." },
-  { id:74,  name:"Dianabol (Methandrostenolone)", cat:"steroid", cls:"17aa", hl:"~5h", risk:"High", unit:"mg", route:"oral",      desc:"Classic bulking oral. Strong water retention, hepatotoxic, aromatises significantly." },
-  { id:75,  name:"Anadrol (Oxymetholone)",   cat:"steroid", cls:"17aa",      hl:"~9h",    risk:"High",   unit:"mg", route:"oral", desc:"Strongest oral. Massive water and strength but very harsh on liver, BP, and lipids." },
-  { id:76,  name:"Winstrol (Stanozolol)",    cat:"steroid", cls:"17aa",      hl:"~9h",    risk:"High",   unit:"mg", route:"oral", desc:"Cutting oral or injectable. Hepatotoxic; joint dryness common." },
-  { id:77,  name:"Turinabol",                cat:"steroid", cls:"17aa",      hl:"~16h",   risk:"Medium", unit:"mg", route:"oral", desc:"Mild oral with minimal estrogen conversion. Famous for East German athletic doping era." },
-  { id:78,  name:"Halotestin (Fluoxymesterone)", cat:"steroid", cls:"17aa",  hl:"~9h",    risk:"High",   unit:"mg", route:"oral", desc:"Extreme strength and aggression compound. Highly hepatotoxic — short-term only." },
-  { id:79,  name:"Superdrol",                cat:"steroid", cls:"17aa",      hl:"~8h",    risk:"High",   unit:"mg", route:"oral", desc:"Methasterone. Massive strength and dryness; among the harshest orals on the liver." },
-  { id:80,  name:"Proviron (Mesterolone)",   cat:"steroid", cls:"DHT-derivative", hl:"~13h", risk:"Low", unit:"mg", route:"oral", desc:"DHT-derivative. Lowers SHBG, increases free test, mild hardening effect. No significant suppression." },
-  { id:81,  name:"DHB (1-Test Cyp)",         cat:"steroid", cls:"DHB",       hl:"~7d",    risk:"Medium", unit:"mg", route:"IM",   desc:"Dihydroboldenone. Strong recomp without aromatisation. Notorious for painful injections." },
+  { id:60,  name:"Testosterone Cypionate",   cat:"steroid", cls:"Androgen",  hl:"~8d",    risk:"Medium", unit:"mg", route:"IM",
+    desc:"Long-ester injectable testosterone — the standard TRT compound in the US. Clinical TRT is typically 100mg total per week split into 2-3 doses; bodybuilding doses range several multiples higher.",
+    mech:"After IM injection the cypionate ester is cleaved by serum esterases over roughly 8 days, releasing free testosterone. Free testosterone binds androgen receptors throughout the body, drives protein synthesis and erythropoiesis, supports libido, and partially aromatizes to estradiol." },
+  { id:61,  name:"Testosterone Enanthate",   cat:"steroid", cls:"Androgen",  hl:"~7d",    risk:"Medium", unit:"mg", route:"IM",
+    desc:"Long-ester testosterone with slightly shorter half-life than cypionate. More common in Europe and bodybuilding contexts; functionally interchangeable with cypionate at the same dose.",
+    mech:"Same downstream mechanism as cypionate — esterase cleavage releases testosterone that binds androgen receptors. The 7-carbon enanthate ester clears slightly faster than the 8-carbon cypionate, requiring marginally more frequent injection to hold stable levels." },
+  { id:62,  name:"Testosterone Propionate",  cat:"steroid", cls:"Androgen",  hl:"~2d",    risk:"Medium", unit:"mg", route:"IM",
+    desc:"Short-ester testosterone — EOD injection required to maintain stable blood levels. Less water retention than long esters because peaks and troughs are shallower over time.",
+    mech:"3-carbon propionate ester is cleaved rapidly (~2-day half-life), so testosterone peaks quickly and falls fast. Same downstream androgen-receptor binding; the difference is purely pharmacokinetics — easier to dial in and out of than long esters." },
+  { id:63,  name:"Testosterone Undecanoate", cat:"steroid", cls:"Androgen",  hl:"~21d",   risk:"Medium", unit:"mg", route:"IM",
+    desc:"Very long-ester testosterone — Aveed in the US, Nebido in Europe. Used in clinical TRT with intervals of 10-14 weeks between injections, prioritising convenience over fine-grained level control.",
+    mech:"11-carbon undecanoate ester delivers slow, steady release over weeks. Same downstream androgen-receptor binding as other esters. Formulated in castor oil — requires deep IM injection to minimise oil-embolism risk." },
+  { id:64,  name:"Testosterone Suspension",  cat:"steroid", cls:"Androgen",  hl:"~1d",    risk:"Medium", unit:"mg", route:"IM",
+    desc:"Unesterified testosterone suspended in water. Requires daily (or pre-event) injection. Used acutely pre-workout in some bodybuilding contexts and in hormone-clinic protocols where rapid titration is needed.",
+    mech:"No ester means immediate absorption and clearance — full effect within hours. Same androgen-receptor binding as esterified testosterone, just without the pharmacokinetic delay. Aqueous suspension can be painful at the injection site." },
+  { id:65,  name:"Sustanon 250",             cat:"steroid", cls:"Androgen blend", hl:"~varies", risk:"Medium", unit:"mg", route:"IM",
+    desc:"Blend of four testosterone esters (propionate, phenylpropionate, isocaproate, decanoate) in one 250mg/mL preparation. Designed for clinical monthly dosing; bodybuilding protocols use it weekly or more often.",
+    mech:"Four-ester staggered release: propionate peaks first (~1 day), decanoate sustains for ~3 weeks. Same androgen-receptor binding mechanism throughout. Originally formulated to give steadier blood levels with infrequent injection, though weekly use is more practical." },
+  { id:66,  name:"Trenbolone Acetate",       cat:"steroid", cls:"19-nor",    hl:"~3d",    risk:"High",   unit:"mg", route:"IM",
+    desc:"Highly potent 19-nor anabolic — originally developed as a cattle growth implant. Very strong body-composition effects with notoriously harsh side effects: night sweats, anxiety, insomnia, cardiovascular strain, and aggressive lipid changes.",
+    mech:"19-nortestosterone derivative with much higher AR binding affinity than testosterone. Doesn't aromatize (no estrogen pathway) but is mildly progestogenic. Cortisol antagonism in muscle and direct AR activation drive the extreme recomposition seen on cycle." },
+  { id:67,  name:"Trenbolone Enanthate",     cat:"steroid", cls:"19-nor",    hl:"~7d",    risk:"High",   unit:"mg", route:"IM",
+    desc:"Long-ester trenbolone. Less common than acetate but offers smoother blood levels over the dosing interval. The side-effect profile is identical — the ester only changes pharmacokinetics, not the drug action.",
+    mech:"Same 19-nor mechanism as Tren Ace: high AR binding affinity, no aromatization, cortisol antagonism, mild progestogenic activity. The enanthate ester just extends the release window from days to a week-plus." },
+  { id:68,  name:"Nandrolone Decanoate (Deca)", cat:"steroid", cls:"19-nor", hl:"~14d",   risk:"Medium", unit:"mg", route:"IM",
+    desc:"Classic mass-building compound used for decades — original Deca-Durabolin. Long-ester nandrolone with a 14-day half-life. Notorious for 'deca dick' (progestogenic libido suppression) and slow tissue clearance.",
+    mech:"19-nortestosterone with mild aromatization but significant progesterone receptor binding. Provides joint relief through collagen synthesis effects on connective tissue. The slow ester means deep tissue stores remain detectable for months after the last dose." },
+  { id:69,  name:"Nandrolone Phenylpropionate (NPP)", cat:"steroid", cls:"19-nor", hl:"~3d", risk:"Medium", unit:"mg", route:"IM",
+    desc:"Short-ester nandrolone, EOD dosing. Faster on/off than Deca with the same anabolic profile — much easier to dial in and back out of, which is why bodybuilders prefer it for shorter cycles.",
+    mech:"Same 19-nor mechanism as Deca: androgen-receptor binding with progestogenic activity and joint-supportive collagen effects. The phenylpropionate ester clears in ~3 days versus decanoate's ~14, hence the shorter detection and side-effect window." },
+  { id:70,  name:"Masteron (Drostanolone)",  cat:"steroid", cls:"DHT-derivative", hl:"~2d", risk:"Medium", unit:"mg", route:"IM",
+    desc:"DHT-derivative used for aesthetic 'hardening' effects — dry, vascular look prized for stage prep. Has anti-estrogenic activity at the receptor level, sometimes used as an AI alternative on cycle.",
+    mech:"DHT derivative with a 2-methyl group that prevents reduction by 3α-HSD. Acts as a weak aromatase inhibitor and binds estrogen receptors competitively. Doesn't aromatize itself — hence the dry, hard look without estrogen-driven water retention." },
+  { id:71,  name:"Primobolan (Methenolone)", cat:"steroid", cls:"DHT-derivative", hl:"~10d", risk:"Low", unit:"mg", route:"IM",
+    desc:"Mild DHT-derivative long-ester injectable. Minimal side effects, expensive, and one of the most frequently counterfeited compounds in the underground market — fake Primo is rampant.",
+    mech:"DHT derivative with a 1-methyl substitution preventing aromatization. Mild AR binding affinity but strong tissue selectivity for skeletal muscle. The historic association with Olympic-era doping is largely because it's clean enough to use long-term without major side effects." },
+  { id:72,  name:"Equipoise (Boldenone)",    cat:"steroid", cls:"Bold derivative", hl:"~14d", risk:"Medium", unit:"mg", route:"IM",
+    desc:"Veterinary-origin (originally for horse muscle development) long-ester anabolic. Slow lean gains with notable appetite increase. Best known for raising red blood cell count significantly.",
+    mech:"Boldenone is testosterone with an additional double bond, which reduces aromatization to ~50% of testosterone's. Strong erythropoietic effect — meaningfully elevates hematocrit (sometimes too far, raising stroke risk). Moderate AR binding affinity overall." },
+  { id:73,  name:"Anavar (Oxandrolone)",     cat:"steroid", cls:"DHT-derivative", hl:"~9h", risk:"Low", unit:"mg", route:"oral",
+    desc:"Mild oral DHT-derivative with a reputation as the cleanest oral steroid. Strength and recomposition effects with comparatively low hepatotoxicity versus other 17aa orals at moderate doses.",
+    mech:"DHT-derivative with 17α-methylation for oral bioavailability AND an oxygen-substituted A-ring. The oxygen substitution reduces liver burden compared to standard 17aa orals — that's what makes Anavar tolerable for longer cycles. Doesn't aromatize." },
+  { id:74,  name:"Dianabol (Methandrostenolone)", cat:"steroid", cls:"17aa", hl:"~5h", risk:"High", unit:"mg", route:"oral",
+    desc:"Classic 17α-methylated oral developed in the 1950s as the original athletic doping compound. Strong mass-builder with significant water retention, prominent estrogen conversion, and meaningful liver burden.",
+    mech:"Modified testosterone with a 17α-methyl group (for oral bioavailability) and a C1-C2 double bond that increases AR affinity. Aromatizes significantly — hence the estrogen-driven water weight. The 17aa methylation is what drives the hepatotoxicity." },
+  { id:75,  name:"Anadrol (Oxymetholone)",   cat:"steroid", cls:"17aa",      hl:"~9h",    risk:"High",   unit:"mg", route:"oral",
+    desc:"Strongest oral steroid by raw mass and strength gains. Massive water retention, intense BP and lipid effects, and significant liver burden. Used in extreme bulking phases and clinically for HIV-associated wasting.",
+    mech:"DHT-derivative with 17aa methylation and a 2-hydroxymethylene group. Strong AR agonism in muscle PLUS unusual estrogen receptor agonism (despite not aromatizing) — which is why E2 blockers don't fully prevent its 'estrogenic' side effects." },
+  { id:76,  name:"Winstrol (Stanozolol)",    cat:"steroid", cls:"17aa",      hl:"~9h",    risk:"High",   unit:"mg", route:"oral",
+    desc:"Common cutting compound available oral or injectable. Hepatotoxic in both forms because injectable Winstrol is still 17aa-modified, unlike most injectables. Joint dryness is the iconic side effect.",
+    mech:"DHT-derivative with a pyrazole ring replacing the A-ring 3-keto group. Doesn't aromatize. Strongly binds SHBG which raises free testosterone fraction, and depletes joint synovial fluid via mechanisms still incompletely understood." },
+  { id:77,  name:"Turinabol",                cat:"steroid", cls:"17aa",      hl:"~16h",   risk:"Medium", unit:"mg", route:"oral",
+    desc:"Oral T-bol — chlorinated derivative of Dianabol with minimal aromatization. Famous for powering the East German Olympic doping program from the 60s into the 80s before being publicly exposed.",
+    mech:"Dianabol structure with an added chlorine at C4 that blocks aromatization. Maintains the strong AR agonism but eliminates the water retention seen with Dbol. Same 17aa hepatotoxicity as other orals — moderate but real." },
+  { id:78,  name:"Halotestin (Fluoxymesterone)", cat:"steroid", cls:"17aa",  hl:"~9h",    risk:"High",   unit:"mg", route:"oral",
+    desc:"Extreme strength and aggression compound used by powerlifters and combat athletes pre-event. Among the most hepatotoxic orals — strictly short-term use only (typically 2-4 weeks).",
+    mech:"17aa testosterone derivative with fluorine and hydroxyl substitutions. Very high AR affinity but minimal muscle bulk — pure strength and neural drive. The 9α-fluorine substitution is what drives the extreme liver burden." },
+  { id:79,  name:"Superdrol",                cat:"steroid", cls:"17aa",      hl:"~8h",    risk:"High",   unit:"mg", route:"oral",
+    desc:"Methasterone — designer steroid sold openly as a supplement until reclassified in 2012. Massive strength and dryness gains; among the harshest orals on the liver per dose.",
+    mech:"DHT-derivative with double 2α,17α-methylation. The dual methylation prevents reduction and provides oral bioavailability — but stacks two liver-stressing modifications, producing severe hepatotoxicity even in short cycles." },
+  { id:80,  name:"Proviron (Mesterolone)",   cat:"steroid", cls:"DHT-derivative", hl:"~13h", risk:"Low", unit:"mg", route:"oral",
+    desc:"Oral DHT-derivative used as an ancillary in cycles rather than a primary anabolic. Doesn't suppress HPTA meaningfully. Lowers SHBG to raise the free testosterone fraction from other compounds in the stack.",
+    mech:"1α-methyl-DHT with strong SHBG binding affinity. By binding SHBG it displaces free testosterone from the binding-protein pool, raising bioavailable testosterone. Mild AR agonism in target tissues; no aromatization." },
+  { id:81,  name:"DHB (1-Test Cyp)",         cat:"steroid", cls:"DHB",       hl:"~7d",    risk:"Medium", unit:"mg", route:"IM",
+    desc:"Dihydroboldenone — the 5α-reduced form of boldenone. Strong recomposition compound with no aromatization. Notorious for painful, persistent injection-site reactions that limit its practical use.",
+    mech:"Boldenone minus the C1-C2 double bond — essentially the DHT version of EQ. Strong AR binding affinity without aromatization. The injection pain is a property of the molecule's oil solubility, not the drug action itself." },
 
   // ── GLP-1s ──
-  { id:100, name:"Semaglutide",      cat:"glp1", cls:"GLP-1 agonist",       hl:"~7d",    risk:"Medium", unit:"mg", route:"SubQ", desc:"Long-acting GLP-1 agonist. Ozempic/Wegovy. Strong weight loss; nausea common during titration." },
-  { id:101, name:"Tirzepatide",      cat:"glp1", cls:"GIP/GLP-1 dual",      hl:"~5d",    risk:"Medium", unit:"mg", route:"SubQ", desc:"Mounjaro/Zepbound. Dual GIP/GLP-1 agonist. Stronger weight loss than semaglutide in trials." },
-  { id:102, name:"Retatrutide",      cat:"glp1", cls:"GIP/GLP-1/GCG triple", hl:"~6d",   risk:"Medium", unit:"mg", route:"SubQ", desc:"Triple agonist (GIP/GLP-1/glucagon). Phase 3 — strongest weight loss seen so far." },
-  { id:103, name:"Liraglutide",      cat:"glp1", cls:"GLP-1 agonist",       hl:"~13h",   risk:"Medium", unit:"mg", route:"SubQ", desc:"Saxenda/Victoza. Daily-dosed GLP-1. Less effective than weekly options but fewer late-cycle peaks." },
-  { id:104, name:"Dulaglutide",      cat:"glp1", cls:"GLP-1 agonist",       hl:"~5d",    risk:"Medium", unit:"mg", route:"SubQ", desc:"Trulicity. Weekly GLP-1 with smoother appetite suppression than semaglutide." },
+  { id:100, name:"Semaglutide",      cat:"glp1", cls:"GLP-1 agonist",       hl:"~7d",    risk:"Medium", unit:"mg", route:"SubQ",
+    desc:"Long-acting GLP-1 receptor agonist (Ozempic for diabetes, Wegovy for weight loss). First approved in 2017 and revolutionized weight-loss pharmacotherapy. Strongest non-bariatric weight-loss agent until tirzepatide arrived.",
+    mech:"Activates GLP-1 receptors on pancreatic β-cells (glucose-dependent insulin secretion), gastric tissue (slowed emptying), and central nervous system (appetite suppression). Amino-acid substitutions resist DPP-4 enzymatic degradation, extending half-life to about a week." },
+  { id:101, name:"Tirzepatide",      cat:"glp1", cls:"GIP/GLP-1 dual",      hl:"~5d",    risk:"Medium", unit:"mg", route:"SubQ",
+    desc:"Dual GIP/GLP-1 receptor agonist (Mounjaro for diabetes, Zepbound for weight loss). Approved 2022. Produced stronger weight-loss numbers than semaglutide in head-to-head trials.",
+    mech:"Activates both GIP and GLP-1 receptors with different relative affinities. The dual incretin action gives stronger glucose control and appetite suppression than either alone. The GIP arm appears to preserve lean mass via its effect on fat metabolism." },
+  { id:102, name:"Retatrutide",      cat:"glp1", cls:"GIP/GLP-1/GCG triple", hl:"~6d",   risk:"Medium", unit:"mg", route:"SubQ",
+    desc:"Triple agonist (GIP/GLP-1/glucagon) currently in Phase 3 trials. Strongest weight loss observed in any obesity trial to date — Phase 2 data showed ~24% body weight reduction at 48 weeks.",
+    mech:"Hits three incretin/glucose-regulating receptors simultaneously. Adding glucagon agonism on top of GIP/GLP-1 increases energy expenditure via the glucagon side of the loop — this is the mechanistic step toward 'eat less AND burn more' simultaneously." },
+  { id:103, name:"Liraglutide",      cat:"glp1", cls:"GLP-1 agonist",       hl:"~13h",   risk:"Medium", unit:"mg", route:"SubQ",
+    desc:"Daily-injected GLP-1 (Saxenda for weight loss, Victoza for diabetes). The original commercially successful GLP-1 — less effective than weekly options but with shallower peak-trough swings.",
+    mech:"GLP-1 receptor agonist with an albumin-binding fatty-acid side chain that extends half-life to ~13 hours. Same downstream effects as semaglutide — insulin secretion, slowed gastric emptying, central appetite suppression — just smaller in magnitude and shorter in duration." },
+  { id:104, name:"Dulaglutide",      cat:"glp1", cls:"GLP-1 agonist",       hl:"~5d",    risk:"Medium", unit:"mg", route:"SubQ",
+    desc:"Weekly GLP-1 (Trulicity) with smoother appetite suppression than semaglutide due to a flatter PK curve. Often better tolerated for first-time GLP-1 users who struggle with semaglutide's peak nausea.",
+    mech:"GLP-1 receptor agonist fused to an IgG4 Fc fragment for half-life extension to ~5 days. Same incretin mechanism with smoother blood levels — less peak nausea, but also slightly less peak appetite suppression than semaglutide at equivalent doses." },
 
   // ── AIs / SERMs ──
-  { id:120, name:"Anastrozole",      cat:"ai", cls:"Aromatase inhibitor",   hl:"~46h",   risk:"Medium", unit:"mg", route:"oral", desc:"Arimidex. Reversible AI. Most common during AAS cycles to control E2." },
-  { id:121, name:"Exemestane",       cat:"ai", cls:"Aromatase inhibitor",   hl:"~24h",   risk:"Medium", unit:"mg", route:"oral", desc:"Aromasin. Suicide AI — irreversibly inactivates the aromatase enzyme." },
-  { id:122, name:"Letrozole",        cat:"ai", cls:"Aromatase inhibitor",   hl:"~48h",   risk:"High",   unit:"mg", route:"oral", desc:"Femara. Most potent AI. Easy to crash E2 — used for severe gyno or extreme aromatisers." },
-  { id:123, name:"Tamoxifen",        cat:"ai", cls:"SERM",                  hl:"~7d",    risk:"Medium", unit:"mg", route:"oral", desc:"Nolvadex. SERM used for PCT and gyno prevention. Blocks estrogen at breast tissue." },
-  { id:124, name:"Clomiphene",       cat:"ai", cls:"SERM",                  hl:"~5d",    risk:"Medium", unit:"mg", route:"oral", desc:"Clomid. PCT staple. Mood side effects (anxiety, vision issues) at higher doses." },
-  { id:125, name:"Enclomiphene",     cat:"ai", cls:"SERM",                  hl:"~10h",   risk:"Low",    unit:"mg", route:"oral", desc:"Trans-isomer of clomid. Cleaner side effect profile. Used in TRT alternative protocols." },
-  { id:126, name:"Raloxifene",       cat:"ai", cls:"SERM",                  hl:"~32h",   risk:"Low",    unit:"mg", route:"oral", desc:"Strong SERM at breast tissue. Effective for established gyno where Nolva fails." },
+  { id:120, name:"Anastrozole",      cat:"ai", cls:"Aromatase inhibitor",   hl:"~46h",   risk:"Medium", unit:"mg", route:"oral",
+    desc:"Reversible non-steroidal aromatase inhibitor (Arimidex). FDA-approved for hormone-receptor-positive breast cancer; the most common AI used off-label for E2 management during AAS cycles.",
+    mech:"Competitively inhibits the aromatase (CYP19A1) enzyme, blocking the testosterone-to-estradiol conversion step. Reversible binding means E2 returns to baseline within days of stopping — easy to dose, but easy to crash E2 if overdone." },
+  { id:121, name:"Exemestane",       cat:"ai", cls:"Aromatase inhibitor",   hl:"~24h",   risk:"Medium", unit:"mg", route:"oral",
+    desc:"Steroidal 'suicide' aromatase inhibitor (Aromasin). Unlike the reversible AIs, it irreversibly inactivates the enzyme so recovery requires new enzyme synthesis (~3-5 days).",
+    mech:"Substrate analogue of androstenedione — binds aromatase covalently and inactivates it permanently. Mildly androgenic itself (it's a steroid), which is sometimes seen as an advantage in PCT contexts where preserving free testosterone matters." },
+  { id:122, name:"Letrozole",        cat:"ai", cls:"Aromatase inhibitor",   hl:"~48h",   risk:"High",   unit:"mg", route:"oral",
+    desc:"Most potent reversible AI clinically available (Femara). Easy to crash E2 into single digits, which is exactly why it's used for severe gynecomastia or extreme aromatisers where milder AIs are insufficient.",
+    mech:"Competitive aromatase inhibitor with the highest in-vivo potency in the clinical AI class. Can suppress estradiol >95%. The potency makes it easy to overshoot — common cause of joint pain, lipid issues, and low-E2 symptoms in cycle users." },
+  { id:123, name:"Tamoxifen",        cat:"ai", cls:"SERM",                  hl:"~7d",    risk:"Medium", unit:"mg", route:"oral",
+    desc:"SERM (Nolvadex) — the first-line PCT and gynecomastia treatment. FDA-approved for breast cancer prevention and treatment in women.",
+    mech:"Selective estrogen receptor modulator — antagonist at breast tissue (treats gyno) and pituitary (drives LH/FSH up for PCT), but agonist at bone and lipid receptors (preserves bone density and improves cholesterol). This differential receptor effect is what defines a SERM." },
+  { id:124, name:"Clomiphene",       cat:"ai", cls:"SERM",                  hl:"~5d",    risk:"Medium", unit:"mg", route:"oral",
+    desc:"SERM (Clomid) used for PCT and fertility induction. Mixture of two isomers (enclomiphene + zuclomiphene) that drive its mixed clinical profile.",
+    mech:"Mix of estrogen receptor antagonist (enclomiphene) and agonist (zuclomiphene) isomers. Antagonism at the pituitary raises LH/FSH and downstream testosterone. The zuclomiphene fraction is what causes the mood and vision side effects." },
+  { id:125, name:"Enclomiphene",     cat:"ai", cls:"SERM",                  hl:"~10h",   risk:"Low",    unit:"mg", route:"oral",
+    desc:"Pure trans-isomer of clomid. Cleaner mood and vision side-effect profile because it lacks the zuclomiphene component that causes most of clomid's notable adverse effects.",
+    mech:"Selective estrogen receptor antagonist at the pituitary. Raises LH and FSH → increased endogenous testosterone production. Used as a TRT alternative in fertility-conscious or younger men who want to preserve their HPTA." },
+  { id:126, name:"Raloxifene",       cat:"ai", cls:"SERM",                  hl:"~32h",   risk:"Low",    unit:"mg", route:"oral",
+    desc:"SERM approved for osteoporosis prevention. Strong estrogen receptor antagonism specifically in breast tissue — useful for established gynecomastia where tamoxifen has failed.",
+    mech:"Estrogen receptor antagonist at breast and uterine tissue, agonist at bone. The strong breast-tissue antagonism makes it better than Nolva for older, established gyno cases. Doesn't significantly affect the HPTA, so it isn't useful for PCT." },
 
   // ── Prolactin control ──
-  { id:140, name:"Cabergoline",      cat:"prolactin", cls:"Dopamine agonist", hl:"~65h",  risk:"Medium", unit:"mg", route:"oral", desc:"Lowers prolactin via D2 agonism. Useful with 19-nors. High doses associated with valvulopathy." },
-  { id:141, name:"Bromocriptine",    cat:"prolactin", cls:"Dopamine agonist", hl:"~6h",   risk:"Medium", unit:"mg", route:"oral", desc:"Older D2 agonist. Shorter half-life means more frequent dosing. More side effects than caber." },
+  { id:140, name:"Cabergoline",      cat:"prolactin", cls:"Dopamine agonist", hl:"~65h",  risk:"Medium", unit:"mg", route:"oral",
+    desc:"Long-acting dopamine agonist (Dostinex). Used clinically for hyperprolactinemia; in bodybuilding for managing prolactin elevation from 19-nor compounds like nandrolone and trenbolone.",
+    mech:"Selective D2 receptor agonist at the pituitary lactotrophs. Suppresses prolactin secretion via dopaminergic inhibition. High-dose, long-term use (>2mg/week, years) has been associated with cardiac valvulopathy in Parkinson's patients." },
+  { id:141, name:"Bromocriptine",    cat:"prolactin", cls:"Dopamine agonist", hl:"~6h",   risk:"Medium", unit:"mg", route:"oral",
+    desc:"Older D2 agonist used before cabergoline became standard. Shorter half-life requires more frequent dosing and the side-effect profile is heavier — nausea, dizziness, and orthostatic hypotension are common.",
+    mech:"D2 receptor agonist similar to cabergoline but less selective and shorter-acting. Also has weak D1 antagonism that contributes to the nausea and dizziness. Largely supplanted by cabergoline in modern practice." },
 
   // ── FGFR3 inhibitors ──
-  { id:160, name:"Vosoritide",       cat:"fgfr3", cls:"CNP analogue",       hl:"~28min", risk:"Medium", unit:"mcg", route:"SubQ", desc:"FDA-approved for achondroplasia in children. Promotes endochondral bone growth." },
-  { id:161, name:"Infigratinib",     cat:"fgfr3", cls:"FGFR inhibitor",     hl:"~33h",   risk:"High",   unit:"mg",  route:"oral", desc:"Pan-FGFR inhibitor. Approved for cholangiocarcinoma. Off-label height research." },
-  { id:162, name:"Erdafitinib",      cat:"fgfr3", cls:"FGFR inhibitor",     hl:"~59h",   risk:"High",   unit:"mg",  route:"oral", desc:"Approved for FGFR-altered urothelial cancer. Dermatologic and ophthalmic side effects." },
-  { id:163, name:"Pemigatinib",      cat:"fgfr3", cls:"FGFR1-3 inhibitor",  hl:"~15h",   risk:"High",   unit:"mg",  route:"oral", desc:"Selective FGFR1-3 inhibitor approved for cholangiocarcinoma." },
-  { id:164, name:"Futibatinib",      cat:"fgfr3", cls:"Irreversible FGFR",  hl:"~3h",    risk:"High",   unit:"mg",  route:"oral", desc:"Irreversible FGFR1-4 inhibitor. Newest in class. Phosphate elevation common." },
-  { id:165, name:"Derazantinib",     cat:"fgfr3", cls:"FGFR inhibitor",     hl:"~78h",   risk:"High",   unit:"mg",  route:"oral", desc:"Investigational FGFR1-3 inhibitor. Cholangiocarcinoma trials." },
+  { id:160, name:"Vosoritide",       cat:"fgfr3", cls:"CNP analogue",       hl:"~28min", risk:"Medium", unit:"mcg", route:"SubQ",
+    desc:"FDA-approved in 2021 for achondroplasia in children (Voxzogo). Subcutaneous daily injection; first disease-modifying treatment for the condition.",
+    mech:"Analogue of C-type natriuretic peptide (CNP). Binds NPR-B at the growth plate, antagonizing the FGFR3-mediated bone-growth inhibition characteristic of achondroplasia. Net result: increased endochondral bone elongation." },
+  { id:161, name:"Infigratinib",     cat:"fgfr3", cls:"FGFR inhibitor",     hl:"~33h",   risk:"High",   unit:"mg",  route:"oral",
+    desc:"Pan-FGFR inhibitor approved for FGFR2-altered cholangiocarcinoma. Off-label height research is limited by the toxicity profile — significant hyperphosphatemia, retinal toxicity, and nail changes.",
+    mech:"Reversible ATP-competitive inhibitor of FGFR1-4 kinases. In achondroplasia models it blocks the over-active FGFR3 signalling. The pan-FGFR action is why off-target toxicity is so prominent — hitting FGFR1/2/4 alongside the target." },
+  { id:162, name:"Erdafitinib",      cat:"fgfr3", cls:"FGFR inhibitor",     hl:"~59h",   risk:"High",   unit:"mg",  route:"oral",
+    desc:"Pan-FGFR inhibitor approved for FGFR-altered urothelial carcinoma. Significant dermatologic and ophthalmic toxicity (retinopathy, nail changes, hand-foot syndrome) — reserved for oncology indications.",
+    mech:"ATP-competitive inhibitor of FGFR1-4. Used in cancers with FGFR mutations. The retinal and nail toxicities stem from FGFR2's role in those tissues, which is hit alongside the target FGFR3." },
+  { id:163, name:"Pemigatinib",      cat:"fgfr3", cls:"FGFR1-3 inhibitor",  hl:"~15h",   risk:"High",   unit:"mg",  route:"oral",
+    desc:"Selective FGFR1-3 inhibitor approved for cholangiocarcinoma. More selective than pan-FGFR inhibitors — sparing FGFR4 reduces hepatic effects.",
+    mech:"Selective ATP-competitive inhibitor of FGFR1, 2, and 3, sparing FGFR4. Reduces hepatic side effects but maintains anti-tumour action. Hyperphosphatemia remains the dominant on-target adverse effect across the FGFR class." },
+  { id:164, name:"Futibatinib",      cat:"fgfr3", cls:"Irreversible FGFR",  hl:"~3h",    risk:"High",   unit:"mg",  route:"oral",
+    desc:"Irreversible pan-FGFR inhibitor — covalently binds the kinase domain. Newest entry in the class, approved for FGFR2-rearranged cholangiocarcinoma.",
+    mech:"Covalent inhibitor that binds a cysteine residue in the FGFR kinase domain. Irreversible binding provides prolonged inhibition versus reversible drugs. Same on-target hyperphosphatemia and retinal toxicity profile as the class." },
+  { id:165, name:"Derazantinib",     cat:"fgfr3", cls:"FGFR inhibitor",     hl:"~78h",   risk:"High",   unit:"mg",  route:"oral",
+    desc:"Investigational selective FGFR1-3 inhibitor in cholangiocarcinoma trials. Long half-life enables less frequent dosing than other FGFR drugs.",
+    mech:"Reversible inhibitor of FGFR1-3 with FGFR4 sparing. Long plasma half-life simplifies dosing. Phase 2 data shows tumour response in FGFR2-fusion patients; safety profile similar to other class members with hyperphosphatemia as the main on-target issue." },
 
   // ── HORMONES ──
-  { id:180, name:"Liothyronine (T3)",cat:"hormone", cls:"Thyroid hormone",  hl:"~1d",    risk:"Medium", unit:"mcg", route:"oral", desc:"Active thyroid hormone. Faster onset than T4. Used in cuts; risk of muscle loss and tachycardia." },
-  { id:181, name:"Levothyroxine (T4)", cat:"hormone", cls:"Thyroid hormone", hl:"~7d",   risk:"Low",    unit:"mcg", route:"oral", desc:"Standard thyroid replacement. Body converts to T3 at the appropriate rate." },
-  { id:182, name:"Insulin (Humalog)",cat:"hormone", cls:"Rapid insulin",    hl:"~4h",    risk:"High",   unit:"IU",  route:"SubQ", desc:"Rapid-acting. Bodybuilding peri-workout use is dangerous — hypoglycaemia risk is severe." },
-  { id:183, name:"Insulin (Humulin R)", cat:"hormone", cls:"Regular insulin", hl:"~6h",  risk:"High",   unit:"IU",  route:"SubQ", desc:"Standard regular insulin. Slower onset than rapid analogues. Same hypo risk." },
-  { id:184, name:"Estradiol",        cat:"hormone", cls:"Estrogen",         hl:"~1-7d",  risk:"Medium", unit:"mg",  route:"transdermal", desc:"For HRT and gender-affirming care. Routes: oral, transdermal, IM, SubQ." },
-  { id:185, name:"Progesterone",     cat:"hormone", cls:"Progestin",        hl:"~5min",  risk:"Low",    unit:"mg",  route:"oral", desc:"Bioidentical progesterone. Sleep, mood, and luteal-phase support." },
-  { id:186, name:"DHEA",             cat:"hormone", cls:"Adrenal hormone",  hl:"~12h",   risk:"Low",    unit:"mg",  route:"oral", desc:"Precursor to test and estrogens. Effects modest in younger people; meaningful in 40+." },
-  { id:187, name:"Pregnenolone",     cat:"hormone", cls:"Neurosteroid",     hl:"~1h",    risk:"Low",    unit:"mg",  route:"oral", desc:"Mother of all steroid hormones. Cognitive and mood effects reported." },
-  { id:188, name:"Melatonin",        cat:"hormone", cls:"Hormone",          hl:"~40min", risk:"Low",    unit:"mg",  route:"oral", desc:"Pineal hormone. Sleep latency aid. Most users overdose — 0.3-1mg is sufficient." },
-  { id:189, name:"HCG",              cat:"hormone", cls:"Gonadotropin",     hl:"~33h",   risk:"Low",    unit:"IU",  route:"SubQ", desc:"Mimics LH at the testes. Maintains testicular size and fertility on TRT or during PCT." },
+  { id:180, name:"Liothyronine (T3)",cat:"hormone", cls:"Thyroid hormone",  hl:"~1d",    risk:"Medium", unit:"mcg", route:"oral",
+    desc:"Active thyroid hormone (Cytomel). Used clinically for hypothyroidism where T4 doesn't convert effectively. Off-label fat-loss use carries real risks — muscle loss, tachycardia, and possible permanent thyroid axis suppression with prolonged use.",
+    mech:"Binds thyroid hormone receptors (TR-α, TR-β) in the cell nucleus, directly upregulating basal metabolic rate, mitochondrial activity, and protein turnover. Faster onset than T4 because no peripheral conversion step is needed." },
+  { id:181, name:"Levothyroxine (T4)", cat:"hormone", cls:"Thyroid hormone", hl:"~7d",   risk:"Low",    unit:"mcg", route:"oral",
+    desc:"Standard thyroid replacement medication (Synthroid). The body converts T4 to active T3 at the appropriate rate via tissue deiodinase enzymes.",
+    mech:"Prohormone — has minimal direct receptor activity. Peripheral deiodinase enzymes (mainly type 2 in tissues) convert T4 to active T3 as needed. The natural conversion rate is what makes T4 safer than direct T3 dosing for replacement therapy." },
+  { id:182, name:"Insulin (Humalog)",cat:"hormone", cls:"Rapid insulin",    hl:"~4h",    risk:"High",   unit:"IU",  route:"SubQ",
+    desc:"Rapid-acting insulin analogue (lispro). Used post-meal in diabetes management. Bodybuilding peri-workout use carries severe hypoglycemia risk — hospitalizations and deaths documented annually.",
+    mech:"Amino-acid swap (lysine-proline) prevents hexamer formation so it absorbs from the injection site fast — onset within 15 minutes. Binds insulin receptors and drives glucose uptake, glycogen synthesis, and protein synthesis in muscle." },
+  { id:183, name:"Insulin (Humulin R)", cat:"hormone", cls:"Regular insulin", hl:"~6h",  risk:"High",   unit:"IU",  route:"SubQ",
+    desc:"Standard regular human insulin. Slower onset than rapid analogues but a more predictable peri-workout window for the rare bodybuilder who uses it. The hypoglycemia risk is identical and severe.",
+    mech:"Unmodified human insulin in solution. Forms hexamers that must dissociate before absorption — slower onset (~30 minutes) and longer duration than rapid analogues. Same downstream insulin-receptor binding and glucose-uptake mechanism." },
+  { id:184, name:"Estradiol",        cat:"hormone", cls:"Estrogen",         hl:"~1-7d",  risk:"Medium", unit:"mg",  route:"transdermal",
+    desc:"Primary endogenous estrogen. Used in HRT for postmenopausal women and as the cornerstone of feminizing gender-affirming care. Multiple routes (oral, transdermal patch/gel, IM, SubQ) with different metabolic profiles and clotting-risk levels.",
+    mech:"Binds estrogen receptors α and β. ERα mediates breast and uterine effects (and feminizing changes), ERβ mediates many cardiovascular and CNS effects. Transdermal routes bypass first-pass liver metabolism, reducing the clotting risk that's tied to oral use." },
+  { id:185, name:"Progesterone",     cat:"hormone", cls:"Progestin",        hl:"~5min",  risk:"Low",    unit:"mg",  route:"oral",
+    desc:"Bioidentical progesterone. Used in HRT (paired with estrogen to protect the endometrium), fertility support, and as a sleep aid via its allosteric GABA-A receptor modulation.",
+    mech:"Binds progesterone receptors A and B for genomic effects (uterine support, breast tissue maturation). Its 5α-reduced metabolite allopregnanolone is a positive allosteric modulator of GABA-A — which is the mechanism behind the sedative/sleep effect." },
+  { id:186, name:"DHEA",             cat:"hormone", cls:"Adrenal hormone",  hl:"~12h",   risk:"Low",    unit:"mg",  route:"oral",
+    desc:"Adrenal hormone — declines from age 30 onward. Available as a supplement in the US; banned in many other countries as a steroid precursor. Effects are modest in younger users, more meaningful in 40+.",
+    mech:"Precursor in the steroid synthesis pathway — converts to androstenedione, then testosterone or estradiol depending on tissue enzyme expression. Direct receptor effects are limited; most benefit comes through downstream sex-hormone production." },
+  { id:187, name:"Pregnenolone",     cat:"hormone", cls:"Neurosteroid",     hl:"~1h",    risk:"Low",    unit:"mg",  route:"oral",
+    desc:"'Mother hormone' — the upstream precursor in adrenal steroid synthesis. Acts directly on the brain as a neurosteroid in addition to its hormone-precursor role.",
+    mech:"Synthesized from cholesterol; precursor to progesterone, DHEA, and all downstream steroid hormones. Direct modulator at NMDA and GABA-A receptors. Most reported cognitive and mood effects come from this neurosteroid action, not the precursor role." },
+  { id:188, name:"Melatonin",        cat:"hormone", cls:"Hormone",          hl:"~40min", risk:"Low",    unit:"mg",  route:"oral",
+    desc:"Pineal-gland hormone secreted in darkness. Sleep latency aid — but most consumer doses (3-10mg) are 10-100× the physiological amount, which can paradoxically worsen sleep architecture.",
+    mech:"Binds MT1 and MT2 receptors in the suprachiasmatic nucleus, signalling circadian darkness to the body's master clock. Lower doses (0.3-1mg) better mimic the natural pulse than high consumer doses, which produce supraphysiological exposure overnight." },
+  { id:189, name:"HCG",              cat:"hormone", cls:"Gonadotropin",     hl:"~33h",   risk:"Low",    unit:"IU",  route:"SubQ",
+    desc:"Human chorionic gonadotropin. Originally extracted from pregnant urine; now recombinant. Used during TRT to maintain testicular function and as part of PCT protocols.",
+    mech:"Structurally similar to LH — binds the same LH/CG receptor on testicular Leydig cells, driving testosterone production and maintaining testicular volume. Sustained HCG eventually desensitizes Leydig cells, which is why pulsed/intermittent dosing is preferred." },
 
   // ── MEDICATIONS ──
-  { id:210, name:"Metformin",        cat:"medication", cls:"Biguanide",     hl:"~6h",    risk:"Low",    unit:"mg",  route:"oral", desc:"First-line diabetic med. Improves insulin sensitivity. Mild GI issues; B12 depletion long-term." },
-  { id:211, name:"Finasteride",      cat:"medication", cls:"5α-reductase",  hl:"~8h",    risk:"Medium", unit:"mg",  route:"oral", desc:"Blocks Type 2 5α-reductase. Hair retention. Sexual side effects in a minority — controversial." },
-  { id:212, name:"Dutasteride",      cat:"medication", cls:"5α-reductase",  hl:"~5wk",   risk:"Medium", unit:"mg",  route:"oral", desc:"Blocks Types 1 and 2 5α-reductase. More potent than finasteride. Long washout." },
-  { id:213, name:"Tadalafil",        cat:"medication", cls:"PDE5 inhibitor", hl:"~17h",  risk:"Low",    unit:"mg",  route:"oral", desc:"Cialis. Long-acting PDE5. Daily low-dose used for ED, BPH, and cardiovascular benefits." },
-  { id:214, name:"Sildenafil",       cat:"medication", cls:"PDE5 inhibitor", hl:"~4h",   risk:"Low",    unit:"mg",  route:"oral", desc:"Viagra. Short-acting PDE5. Pre-activity use only. Common side effect: facial flushing." },
-  { id:215, name:"Minoxidil",        cat:"medication", cls:"Vasodilator",   hl:"~4h",    risk:"Low",    unit:"mg",  route:"topical", desc:"Topical or oral. Vasodilator originally for BP. Hair-loss treatment via increased follicle perfusion." },
-  { id:216, name:"Modafinil",        cat:"medication", cls:"Wakefulness agent", hl:"~13h", risk:"Medium", unit:"mg", route:"oral", desc:"Provigil. Eugeroic. Used off-label for focus and shift-work. Dependence rare but possible." },
-  { id:217, name:"Rapamycin",        cat:"medication", cls:"mTOR inhibitor", hl:"~62h",  risk:"Medium", unit:"mg",  route:"oral", desc:"Sirolimus. mTOR inhibitor. Longevity research focus; immunosuppressant at high doses." },
-  { id:218, name:"Acarbose",         cat:"medication", cls:"α-glucosidase inhibitor", hl:"~2h", risk:"Low", unit:"mg", route:"oral", desc:"Slows carb absorption. Reduces postprandial glucose spikes. GI side effects common." },
-  { id:219, name:"Desmopressin",     cat:"medication", cls:"Vasopressin analogue", hl:"~3h", risk:"Medium", unit:"mcg", route:"sublingual", desc:"Synthetic vasopressin. Used for nocturia, von Willebrand disease, and bodybuilding for muscle 'fullness'." },
-  { id:220, name:"Telmisartan",      cat:"medication", cls:"ARB / PPARγ partial agonist", hl:"~24h", risk:"Low", unit:"mg", route:"oral", desc:"Angiotensin II receptor blocker with metabolic benefits beyond BP. Common BP support during AAS cycles, especially tren." },
-  { id:221, name:"Lisinopril",       cat:"medication", cls:"ACE inhibitor", hl:"~12h", risk:"Low", unit:"mg", route:"oral", desc:"First-line BP medication. Widely used. ACE-cough side effect common; switch to ARB if it appears." },
+  { id:210, name:"Metformin",        cat:"medication", cls:"Biguanide",     hl:"~6h",    risk:"Low",    unit:"mg",  route:"oral",
+    desc:"First-line type-2 diabetes medication for over 60 years. Improves insulin sensitivity with a mild weight effect; growing longevity research interest at lower doses in non-diabetic users.",
+    mech:"Activates AMP-activated protein kinase (AMPK) in liver and skeletal muscle. Suppresses hepatic gluconeogenesis (the main glucose-lowering effect) and increases peripheral insulin sensitivity. Mitochondrial complex I inhibition is the upstream trigger for AMPK activation." },
+  { id:211, name:"Finasteride",      cat:"medication", cls:"5α-reductase",  hl:"~8h",    risk:"Medium", unit:"mg",  route:"oral",
+    desc:"Type 2 5α-reductase inhibitor. FDA-approved for BPH (5mg) and male pattern hair loss (1mg). Persistent post-finasteride syndrome has been reported in a minority — the mechanism remains controversial.",
+    mech:"Inhibits 5α-reductase type 2, the enzyme that converts testosterone to dihydrotestosterone (DHT). Lowers scalp and prostate DHT by roughly 60%. Doesn't significantly affect type 1, which dominates in skin and brain." },
+  { id:212, name:"Dutasteride",      cat:"medication", cls:"5α-reductase",  hl:"~5wk",   risk:"Medium", unit:"mg",  route:"oral",
+    desc:"Pan-5α-reductase inhibitor (types 1 + 2). More potent and longer-acting than finasteride. The 5-week half-life means washout takes months because of strong tissue binding.",
+    mech:"Inhibits 5α-reductase types 1 AND 2, lowering total DHT by ~90% versus finasteride's ~60%. The added type-1 inhibition reduces DHT in skin and brain, which improves hair outcomes but may explain slightly higher reports of sexual side effects." },
+  { id:213, name:"Tadalafil",        cat:"medication", cls:"PDE5 inhibitor", hl:"~17h",  risk:"Low",    unit:"mg",  route:"oral",
+    desc:"Long-acting PDE5 inhibitor (Cialis). 17-hour half-life enables daily low-dose protocols used for ED, BPH, and cardiovascular research applications.",
+    mech:"Inhibits phosphodiesterase-5, the enzyme that breaks down cGMP. Sustained cGMP means sustained vascular smooth-muscle relaxation (vasodilation). Selective for PDE5 over related isoforms, which is why the side-effect profile is cleaner than sildenafil." },
+  { id:214, name:"Sildenafil",       cat:"medication", cls:"PDE5 inhibitor", hl:"~4h",   risk:"Low",    unit:"mg",  route:"oral",
+    desc:"Short-acting PDE5 inhibitor (Viagra). The original PDE5 inhibitor — found by accident during cardiovascular research at Pfizer in the 1990s.",
+    mech:"Same mechanism as tadalafil — PDE5 inhibition raises vascular cGMP and produces vasodilation. Less selective than tadalafil, which is why facial flushing and blue-tinged vision (PDE6 cross-reactivity in the retina) are more common." },
+  { id:215, name:"Minoxidil",        cat:"medication", cls:"Vasodilator",   hl:"~4h",    risk:"Low",    unit:"mg",  route:"topical",
+    desc:"Originally a vasodilator for hypertension; topical formulation for hair loss is now the dominant use. Oral low-dose minoxidil has become increasingly popular off-label for hair retention.",
+    mech:"Potassium channel opener — relaxes vascular smooth muscle. The hair-loss benefit comes from increased follicle perfusion AND direct prolongation of the anagen (growth) phase. Conversion to the active sulfate form requires the SULT1A1 enzyme, which varies between individuals." },
+  { id:216, name:"Modafinil",        cat:"medication", cls:"Wakefulness agent", hl:"~13h", risk:"Medium", unit:"mg", route:"oral",
+    desc:"Wakefulness-promoting agent (Provigil). FDA-approved for narcolepsy and shift-work disorder; widely used off-label for cognitive enhancement and focus.",
+    mech:"Weak dopamine reuptake inhibitor with selective effects on orexin/hypocretin neurons in the hypothalamus. Promotes wakefulness without the broad CNS stimulation of amphetamines. Tolerance is modest and dependence is rare relative to traditional stimulants." },
+  { id:217, name:"Rapamycin",        cat:"medication", cls:"mTOR inhibitor", hl:"~62h",  risk:"Medium", unit:"mg",  route:"oral",
+    desc:"Sirolimus — originally isolated from a soil bacterium on Rapa Nui (Easter Island). Approved as an immunosuppressant for transplant rejection; major longevity research interest at lower, pulsed doses.",
+    mech:"Binds FKBP12 and the complex inhibits mTOR complex 1 (mTORC1). mTORC1 suppression triggers autophagy and reduces anabolic signalling — animal studies show robust lifespan extension. High daily doses immunosuppress; weekly pulses may not." },
+  { id:218, name:"Acarbose",         cat:"medication", cls:"α-glucosidase inhibitor", hl:"~2h", risk:"Low", unit:"mg", route:"oral",
+    desc:"α-glucosidase inhibitor for type 2 diabetes. Slows post-meal glucose spikes — flatulence is the dominant side effect because undigested carbs ferment in the colon.",
+    mech:"Inhibits α-glucosidase enzymes in the small intestine that break down complex carbohydrates into absorbable monosaccharides. Undigested carbs reach the colon (hence the GI side effects), and the post-meal glucose curve flattens substantially." },
+  { id:219, name:"Desmopressin",     cat:"medication", cls:"Vasopressin analogue", hl:"~3h", risk:"Medium", unit:"mcg", route:"sublingual",
+    desc:"Synthetic vasopressin analogue (DDAVP). Used clinically for nocturnal enuresis, central diabetes insipidus, and von Willebrand disease. Off-label bodybuilding use exploits the water retention for muscle 'fullness'.",
+    mech:"Selective V2 vasopressin receptor agonist with minimal V1 (vasoconstriction) activity. Increases kidney water reabsorption via aquaporin channel insertion into collecting duct cells. The water retention can drive hyponatremia if fluid intake isn't managed." },
+  { id:220, name:"Telmisartan",      cat:"medication", cls:"ARB / PPARγ partial agonist", hl:"~24h", risk:"Low", unit:"mg", route:"oral",
+    desc:"Angiotensin II receptor blocker (Micardis). Standard BP medication with a bonus PPARγ partial-agonist effect — improves insulin sensitivity alongside the BP control. Commonly used to manage BP during AAS cycles, especially trenbolone.",
+    mech:"Blocks the AT1 receptor for angiotensin II — vasodilation and reduced aldosterone secretion. Distinguishing feature is PPARγ partial agonism, which adds metabolic benefits (insulin sensitivity, lipid improvements) not seen with other ARBs in its class." },
+  { id:221, name:"Lisinopril",       cat:"medication", cls:"ACE inhibitor", hl:"~12h", risk:"Low", unit:"mg", route:"oral",
+    desc:"ACE inhibitor — first-line blood-pressure medication worldwide. Famous ACE-cough side effect occurs in roughly 10-20% of users; switching to an ARB resolves it.",
+    mech:"Inhibits angiotensin-converting enzyme so angiotensin I isn't converted to angiotensin II — less vasoconstriction, less aldosterone. ACE also breaks down bradykinin; the accumulated bradykinin is what causes the characteristic dry cough." },
 
   // ── VITAMINS & MINERALS ──
-  { id:240, name:"Vitamin D3",       cat:"vitamin", cls:"Fat-soluble vitamin", hl:"~weeks", risk:"Low",  unit:"IU",  route:"oral", desc:"Cholecalciferol. Most are deficient. Co-factor with K2 for bone and cardiovascular health." },
-  { id:241, name:"Vitamin K2 (MK-7)", cat:"vitamin", cls:"Fat-soluble vitamin", hl:"~3d", risk:"Low",   unit:"mcg", route:"oral", desc:"Directs calcium to bones. Essential alongside high-dose D3 to prevent arterial calcification." },
-  { id:242, name:"Vitamin C",        cat:"vitamin", cls:"Water-soluble vitamin", hl:"~30min", risk:"Low", unit:"mg", route:"oral", desc:"Ascorbic acid. Antioxidant, collagen synthesis. High doses cause GI upset." },
-  { id:243, name:"Vitamin B12",      cat:"vitamin", cls:"Water-soluble vitamin", hl:"~6d", risk:"Low",  unit:"mcg", route:"sublingual", desc:"Methylcobalamin preferred. Energy and neurological function. Vegans and metformin users at risk." },
-  { id:244, name:"Vitamin B6",       cat:"vitamin", cls:"Water-soluble vitamin", hl:"~25d", risk:"Low", unit:"mg", route:"oral", desc:"P5P preferred form. Critical for neurotransmitter synthesis. >100mg/d long-term causes neuropathy." },
-  { id:245, name:"Folate (Methylated)", cat:"vitamin", cls:"Water-soluble vitamin", hl:"~3h", risk:"Low", unit:"mcg", route:"oral", desc:"L-methylfolate (5-MTHF). Bypasses MTHFR variants. Critical for methylation cycles." },
-  { id:246, name:"Magnesium Glycinate", cat:"vitamin", cls:"Mineral",       hl:"~varies", risk:"Low",   unit:"mg",  route:"oral", desc:"Highly bioavailable form. Calming, sleep-supporting. Preferred over oxide for absorption." },
-  { id:247, name:"Zinc Picolinate",  cat:"vitamin", cls:"Mineral",          hl:"~varies", risk:"Low",   unit:"mg",  route:"oral", desc:"Immune, hormonal, and reproductive function. >40mg/d long-term causes copper deficiency." },
-  { id:248, name:"Boron",            cat:"vitamin", cls:"Trace mineral",    hl:"~21h",   risk:"Low",    unit:"mg",  route:"oral", desc:"May increase free testosterone via SHBG modulation. Bone and joint health support." },
+  { id:240, name:"Vitamin D3",       cat:"vitamin", cls:"Fat-soluble vitamin", hl:"~weeks", risk:"Low",  unit:"IU",  route:"oral",
+    desc:"Cholecalciferol — produced in skin from UVB exposure to 7-dehydrocholesterol. Most northern-hemisphere populations are deficient because of latitude, indoor lifestyle, and sunscreen use.",
+    mech:"Converted in the liver to 25-OH-D (the storage form measured on blood panels), then in the kidney to active 1,25-(OH)2-D (calcitriol). Binds the vitamin D receptor (VDR), affecting calcium homeostasis, immune function, and gene expression across ~5% of the human genome." },
+  { id:241, name:"Vitamin K2 (MK-7)", cat:"vitamin", cls:"Fat-soluble vitamin", hl:"~3d", risk:"Low",   unit:"mcg", route:"oral",
+    desc:"Menaquinone-7 — the long-chain K2 form. Essential alongside high-dose D3 to direct supplemented calcium to bone rather than arteries.",
+    mech:"Activates Matrix Gla Protein (MGP), which prevents arterial calcification, AND osteocalcin, which directs calcium into bone matrix. Without sufficient K2, supplemented D3 can drive calcium into the wrong tissues — accelerating vascular calcification." },
+  { id:242, name:"Vitamin C",        cat:"vitamin", cls:"Water-soluble vitamin", hl:"~30min", risk:"Low", unit:"mg", route:"oral",
+    desc:"Ascorbic acid — water-soluble antioxidant and cofactor for collagen synthesis. Humans (unlike most mammals) can't synthesize it, but most modern diets provide adequate amounts.",
+    mech:"Cofactor for prolyl and lysyl hydroxylases (collagen cross-linking) and for several biosynthetic and gene-regulatory enzymes. Acts as an electron donor for ROS neutralization. Bowel tolerance (osmotic diarrhea) limits practical high oral dosing." },
+  { id:243, name:"Vitamin B12",      cat:"vitamin", cls:"Water-soluble vitamin", hl:"~6d", risk:"Low",  unit:"mcg", route:"sublingual",
+    desc:"Cobalamin — essential for neurological function and red blood cell production. Methylcobalamin is the preferred form for absorption and methylation support. Vegans and long-term metformin users are at deficiency risk.",
+    mech:"Cofactor for methionine synthase (converts homocysteine to methionine, supports methylation cycles) and methylmalonyl-CoA mutase (fat metabolism). Deficiency causes megaloblastic anemia and, if prolonged, irreversible peripheral nerve damage." },
+  { id:244, name:"Vitamin B6",       cat:"vitamin", cls:"Water-soluble vitamin", hl:"~25d", risk:"Low", unit:"mg", route:"oral",
+    desc:"Pyridoxine. P5P (pyridoxal-5-phosphate) is the active coenzyme form. Critical for neurotransmitter synthesis and amino-acid metabolism — but dangerous in excess.",
+    mech:"Cofactor for over 100 enzymes — including those that synthesize serotonin, dopamine, and GABA. Long-term doses above 100mg/day can paradoxically cause peripheral neuropathy via sensory neuron toxicity, so more isn't always better." },
+  { id:245, name:"Folate (Methylated)", cat:"vitamin", cls:"Water-soluble vitamin", hl:"~3h", risk:"Low", unit:"mcg", route:"oral",
+    desc:"L-methylfolate (5-MTHF) — the active form that bypasses MTHFR enzyme variants. Critical for methylation cycles, DNA synthesis, and red cell production.",
+    mech:"Donates methyl groups in the homocysteine-to-methionine remethylation cycle. The methylated form is needed for the ~40% of people with at least one MTHFR variant who don't efficiently convert synthetic folic acid into the active form." },
+  { id:246, name:"Magnesium Glycinate", cat:"vitamin", cls:"Mineral",       hl:"~varies", risk:"Low",   unit:"mg",  route:"oral",
+    desc:"Highly bioavailable, well-tolerated magnesium form. The glycine chelation prevents the GI distress that plagues magnesium oxide and other inorganic salts.",
+    mech:"Magnesium is a cofactor for ~600 enzymes — most critically those involving ATP. Glycinate chelation allows transcellular absorption with minimal osmotic load on the gut. Calming effect comes from NMDA receptor modulation and HPA axis attenuation." },
+  { id:247, name:"Zinc Picolinate",  cat:"vitamin", cls:"Mineral",          hl:"~varies", risk:"Low",   unit:"mg",  route:"oral",
+    desc:"Highly bioavailable zinc form for immune, hormonal, and reproductive function. Critical not to exceed ~40mg/day long-term — chronic high zinc competes with copper absorption and causes deficiency.",
+    mech:"Cofactor for ~300 enzymes including those that modulate 5α-reductase and aromatase activity. Critical for testosterone synthesis in Leydig cells and for immune-cell function. Picolinate chelation provides better absorption than oxide or carbonate forms." },
+  { id:248, name:"Boron",            cat:"vitamin", cls:"Trace mineral",    hl:"~21h",   risk:"Low",    unit:"mg",  route:"oral",
+    desc:"Trace mineral with limited but interesting research suggesting effects on SHBG, free testosterone, and bone/joint health. The doses needed for hormonal effects (~10mg/day) are well above typical dietary intake.",
+    mech:"Mechanism remains incompletely understood. Best evidence: lowers SHBG, raising the free testosterone fraction. Likely also affects vitamin D metabolism and bone matrix integrity through subtle enzymatic effects on steroid and mineral homeostasis." },
 
   // ── SUPPLEMENTS ──
-  { id:270, name:"Omega-3 (EPA/DHA)",cat:"supplement", cls:"Essential fatty acid", hl:"~varies", risk:"Low", unit:"mg", route:"oral", desc:"Fish oil. Anti-inflammatory, cardiovascular, brain health. EPA-heavy for mood, DHA-heavy for cognition." },
-  { id:271, name:"Creatine Monohydrate", cat:"supplement", cls:"Performance", hl:"~3h",  risk:"Low",    unit:"g",   route:"oral", desc:"Most-researched supplement. Strength, power, hydration, neurological support. Daily 5g." },
-  { id:272, name:"Ashwagandha",      cat:"supplement", cls:"Adaptogen",     hl:"~varies", risk:"Low",   unit:"mg",  route:"oral", desc:"KSM-66 or Sensoril extracts. Cortisol-lowering, mild test-supportive, anxiolytic." },
-  { id:273, name:"Turkesterone",     cat:"supplement", cls:"Ecdysteroid",   hl:"~varies", risk:"Low",   unit:"mg",  route:"oral", desc:"Ajuga turkestanica extract. Anabolic claims weak in humans; modest performance benefits." },
-  { id:274, name:"Berberine",        cat:"supplement", cls:"Alkaloid",      hl:"~5h",    risk:"Low",    unit:"mg",  route:"oral", desc:"Glucose disposal, AMPK activation, lipid improvements. Often called 'nature's metformin'." },
-  { id:275, name:"NAC",              cat:"supplement", cls:"Amino acid",    hl:"~6h",    risk:"Low",    unit:"mg",  route:"oral", desc:"N-acetylcysteine. Glutathione precursor. Liver support, mucolytic, mental health applications." },
-  { id:276, name:"TUDCA",            cat:"supplement", cls:"Bile acid",     hl:"~varies", risk:"Low",   unit:"mg",  route:"oral", desc:"Tauroursodeoxycholic acid. Liver protective, especially during oral steroid use." },
-  { id:277, name:"CoQ10 (Ubiquinol)",cat:"supplement", cls:"Antioxidant",   hl:"~33h",   risk:"Low",    unit:"mg",  route:"oral", desc:"Mitochondrial cofactor. Particularly relevant for those on statins or over 40." },
-  { id:278, name:"NMN",              cat:"supplement", cls:"NAD+ precursor", hl:"~varies", risk:"Low",  unit:"mg",  route:"oral", desc:"Nicotinamide mononucleotide. NAD+ precursor. Sinclair-popularised longevity protocol." },
-  { id:279, name:"NR (Nicotinamide Riboside)", cat:"supplement", cls:"NAD+ precursor", hl:"~varies", risk:"Low", unit:"mg", route:"oral", desc:"Alternative NAD+ precursor. Tru Niagen. Better-tolerated than niacin." },
-  { id:280, name:"Tongkat Ali",      cat:"supplement", cls:"Botanical",     hl:"~varies", risk:"Low",   unit:"mg",  route:"oral", desc:"Eurycoma longifolia. Eurycomanone-standardised extract. Modest test-supportive, libido benefits." },
-  { id:281, name:"Fadogia Agrestis", cat:"supplement", cls:"Botanical",     hl:"~varies", risk:"Low",   unit:"mg",  route:"oral", desc:"Often paired with Tongkat. Some test-elevation claims; long-term safety data limited." },
-  { id:282, name:"Cistanche",        cat:"supplement", cls:"Botanical",     hl:"~varies", risk:"Low",   unit:"mg",  route:"oral", desc:"Cistanche tubulosa. Echinacosides; libido, energy, cognitive claims." },
-  { id:283, name:"Alpha GPC",        cat:"supplement", cls:"Choline source", hl:"~4h",   risk:"Low",    unit:"mg",  route:"oral", desc:"Highly bioavailable choline. Acute focus and acetylcholine support. Pre-workout or AM use." },
-  { id:284, name:"Apigenin",         cat:"supplement", cls:"Flavonoid",     hl:"~varies", risk:"Low",   unit:"mg",  route:"oral", desc:"Found in chamomile. Mild aromatase inhibition; sleep and anxiolytic effects." },
-  { id:285, name:"Inositol (Myo)",   cat:"supplement", cls:"Pseudovitamin", hl:"~varies", risk:"Low",   unit:"g",   route:"oral", desc:"Insulin sensitivity, ovarian function (PCOS), anxiety. Typically dosed in grams." },
-  { id:286, name:"L-Carnitine",      cat:"supplement", cls:"Amino acid",    hl:"~varies", risk:"Low",   unit:"mg",  route:"oral", desc:"Fat oxidation, mitochondrial function. ALCAR for cognitive use; tartrate for performance." },
-  { id:287, name:"Taurine",          cat:"supplement", cls:"Amino acid",    hl:"~1h",    risk:"Low",    unit:"g",   route:"oral", desc:"Cardio-protective amino acid. Counters cramping on cycles; recent longevity research interest." },
-  { id:288, name:"Glycine",          cat:"supplement", cls:"Amino acid",    hl:"~varies", risk:"Low",   unit:"g",   route:"oral", desc:"Inhibitory neurotransmitter. 3g pre-bed for sleep depth. Methylation buffer." },
-  { id:289, name:"Spermidine",       cat:"supplement", cls:"Polyamine",     hl:"~varies", risk:"Low",   unit:"mg",  route:"oral", desc:"Polyamine. Promotes autophagy. Wheat-germ-derived; longevity research interest." },
+  { id:270, name:"Omega-3 (EPA/DHA)",cat:"supplement", cls:"Essential fatty acid", hl:"~varies", risk:"Low", unit:"mg", route:"oral",
+    desc:"Fish oil — eicosapentaenoic acid (EPA) and docosahexaenoic acid (DHA). Anti-inflammatory and cardiovascular research foundations are among the strongest in nutritional science.",
+    mech:"Incorporated into cell membranes, shifting eicosanoid synthesis toward anti-inflammatory Series-3 prostaglandins rather than pro-inflammatory Series-2. EPA dominates the mood and triglyceride effects; DHA dominates brain structural support." },
+  { id:271, name:"Creatine Monohydrate", cat:"supplement", cls:"Performance", hl:"~3h",  risk:"Low",    unit:"g",   route:"oral",
+    desc:"Most-researched supplement in sports nutrition with hundreds of trials. Strength, power, hydration, and increasingly neurological support. Daily 5g maintenance with no need to load.",
+    mech:"Stored as phosphocreatine in muscle and brain — donates a phosphate to ADP to rapidly regenerate ATP during short, intense work. Also raises intracellular water content (cell volumization), which itself signals anabolism through cell-swelling pathways." },
+  { id:272, name:"Ashwagandha",      cat:"supplement", cls:"Adaptogen",     hl:"~varies", risk:"Low",   unit:"mg",  route:"oral",
+    desc:"Withania somnifera — adaptogenic herb with the largest body of clinical research among Ayurvedic compounds. KSM-66 and Sensoril are the validated, standardized extracts with peer-reviewed efficacy.",
+    mech:"Withanolide-mediated modulation of the HPA axis significantly lowers the cortisol response to stress. Also has modest aromatase-inhibiting and SHBG-lowering effects, accounting for the mild testosterone elevation seen across trials." },
+  { id:273, name:"Turkesterone",     cat:"supplement", cls:"Ecdysteroid",   hl:"~varies", risk:"Low",   unit:"mg",  route:"oral",
+    desc:"Ecdysteroid from the Ajuga turkestanica plant. Popular online claims around 'natural anabolic' effects; controlled human studies are sparse and unimpressive.",
+    mech:"Activates estrogen receptor β (NOT androgen receptors despite the marketing). Some effect on protein synthesis via ERβ signalling but nothing comparable to anabolic steroids. Doesn't suppress HPTA because it doesn't touch the androgen axis at all." },
+  { id:274, name:"Berberine",        cat:"supplement", cls:"Alkaloid",      hl:"~5h",    risk:"Low",    unit:"mg",  route:"oral",
+    desc:"Plant alkaloid from goldenseal, barberry, and other plants. Glucose-lowering effects rival metformin in mild type-2 diabetes, hence the 'nature's metformin' nickname.",
+    mech:"AMPK activator (same upstream target as metformin). Improves insulin sensitivity, reduces hepatic gluconeogenesis, and lowers lipid levels. Also has direct antimicrobial effects in the gut that may favorably alter the microbiome." },
+  { id:275, name:"NAC",              cat:"supplement", cls:"Amino acid",    hl:"~6h",    risk:"Low",    unit:"mg",  route:"oral",
+    desc:"N-acetylcysteine — cysteine prodrug with use cases ranging from acetaminophen overdose to mental health (OCD, depression) and respiratory disease.",
+    mech:"Donates cysteine for glutathione synthesis, replenishing the cell's main antioxidant. The free thiol group also directly breaks disulfide bonds in mucus (mucolytic action). CNS effects come from glutamate modulation in the prefrontal cortex." },
+  { id:276, name:"TUDCA",            cat:"supplement", cls:"Bile acid",     hl:"~varies", risk:"Low",   unit:"mg",  route:"oral",
+    desc:"Tauroursodeoxycholic acid — bile acid researched for liver protection, endoplasmic-reticulum stress reduction, and cholestatic liver disease.",
+    mech:"Reduces endoplasmic-reticulum stress and prevents apoptosis in hepatocytes. Displaces toxic hydrophobic bile acids in the bile pool with this hydrophilic alternative. Especially useful during oral steroid cycles to mitigate the liver burden." },
+  { id:277, name:"CoQ10 (Ubiquinol)",cat:"supplement", cls:"Antioxidant",   hl:"~33h",   risk:"Low",    unit:"mg",  route:"oral",
+    desc:"Mitochondrial coenzyme Q10 in its reduced ubiquinol form (the active state). Cellular synthesis declines with age and is inhibited by statins — making supplementation particularly relevant for 40+ or statin users.",
+    mech:"Electron carrier in the mitochondrial electron transport chain (between complex I and III). Also acts as a lipophilic antioxidant protecting membranes from peroxidation. Statin-induced muscle pain is partially mediated by reduced CoQ10 synthesis." },
+  { id:278, name:"NMN",              cat:"supplement", cls:"NAD+ precursor", hl:"~varies", risk:"Low",  unit:"mg",  route:"oral",
+    desc:"Nicotinamide mononucleotide — direct NAD+ precursor popularised by David Sinclair's longevity research at Harvard. Whether oral NMN actually raises tissue NAD+ in humans is still debated.",
+    mech:"Converted to NAD+ via NMNAT enzymes after cellular uptake. NAD+ is required for sirtuin activity, DNA repair (PARPs), and mitochondrial function — all of which decline measurably with age. The supplementation hypothesis is replacement of age-related decline." },
+  { id:279, name:"NR (Nicotinamide Riboside)", cat:"supplement", cls:"NAD+ precursor", hl:"~varies", risk:"Low", unit:"mg", route:"oral",
+    desc:"Alternative NAD+ precursor (Tru Niagen). Better-tolerated than niacin — no flushing reaction. Same downstream NAD+ uplift as NMN in human trials.",
+    mech:"Phosphorylated to NMN, then converted to NAD+. The pathway has one extra step versus NMN supplementation but avoids the flushing reaction of high-dose niacin via a separate metabolic route. Similar tissue NAD+ effects in trials." },
+  { id:280, name:"Tongkat Ali",      cat:"supplement", cls:"Botanical",     hl:"~varies", risk:"Low",   unit:"mg",  route:"oral",
+    desc:"Eurycoma longifolia root extract. Eurycomanone-standardized extracts (e.g., Physta) have the most clinical research support — modest but real testosterone and libido effects.",
+    mech:"Eurycomanone increases steroidogenic enzyme activity and reduces SHBG — modestly raising free testosterone. Also has direct stress-axis effects, which is why fatigue improvement and libido benefits frequently appear together in trials." },
+  { id:281, name:"Fadogia Agrestis", cat:"supplement", cls:"Botanical",     hl:"~varies", risk:"Low",   unit:"mg",  route:"oral",
+    desc:"African shrub root popularized in fitness circles. Rat studies suggest testosterone elevation; human data is virtually absent. Often stacked with Tongkat Ali on theoretical complementarity, not evidence.",
+    mech:"Proposed mechanism is increased Leydig-cell sensitivity to LH and possibly direct LH stimulation — but solid human data is missing. The lack of long-term safety data is the main reason cycling on/off is recommended by users." },
+  { id:282, name:"Cistanche",        cat:"supplement", cls:"Botanical",     hl:"~varies", risk:"Low",   unit:"mg",  route:"oral",
+    desc:"Desert plant (Cistanche tubulosa) extract. Echinacosides are the standardized constituent. Traditional Chinese Medicine use for kidney/yang tonification with libido and energy claims.",
+    mech:"Echinacosides and acteoside have mixed effects: weak phytoestrogen activity, anti-inflammatory action, and neuroprotection. Effects on libido and energy are likely multifactorial rather than a single clean receptor mechanism." },
+  { id:283, name:"Alpha GPC",        cat:"supplement", cls:"Choline source", hl:"~4h",   risk:"Low",    unit:"mg",  route:"oral",
+    desc:"α-glycerophosphocholine — one of the most bioavailable choline forms. Used as a nootropic and in clinical research for age-related cognitive decline.",
+    mech:"Crosses the blood-brain barrier and donates choline for acetylcholine synthesis. Also a phospholipid precursor supporting cell-membrane integrity. Acute focus benefit is dose-dependent; chronic dosing supports the membrane phospholipid pool." },
+  { id:284, name:"Apigenin",         cat:"supplement", cls:"Flavonoid",     hl:"~varies", risk:"Low",   unit:"mg",  route:"oral",
+    desc:"Flavonoid found in chamomile, parsley, and other plants. Mild aromatase inhibition AND GABA-A modulation explain the sleep and stress effects.",
+    mech:"Binds GABA-A receptors as a positive allosteric modulator (similar mechanism to benzodiazepines but much weaker). Also weakly inhibits aromatase. Provides antioxidant and anti-inflammatory activity at higher doses." },
+  { id:285, name:"Inositol (Myo)",   cat:"supplement", cls:"Pseudovitamin", hl:"~varies", risk:"Low",   unit:"g",   route:"oral",
+    desc:"Myo-inositol — sugar alcohol that acts as a second messenger for several hormone receptors. Strongest clinical evidence is for PCOS and insulin sensitivity. Typically dosed in grams.",
+    mech:"Component of phosphatidylinositol — the precursor for inositol triphosphate (IP3), a second messenger in insulin and FSH signalling. Restoring cellular inositol normalizes ovarian function in PCOS and improves cellular insulin response." },
+  { id:286, name:"L-Carnitine",      cat:"supplement", cls:"Amino acid",    hl:"~varies", risk:"Low",   unit:"mg",  route:"oral",
+    desc:"Amino-acid derivative critical for transporting long-chain fatty acids into mitochondria. Endogenous synthesis is usually adequate; supplementation effects are modest. ALCAR (acetyl form) for cognitive use; L-carnitine L-tartrate for performance.",
+    mech:"Shuttles long-chain fatty acids across the inner mitochondrial membrane as carnitine-acylcarnitine for β-oxidation. ALCAR crosses the blood-brain barrier and provides cognitive effects via acetyl-CoA donation in neurons." },
+  { id:287, name:"Taurine",          cat:"supplement", cls:"Amino acid",    hl:"~1h",    risk:"Low",    unit:"g",   route:"oral",
+    desc:"Conditionally essential amino acid. Cardioprotective, supports eye health, and recently the subject of major longevity research after a 2023 Cell paper showed lifespan extension in animals.",
+    mech:"Bile-acid conjugation, membrane stabilization, calcium homeostasis modulation, and osmotic regulation. The cramping-relief effect on AAS cycles is via correction of the taurine depletion that some compounds (notably trenbolone) induce." },
+  { id:288, name:"Glycine",          cat:"supplement", cls:"Amino acid",    hl:"~varies", risk:"Low",   unit:"g",   route:"oral",
+    desc:"Simplest amino acid. Functions as an inhibitory neurotransmitter in the spinal cord and brainstem. 3g pre-bed reliably improves sleep depth and reduces core body temperature.",
+    mech:"Binds inhibitory glycine receptors (separate from GABA) and acts as a co-agonist at NMDA receptors. Pre-bed dosing drops core body temperature by promoting peripheral vasodilation — which improves sleep onset and depth." },
+  { id:289, name:"Spermidine",       cat:"supplement", cls:"Polyamine",     hl:"~varies", risk:"Low",   unit:"mg",  route:"oral",
+    desc:"Endogenous polyamine that declines with age. Wheat-germ-derived extracts are the most studied for autophagy induction and lifespan support.",
+    mech:"Induces autophagy through inhibition of acetyltransferase EP300 — autophagy is the cellular cleanup process that maintains protein quality across the lifespan. Animal studies show robust lifespan extension; human data is suggestive but early." },
 ];
 
 // Category metadata — used for filtering UI and color coding
@@ -1117,6 +1489,679 @@ const COMPOUND_DETAILS = {
       { year:2008, finding:"Berberine vs metformin in T2D: comparable HbA1c, FBG, and lipid improvements over 3 months", journal:"Metabolism" },
     ],
   },
+
+  // ── REMAINING PEPTIDES ──
+  "CJC-1295 DAC": {
+    mechanism: "GHRH analogue conjugated to a Drug Affinity Complex linker that binds serum albumin, extending half-life to ~8 days. Continuous GHRH-receptor stimulation creates a sustained GH 'bleed' rather than discrete pulses.",
+    dosing: "1–2 mg SubQ once weekly is the typical research-context dose. Effects build over the first 2-3 weeks as the albumin pool saturates. Long washout — IGF-1 stays elevated for weeks after the last dose.",
+    benefits: ["Once-weekly dosing convenience", "Sustained IGF-1 elevation", "Improved sleep depth in many users", "Body-composition effects similar to other GH-axis peptides"],
+    sideEffects: ["Water retention and joint puffiness", "Blunts natural pulsatile GH architecture with chronic use", "Tingling/numbness (carpal-tunnel-like) at higher exposures", "Insulin sensitivity decreases over long protocols"],
+    studies: [],
+  },
+  "GHRP-2": {
+    mechanism: "Ghrelin-mimetic agonist at the GHSR-1a receptor on pituitary somatotrophs. Stronger GH-release output than Ipamorelin but with notable secondary activation of the HPA axis (cortisol/prolactin) and central appetite circuits.",
+    dosing: "100–300 mcg SubQ, 1-3 times daily, on an empty stomach (30+ min from food). Typical bodybuilding stack pairs it with a GHRH analogue at the same injection.",
+    benefits: ["Strong, predictable GH pulse", "Synergises with GHRH analogues for amplified pulses", "Lower cost than newer peptides in the class"],
+    sideEffects: ["Cortisol and prolactin elevation alongside GH", "Mild appetite increase (less than GHRP-6)", "Possible water retention", "Tachyphylaxis with daily use over weeks"],
+    studies: [],
+  },
+  "GHRP-6": {
+    mechanism: "First-generation ghrelin-mimetic GHSR-1a agonist. Strong central ghrelin activation drives both the GH pulse and a hallmark appetite spike within 30 minutes of dosing.",
+    dosing: "100–200 mcg SubQ, 1-3 times daily on an empty stomach. Hunger pang appears 20-30 minutes post-dose — sometimes useful when appetite has been suppressed.",
+    benefits: ["Significant appetite stimulation (useful in lean bulks or post-GLP-1 transitions)", "Modest GH pulse", "Inexpensive and well-characterised"],
+    sideEffects: ["Strong, sometimes uncomfortable hunger spike", "Cortisol/prolactin bleed similar to GHRP-2", "Water retention", "Tachyphylaxis with daily use"],
+    studies: [],
+  },
+  "Sermorelin": {
+    mechanism: "Synthetic GHRH 1-29 — the natural active fragment of growth-hormone-releasing hormone. Binds the GHRH receptor on pituitary somatotrophs and stimulates natural pulsatile GH release while preserving normal feedback loops.",
+    dosing: "Typical clinical adult dose 200–500 mcg SubQ at bedtime to coincide with the natural overnight GH pulse. Bodybuilding protocols sometimes use 200 mcg 2-3× daily with a GHRP.",
+    benefits: ["Preserves natural pulse architecture", "Tachyphylaxis is uncommon (still acts on the natural pathway)", "Improved sleep depth and recovery", "Cleaner side-effect profile than direct HGH"],
+    sideEffects: ["Local injection-site flushing or itching", "Mild headaches on first doses", "Modest fluid retention", "Effects diminish if natural pituitary reserve is impaired"],
+    studies: [],
+  },
+  "Tesamorelin": {
+    mechanism: "Modified GHRH analogue with extended stability over native GHRH. Drives GH pulses that preferentially reduce visceral adipose tissue because visceral fat is GH-receptor-rich.",
+    dosing: "2 mg SubQ once daily — the FDA-approved dose for HIV-associated lipodystrophy. Off-label protocols sometimes use 1 mg daily for sub-clinical visceral-fat goals.",
+    benefits: ["Targeted visceral fat reduction (not just total weight loss)", "Improved triglyceride profile", "Modest IGF-1 elevation without supraphysiological spikes", "FDA-approved safety data over years of use"],
+    sideEffects: ["Arthralgia and edema in the first few weeks", "Mild hyperglycemia in pre-diabetics", "Injection-site reactions", "Cost — expensive even at trough prescription prices"],
+    studies: [],
+  },
+  "IGF-1 LR3": {
+    mechanism: "Insulin-like growth factor 1 analogue with an N-terminal 13-amino-acid extension and an Arg3 substitution that prevents IGFBP binding. Circulating activity is dramatically higher than native IGF-1, with a half-life of ~20 hours.",
+    dosing: "20–50 mcg SubQ daily during a cycle, typically split AM and pre-workout. Cycles are usually short (4-6 weeks) due to receptor downregulation risk and hypoglycemia.",
+    benefits: ["Direct anabolic effect bypassing GH signalling", "Site-specific tissue growth potential when injected locally", "Improved nutrient partitioning during cycles"],
+    sideEffects: ["Hypoglycemia risk — dose mistiming can cause severe drops", "Possible receptor downregulation with chronic use", "Tumor-growth concerns at supraphysiologic IGF-1 levels", "Visceral organ growth (heart, kidneys) over long protocols"],
+    studies: [],
+  },
+  "Hexarelin": {
+    mechanism: "Most potent of the natural GHRP class — GHSR-1a ghrelin agonist with stronger receptor affinity than other GHRPs. Also has direct cardiac-protective effects independent of GH release.",
+    dosing: "100–200 mcg SubQ 1-2× daily on empty stomach. Cycles capped at 2-3 weeks due to rapid tachyphylaxis — daily use blunts the GH response within weeks.",
+    benefits: ["Strongest acute GH pulse of any GHRP", "Direct cardioprotective effects in animal models", "Useful for short, sharp GH-boosting blocks"],
+    sideEffects: ["Rapid tachyphylaxis — daily use loses effect within 2-3 weeks", "Cortisol elevation more pronounced than other GHRPs", "Prolactin bleed at higher doses", "Limited usability for long-term protocols"],
+    studies: [],
+  },
+  "Melanotan II": {
+    mechanism: "Non-selective melanocortin receptor agonist. Hits MC1R (melanogenesis), MC3R/MC4R (libido, appetite suppression, sympathetic tone) — the broad receptor binding explains both the desired tan and the side-effect spread.",
+    dosing: "Loading: 250-500 mcg SubQ daily for 1-2 weeks until pigmentation builds; maintenance: 500 mcg-1mg 1-2× weekly. UV exposure is still required for the tanning effect.",
+    benefits: ["Significant skin pigmentation with minimal UV exposure", "Appetite suppression as a secondary effect", "Spontaneous erections in many male users"],
+    sideEffects: ["Nausea, dizziness, and flushing on early doses", "Darkening and enlargement of pre-existing moles (melanoma risk concerns)", "Persistent skin darkening that can take years to fade", "Spontaneous erections (priapism risk in rare cases)"],
+    studies: [],
+  },
+  "Epithalon": {
+    mechanism: "Russian-developed tetrapeptide (Ala-Glu-Asp-Gly). Activates telomerase activity in somatic cells in vitro, slowing telomere shortening; also restores natural pineal melatonin rhythm.",
+    dosing: "5–10 mg SubQ daily for 10-20 days, repeated 1-2× per year. Russian gerontology protocols rarely use continuous dosing — pulsed annual courses are typical.",
+    benefits: ["Telomerase activation (in vitro and animal data)", "Improved sleep quality via melatonin-rhythm normalisation", "Reported anti-aging effects in Russian gerontology literature"],
+    sideEffects: ["Limited Western clinical safety data", "Effects modest and slow to appear", "Some users report initial fatigue or vivid dreams", "Quality varies widely between suppliers"],
+    studies: [],
+  },
+  "LL-37": {
+    mechanism: "Human cathelicidin antimicrobial peptide — the only one humans produce. Disrupts microbial membranes via direct pore formation while also modulating innate immune signalling bidirectionally.",
+    dosing: "200–1000 mcg SubQ daily for short courses (2-4 weeks). Investigational, no standardised protocol exists; pulsed dosing favoured to avoid immune dysregulation.",
+    benefits: ["Broad-spectrum activity against bacteria, fungi, and enveloped viruses", "Bridges innate immunity and inflammation control", "Researched for chronic Lyme and post-viral conditions"],
+    sideEffects: ["Possible immune dysregulation with long-term use", "Local inflammatory reactions at injection site", "Lack of long-term human safety data", "Bidirectional immune effects — can worsen autoimmunity in susceptible users"],
+    studies: [],
+  },
+  "Thymosin Alpha-1": {
+    mechanism: "28-amino-acid peptide naturally produced by the thymus. Modulates T-cell maturation and function, restoring balanced immune signalling rather than broadly stimulating or suppressing.",
+    dosing: "1.6 mg SubQ twice weekly (clinical Zadaxin protocol) for 6-12 months. Off-label immune-support protocols often use 1.5 mg 2-3× weekly in shorter cycles.",
+    benefits: ["Restores immune balance in chronic viral states (HBV, HCV)", "Adjuvant evidence in some cancers", "Generally well tolerated long-term"],
+    sideEffects: ["Local injection-site reactions", "Transient fatigue early in protocol", "Rare reports of muscle aches", "Cost — expensive when sourced as clinical-grade Zadaxin"],
+    studies: [],
+  },
+  "DSIP": {
+    mechanism: "Delta sleep-inducing peptide — 9-amino-acid neuropeptide acting on multiple receptors involved in delta-wave sleep generation. Lowers cortisol secretion and may improve REM-stage quality.",
+    dosing: "100–500 mcg SubQ at bedtime. Half-life is very short, so timing matters — within an hour of intended sleep.",
+    benefits: ["Improved sleep onset and depth", "Reduced cortisol overnight", "Possible chronic-pain modulation"],
+    sideEffects: ["Effects inconsistent between users (likely receptor variation)", "Vivid dreams in some users", "Mechanism still incompletely understood after decades of research", "Quality varies between suppliers"],
+    studies: [],
+  },
+  "AOD-9604": {
+    mechanism: "Modified C-terminal fragment of hGH (residues 176-191). Retains lipolytic activity of full GH without binding the GH receptor — so it drives fat loss without IGF-1 elevation.",
+    dosing: "300–500 mcg SubQ daily in the morning, fasted. Cycles run 8-12 weeks. Effects are slow and modest compared to direct GH or peptide combos.",
+    benefits: ["Targeted fat loss without IGF-1 elevation", "No water retention or visceral organ growth", "Safe across long studies (originally trialled as an oral obesity drug)"],
+    sideEffects: ["Effects slow — full result takes 2-3 months", "Modest magnitude versus GH or GLP-1s", "Some users report no measurable change", "Cost-per-result is high relative to alternatives"],
+    studies: [],
+  },
+  "5-Amino-1MQ": {
+    mechanism: "Small-molecule nicotinamide N-methyltransferase (NNMT) inhibitor. Redirects methyl-donor SAM and cellular NAD+ flux in adipocytes, reducing fat-cell expansion.",
+    dosing: "100–150 mg oral daily, typically AM. Cycles run 8-12 weeks. Limited human data — most dosing extrapolated from rodent studies.",
+    benefits: ["Targets adipose tissue NAD+ metabolism directly", "Oral bioavailability (unlike injectable peptides)", "Investigational interest in obesity and metabolic syndrome"],
+    sideEffects: ["Limited long-term human safety data", "Effects modest in available trials", "Possible interactions with other NAD+-active compounds", "Cost — investigational compound, quality varies"],
+    studies: [],
+  },
+  "KPV": {
+    mechanism: "Tripeptide (Lys-Pro-Val) — C-terminal fragment of α-melanocyte-stimulating hormone. Inhibits pro-inflammatory NF-κB signalling and reduces mast-cell activation.",
+    dosing: "200–500 mcg SubQ daily, or oral for gut applications. Cycles 4-8 weeks for inflammatory flares.",
+    benefits: ["Anti-inflammatory in gut (researched for colitis) and skin", "No pigmentation or appetite changes (unlike full α-MSH)", "Clean cytokine-modulating profile"],
+    sideEffects: ["Limited large-trial data", "Effects modest in chronic inflammation cases", "Quality variable between suppliers", "Oral bioavailability is poor for systemic effects"],
+    studies: [],
+  },
+  "MOTS-c": {
+    mechanism: "16-amino-acid mitochondrial-derived peptide encoded within the mitochondrial 12S rRNA gene. Activates AMPK in skeletal muscle, mimicking exercise-induced metabolic adaptation.",
+    dosing: "5–10 mg SubQ once weekly. Cycles 8-12 weeks. Endogenous MOTS-c levels decline with age — replacement is the therapeutic hypothesis.",
+    benefits: ["Improved insulin sensitivity and glucose uptake", "Increased exercise capacity and recovery", "AMPK activation similar to metformin"],
+    sideEffects: ["Limited long-term human safety data", "Effects modest and slow to appear", "Cost — among the more expensive peptides", "Possible mild GI effects via AMPK pathway"],
+    studies: [],
+  },
+  "SS-31": {
+    mechanism: "Elamipretide — tetrapeptide that selectively binds cardiolipin on the inner mitochondrial membrane, restoring oxidative phosphorylation in stressed cells. Doesn't disrupt healthy mitochondria — only rescues dysfunctional ones.",
+    dosing: "Clinical trial dose 40 mg SubQ daily for Barth syndrome and heart failure. Off-label longevity protocols vary widely; no consensus.",
+    benefits: ["Targeted restoration of damaged mitochondria", "Strong cardioprotective effects in trial data", "Researched across multiple primary mitochondrial diseases"],
+    sideEffects: ["Injection-site reactions (common)", "Limited safety data outside clinical trials", "Cost — extremely expensive even versus other peptides", "Effects vary between mitochondrial disease subtypes"],
+    studies: [],
+  },
+  "Adipotide": {
+    mechanism: "Pro-apoptotic peptidomimetic that targets blood vessels supplying adipose tissue. Selectively starves fat cells by destroying their vascular supply.",
+    dosing: "Investigational only — no consensus protocol. Primate trials used roughly 0.43 mg/kg SubQ daily for 28 days. Generally not recommended for human use.",
+    benefits: ["Significant fat loss in obese primate trials", "Mechanism is selective to adipose vasculature (in theory)"],
+    sideEffects: ["Significant kidney toxicity concerns — largely abandoned in mainstream research", "Off-target effects on kidney vasculature", "Severely limited human safety data", "Not recommended for off-label use"],
+    studies: [],
+  },
+  "Cagrilintide": {
+    mechanism: "Long-acting analogue of amylin. Activates amylin (AMY1, AMY2, AMY3) and calcitonin receptors — slows gastric emptying and reduces glucagon secretion.",
+    dosing: "Phase-3 dose paired with semaglutide (CagriSema): 2.4 mg of each SubQ weekly. Standalone protocols not standardised.",
+    benefits: ["Synergistic appetite control with GLP-1 agonists", "Different mechanism than GLP-1 — additive, not redundant", "Weight loss approaching tirzepatide in CagriSema trials"],
+    sideEffects: ["Nausea (additive with GLP-1)", "Slowed gastric emptying can cause early satiety/reflux", "Limited long-term safety data outside trials", "Currently not commercially available outside trials"],
+    studies: [],
+  },
+
+  // ── REMAINING SARMs ──
+  "Ligandrol (LGD-4033)": {
+    mechanism: "Selective androgen receptor modulator with full agonist activity in muscle and bone tissue. High AR binding affinity drives strong protein synthesis and IGF-1 elevation — but also explains the meaningful HPTA suppression.",
+    dosing: "5–10 mg oral daily for 8-12 weeks. Beginners start at 5mg; some protocols escalate to 10-15mg. Full PCT (Nolva or Clomid) typically required after the cycle.",
+    benefits: ["Strong lean tissue gains for a SARM (1-3 kg in 8 weeks)", "Strength improvements in compound lifts", "Better tissue selectivity than testosterone (less prostate effect)"],
+    sideEffects: ["Significant HPTA suppression — PCT needed", "Drop in HDL cholesterol", "Possible elevation in liver enzymes (less than orals)", "Estrogen-related effects via aromatization in some users"],
+    studies: [],
+  },
+  "Andarine (S4)": {
+    mechanism: "Tissue-selective AR ligand similar to Ostarine but with off-target binding to retinal photoreceptor proteins. Vision changes are reversible on discontinuation; otherwise standard SARM anabolic profile.",
+    dosing: "25–75 mg oral daily, often split into 2-3 doses. Cycles 6-8 weeks. Vision side effects appear within 2-4 weeks for many users.",
+    benefits: ["Strength and lean tissue effects similar to other SARMs", "Anti-resorptive bone effects in research", "Inexpensive compared to newer SARMs"],
+    sideEffects: ["Yellow tint to vision (signature side effect)", "Difficulty with night vision and dim light adaptation", "HPTA suppression with longer cycles", "Lipid changes — lower HDL"],
+    studies: [],
+  },
+  "YK-11": {
+    mechanism: "DHT-derivative misclassified as a SARM. Acts on the androgen receptor in muscle AND inhibits myostatin signalling — removing the natural brake on muscle growth.",
+    dosing: "5–10 mg oral daily for 6-8 weeks max. Hepatoprotective supplementation (TUDCA, NAC) typically used given steroid backbone. PCT required.",
+    benefits: ["Aggressive muscle growth from dual AR + myostatin inhibition", "Strength gains beyond typical SARM range", "Tendon stiffness as muscle outpaces connective tissue"],
+    sideEffects: ["Hepatotoxic given steroid backbone (true steroid, not a SARM)", "Joint stiffness from rapid muscle growth", "Strong HPTA suppression — PCT required", "Lipid disruption common"],
+    studies: [],
+  },
+  "S23": {
+    mechanism: "Full agonist at the androgen receptor with extreme tissue-selectivity for the HPTA-suppressive effects. Originally researched as a male contraceptive — induces near-complete reversible HPTA shutdown.",
+    dosing: "10–30 mg oral daily for 4-8 weeks max. Aggressive PCT mandatory. Among the most suppressive compounds in any class — strict cycle discipline required.",
+    benefits: ["Strong lean tissue gains", "Dry, hard look without water retention", "Strength improvements"],
+    sideEffects: ["Near-total HPTA shutdown — confirmed in fertility research", "Aggressive mood effects in some users", "Possible permanent fertility/HPTA issues with extended use", "Lipid disruption"],
+    studies: [],
+  },
+  "ACP-105": {
+    mechanism: "Selective androgen receptor partial agonist with a neuroprotective profile (the original research focus). Cleaner than first-generation SARMs in animal lipid studies, but still meaningfully suppresses LH and FSH.",
+    dosing: "5–15 mg oral daily for 8 weeks. Limited human protocols — most dosing extrapolated from rodent studies. PCT recommended.",
+    benefits: ["Cleaner lipid profile than older SARMs (early reports)", "Lean tissue and strength gains", "Potential neuroprotective effects"],
+    sideEffects: ["HPTA suppression — PCT needed", "Limited long-term human data", "Quality varies between underground sources", "Possible cognitive side effects in some users"],
+    studies: [],
+  },
+  "SR9009 (Stenabolic)": {
+    mechanism: "Activates the REV-ERB nuclear receptor, shifting circadian metabolic outputs and increasing mitochondrial biogenesis in muscle. NOT actually a SARM despite the commercial classification.",
+    dosing: "20–40 mg oral split into 4 doses throughout the day (very short half-life). Cycles 4-8 weeks. Practical issue: oral bioavailability is poor.",
+    benefits: ["Endurance improvements in trial reports", "Increased mitochondrial biogenesis", "No HPTA suppression (not an AR modulator)"],
+    sideEffects: ["Poor oral bioavailability — most ingested SR9009 doesn't reach systemic circulation", "Inconsistent results between users", "Limited long-term safety data", "Cost-per-result is high relative to effects"],
+    studies: [],
+  },
+
+  // ── REMAINING STEROIDS ──
+  "Testosterone Enanthate": {
+    mechanism: "After IM injection the enanthate ester is cleaved by serum esterases over ~7 days, releasing free testosterone. Free testosterone binds androgen receptors throughout the body, drives protein synthesis and erythropoiesis, supports libido, and partially aromatizes to estradiol.",
+    dosing: "Clinical TRT: 100–200 mg weekly, often split into 2 doses. Bodybuilding cycles: 250–500 mg weekly for beginners, higher for experienced users. Pair with HCG to preserve testicular function.",
+    benefits: ["Stable blood testosterone with proper dosing schedule", "Standard TRT compound with decades of clinical data", "Strong baseline anabolic effect", "Improved libido, mood, and recovery"],
+    sideEffects: ["Estrogen elevation via aromatization", "Hematocrit elevation — donate blood every 3 months", "HPTA suppression — fertility compromised", "Acne, oily skin, hair-loss acceleration in genetically prone users"],
+    studies: [],
+  },
+  "Testosterone Propionate": {
+    mechanism: "Short 3-carbon propionate ester cleaved rapidly (~2-day half-life). Testosterone peaks quickly and falls fast. Same downstream androgen-receptor binding as longer esters — different pharmacokinetics.",
+    dosing: "EOD injection of 50–100 mg for stable levels. Pre-contest bodybuilding uses for fine-grained control. Less suitable for steady clinical TRT.",
+    benefits: ["Less water retention than long esters (shallower peaks)", "Easier to dial in and back out of", "Good for short cycles or contest prep"],
+    sideEffects: ["Injection-site pain and inflammation (common)", "Frequent EOD or daily injection required", "Same downstream side effects as other test esters", "Higher peak-to-trough swings than long esters"],
+    studies: [],
+  },
+  "Testosterone Undecanoate": {
+    mechanism: "11-carbon undecanoate ester provides slow, steady release over weeks. Castor oil vehicle requires deep IM injection. Same downstream androgen-receptor binding as other esters.",
+    dosing: "Clinical TRT (Aveed): 750 mg loading then every 10-14 weeks. Bodybuilding rarely uses due to inflexibility of long ester.",
+    benefits: ["Very infrequent injections (every 10-14 weeks)", "Stable blood levels once loaded", "Approved clinical TRT option"],
+    sideEffects: ["Risk of pulmonary oil microembolism from deep IM injection", "Long washout — adverse effects take weeks to resolve", "Less flexibility to adjust dose mid-cycle", "Cost — expensive for clinical formulation"],
+    studies: [],
+  },
+  "Testosterone Suspension": {
+    mechanism: "Unesterified testosterone in aqueous suspension. No ester cleavage step means immediate absorption and rapid clearance — full effect within hours.",
+    dosing: "50–100 mg daily or pre-event injection. Used acutely for short windows (powerlifting meet, contest day). Daily injection is impractical for normal cycles.",
+    benefits: ["Immediate effect — peaks within hours of injection", "Useful for acute pre-event strength boost", "No ester weight — every mg is pure testosterone"],
+    sideEffects: ["Daily injection required", "Aqueous suspension is painful at injection site", "Rapid peaks and troughs", "Easy to over-shoot dose given fast PK"],
+    studies: [],
+  },
+  "Sustanon 250": {
+    mechanism: "Four-ester testosterone blend (propionate, phenylpropionate, isocaproate, decanoate) with staggered release: propionate peaks first (~1 day), decanoate sustains for ~3 weeks. Same downstream AR binding.",
+    dosing: "Clinical TRT: 250mg every 2-3 weeks. Bodybuilding: 250-750mg weekly, weekly injection most common. The 'steady-release' promise rarely works without weekly injection.",
+    benefits: ["Continuous release across multiple ester half-lives", "Single weekly injection covers a wide PK window", "Available in many regions where single esters aren't"],
+    sideEffects: ["Same side-effect profile as testosterone esters generally", "Marketing claim of monthly dosing rarely works in practice", "Propionate fraction causes injection pain in some users", "Hard to dial in fine adjustments due to mixed esters"],
+    studies: [],
+  },
+  "Trenbolone Enanthate": {
+    mechanism: "Same 19-nor mechanism as Tren Ace: high AR binding affinity, no aromatization, cortisol antagonism, mild progestogenic activity. Enanthate ester extends release window from days to a week-plus.",
+    dosing: "200–400 mg weekly, split into 2 doses. Cycles run 8-10 weeks max due to side-effect intensity. Beginners should not start with tren.",
+    benefits: ["Smoother blood levels than acetate over the dosing interval", "Strong recomposition effect", "Less frequent injections than acetate"],
+    sideEffects: ["Night sweats, insomnia, anxiety (signature tren sides)", "Significant cardiovascular strain", "Aggressive lipid disruption", "Long washout — adverse effects persist weeks after stopping"],
+    studies: [],
+  },
+  "Nandrolone Decanoate (Deca)": {
+    mechanism: "19-nortestosterone with mild aromatization but significant progesterone receptor binding. Provides joint relief through collagen synthesis effects on connective tissue.",
+    dosing: "200–400 mg weekly IM. Cycles 12-16 weeks given the slow ester. Always paired with testosterone — solo deca crashes libido badly.",
+    benefits: ["Classic mass-builder with joint-relief effect", "Strong lean tissue gains over longer cycles", "Improved collagen synthesis in joints", "Erythropoietic effect"],
+    sideEffects: ["'Deca dick' — progestogenic libido suppression", "Slow tissue clearance — detectable for months", "Possible prolactin elevation (caber sometimes used as ancillary)", "HPTA suppression with very slow recovery"],
+    studies: [],
+  },
+  "Nandrolone Phenylpropionate (NPP)": {
+    mechanism: "Same 19-nor mechanism as Deca: AR binding with progestogenic activity and joint-supportive collagen effects. The phenylpropionate ester clears in ~3 days versus decanoate's ~14.",
+    dosing: "100–200 mg EOD IM. Cycles 8-12 weeks. Faster on/off than Deca makes it easier to dial in.",
+    benefits: ["Same anabolic profile as Deca with faster clearance", "Easier to back out of if side effects appear", "Joint-relief benefit"],
+    sideEffects: ["Same progestogenic libido issues as Deca", "EOD injection schedule required", "Same long-term HPTA suppression risk", "Prolactin elevation possible"],
+    studies: [],
+  },
+  "Masteron (Drostanolone)": {
+    mechanism: "DHT derivative with a 2-methyl group that prevents reduction by 3α-HSD. Acts as a weak aromatase inhibitor and binds estrogen receptors competitively — doesn't aromatize itself.",
+    dosing: "300–500 mg weekly IM. Cycles 8-12 weeks. Best used during cuts or contest prep on top of testosterone.",
+    benefits: ["Aesthetic 'hardening' effect — dry, vascular look", "Anti-estrogenic at the receptor level", "Mild AR agonism without harsh side effects", "Stacks well with cutting compounds"],
+    sideEffects: ["Hair-loss acceleration in genetically prone users (DHT-class)", "Possible mood effects (DHT-driven)", "Lipid effects mild but real", "Not effective in lean phases alone — needs low body fat to see the look"],
+    studies: [],
+  },
+  "Primobolan (Methenolone)": {
+    mechanism: "DHT derivative with a 1-methyl substitution preventing aromatization. Mild AR binding affinity but strong tissue selectivity for skeletal muscle.",
+    dosing: "400–700 mg weekly IM for the enanthate version. Cycles 10-16 weeks. One of the most expensive injectables — frequently faked in underground supply.",
+    benefits: ["Clean side-effect profile", "No aromatization, no water retention", "Suitable for long cycles", "Olympic-era reputation for athletic doping"],
+    sideEffects: ["Slow to show effects — patience required", "Frequently counterfeited — 'fake Primo' is common", "Expensive even when authentic", "Mild HPTA suppression but real"],
+    studies: [],
+  },
+  "Equipoise (Boldenone)": {
+    mechanism: "Boldenone is testosterone with an additional double bond, reducing aromatization to ~50% of test's. Strong erythropoietic effect via direct stimulation of red blood cell production.",
+    dosing: "400–600 mg weekly IM for the undecylenate ester. Long cycles (14-20 weeks) common given the slow ester.",
+    benefits: ["Slow, lean gains over long cycles", "Significant appetite increase", "Erythropoietic boost improves cardio capacity", "Less estrogen burden than testosterone alone"],
+    sideEffects: ["Hematocrit can elevate dangerously — donate blood quarterly", "Long detection time", "Modest estrogenic side effects from partial aromatization", "Cardiac strain from high hematocrit"],
+    studies: [],
+  },
+  "Winstrol (Stanozolol)": {
+    mechanism: "DHT-derivative with a pyrazole ring replacing the A-ring 3-keto group. Strongly binds SHBG (raises free testosterone fraction) and depletes joint synovial fluid via incompletely understood mechanisms.",
+    dosing: "Oral: 25–50 mg daily for 4-6 weeks. Injectable: 50 mg EOD. Both forms are 17aa-modified — hepatotoxic regardless of route.",
+    benefits: ["Dry, hard look — popular for contest prep", "Strength gains without water weight", "Raises free testosterone via SHBG binding", "Doesn't aromatize"],
+    sideEffects: ["Joint dryness — iconic side effect", "Hepatotoxic (both oral and injectable)", "Aggressive lipid changes", "Possible tendon injuries from dry connective tissue"],
+    studies: [],
+  },
+  "Turinabol": {
+    mechanism: "Dianabol structure with an added chlorine at C4 that blocks aromatization. Maintains strong AR agonism but eliminates water retention.",
+    dosing: "30–60 mg oral daily for 6-8 weeks. Liver support compounds (TUDCA, NAC) recommended throughout.",
+    benefits: ["Dry strength gains without water weight", "Less acute side effects than Dianabol", "Famous from East German Olympic doping era"],
+    sideEffects: ["17aa hepatotoxicity (moderate but real)", "HPTA suppression — PCT required", "Lipid disruption", "Long detection window (well past the cycle)"],
+    studies: [],
+  },
+  "Halotestin (Fluoxymesterone)": {
+    mechanism: "17aa testosterone derivative with fluorine and hydroxyl substitutions. Very high AR affinity but minimal muscle bulk — pure strength and neural drive. The 9α-fluorine drives extreme liver burden.",
+    dosing: "10–40 mg oral daily for 2-4 weeks MAX. Used pre-event by powerlifters and combat athletes. Liver support mandatory.",
+    benefits: ["Extreme acute strength gains", "Aggression/intensity boost for competition", "Used by world-record holders pre-meet"],
+    sideEffects: ["Among the most hepatotoxic oral steroids ever made", "Aggressive mood/anger effects", "Severe lipid disruption in short time", "Strictly short-term — long use risks acute hepatic injury"],
+    studies: [],
+  },
+  "Superdrol": {
+    mechanism: "DHT-derivative with double 2α,17α-methylation. Dual methylation prevents reduction AND provides oral bioavailability — stacking two liver-stressing modifications.",
+    dosing: "10–30 mg oral daily for 3-4 weeks MAX. Hepatic protection (TUDCA, NAC, liv-52) mandatory. PCT required.",
+    benefits: ["Massive strength and dryness in a short cycle", "Significant lean tissue gains", "Aggressive recomposition"],
+    sideEffects: ["Severe hepatotoxicity even at short cycle lengths", "Aggressive BP and lipid effects", "Strong HPTA suppression", "Cardiac strain from rapid BP changes"],
+    studies: [],
+  },
+  "Proviron (Mesterolone)": {
+    mechanism: "1α-methyl-DHT with strong SHBG binding affinity. Displaces free testosterone from binding-protein pools, raising bioavailable testosterone. Mild AR agonism in target tissues; no aromatization.",
+    dosing: "25–75 mg oral daily. Often used throughout entire cycles as an ancillary, not a primary anabolic. PCT-friendly given minimal HPTA effects.",
+    benefits: ["Lowers SHBG, raising free testosterone from stack", "Mild hardening effect", "Libido support during cycles where other compounds reduce it", "No significant HPTA suppression"],
+    sideEffects: ["Mild liver burden over very long use", "DHT-class hair-loss risk", "Modest lipid effects", "Not effective as a sole compound"],
+    studies: [],
+  },
+  "DHB (1-Test Cyp)": {
+    mechanism: "Boldenone minus the C1-C2 double bond — essentially the DHT version of EQ. Strong AR binding affinity without aromatization. Injection pain is a property of the molecule's oil solubility, not the drug action.",
+    dosing: "200–400 mg weekly IM. Often split EOD to manage injection pain. Cycles 10-12 weeks.",
+    benefits: ["Strong recomposition without water retention", "No aromatization — no estrogen management needed", "DHT-strong AR binding"],
+    sideEffects: ["Notoriously painful injections (often last days)", "Possible injection-site nodules", "DHT-class hair-loss acceleration", "Aggressive mood effects in some users"],
+    studies: [],
+  },
+
+  // ── REMAINING GLP-1s ──
+  "Liraglutide": {
+    mechanism: "GLP-1 receptor agonist with an albumin-binding fatty-acid side chain that extends half-life to ~13 hours. Same downstream effects as semaglutide — insulin secretion, slowed gastric emptying, central appetite suppression — just smaller and shorter.",
+    dosing: "Saxenda titration: 0.6 mg SubQ daily, titrating up by 0.6 mg weekly to 3.0 mg max. Daily injection required given the short half-life.",
+    benefits: ["Predictable shorter PK — easier to titrate around side effects", "Daily injection avoids cumulative trough nausea", "Long clinical safety record"],
+    sideEffects: ["Daily injection schedule", "Less weight loss than weekly options", "Nausea, vomiting, diarrhea common", "Same GLP-1 class risks: pancreatitis, gallbladder issues"],
+    studies: [],
+  },
+  "Dulaglutide": {
+    mechanism: "GLP-1 receptor agonist fused to an IgG4 Fc fragment for half-life extension to ~5 days. Same incretin mechanism as semaglutide with a flatter PK curve.",
+    dosing: "Trulicity titration: 0.75 mg weekly to 1.5 mg, max 4.5 mg. Single weekly injection regardless of body weight.",
+    benefits: ["Smoother PK than semaglutide — less peak nausea", "Often better tolerated by first-time GLP-1 users", "Single pen design simplifies administration"],
+    sideEffects: ["Slightly less weight loss than semaglutide at equivalent doses", "Same class-wide GI side effects", "Pancreatitis and gallbladder risk", "Cost when not insurance-covered"],
+    studies: [],
+  },
+
+  // ── REMAINING AIs / SERMs ──
+  "Exemestane": {
+    mechanism: "Substrate analogue of androstenedione — binds aromatase covalently and inactivates it permanently. Recovery requires new enzyme synthesis (~3-5 days). Mildly androgenic itself.",
+    dosing: "12.5–25 mg oral daily during cycles, or 25 mg EOD in PCT. Slower onset than letrozole; E2 takes a week to drop fully.",
+    benefits: ["Irreversible enzyme inactivation — predictable effect", "Mild androgenic activity (could preserve free test)", "Cleaner mood profile than reversible AIs in some users"],
+    sideEffects: ["E2 takes days to recover after stopping (slower than reversibles)", "Joint pain at higher doses (E2 too low)", "Lipid effects from sustained E2 suppression", "Cost — generally more expensive than anastrozole"],
+    studies: [],
+  },
+  "Letrozole": {
+    mechanism: "Competitive aromatase inhibitor with the highest in-vivo potency in its class. Can suppress estradiol >95% — easy to overshoot.",
+    dosing: "0.25–1.25 mg oral every other day or every third day for cycle E2 control. Severe gyno: 2.5 mg daily for 5-10 days. Always check E2 — easy to crash.",
+    benefits: ["Strongest E2 suppression in the AI class", "Effective for severe gyno where weaker AIs fail", "Inexpensive generic"],
+    sideEffects: ["Easy to crash E2 — joint pain, low libido, depression", "Aggressive lipid effects when E2 is too low", "Rebound estrogen on cessation", "Vision changes at very high doses"],
+    studies: [],
+  },
+  "Tamoxifen": {
+    mechanism: "Selective estrogen receptor modulator — antagonist at breast tissue (treats gyno) and pituitary (drives LH/FSH up for PCT), agonist at bone and lipid receptors.",
+    dosing: "PCT: 20–40 mg oral daily for 4-6 weeks tapering down. Gyno prevention: 10–20 mg daily during cycle. Often paired with clomid in standard PCT.",
+    benefits: ["First-line PCT — restarts natural test production", "Effective gyno prevention and treatment", "Improves lipid profile (agonist at hepatic ER)", "Decades of clinical safety data"],
+    sideEffects: ["Vision changes (rare but possible)", "Mood effects in some users", "Slight DVT/PE risk (estrogen-receptor agonism in clotting cascade)", "Crashes E2 receptor signalling in target tissues"],
+    studies: [],
+  },
+  "Clomiphene": {
+    mechanism: "Mix of estrogen receptor antagonist (enclomiphene) and agonist (zuclomiphene) isomers. Antagonism at the pituitary raises LH/FSH; the zuclomiphene fraction causes mood and vision side effects.",
+    dosing: "PCT: 50–100 mg oral daily for the first 2 weeks, taper to 25–50 mg for weeks 3-4. Higher doses worsen the zuclomiphene-driven side effects.",
+    benefits: ["Strong HPTA restart for PCT", "Inexpensive generic", "Long clinical history in fertility treatment"],
+    sideEffects: ["Mood swings, irritability, depression in some users", "Vision changes (floaters, dim spots) — uncommon but real", "Hot flashes", "Less ideal than enclomiphene in those who tolerate it poorly"],
+    studies: [],
+  },
+  "Raloxifene": {
+    mechanism: "Estrogen receptor antagonist at breast and uterine tissue, agonist at bone. Strong breast-tissue antagonism makes it the go-to SERM for established gyno where Nolva has failed.",
+    dosing: "60 mg oral daily for 8-12 weeks targeting established gyno. Standard osteoporosis dose 60 mg daily long-term.",
+    benefits: ["Most effective SERM for old/established gyno", "Bone-protective", "Doesn't affect HPTA significantly", "Cleaner mood profile than tamoxifen for some"],
+    sideEffects: ["Higher DVT/PE risk than tamoxifen", "Hot flashes", "Leg cramps in some users", "Less effective than tamoxifen as PCT (minimal HPTA effect)"],
+    studies: [],
+  },
+
+  // ── REMAINING PROLACTIN ──
+  "Bromocriptine": {
+    mechanism: "D2 receptor agonist similar to cabergoline but less selective and shorter-acting. Weak D1 antagonism contributes to nausea and dizziness.",
+    dosing: "1.25–2.5 mg oral 2-3× daily with food. Titrate slowly to manage nausea. Largely supplanted by cabergoline in modern practice.",
+    benefits: ["Lowers prolactin (works)", "Faster onset than caber (~1 hour)", "Cheap generic"],
+    sideEffects: ["Significantly more nausea than cabergoline", "Orthostatic hypotension on titration", "Multiple daily doses required", "Vivid dreams or nightmares"],
+    studies: [],
+  },
+
+  // ── REMAINING FGFR3 ──
+  "Vosoritide": {
+    mechanism: "Analogue of C-type natriuretic peptide (CNP). Binds NPR-B at the growth plate, antagonizing the FGFR3-mediated bone-growth inhibition characteristic of achondroplasia.",
+    dosing: "15 mcg/kg SubQ daily. FDA-approved for children aged 5+ with open growth plates and achondroplasia.",
+    benefits: ["First disease-modifying treatment for achondroplasia", "Increased annualized growth velocity (~1.5 cm/year over baseline)", "Generally well tolerated in pediatric trials"],
+    sideEffects: ["Injection-site reactions", "Transient hypotension", "Pain/headaches early in treatment", "Effects stop once growth plates close"],
+    studies: [],
+  },
+  "Infigratinib": {
+    mechanism: "Reversible ATP-competitive inhibitor of FGFR1-4 kinases. In achondroplasia models it blocks over-active FGFR3 signalling; in cancer it blocks FGFR-driven tumor growth.",
+    dosing: "125 mg oral daily (3 weeks on, 1 week off) for FGFR2-altered cholangiocarcinoma. Off-label height research uses much lower doses with limited consensus.",
+    benefits: ["Targets the FGFR3 mutation directly", "FDA-approved (oncology use)", "Oral administration"],
+    sideEffects: ["Significant hyperphosphatemia", "Retinal toxicity", "Hand-foot syndrome and nail changes", "Hepatotoxicity in extended use"],
+    studies: [],
+  },
+  "Erdafitinib": {
+    mechanism: "ATP-competitive inhibitor of FGFR1-4 kinases. Used in cancers with FGFR mutations; retinal and nail toxicities stem from FGFR2's role in those tissues.",
+    dosing: "8 mg oral daily (titrate to 9 mg if tolerated). FDA-approved for FGFR-altered urothelial carcinoma.",
+    benefits: ["Approved oncology treatment for FGFR-mutant cancers", "Oral administration", "Selective for FGFR alterations"],
+    sideEffects: ["Significant hyperphosphatemia (universal)", "Central serous retinopathy", "Hand-foot syndrome, nail changes, dry mouth", "Liver enzyme elevation"],
+    studies: [],
+  },
+  "Pemigatinib": {
+    mechanism: "Selective ATP-competitive inhibitor of FGFR1, 2, and 3, sparing FGFR4. The FGFR4 sparing reduces hepatic side effects while maintaining anti-tumor action.",
+    dosing: "13.5 mg oral daily (2 weeks on, 1 week off) for FGFR2-rearranged cholangiocarcinoma.",
+    benefits: ["FGFR4 sparing reduces hepatic toxicity vs pan-FGFR inhibitors", "Approved oncology indication", "Oral administration"],
+    sideEffects: ["Hyperphosphatemia (universal class effect)", "Retinal pigment epithelial detachment", "Alopecia", "Dysgeusia (taste changes)"],
+    studies: [],
+  },
+  "Futibatinib": {
+    mechanism: "Covalent inhibitor that binds a cysteine residue in the FGFR kinase domain. Irreversible binding provides prolonged inhibition versus reversible drugs.",
+    dosing: "20 mg oral daily continuous for FGFR2-rearranged cholangiocarcinoma. No cycling required given the covalent mechanism.",
+    benefits: ["Irreversible inhibition — no breakthrough signalling", "Continuous daily dosing (no on/off cycles)", "Approved oncology indication"],
+    sideEffects: ["Hyperphosphatemia (class universal)", "Retinal toxicity", "Hepatic enzyme elevation", "Same class-wide nail, skin, and GI effects"],
+    studies: [],
+  },
+  "Derazantinib": {
+    mechanism: "Reversible inhibitor of FGFR1-3 with FGFR4 sparing. Long plasma half-life simplifies dosing. Phase 2 data shows tumor response in FGFR2-fusion patients.",
+    dosing: "300 mg oral daily (continuous) in Phase 2 cholangiocarcinoma trials. Not yet commercially available outside clinical trials.",
+    benefits: ["Long half-life simplifies dosing schedule", "FGFR4 sparing reduces hepatic toxicity", "Phase 2 efficacy in FGFR2-fusion cancers"],
+    sideEffects: ["Hyperphosphatemia (class universal)", "Limited long-term data outside trials", "Same retinal/nail/skin class effects expected", "Not commercially available yet"],
+    studies: [],
+  },
+
+  // ── REMAINING HORMONES ──
+  "Liothyronine (T3)": {
+    mechanism: "Binds thyroid hormone receptors (TR-α, TR-β) in the cell nucleus, directly upregulating basal metabolic rate, mitochondrial activity, and protein turnover. Faster onset than T4 since no conversion step needed.",
+    dosing: "Clinical hypothyroidism: 25–50 mcg oral daily. Off-label fat-loss protocols: 25-100 mcg titrated up; cycle short (6-8 weeks max) to limit thyroid axis suppression.",
+    benefits: ["Increased basal metabolic rate", "Strong fat-loss support during cuts", "Useful when T4 conversion is impaired"],
+    sideEffects: ["Tachycardia and palpitations", "Muscle loss in caloric deficit", "Anxiety, insomnia at higher doses", "Long-term suppression of natural thyroid axis"],
+    studies: [],
+  },
+  "Levothyroxine (T4)": {
+    mechanism: "Prohormone with minimal direct receptor activity. Peripheral deiodinase enzymes (mainly type 2) convert T4 to active T3 as needed — the natural conversion rate makes it safer than direct T3 for replacement.",
+    dosing: "Clinical: 50–150 mcg oral daily, adjusted by TSH labs every 6-8 weeks. Take on empty stomach, 30+ min from food and from calcium/iron.",
+    benefits: ["Standard thyroid replacement with decades of safety data", "Natural conversion rate prevents over-shoot", "Inexpensive generic", "Once-daily dosing"],
+    sideEffects: ["Symptoms of over-replacement (palpitations, weight loss, anxiety)", "Under-replacement if conversion impaired", "Many drug and food interactions affect absorption", "Long titration period to find right dose"],
+    studies: [],
+  },
+  "Insulin (Humalog)": {
+    mechanism: "Amino-acid swap (lysine-proline) prevents hexamer formation so it absorbs from the injection site fast — onset within 15 minutes. Binds insulin receptors and drives glucose uptake, glycogen synthesis, and protein synthesis in muscle.",
+    dosing: "Clinical diabetic dosing varies widely (~10-30 IU per meal). Bodybuilding peri-workout use is dangerous and not recommended — fast carbs must be available, glucose monitored, and partner present.",
+    benefits: ["Rapid post-meal glucose control in diabetics", "Anabolic potential in carb-loaded windows", "Predictable rapid PK profile"],
+    sideEffects: ["Severe hypoglycemia risk — death possible", "Fat gain easy if calories aren't tightly controlled", "Long-term receptor desensitization", "Heightens cardiovascular risk in bodybuilding contexts"],
+    studies: [],
+  },
+  "Insulin (Humulin R)": {
+    mechanism: "Unmodified human insulin in solution. Forms hexamers that must dissociate before absorption — slower onset (~30 minutes) and longer duration than rapid analogues.",
+    dosing: "Diabetic dosing varies (~10-30 IU per meal). Slower onset than rapid analogues means longer hypoglycemia window — same severe risks apply.",
+    benefits: ["More predictable peri-workout window for the few who use it", "Less expensive than rapid analogues", "Longer duration of action than lispro"],
+    sideEffects: ["Same severe hypoglycemia risk as rapid analogues", "Longer danger window since action lasts longer", "Fat gain risk", "Receptor desensitization with chronic use"],
+    studies: [],
+  },
+  "Estradiol": {
+    mechanism: "Binds estrogen receptors α and β. ERα mediates breast and uterine effects (and feminizing changes), ERβ mediates many cardiovascular and CNS effects. Transdermal bypasses first-pass liver metabolism, reducing clotting risk.",
+    dosing: "Routes vary: oral 1-6 mg/day, transdermal patch 0.025-0.1 mg/day, IM 5-40 mg every 1-2 weeks, SubQ 0.1-0.4 mg/day. Gender-affirming care often uses higher SubQ doses.",
+    benefits: ["Standard HRT for postmenopausal women", "Cornerstone of feminizing gender-affirming care", "Bone protection", "Lipid improvements (oral)"],
+    sideEffects: ["Clotting risk (oral > transdermal)", "Breast tenderness", "Mood changes", "Possible nausea on oral routes"],
+    studies: [],
+  },
+  "Progesterone": {
+    mechanism: "Binds progesterone receptors A and B for genomic effects (uterine support, breast tissue maturation). Its 5α-reduced metabolite allopregnanolone is a positive allosteric modulator of GABA-A — drives the sedative/sleep effect.",
+    dosing: "HRT: 100-200 mg oral at bedtime (sedating). Fertility/luteal support: 200-400 mg vaginal daily. Sleep-focus use: 100 mg oral 1 hour pre-bed.",
+    benefits: ["Endometrial protection when paired with estrogen", "Sleep depth improvement", "Anxiolytic via allopregnanolone metabolite", "Mood effects in luteal-phase support"],
+    sideEffects: ["Sedation (sometimes desired, sometimes not)", "Mood swings or depression in sensitive users", "Breast tenderness", "Possible weight gain"],
+    studies: [],
+  },
+  "DHEA": {
+    mechanism: "Precursor in the steroid synthesis pathway — converts to androstenedione, then testosterone or estradiol depending on tissue enzyme expression. Direct receptor effects are limited.",
+    dosing: "25–50 mg oral daily, AM with food. Women generally use 10-25 mg; men 25-50 mg. Lab monitoring (DHEAs, T, E2) recommended.",
+    benefits: ["Modest testosterone support in 40+ users", "Bone density benefits in older adults", "Mood improvement in some users", "Inexpensive OTC supplement (US)"],
+    sideEffects: ["Acne and oily skin", "Hair loss acceleration in genetically prone", "Estrogenic effects in some men (conversion route)", "Banned in many countries as a steroid precursor"],
+    studies: [],
+  },
+  "Pregnenolone": {
+    mechanism: "Synthesized from cholesterol; precursor to progesterone, DHEA, and all downstream steroid hormones. Direct modulator at NMDA and GABA-A receptors — cognitive and mood effects come from this neurosteroid action.",
+    dosing: "10–50 mg oral daily, AM. Higher doses (100+ mg) sometimes used for memory/cognition; long-term effects on downstream hormones can be unpredictable.",
+    benefits: ["Cognitive enhancement in some users", "Mood support", "Direct neurosteroid effects at NMDA/GABA receptors", "Upstream of all sex hormones"],
+    sideEffects: ["Unpredictable downstream hormone effects (could increase E2 or T)", "Sleep disruption if dosed late", "Limited long-term safety data", "Effects vary widely between users"],
+    studies: [],
+  },
+  "Melatonin": {
+    mechanism: "Binds MT1 and MT2 receptors in the suprachiasmatic nucleus, signalling circadian darkness to the body's master clock. Lower doses (0.3-1mg) better mimic the natural pulse than high consumer doses.",
+    dosing: "0.3–1 mg sublingual or oral 30-60 min before bed. Most consumer doses (3-10mg) are far above physiological — paradoxically disrupt sleep architecture for many.",
+    benefits: ["Sleep latency reduction at appropriate doses", "Circadian rhythm support for jet lag/shift work", "Antioxidant effects", "Inexpensive"],
+    sideEffects: ["Morning grogginess at high doses", "Vivid dreams or nightmares", "Possible HPTA effects in young men with chronic use", "Dependency in users who stop unaided sleep"],
+    studies: [],
+  },
+  "HCG": {
+    mechanism: "Structurally similar to LH — binds the same LH/CG receptor on testicular Leydig cells, driving testosterone production and maintaining testicular volume. Sustained HCG eventually desensitizes Leydig cells.",
+    dosing: "TRT preservation: 250-500 IU SubQ 2-3× weekly. PCT: 1000-2500 IU EOD for 2-3 weeks. Avoid sustained high-dose use.",
+    benefits: ["Maintains testicular volume during TRT", "Preserves fertility on TRT (with proper protocol)", "Effective HPTA restart in PCT", "Mood/libido support for some users"],
+    sideEffects: ["Estrogen elevation via intratesticular T conversion", "Possible Leydig cell desensitization with sustained use", "Acne and oily skin", "Cost — among the more expensive supportive compounds"],
+    studies: [],
+  },
+
+  // ── REMAINING MEDICATIONS ──
+  "Dutasteride": {
+    mechanism: "Inhibits 5α-reductase types 1 AND 2, lowering total DHT by ~90% versus finasteride's ~60%. Type-1 inhibition reduces DHT in skin and brain, improving hair outcomes but possibly explaining slightly higher sexual side-effect rates.",
+    dosing: "0.5 mg oral daily for BPH or hair loss. Cost: similar to finasteride generic. 5-week half-life means washout takes months.",
+    benefits: ["More effective hair retention than finasteride", "Treats BPH (FDA-approved)", "Better scalp DHT reduction", "Once-daily dosing"],
+    sideEffects: ["Long washout — adverse effects persist after stopping", "Sexual side effects slightly more common than fin", "Possible mood effects (CNS DHT reduction)", "Persistent post-dutasteride syndrome reported (controversial)"],
+    studies: [],
+  },
+  "Sildenafil": {
+    mechanism: "Same mechanism as tadalafil — PDE5 inhibition raises vascular cGMP and produces vasodilation. Less selective than tadalafil, which is why facial flushing and blue-tinged vision (PDE6 cross-reactivity) are more common.",
+    dosing: "25–100 mg oral 30-60 min before activity. Onset ~30 min, duration ~4 hours. Empty stomach for fastest onset; fatty meals delay absorption.",
+    benefits: ["Effective for erectile dysfunction", "Established cardiovascular safety profile", "Inexpensive generic", "Predictable short PK"],
+    sideEffects: ["Facial flushing", "Blue-tinged or hazy vision (PDE6 cross-reactivity)", "Headache from vasodilation", "Cannot combine with nitrates — dangerous hypotension"],
+    studies: [],
+  },
+  "Minoxidil": {
+    mechanism: "Potassium channel opener — relaxes vascular smooth muscle. Hair-loss benefit comes from increased follicle perfusion AND direct prolongation of the anagen growth phase. SULT1A1 enzyme converts to active sulfate form.",
+    dosing: "Topical: 1 mL of 5% solution applied to scalp 2× daily, OR foam application. Oral low-dose: 0.625-2.5 mg daily, used off-label for hair retention.",
+    benefits: ["Effective for androgenetic alopecia", "Easier compliance than topical for many", "Works in both men and women", "OTC available (topical)"],
+    sideEffects: ["Initial shed (hair-cycle reset) at start", "Scalp irritation with topical", "Edema and tachycardia with oral", "Hair shedding on discontinuation"],
+    studies: [],
+  },
+  "Acarbose": {
+    mechanism: "Inhibits α-glucosidase enzymes in the small intestine that break down complex carbohydrates into absorbable monosaccharides. Undigested carbs reach the colon (causing GI side effects), and the post-meal glucose curve flattens substantially.",
+    dosing: "25–100 mg oral with the first bite of each main meal. Start low (25mg) to manage GI side effects, titrate up over 4-8 weeks.",
+    benefits: ["Flattens post-meal glucose excursions", "Modest A1C reduction in T2D", "Weight-neutral to slightly weight-loss favorable", "Longevity research interest"],
+    sideEffects: ["Flatulence and bloating (universal initially)", "Diarrhea in some users", "Liver enzyme elevation in rare cases", "Reduced efficacy if low-carb diet"],
+    studies: [],
+  },
+  "Desmopressin": {
+    mechanism: "Selective V2 vasopressin receptor agonist with minimal V1 (vasoconstriction) activity. Increases kidney water reabsorption via aquaporin channel insertion into collecting duct cells.",
+    dosing: "Nocturia/DI: 0.1-0.4 mg sublingual nightly. von Willebrand: dose varies by indication. Off-label bodybuilding 'fullness' use carries hyponatremia risk.",
+    benefits: ["Reduces overnight urination", "Treats central diabetes insipidus", "Useful in von Willebrand disease", "Water retention drives muscle 'fullness' look"],
+    sideEffects: ["Hyponatremia (low sodium) — can cause seizures if fluid intake isn't managed", "Headache", "Possible BP elevation", "Cost when dosed off-label long-term"],
+    studies: [],
+  },
+  "Telmisartan": {
+    mechanism: "Blocks the AT1 receptor for angiotensin II — vasodilation and reduced aldosterone secretion. Distinguishing feature is PPARγ partial agonism, which adds metabolic benefits (insulin sensitivity, lipid improvements).",
+    dosing: "20–80 mg oral once daily. Effect builds over 1-2 weeks; full BP-lowering at 4 weeks. Often used to manage BP during AAS cycles (especially trenbolone).",
+    benefits: ["Effective BP control without ACE cough", "Metabolic benefits via PPARγ", "Once-daily dosing", "Renal protective"],
+    sideEffects: ["Hyperkalemia (high potassium) — rare", "Hypotension on first doses", "Possible dizziness", "Generally well tolerated"],
+    studies: [],
+  },
+  "Lisinopril": {
+    mechanism: "Inhibits angiotensin-converting enzyme so angiotensin I isn't converted to angiotensin II — less vasoconstriction, less aldosterone. ACE also breaks down bradykinin; accumulated bradykinin causes the characteristic dry cough.",
+    dosing: "5–40 mg oral once daily. Start low, titrate up over weeks based on response. Renal function and potassium monitored periodically.",
+    benefits: ["First-line BP medication worldwide", "Renal protective (especially in diabetic kidney disease)", "Cardioprotective post-MI", "Inexpensive generic"],
+    sideEffects: ["Dry persistent cough (10-20% of users) — switch to ARB if it appears", "Hyperkalemia", "First-dose hypotension", "Angioedema (rare but serious)"],
+    studies: [],
+  },
+
+  // ── REMAINING VITAMINS & MINERALS ──
+  "Vitamin K2 (MK-7)": {
+    mechanism: "Activates Matrix Gla Protein (MGP) which prevents arterial calcification, AND osteocalcin which directs calcium into bone matrix. Essential alongside high-dose D3 to direct supplemented calcium to the right tissues.",
+    dosing: "100–200 mcg oral daily, with a fat-containing meal for absorption. Pair with D3 at minimum 1000 IU.",
+    benefits: ["Prevents arterial calcification from D3 supplementation", "Directs calcium to bone", "Long half-life (~3 days)", "Possible cardiovascular benefits"],
+    sideEffects: ["Interferes with warfarin (vitamin K antagonist)", "Generally well tolerated even at high doses", "No upper toxicity limit established", "Rare reports of GI upset"],
+    studies: [],
+  },
+  "Vitamin C": {
+    mechanism: "Cofactor for prolyl and lysyl hydroxylases (collagen cross-linking) and several biosynthetic enzymes. Acts as an electron donor for ROS neutralization. Bowel tolerance limits practical high oral dosing.",
+    dosing: "500–2000 mg oral daily, split for absorption. Liposomal forms improve uptake. Higher doses (>3g) cause GI tolerance issues for most.",
+    benefits: ["Collagen synthesis support", "Antioxidant activity", "Iron absorption enhancement", "Immune function support"],
+    sideEffects: ["GI distress (osmotic diarrhea) at high doses", "Possible kidney stone risk in susceptible users", "Interferes with some lab tests", "Rebound scurvy if very high doses are stopped abruptly"],
+    studies: [],
+  },
+  "Vitamin B12": {
+    mechanism: "Cofactor for methionine synthase (homocysteine-to-methionine remethylation) and methylmalonyl-CoA mutase (fat metabolism). Deficiency causes megaloblastic anemia and irreversible nerve damage if prolonged.",
+    dosing: "Maintenance: 500-1000 mcg sublingual or oral daily. Deficiency: 1000-2000 mcg sublingual daily, or IM injection. Vegans and long-term metformin users need supplementation.",
+    benefits: ["Critical for nerve function and red cell production", "Supports methylation cycles", "Energy levels in deficient users", "Methylcobalamin form supports MTHFR variants"],
+    sideEffects: ["Generally very safe — excess excreted in urine", "Rare acne breakouts at very high doses", "Possible interference with folate testing", "Cyanocobalamin (cheap form) less absorbed than methylcobalamin"],
+    studies: [],
+  },
+  "Vitamin B6": {
+    mechanism: "Cofactor for over 100 enzymes — including those that synthesize serotonin, dopamine, and GABA. Long-term doses above 100mg/day can paradoxically cause peripheral neuropathy.",
+    dosing: "Maintenance: 25-50 mg P5P (active form) oral daily. Never exceed 100 mg/day long-term — neuropathy risk.",
+    benefits: ["Supports neurotransmitter synthesis", "Reduces homocysteine", "PMS symptom relief in women", "Carpal tunnel research interest"],
+    sideEffects: ["Peripheral neuropathy at chronic doses >100mg/day", "Photosensitivity at high doses", "Possible nausea on empty stomach", "Sensory neuron damage potentially permanent"],
+    studies: [],
+  },
+  "Folate (Methylated)": {
+    mechanism: "Donates methyl groups in the homocysteine-to-methionine remethylation cycle. The methylated form bypasses MTHFR variants and is needed by the ~40% of people who don't efficiently convert synthetic folic acid.",
+    dosing: "400–1000 mcg oral daily (5-MTHF form). Pregnancy: 600-800 mcg. Higher doses (5-15mg) sometimes used for mood/methylation protocols.",
+    benefits: ["Methylation cycle support", "Bypasses MTHFR enzyme variants", "Critical for pregnancy (neural tube defect prevention)", "Mood support in MTHFR-variant users"],
+    sideEffects: ["Possible mood swings or anxiety in over-methylators", "Can mask B12 deficiency", "Some users react to methylated forms with anxiety", "Quality varies — choose Quatrefolic or Metafolin forms"],
+    studies: [],
+  },
+  "Magnesium Glycinate": {
+    mechanism: "Magnesium is a cofactor for ~600 enzymes — most critically those involving ATP. Glycinate chelation allows transcellular absorption with minimal osmotic load. Calming effect comes from NMDA receptor modulation and HPA axis attenuation.",
+    dosing: "300–500 mg elemental magnesium oral daily, taken in evening for sleep. Split doses if higher amounts needed.",
+    benefits: ["Calming effect — improves sleep depth", "Supports muscle relaxation", "Cofactor for ATP-dependent enzymes", "Well tolerated — minimal GI issues vs oxide"],
+    sideEffects: ["Mild laxative effect at very high doses", "Possible kidney issues in renal-impaired users", "Drug interactions (bisphosphonates, fluoroquinolones)", "Drowsiness if dosed daytime"],
+    studies: [],
+  },
+  "Zinc Picolinate": {
+    mechanism: "Cofactor for ~300 enzymes including 5α-reductase and aromatase modulators. Critical for testosterone synthesis in Leydig cells and for immune-cell function. Picolinate chelation improves absorption.",
+    dosing: "15–30 mg oral daily, AM with food. Don't exceed 40 mg/day long-term — copper depletion risk. Cycle off periodically.",
+    benefits: ["Supports testosterone synthesis", "Immune function (especially during illness)", "Wound healing", "Antioxidant cofactor"],
+    sideEffects: ["Copper deficiency with chronic high doses", "Nausea on empty stomach", "Possible iron absorption interference", "Cycling recommended to avoid mineral imbalance"],
+    studies: [],
+  },
+  "Boron": {
+    mechanism: "Mechanism incompletely understood. Best evidence: lowers SHBG, raising the free testosterone fraction. Likely also affects vitamin D metabolism and bone matrix integrity through subtle enzymatic effects.",
+    dosing: "3–10 mg oral daily, AM with food. Higher doses (10mg) for hormonal effects; lower (3-5mg) for general bone/joint support.",
+    benefits: ["Lowers SHBG → raises free testosterone", "Bone density support", "Joint health", "Inexpensive"],
+    sideEffects: ["Generally very safe at recommended doses", "Possible GI upset on empty stomach", "Very high doses (>30mg) can cause toxicity", "Limited long-term hormonal-effect data"],
+    studies: [],
+  },
+
+  // ── REMAINING SUPPLEMENTS ──
+  "NAC": {
+    mechanism: "Donates cysteine for glutathione synthesis, replenishing the cell's main antioxidant. The free thiol group directly breaks disulfide bonds in mucus (mucolytic action). CNS effects come from glutamate modulation.",
+    dosing: "600–1800 mg oral daily, split into 2-3 doses. Empty stomach for best absorption. Cycle off periodically to prevent receptor adaptation.",
+    benefits: ["Glutathione precursor — supports liver detox", "Mucolytic for respiratory issues", "Mental health research (OCD, depression)", "Acetaminophen overdose antidote (clinical use)"],
+    sideEffects: ["Sulfur taste/smell on burping", "GI upset in some users", "Possible interference with insulin signalling at very high doses", "Theoretical concern about antioxidant overshoot blunting exercise adaptation"],
+    studies: [],
+  },
+  "TUDCA": {
+    mechanism: "Reduces endoplasmic reticulum stress and prevents apoptosis in hepatocytes. Displaces toxic hydrophobic bile acids in the bile pool with this hydrophilic alternative — especially useful during oral steroid cycles.",
+    dosing: "250–500 mg oral daily during periods of liver stress (oral cycles, fatty liver, cholestasis). Empty stomach for best absorption.",
+    benefits: ["Hepatoprotective — reduces liver enzyme elevation on orals", "Bile flow improvement (cholestatic conditions)", "ER stress reduction", "Generally well tolerated"],
+    sideEffects: ["GI upset possible", "Cost — among the more expensive supplements", "Effects modest if hepatic damage is severe", "Limited large clinical trial data"],
+    studies: [],
+  },
+  "CoQ10 (Ubiquinol)": {
+    mechanism: "Electron carrier in the mitochondrial electron transport chain (between complex I and III). Also acts as a lipophilic antioxidant protecting membranes from peroxidation. Statin-induced muscle pain is partially mediated by reduced CoQ10.",
+    dosing: "100–300 mg oral daily, with fatty meal for absorption. Higher doses (300-600mg) for statin users or heart failure research.",
+    benefits: ["Mitochondrial energy production", "Particularly relevant for statin users (depletes endogenous CoQ10)", "Heart failure research support", "Antioxidant in lipid membranes"],
+    sideEffects: ["Generally very safe", "Mild GI upset at very high doses", "Possible blood thinning interaction (warfarin)", "Cost — ubiquinol form is expensive but more bioavailable"],
+    studies: [],
+  },
+  "NR (Nicotinamide Riboside)": {
+    mechanism: "Phosphorylated to NMN, then converted to NAD+. Has one extra step versus NMN supplementation but avoids the flushing reaction of high-dose niacin.",
+    dosing: "300–600 mg oral daily, AM. Cycles 8-12 weeks. Lower long-term doses (150-300mg) for maintenance.",
+    benefits: ["No flushing reaction (unlike niacin)", "Tissue NAD+ uplift in trials", "Same downstream effects as NMN", "Tru Niagen is the validated branded product"],
+    sideEffects: ["Cost relative to niacin", "Effects modest and slow", "Long-term cancer concerns being studied", "Limited definitive longevity data in humans"],
+    studies: [],
+  },
+  "Cistanche": {
+    mechanism: "Echinacosides and acteoside have mixed effects: weak phytoestrogen activity, anti-inflammatory action, and neuroprotection. Effects on libido and energy are multifactorial rather than from a single clean receptor mechanism.",
+    dosing: "500–1500 mg of standardized extract oral daily. Cycle 8 weeks on, 2-4 weeks off. Doses vary widely between formulations.",
+    benefits: ["Libido and energy support", "Traditional Chinese Medicine 'kidney tonification'", "Neuroprotective in some research", "Anti-inflammatory"],
+    sideEffects: ["Limited Western clinical safety data", "Variable extract quality", "Possible mild laxative effect", "Phytoestrogen activity may affect hormonal balance"],
+    studies: [],
+  },
+  "Alpha GPC": {
+    mechanism: "Crosses the blood-brain barrier and donates choline for acetylcholine synthesis. Also a phospholipid precursor supporting cell-membrane integrity. Acute focus benefit is dose-dependent.",
+    dosing: "300–600 mg oral, taken pre-workout or AM for focus. Long-term cognitive protocols use 600-1200 mg/day.",
+    benefits: ["Pre-workout cognitive boost", "Acetylcholine support for memory", "Researched for age-related cognitive decline", "Highly bioavailable choline source"],
+    sideEffects: ["Possible headaches at high doses", "Some research suggesting cardiovascular concerns at chronic high doses", "Fishy smell in urine for some users", "Stimulant-like effects can disrupt sleep if dosed late"],
+    studies: [],
+  },
+  "Apigenin": {
+    mechanism: "Binds GABA-A receptors as a positive allosteric modulator (similar to benzodiazepines but much weaker). Also weakly inhibits aromatase. Antioxidant and anti-inflammatory at higher doses.",
+    dosing: "50–100 mg oral 30-60 min before bed. Higher (200-400mg) for anti-inflammatory or aromatase use, though efficacy is modest.",
+    benefits: ["Mild sleep and anxiolytic effects", "Mild aromatase inhibition", "Anti-inflammatory at higher doses", "Found naturally in chamomile and parsley"],
+    sideEffects: ["Generally very safe", "Mild morning grogginess at higher doses", "Possible mild blood thinning", "Effects modest compared to pharmaceuticals"],
+    studies: [],
+  },
+  "Inositol (Myo)": {
+    mechanism: "Component of phosphatidylinositol — the precursor for inositol triphosphate (IP3), a second messenger in insulin and FSH signalling. Restoring cellular inositol normalizes ovarian function in PCOS.",
+    dosing: "PCOS: 2-4 g oral daily, often paired with D-chiro-inositol at a 40:1 ratio. Anxiety: 12-18 g/day in research. Typical maintenance 1-2 g daily.",
+    benefits: ["Effective for PCOS — restores ovulation in many women", "Insulin sensitivity improvement", "Mood/anxiety support in some users", "Well tolerated"],
+    sideEffects: ["Mild GI upset at high doses", "Generally very safe", "Effects slow — full PCOS benefit takes 3-6 months", "Quality varies by source"],
+    studies: [],
+  },
+  "L-Carnitine": {
+    mechanism: "Shuttles long-chain fatty acids across the inner mitochondrial membrane as carnitine-acylcarnitine for β-oxidation. ALCAR crosses the blood-brain barrier and provides cognitive effects via acetyl-CoA donation.",
+    dosing: "Tartrate form for performance: 1-2g pre-workout. ALCAR for cognitive: 500-1500 mg AM. Cycle or continuous depending on goal.",
+    benefits: ["Fatty acid oxidation support", "ALCAR for cognitive enhancement", "May reduce muscle damage post-exercise", "Modest fat-loss support"],
+    sideEffects: ["Fishy body odor in slow metabolizers (genetic variant)", "GI upset on empty stomach", "Some research on TMAO elevation and cardiovascular risk", "Effects modest compared to pharmaceuticals"],
+    studies: [],
+  },
+  "Taurine": {
+    mechanism: "Bile-acid conjugation, membrane stabilization, calcium homeostasis modulation, and osmotic regulation. The cramping-relief effect on AAS cycles is via correction of the taurine depletion that some compounds (notably trenbolone) induce.",
+    dosing: "2–6 g oral daily, often split or pre-workout. Higher doses (3+ g) for AAS cycle support; lower (1-2 g) for general health.",
+    benefits: ["Cardioprotective", "Cramping relief on AAS cycles", "Recent longevity research interest", "Inexpensive and very safe"],
+    sideEffects: ["Very mild — among the safest amino acids", "Possible mild GI upset at very high doses", "Sedating effect in some users at high doses", "Rare reports of hypotension"],
+    studies: [],
+  },
+  "Glycine": {
+    mechanism: "Binds inhibitory glycine receptors (separate from GABA) and acts as a co-agonist at NMDA receptors. Pre-bed dosing drops core body temperature by promoting peripheral vasodilation — improves sleep onset and depth.",
+    dosing: "3 g oral 30-60 min before bed for sleep. Methylation buffer: 3-5 g/day split. Long-term safety up to ~15g/day documented.",
+    benefits: ["Improved sleep depth and onset", "Lowers core body temperature for better sleep", "Methylation buffer (offsets methyl-group depletion)", "Inexpensive and very safe"],
+    sideEffects: ["Sweet taste pleasant for most", "Mild morning grogginess at high doses", "Rare GI upset", "Drug interactions minimal"],
+    studies: [],
+  },
+  "Spermidine": {
+    mechanism: "Induces autophagy through inhibition of acetyltransferase EP300 — autophagy is the cellular cleanup process that maintains protein quality across the lifespan. Animal studies show robust lifespan extension.",
+    dosing: "1–3 mg oral daily from wheat-germ extract. Higher doses (5-10mg) in some research protocols. Take consistently for cumulative effect.",
+    benefits: ["Autophagy induction", "Animal lifespan extension data", "Cognitive support in some research", "Hair growth research interest"],
+    sideEffects: ["Generally very safe at supplemental doses", "Gluten content in wheat-germ extracts (celiac concern)", "Effects subtle and slow", "Limited definitive human longevity data"],
+    studies: [],
+  },
 };
 
 // ─── PROTOCOL TEMPLATES ──────────────────────────────────────────────────────
@@ -1273,6 +2318,51 @@ const Ic = ({ n, s = 20, col = "currentColor", sw = 1.7, filled = false }) => {
   );
 };
 
+// Global tap-feedback layer — paints a brief radial glow at every pointerup
+// that didn't land on a scrolling element. Mounted once at the App root; not
+// wired into individual buttons.
+const TapReact = () => {
+  const [particles, setParticles] = useState([]);
+  useEffect(() => {
+    const onUp = (e) => {
+      // Skip releases that initiated a scroll — those interactions feel
+      // continuous, not tactile, and a glow would be visually noisy.
+      let el = e.target;
+      while (el && el !== document.body && el !== document.documentElement) {
+        const cs = el instanceof Element ? getComputedStyle(el) : null;
+        if (cs && /(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight) return;
+        el = el.parentElement;
+      }
+      setParticles(prev => {
+        const next = prev.concat({ id: `${Date.now()}_${Math.random()}`, x: e.clientX, y: e.clientY });
+        return next.length > 5 ? next.slice(next.length - 5) : next;
+      });
+    };
+    document.addEventListener("pointerup", onUp);
+    return () => document.removeEventListener("pointerup", onUp);
+  }, []);
+  const remove = (id) => setParticles(prev => prev.filter(p => p.id !== id));
+  return (
+    <div style={{ position:"fixed", inset:0, pointerEvents:"none", zIndex:9999 }}>
+      {particles.map(p => (
+        <div
+          key={p.id}
+          onAnimationEnd={() => remove(p.id)}
+          style={{
+            position:"absolute",
+            left: p.x - 12, top: p.y - 12,
+            width: 24, height: 24,
+            borderRadius: "50%",
+            background: "radial-gradient(circle, var(--accent-glow) 0%, var(--accent-dim) 50%, transparent 75%)",
+            animation: "tapReactGlow 400ms var(--ease-soft) forwards",
+            pointerEvents: "none",
+          }}
+        />
+      ))}
+    </div>
+  );
+};
+
 // ─── MASCOT ───────────────────────────────────────────────────────────────────
 // "Doc" — a friendly molecule mascot for empty states and loading screens.
 // Pose: idle | searching | empty | scanning | success | thinking | sleeping
@@ -1325,7 +2415,22 @@ const DosrWordmark = ({ size = 14, color = "#E8F0EA", accent = "var(--accent)" }
   </span>
 );
 
-const Mascot = ({ pose = "idle", size = 96, accent = "var(--accent)" }) => {
+// Global context for cross-component mascot reactions (dose logged, warnings, etc.)
+// Mascot context shape:
+//   pose        — current SVG pose (idle | happy | thinking | worried | …)
+//   reactMascot — change pose for a short window, auto-resets to idle
+//   bubble      — { text, pose, id } | null — currently visible speech bubble
+//   say         — push a transient speech bubble + matching pose
+//   dismissBubble — hide the bubble (×, swipe, etc.)
+const MascotContext = createContext({
+  pose: "idle",
+  reactMascot: () => {},
+  bubble: null,
+  say: () => {},
+  dismissBubble: () => {},
+});
+
+const Mascot = ({ pose = "idle", size = 96, accent = "var(--accent)", lookAt = { x: 0, y: 0 } }) => {
   // Common body — rounded vial-shape with face
   const Body = ({ tilt = 0 }) => (
     <g transform={`rotate(${tilt} 50 60)`}>
@@ -1352,30 +2457,145 @@ const Mascot = ({ pose = "idle", size = 96, accent = "var(--accent)" }) => {
     </g>
   );
 
-  const Face = ({ pose }) => {
-    // Eyes change with pose
+  const Face = ({ pose, lookAt = { x: 0, y: 0 } }) => {
+    const dx = (lookAt.x || 0) * 1.5;
+    const dy = (lookAt.y || 0) * 1.5;
+
     if (pose === "sleeping") {
       return (
         <g>
           <path d="M40 50 Q42 48 44 50" stroke="#0e0e11" strokeWidth="1.5" fill="none" strokeLinecap="round"/>
           <path d="M56 50 Q58 48 60 50" stroke="#0e0e11" strokeWidth="1.5" fill="none" strokeLinecap="round"/>
-          {/* zzz */}
+          {/* z's */}
           <text x="68" y="40" fontSize="8" fill={accent} fontFamily="monospace" fontWeight="700" opacity="0.7">z</text>
           <text x="74" y="34" fontSize="6" fill={accent} fontFamily="monospace" fontWeight="700" opacity="0.5">z</text>
+        </g>
+      );
+    }
+    if (pose === "happy") {
+      return (
+        <g>
+          {/* Slightly closed eyes — gentle downward curves */}
+          <path d="M40 51 Q42 48 44 51" stroke="#0e0e11" strokeWidth="1.6" fill="none" strokeLinecap="round"/>
+          <path d="M56 51 Q58 48 60 51" stroke="#0e0e11" strokeWidth="1.6" fill="none" strokeLinecap="round"/>
+          <path d="M44 60 Q50 65 56 60" stroke="#0e0e11" strokeWidth="1.5" fill="none" strokeLinecap="round"/>
+          <ellipse cx="36" cy="58" rx="2.5" ry="1.4" fill={accent} opacity="0.35"/>
+          <ellipse cx="64" cy="58" rx="2.5" ry="1.4" fill={accent} opacity="0.35"/>
+        </g>
+      );
+    }
+    if (pose === "cheering") {
+      return (
+        <g>
+          {/* Squint eyes (^_^) with joy lines */}
+          <path d="M39 51 Q42 47 45 51" stroke="#0e0e11" strokeWidth="1.7" fill="none" strokeLinecap="round"/>
+          <path d="M55 51 Q58 47 61 51" stroke="#0e0e11" strokeWidth="1.7" fill="none" strokeLinecap="round"/>
+          <line x1="33" y1="46" x2="36" y2="48" stroke={accent} strokeWidth="1.2" strokeLinecap="round" opacity="0.7"/>
+          <line x1="64" y1="48" x2="67" y2="46" stroke={accent} strokeWidth="1.2" strokeLinecap="round" opacity="0.7"/>
+          <line x1="34" y1="50" x2="37" y2="51" stroke={accent} strokeWidth="1" strokeLinecap="round" opacity="0.55"/>
+          <line x1="63" y1="51" x2="66" y2="50" stroke={accent} strokeWidth="1" strokeLinecap="round" opacity="0.55"/>
+          {/* Open-mouth grin */}
+          <path d="M42 60 Q50 70 58 60 Q54 64 50 64 Q46 64 42 60 Z" fill="#0e0e11" stroke="#0e0e11" strokeWidth="1.4" strokeLinejoin="round"/>
+          <ellipse cx="36" cy="60" rx="3" ry="1.7" fill={accent} opacity="0.4"/>
+          <ellipse cx="64" cy="60" rx="3" ry="1.7" fill={accent} opacity="0.4"/>
+        </g>
+      );
+    }
+    if (pose === "celebrating") {
+      return (
+        <g>
+          {/* Same face as cheering */}
+          <path d="M39 51 Q42 47 45 51" stroke="#0e0e11" strokeWidth="1.7" fill="none" strokeLinecap="round"/>
+          <path d="M55 51 Q58 47 61 51" stroke="#0e0e11" strokeWidth="1.7" fill="none" strokeLinecap="round"/>
+          <line x1="33" y1="46" x2="36" y2="48" stroke={accent} strokeWidth="1.2" strokeLinecap="round" opacity="0.7"/>
+          <line x1="64" y1="48" x2="67" y2="46" stroke={accent} strokeWidth="1.2" strokeLinecap="round" opacity="0.7"/>
+          <path d="M42 60 Q50 70 58 60 Q54 64 50 64 Q46 64 42 60 Z" fill="#0e0e11" stroke="#0e0e11" strokeWidth="1.4" strokeLinejoin="round"/>
+          <ellipse cx="36" cy="60" rx="3" ry="1.7" fill={accent} opacity="0.4"/>
+          <ellipse cx="64" cy="60" rx="3" ry="1.7" fill={accent} opacity="0.4"/>
+          {/* Stars at upper corners */}
+          <path d="M14 18 L15.4 21.2 L18.8 21.6 L16.2 23.9 L17 27.2 L14 25.4 L11 27.2 L11.8 23.9 L9.2 21.6 L12.6 21.2 Z" fill={accent} opacity="0.95"/>
+          <path d="M86 22 L87.1 24.5 L89.7 24.8 L87.7 26.6 L88.3 29.2 L86 27.8 L83.7 29.2 L84.3 26.6 L82.3 24.8 L84.9 24.5 Z" fill={accent} opacity="0.95"/>
+        </g>
+      );
+    }
+    if (pose === "proud") {
+      return (
+        <g>
+          {/* Confident eyes — slightly narrowed but open */}
+          <ellipse cx={42 + dx} cy={50 + dy} rx="2.2" ry="1.6" fill="#0e0e11"/>
+          <ellipse cx={58 + dx} cy={50 + dy} rx="2.2" ry="1.6" fill="#0e0e11"/>
+          <circle cx={42.5 + dx} cy={49.7 + dy} r="0.7" fill="#fff"/>
+          <circle cx={58.5 + dx} cy={49.7 + dy} r="0.7" fill="#fff"/>
+          {/* Closed-mouth smile (wider than idle) */}
+          <path d="M42 61 Q50 65 58 61" stroke="#0e0e11" strokeWidth="1.6" fill="none" strokeLinecap="round"/>
+          <ellipse cx="36" cy="58" rx="2.5" ry="1.4" fill={accent} opacity="0.4"/>
+          <ellipse cx="64" cy="58" rx="2.5" ry="1.4" fill={accent} opacity="0.4"/>
+        </g>
+      );
+    }
+    if (pose === "worried") {
+      return (
+        <g>
+          {/* Eyebrows tilted up at inner edges */}
+          <line x1="38" y1="44" x2="46" y2="46" stroke="#0e0e11" strokeWidth="1.5" strokeLinecap="round"/>
+          <line x1="54" y1="46" x2="62" y2="44" stroke="#0e0e11" strokeWidth="1.5" strokeLinecap="round"/>
+          <circle cx={42 + dx} cy={51 + dy} r="2" fill="#0e0e11"/>
+          <circle cx={58 + dx} cy={51 + dy} r="2" fill="#0e0e11"/>
+          <circle cx={42.5 + dx} cy={50.5 + dy} r="0.6" fill="#fff"/>
+          <circle cx={58.5 + dx} cy={50.5 + dy} r="0.6" fill="#fff"/>
+          {/* Straight mouth */}
+          <line x1="44" y1="62" x2="56" y2="62" stroke="#0e0e11" strokeWidth="1.5" strokeLinecap="round"/>
+        </g>
+      );
+    }
+    if (pose === "sad") {
+      return (
+        <g>
+          {/* Droopy eyes — drooping outer corners */}
+          <path d="M39 50 Q42 53 45 51" stroke="#0e0e11" strokeWidth="1.6" fill="none" strokeLinecap="round"/>
+          <path d="M55 51 Q58 53 61 50" stroke="#0e0e11" strokeWidth="1.6" fill="none" strokeLinecap="round"/>
+          <circle cx={42 + dx} cy={51 + dy} r="1.6" fill="#0e0e11"/>
+          <circle cx={58 + dx} cy={51 + dy} r="1.6" fill="#0e0e11"/>
+          {/* Frown */}
+          <path d="M44 64 Q50 60 56 64" stroke="#0e0e11" strokeWidth="1.5" fill="none" strokeLinecap="round"/>
+        </g>
+      );
+    }
+    if (pose === "thinking") {
+      return (
+        <g>
+          {/* Right eye looking up-left, left eye normal */}
+          <circle cx={42 + dx} cy={50 + dy} r="2.2" fill="#0e0e11"/>
+          <circle cx={42.5 + dx} cy={49.5 + dy} r="0.7" fill="#fff"/>
+          <circle cx={58 - 1.2} cy={50 - 1.2} r="2.2" fill="#0e0e11"/>
+          <circle cx={58 - 1.5} cy={50 - 1.5} r="0.7" fill="#fff"/>
+          {/* Slight side mouth — pulled to one side */}
+          <path d="M44 62 Q49 61 54 63" stroke="#0e0e11" strokeWidth="1.4" fill="none" strokeLinecap="round"/>
+        </g>
+      );
+    }
+    // ── Legacy aliases — preserve existing call-site behavior ─────────────────
+    if (pose === "scanning") {
+      return (
+        <g>
+          <path d="M40 50 L44 50" stroke="#0e0e11" strokeWidth="1.8" strokeLinecap="round"/>
+          <path d="M56 50 L60 50" stroke="#0e0e11" strokeWidth="1.8" strokeLinecap="round"/>
+          <path d="M46 62 Q50 60 54 62" stroke="#0e0e11" strokeWidth="1.4" fill="none" strokeLinecap="round"/>
+          <line x1="20" y1="45" x2="80" y2="45" stroke={accent} strokeWidth="1" strokeDasharray="2,2" opacity="0.6">
+            <animate attributeName="y1" values="35;75;35" dur="2s" repeatCount="indefinite"/>
+            <animate attributeName="y2" values="35;75;35" dur="2s" repeatCount="indefinite"/>
+          </line>
         </g>
       );
     }
     if (pose === "searching") {
       return (
         <g>
-          {/* Looking up-right with magnifying glass */}
           <circle cx="42" cy="50" r="2" fill="#0e0e11"/>
           <circle cx="42.5" cy="49.5" r="0.6" fill="#fff"/>
           <circle cx="58" cy="50" r="2" fill="#0e0e11"/>
           <circle cx="58.5" cy="49.5" r="0.6" fill="#fff"/>
-          {/* Mouth — small o */}
           <circle cx="50" cy="62" r="2" fill="none" stroke="#0e0e11" strokeWidth="1.2"/>
-          {/* Magnifying glass */}
           <g transform="translate(72 32) rotate(-15)">
             <circle cx="0" cy="0" r="6" fill="none" stroke={accent} strokeWidth="1.6"/>
             <circle cx="0" cy="0" r="6" fill={accent} opacity="0.15"/>
@@ -1384,30 +2604,13 @@ const Mascot = ({ pose = "idle", size = 96, accent = "var(--accent)" }) => {
         </g>
       );
     }
-    if (pose === "scanning") {
-      return (
-        <g>
-          {/* Concentrated face */}
-          <path d="M40 50 L44 50" stroke="#0e0e11" strokeWidth="1.8" strokeLinecap="round"/>
-          <path d="M56 50 L60 50" stroke="#0e0e11" strokeWidth="1.8" strokeLinecap="round"/>
-          <path d="M46 62 Q50 60 54 62" stroke="#0e0e11" strokeWidth="1.4" fill="none" strokeLinecap="round"/>
-          {/* Scan beam */}
-          <line x1="20" y1="45" x2="80" y2="45" stroke={accent} strokeWidth="1" strokeDasharray="2,2" opacity="0.6">
-            <animate attributeName="y1" values="35;75;35" dur="2s" repeatCount="indefinite"/>
-            <animate attributeName="y2" values="35;75;35" dur="2s" repeatCount="indefinite"/>
-          </line>
-        </g>
-      );
-    }
     if (pose === "success") {
+      // Alias to happy with extra sparkles for backwards compat
       return (
         <g>
-          {/* Happy closed eyes */}
           <path d="M40 50 Q42 47 44 50" stroke="#0e0e11" strokeWidth="1.6" fill="none" strokeLinecap="round"/>
           <path d="M56 50 Q58 47 60 50" stroke="#0e0e11" strokeWidth="1.6" fill="none" strokeLinecap="round"/>
-          {/* Big smile */}
           <path d="M42 60 Q50 68 58 60" stroke="#0e0e11" strokeWidth="1.6" fill="none" strokeLinecap="round"/>
-          {/* Sparkles */}
           <g opacity="0.8">
             <circle cx="22" cy="35" r="1.5" fill={accent}/>
             <circle cx="78" cy="38" r="1.2" fill={accent}/>
@@ -1417,30 +2620,13 @@ const Mascot = ({ pose = "idle", size = 96, accent = "var(--accent)" }) => {
         </g>
       );
     }
-    if (pose === "thinking") {
-      return (
-        <g>
-          {/* Looking up */}
-          <circle cx="42" cy="48" r="2" fill="#0e0e11"/>
-          <circle cx="58" cy="48" r="2" fill="#0e0e11"/>
-          <path d="M46 62 L54 62" stroke="#0e0e11" strokeWidth="1.4" strokeLinecap="round"/>
-          {/* Question mark cloud */}
-          <g transform="translate(72 32)">
-            <circle cx="0" cy="0" r="7" fill={accent} opacity="0.18"/>
-            <text x="0" y="3" textAnchor="middle" fontSize="9" fill={accent} fontFamily="monospace" fontWeight="800">?</text>
-          </g>
-        </g>
-      );
-    }
     if (pose === "empty") {
       return (
         <g>
-          {/* Curious eyes */}
-          <circle cx="42" cy="50" r="2" fill="#0e0e11"/>
-          <circle cx="42.5" cy="49.5" r="0.6" fill="#fff"/>
-          <circle cx="58" cy="50" r="2" fill="#0e0e11"/>
-          <circle cx="58.5" cy="49.5" r="0.6" fill="#fff"/>
-          {/* Small neutral mouth */}
+          <circle cx={42 + dx} cy={50 + dy} r="2" fill="#0e0e11"/>
+          <circle cx={42.5 + dx} cy={49.5 + dy} r="0.6" fill="#fff"/>
+          <circle cx={58 + dx} cy={50 + dy} r="2" fill="#0e0e11"/>
+          <circle cx={58.5 + dx} cy={49.5 + dy} r="0.6" fill="#fff"/>
           <line x1="46" y1="62" x2="54" y2="62" stroke="#0e0e11" strokeWidth="1.4" strokeLinecap="round"/>
         </g>
       );
@@ -1448,12 +2634,11 @@ const Mascot = ({ pose = "idle", size = 96, accent = "var(--accent)" }) => {
     // idle — default friendly
     return (
       <g>
-        <circle cx="42" cy="50" r="2.2" fill="#0e0e11"/>
-        <circle cx="42.5" cy="49.5" r="0.7" fill="#fff"/>
-        <circle cx="58" cy="50" r="2.2" fill="#0e0e11"/>
-        <circle cx="58.5" cy="49.5" r="0.7" fill="#fff"/>
+        <circle cx={42 + dx} cy={50 + dy} r="2.2" fill="#0e0e11"/>
+        <circle cx={42.5 + dx} cy={49.5 + dy} r="0.7" fill="#fff"/>
+        <circle cx={58 + dx} cy={50 + dy} r="2.2" fill="#0e0e11"/>
+        <circle cx={58.5 + dx} cy={49.5 + dy} r="0.7" fill="#fff"/>
         <path d="M44 60 Q50 64 56 60" stroke="#0e0e11" strokeWidth="1.4" fill="none" strokeLinecap="round"/>
-        {/* Cheek blush */}
         <ellipse cx="36" cy="58" rx="2.5" ry="1.4" fill={accent} opacity="0.35"/>
         <ellipse cx="64" cy="58" rx="2.5" ry="1.4" fill={accent} opacity="0.35"/>
       </g>
@@ -1466,17 +2651,105 @@ const Mascot = ({ pose = "idle", size = 96, accent = "var(--accent)" }) => {
     : { animation: "mascotFloat 4s ease-in-out infinite" };
 
   return (
-    <div style={{ display:"inline-block", ...floatStyle }}>
-      <svg width={size} height={size * 1.05} viewBox="0 0 100 100">
-        <defs>
-          <linearGradient id="mascotBody" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%"  stopColor="#1a1a22"/>
-            <stop offset="100%" stopColor="#101015"/>
-          </linearGradient>
-        </defs>
-        <Body/>
-        <Face pose={pose}/>
-      </svg>
+    <div style={{ display:"inline-block", animation:"mascotBreathe 4s ease-in-out infinite", transformOrigin:"center bottom" }}>
+      <div style={{ display:"inline-block", ...floatStyle }}>
+        <svg width={size} height={size * 1.05} viewBox="0 0 100 100">
+          <defs>
+            <linearGradient id="mascotBody" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%"  stopColor="#1a1a22"/>
+              <stop offset="100%" stopColor="#101015"/>
+            </linearGradient>
+          </defs>
+          <Body/>
+          <Face pose={pose} lookAt={lookAt}/>
+        </svg>
+      </div>
+    </div>
+  );
+};
+
+// Contextual tip text keyed by the active tab id. Tap the mascot to surface
+// it as a speech bubble; tapping again rotates through any extra tips for the
+// same tab. Keep tips short — they're hint-sized, not docs.
+const TAB_TIPS = {
+  home:        ["Tap the big Log Dose button under your stacks. Streak counts real days, not doses.", "Doses, weeks, cycles under your name — that's lifetime tracking, not just this week."],
+  nutrition:   ["Try 'log: 2 eggs and toast' in the AI Coach — I'll add it for you.", "Macro goals come from your demographics in Settings."],
+  history:     ["Calendar heatmap intensity = doses that day. Tap a square to expand it.", "Cyan dot on a day means you logged a weight check-in there too."],
+  safety:      ["Log how you feel daily — patterns show up over weeks, not minutes.", "Add custom symptoms if the presets don't fit your stack."],
+  assistant:   ["I pull from your real data — streak, weights, stack, macros. Ask anything.", "Try: 'how am I doing this week?' or 'when should I dose Ipamorelin?'"],
+  calc:        ["Save a recon preset and it's one tap next time you reconstitute.", "Blend tab handles GLOW, KLOW, Wolverine — pick a quick-load preset."],
+  progress:    ["Log a weight every few days for a real trend line.", "Lifts tab tracks PRs separately — useful when you're cutting."],
+  protocols:   ["Drag to reorder stacks. Inside a stack, drag compounds to reorder too.", "Templates tab has TRT, GLP-1, GH, longevity starters."],
+  customize:   ["Accent color tints calc results, the calendar heatmap, and CTAs.", "Reorder Home sections — log button can move too."],
+  prof:        ["Tap Edit to set a photo, nickname, and @handle.", "Username locks for 14 days after every change — pick carefully."],
+  social:      ["Add friends from Discover. Follow creators to see their stacks evolve.", "Templates tab has community-built starter stacks."],
+  lib:         ["200+ compounds across peptides, SARMs, AAS, GLP-1s, supplements.", "Tap a compound for half-life, risk class, and dosing notes."],
+  interactions:["Conflicts and counter-indications across your active stacks.", "Yellow = caution, red = avoid combo."],
+  pk:          ["Concentration curves over time — once you log a few doses they'll fill in.", "Toggle compounds on/off to compare stacking schedules."],
+  labs:        ["Upload a lab PDF and I'll flag drift markers against your stack.", "Tracks total T, free T, E2, hematocrit, lipids, fasting glucose."],
+  symptoms:    ["Log mood, energy, sleep — gets paired with what you took that day.", "Trends only matter at 3+ weeks of data."],
+  doselog:     ["Tap any entry to edit. Wrong compound or dose? Fix it here.", ""],
+  bloodwork:   ["Tap upload to drop a PDF. I'll surface flagged markers.", ""],
+};
+
+// Persistent mascot fixture pinned to the bottom-left of the phone screen.
+// Reads the global pose + bubble from MascotContext so any reaction (dose
+// log, tab change, warning) is visible without the caller knowing about
+// the mascot. Tap the mascot to jump straight into the AI Coach screen.
+const MascotCorner = ({ visible, onNavigateToCoach }) => {
+  const { pose, bubble, dismissBubble } = useContext(MascotContext);
+  if (!visible) return null;
+
+  const onTap = () => {
+    haptic("light");
+    if (bubble) dismissBubble();
+    if (onNavigateToCoach) onNavigateToCoach();
+  };
+
+  return (
+    <div style={{ position:"absolute", left:14, bottom:90, zIndex:20, display:"flex", flexDirection:"column", alignItems:"flex-start", gap:8, pointerEvents:"none" }}>
+      {bubble && (
+        <div
+          onClick={(e)=>{ e.stopPropagation(); dismissBubble(); }}
+          style={{
+            pointerEvents:"auto",
+            maxWidth:240,
+            background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`,
+            border:"1px solid var(--accent-line)",
+            color:C.text,
+            borderRadius:13,
+            padding:"9px 12px 10px 12px",
+            fontSize:11.5, fontFamily:C.font, lineHeight:1.45, fontWeight:500, letterSpacing:"-0.003em",
+            boxShadow:"0 6px 20px rgba(0,0,0,0.4), 0 0 14px var(--accent-glow)",
+            position:"relative",
+            animation:"slideUp 240ms var(--ease-spring)",
+            cursor:"pointer",
+          }}
+        >
+          {bubble.text}
+          {/* Pointer triangle anchored to the mascot below */}
+          <div style={{
+            position:"absolute", bottom:-5, left:24, width:10, height:10,
+            background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`,
+            borderRight:"1px solid var(--accent-line)",
+            borderBottom:"1px solid var(--accent-line)",
+            transform:"rotate(45deg)",
+          }}/>
+        </div>
+      )}
+      <button
+        onClick={onTap}
+        aria-label="Open AI Coach"
+        style={{
+          pointerEvents:"auto",
+          background:"none", border:"none", padding:0, cursor:"pointer",
+          width:60, height:60,
+          display:"flex", alignItems:"center", justifyContent:"center",
+          filter:"drop-shadow(0 0 6px var(--accent-glow))",
+        }}
+      >
+        <Mascot pose={pose} size={60}/>
+      </button>
     </div>
   );
 };
@@ -1519,6 +2792,1102 @@ const useCountUp = (target, duration = 800) => {
     requestAnimationFrame(tick);
   }, [target, duration]);
   return val;
+};
+
+// Animates between successive `value` props: tweens the displayed number
+// frame-by-frame, briefly scales the glyph up, and pulses an accent glow
+// while in transit. Drop-in replacement for `{number}` JSX expressions.
+const AnimatedNumber = ({ value, duration = 600, format = Math.round }) => {
+  const [display, setDisplay] = useState(value);
+  const [pulsing, setPulsing] = useState(false);
+  const fromRef = useRef(value);
+  useEffect(() => {
+    const from = fromRef.current;
+    const to = value;
+    if (from === to) return;
+    setPulsing(true);
+    const t0 = performance.now();
+    let raf;
+    const tick = (t) => {
+      const p = Math.min(1, (t - t0) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setDisplay(format(from + (to - from) * eased));
+      if (p < 1) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        fromRef.current = to;
+        setPulsing(false);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value, duration, format]);
+  return (
+    <span style={{
+      display: "inline-block",
+      animation: pulsing ? `animNumPulse ${duration}ms var(--ease-spring)` : "none",
+      filter: pulsing ? "drop-shadow(0 0 6px var(--accent-glow))" : "none",
+      transition: "filter var(--t-medium) var(--ease-soft)",
+    }}>{display}</span>
+  );
+};
+
+// Radial particle burst — spawns N short-lived dots at the parent's origin,
+// each flying outward 60–120px with a slight gravity arc. Inline-absolute, so
+// the host element needs position:relative. Auto-cleans via a single timer.
+const Sparkles = ({ count = 20, duration = 1500, colors = ["#fbbf24", "var(--accent)", "#a855f7", "#fff"] }) => {
+  // Generate particle params once per mount; re-mount to replay.
+  const particles = useRef(null);
+  if (particles.current === null) {
+    particles.current = Array.from({ length: count }, (_, i) => {
+      const angle = Math.random() * Math.PI * 2;
+      const distance = 60 + Math.random() * 60;
+      return {
+        id: i,
+        angle,
+        dx: Math.cos(angle) * distance,
+        dy: Math.sin(angle) * distance,
+        size: 4 + Math.random() * 6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        delay: Math.random() * 120,
+      };
+    });
+  }
+  const [alive, setAlive] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setAlive(false), duration + 200);
+    return () => clearTimeout(t);
+  }, [duration]);
+  if (!alive) return null;
+  return (
+    <div style={{ position:"absolute", inset:0, pointerEvents:"none", overflow:"visible" }}>
+      {particles.current.map(p => (
+        <div key={p.id} style={{
+          position:"absolute", left:"50%", top:"50%",
+          width:p.size, height:p.size,
+          marginLeft:-p.size/2, marginTop:-p.size/2,
+          background:p.color, borderRadius:"50%",
+          // CSS vars feed the keyframe — keeps the JSX clean and the math in CSS.
+          ["--sparkX"]: `${p.dx}px`,
+          ["--sparkY"]: `${p.dy}px`,
+          animation: `sparkleFly ${duration}ms var(--ease-soft) ${p.delay}ms forwards`,
+          opacity: 0,
+          boxShadow: `0 0 6px ${p.color}`,
+        }}/>
+      ))}
+    </div>
+  );
+};
+
+// ─── GLOSSARY ─────────────────────────────────────────────────────────────────
+// Clinical terms that appear in compound copy and bloodwork notes, paired with
+// mascot-voice plain-language explanations. Wrap a term anywhere with
+// <Glossary term="X"/> to get a dotted-underline tooltip; <GlossaryText>{str}
+// </GlossaryText> auto-wraps every recognized term in a plain string.
+const GLOSSARY = {
+  // Hormones
+  "SHBG":           "The protein that holds testosterone hostage. Lower SHBG = more free T.",
+  "HPTA":           "Your body's natural testosterone production loop. Cycles can shut it down temporarily.",
+  "aromatization":  "Your body converting testosterone into estrogen. AIs block this.",
+  "E2":             "Estradiol — the main estrogen. Important even for guys; too high or too low both cause issues.",
+  "DHT":            "Dihydrotestosterone — a stronger androgen that drives hair patterns, libido, and prostate growth.",
+  "LH":             "Luteinizing hormone. The brain's signal to the testes to make testosterone.",
+  "FSH":            "Follicle-stimulating hormone. Drives sperm production; drops alongside LH on cycle.",
+  // Cycle support
+  "TUDCA":          "A bile acid supplement that protects the liver during oral steroid cycles.",
+  "AI":             "Aromatase inhibitor — blocks the enzyme that turns testosterone into estrogen.",
+  "SERM":           "Selective estrogen receptor modulator. Blocks estrogen at specific tissues — often used during PCT.",
+  "PCT":            "Post-cycle therapy. The recovery phase after a cycle to restart your own production.",
+  "HCG":            "Mimics LH to keep the testes signaling-active during a cycle.",
+  "gyno":           "Gynecomastia — breast tissue growth from high estrogen. Best prevented, hard to reverse.",
+  // Drug classes
+  "AAS":            "Anabolic-androgenic steroids — synthetic versions of testosterone.",
+  "SARM":           "Selective androgen receptor modulator. Aims to be muscle-anabolic with fewer AAS side effects.",
+  "GLP-1":          "Glucagon-like peptide-1. A gut hormone that suppresses appetite and slows gastric emptying.",
+  "GIP":            "Gastric inhibitory peptide. Another gut hormone — Tirzepatide hits this AND GLP-1.",
+  "GHRP":           "Growth hormone-releasing peptide. Triggers a GH pulse from the pituitary.",
+  "GHRH":           "Growth hormone-releasing hormone analogue. Amplifies natural GH pulses.",
+  "IGF-1":          "Insulin-like growth factor-1. The downstream effector of GH; most GH-driven growth comes from this.",
+  // Labs / markers
+  "HCT":            "Hematocrit — percentage of blood that's red cells. Climbs on TRT; high HCT thickens blood.",
+  "ALT":            "Alanine aminotransferase. A liver enzyme that rises when liver cells are stressed.",
+  "AST":            "Aspartate aminotransferase. Tracks alongside ALT; both rise with liver stress.",
+  "A1C":            "Glycated hemoglobin. A 3-month rolling average of blood sugar.",
+  "ApoB":           "Apolipoprotein B. A more accurate cardiovascular risk marker than LDL alone.",
+  // Pharmacology
+  "ester":          "The chain attached to a steroid that controls how fast it releases. Longer ester = longer half-life.",
+  "half-life":      "How long it takes your body to clear half a dose. Drives dosing frequency.",
+  "bioavailability":"How much of a dose actually reaches your bloodstream. Oral compounds usually have low bioavailability.",
+  "TRT":            "Testosterone replacement therapy. A medically managed protocol to restore normal T levels.",
+  "5α-reductase":   "The enzyme that converts testosterone into DHT. Finasteride blocks it.",
+};
+
+// Sorted longest-first so multi-word terms ("half-life", "5α-reductase") match
+// before short prefixes. The regex is pre-built once at module load.
+const GLOSSARY_KEYS = Object.keys(GLOSSARY).sort((a, b) => b.length - a.length);
+const GLOSSARY_REGEX = new RegExp(
+  `\\b(${GLOSSARY_KEYS.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`,
+  "g"
+);
+
+const Glossary = ({ term, children }) => {
+  const note = GLOSSARY[term];
+  const [open, setOpen] = useState(false);
+  // Auto-close on mobile after 3.5s so the tooltip doesn't get stuck open
+  // when the user moves on without explicitly tapping elsewhere.
+  useEffect(() => {
+    if (!open) return;
+    const t = setTimeout(() => setOpen(false), 3500);
+    return () => clearTimeout(t);
+  }, [open]);
+  if (!note) return <>{children || term}</>;
+  return (
+    <span style={{ position: "relative", display: "inline" }}>
+      <span
+        role="button"
+        tabIndex={0}
+        onClick={(e)=>{ e.stopPropagation(); setOpen(o => !o); }}
+        onMouseEnter={()=>setOpen(true)}
+        onMouseLeave={()=>setOpen(false)}
+        style={{
+          borderBottom: "1px dotted var(--accent)",
+          cursor: "help",
+          color: "inherit",
+        }}
+      >{children || term}</span>
+      {open && (
+        <span style={{
+          position: "absolute",
+          bottom: "calc(100% + 6px)",
+          left: "50%",
+          transform: "translateX(-50%)",
+          width: 220,
+          background: C.surface,
+          color: C.white,
+          border: `1px solid ${C.border}`,
+          borderRadius: 8,
+          padding: "8px 10px",
+          fontSize: 11,
+          fontWeight: 500,
+          lineHeight: 1.45,
+          letterSpacing: "-0.005em",
+          fontFamily: C.font,
+          zIndex: 200,
+          boxShadow: "0 6px 18px rgba(0,0,0,0.5)",
+          pointerEvents: "none",
+          textTransform: "none",
+          textAlign: "left",
+          whiteSpace: "normal",
+          animation: "fadeIn 160ms var(--ease-soft)",
+        }}>{note}</span>
+      )}
+    </span>
+  );
+};
+
+// Walks a plain string and replaces every recognized glossary term with a
+// <Glossary> instance. Non-string children pass through unchanged so this is
+// safe to drop in anywhere a single string would go.
+const GlossaryText = ({ children }) => {
+  if (typeof children !== "string") return <>{children}</>;
+  const parts = children.split(GLOSSARY_REGEX);
+  return (
+    <>
+      {parts.map((part, i) => {
+        // The regex's capturing group puts matched terms at odd indices.
+        if (i % 2 === 1 && GLOSSARY[part]) {
+          return <Glossary key={i} term={part}/>;
+        }
+        return <Fragment key={i}>{part}</Fragment>;
+      })}
+    </>
+  );
+};
+
+// Compact compound-mechanism illustrations. Each variant is a self-contained
+// SVG with pure-CSS keyframes — no JS animation, loops infinitely while
+// mounted. Rendered above the Mechanism section of a compound's detail view.
+const MechanismAnim = ({ type, accent = "var(--accent)", size = "100%" }) => {
+  const wrapStyle = {
+    width: size, maxWidth: 280, height: 88,
+    margin: "0 auto 10px",
+    display: "block",
+    background: "rgba(0,0,0,0.18)",
+    border: `1px solid ${C.sub}`,
+    borderRadius: 11,
+    overflow: "hidden",
+  };
+
+  if (type === "glp1") {
+    // GLP-1: a ligand "key" docks into a receptor on the cell membrane (left
+    // half); food particles drift slowly down inside a stomach silhouette
+    // (right half) to telegraph "gastric emptying slowed".
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          {/* membrane */}
+          <line x1="6" y1="62" x2="118" y2="62" stroke={accent} strokeWidth="1.2" opacity="0.5"/>
+          {/* receptor Y */}
+          <g transform="translate(48 36)">
+            <path d="M0 26 L0 14 M0 14 L-8 4 M0 14 L8 4" stroke={accent} strokeWidth="3" strokeLinecap="round" fill="none"/>
+            <circle cx="0" cy="26" r="2.5" fill={accent} style={{ animation: "glp1Pulse 3.2s ease-in-out infinite" }}/>
+          </g>
+          {/* ligand "key" — flies in, docks, fades, repeats */}
+          <g style={{ animation: "glp1Key 3.2s ease-in-out infinite" }}>
+            <circle cx="0" cy="0" r="4" fill={accent}/>
+            <circle cx="-5" cy="-1" r="2" fill={accent} opacity="0.6"/>
+          </g>
+          {/* stomach silhouette */}
+          <g transform="translate(170 44)">
+            <path d="M-28 -18 Q-28 -22 -22 -22 L18 -22 Q26 -22 26 -14 Q28 -6 22 4 Q22 22 -10 22 Q-30 22 -28 4 Z"
+              fill="none" stroke={accent} strokeWidth="1.4" opacity="0.7" strokeLinejoin="round"/>
+            {/* food particles drifting down slow */}
+            <circle cx="-8"  cy="-10" r="2" fill={accent} opacity="0.85" style={{ animation: "glp1Food 4.6s ease-in 0.1s infinite" }}/>
+            <circle cx="6"   cy="-14" r="1.6" fill={accent} opacity="0.7" style={{ animation: "glp1Food 4.6s ease-in 1.2s infinite" }}/>
+            <circle cx="-2"  cy="-6"  r="1.4" fill={accent} opacity="0.6" style={{ animation: "glp1Food 4.6s ease-in 2.3s infinite" }}/>
+            <circle cx="14"  cy="-12" r="1.8" fill={accent} opacity="0.75" style={{ animation: "glp1Food 4.6s ease-in 3.0s infinite" }}/>
+          </g>
+          {/* labels */}
+          <text x="48" y="80" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">RECEPTOR</text>
+          <text x="170" y="80" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">SLOWER EMPTYING</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "aas") {
+    // AAS: parallel muscle fibers thickening + brightening over a 3s loop.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          {[14, 28, 42, 56, 70].map((y, i) => (
+            <line key={y} x1="20" y1={y} x2="220" y2={y}
+              stroke="#fb7185" strokeLinecap="round"
+              style={{
+                animation: `aasFiber 3s ease-in-out ${i * 180}ms infinite`,
+                transformOrigin: "center",
+              }}
+            />
+          ))}
+          <text x="120" y="84" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">FIBER GROWTH</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "sarm") {
+    // SARMs: same fiber thickening, but with a row of "androgen receptors"
+    // showing tissue-selective binding — only ~half light up.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          {/* receptor dots (tissue selectivity row) */}
+          {[
+            { x: 30, lit: true,  d: 0   },
+            { x: 60, lit: false, d: 0   },
+            { x: 90, lit: true,  d: 220 },
+            { x:120, lit: false, d: 0   },
+            { x:150, lit: true,  d: 440 },
+            { x:180, lit: false, d: 0   },
+            { x:210, lit: true,  d: 660 },
+          ].map(r => (
+            <circle key={r.x} cx={r.x} cy="14" r="3"
+              fill={r.lit ? accent : "transparent"}
+              stroke={accent} strokeWidth="1.2"
+              style={r.lit ? { animation: `sarmReceptor 2.6s ease-in-out ${r.d}ms infinite` } : null}
+            />
+          ))}
+          {/* the muscle fibers, but smaller area */}
+          {[34, 46, 58].map((y, i) => (
+            <line key={y} x1="20" y1={y} x2="220" y2={y}
+              stroke="#fb7185" strokeLinecap="round"
+              style={{ animation: `aasFiber 3s ease-in-out ${i * 240}ms infinite` }}
+            />
+          ))}
+          <text x="120" y="76" textAnchor="middle" fontSize="7" fill={accent} fontFamily="monospace" letterSpacing="0.08em">TISSUE SELECTIVE</text>
+          <text x="120" y="84" textAnchor="middle" fontSize="6.5" fill={C.muted} fontFamily="monospace">only some receptors bind</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "gh") {
+    // GH secretagogues: pituitary pulses → ripple → "IGF-1 ↑" rises.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          {/* brain outline */}
+          <path d="M50 40 Q40 24 60 22 Q70 14 88 22 Q104 18 108 30 Q116 30 114 44 Q112 54 96 56 Q82 60 70 56 Q56 56 50 40 Z"
+            fill="none" stroke={accent} strokeWidth="1.3" opacity="0.6" strokeLinejoin="round"/>
+          {/* pituitary — pulses */}
+          <circle cx="84" cy="58" r="5" fill={accent}
+            style={{ animation: "ghPituitary 2.4s ease-in-out infinite" }}/>
+          {/* expanding ripples */}
+          <circle cx="84" cy="58" r="5" fill="none" stroke={accent} strokeWidth="1.4"
+            style={{ animation: "ghRipple 2.4s ease-out infinite" }}/>
+          <circle cx="84" cy="58" r="5" fill="none" stroke={accent} strokeWidth="1.2"
+            style={{ animation: "ghRipple 2.4s ease-out 0.8s infinite" }}/>
+          {/* "IGF-1 ↑" — sequential opacity to mimic a number ticking up */}
+          <g transform="translate(170 50)">
+            <text x="0" y="0" fontSize="11" fontWeight="800" fill={accent} fontFamily="monospace" letterSpacing="-0.02em">IGF-1</text>
+            <text x="0" y="14" fontSize="14" fontWeight="800" fill="#fff" fontFamily="monospace" letterSpacing="-0.03em" style={{ animation: "ghNum1 2.4s steps(1) infinite" }}>120</text>
+            <text x="0" y="14" fontSize="14" fontWeight="800" fill="#fff" fontFamily="monospace" letterSpacing="-0.03em" style={{ animation: "ghNum2 2.4s steps(1) infinite", opacity: 0 }}>180</text>
+            <text x="0" y="14" fontSize="14" fontWeight="800" fill={accent} fontFamily="monospace" letterSpacing="-0.03em" style={{ animation: "ghNum3 2.4s steps(1) infinite", opacity: 0 }}>240</text>
+            <path d="M40 4 L46 -2 L52 4" stroke={accent} strokeWidth="2" strokeLinecap="round" fill="none"
+              style={{ animation: "ghArrow 2.4s ease-out infinite", transformOrigin: "46px 1px" }}/>
+          </g>
+          <text x="84" y="82" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">PITUITARY PULSE</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "fivealpha") {
+    // 5α-reductase inhibitor: testosterone particles approach the enzyme,
+    // hit a blocker (red X), and bounce back instead of converting to DHT.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          {/* T pool (left) */}
+          <circle cx="34" cy="44" r="14" fill="none" stroke={accent} strokeWidth="1.2" opacity="0.55"/>
+          <text x="34" y="48" textAnchor="middle" fontSize="11" fontWeight="800" fill={accent} fontFamily="monospace">T</text>
+          {/* DHT pool (right) — dimmer because conversion is blocked */}
+          <circle cx="206" cy="44" r="14" fill="none" stroke="#fb7185" strokeWidth="1.2" opacity="0.35"/>
+          <text x="206" y="48" textAnchor="middle" fontSize="10" fontWeight="800" fill="#fb7185" fontFamily="monospace" opacity="0.5">DHT</text>
+          {/* enzyme block in the middle */}
+          <g transform="translate(120 44)">
+            <rect x="-22" y="-12" width="44" height="24" rx="6" fill="rgba(251,113,133,0.15)" stroke="#fb7185" strokeWidth="1.2"/>
+            <text x="0" y="3" textAnchor="middle" fontSize="8" fontWeight="800" fill="#fb7185" fontFamily="monospace">5α-R</text>
+            {/* X overlay — pulses */}
+            <g style={{ animation: "fivealphaX 2s ease-in-out infinite", transformOrigin: "0 0" }}>
+              <line x1="-16" y1="-8" x2="16" y2="8" stroke="#fb7185" strokeWidth="2.4" strokeLinecap="round"/>
+              <line x1="16"  y1="-8" x2="-16" y2="8" stroke="#fb7185" strokeWidth="2.4" strokeLinecap="round"/>
+            </g>
+          </g>
+          {/* T particles approach the enzyme, then bounce back */}
+          {[
+            { y: 32, d: 0    },
+            { y: 44, d: 700  },
+            { y: 56, d: 1400 },
+          ].map(p => (
+            <circle key={p.d} cy={p.y} r="2.5" fill={accent}
+              style={{ animation: `fivealphaBounce 2.4s ease-in-out ${p.d}ms infinite` }}/>
+          ))}
+          <text x="120" y="82" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">DHT CONVERSION BLOCKED</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "healing") {
+    // Healing peptides (BPC-157, TB-500, GHK-Cu): a torn tissue line is bridged
+    // by sequential "stitches" while growth-factor particles converge on the gap.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          <line x1="20"  y1="44" x2="100" y2="44" stroke={accent} strokeWidth="3" opacity="0.45" strokeLinecap="round"/>
+          <line x1="140" y1="44" x2="220" y2="44" stroke={accent} strokeWidth="3" opacity="0.45" strokeLinecap="round"/>
+          {[0, 9, 18, 27, 36].map((dx, i) => (
+            <line key={i} x1={101 + dx} y1="38" x2={108 + dx} y2="50" stroke={accent} strokeWidth="1.8" strokeLinecap="round"
+              style={{ animation: `healStitch 2.4s ease-out ${i * 220}ms infinite` }}/>
+          ))}
+          <circle r="2" fill={accent} style={{ animation: "healParticleA 2.4s ease-in infinite" }}/>
+          <circle r="2" fill={accent} style={{ animation: "healParticleB 2.4s ease-in 0.6s infinite" }}/>
+          <circle r="1.6" fill={accent} style={{ animation: "healParticleC 2.4s ease-in 1.2s infinite" }}/>
+          <text x="120" y="82" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">TISSUE REPAIR</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "ai") {
+    // Aromatase inhibitor (Anastrozole): T particles approach the aromatase
+    // enzyme but the X-block prevents the T → E2 conversion.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          <circle cx="34" cy="44" r="14" fill="none" stroke={accent} strokeWidth="1.2" opacity="0.55"/>
+          <text x="34" y="48" textAnchor="middle" fontSize="11" fontWeight="800" fill={accent} fontFamily="monospace">T</text>
+          <circle cx="206" cy="44" r="14" fill="none" stroke="#a78bfa" strokeWidth="1.2" opacity="0.3"/>
+          <text x="206" y="48" textAnchor="middle" fontSize="11" fontWeight="800" fill="#a78bfa" fontFamily="monospace" opacity="0.45">E2</text>
+          <g transform="translate(120 44)">
+            <rect x="-26" y="-12" width="52" height="24" rx="6" fill="rgba(251,113,133,0.15)" stroke="#fb7185" strokeWidth="1.2"/>
+            <text x="0" y="3" textAnchor="middle" fontSize="7.5" fontWeight="800" fill="#fb7185" fontFamily="monospace">AROMATASE</text>
+            <g style={{ animation: "fivealphaX 2s ease-in-out infinite" }}>
+              <line x1="-18" y1="-8" x2="18" y2="8" stroke="#fb7185" strokeWidth="2.4" strokeLinecap="round"/>
+              <line x1="18"  y1="-8" x2="-18" y2="8" stroke="#fb7185" strokeWidth="2.4" strokeLinecap="round"/>
+            </g>
+          </g>
+          {[{ y: 32, d: 0 }, { y: 44, d: 700 }, { y: 56, d: 1400 }].map(p => (
+            <circle key={p.d} cy={p.y} r="2.5" fill={accent}
+              style={{ animation: `fivealphaBounce 2.4s ease-in-out ${p.d}ms infinite` }}/>
+          ))}
+          <text x="120" y="82" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">E2 CONVERSION BLOCKED</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "serm") {
+    // SERM (Enclomiphene): blocks estrogen at the pituitary's receptor, which
+    // disinhibits the brain — LH and FSH output rise as a result.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          <ellipse cx="74" cy="44" rx="32" ry="20" fill="none" stroke={accent} strokeWidth="1.3" opacity="0.55"/>
+          <circle cx="74" cy="44" r="5" fill={accent} opacity="0.8"/>
+          <g transform="translate(64 44)">
+            <rect x="0" y="-6" width="14" height="12" rx="2" fill="rgba(167,139,250,0.18)" stroke="#a78bfa" strokeWidth="1.2"/>
+            <text x="7" y="3" textAnchor="middle" fontSize="6" fontWeight="800" fill="#a78bfa" fontFamily="monospace">E</text>
+            <line x1="0" y1="-6" x2="14" y2="6" stroke="#fb7185" strokeWidth="2" strokeLinecap="round"
+              style={{ animation: "fivealphaX 2s ease-in-out infinite" }}/>
+          </g>
+          <g transform="translate(150 30)" style={{ animation: "sermArrow 2.4s ease-out infinite" }}>
+            <text x="0" y="0" fontSize="10" fontWeight="800" fill={accent} fontFamily="monospace">LH ↑</text>
+          </g>
+          <g transform="translate(150 56)" style={{ animation: "sermArrow 2.4s ease-out 0.6s infinite" }}>
+            <text x="0" y="0" fontSize="10" fontWeight="800" fill={accent} fontFamily="monospace">FSH ↑</text>
+          </g>
+          <text x="120" y="82" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">ESTROGEN BLOCKED · LH/FSH RISE</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "dopamine") {
+    // Dopamine agonist (Cabergoline): prolactin drops fall from the pituitary,
+    // dopamine arrives, and the drops stop / fade as secretion is shut off.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          <ellipse cx="64" cy="32" rx="26" ry="16" fill="none" stroke={accent} strokeWidth="1.3" opacity="0.55"/>
+          <text x="64" y="35" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.05em">PITUITARY</text>
+          {[{ x: 56, d: 0 }, { x: 64, d: 700 }, { x: 72, d: 1400 }].map(p => (
+            <circle key={p.d} cx={p.x} r="2.4" fill="#fb7185"
+              style={{ animation: `dopaProlactin 2.4s ease-in ${p.d}ms infinite` }}/>
+          ))}
+          <g style={{ animation: "dopaArrival 2.4s ease-in 0.4s infinite" }}>
+            <circle r="4" fill={accent}/>
+            <text x="0" y="3" textAnchor="middle" fontSize="6" fontWeight="800" fill="#0e0e11" fontFamily="monospace">DA</text>
+          </g>
+          <text x="120" y="82" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">DOPAMINE SUPPRESSES PROLACTIN</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "mtor") {
+    // mTOR inhibitor (Rapamycin): inside a cell, debris is gathered up by
+    // expanding autophagy vacuoles — the cleanup signal.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          <ellipse cx="120" cy="44" rx="78" ry="30" fill="none" stroke={accent} strokeWidth="1.3" opacity="0.5"/>
+          {[
+            { x: 80,  y: 36, d: 0   },
+            { x: 110, y: 50, d: 600 },
+            { x: 140, y: 34, d: 1200 },
+            { x: 168, y: 50, d: 1800 },
+          ].map(p => (
+            <g key={p.d} transform={`translate(${p.x} ${p.y})`}>
+              <rect x="-2" y="-2" width="4" height="4" fill="#fb7185"
+                style={{ animation: `mtorDebris 2.4s ease-in ${p.d}ms infinite` }}/>
+              <circle r="6" fill="none" stroke={accent} strokeWidth="1.4"
+                style={{ animation: `mtorVacuole 2.4s ease-out ${p.d}ms infinite`, opacity: 0 }}/>
+            </g>
+          ))}
+          <text x="120" y="82" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">AUTOPHAGY · CELLULAR CLEANUP</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "insulin") {
+    // Insulin-sensitizers (Metformin, Berberine): glucose particles outside the
+    // cell membrane move through channels into the cytoplasm.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          <line x1="0" y1="44" x2="240" y2="44" stroke={accent} strokeWidth="1.4" opacity="0.55"/>
+          {[80, 120, 160].map((cx, i) => (
+            <rect key={cx} x={cx - 5} y="38" width="10" height="12" rx="2" fill="rgba(0,0,0,0.4)" stroke={accent} strokeWidth="1.2"
+              style={{ animation: `insulinChannel 2.4s ease-in-out ${i * 200}ms infinite` }}/>
+          ))}
+          {[{ x: 60, d: 0 }, { x: 120, d: 600 }, { x: 180, d: 1200 }].map(p => (
+            <circle key={p.d} cx={p.x} r="3" fill={accent}
+              style={{ animation: `insulinGlucose 2.4s ease-in ${p.d}ms infinite` }}/>
+          ))}
+          <text x="120" y="28" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">OUTSIDE</text>
+          <text x="120" y="68" textAnchor="middle" fontSize="7" fill={accent} fontFamily="monospace" letterSpacing="0.06em">INSIDE CELL</text>
+          <text x="120" y="82" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">GLUCOSE UPTAKE</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "melanocortin") {
+    // Melanocortin (PT-141): brain silhouette with the MC4R receptor lighting up
+    // and radiating a signal outward.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          <path d="M60 38 Q50 22 70 20 Q82 12 100 22 Q120 16 124 30 Q132 30 130 44 Q128 56 110 58 Q92 62 80 58 Q66 56 60 38 Z"
+            fill="none" stroke={accent} strokeWidth="1.3" opacity="0.6" strokeLinejoin="round"/>
+          <circle cx="96" cy="40" r="5" fill={accent}
+            style={{ animation: "melaPulse 2s ease-in-out infinite" }}/>
+          <circle cx="96" cy="40" r="5" fill="none" stroke={accent} strokeWidth="1.4"
+            style={{ animation: "melaRipple 2s ease-out infinite" }}/>
+          <text x="170" y="40" fontSize="9" fontWeight="800" fill={accent} fontFamily="monospace" letterSpacing="-0.02em">MC4R</text>
+          <text x="170" y="54" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.04em">activated</text>
+          <text x="120" y="82" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">CENTRAL RECEPTOR ACTIVATION</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "nootropic") {
+    // Nootropic peptides (Selank, Semax): two neurons connected by a synapse;
+    // neurotransmitter packets cross the gap in waves.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          <circle cx="40" cy="44" r="14" fill="none" stroke={accent} strokeWidth="1.3" opacity="0.7"/>
+          <line x1="54" y1="44" x2="80" y2="44" stroke={accent} strokeWidth="1.2" opacity="0.5"/>
+          <circle cx="120" cy="44" r="14" fill="none" stroke={accent} strokeWidth="1.3" opacity="0.7"/>
+          <line x1="134" y1="44" x2="160" y2="44" stroke={accent} strokeWidth="1.2" opacity="0.5"/>
+          <circle cx="200" cy="44" r="14" fill="none" stroke={accent} strokeWidth="1.3" opacity="0.7"/>
+          {[{ d: 0 }, { d: 500 }, { d: 1000 }].map(p => (
+            <circle key={p.d} cy="44" r="2.2" fill={accent}
+              style={{ animation: `nootropicNT 2s ease-in-out ${p.d}ms infinite` }}/>
+          ))}
+          <text x="120" y="82" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">SYNAPTIC SIGNALING</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "pde5") {
+    // PDE5 inhibitor (Tadalafil): blood vessel cross-section widens as smooth
+    // muscle relaxes; particles flow through faster.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          <line x1="10" y1="28" x2="230" y2="28" stroke={accent} strokeWidth="1.4" opacity="0.7"
+            style={{ animation: "pde5WallTop 3s ease-in-out infinite" }}/>
+          <line x1="10" y1="60" x2="230" y2="60" stroke={accent} strokeWidth="1.4" opacity="0.7"
+            style={{ animation: "pde5WallBot 3s ease-in-out infinite" }}/>
+          {[{ d: 0 }, { d: 500 }, { d: 1000 }, { d: 1500 }].map(p => (
+            <circle key={p.d} cy="44" r="2.2" fill="#fb7185"
+              style={{ animation: `pde5Flow 2s linear ${p.d}ms infinite` }}/>
+          ))}
+          <text x="120" y="82" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">VASODILATION · FLOW UP</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "wakefulness") {
+    // Wakefulness agent (Modafinil): dopamine sits in the synapse longer because
+    // reuptake transport is blocked.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          <circle cx="50" cy="44" r="16" fill="none" stroke={accent} strokeWidth="1.3" opacity="0.7"/>
+          <circle cx="190" cy="44" r="16" fill="none" stroke={accent} strokeWidth="1.3" opacity="0.7"/>
+          <line x1="66" y1="44" x2="174" y2="44" stroke={accent} strokeWidth="1" opacity="0.4" strokeDasharray="2,3"/>
+          {[{ x: 100, d: 0 }, { x: 120, d: 300 }, { x: 140, d: 600 }].map(p => (
+            <circle key={p.d} cx={p.x} cy="44" r="2.5" fill={accent}
+              style={{ animation: `wakeNT 2.4s ease-in-out ${p.d}ms infinite` }}/>
+          ))}
+          <g transform="translate(174 44)">
+            <rect x="-5" y="-7" width="10" height="14" rx="2" fill="rgba(251,113,133,0.18)" stroke="#fb7185" strokeWidth="1.2"/>
+            <line x1="-4" y1="-6" x2="4" y2="6" stroke="#fb7185" strokeWidth="1.6" strokeLinecap="round"/>
+            <line x1="4"  y1="-6" x2="-4" y2="6" stroke="#fb7185" strokeWidth="1.6" strokeLinecap="round"/>
+          </g>
+          <text x="120" y="82" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">REUPTAKE BLOCKED · ALERTNESS UP</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "mitochondria") {
+    // NAD+ precursors / energy substrates (NMN, Creatine): mitochondria glow up
+    // with periodic ATP bursts radiating outward.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          {[{ x: 60, d: 0 }, { x: 120, d: 600 }, { x: 180, d: 1200 }].map(p => (
+            <g key={p.d} transform={`translate(${p.x} 44)`}>
+              <ellipse cx="0" cy="0" rx="18" ry="11" fill="rgba(251,191,36,0.12)" stroke="#fbbf24" strokeWidth="1.3"
+                style={{ animation: `mitoGlow 2.4s ease-in-out ${p.d}ms infinite` }}/>
+              <path d="M-12 0 Q-8 -4 -4 0 Q0 4 4 0 Q8 -4 12 0" stroke="#fbbf24" strokeWidth="1" fill="none" opacity="0.7"/>
+              <text x="0" y="-16" textAnchor="middle" fontSize="6" fontWeight="800" fill={accent} fontFamily="monospace"
+                style={{ animation: `mitoATP 2.4s ease-out ${p.d}ms infinite` }}>ATP</text>
+            </g>
+          ))}
+          <text x="120" y="82" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">MITOCHONDRIAL OUTPUT</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "vitamin") {
+    // Fat-soluble vitamin (D3): sun → skin → vitamin → cell receptor lights up.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          <circle cx="36" cy="40" r="12" fill="#fbbf24" opacity="0.85"/>
+          {[0, 60, 120, 180, 240, 300].map(a => (
+            <line key={a} x1="36" y1="40"
+              x2={36 + Math.cos(a * Math.PI / 180) * 22}
+              y2={40 + Math.sin(a * Math.PI / 180) * 22}
+              stroke="#fbbf24" strokeWidth="1.4" opacity="0.6" strokeLinecap="round"/>
+          ))}
+          <circle r="3" fill="#fbbf24" style={{ animation: "vitaminTravel 2.6s ease-in-out infinite" }}/>
+          <ellipse cx="200" cy="44" rx="20" ry="16" fill="none" stroke={accent} strokeWidth="1.3"/>
+          <circle cx="200" cy="44" r="4" fill={accent}
+            style={{ animation: "vitaminCell 2.6s ease-in-out 1.2s infinite" }}/>
+          <text x="120" y="82" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">SUN → HORMONE → RECEPTOR</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "fatox") {
+    // PPARδ agonist (Cardarine): fat droplets shrink as oxidation pathways spin
+    // up; energy ticks rise on the right.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          {[{ x: 50, d: 0 }, { x: 90, d: 400 }, { x: 130, d: 800 }].map(p => (
+            <circle key={p.d} cx={p.x} cy="44" r="14" fill="rgba(251,191,36,0.2)" stroke="#fbbf24" strokeWidth="1.3"
+              style={{ animation: `fatoxShrink 2.4s ease-in-out ${p.d}ms infinite` }}/>
+          ))}
+          {[20, 36, 52, 68].map((y, i) => (
+            <line key={y} x1="180" y1={y} x2={180 + (i + 1) * 10} y2={y} stroke={accent} strokeWidth="2.4" strokeLinecap="round"
+              style={{ animation: `fatoxTick 2.4s ease-out ${i * 200}ms infinite` }}/>
+          ))}
+          <text x="120" y="82" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">FAT OXIDATION · ENDURANCE</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "adaptogen") {
+    // Adaptogen (Ashwagandha): a stress meter drops from a high red zone to a
+    // calm green zone over each loop.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          <rect x="100" y="14" width="40" height="60" rx="6" fill="rgba(0,0,0,0.4)" stroke={accent} strokeWidth="1.3" opacity="0.7"/>
+          <rect x="102" y="16" width="36" height="20" rx="3" fill="#fb7185" opacity="0.3"/>
+          <rect x="102" y="36" width="36" height="20" rx="0" fill="#fbbf24" opacity="0.3"/>
+          <rect x="102" y="56" width="36" height="18" rx="3" fill="#10b981" opacity="0.3"/>
+          <line x1="98" y1="0" x2="142" y2="0" stroke={accent} strokeWidth="2.4" strokeLinecap="round"
+            style={{ animation: "adaptoNeedle 3.4s ease-in-out infinite" }}/>
+          <text x="160" y="24" fontSize="8" fontWeight="800" fill="#fb7185" fontFamily="monospace">HIGH</text>
+          <text x="160" y="48" fontSize="8" fontWeight="800" fill="#fbbf24" fontFamily="monospace">MID</text>
+          <text x="160" y="70" fontSize="8" fontWeight="800" fill="#10b981" fontFamily="monospace">CALM</text>
+          <text x="120" y="82" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">CORTISOL DOWN</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "omega") {
+    // Omega-3: an inflamed (red-glow) cell cools to a calm blue state over the
+    // loop — the cell membrane stabilizes.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          <circle cx="120" cy="44" r="26" fill="rgba(251,113,133,0.18)" stroke="#fb7185" strokeWidth="1.4"
+            style={{ animation: "omegaCool 3s ease-in-out infinite" }}/>
+          <circle cx="120" cy="44" r="34" fill="none" stroke="#fb7185" strokeWidth="0.8" opacity="0.35"
+            style={{ animation: "omegaCool 3s ease-in-out infinite" }}/>
+          {[0, 72, 144, 216, 288].map(a => (
+            <circle key={a} r="2"
+              cx={120 + Math.cos(a * Math.PI / 180) * 38}
+              cy={44 + Math.sin(a * Math.PI / 180) * 22}
+              fill={accent} opacity="0.9"
+              style={{ animation: `omegaDot 3s ease-in-out ${a * 4}ms infinite` }}/>
+          ))}
+          <text x="120" y="82" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">INFLAMMATION DOWN</text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (type === "botanical") {
+    // Generic botanical / ecdysteroid / herbal — leaf silhouette with a soft
+    // pulse and rising "support" sparkles.
+    return (
+      <div style={wrapStyle}>
+        <svg viewBox="0 0 240 88" width="100%" height="100%">
+          <g transform="translate(120 46)" style={{ animation: "botanicalPulse 3s ease-in-out infinite", transformOrigin: "center" }}>
+            <path d="M0 -28 Q22 -18 22 0 Q22 18 0 28 Q-22 18 -22 0 Q-22 -18 0 -28 Z"
+              fill={accent} opacity="0.18" stroke={accent} strokeWidth="1.4"/>
+            <line x1="0" y1="-22" x2="0" y2="22" stroke={accent} strokeWidth="1.2" opacity="0.6"/>
+            <path d="M0 -14 Q8 -10 12 -4" stroke={accent} strokeWidth="1" fill="none" opacity="0.6"/>
+            <path d="M0 -2  Q8 2 12 8"  stroke={accent} strokeWidth="1" fill="none" opacity="0.6"/>
+            <path d="M0 -14 Q-8 -10 -12 -4" stroke={accent} strokeWidth="1" fill="none" opacity="0.6"/>
+            <path d="M0 -2  Q-8 2 -12 8"  stroke={accent} strokeWidth="1" fill="none" opacity="0.6"/>
+          </g>
+          {[40, 80, 160, 200].map((x, i) => (
+            <circle key={x} cx={x} r="1.6" fill={accent}
+              style={{ animation: `botanicalSpark 3s ease-out ${i * 350}ms infinite` }}/>
+          ))}
+          <text x="120" y="82" textAnchor="middle" fontSize="7" fill={C.muted} fontFamily="monospace" letterSpacing="0.06em">BOTANICAL SUPPORT</text>
+        </svg>
+      </div>
+    );
+  }
+
+  return null;
+};
+
+// Streak milestone tiers. Each entry: { min count, label, palette, sizes for the SVG }.
+// Used by StreakFlame to pick a render and by StreakDetailModal to show the
+// progress bar to the next tier. Tiers: 1d / 7d / 1mo / 3mo / 6mo / 1yr.
+const STREAK_TIERS = [
+  { min: 0,   max: 0,   label: "Ember",     next: 1   },
+  { min: 1,   max: 6,   label: "Spark",     next: 7   },
+  { min: 7,   max: 29,  label: "Burning",   next: 30  },
+  { min: 30,  max: 89,  label: "Blazing",   next: 90  },
+  { min: 90,  max: 179, label: "Inferno",   next: 180 },
+  { min: 180, max: 364, label: "White hot", next: 365 },
+  { min: 365, max: Infinity, label: "Plasma", next: null },
+];
+const streakTier = (n) => STREAK_TIERS.find(t => n >= t.min && n <= t.max) || STREAK_TIERS[0];
+
+// Real day-based streak: consecutive days (ending today, or yesterday if no
+// dose today yet) on which at least one dose was logged. Returns 0 when there
+// are no doses or the last logged day is older than yesterday.
+const computeStreak = (doses) => {
+  if (!doses || doses.length === 0) return 0;
+  const dateSet = new Set(doses.map(d => d.date).filter(Boolean));
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const fmt = (d) => d.toISOString().split("T")[0];
+  // Allow a grace day — if nothing today, start counting from yesterday.
+  let cursor = new Date(today);
+  if (!dateSet.has(fmt(cursor))) {
+    cursor.setDate(cursor.getDate() - 1);
+    if (!dateSet.has(fmt(cursor))) return 0;
+  }
+  let count = 0;
+  while (dateSet.has(fmt(cursor))) {
+    count++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return count;
+};
+
+// SVG flame for the streak counter. Renders one of six tiers based on `count`,
+// each a different palette/shape. All tiers share a 3s flicker animation; the
+// plasma tier (365+) adds floating particle motes for personality.
+const StreakFlame = ({ count = 0, size = 56, onClick }) => {
+  const tier = streakTier(count);
+  // Palette per tier — used for stops, glow, and the surrounding label color.
+  const palettes = {
+    0:   { core: "#3a3a44", mid: "#2a2a30", glow: "transparent",            num: "#6a6a72" },
+    1:   { core: "#fbbf24", mid: "#f97316", glow: "rgba(251,146,60,0.45)",  num: "#fff7ed" },
+    7:   { core: "#fbbf24", mid: "#dc2626", glow: "rgba(220,38,38,0.55)",   num: "#fef2f2" },
+    30:  { core: "#fde047", mid: "#b91c1c", glow: "rgba(220,38,38,0.75)",   num: "#fff" },
+    90:  { core: "#fde68a", mid: "#ea580c", glow: "rgba(234,88,12,0.75)",   num: "#fff7ed" },
+    180: { core: "#dbeafe", mid: "#3b82f6", glow: "rgba(59,130,246,0.7)",   num: "#eff6ff" },
+    365: { core: "#c4b5fd", mid: "#6366f1", glow: "rgba(168,85,247,0.75)",  num: "#f5f3ff" },
+  };
+  const pal = palettes[tier.min];
+  const uid = `flame_${tier.min}`;
+  const dim = tier.min === 0;
+  // Particle motes for the plasma tier — eight pre-randomized but stable positions
+  // so the animation looks intentional instead of jittery.
+  const motes = useRef(null);
+  if (motes.current === null) {
+    motes.current = Array.from({ length: 8 }, (_, i) => ({
+      id: i,
+      x: 10 + Math.random() * 36,
+      y: 10 + Math.random() * 30,
+      dx: (Math.random() - 0.5) * 16,
+      dy: -10 - Math.random() * 20,
+      size: 2 + Math.random() * 2,
+      delay: i * 180,
+      duration: 1400 + Math.random() * 600,
+    }));
+  }
+  return (
+    <button
+      onClick={onClick}
+      aria-label={`${count}-day streak — ${tier.label}`}
+      style={{
+        position:"relative",
+        background:"none", border:"none", padding:0, cursor: onClick ? "pointer" : "default",
+        display:"inline-flex", flexDirection:"column", alignItems:"center", gap:2,
+        fontFamily:C.font,
+      }}
+    >
+      <div style={{
+        position:"relative", width:size, height:size,
+        animation: dim ? "none" : "flameFlicker 3s ease-in-out infinite",
+        transformOrigin:"center bottom",
+        filter: dim ? "none" : `drop-shadow(0 0 ${tier.min >= 180 ? 14 : 8}px ${pal.glow})`,
+      }}>
+        <svg width={size} height={size} viewBox="0 0 56 56" style={{ overflow:"visible" }}>
+          <defs>
+            <radialGradient id={uid} cx="50%" cy="65%" r="55%">
+              <stop offset="0%"  stopColor={pal.core} stopOpacity={dim ? 0 : 1}/>
+              <stop offset="65%" stopColor={pal.mid}  stopOpacity={dim ? 0 : 0.95}/>
+              <stop offset="100%" stopColor={pal.mid} stopOpacity={0}/>
+            </radialGradient>
+          </defs>
+          {/* Outer flame silhouette — single bezier flame, scales with tier */}
+          <path
+            d="M28 4 C22 14, 14 18, 14 30 C14 42, 20 50, 28 50 C36 50, 42 42, 42 30 C42 24, 38 22, 36 18 C34 22, 32 22, 30 18 C29 14, 28 10, 28 4 Z"
+            fill={dim ? "none" : `url(#${uid})`}
+            stroke={dim ? "#4a4a52" : pal.mid}
+            strokeWidth={dim ? 1.5 : 0}
+            strokeLinejoin="round"
+          />
+          {/* Inner flame core — gives depth on lit tiers */}
+          {!dim && (
+            <path
+              d="M28 18 C25 24, 22 28, 22 36 C22 42, 25 46, 28 46 C31 46, 34 42, 34 36 C34 30, 32 26, 28 18 Z"
+              fill={pal.core}
+              opacity={0.9}
+            />
+          )}
+          {/* Plasma tier — extra inner glow ring */}
+          {tier.min === 365 && (
+            <circle cx="28" cy="34" r="6" fill={pal.core} opacity="0.55"
+              style={{ animation: "plasmaShift 2.4s ease-in-out infinite" }}/>
+          )}
+        </svg>
+        {/* Plasma motes — floating particles for the 365+ tier */}
+        {tier.min === 365 && (
+          <div style={{ position:"absolute", inset:0, pointerEvents:"none" }}>
+            {motes.current.map(m => (
+              <div key={m.id} style={{
+                position:"absolute",
+                left: m.x, top: m.y,
+                width: m.size, height: m.size,
+                background: pal.core,
+                borderRadius: "50%",
+                boxShadow: `0 0 4px ${pal.core}`,
+                ["--pX"]: `${m.dx}px`,
+                ["--pY"]: `${m.dy}px`,
+                animation: `plasmaParticle ${m.duration}ms ease-out ${m.delay}ms infinite`,
+                opacity: 0,
+              }}/>
+            ))}
+          </div>
+        )}
+      </div>
+      {/* Count or zero-state subtext */}
+      {count === 0 ? (
+        <span style={{ fontSize:10, color:C.mutedHi, fontWeight:600, letterSpacing:"0.06em", textTransform:"uppercase" }}>
+          Start your streak
+        </span>
+      ) : (
+        <span style={{ display:"inline-flex", alignItems:"baseline", gap:3 }}>
+          <span style={{ fontSize:18, fontWeight:800, color: pal.num, fontFamily:C.mono, letterSpacing:"-0.02em" }}>
+            <AnimatedNumber value={count}/>
+          </span>
+          <span style={{ fontSize:10, color:C.mutedHi, fontWeight:600, letterSpacing:"0.06em", textTransform:"uppercase" }}>
+            {count === 1 ? "day" : "days"}
+          </span>
+        </span>
+      )}
+    </button>
+  );
+};
+
+// Detail sheet for the streak flame. Shows total streak, longest-ever, progress
+// to the next tier, and when the streak started. Sparkles burst on entry for
+// milestone-tier (≥7) streaks.
+const StreakDetailModal = ({ count, longest, onClose }) => {
+  const tier = streakTier(count);
+  const next = tier.next; // null at plasma tier
+  const prev = tier.min;
+  const progressPct = next == null ? 100 : Math.min(100, ((count - prev) / (next - prev)) * 100);
+  // Streak start date — assume contiguous count back from today.
+  const startedAt = new Date(Date.now() - Math.max(0, count - 1) * 86400000);
+  const startedLabel = startedAt.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  const milestone = count >= 7;
+  return (
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:60, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
+      <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", position:"relative", overflow:"hidden" }}>
+        <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
+        {milestone && (
+          <div style={{ position:"absolute", left:"50%", top:80, width:0, height:0 }}>
+            <Sparkles count={24} duration={1800} colors={["#fbbf24", "#f97316", "var(--accent)", "#fff"]}/>
+          </div>
+        )}
+        <div style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:6, marginBottom:18 }}>
+          <StreakFlame count={count} size={72}/>
+        </div>
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:14 }}>
+          <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"12px 13px" }}>
+            <div style={{ fontSize:9.5, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", fontFamily:C.font }}>Current</div>
+            <div style={{ fontSize:22, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.02em", marginTop:4 }}>{count}d</div>
+          </div>
+          <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"12px 13px" }}>
+            <div style={{ fontSize:9.5, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", fontFamily:C.font }}>Longest</div>
+            <div style={{ fontSize:22, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.02em", marginTop:4 }}>{Math.max(count, longest || 0)}d</div>
+          </div>
+        </div>
+        {next != null ? (
+          <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"12px 13px", marginBottom:12 }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:8 }}>
+              <span style={{ fontSize:11, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Next tier</span>
+              <span style={{ fontSize:12, color:C.white, fontWeight:700, fontFamily:C.mono }}>{count} / {next}</span>
+            </div>
+            <div style={{ width:"100%", height:6, background:C.bg, borderRadius:3, overflow:"hidden" }}>
+              <div style={{ height:"100%", width:`${progressPct}%`, background:`linear-gradient(90deg, var(--accent), var(--accent-hi))`, borderRadius:3, transition:"width var(--t-celebrate) var(--ease-soft)" }}/>
+            </div>
+            <div style={{ fontSize:11, color:C.muted, marginTop:6, fontFamily:C.font }}>
+              {next - count} day{next - count !== 1 ? "s" : ""} to <strong style={{ color:C.white }}>{next}-day milestone</strong>
+            </div>
+          </div>
+        ) : (
+          <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"12px 13px", marginBottom:12 }}>
+            <div style={{ fontSize:13, color:C.white, fontWeight:700, fontFamily:C.font }}>Maximum tier reached</div>
+            <div style={{ fontSize:11, color:C.muted, marginTop:4, fontFamily:C.font }}>You're at plasma. Keep going — every day still counts.</div>
+          </div>
+        )}
+        <div style={{ fontSize:11, color:C.muted, textAlign:"center", marginBottom:14, fontFamily:C.font }}>
+          Started <span style={{ color:C.mutedHi, fontWeight:600 }}>{startedLabel}</span>
+        </div>
+        <button onClick={onClose} style={{
+          width:"100%", background:C.sub, border:`1px solid ${C.border}`, color:C.white,
+          borderRadius:11, padding:"12px", cursor:"pointer", fontSize:13, fontWeight:700, fontFamily:C.font,
+        }}>Close</button>
+      </div>
+    </div>
+  );
+};
+
+// ─── CELEBRATION SYSTEM ───────────────────────────────────────────────────────
+// Three escalating tiers: inline ("+1" floating off a button), toast (banner),
+// modal (full-screen with confetti). Mounted once at App; any descendant fires
+// events via `useContext(CelebrationContext).celebrate(...)`.
+const CelebrationContext = createContext({ celebrate: () => {} });
+
+const CELEBRATION_LIFETIME = { inline: 1200, toast: 3000, modal: 4500 };
+
+const useCelebration = () => {
+  const [queue, setQueue] = useState([]);
+  const celebrate = useCallback((event) => {
+    const id = `cel_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const lifetime = event.duration || CELEBRATION_LIFETIME[event.level] || 2000;
+    setQueue(prev => [...prev, { ...event, id, lifetime }]);
+    setTimeout(() => {
+      setQueue(prev => prev.filter(e => e.id !== id));
+    }, lifetime);
+  }, []);
+  const dismiss = useCallback((id) => {
+    setQueue(prev => prev.filter(e => e.id !== id));
+  }, []);
+  return { queue, celebrate, dismiss };
+};
+
+// Renders the entire celebration queue. Each level has its own visual + position.
+const CelebrationToast = ({ queue, dismiss }) => {
+  const inlineItems = queue.filter(e => e.level === "inline");
+  const toastItems  = queue.filter(e => e.level === "toast");
+  const modalItem   = queue.find(e => e.level === "modal"); // one at a time
+  return (
+    <>
+      {/* Inline "+1" badges — fixed at the anchor's page coords */}
+      {inlineItems.map(e => (
+        <div key={e.id} style={{
+          position: "fixed",
+          left: (e.anchor && e.anchor.x) || "50%",
+          top:  (e.anchor && e.anchor.y) || "50%",
+          zIndex: 9000,
+          pointerEvents: "none",
+          color: "var(--accent)",
+          fontSize: 16, fontWeight: 800, fontFamily: C.font, letterSpacing: "-0.02em",
+          background: "var(--accent-dim)", border: "1px solid var(--accent-line)",
+          padding: "5px 10px", borderRadius: 999,
+          boxShadow: "0 0 12px var(--accent-glow)",
+          animation: `inlineBadgeRise ${e.lifetime}ms var(--ease-soft) forwards`,
+        }}>
+          {e.emoji ? `${e.emoji} ` : ""}{e.title || "+1"}
+        </div>
+      ))}
+
+      {/* Top toasts — banner stacks if multiple are active */}
+      <div style={{ position: "absolute", top: 14, left: 0, right: 0, zIndex: 1000, pointerEvents: "none", display:"flex", flexDirection:"column", alignItems:"center", gap:8 }}>
+        {toastItems.map(e => (
+          <div key={e.id} onClick={()=>dismiss(e.id)} style={{
+            position: "relative",
+            left: "50%", transform: "translate(-50%, 0)",
+            minWidth: 200, maxWidth: 340,
+            background: C.surface, border: `1px solid ${C.border}`,
+            borderRadius: 12, padding: "10px 14px",
+            display: "flex", alignItems: "center", gap: 10,
+            boxShadow: "0 8px 24px rgba(0,0,0,0.5)",
+            pointerEvents: "auto", cursor: "pointer",
+            animation: `toastDrop ${e.lifetime}ms var(--ease-soft) forwards`,
+            fontFamily: C.font,
+          }}>
+            {e.emoji && <span style={{ fontSize: 22 }}>{e.emoji}</span>}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: C.white, letterSpacing: "-0.015em" }}>{e.title}</div>
+              {e.body && <div style={{ fontSize: 11, color: C.mutedHi, marginTop: 2 }}>{e.body}</div>}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Modal — one at a time, blocks UI, confetti via Sparkles */}
+      {modalItem && (
+        <div style={{
+          position: "absolute", inset: 0, zIndex: 1500,
+          background: "rgba(0,0,0,0.82)", backdropFilter: "blur(8px)",
+          display: "flex", alignItems: "center", justifyContent: "center",
+          animation: "fadeIn 240ms var(--ease-soft)",
+        }}>
+          <div style={{
+            position: "relative",
+            background: C.surface, border: `1px solid ${C.border}`,
+            borderRadius: 18, padding: "28px 24px 22px",
+            width: "82%", maxWidth: 320,
+            textAlign: "center", overflow: "visible",
+            animation: "modalCelebrateIn 360ms var(--ease-spring)",
+            fontFamily: C.font,
+          }}>
+            {modalItem.confetti !== false && (
+              <div style={{ position: "absolute", left: "50%", top: 50, width: 0, height: 0 }}>
+                <Sparkles count={32} duration={1800} colors={["#fbbf24", "#f97316", "var(--accent)", "#a855f7", "#fff"]}/>
+              </div>
+            )}
+            <div style={{ display:"flex", justifyContent:"center", marginBottom: 12 }}>
+              <Mascot pose="celebrating" size={88}/>
+            </div>
+            <div style={{ fontSize: 22, fontWeight: 800, color: C.white, letterSpacing: "-0.02em", marginBottom: 6 }}>
+              {modalItem.emoji && <span style={{ marginRight: 6 }}>{modalItem.emoji}</span>}
+              {modalItem.title}
+            </div>
+            {modalItem.body && (
+              <div style={{ fontSize: 13, color: C.mutedHi, marginBottom: 16, lineHeight: 1.4 }}>
+                {modalItem.body}
+              </div>
+            )}
+            <button onClick={()=>dismiss(modalItem.id)} style={{
+              background: `linear-gradient(135deg, var(--accent), var(--accent-hi))`,
+              color: "#000", border: "none", borderRadius: 11,
+              padding: "11px 22px", cursor: "pointer",
+              fontSize: 13, fontWeight: 800, letterSpacing: "-0.01em",
+              boxShadow: "0 4px 14px var(--accent-glow)",
+            }}>
+              {modalItem.dismissLabel || "Nice"}
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
 };
 
 // ─── HOME ─────────────────────────────────────────────────────────────────────
@@ -1605,6 +3974,7 @@ function Home({ onLog, streak, userName, protocols, renameProtocol, addProtocol,
   const [showStacks, setShowStacks] = useState(false);
   const [editingStackId, setEditingStackId] = useState(null);
   const [scanningStackId, setScanningStackId] = useState(null);
+  const [showStreakDetail, setShowStreakDetail] = useState(false);
 
   // Greeting based on time of day
   const hour = new Date().getHours();
@@ -1636,6 +4006,47 @@ function Home({ onLog, streak, userName, protocols, renameProtocol, addProtocol,
   const pendingScheduled = scheduled.filter(s => !loggedTodaySet.has(s.compound));
   const completedScheduled = scheduled.filter(s => loggedTodaySet.has(s.compound));
 
+  // ── Cumulative tracking counters (greeting caption) ──────────────────────
+  // ISO-8601 week number, computed locally to avoid pulling in a date library.
+  // Returns a stable "YYYY-Www" key so distinct weeks can be deduped via Set.
+  const isoWeekKey = (dateStr) => {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return null;
+    // Thursday in current week determines the year per ISO-8601.
+    const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const dayNum = t.getUTCDay() || 7;
+    t.setUTCDate(t.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+    const weekNum = Math.ceil((((t - yearStart) / 86400000) + 1) / 7);
+    return `${t.getUTCFullYear()}-W${String(weekNum).padStart(2, "0")}`;
+  };
+  const totalDosesLogged = (doses || []).length;
+  const weeksTracked = (() => {
+    const weeks = new Set();
+    for (const d of (doses || [])) {
+      const k = isoWeekKey(d.date);
+      if (k) weeks.add(k);
+    }
+    return weeks.size;
+  })();
+  // A stack counts as a completed cycle when its planned end date has passed
+  // AND the user actually logged at least one dose for one of its compounds —
+  // an unused stack with a stale start date shouldn't count.
+  const cyclesCompleted = (() => {
+    if (!protocols || protocols.length === 0) return 0;
+    const todayMs = Date.now();
+    let n = 0;
+    for (const stack of protocols) {
+      if (!stack.weeks || !stack.startDate) continue;
+      const endMs = new Date(stack.startDate).getTime() + stack.weeks * 7 * 86400000;
+      if (isNaN(endMs) || endMs > todayMs) continue;
+      const compounds = new Set((stack.items || []).map(i => i.compound));
+      const used = (doses || []).some(d => compounds.has(d.peptide));
+      if (used) n++;
+    }
+    return n;
+  })();
+
   // Color helper for slot pill
   const slotColor = (slot) => slot === "AM" ? "#fbbf24" : slot === "PM" ? "#a78bfa" : slot === "AM/PM" ? "#22d3ee" : C.mutedHi;
 
@@ -1645,17 +4056,25 @@ function Home({ onLog, streak, userName, protocols, renameProtocol, addProtocol,
   const renderSection = (id) => {
     if (id === "greeting") {
       return (
-        <div key="greeting" style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", paddingTop:6 }}>
-          <div>
-            <div style={{ fontSize:11, color:C.mutedHi, fontWeight:600, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>{greeting}</div>
-            <div style={{ fontSize:26, fontWeight:800, color:C.white, fontFamily:C.font, lineHeight:1.1, marginTop:3, letterSpacing:"-0.03em" }}>{userName || "Friend"}</div>
+        // Streak flame floats top-right; the greeting text is centered on
+        // the column axis so the layout reads "name front-and-centre, streak
+        // off to the side". Absolute positioning keeps the name optically
+        // centred regardless of streak length.
+        <div key="greeting" style={{ position:"relative", paddingTop:10, paddingBottom:4 }}>
+          <div style={{ position:"absolute", top:0, right:0 }}>
+            <StreakFlame count={streak} onClick={()=>setShowStreakDetail(true)}/>
           </div>
-          {streak > 0 && (
-            <div style={{ display:"flex", alignItems:"baseline", gap:4, paddingLeft:10 }}>
-              <span style={{ fontSize:18, fontWeight:800, color:"var(--accent)", fontFamily:C.mono, letterSpacing:"-0.02em" }}>{streak}</span>
-              <span style={{ fontSize:10.5, color:C.mutedHi, fontWeight:600, letterSpacing:"0.06em", textTransform:"uppercase", fontFamily:C.font }}>{streak === 1 ? "day" : "days"}</span>
+          <div style={{ display:"flex", flexDirection:"column", alignItems:"center", textAlign:"center", gap:5 }}>
+            <div style={{ fontSize:11, color:C.mutedHi, fontWeight:700, letterSpacing:"0.14em", textTransform:"uppercase", fontFamily:C.font }}>
+              {greeting}
             </div>
-          )}
+            <div style={{ fontSize:32, fontWeight:800, color:C.white, fontFamily:C.font, lineHeight:1.05, letterSpacing:"-0.035em" }}>
+              {userName || "Friend"}
+            </div>
+            <div style={{ fontSize:10.5, color:C.muted, fontFamily:C.mono, fontWeight:500, letterSpacing:"0.05em", marginTop:2 }}>
+              <AnimatedNumber value={totalDosesLogged}/> doses · <AnimatedNumber value={weeksTracked}/> weeks · <AnimatedNumber value={cyclesCompleted}/> cycles
+            </div>
+          </div>
         </div>
       );
     }
@@ -1666,22 +4085,22 @@ function Home({ onLog, streak, userName, protocols, renameProtocol, addProtocol,
             <div style={{ fontSize:11, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", fontFamily:C.font }}>Today</div>
             {scheduled.length > 0 && (
               <span style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.mono, fontWeight:500 }}>
-                {completedScheduled.length}/{scheduled.length} done
+                <AnimatedNumber value={completedScheduled.length}/>/<AnimatedNumber value={scheduled.length}/> done
               </span>
             )}
           </div>
           {scheduled.length === 0 ? (
-            <div style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"20px 16px 24px", textAlign:"center" }}>
+            <div className="dosr-card" style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"20px 16px 24px", textAlign:"center" }}>
               <div style={{ display:"flex", justifyContent:"center", marginBottom:10 }}>
                 <Mascot pose="idle" size={84}/>
               </div>
               <div style={{ fontSize:13, color:C.text, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>
-                {(!protocols || protocols.length === 0) ? "No stacks yet" : "Nothing scheduled today"}
+                {(!protocols || protocols.length === 0) ? "I'll help you build your first stack." : "Looks like a rest day."}
               </div>
               <div style={{ fontSize:11.5, color:C.mutedHi, marginTop:3, fontFamily:C.font, lineHeight:1.5 }}>
                 {(!protocols || protocols.length === 0)
-                  ? <>Add a stack below to see today's doses here.</>
-                  : <>Your stacks have nothing scheduled for today's day-of-week.</>}
+                  ? <>Tap below to start — I'll keep today's doses here once you do.</>
+                  : <>I'll be here tomorrow when something's on the calendar.</>}
               </div>
             </div>
           ) : (
@@ -1731,49 +4150,43 @@ function Home({ onLog, streak, userName, protocols, renameProtocol, addProtocol,
     }
     if (id === "glance") {
       return (
-        <div key="glance" style={{ display:"grid", gridTemplateColumns:"repeat(2, 1fr)", gap:8 }}>
-          <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"11px 12px" }}>
-            <div style={{ fontSize:9.5, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>This week</div>
-            <div style={{ display:"flex", alignItems:"baseline", gap:4, marginTop:5 }}>
-              <span style={{ fontSize:24, color:C.white, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.03em", lineHeight:1 }}>{adherencePct}</span>
-              <span style={{ fontSize:11, color:C.mutedHi, fontWeight:600, fontFamily:C.mono }}>%</span>
-            </div>
-            <div style={{ fontSize:10, color:C.mutedHi, marginTop:3, fontFamily:C.font, fontWeight:500 }}>{last7DaysWithDose} of last 7 days</div>
+        <div key="glance" className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"11px 12px" }}>
+          <div style={{ fontSize:9.5, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Pending</div>
+          <div style={{ display:"flex", alignItems:"baseline", gap:4, marginTop:5 }}>
+            <span style={{ fontSize:24, color: pendingScheduled.length > 0 ? C.white : "var(--accent)", fontWeight:800, fontFamily:C.font, letterSpacing:"-0.03em", lineHeight:1 }}><AnimatedNumber value={pendingScheduled.length}/></span>
+            <span style={{ fontSize:11, color:C.mutedHi, fontWeight:600, fontFamily:C.mono }}>{pendingScheduled.length === 1 ? "dose" : "doses"}</span>
           </div>
-          <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"11px 12px" }}>
-            <div style={{ fontSize:9.5, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Pending</div>
-            <div style={{ display:"flex", alignItems:"baseline", gap:4, marginTop:5 }}>
-              <span style={{ fontSize:24, color: pendingScheduled.length > 0 ? C.white : "var(--accent)", fontWeight:800, fontFamily:C.font, letterSpacing:"-0.03em", lineHeight:1 }}>{pendingScheduled.length}</span>
-              <span style={{ fontSize:11, color:C.mutedHi, fontWeight:600, fontFamily:C.mono }}>{pendingScheduled.length === 1 ? "dose" : "doses"}</span>
-            </div>
-            <div style={{ fontSize:10, color: pendingScheduled.length > 0 ? C.mutedHi : "var(--accent)", marginTop:3, fontFamily:C.font, fontWeight:500 }}>
-              {pendingScheduled.length === 0 ? "All done for today" : "remaining today"}
-            </div>
+          <div style={{ fontSize:10, color: pendingScheduled.length > 0 ? C.mutedHi : "var(--accent)", marginTop:3, fontFamily:C.font, fontWeight:500 }}>
+            {pendingScheduled.length === 0 ? "All done for today" : "remaining today"}
           </div>
         </div>
       );
     }
-    if (id === "stacks") {
+    if (id === "logbutton") {
       return (
-        <button key="stacks" onClick={()=>{ haptic("light"); setShowStacks(true); }} style={{
-          background:C.card, border:`1px solid ${C.border}`, borderRadius:11,
-          padding:"11px 13px", cursor:"pointer",
-          display:"flex", alignItems:"center", justifyContent:"space-between", gap:10,
-          textAlign:"left", color:"inherit",
-          transition:"border-color 180ms",
-        }}
-          onMouseEnter={e=>e.currentTarget.style.borderColor = "var(--accent-line)"}
-          onMouseLeave={e=>e.currentTarget.style.borderColor = C.border}
+        <button
+          key="logbutton"
+          onClick={()=>{ haptic("medium"); onLog && onLog(); }}
+          style={{
+            width:"100%",
+            minHeight:96,
+            margin:"4px 0",
+            background:"linear-gradient(180deg, var(--accent), var(--accent-hi))",
+            color:"#000", border:"none",
+            borderRadius:18,
+            cursor:"pointer",
+            display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:6,
+            fontSize:18, fontWeight:900, fontFamily:C.font, letterSpacing:"-0.02em",
+            boxShadow:"0 8px 28px rgba(0,0,0,0.4), 0 0 18px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.25)",
+            animation:"logBtnPulse 2.4s ease-in-out infinite",
+            transition:"transform var(--t-fast) var(--ease-spring), box-shadow var(--t-fast) var(--ease-soft)",
+          }}
+          onMouseDown={e=>{ e.currentTarget.style.transform="scale(0.96)"; e.currentTarget.style.boxShadow="0 4px 14px rgba(0,0,0,0.5), 0 0 36px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.35)"; }}
+          onMouseUp={e=>{ e.currentTarget.style.transform="scale(1)"; e.currentTarget.style.boxShadow="0 8px 28px rgba(0,0,0,0.4), 0 0 18px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.25)"; }}
+          onMouseLeave={e=>{ e.currentTarget.style.transform="scale(1)"; e.currentTarget.style.boxShadow="0 8px 28px rgba(0,0,0,0.4), 0 0 18px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.25)"; }}
         >
-          <div style={{ flex:1 }}>
-            <div style={{ fontSize:12.5, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>Your stacks</div>
-            <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.mono, marginTop:1, fontWeight:500 }}>
-              {(protocols || []).length === 0
-                ? "Tap to set up your first stack"
-                : `${protocols.length} ${protocols.length === 1 ? "stack" : "stacks"} · tap to manage`}
-            </div>
-          </div>
-          <Ic n="chevR" s={14} col={C.mutedHi}/>
+          <Ic n="plus" s={26} col="#000" sw={2.8}/>
+          Log dose
         </button>
       );
     }
@@ -1824,6 +4237,14 @@ function Home({ onLog, streak, userName, protocols, renameProtocol, addProtocol,
           onClose={()=>setScanningStackId(null)}
         />
       )}
+
+      {showStreakDetail && (
+        <StreakDetailModal
+          count={streak}
+          longest={streak}
+          onClose={()=>setShowStreakDetail(false)}
+        />
+      )}
     </div>
   );
 }
@@ -1835,7 +4256,7 @@ function StacksManageSheet({ protocols, onClose, renameProtocol, addProtocol, re
   const STACK_COLORS = ["var(--accent)", "#a78bfa", "#22d3ee", "#fbbf24", "#fb7185", "#a855f7"];
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"85%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
@@ -1849,12 +4270,12 @@ function StacksManageSheet({ protocols, onClose, renameProtocol, addProtocol, re
         </div>
 
         {protocols.length === 0 ? (
-          <div style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:13, padding:"22px 16px", textAlign:"center", marginBottom:11 }}>
+          <div className="dosr-card" style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:13, padding:"22px 16px", textAlign:"center", marginBottom:11 }}>
             <div style={{ display:"flex", justifyContent:"center", marginBottom:10 }}>
               <Mascot pose="empty" size={72}/>
             </div>
-            <div style={{ fontSize:12.5, color:C.text, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>No stacks yet</div>
-            <div style={{ fontSize:11, color:C.mutedHi, marginTop:3, fontFamily:C.font, lineHeight:1.5 }}>Add a stack below or copy one from Templates.</div>
+            <div style={{ fontSize:12.5, color:C.text, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>I'll help you build your first stack.</div>
+            <div style={{ fontSize:11, color:C.mutedHi, marginTop:3, fontFamily:C.font, lineHeight:1.5 }}>Add one below or copy a template — I'll take it from there.</div>
           </div>
         ) : (
           <div style={{ display:"flex", flexDirection:"column", gap:7, marginBottom:11 }}>
@@ -1936,7 +4357,7 @@ function StacksManageSheet({ protocols, onClose, renameProtocol, addProtocol, re
                       borderRadius:8, padding:"7px 11px", cursor:"pointer",
                       fontSize:10.5, fontWeight:800, fontFamily:C.font, letterSpacing:"0.04em", textTransform:"uppercase",
                       display:"flex", alignItems:"center", justifyContent:"center", gap:6,
-                      transition:"transform 180ms var(--ease-spring)",
+                      transition:"transform var(--t-fast) var(--ease-spring)",
                     }}
                       onMouseDown={e=>e.currentTarget.style.transform="scale(0.97)"}
                       onMouseUp={e=>e.currentTarget.style.transform="scale(1)"}
@@ -1989,7 +4410,7 @@ function ScanStackModal({ stack, onClose }) {
   if (!stack) return null;
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.88)", backdropFilter:"blur(10px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.88)", backdropFilter:"blur(10px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 360ms var(--ease-spring)", maxHeight:"92%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
@@ -2126,7 +4547,7 @@ function ScanSection({ title, icon, iconColor, children }) {
         <Ic n={icon} s={12} col={iconColor} sw={2}/>
         <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", fontFamily:C.font }}>{title}</div>
       </div>
-      <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:10, padding:"11px 12px" }}>
+      <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:10, padding:"11px 12px" }}>
         {children}
       </div>
     </div>
@@ -2311,7 +4732,7 @@ function EditStackModal({ stack, customCompounds, onClose, updateProtocol }) {
   };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"92%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
@@ -2327,7 +4748,7 @@ function EditStackModal({ stack, customCompounds, onClose, updateProtocol }) {
         {!showAdd ? (
           <>
             {/* Cycle on/off configuration */}
-            <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"11px 12px", marginBottom:11 }}>
+            <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"11px 12px", marginBottom:11 }}>
               <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:8, fontFamily:C.font, display:"flex", alignItems:"center", gap:6 }}>
                 <Ic n="rotate" s={11} col={C.mutedHi} sw={2}/>
                 Cycle on/off
@@ -2362,14 +4783,14 @@ function EditStackModal({ stack, customCompounds, onClose, updateProtocol }) {
 
             <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:7, fontFamily:C.font }}>Compounds in this stack</div>
             {stack.items.length === 0 ? (
-              <div style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:11, padding:"20px 16px", textAlign:"center", marginBottom:11 }}>
-                <div style={{ fontSize:12, color:C.text, fontWeight:600, fontFamily:C.font, marginBottom:3 }}>No compounds yet</div>
-                <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.font, lineHeight:1.5 }}>Tap below to add from your library.</div>
+              <div className="dosr-card" style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:11, padding:"20px 16px", textAlign:"center", marginBottom:11 }}>
+                <div style={{ fontSize:12, color:C.text, fontWeight:600, fontFamily:C.font, marginBottom:3 }}>Nothing in this stack yet.</div>
+                <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.font, lineHeight:1.5 }}>Pick a compound below and I'll add it here.</div>
               </div>
             ) : (
               <div style={{ display:"flex", flexDirection:"column", gap:6, marginBottom:11 }}>
                 {stack.items.map((it, idx) => (
-                  <div key={idx} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:10, padding:"10px 12px" }}>
+                  <div className="dosr-card" key={idx} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:10, padding:"10px 12px" }}>
                     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:7 }}>
                       <div style={{ fontSize:13, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em", flex:1, minWidth:0 }}>{it.compound}</div>
                       <button onClick={()=>removeItem(idx)} style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:6, padding:"4px 6px", cursor:"pointer", color:C.mutedHi }}>
@@ -2443,7 +4864,7 @@ function EditStackModal({ stack, customCompounds, onClose, updateProtocol }) {
         ) : (
           <>
             <div style={{ display:"flex", alignItems:"center", gap:7, marginBottom:11 }}>
-              <button onClick={()=>{ setShowAdd(false); setSearch(""); }} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 9px", cursor:"pointer", color:C.mutedHi, fontSize:11, fontWeight:700, fontFamily:C.font, display:"flex", alignItems:"center", gap:4 }}>
+              <button className="dosr-card" onClick={()=>{ setShowAdd(false); setSearch(""); }} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 9px", cursor:"pointer", color:C.mutedHi, fontSize:11, fontWeight:700, fontFamily:C.font, display:"flex", alignItems:"center", gap:4 }}>
                 <Ic n="chevL" s={11} col={C.mutedHi}/>
                 Back
               </button>
@@ -2464,7 +4885,7 @@ function EditStackModal({ stack, customCompounds, onClose, updateProtocol }) {
                     borderRadius:9, padding:"9px 11px", cursor: inStack ? "not-allowed" : "pointer",
                     display:"flex", justifyContent:"space-between", alignItems:"center",
                     textAlign:"left", color:"inherit",
-                    transition:"all 180ms ease",
+                    transition:"all var(--t-fast) var(--ease-soft)",
                   }}>
                     <div style={{ flex:1, minWidth:0 }}>
                       <div style={{ fontSize:12, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em" }}>{cmp.name}</div>
@@ -2528,7 +4949,7 @@ function LogModal({ onClose, onSave, customCompounds=[], prefill=null }) {
     }, 1400);
   };
 
-  const IS = { width:"100%", background:C.bg, border:`1px solid ${C.border}`, borderRadius:9, padding:"11px 13px", color:C.white, fontSize:13, outline:"none", boxSizing:"border-box", fontFamily:C.font, fontWeight:500, transition:"border 0.15s" };
+  const IS = { width:"100%", background:C.bg, border:`1px solid ${C.border}`, borderRadius:9, padding:"11px 13px", color:C.white, fontSize:13, outline:"none", boxSizing:"border-box", fontFamily:C.font, fontWeight:500, transition:"border var(--t-fast) var(--ease-soft)" };
   const LS = { fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", display:"block", marginBottom:6, fontFamily:C.font };
 
   const particles = Array.from({length:18}, (_,i)=>({
@@ -2537,7 +4958,7 @@ function LogModal({ onClose, onSave, customCompounds=[], prefill=null }) {
   }));
 
   return (
-    <div style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 0.2s ease" }}>
+    <div style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 0.2s ease" }}>
       <div style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 32px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)", maxHeight:"86%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 18px" }}/>
 
@@ -2558,7 +4979,7 @@ function LogModal({ onClose, onSave, customCompounds=[], prefill=null }) {
               {filtered.map(c => {
                 const cmeta = CATEGORIES.find(cat=>cat.id===c.cat) || { c:C.muted, l:c.cat };
                 return (
-                  <button key={c.id} onClick={()=>pickCompound(c)} style={{
+                  <button className="dosr-card" key={c.id} onClick={()=>pickCompound(c)} style={{
                     background:C.card, border:`1px solid ${C.border}`, borderRadius:10,
                     padding:"9px 11px", cursor:"pointer", textAlign:"left",
                     display:"flex", alignItems:"center", gap:8,
@@ -2613,61 +5034,184 @@ function LogModal({ onClose, onSave, customCompounds=[], prefill=null }) {
                 <div style={{ fontSize:12, color:"var(--accent)", fontWeight:600, fontFamily:C.font, animation:"successText 0.4s 0.5s var(--ease-out-expo) backwards" }}>+1 dose · streak extended 🔥</div>
               </div>
             ) : (
-              <div style={{ display:"flex", flexDirection:"column", gap:13 }}>
+              <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+                {/* Selected compound — big card with category accent stripe.
+                    Empty-state has a clear call to action instead of a sad dropdown. */}
+                {(() => {
+                  const cmp = f.peptide ? allCompounds.find(c => c.name === f.peptide) : null;
+                  const cmeta = cmp ? (CATEGORIES.find(cat => cat.id === cmp.cat) || { c:C.muted, l:cmp.cat }) : null;
+                  const cmcol = cmp?.custom ? C.violet : (cmeta?.c || "var(--accent)");
+                  if (!cmp) {
+                    return (
+                      <button onClick={()=>setPickerOpen(true)} style={{
+                        width:"100%",
+                        background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`,
+                        border:`1px dashed var(--accent-line)`,
+                        borderRadius:14,
+                        padding:"16px 14px",
+                        cursor:"pointer",
+                        display:"flex", alignItems:"center", gap:12,
+                        color:"inherit",
+                      }}>
+                        <div style={{
+                          width:42, height:42, borderRadius:11,
+                          background:"var(--accent-dim)", border:"1px solid var(--accent-line)",
+                          display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0,
+                        }}>
+                          <Ic n="vial" s={20} col="var(--accent)" sw={2}/>
+                        </div>
+                        <div style={{ flex:1, textAlign:"left" }}>
+                          <div style={{ fontSize:13, color:C.white, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em" }}>Pick a compound</div>
+                          <div style={{ fontSize:11, color:C.mutedHi, marginTop:2, fontFamily:C.font, fontWeight:500 }}>200+ compounds — peptides, SARMs, GLP-1s, vitamins</div>
+                        </div>
+                        <Ic n="chevR" s={15} col={C.mutedHi}/>
+                      </button>
+                    );
+                  }
+                  return (
+                    <div style={{
+                      background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`,
+                      border:`1px solid ${cmcol}66`,
+                      borderRadius:14,
+                      padding:"13px 14px 13px 17px",
+                      position:"relative",
+                      overflow:"hidden",
+                      display:"flex", alignItems:"center", gap:10,
+                    }}>
+                      <div style={{ position:"absolute", left:0, top:13, bottom:13, width:3, background:cmcol, borderRadius:"0 2px 2px 0", boxShadow:`0 0 8px ${cmcol}66` }}/>
+                      <div style={{ flex:1, minWidth:0 }}>
+                        <div style={{ fontSize:9.5, color:cmcol, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", fontFamily:C.font }}>{cmeta.l}</div>
+                        <div style={{ fontSize:15.5, color:C.white, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.015em", marginTop:2 }}>{cmp.name}</div>
+                        <div style={{ fontSize:10.5, color:C.mutedHi, marginTop:2, fontFamily:C.mono, fontWeight:500 }}>{cmp.cls} · {cmp.unit}</div>
+                      </div>
+                      <button onClick={()=>setPickerOpen(true)} style={{
+                        background:C.surface, border:`1px solid ${C.border}`, color:C.text,
+                        borderRadius:9, padding:"7px 11px", cursor:"pointer",
+                        fontSize:11, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
+                        flexShrink:0,
+                      }}>Change</button>
+                    </div>
+                  );
+                })()}
+
+                {/* Amount + unit — large numeric display with the unit as a
+                    segmented pill row, not a dropdown. Looks intentional. */}
                 <div>
-                  <label style={LS}>Compound</label>
-                  <button onClick={()=>setPickerOpen(true)} style={{
-                    ...IS, textAlign:"left", cursor:"pointer",
-                    color: f.peptide ? C.white : C.muted,
-                    display:"flex", alignItems:"center", justifyContent:"space-between",
+                  <label style={LS}>Dose</label>
+                  <div style={{
+                    background:C.bg, border:`1px solid ${C.border}`, borderRadius:11,
+                    padding:"4px 4px 4px 14px",
+                    display:"flex", alignItems:"center", gap:8,
                   }}>
-                    <span>{f.peptide || "Select compound…"}</span>
-                    <Ic n="chevR" s={13} col={C.mutedHi}/>
-                  </button>
-                </div>
-                <div style={{ display:"flex", gap:10 }}>
-                  <div style={{ flex:2 }}>
-                    <label style={LS}>Amount</label>
-                    <input value={f.amount} onChange={set("amount")} placeholder="e.g. 250" style={IS}/>
+                    <input
+                      value={f.amount} onChange={set("amount")} placeholder="0"
+                      inputMode="decimal"
+                      style={{
+                        flex:1, background:"transparent", border:"none",
+                        color: f.amount ? C.white : C.muted,
+                        fontSize:24, fontWeight:800, fontFamily:C.mono, letterSpacing:"-0.02em",
+                        outline:"none", padding:"10px 0", minWidth:0,
+                      }}
+                    />
+                    <div style={{ display:"flex", gap:3, background:C.surface, borderRadius:8, padding:3 }}>
+                      {["mcg","mg","g","IU","mL"].map(u => {
+                        const active = f.unit === u;
+                        return (
+                          <button key={u} onClick={()=>setF(p=>({...p, unit:u}))} style={{
+                            background: active ? "var(--accent)" : "transparent",
+                            color: active ? "#000" : C.mutedHi,
+                            border:"none", borderRadius:6, padding:"6px 9px", cursor:"pointer",
+                            fontSize:11, fontWeight:800, fontFamily:C.mono, letterSpacing:"-0.005em",
+                            boxShadow: active ? "0 0 8px var(--accent-glow)" : "none",
+                            transition:"all var(--t-fast) var(--ease-soft)",
+                          }}>{u}</button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div style={{ flex:1 }}>
-                    <label style={LS}>Unit</label>
-                    <select value={f.unit} onChange={set("unit")} style={{ ...IS, cursor:"pointer" }}>
-                      {["mcg","mg","g","IU","mL"].map(u=><option key={u}>{u}</option>)}
-                    </select>
-                  </div>
                 </div>
+
+                {/* Route — segmented pills, full visual; no dropdown */}
                 <div>
-                  <label style={LS}>Method / Route</label>
-                  <select value={f.route} onChange={set("route")} style={{ ...IS, cursor:"pointer" }}>
-                    {ROUTES.map(r=><option key={r}>{r}</option>)}
-                  </select>
+                  <label style={LS}>Route</label>
+                  <div style={{
+                    display:"grid", gridTemplateColumns:"repeat(4, 1fr)", gap:5,
+                    background:C.bg, border:`1px solid ${C.border}`, borderRadius:11, padding:5,
+                  }}>
+                    {ROUTES.slice(0, 8).map(r => {
+                      const active = f.route === r;
+                      return (
+                        <button key={r} onClick={()=>setF(p=>({...p, route:r}))} style={{
+                          background: active ? "var(--accent-dim)" : "transparent",
+                          color: active ? "var(--accent)" : C.mutedHi,
+                          border: `1px solid ${active ? "var(--accent-line)" : "transparent"}`,
+                          borderRadius:8, padding:"8px 4px", cursor:"pointer",
+                          fontSize:11, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
+                          transition:"all var(--t-fast) var(--ease-soft)",
+                        }}>{r}</button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div style={{ display:"flex", gap:10 }}>
+
+                {/* Date + Time — two equal cards with leading icon */}
+                <div style={{ display:"flex", gap:9 }}>
                   <div style={{ flex:1 }}>
                     <label style={LS}>Date</label>
-                    <input type="date" value={f.date} onChange={set("date")} style={IS}/>
+                    <div style={{
+                      background:C.bg, border:`1px solid ${C.border}`, borderRadius:11,
+                      padding:"3px 11px", display:"flex", alignItems:"center", gap:7,
+                    }}>
+                      <Ic n="cal" s={14} col={C.mutedHi}/>
+                      <input type="date" value={f.date} onChange={set("date")} style={{
+                        flex:1, background:"transparent", border:"none", color:C.white,
+                        fontSize:12.5, fontFamily:C.font, fontWeight:600, outline:"none",
+                        padding:"10px 0", minWidth:0,
+                      }}/>
+                    </div>
                   </div>
                   <div style={{ flex:1 }}>
                     <label style={LS}>Time</label>
-                    <input type="time" value={f.time} onChange={set("time")} style={IS}/>
+                    <div style={{
+                      background:C.bg, border:`1px solid ${C.border}`, borderRadius:11,
+                      padding:"3px 11px", display:"flex", alignItems:"center", gap:7,
+                    }}>
+                      <Ic n="clock" s={14} col={C.mutedHi}/>
+                      <input type="time" value={f.time} onChange={set("time")} style={{
+                        flex:1, background:"transparent", border:"none", color:C.white,
+                        fontSize:12.5, fontFamily:C.font, fontWeight:600, outline:"none",
+                        padding:"10px 0", minWidth:0,
+                      }}/>
+                    </div>
                   </div>
                 </div>
+
+                {/* Notes — multi-line for actual usefulness */}
                 <div>
-                  <label style={LS}>Notes</label>
-                  <input value={f.notes} onChange={set("notes")} placeholder="Pre-workout, post-injury, batch ref…" style={IS}/>
+                  <label style={LS}>Notes <span style={{ color:C.muted, fontWeight:500, letterSpacing:0, textTransform:"none" }}>(optional)</span></label>
+                  <textarea
+                    value={f.notes} onChange={set("notes")}
+                    placeholder="Pre-workout, post-injury, batch ref…"
+                    rows={2}
+                    style={{ ...IS, resize:"vertical", padding:"11px 13px", lineHeight:1.4, fontFamily:C.font }}
+                  />
                 </div>
-                <button onClick={save} style={{
+
+                {/* Save CTA — large pill, glow when enabled */}
+                <button onClick={save} disabled={!f.peptide || !f.amount} style={{
                   width:"100%",
-                  background: f.peptide ? `linear-gradient(135deg, var(--accent), var(--accent-hi))` : C.sub,
-                  color: f.peptide ? "#000" : C.muted,
-                  fontWeight:800, padding:"15px", borderRadius:12, border:"none",
-                  cursor:f.peptide?"pointer":"default",
-                  fontSize:14, fontFamily:C.font, transition:"all 0.15s", marginTop:4,
-                  boxShadow: f.peptide ? "0 0 20px var(--accent-glow)" : "none",
+                  background: (f.peptide && f.amount) ? `linear-gradient(135deg, var(--accent), var(--accent-hi))` : C.sub,
+                  color: (f.peptide && f.amount) ? "#000" : C.muted,
+                  fontWeight:800, padding:"15px", borderRadius:13, border:"none",
+                  cursor: (f.peptide && f.amount) ? "pointer" : "not-allowed",
+                  fontSize:14, fontFamily:C.font, marginTop:2,
+                  boxShadow: (f.peptide && f.amount) ? "0 0 22px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.2)" : "none",
                   letterSpacing:"-0.01em",
+                  display:"flex", alignItems:"center", justifyContent:"center", gap:7,
+                  transition:"all var(--t-fast) var(--ease-soft)",
                 }}>
-                  Save Entry
+                  {f.peptide && f.amount && <Ic n="check" s={15} col="#000" sw={3}/>}
+                  {!f.peptide ? "Pick a compound first" : !f.amount ? "Enter a dose" : "Save dose"}
                 </button>
               </div>
             )}
@@ -2679,7 +5223,11 @@ function LogModal({ onClose, onSave, customCompounds=[], prefill=null }) {
 }
 
 // ─── CALENDAR — heatmap style ─────────────────────────────────────────────────
-function CalScreen() {
+function CalScreen({ weights = [], unitSystem = "metric" }) {
+  // User-unit conversion for weight badges on the day-detail card.
+  const isImperial = unitSystem === "imperial";
+  const wUnit = isImperial ? "lb" : "kg";
+  const wDisplay = (kg) => isImperial ? (kg * 2.20462).toFixed(1) : kg.toFixed(1);
   const [sel, setSel] = useState(null);
   const today = new Date();
   const y = today.getFullYear(), m = today.getMonth();
@@ -2687,6 +5235,11 @@ function CalScreen() {
   const dmax  = new Date(y,m+1,0).getDate();
   const cells = [...Array(first).fill(null), ...Array.from({length:dmax},(_,i)=>i+1)];
   const key = d => new Date(y,m,d).toISOString().split("T")[0];
+
+  // Weight lookup by date — used to add a small "scale" indicator on days
+  // where the user logged a weight on the Progress screen.
+  const weightByDate = {};
+  for (const w of weights) weightByDate[w.date] = w.kg;
 
   // Calculate month adherence
   const logged = Object.values(CAL).filter(v=>v>0).length;
@@ -2710,14 +5263,14 @@ function CalScreen() {
         position:"relative",
         overflow:"hidden",
       }}>
-        <div style={{ position:"absolute", top:-30, right:-30, width:120, height:120, background:`radial-gradient(circle, ${C.emGlow} 0%, transparent 70%)`, pointerEvents:"none" }}/>
+        <div style={{ position:"absolute", top:-30, right:-30, width:120, height:120, background:`radial-gradient(circle, var(--accent-glow) 0%, transparent 70%)`, pointerEvents:"none" }}/>
         <div style={{ position:"relative" }}>
           <div style={{ fontSize:11, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase" }}>This Month</div>
           <div style={{ fontSize:24, fontWeight:800, color:C.white, fontFamily:C.font, marginTop:2, letterSpacing:"-0.02em" }}>{logged} <span style={{ fontSize:13, color:C.mutedHi, fontWeight:600 }}>days logged</span></div>
         </div>
         <div style={{ display:"flex", gap:6, position:"relative" }}>
           {[0.4, 0.6, 0.8, 1].map((o,i) => (
-            <div key={i} style={{ width:6, height:24+i*4, borderRadius:2, background:C.em, opacity:o, boxShadow:`0 0 6px ${C.emGlow}` }}/>
+            <div key={i} style={{ width:6, height:24+i*4, borderRadius:2, background:"var(--accent)", opacity:o, boxShadow:"0 0 6px var(--accent-glow)" }}/>
           ))}
         </div>
       </div>
@@ -2728,7 +5281,7 @@ function CalScreen() {
         </span>
         <div style={{ display:"flex", gap:6 }}>
           {["chevL","chevR"].map(n => (
-            <button key={n} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:8, width:30, height:30, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
+            <button className="dosr-card" key={n} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:8, width:30, height:30, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
               <Ic n={n} s={13} col={C.mutedHi}/>
             </button>
           ))}
@@ -2744,27 +5297,36 @@ function CalScreen() {
           if (!d) return <div key={`e${i}`}/>;
           const k   = key(d);
           const cnt = CAL[k] || 0;
+          const hasWeight = weightByDate[k] != null;
           const isTd  = d === today.getDate();
           const isSel = d === sel;
-          // Heatmap intensity (GitHub-style)
+          // Heatmap intensity (GitHub-style). Color comes from the user's
+          // chosen accent via color-mix so the heatmap retints with the theme.
           const intensity = cnt === 0 ? 0 : cnt === 1 ? 0.25 : cnt === 2 ? 0.5 : cnt === 3 ? 0.75 : 1;
-          const bg = cnt === 0 ? C.sub : `rgba(16,185,129,${0.15 + intensity * 0.55})`;
+          const pct = Math.round((0.15 + intensity * 0.55) * 100);
+          const bg = cnt === 0 ? C.sub : `color-mix(in srgb, var(--accent) ${pct}%, transparent)`;
           return (
             <div key={d} onClick={() => setSel(d === sel ? null : d)} style={{
               aspectRatio:"1",
               borderRadius:8,
-              background: isSel ? C.emDim : bg,
-              border:`1.5px solid ${isSel ? C.em : isTd ? C.emHi : "transparent"}`,
+              background: isSel ? "var(--accent-dim)" : bg,
+              border:`1.5px solid ${isSel ? "var(--accent)" : isTd ? "var(--accent-hi)" : "transparent"}`,
               display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center",
-              cursor:"pointer", gap:2,
-              boxShadow: isTd ? `0 0 8px ${C.emGlow}` : "none",
-              transition: "all 0.15s",
+              cursor:"pointer", gap:2, position:"relative",
+              boxShadow: isTd ? "0 0 8px var(--accent-glow)" : "none",
+              transition: "all var(--t-fast) var(--ease-soft)",
             }}>
-              <span style={{ fontSize:11, fontWeight:isTd||isSel?800:600, color:isSel?C.emHi:isTd?C.white:cnt>0?C.white:C.muted, fontFamily:C.font }}>{d}</span>
+              {hasWeight && (
+                // Small corner dot — visual marker that a weight was logged
+                // on this day. Uses a distinct color (cyan) so it's readable
+                // against the accent-tinted heatmap background.
+                <div style={{ position:"absolute", top:3, right:3, width:5, height:5, borderRadius:"50%", background:"#22d3ee", boxShadow:"0 0 4px rgba(34,211,238,0.6)" }}/>
+              )}
+              <span style={{ fontSize:11, fontWeight:isTd||isSel?800:600, color:isSel?"var(--accent-hi)":isTd?C.white:cnt>0?C.white:C.muted, fontFamily:C.font }}>{d}</span>
               {cnt > 0 && (
                 <div style={{ display:"flex", gap:1.5 }}>
                   {[...Array(Math.min(cnt,3))].map((_,k) => (
-                    <div key={k} style={{ width:3, height:3, borderRadius:"50%", background: cnt>=4 ? C.emHi : "rgba(255,255,255,0.7)" }}/>
+                    <div key={k} style={{ width:3, height:3, borderRadius:"50%", background: cnt>=4 ? "var(--accent-hi)" : "rgba(255,255,255,0.7)" }}/>
                   ))}
                 </div>
               )}
@@ -2775,10 +5337,12 @@ function CalScreen() {
 
       {sel && (() => {
         const cnt = CAL[key(sel)] || 0;
+        const weightKg = weightByDate[key(sel)];
+        const empty = cnt === 0 && weightKg == null;
         return (
           <div style={{
             background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`,
-            border:`1px solid ${cnt>0?C.emLine:C.border}`,
+            border:`1px solid ${cnt>0 || weightKg!=null ? "var(--accent-line)" : C.border}`,
             borderRadius:14,
             padding:"14px 15px",
             animation:"slideUp 0.25s ease",
@@ -2787,19 +5351,28 @@ function CalScreen() {
               <div style={{ fontSize:13, fontWeight:700, color:C.white, fontFamily:C.font, letterSpacing:"-0.01em" }}>
                 {new Date(y,m,sel).toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"})}
               </div>
-              {cnt > 0 && <div style={{ fontSize:10, color:C.em, fontWeight:700, background:C.emDim, padding:"3px 8px", borderRadius:5, border:`1px solid ${C.emLine}`, letterSpacing:"0.05em", textTransform:"uppercase" }}>{cnt} dose{cnt>1?"s":""}</div>}
+              <div style={{ display:"flex", gap:5 }}>
+                {weightKg != null && (
+                  <div style={{ fontSize:10, color:"#22d3ee", fontWeight:700, background:"rgba(34,211,238,0.12)", padding:"3px 8px", borderRadius:5, border:"1px solid rgba(34,211,238,0.32)", letterSpacing:"0.05em", textTransform:"uppercase", fontFamily:C.mono }}>
+                    {wDisplay(weightKg)}{wUnit}
+                  </div>
+                )}
+                {cnt > 0 && <div style={{ fontSize:10, color:"var(--accent)", fontWeight:700, background:"var(--accent-dim)", padding:"3px 8px", borderRadius:5, border:"1px solid var(--accent-line)", letterSpacing:"0.05em", textTransform:"uppercase" }}>{cnt} dose{cnt>1?"s":""}</div>}
+              </div>
             </div>
-            {cnt === 0
-              ? <div style={{ fontSize:12, color:C.muted, fontFamily:C.font }}>No doses logged this day.</div>
-              : PEPTIDES.slice(0,cnt).map(p => (
+            {empty
+              ? <div style={{ fontSize:12, color:C.muted, fontFamily:C.font }}>Quiet day — nothing was logged.</div>
+              : cnt > 0 ? PEPTIDES.slice(0,cnt).map(p => (
                   <div key={p.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"8px 0", borderBottom:`1px solid ${C.sub}` }}>
                     <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-                      <div style={{ width:6, height:6, borderRadius:"50%", background:CAT_COLOR[p.tags[0]]||C.em }}/>
+                      <div style={{ width:6, height:6, borderRadius:"50%", background:CAT_COLOR[p.tags[0]]||"var(--accent)" }}/>
                       <span style={{ fontSize:12.5, color:C.text, fontWeight:600, fontFamily:C.font }}>{p.name}</span>
                     </div>
                     <span style={{ fontSize:11, color:C.mutedHi, fontFamily:C.mono, fontWeight:500 }}>{p.dose}</span>
                   </div>
-                ))
+                )) : (
+                  <div style={{ fontSize:12, color:C.text, fontFamily:C.font }}>Weight check-in logged.</div>
+                )
             }
           </div>
         );
@@ -2808,8 +5381,8 @@ function CalScreen() {
       {/* Legend */}
       <div style={{ display:"flex", justifyContent:"center", alignItems:"center", gap:8, paddingTop:4 }}>
         <span style={{ fontSize:9.5, color:C.mutedHi, fontWeight:600, letterSpacing:"0.05em" }}>Less</span>
-        {[0.15, 0.35, 0.55, 0.75, 0.95].map((o,i)=>(
-          <div key={i} style={{ width:14, height:14, borderRadius:4, background:`rgba(16,185,129,${o})` }}/>
+        {[15, 35, 55, 75, 95].map((pct,i)=>(
+          <div key={i} style={{ width:14, height:14, borderRadius:4, background:`color-mix(in srgb, var(--accent) ${pct}%, transparent)` }}/>
         ))}
         <span style={{ fontSize:9.5, color:C.mutedHi, fontWeight:600, letterSpacing:"0.05em" }}>More</span>
       </div>
@@ -2838,7 +5411,7 @@ function SyringeSVG({ mLDraw, mLMax, label }) {
     <div style={{ width:"100%", marginTop:6 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6 }}>
         <span style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", fontFamily:C.font }}>{label}</span>
-        <span style={{ fontSize:10, color:overFill?C.red:C.em, fontWeight:700, letterSpacing:"0.05em", fontFamily:C.mono }}>{overFill ? "exceeds capacity" : `fills ${Math.round(fillPct)}%`}</span>
+        <span style={{ fontSize:10, color:overFill?C.red:"var(--accent)", fontWeight:700, letterSpacing:"0.05em", fontFamily:C.mono }}>{overFill ? "exceeds capacity" : `fills ${Math.round(fillPct)}%`}</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display:"block" }}>
         {/* Plunger flange */}
@@ -2857,8 +5430,8 @@ function SyringeSVG({ mLDraw, mLMax, label }) {
         )}
         <defs>
           <linearGradient id="syringeFill" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor={C.emHi} stopOpacity="0.9"/>
-            <stop offset="100%" stopColor={C.em} stopOpacity="0.5"/>
+            <stop offset="0%" stopColor="var(--accent-hi)" stopOpacity="0.9"/>
+            <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.5"/>
           </linearGradient>
         </defs>
         {/* Tick marks */}
@@ -2876,8 +5449,8 @@ function SyringeSVG({ mLDraw, mLMax, label }) {
         {/* Draw line indicator */}
         {!overFill && drawW > 0 && (
           <>
-            <line x1={barrelX + drawW} y1={barrelY-3} x2={barrelX + drawW} y2={barrelY + barrelH + 3} stroke={C.emHi} strokeWidth="1.5"/>
-            <circle cx={barrelX + drawW} cy={barrelY + barrelH + 6} r="2" fill={C.emHi}/>
+            <line x1={barrelX + drawW} y1={barrelY-3} x2={barrelX + drawW} y2={barrelY + barrelH + 3} stroke="var(--accent-hi)" strokeWidth="1.5"/>
+            <circle cx={barrelX + drawW} cy={barrelY + barrelH + 6} r="2" fill="var(--accent-hi)"/>
           </>
         )}
         {/* Needle */}
@@ -2925,19 +5498,19 @@ function ReconCalc({ presets, savePreset, deletePreset }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
       {/* Big result card */}
-      <div style={{ background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`, border:`1px solid ${C.emLine}`, borderRadius:16, padding:"20px 18px 16px", textAlign:"center", position:"relative", overflow:"hidden" }}>
-        <div style={{ position:"absolute", top:"-30%", left:"50%", transform:"translateX(-50%)", width:"120%", height:"120%", background:`radial-gradient(ellipse at top, ${C.emGlow} 0%, transparent 60%)`, pointerEvents:"none" }}/>
+      <div style={{ background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`, border:"1px solid var(--accent-line)", borderRadius:16, padding:"20px 18px 16px", textAlign:"center", position:"relative", overflow:"hidden" }}>
+        <div style={{ position:"absolute", top:"-30%", left:"50%", transform:"translateX(-50%)", width:"120%", height:"120%", background:"radial-gradient(ellipse at top, var(--accent-glow) 0%, transparent 60%)", pointerEvents:"none" }}/>
         <div style={{ position:"relative" }}>
-          <div style={{ fontSize:10, color:C.em, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:4 }}>Draw Volume</div>
-          <div style={{ fontSize:50, fontWeight:800, color:C.white, lineHeight:1, letterSpacing:"-0.04em", fontFamily:C.font, textShadow:`0 0 30px ${C.emGlow}` }}>
+          <div style={{ fontSize:10, color:"var(--accent)", fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:4 }}>Draw Volume</div>
+          <div style={{ fontSize:50, fontWeight:800, color:C.white, lineHeight:1, letterSpacing:"-0.04em", fontFamily:C.font, textShadow:"0 0 30px var(--accent-glow)" }}>
             {valid ? mlDraw.toFixed(3) : "—"}
           </div>
           <div style={{ fontSize:11, color:C.mutedHi, marginTop:4, fontWeight:600, letterSpacing:"0.06em" }}>mL per dose</div>
           {valid && (
-            <div style={{ marginTop:10, display:"inline-flex", alignItems:"center", gap:8, padding:"5px 12px", borderRadius:8, background:C.emDim, border:`1px solid ${C.emLine}` }}>
-              <span style={{ fontSize:11, color:C.em, fontWeight:700, fontFamily:C.mono }}>{(concPerMl/1000).toFixed(2)} mg/mL</span>
-              <span style={{ width:3, height:3, borderRadius:"50%", background:C.em }}/>
-              <span style={{ fontSize:11, color:C.em, fontWeight:700, fontFamily:C.mono }}>{Math.round(concPerMl)} mcg/mL</span>
+            <div style={{ marginTop:10, display:"inline-flex", alignItems:"center", gap:8, padding:"5px 12px", borderRadius:8, background:"var(--accent-dim)", border:"1px solid var(--accent-line)" }}>
+              <span style={{ fontSize:11, color:"var(--accent)", fontWeight:700, fontFamily:C.mono }}>{(concPerMl/1000).toFixed(2)} mg/mL</span>
+              <span style={{ width:3, height:3, borderRadius:"50%", background:"var(--accent)" }}/>
+              <span style={{ fontSize:11, color:"var(--accent)", fontWeight:700, fontFamily:C.mono }}>{Math.round(concPerMl)} mcg/mL</span>
             </div>
           )}
         </div>
@@ -2954,16 +5527,16 @@ function ReconCalc({ presets, savePreset, deletePreset }) {
               : `${valid ? mlDraw.toFixed(3) : "—"} mL`;
             return (
               <button key={s.id} onClick={()=>setActiveSyr(s.id)} style={{
-                background: sel ? C.emDim : C.card,
-                border:`1px solid ${sel ? C.em : !s.fits && valid ? C.redLine : C.border}`,
+                background: sel ? "var(--accent-dim)" : C.card,
+                border:`1px solid ${sel ? "var(--accent)" : !s.fits && valid ? C.redLine : C.border}`,
                 borderRadius:10,
                 padding:"9px 11px",
                 cursor:"pointer",
                 textAlign:"left",
                 opacity: !s.fits && valid ? 0.55 : 1,
-                transition:"all 0.15s",
+                transition:"all var(--t-fast) var(--ease-soft)",
               }}>
-                <div style={{ fontSize:10, color:sel?C.em:C.mutedHi, fontWeight:700, letterSpacing:"0.04em", marginBottom:2, fontFamily:C.font }}>{s.l}</div>
+                <div style={{ fontSize:10, color:sel?"var(--accent)":C.mutedHi, fontWeight:700, letterSpacing:"0.04em", marginBottom:2, fontFamily:C.font }}>{s.l}</div>
                 <div style={{ fontSize:14, color:C.white, fontWeight:700, fontFamily:C.mono, letterSpacing:"-0.01em" }}>{display}</div>
                 {s.dif && <div style={{ fontSize:8, color:C.amber, fontWeight:600, marginTop:1, fontFamily:C.font, letterSpacing:"0.04em" }}>different calibration</div>}
               </button>
@@ -2973,7 +5546,7 @@ function ReconCalc({ presets, savePreset, deletePreset }) {
       </div>
 
       {/* Visual syringe */}
-      <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"12px 14px" }}>
+      <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"12px 14px" }}>
         <SyringeSVG mLDraw={mlDraw} mLMax={activeS.mLMax} label={activeS.l}/>
       </div>
 
@@ -3006,19 +5579,19 @@ function ReconCalc({ presets, savePreset, deletePreset }) {
 
       {/* Save preset */}
       <div style={{ display:"flex", gap:8 }}>
-        <button onClick={()=>setShowSave(s=>!s)} style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, color:C.text, padding:"11px", borderRadius:10, cursor:"pointer", fontSize:12, fontWeight:700, fontFamily:C.font, display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
-          <Ic n="save" s={13} col={C.em}/>
+        <button className="dosr-card" onClick={()=>setShowSave(s=>!s)} style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, color:C.text, padding:"11px", borderRadius:10, cursor:"pointer", fontSize:12, fontWeight:700, fontFamily:C.font, display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
+          <Ic n="save" s={13} col="var(--accent)"/>
           Save preset
         </button>
       </div>
       {showSave && (
-        <div style={{ background:C.card, border:`1px solid ${C.emLine}`, borderRadius:12, padding:"12px 14px", display:"flex", flexDirection:"column", gap:10, animation:"slideUp 0.2s ease" }}>
+        <div style={{ background:C.card, border:"1px solid var(--accent-line)", borderRadius:12, padding:"12px 14px", display:"flex", flexDirection:"column", gap:10, animation:"slideUp 0.2s ease" }}>
           <div>
             <label style={calcLS}>Compound name</label>
             <input value={r.name} onChange={e=>setR({...r, name:e.target.value})} placeholder="e.g. BPC-157 10mg" style={{...calcIS, fontFamily:C.font}}/>
           </div>
           <button disabled={!r.name||!valid} onClick={()=>{ savePreset({ name:r.name, vialSize:r.vialSize, vialUnit:r.vialUnit, bac:r.bac, dose:r.dose, doseUnit:r.doseUnit }); setShowSave(false); setR({...r, name:""}); }} style={{
-            background: r.name && valid ? `linear-gradient(135deg, ${C.em}, ${C.emHi})` : C.sub,
+            background: r.name && valid ? "linear-gradient(135deg, var(--accent), var(--accent-hi))" : C.sub,
             color: r.name && valid ? "#000" : C.muted,
             padding:"10px", borderRadius:9, border:"none", cursor:r.name&&valid?"pointer":"default",
             fontSize:12, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
@@ -3031,7 +5604,7 @@ function ReconCalc({ presets, savePreset, deletePreset }) {
           <div style={calcLS}>Saved presets</div>
           <div style={{ display:"flex", flexDirection:"column", gap:7 }}>
             {presets.map((p,i) => (
-              <div key={i} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"10px 12px", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+              <div className="dosr-card" key={i} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"10px 12px", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
                 <div onClick={()=>setR({...p, name:""})} style={{ cursor:"pointer", flex:1 }}>
                   <div style={{ fontSize:13, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>{p.name}</div>
                   <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.mono, marginTop:1, fontWeight:500 }}>{p.vialSize}{p.vialUnit} · {p.bac}mL bac · {p.dose}{p.doseUnit}</div>
@@ -3121,18 +5694,18 @@ function BlendCalc() {
             return (
               <div key={i} style={{
                 background: isPrimary ? `linear-gradient(135deg, ${C.card}, ${C.cardHi})` : C.card,
-                border:`1px solid ${isPrimary && c.n ? C.emLine : C.border}`,
+                border:`1px solid ${isPrimary && c.n ? "var(--accent-line)" : C.border}`,
                 borderRadius:11, padding:"10px 11px",
               }}>
                 <div style={{ display:"flex", gap:7, alignItems:"center" }}>
-                  <div style={{ width:18, height:18, borderRadius:6, background:isPrimary?C.em:C.sub, color:isPrimary?"#000":C.muted, display:"flex", alignItems:"center", justifyContent:"center", fontSize:10, fontWeight:800, fontFamily:C.font, flexShrink:0 }}>{i+1}</div>
+                  <div style={{ width:18, height:18, borderRadius:6, background:isPrimary?"var(--accent)":C.sub, color:isPrimary?"#000":C.muted, display:"flex", alignItems:"center", justifyContent:"center", fontSize:10, fontWeight:800, fontFamily:C.font, flexShrink:0 }}>{i+1}</div>
                   <input value={c.n} onChange={e=>setComp(i,"n",e.target.value)} placeholder={isPrimary?"Primary compound":`Compound ${i+1}`} style={{ ...calcIS, flex:2, fontFamily:C.font, padding:"8px 10px", fontSize:12.5 }}/>
                   <input value={c.mg} onChange={e=>setComp(i,"mg",e.target.value)} placeholder="mg" style={{ ...calcIS, flex:1, padding:"8px 10px", fontSize:12.5 }}/>
                 </div>
                 {c.n && mgN>0 && valid && (
                   <div style={{ marginTop:7, paddingTop:7, borderTop:`1px solid ${C.sub}`, display:"flex", justifyContent:"space-between", alignItems:"center" }}>
                     <span style={{ fontSize:10, color:C.mutedHi, fontWeight:600, letterSpacing:"0.06em", textTransform:"uppercase", fontFamily:C.font }}>per draw</span>
-                    <span style={{ fontSize:13, color:isPrimary?C.em:C.white, fontWeight:800, fontFamily:C.mono, letterSpacing:"-0.01em" }}>
+                    <span style={{ fontSize:13, color:isPrimary?"var(--accent)":C.white, fontWeight:800, fontFamily:C.mono, letterSpacing:"-0.01em" }}>
                       {dosePerInjMcg >= 1000 ? `${(dosePerInjMcg/1000).toFixed(2)} mg` : `${Math.round(dosePerInjMcg)} mcg`}
                     </span>
                   </div>
@@ -3199,26 +5772,26 @@ function ConvertCalc() {
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
-      <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:5, background:C.card, padding:4, borderRadius:11, border:`1px solid ${C.border}` }}>
+      <div className="dosr-card" style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:5, background:C.card, padding:4, borderRadius:11, border:`1px solid ${C.border}` }}>
         {MODES.map(x => (
           <button key={x.id} onClick={()=>setMode(x.id)} style={{
-            background: mode===x.id ? `linear-gradient(135deg, ${C.em}, ${C.emHi})` : "transparent",
+            background: mode===x.id ? "linear-gradient(135deg, var(--accent), var(--accent-hi))" : "transparent",
             color: mode===x.id ? "#000" : C.mutedHi,
             border:"none", borderRadius:8, padding:"7px 2px", cursor:"pointer",
             fontSize:10.5, fontWeight:700, fontFamily:C.font, letterSpacing:"0.02em",
-            boxShadow: mode===x.id ? `0 0 10px ${C.emGlow}` : "none",
+            boxShadow: mode===x.id ? "0 0 10px var(--accent-glow)" : "none",
           }}>{x.l}</button>
         ))}
       </div>
 
       {/* Result hero */}
-      <div style={{ background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`, border:`1px solid ${C.emLine}`, borderRadius:16, padding:"22px 16px", textAlign:"center", position:"relative", overflow:"hidden" }}>
-        <div style={{ position:"absolute", top:"-30%", left:"50%", transform:"translateX(-50%)", width:"120%", height:"120%", background:`radial-gradient(ellipse at top, ${C.emGlow} 0%, transparent 60%)`, pointerEvents:"none" }}/>
+      <div style={{ background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`, border:"1px solid var(--accent-line)", borderRadius:16, padding:"22px 16px", textAlign:"center", position:"relative", overflow:"hidden" }}>
+        <div style={{ position:"absolute", top:"-30%", left:"50%", transform:"translateX(-50%)", width:"120%", height:"120%", background:"radial-gradient(ellipse at top, var(--accent-glow) 0%, transparent 60%)", pointerEvents:"none" }}/>
         <div style={{ position:"relative" }}>
           {mode==="mass" && (
             <>
-              <div style={{ fontSize:10, color:C.em, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:6 }}>Result</div>
-              <div style={{ fontSize:42, fontWeight:800, color:C.white, lineHeight:1, fontFamily:C.font, letterSpacing:"-0.03em", textShadow:`0 0 30px ${C.emGlow}`, wordBreak:"break-all" }}>
+              <div style={{ fontSize:10, color:"var(--accent)", fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:6 }}>Result</div>
+              <div style={{ fontSize:42, fontWeight:800, color:C.white, lineHeight:1, fontFamily:C.font, letterSpacing:"-0.03em", textShadow:"0 0 30px var(--accent-glow)", wordBreak:"break-all" }}>
                 {massResult !== null ? massResult.toLocaleString(undefined,{maximumFractionDigits:6}) : "—"}
               </div>
               <div style={{ fontSize:12, color:C.mutedHi, marginTop:6, fontWeight:600, letterSpacing:"0.06em" }}>{m.to}</div>
@@ -3226,8 +5799,8 @@ function ConvertCalc() {
           )}
           {mode==="hgh" && (
             <>
-              <div style={{ fontSize:10, color:C.em, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:6 }}>HGH Equivalent</div>
-              <div style={{ fontSize:38, fontWeight:800, color:C.white, lineHeight:1, fontFamily:C.font, letterSpacing:"-0.03em", textShadow:`0 0 30px ${C.emGlow}` }}>
+              <div style={{ fontSize:10, color:"var(--accent)", fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:6 }}>HGH Equivalent</div>
+              <div style={{ fontSize:38, fontWeight:800, color:C.white, lineHeight:1, fontFamily:C.font, letterSpacing:"-0.03em", textShadow:"0 0 30px var(--accent-glow)" }}>
                 {hgh.from==="iu"
                   ? <>{hghMg.toFixed(2)} <span style={{ fontSize:18, color:C.mutedHi }}>mg</span></>
                   : <>{hghMg.toFixed(2)} <span style={{ fontSize:18, color:C.mutedHi }}>IU</span></>}
@@ -3237,20 +5810,20 @@ function ConvertCalc() {
           )}
           {mode==="hcg" && (
             <>
-              <div style={{ fontSize:10, color:C.em, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:6 }}>Draw for {hcg.dose} IU</div>
-              <div style={{ fontSize:42, fontWeight:800, color:C.white, lineHeight:1, fontFamily:C.font, letterSpacing:"-0.03em", textShadow:`0 0 30px ${C.emGlow}` }}>
+              <div style={{ fontSize:10, color:"var(--accent)", fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:6 }}>Draw for {hcg.dose} IU</div>
+              <div style={{ fontSize:42, fontWeight:800, color:C.white, lineHeight:1, fontFamily:C.font, letterSpacing:"-0.03em", textShadow:"0 0 30px var(--accent-glow)" }}>
                 {isFinite(hcgMl) ? hcgMl.toFixed(3) : "—"}
               </div>
               <div style={{ fontSize:12, color:C.mutedHi, marginTop:6, fontWeight:600, letterSpacing:"0.06em" }}>mL</div>
               {isFinite(hcgConcPerMl) && (
-                <div style={{ fontSize:11, color:C.em, marginTop:8, fontWeight:600 }}>{Math.round(hcgConcPerMl)} IU/mL · {Math.round(hcgMl*100)} units on U-100</div>
+                <div style={{ fontSize:11, color:"var(--accent)", marginTop:8, fontWeight:600 }}>{Math.round(hcgConcPerMl)} IU/mL · {Math.round(hcgMl*100)} units on U-100</div>
               )}
             </>
           )}
           {mode==="insulin" && (
             <>
-              <div style={{ fontSize:10, color:C.em, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:6 }}>Syringe Reading</div>
-              <div style={{ fontSize:50, fontWeight:800, color:C.white, lineHeight:1, fontFamily:C.font, letterSpacing:"-0.04em", textShadow:`0 0 30px ${C.emGlow}` }}>
+              <div style={{ fontSize:10, color:"var(--accent)", fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:6 }}>Syringe Reading</div>
+              <div style={{ fontSize:50, fontWeight:800, color:C.white, lineHeight:1, fontFamily:C.font, letterSpacing:"-0.04em", textShadow:"0 0 30px var(--accent-glow)" }}>
                 {isFinite(insUnits) ? insUnits.toFixed(insUnits<10?2:1) : "—"}
               </div>
               <div style={{ fontSize:12, color:C.mutedHi, marginTop:6, fontWeight:600, letterSpacing:"0.06em" }}>units</div>
@@ -3269,8 +5842,8 @@ function ConvertCalc() {
               {Object.keys(massConv).map(k=><option key={k}>{k}</option>)}
             </select>
           </div>
-          <button onClick={()=>setM({val:String(massResult||""), from:m.to, to:m.from})} style={{ width:36, height:42, borderRadius:9, background:C.card, border:`1px solid ${C.border}`, color:C.em, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center" }}>
-            <Ic n="arrowR" s={14} col={C.em}/>
+          <button className="dosr-card" onClick={()=>setM({val:String(massResult||""), from:m.to, to:m.from})} style={{ width:36, height:42, borderRadius:9, background:C.card, border:`1px solid ${C.border}`, color:"var(--accent)", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center" }}>
+            <Ic n="arrowR" s={14} col="var(--accent)"/>
           </button>
           <div style={{ flex:1 }}>
             <label style={calcLS}>To</label>
@@ -3308,7 +5881,7 @@ function ConvertCalc() {
             <option value="u40">U-40 (40 units = 1 mL · veterinary)</option>
           </select>
         </div>
-        <div style={{ background:C.card, border:`1px solid ${C.amberLine}`, borderRadius:10, padding:"10px 12px", display:"flex", gap:9, alignItems:"flex-start" }}>
+        <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.amberLine}`, borderRadius:10, padding:"10px 12px", display:"flex", gap:9, alignItems:"flex-start" }}>
           <Ic n="warn" s={14} col={C.amber}/>
           <span style={{ fontSize:11, color:C.amber, fontFamily:C.font, fontWeight:500, lineHeight:1.4 }}>
             U-40 has different calibration. Always match syringe type to your protocol.
@@ -3357,22 +5930,22 @@ function PremixCalc() {
       </div>
 
       {/* Hero result */}
-      <div style={{ background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`, border:`1px solid ${C.emLine}`, borderRadius:16, padding:"20px 16px 16px", textAlign:"center", position:"relative", overflow:"hidden" }}>
-        <div style={{ position:"absolute", top:"-30%", left:"50%", transform:"translateX(-50%)", width:"120%", height:"120%", background:`radial-gradient(ellipse at top, ${C.emGlow} 0%, transparent 60%)`, pointerEvents:"none" }}/>
+      <div style={{ background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`, border:"1px solid var(--accent-line)", borderRadius:16, padding:"20px 16px 16px", textAlign:"center", position:"relative", overflow:"hidden" }}>
+        <div style={{ position:"absolute", top:"-30%", left:"50%", transform:"translateX(-50%)", width:"120%", height:"120%", background:"radial-gradient(ellipse at top, var(--accent-glow) 0%, transparent 60%)", pointerEvents:"none" }}/>
         <div style={{ position:"relative" }}>
-          <div style={{ fontSize:10, color:C.em, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:4 }}>Draw Volume</div>
-          <div style={{ fontSize:50, fontWeight:800, color:C.white, lineHeight:1, fontFamily:C.font, letterSpacing:"-0.04em", textShadow:`0 0 30px ${C.emGlow}` }}>
+          <div style={{ fontSize:10, color:"var(--accent)", fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:4 }}>Draw Volume</div>
+          <div style={{ fontSize:50, fontWeight:800, color:C.white, lineHeight:1, fontFamily:C.font, letterSpacing:"-0.04em", textShadow:"0 0 30px var(--accent-glow)" }}>
             {valid ? mlDraw.toFixed(3) : "—"}
           </div>
           <div style={{ fontSize:11, color:C.mutedHi, marginTop:4, fontWeight:600, letterSpacing:"0.06em" }}>mL per dose</div>
           {valid && (
             <div style={{ display:"flex", justifyContent:"center", gap:10, marginTop:11 }}>
-              <div style={{ background:C.emDim, border:`1px solid ${C.emLine}`, padding:"4px 11px", borderRadius:7 }}>
-                <span style={{ fontSize:10.5, color:C.em, fontWeight:700, fontFamily:C.mono }}>{(mlDraw*100).toFixed(1)} u on U-100</span>
+              <div style={{ background:"var(--accent-dim)", border:"1px solid var(--accent-line)", padding:"4px 11px", borderRadius:7 }}>
+                <span style={{ fontSize:10.5, color:"var(--accent)", fontWeight:700, fontFamily:C.mono }}>{(mlDraw*100).toFixed(1)} u on U-100</span>
               </div>
               {dosesPerVial > 0 && (
-                <div style={{ background:C.emDim, border:`1px solid ${C.emLine}`, padding:"4px 11px", borderRadius:7 }}>
-                  <span style={{ fontSize:10.5, color:C.em, fontWeight:700, fontFamily:C.mono }}>{dosesPerVial} doses/vial</span>
+                <div style={{ background:"var(--accent-dim)", border:"1px solid var(--accent-line)", padding:"4px 11px", borderRadius:7 }}>
+                  <span style={{ fontSize:10.5, color:"var(--accent)", fontWeight:700, fontFamily:C.mono }}>{dosesPerVial} doses/vial</span>
                 </div>
               )}
             </div>
@@ -3434,8 +6007,8 @@ function CostCalc() {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
       {/* Hero */}
-      <div style={{ background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`, border:`1px solid ${C.emLine}`, borderRadius:16, padding:"18px 16px 14px", position:"relative", overflow:"hidden" }}>
-        <div style={{ position:"absolute", top:"-30%", left:"50%", transform:"translateX(-50%)", width:"120%", height:"120%", background:`radial-gradient(ellipse at top, ${C.emGlow} 0%, transparent 60%)`, pointerEvents:"none" }}/>
+      <div style={{ background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`, border:"1px solid var(--accent-line)", borderRadius:16, padding:"18px 16px 14px", position:"relative", overflow:"hidden" }}>
+        <div style={{ position:"absolute", top:"-30%", left:"50%", transform:"translateX(-50%)", width:"120%", height:"120%", background:"radial-gradient(ellipse at top, var(--accent-glow) 0%, transparent 60%)", pointerEvents:"none" }}/>
         <div style={{ position:"relative", display:"grid", gridTemplateColumns:"1fr 1fr", gap:14 }}>
           <div style={{ textAlign:"center" }}>
             <div style={{ fontSize:9.5, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase" }}>Per Dose</div>
@@ -3443,7 +6016,7 @@ function CostCalc() {
           </div>
           <div style={{ textAlign:"center", borderLeft:`1px solid ${C.border}`, paddingLeft:14 }}>
             <div style={{ fontSize:9.5, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase" }}>Per Month</div>
-            <div style={{ fontSize:30, fontWeight:800, color:C.em, marginTop:4, fontFamily:C.font, letterSpacing:"-0.03em", textShadow:`0 0 18px ${C.emGlow}` }}>{valid?`$${costPerMonth.toFixed(0)}`:"—"}</div>
+            <div style={{ fontSize:30, fontWeight:800, color:"var(--accent)", marginTop:4, fontFamily:C.font, letterSpacing:"-0.03em", textShadow:"0 0 18px var(--accent-glow)" }}>{valid?`$${costPerMonth.toFixed(0)}`:"—"}</div>
           </div>
         </div>
       </div>
@@ -3455,7 +6028,7 @@ function CostCalc() {
           { l:"Per Cycle", v: valid?`$${costPerCycle.toFixed(0)}`:"—", c:C.violet },
           { l:"Vial lasts",v: valid && daysPerVial>0?`${Math.round(daysPerVial)}d`:"—", c:C.amber },
         ].map(s => (
-          <div key={s.l} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"10px 8px", textAlign:"center" }}>
+          <div className="dosr-card" key={s.l} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"10px 8px", textAlign:"center" }}>
             <div style={{ fontSize:9, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase" }}>{s.l}</div>
             <div style={{ fontSize:15, fontWeight:800, color:s.c, marginTop:4, fontFamily:C.font, letterSpacing:"-0.02em" }}>{s.v}</div>
           </div>
@@ -3464,7 +6037,7 @@ function CostCalc() {
 
       {/* Doses per vial readout */}
       {valid && (
-        <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"10px 14px", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+        <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"10px 14px", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
           <span style={{ fontSize:11, color:C.mutedHi, fontWeight:600, letterSpacing:"0.04em", textTransform:"uppercase", fontFamily:C.font }}>Doses per vial</span>
           <span style={{ fontSize:14, color:C.white, fontWeight:800, fontFamily:C.mono }}>{dosesPerVial}</span>
         </div>
@@ -3537,7 +6110,7 @@ function CalcScreen() {
           return (
             <button key={t.id} onClick={()=>setTab(t.id)} style={{
               flexShrink:0,
-              background: active ? `linear-gradient(135deg, ${C.em}, ${C.emHi})` : C.card,
+              background: active ? "linear-gradient(135deg, var(--accent), var(--accent-hi))" : C.card,
               color: active ? "#000" : C.mutedHi,
               border:`1px solid ${active ? "transparent" : C.border}`,
               borderRadius:11,
@@ -3547,11 +6120,11 @@ function CalcScreen() {
               fontWeight:700,
               letterSpacing:"-0.01em",
               fontFamily:C.font,
-              boxShadow: active ? `0 0 14px ${C.emGlow}` : "none",
+              boxShadow: active ? "0 0 14px var(--accent-glow)" : "none",
               display:"flex",
               alignItems:"center",
               gap:7,
-              transition:"all 0.2s",
+              transition:"all var(--t-medium) var(--ease-soft)",
             }}>
               <Ic n={t.ic} s={14} col={active?"#000":C.mutedHi} sw={active?2.2:1.8} filled={active}/>
               {t.l}
@@ -3585,24 +6158,13 @@ const COMMUNITY_TEMPLATES = [
   { id:"klow",       name:"KLOW Blend",          cat:"Aesthetic",           adopters:1632,  items:[{compound:"KPV",dose:"500mcg",freq:"Daily"},{compound:"GHK-Cu",dose:"2mg",freq:"Daily"},{compound:"BPC-157",dose:"250mcg",freq:"Daily"},{compound:"TB-500",dose:"2mg",freq:"2x weekly"}], desc:"Anti-inflammatory variant of GLOW with KPV." },
 ];
 
-const SAMPLE_CREATORS = [
-  { id:"c1", handle:"@longevity_dad",    name:"Marcus T.",    bio:"3yrs on rapa. Obsessive about sleep, glucose, and HRV.",  followers:14200, protocols:7,  verified:true,  color:"#10b981", initials:"MT", featured:["longevity","sleep","brain"] },
-  { id:"c2", handle:"@trt_optimizer",    name:"Dr. Elena R.", bio:"Hormone-replacement clinician. TRT done correctly.",       followers:23100, protocols:12, verified:true,  color:"#a78bfa", initials:"ER", featured:["trt-base","gh-pulse"] },
-  { id:"c3", handle:"@peptide_research", name:"Sam Wei",      bio:"Recovery and soft-tissue rehab. Ex-NCAA strength coach.",  followers:8732,  protocols:9,  verified:true,  color:"#22d3ee", initials:"SW", featured:["recovery","wolverine","gh-pulse"] },
-  { id:"c4", handle:"@glp1_cut",         name:"Jess Park",    bio:"Tracking GLP-1 weight loss publicly. Down 47lb so far.",   followers:5219,  protocols:3,  verified:true,  color:"#f59e0b", initials:"JP", featured:["glp1-cut"] },
-  { id:"c5", handle:"@neuro_stack",      name:"Alex K.",      bio:"Cognitive enhancement, sleep, and circadian protocols.",   followers:3741,  protocols:6,  verified:false, color:"#ef4444", initials:"AK", featured:["brain","sleep"] },
-];
+// Social state starts empty — no seeded "AI" accounts or canned posts. The
+// feed populates from the user's own posts; messages from real conversations
+// the user starts via the (future) friend-add flow.
+const SAMPLE_CREATORS = [];
+const SAMPLE_POSTS    = [];
 
-const SAMPLE_POSTS = [
-  { id:"p1", authorId:"c1", time:"2h", body:"6 weeks into the longevity stack. Resting HR down from 62 to 54. Sleep deeper across the board. Anyone else seeing HRV improvements?", likes:142, comments:23, attached:"longevity" },
-  { id:"p2", authorId:"c2", time:"5h", body:"Reminder for TRT folks: get your E2 tested with the LC/MS sensitive assay, not the standard. Standard assay overestimates and leads to over-AI'ing. I've seen more patients crashed than high.", likes:387, comments:62, attached:null },
-  { id:"p3", authorId:"c3", time:"1d", body:"Wolverine plus cold therapy is genuinely changing how my Achilles tendinopathy responds. 3 weeks of BPC-157, TB-500, GHK-Cu, ice every other morning, light eccentric loading. Pain down 70%.", likes:218, comments:34, attached:"wolverine" },
-  { id:"p4", authorId:"c4", time:"1d", body:"Week 14 update: 47lb down. Tirzepatide at 7.5mg now. The food noise is gone — that's the part that's hardest to convey to people who haven't experienced it. Not willpower. Just quiet.", likes:512, comments:88, attached:"glp1-cut" },
-  { id:"p5", authorId:"c5", time:"2d", body:"Selank plus Semax stack question for the group: anyone running them simultaneously? My intranasal protocol has them spaced 4 hours apart but I'm wondering if there's compounding benefit to overlap.", likes:67,  comments:19, attached:"brain" },
-  { id:"p6", authorId:"c1", time:"3d", body:"Hot take: most people 'on a longevity protocol' are missing the fundamentals — Zone 2 cardio, sleep consistency, protein. The compounds are the last 10%, not the first.", likes:894, comments:147, attached:null },
-];
-
-function SocialScreen({ creators, posts, addPost, toggleLike, likedPosts, addProtocol, openCreator, comments, addComment, friends, toggleFriend, threads, addMessage, userProtocols }) {
+function SocialScreen({ creators, posts, addPost, removePost, toggleLike, likedPosts, toggleCommentLike, addCommentReply, toggleReplyLike, addProtocol, openCreator, comments, addComment, friends, toggleFriend, threads, addMessage, toggleMessageReaction, userProtocols }) {
   const [tab, setTab] = useState("feed");
   const [showCompose, setShowCompose] = useState(false);
   const [openThread, setOpenThread] = useState(null);
@@ -3628,7 +6190,7 @@ function SocialScreen({ creators, posts, addPost, toggleLike, likedPosts, addPro
             fontSize:11.5, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
             display:"flex", alignItems:"center", gap:5,
             boxShadow:"0 0 12px var(--accent-glow)",
-            transition:"transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+            transition:"transform var(--t-fast) var(--ease-spring)",
           }}
             onMouseDown={e=>e.currentTarget.style.transform="scale(0.96)"}
             onMouseUp={e=>e.currentTarget.style.transform="scale(1)"}
@@ -3640,7 +6202,7 @@ function SocialScreen({ creators, posts, addPost, toggleLike, likedPosts, addPro
         )}
       </div>
 
-      <div style={{ display:"flex", gap:4, background:C.card, padding:4, borderRadius:11, border:`1px solid ${C.border}`, overflowX:"auto" }}>
+      <div className="dosr-card" style={{ display:"flex", gap:4, background:C.card, padding:4, borderRadius:11, border:`1px solid ${C.border}`, overflowX:"auto" }}>
         {TABS.map(t => {
           const active = tab===t.id;
           return (
@@ -3651,7 +6213,7 @@ function SocialScreen({ creators, posts, addPost, toggleLike, likedPosts, addPro
               border:"none", borderRadius:8, padding:"9px 4px", cursor:"pointer",
               fontSize:11, fontWeight:700, letterSpacing:"-0.01em", fontFamily:C.font,
               boxShadow: active ? "0 0 12px var(--accent-glow)" : "none",
-              transition:"background 220ms ease, color 220ms ease, box-shadow 220ms ease",
+              transition:"background var(--t-medium) var(--ease-soft), color var(--t-medium) var(--ease-soft), box-shadow var(--t-medium) var(--ease-soft)",
               display:"flex", alignItems:"center", justifyContent:"center", gap:5,
               whiteSpace:"nowrap",
             }}>
@@ -3663,28 +6225,110 @@ function SocialScreen({ creators, posts, addPost, toggleLike, likedPosts, addPro
       </div>
 
       <div key={tab} style={{ animation:"pageEnter 280ms cubic-bezier(0.16, 1, 0.3, 1)" }}>
-        {tab==="feed"      && <FeedTab posts={posts} creators={creators} toggleLike={toggleLike} likedPosts={likedPosts} openCreator={openCreator} comments={comments} addComment={addComment}/>}
+        {tab==="feed"      && <FeedTab posts={posts} creators={creators} toggleLike={toggleLike} likedPosts={likedPosts} openCreator={openCreator} comments={comments} addComment={addComment} removePost={removePost} toggleCommentLike={toggleCommentLike} addCommentReply={addCommentReply} toggleReplyLike={toggleReplyLike}/>}
         {tab==="discover"  && <DiscoverTab creators={creators} openCreator={openCreator} friends={friends} toggleFriend={toggleFriend} openThread={(id)=>setOpenThread(id)}/>}
         {tab==="messages"  && <MessagesTab creators={creators} threads={threads} friends={friends} openThread={(id)=>setOpenThread(id)}/>}
         {tab==="templates" && <TemplatesTab addProtocol={addProtocol} userProtocols={userProtocols}/>}
       </div>
 
-      {showCompose && <PostComposer onClose={()=>setShowCompose(false)} onSave={(body, attached)=>{ addPost({ id:`u${Date.now()}`, authorId:"self", time:"now", body, likes:0, comments:0, attached }); setShowCompose(false); }}/>}
-      {openThread && <MessageThread creatorId={openThread} creators={creators} onClose={()=>setOpenThread(null)} thread={threads[openThread]||[]} addMessage={(text)=>addMessage(openThread, text)}/>}
+      {showCompose && <PostComposer onClose={()=>setShowCompose(false)} onSave={(body, attached, image)=>{ addPost({ id:`u${Date.now()}`, authorId:"self", time:"now", body, likes:0, comments:0, attached, image }); setShowCompose(false); }}/>}
+      {openThread && <MessageThread
+        creatorId={openThread}
+        creators={creators}
+        onClose={()=>setOpenThread(null)}
+        thread={threads[openThread] || []}
+        addMessage={(msg)=>addMessage(openThread, msg)}
+        toggleReaction={(msgId, emoji)=>toggleMessageReaction(openThread, msgId, emoji)}
+        openProfile={()=>openCreator(openThread)}
+      />}
     </div>
   );
 }
 
-function FeedTab({ posts, creators, toggleLike, likedPosts, openCreator, comments, addComment }) {
+function FeedTab({ posts, creators, toggleLike, likedPosts, openCreator, comments, addComment, removePost, toggleCommentLike, addCommentReply, toggleReplyLike }) {
+  // Two-dimensional filter: sort key × time window. Defaults to "Recent" /
+  // "All time" so users see everything they've posted.
+  const [sortKey, setSortKey] = useState("recent");  // recent | liked | commented
+  const [windowKey, setWindowKey] = useState("all"); // today | 7d | year | all
+
+  const SORTS = [
+    { id:"recent",    l:"Most recent"    },
+    { id:"liked",     l:"Most liked"     },
+    { id:"commented", l:"Most commented" },
+  ];
+  const WINDOWS = [
+    { id:"today", l:"Today"     },
+    { id:"7d",    l:"Last 7 days" },
+    { id:"year",  l:"Last year" },
+    { id:"all",   l:"All-time"  },
+  ];
+
+  // Time-window cutoff in ms (relative to now). `null` = no cutoff (all-time).
+  const windowMs = {
+    today: 86400000,
+    "7d":  7 * 86400000,
+    year:  365 * 86400000,
+    all:   null,
+  }[windowKey];
+
+  // Counter for how many comments a post has — includes user-added replies
+  // so "Most commented" reflects everything visible.
+  const totalCommentsFor = (p) => {
+    const own = comments[p.id] || [];
+    const replies = own.reduce((sum, c) => sum + ((c.replies || []).length), 0);
+    return (p.comments || 0) + own.length + replies;
+  };
+  const totalLikesFor = (p) => (p.likes || 0) + (likedPosts.has(p.id) ? 1 : 0);
+
+  const filtered = posts
+    .filter(p => {
+      if (windowMs == null) return true;
+      // Older user posts may not have ts; treat them as recent so they don't disappear.
+      const ts = p.ts || Date.now();
+      return (Date.now() - ts) <= windowMs;
+    })
+    .sort((a, b) => {
+      if (sortKey === "liked")     return totalLikesFor(b) - totalLikesFor(a);
+      if (sortKey === "commented") return totalCommentsFor(b) - totalCommentsFor(a);
+      // recent
+      return (b.ts || 0) - (a.ts || 0);
+    });
+
+  const filterChip = (active, label, onClick) => (
+    <button onClick={onClick} style={{
+      flexShrink:0,
+      background: active ? "var(--accent-dim)" : C.card,
+      color: active ? "var(--accent)" : C.mutedHi,
+      border: `1px solid ${active ? "var(--accent-line)" : C.border}`,
+      borderRadius: 8, padding:"6px 10px", cursor:"pointer",
+      fontSize: 10.5, fontWeight: 700, fontFamily: C.font, letterSpacing:"-0.005em",
+      transition:"all var(--t-fast) var(--ease-soft)",
+    }}>{label}</button>
+  );
+
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:10, marginTop:10 }}>
-      {posts.length === 0 ? (
-        <div style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"24px 16px 28px", textAlign:"center" }}>
-          <div style={{ display:"flex", justifyContent:"center", marginBottom:10 }}><Mascot pose="empty" size={88}/></div>
-          <div style={{ fontSize:13, color:C.text, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>Feed is empty</div>
-          <div style={{ fontSize:11.5, color:C.mutedHi, marginTop:3, fontFamily:C.font }}>Be the first to post.</div>
+      {/* Double filter row — sort + time window */}
+      <div style={{ display:"flex", flexDirection:"column", gap:5 }}>
+        <div style={{ display:"flex", gap:5, overflowX:"auto", paddingBottom:2 }}>
+          {SORTS.map(s => filterChip(sortKey === s.id, s.l, ()=>setSortKey(s.id)))}
         </div>
-      ) : posts.map((p, i) => (
+        <div style={{ display:"flex", gap:5, overflowX:"auto", paddingBottom:2 }}>
+          {WINDOWS.map(w => filterChip(windowKey === w.id, w.l, ()=>setWindowKey(w.id)))}
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="dosr-card" style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"24px 16px 28px", textAlign:"center" }}>
+          <div style={{ display:"flex", justifyContent:"center", marginBottom:10 }}><Mascot pose="empty" size={88}/></div>
+          <div style={{ fontSize:13, color:C.text, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>
+            {posts.length === 0 ? "Nothing in the feed yet." : "Nothing matches those filters."}
+          </div>
+          <div style={{ fontSize:11.5, color:C.mutedHi, marginTop:3, fontFamily:C.font }}>
+            {posts.length === 0 ? "Be the first — I'll pin your post here." : "Try expanding the time window."}
+          </div>
+        </div>
+      ) : filtered.map((p, i) => (
         <PostCard
           key={p.id}
           post={p}
@@ -3695,21 +6339,31 @@ function FeedTab({ posts, creators, toggleLike, likedPosts, openCreator, comment
           delay={i*50}
           comments={comments[p.id] || []}
           addComment={(text)=>addComment(p.id, text)}
+          removePost={removePost}
+          toggleCommentLike={(commentId)=>toggleCommentLike(p.id, commentId)}
+          addCommentReply={(commentId, body)=>addCommentReply(p.id, commentId, body)}
+          toggleReplyLike={(commentId, replyId)=>toggleReplyLike(p.id, commentId, replyId)}
         />
       ))}
     </div>
   );
 }
 
-function PostCard({ post, creators, toggleLike, liked, openCreator, delay=0, comments=[], addComment }) {
-  const author = post.authorId === "self"
-    ? { name:"You", initials:"YOU", color:"#10b981", verified:false, handle:"@you" }
-    : creators.find(c => c.id === post.authorId) || { name:"Unknown", initials:"?", color:C.muted, verified:false, handle:"@unknown" };
+function PostCard({ post, creators, toggleLike, liked, openCreator, delay=0, comments=[], addComment, removePost, toggleCommentLike, addCommentReply, toggleReplyLike }) {
+  const isMine = post.authorId === "self";
+  const author = isMine
+    ? { name:"You", initials:"YOU", color:"var(--accent)", handle:"@you" }
+    : creators.find(c => c.id === post.authorId) || { name:"Unknown", initials:"?", color:C.muted, handle:"@unknown" };
 
   const attachedTemplate = post.attached ? COMMUNITY_TEMPLATES.find(t=>t.id===post.attached) : null;
   const [liking, setLiking]               = useState(false);
   const [showComments, setShowComments]   = useState(false);
   const [draft, setDraft]                 = useState("");
+  const [menuOpen, setMenuOpen]           = useState(false);
+  const [replyTo, setReplyTo]             = useState(null);   // commentId being replied to
+  const [replyDraft, setReplyDraft]       = useState("");
+  const [shareToast, setShareToast]       = useState("");
+
   const handleLike = () => {
     setLiking(true);
     toggleLike(post.id);
@@ -3722,42 +6376,119 @@ function PostCard({ post, creators, toggleLike, liked, openCreator, delay=0, com
     setDraft("");
   };
 
-  const totalComments = post.comments + comments.length;
+  const submitReply = (commentId) => {
+    if (!replyDraft.trim() || !addCommentReply) return;
+    addCommentReply(commentId, replyDraft.trim());
+    setReplyDraft("");
+    setReplyTo(null);
+  };
+
+  // Render-time relative-time label (replaces hardcoded "2h" style strings)
+  const fmtTime = (ts, fallback = "now") => {
+    if (!ts) return fallback;
+    const diff = Date.now() - ts;
+    if (diff < 60_000)      return "just now";
+    if (diff < 3_600_000)   return `${Math.floor(diff / 60_000)}m`;
+    if (diff < 86_400_000)  return `${Math.floor(diff / 3_600_000)}h`;
+    if (diff < 30 * 86_400_000) return `${Math.floor(diff / 86_400_000)}d`;
+    return new Date(ts).toLocaleDateString(undefined, { month:"short", day:"numeric" });
+  };
+
+  // Share — uses Web Share API where available (mobile), falls back to
+  // clipboard. Either way the user gets a confirmation toast.
+  const handleShare = async () => {
+    const text = post.body ? `${post.body}\n\n— shared from DOSR` : "Shared from DOSR";
+    try {
+      if (typeof navigator !== "undefined" && navigator.share) {
+        await navigator.share({ text, title: "DOSR post" });
+        setShareToast("Shared");
+      } else if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        setShareToast("Copied to clipboard");
+      } else {
+        setShareToast("Share not available here");
+      }
+    } catch (e) {
+      // user-cancel or denied — silently no-op
+    }
+    if (shareToast) return;
+    setTimeout(()=>setShareToast(""), 1800);
+  };
+
+  const totalReplies = comments.reduce((sum, c) => sum + ((c.replies || []).length), 0);
+  const totalComments = (post.comments || 0) + comments.length + totalReplies;
 
   return (
     <div style={{
       background:C.card, border:`1px solid ${C.border}`, borderRadius:14,
       padding:"13px 14px",
       animation:`pageEnter 380ms cubic-bezier(0.16, 1, 0.3, 1) ${delay}ms backwards`,
+      position:"relative",
     }}>
       <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:10 }}>
-        <button onClick={()=>post.authorId!=="self" && openCreator(post.authorId)} style={{
-          background:"none", border:"none", padding:0, cursor: post.authorId==="self"?"default":"pointer", display:"flex", alignItems:"center", gap:10, flex:1, textAlign:"left",
+        <button onClick={()=>!isMine && openCreator && openCreator(post.authorId)} style={{
+          background:"none", border:"none", padding:0, cursor: isMine?"default":"pointer", display:"flex", alignItems:"center", gap:10, flex:1, textAlign:"left",
         }}>
           <div style={{
             width:36, height:36, borderRadius:11,
-            background:`linear-gradient(135deg, ${author.color}, ${author.color}aa)`,
+            background: typeof author.color === "string" && author.color.startsWith("var(")
+              ? `linear-gradient(135deg, var(--accent), var(--accent-hi))`
+              : `linear-gradient(135deg, ${author.color}, ${author.color}aa)`,
             display:"flex", alignItems:"center", justifyContent:"center",
             fontSize:11, fontWeight:800, color:"#000", flexShrink:0, fontFamily:C.font, letterSpacing:"-0.02em",
           }}>{author.initials}</div>
           <div style={{ flex:1, minWidth:0 }}>
-            <div style={{ display:"flex", alignItems:"center", gap:5 }}>
-              <span style={{ fontSize:13, fontWeight:700, color:C.white, fontFamily:C.font, letterSpacing:"-0.015em" }}>{author.name}</span>
-              {author.verified && <div style={{ width:13, height:13, borderRadius:"50%", background:"var(--accent)", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
-                <Ic n="check" s={8} col="#000" sw={3.5}/>
-              </div>}
-            </div>
-            <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.mono, marginTop:1, fontWeight:500 }}>{author.handle} · {post.time}</div>
+            <div style={{ fontSize:13, fontWeight:700, color:C.white, fontFamily:C.font, letterSpacing:"-0.015em" }}>{author.name}</div>
+            <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.mono, marginTop:1, fontWeight:500 }}>{author.handle} · {fmtTime(post.ts, post.time)}</div>
           </div>
         </button>
-        <button style={{ background:"none", border:"none", padding:6, cursor:"pointer", color:C.mutedHi }}>
-          <Ic n="moreH" s={16}/>
-        </button>
+        {/* 3-dot menu — for own posts, allows Delete. For others (when the
+            friend system has real accounts) we'll add Copy text / Report. */}
+        <div style={{ position:"relative" }}>
+          <button onClick={()=>setMenuOpen(v=>!v)} style={{ background:"none", border:"none", padding:6, cursor:"pointer", color: menuOpen ? "var(--accent)" : C.mutedHi }}>
+            <Ic n="moreH" s={16}/>
+          </button>
+          {menuOpen && (
+            <>
+              <div onClick={()=>setMenuOpen(false)} style={{ position:"fixed", inset:0, zIndex:30 }}/>
+              <div style={{
+                position:"absolute", top:"100%", right:0, marginTop:4,
+                background:C.surface, border:`1px solid ${C.border}`, borderRadius:9,
+                padding:4, zIndex:40, minWidth:140,
+                boxShadow:"0 6px 18px rgba(0,0,0,0.5)",
+              }}>
+                <button onClick={async ()=>{
+                  setMenuOpen(false);
+                  if (post.body && typeof navigator !== "undefined" && navigator.clipboard) {
+                    try { await navigator.clipboard.writeText(post.body); setShareToast("Text copied"); setTimeout(()=>setShareToast(""), 1500); } catch {}
+                  }
+                }} style={{
+                  width:"100%", background:"none", border:"none", textAlign:"left",
+                  padding:"8px 11px", cursor:"pointer", color:C.text, fontSize:12, fontWeight:600, fontFamily:C.font, borderRadius:6,
+                }}>Copy text</button>
+                {isMine && removePost && (
+                  <button onClick={()=>{ setMenuOpen(false); removePost(post.id); }} style={{
+                    width:"100%", background:"none", border:"none", textAlign:"left",
+                    padding:"8px 11px", cursor:"pointer", color:"#fb7185", fontSize:12, fontWeight:600, fontFamily:C.font, borderRadius:6,
+                  }}>Delete post</button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
-      <div style={{ fontSize:13.5, color:C.text, lineHeight:1.55, fontFamily:C.font, marginBottom:10, letterSpacing:"-0.005em" }}>
-        {post.body}
-      </div>
+      {post.body && (
+        <div style={{ fontSize:14, color:C.text, lineHeight:1.5, fontFamily:C.font, marginBottom:10, letterSpacing:"-0.005em", textAlign:"left", whiteSpace:"pre-wrap" }}>
+          {post.body}
+        </div>
+      )}
+
+      {post.image && (
+        <div style={{ borderRadius:11, overflow:"hidden", border:`1px solid ${C.border}`, marginBottom:10 }}>
+          <img src={post.image} alt="" style={{ width:"100%", maxHeight:400, objectFit:"cover", display:"block" }}/>
+        </div>
+      )}
 
       {attachedTemplate && (
         <div style={{
@@ -3782,10 +6513,10 @@ function PostCard({ post, creators, toggleLike, liked, openCreator, delay=0, com
           background:"none", border:"none", padding:0, cursor:"pointer",
           display:"flex", alignItems:"center", gap:6,
           color: liked ? "#fb7185" : C.mutedHi,
-          transition:"color 200ms ease, transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+          transition:"color var(--t-medium) var(--ease-soft), transform var(--t-medium) var(--ease-spring)",
           transform: liking ? "scale(1.18)" : "scale(1)",
         }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill={liked?"#fb7185":"none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ transition:"fill 200ms ease" }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill={liked?"#fb7185":"none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ transition:"fill var(--t-medium) var(--ease-soft)" }}>
             <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>
           </svg>
           <span style={{ fontSize:11.5, fontWeight:600, fontFamily:C.mono }}>{post.likes + (liked?1:0)}</span>
@@ -3794,55 +6525,159 @@ function PostCard({ post, creators, toggleLike, liked, openCreator, delay=0, com
           background:"none", border:"none", padding:0, cursor:"pointer",
           display:"flex", alignItems:"center", gap:6,
           color: showComments ? "var(--accent)" : C.mutedHi,
-          transition:"color 200ms ease",
+          transition:"color var(--t-medium) var(--ease-soft)",
         }}>
           <Ic n="comment" s={16} sw={1.8}/>
           <span style={{ fontSize:11.5, fontWeight:600, fontFamily:C.mono }}>{totalComments}</span>
         </button>
-        <button style={{ background:"none", border:"none", padding:0, cursor:"pointer", display:"flex", alignItems:"center", gap:6, color:C.mutedHi, marginLeft:"auto" }}>
+        <button onClick={handleShare} style={{
+          background:"none", border:"none", padding:0, cursor:"pointer",
+          display:"flex", alignItems:"center", gap:6,
+          color: C.mutedHi, marginLeft:"auto",
+          transition:"color var(--t-medium) var(--ease-soft)",
+        }}
+          onMouseEnter={e=>e.currentTarget.style.color = "var(--accent)"}
+          onMouseLeave={e=>e.currentTarget.style.color = C.mutedHi}
+        >
           <Ic n="share" s={15} sw={1.8}/>
         </button>
       </div>
 
+      {shareToast && (
+        <div style={{
+          position:"absolute", bottom:8, right:10,
+          background:"var(--accent-dim)", border:"1px solid var(--accent-line)",
+          color:"var(--accent)", borderRadius:7, padding:"4px 9px",
+          fontSize:10.5, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
+          animation:"fadeIn 200ms ease",
+        }}>{shareToast}</div>
+      )}
+
       {showComments && (
         <div style={{ marginTop:11, paddingTop:11, borderTop:`1px solid ${C.sub}`, animation:"slideUp 220ms ease" }}>
-          {/* Existing user comments */}
-          {comments.length > 0 && (
-            <div style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:10 }}>
-              {comments.map((cm, idx) => (
-                <div key={idx} style={{ display:"flex", gap:9 }}>
-                  <div style={{
-                    width:28, height:28, borderRadius:9,
-                    background:`linear-gradient(135deg, var(--accent), var(--accent-hi))`,
-                    display:"flex", alignItems:"center", justifyContent:"center",
-                    fontSize:9.5, fontWeight:800, color:"#000", flexShrink:0, fontFamily:C.font,
-                  }}>YOU</div>
-                  <div style={{ flex:1, background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, padding:"7px 10px" }}>
-                    <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:2 }}>
-                      <span style={{ fontSize:11.5, fontWeight:700, color:C.white, fontFamily:C.font }}>You</span>
-                      <span style={{ fontSize:9.5, color:C.mutedHi, fontFamily:C.mono }}>· {cm.time}</span>
+          {comments.length === 0 ? (
+            <div style={{ fontSize:11.5, color:C.mutedHi, fontFamily:C.font, textAlign:"center", padding:"6px 0 10px" }}>
+              No comments yet — be the first to reply.
+            </div>
+          ) : (
+            <div style={{ display:"flex", flexDirection:"column", gap:10, marginBottom:10 }}>
+              {comments.map(cm => (
+                <div key={cm.id}>
+                  {/* Comment */}
+                  <div style={{ display:"flex", gap:9 }}>
+                    <div style={{
+                      width:28, height:28, borderRadius:9,
+                      background:`linear-gradient(135deg, var(--accent), var(--accent-hi))`,
+                      display:"flex", alignItems:"center", justifyContent:"center",
+                      fontSize:9.5, fontWeight:800, color:"#000", flexShrink:0, fontFamily:C.font,
+                    }}>YOU</div>
+                    <div style={{ flex:1, minWidth:0 }}>
+                      <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, padding:"7px 10px" }}>
+                        <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:2 }}>
+                          <span style={{ fontSize:11.5, fontWeight:700, color:C.white, fontFamily:C.font }}>You</span>
+                          <span style={{ fontSize:9.5, color:C.mutedHi, fontFamily:C.mono }}>· {fmtTime(cm.ts, cm.time)}</span>
+                        </div>
+                        <div style={{ fontSize:12.5, color:C.text, lineHeight:1.45, fontFamily:C.font, textAlign:"left" }}>{cm.body}</div>
+                      </div>
+                      {/* Like + Reply actions */}
+                      <div style={{ display:"flex", gap:13, marginTop:4, paddingLeft:4 }}>
+                        <button onClick={()=>toggleCommentLike && toggleCommentLike(cm.id)} style={{
+                          background:"none", border:"none", padding:0, cursor:"pointer",
+                          display:"flex", alignItems:"center", gap:3,
+                          color: cm.liked ? "#fb7185" : C.mutedHi,
+                          fontSize:10.5, fontWeight:700, fontFamily:C.mono,
+                          transition:"color var(--t-medium) var(--ease-soft)",
+                        }}>
+                          <svg width="11" height="11" viewBox="0 0 24 24" fill={cm.liked?"#fb7185":"none"} stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>
+                          </svg>
+                          {cm.likes || 0}
+                        </button>
+                        <button onClick={()=>{ setReplyTo(replyTo === cm.id ? null : cm.id); setReplyDraft(""); }} style={{
+                          background:"none", border:"none", padding:0, cursor:"pointer",
+                          color: replyTo === cm.id ? "var(--accent)" : C.mutedHi,
+                          fontSize:10.5, fontWeight:700, fontFamily:C.font,
+                          transition:"color var(--t-medium) var(--ease-soft)",
+                        }}>Reply</button>
+                      </div>
+
+                      {/* Replies — indented under parent comment */}
+                      {(cm.replies || []).length > 0 && (
+                        <div style={{ display:"flex", flexDirection:"column", gap:7, marginTop:7 }}>
+                          {cm.replies.map(rp => (
+                            <div key={rp.id} style={{ display:"flex", gap:7 }}>
+                              <div style={{
+                                width:22, height:22, borderRadius:7,
+                                background:`linear-gradient(135deg, var(--accent), var(--accent-hi))`,
+                                display:"flex", alignItems:"center", justifyContent:"center",
+                                fontSize:8.5, fontWeight:800, color:"#000", flexShrink:0, fontFamily:C.font,
+                              }}>YOU</div>
+                              <div style={{ flex:1, minWidth:0 }}>
+                                <div style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:9, padding:"6px 9px" }}>
+                                  <div style={{ display:"flex", alignItems:"center", gap:5, marginBottom:1 }}>
+                                    <span style={{ fontSize:10.5, fontWeight:700, color:C.white, fontFamily:C.font }}>You</span>
+                                    <span style={{ fontSize:9, color:C.mutedHi, fontFamily:C.mono }}>· {fmtTime(rp.ts, rp.time)}</span>
+                                  </div>
+                                  <div style={{ fontSize:11.5, color:C.text, lineHeight:1.4, fontFamily:C.font, textAlign:"left" }}>{rp.body}</div>
+                                </div>
+                                <button onClick={()=>toggleReplyLike && toggleReplyLike(cm.id, rp.id)} style={{
+                                  background:"none", border:"none", padding:"2px 4px", marginTop:2, cursor:"pointer",
+                                  display:"flex", alignItems:"center", gap:3,
+                                  color: rp.liked ? "#fb7185" : C.mutedHi,
+                                  fontSize:9.5, fontWeight:700, fontFamily:C.mono,
+                                  transition:"color var(--t-medium) var(--ease-soft)",
+                                }}>
+                                  <svg width="10" height="10" viewBox="0 0 24 24" fill={rp.liked?"#fb7185":"none"} stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>
+                                  </svg>
+                                  {rp.likes || 0}
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Reply composer — only renders for the currently-targeted comment */}
+                      {replyTo === cm.id && (
+                        <div style={{ display:"flex", gap:7, marginTop:7, alignItems:"flex-end" }}>
+                          <input
+                            autoFocus
+                            value={replyDraft}
+                            onChange={e=>setReplyDraft(e.target.value)}
+                            onKeyDown={e=>{ if (e.key === "Enter") submitReply(cm.id); }}
+                            placeholder="Reply to this…"
+                            style={{
+                              flex:1, background:C.bg, border:`1px solid ${C.border}`, borderRadius:9,
+                              padding:"7px 10px", color:C.white, fontSize:11.5, outline:"none",
+                              fontFamily:C.font, fontWeight:500,
+                            }}
+                          />
+                          <button onClick={()=>submitReply(cm.id)} disabled={!replyDraft.trim()} style={{
+                            background: replyDraft.trim() ? `linear-gradient(135deg, var(--accent), var(--accent-hi))` : C.sub,
+                            color: replyDraft.trim() ? "#000" : C.muted,
+                            border:"none", borderRadius:9,
+                            width:30, height:30, cursor: replyDraft.trim()?"pointer":"default",
+                            display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0,
+                          }}>
+                            <Ic n="send" s={12} col={replyDraft.trim()?"#000":C.muted} sw={2.2}/>
+                          </button>
+                        </div>
+                      )}
                     </div>
-                    <div style={{ fontSize:12.5, color:C.text, lineHeight:1.45, fontFamily:C.font }}>{cm.body}</div>
                   </div>
                 </div>
               ))}
             </div>
           )}
 
-          {/* Sample existing comments to feel real */}
-          {comments.length === 0 && post.comments > 0 && (
-            <div style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:10 }}>
-              <SampleComment post={post}/>
-            </div>
-          )}
-
-          {/* Reply composer */}
+          {/* Top-level comment composer */}
           <div style={{ display:"flex", gap:8, alignItems:"flex-end" }}>
             <input
               value={draft}
               onChange={e=>setDraft(e.target.value)}
               onKeyDown={e=>{ if (e.key === "Enter") submitComment(); }}
-              placeholder="Write a reply…"
+              placeholder="Write a comment…"
               style={{
                 flex:1, background:C.bg, border:`1px solid ${C.border}`, borderRadius:10,
                 padding:"9px 12px", color:C.white, fontSize:12.5, outline:"none",
@@ -3859,7 +6694,7 @@ function PostCard({ post, creators, toggleLike, liked, openCreator, delay=0, com
                 width:36, height:36, cursor: draft.trim()?"pointer":"default",
                 display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0,
                 boxShadow: draft.trim() ? "0 0 10px var(--accent-glow)" : "none",
-                transition:"all 200ms ease",
+                transition:"all var(--t-medium) var(--ease-soft)",
               }}
             >
               <Ic n="send" s={14} col={draft.trim()?"#000":C.muted} sw={2.2}/>
@@ -3867,35 +6702,6 @@ function PostCard({ post, creators, toggleLike, liked, openCreator, delay=0, com
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-// Lightweight sample comment to make threads feel populated
-function SampleComment({ post }) {
-  // Deterministic sample based on post id so it's stable per post
-  const samples = [
-    { name:"Marcus T.", handle:"@longevity_dad", initials:"MT", color:"#10b981", body:"Solid breakdown. Same experience here on the recovery side.", time:"1h" },
-    { name:"Dr. Elena R.", handle:"@trt_optimizer", initials:"ER", color:"#a78bfa", body:"Worth flagging — this varies a lot by individual response. YMMV.", time:"3h" },
-    { name:"Sam Wei", handle:"@peptide_research", initials:"SW", color:"#22d3ee", body:"Have you tested timing relative to feeding? Curious.", time:"5h" },
-  ];
-  const idx = (post.id.charCodeAt(post.id.length-1) || 0) % samples.length;
-  const s = samples[idx];
-  return (
-    <div style={{ display:"flex", gap:9 }}>
-      <div style={{
-        width:28, height:28, borderRadius:9,
-        background:`linear-gradient(135deg, ${s.color}, ${s.color}aa)`,
-        display:"flex", alignItems:"center", justifyContent:"center",
-        fontSize:9.5, fontWeight:800, color:"#000", flexShrink:0, fontFamily:C.font,
-      }}>{s.initials}</div>
-      <div style={{ flex:1, background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, padding:"7px 10px" }}>
-        <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:2 }}>
-          <span style={{ fontSize:11.5, fontWeight:700, color:C.white, fontFamily:C.font }}>{s.name}</span>
-          <span style={{ fontSize:9.5, color:C.mutedHi, fontFamily:C.mono }}>{s.handle} · {s.time}</span>
-        </div>
-        <div style={{ fontSize:12.5, color:C.text, lineHeight:1.45, fontFamily:C.font }}>{s.body}</div>
-      </div>
     </div>
   );
 }
@@ -3982,7 +6788,7 @@ function TemplatesTab({ addProtocol, userProtocols }) {
           <div key={t.id} style={{
             background:C.card, border:`1px solid ${just?"var(--accent)":(t.mine ? "var(--accent-line)" : C.border)}`, borderRadius:13,
             padding:"13px 14px",
-            transition:"border-color 240ms ease, box-shadow 240ms ease, transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+            transition:"border-color var(--t-medium) var(--ease-soft), box-shadow var(--t-medium) var(--ease-soft), transform var(--t-medium) var(--ease-spring)",
             boxShadow: just ? "0 0 16px var(--accent-glow)" : "none",
             transform: just ? "scale(1.015)" : "scale(1)",
             animation:`pageEnter 360ms cubic-bezier(0.16, 1, 0.3, 1) ${i*40}ms backwards`,
@@ -4004,7 +6810,7 @@ function TemplatesTab({ addProtocol, userProtocols }) {
                     background:"none", border:"none", cursor:"pointer", padding:"3px 0",
                     display:"flex", alignItems:"center", gap:4,
                     color: isLiked ? "#fb7185" : C.mutedHi,
-                    transition:"color 200ms",
+                    transition:"color var(--t-medium) var(--ease-soft)",
                   }}>
                     <Ic n="heart" s={13} col={isLiked ? "#fb7185" : C.mutedHi} sw={isLiked ? 0 : 1.8} filled={isLiked}/>
                     <span style={{ fontSize:11, fontWeight:700, fontFamily:C.mono }}>{formatNum(c.likes)}</span>
@@ -4023,7 +6829,7 @@ function TemplatesTab({ addProtocol, userProtocols }) {
                 fontSize:11, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
                 display:"flex", alignItems:"center", gap:4, flexShrink:0,
                 boxShadow: just ? "none" : "0 0 10px var(--accent-glow)",
-                transition:"transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+                transition:"transform var(--t-fast) var(--ease-spring)",
               }}
                 onMouseDown={e=>!just && (e.currentTarget.style.transform="scale(0.94)")}
                 onMouseUp={e=>e.currentTarget.style.transform="scale(1)"}
@@ -4046,7 +6852,7 @@ function PublishStackModal({ onClose, userProtocols, onPublish }) {
   const [desc, setDesc] = useState("");
   const [cat, setCat] = useState("Cutting");
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"90%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
@@ -4185,7 +6991,7 @@ function DiscoverTab({ creators, openCreator, friends, toggleFriend, openThread 
               border:`1px solid ${active ? "var(--accent-line)" : C.border}`,
               borderRadius:8, padding:"6px 11px", cursor:"pointer",
               fontSize:11, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
-              transition:"all 200ms ease", whiteSpace:"nowrap",
+              transition:"all var(--t-medium) var(--ease-soft)", whiteSpace:"nowrap",
             }}>{f.l}</button>
           );
         })}
@@ -4200,10 +7006,10 @@ function DiscoverTab({ creators, openCreator, friends, toggleFriend, openThread 
 
       {/* User list */}
       {list.length === 0 ? (
-        <div style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"32px 16px", textAlign:"center" }}>
+        <div className="dosr-card" style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"32px 16px", textAlign:"center" }}>
           <Ic n="search" s={28} col={C.muted}/>
-          <div style={{ fontSize:13, color:C.text, fontWeight:600, fontFamily:C.font, marginTop:8 }}>No people found</div>
-          <div style={{ fontSize:11.5, color:C.mutedHi, marginTop:3, fontFamily:C.font }}>Try a different search term.</div>
+          <div style={{ fontSize:13, color:C.text, fontWeight:600, fontFamily:C.font, marginTop:8 }}>Nobody matched that search.</div>
+          <div style={{ fontSize:11.5, color:C.mutedHi, marginTop:3, fontFamily:C.font }}>Try a different term — I'll keep looking.</div>
         </div>
       ) : list.map((c, i) => {
         const isFriend = friends.has(c.id);
@@ -4212,7 +7018,7 @@ function DiscoverTab({ creators, openCreator, friends, toggleFriend, openThread 
             background:C.card, border:`1px solid ${isFriend?"var(--accent-line)":C.border}`, borderRadius:14,
             padding:"13px 14px", display:"flex", alignItems:"center", gap:12,
             animation:`pageEnter 360ms cubic-bezier(0.16, 1, 0.3, 1) ${i*45}ms backwards`,
-            transition:"border-color 220ms ease",
+            transition:"border-color var(--t-medium) var(--ease-soft)",
           }}>
             <button onClick={()=>openCreator(c.id)} style={{
               background:"none", border:"none", padding:0, cursor:"pointer", display:"flex", alignItems:"center", gap:12, flex:1, minWidth:0, textAlign:"left",
@@ -4225,15 +7031,6 @@ function DiscoverTab({ creators, openCreator, friends, toggleFriend, openThread 
                   fontSize:14, fontWeight:800, color:"#000", fontFamily:C.font, letterSpacing:"-0.02em",
                   boxShadow:`0 0 14px ${c.color}55`,
                 }}>{c.initials}</div>
-                {c.verified && <div style={{
-                  position:"absolute", bottom:-2, right:-2,
-                  width:18, height:18, borderRadius:"50%",
-                  background:"var(--accent)",
-                  border:`2px solid ${C.card}`,
-                  display:"flex", alignItems:"center", justifyContent:"center",
-                }}>
-                  <Ic n="check" s={9} col="#000" sw={3.5}/>
-                </div>}
               </div>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ display:"flex", alignItems:"center", gap:5 }}>
@@ -4256,7 +7053,7 @@ function DiscoverTab({ creators, openCreator, friends, toggleFriend, openThread 
                 borderRadius:9, padding:"6px 10px", cursor:"pointer",
                 fontSize:10.5, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
                 boxShadow: isFriend ? "none" : "0 0 10px var(--accent-glow)",
-                transition:"all 220ms ease",
+                transition:"all var(--t-medium) var(--ease-soft)",
                 display:"flex", alignItems:"center", justifyContent:"center", gap:4,
                 whiteSpace:"nowrap",
               }}>
@@ -4286,10 +7083,10 @@ function MessagesTab({ creators, threads, friends, openThread }) {
 
   if (friendList.length === 0) {
     return (
-      <div style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"32px 16px", textAlign:"center", marginTop:10 }}>
+      <div className="dosr-card" style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"32px 16px", textAlign:"center", marginTop:10 }}>
         <Ic n="msg" s={28} col={C.muted}/>
-        <div style={{ fontSize:13, color:C.text, fontWeight:600, fontFamily:C.font, marginTop:8 }}>No conversations yet</div>
-        <div style={{ fontSize:11.5, color:C.mutedHi, marginTop:3, fontFamily:C.font, lineHeight:1.45 }}>Add friends from the Discover tab to start messaging.</div>
+        <div style={{ fontSize:13, color:C.text, fontWeight:600, fontFamily:C.font, marginTop:8 }}>No threads yet.</div>
+        <div style={{ fontSize:11.5, color:C.mutedHi, marginTop:3, fontFamily:C.font, lineHeight:1.45 }}>Add friends from Discover and I'll keep messages here.</div>
       </div>
     );
   }
@@ -4307,7 +7104,7 @@ function MessagesTab({ creators, threads, friends, openThread }) {
             background:C.card, border:`1px solid ${C.border}`, borderRadius:13,
             padding:"12px 14px", cursor:"pointer", display:"flex", alignItems:"center", gap:12,
             textAlign:"left", animation:`pageEnter 320ms cubic-bezier(0.16, 1, 0.3, 1) ${i*40}ms backwards`,
-            transition:"border-color 200ms ease",
+            transition:"border-color var(--t-medium) var(--ease-soft)",
           }}>
             <div style={{ position:"relative", flexShrink:0 }}>
               <div style={{
@@ -4316,15 +7113,6 @@ function MessagesTab({ creators, threads, friends, openThread }) {
                 display:"flex", alignItems:"center", justifyContent:"center",
                 fontSize:13, fontWeight:800, color:"#000", fontFamily:C.font, letterSpacing:"-0.02em",
               }}>{c.initials}</div>
-              {c.verified && <div style={{
-                position:"absolute", bottom:-2, right:-2,
-                width:16, height:16, borderRadius:"50%",
-                background:"var(--accent)",
-                border:`2px solid ${C.card}`,
-                display:"flex", alignItems:"center", justifyContent:"center",
-              }}>
-                <Ic n="check" s={8} col="#000" sw={3.5}/>
-              </div>}
             </div>
             <div style={{ flex:1, minWidth:0 }}>
               <div style={{ display:"flex", justifyContent:"space-between", gap:8 }}>
@@ -4341,28 +7129,50 @@ function MessagesTab({ creators, threads, friends, openThread }) {
   );
 }
 
-function MessageThread({ creatorId, creators, onClose, thread, addMessage }) {
+function MessageThread({ creatorId, creators, onClose, thread, addMessage, toggleReaction, openProfile }) {
   const c = creators.find(x => x.id === creatorId);
   const [draft, setDraft] = useState("");
+  const [replyTo, setReplyTo] = useState(null);          // message object being replied to
+  const [reactionOpenFor, setReactionOpenFor] = useState(null); // message id whose reaction picker is open
+  const [pendingImage, setPendingImage] = useState(null); // dataURL queued to send
   const scrollRef = useRef(null);
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [thread.length]);
+  }, [thread.length, pendingImage]);
 
   if (!c) return null;
 
+  // Quick reactions — kept tight so the popover stays compact on mobile.
+  const QUICK_REACTIONS = ["👍", "❤️", "😂", "🔥", "👀", "💪"];
+
   const send = () => {
-    if (!draft.trim()) return;
-    addMessage(draft.trim());
+    if (!draft.trim() && !pendingImage) return;
+    addMessage({
+      body: draft.trim() || undefined,
+      image: pendingImage || undefined,
+      replyTo: replyTo ? { id: replyTo.id, body: replyTo.body || (replyTo.image ? "[image]" : ""), fromSelf: replyTo.fromSelf } : undefined,
+    });
     setDraft("");
+    setPendingImage(null);
+    setReplyTo(null);
+  };
+
+  const onPickFile = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setPendingImage(reader.result);
+    reader.readAsDataURL(file);
+    e.target.value = ""; // allow reselecting the same file
   };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms ease" }}>
-      <div onClick={e=>e.stopPropagation()} style={{
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms ease" }}>
+      <div onClick={e=>{ e.stopPropagation(); setReactionOpenFor(null); }} style={{
         background:C.surface, borderRadius:"24px 24px 0 0",
         padding:"20px 16px 18px",
         border:`1px solid ${C.border}`, borderBottom:"none",
@@ -4371,36 +7181,31 @@ function MessageThread({ creatorId, creators, onClose, thread, addMessage }) {
       }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 12px" }}/>
 
-        {/* Header */}
+        {/* Header — back / centered avatar + name / spacer (so name is true-centered) */}
         <div style={{ display:"flex", alignItems:"center", gap:11, paddingBottom:14, borderBottom:`1px solid ${C.sub}`, marginBottom:14 }}>
           <button onClick={onClose} style={{ background:C.sub, border:`1px solid ${C.border}`, borderRadius:9, width:30, height:30, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", color:C.muted, flexShrink:0 }}>
             <Ic n="chevL" s={14}/>
           </button>
-          <div style={{ position:"relative", flexShrink:0 }}>
+          {/* Tap-to-profile — the whole identity block is one button */}
+          <button onClick={openProfile} style={{
+            flex:1, background:"none", border:"none", padding:0, cursor:"pointer",
+            display:"flex", flexDirection:"column", alignItems:"center", gap:4, minWidth:0,
+          }}>
             <div style={{
               width:38, height:38, borderRadius:11,
               background:`linear-gradient(135deg, ${c.color}, ${c.color}aa)`,
               display:"flex", alignItems:"center", justifyContent:"center",
               fontSize:12, fontWeight:800, color:"#000", fontFamily:C.font, letterSpacing:"-0.02em",
             }}>{c.initials}</div>
-            {c.verified && <div style={{
-              position:"absolute", bottom:-2, right:-2,
-              width:15, height:15, borderRadius:"50%",
-              background:"var(--accent)",
-              border:`2px solid ${C.surface}`,
-              display:"flex", alignItems:"center", justifyContent:"center",
-            }}>
-              <Ic n="check" s={8} col="#000" sw={3.5}/>
-            </div>}
-          </div>
-          <div style={{ flex:1, minWidth:0 }}>
-            <div style={{ fontSize:14, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.02em" }}>{c.name}</div>
-            <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.mono, marginTop:1, fontWeight:500 }}>{c.handle}</div>
-          </div>
+            <div style={{ fontSize:13.5, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.02em", lineHeight:1 }}>{c.name}</div>
+            <div style={{ fontSize:10, color:C.mutedHi, fontFamily:C.mono, fontWeight:500, lineHeight:1 }}>{c.handle}</div>
+          </button>
+          {/* Spacer — same width as back button to keep avatar+name perfectly centered */}
+          <div style={{ width:30, flexShrink:0 }}/>
         </div>
 
         {/* Messages */}
-        <div ref={scrollRef} style={{ flex:1, overflowY:"auto", display:"flex", flexDirection:"column", gap:8, paddingBottom:6 }}>
+        <div ref={scrollRef} style={{ flex:1, overflowY:"auto", display:"flex", flexDirection:"column", gap:10, paddingBottom:6 }}>
           {thread.length === 0 ? (
             <div style={{ flex:1, display:"flex", flexDirection:"column", justifyContent:"center", alignItems:"center", textAlign:"center", padding:"20px" }}>
               <div style={{
@@ -4415,33 +7220,150 @@ function MessageThread({ creatorId, creators, onClose, thread, addMessage }) {
                 Send a message to {c.name.split(" ")[0]} to talk about protocols, results, or ask questions.
               </div>
             </div>
-          ) : thread.map((m, i) => (
-            <div key={i} style={{
-              display:"flex",
-              justifyContent: m.fromSelf ? "flex-end" : "flex-start",
+          ) : thread.map((m) => (
+            <div key={m.id} style={{
+              display:"flex", flexDirection:"column",
+              alignItems: m.fromSelf ? "flex-end" : "flex-start",
               animation:"slideUp 240ms cubic-bezier(0.16, 1, 0.3, 1)",
+              gap:3,
             }}>
-              <div style={{
-                maxWidth:"78%",
-                background: m.fromSelf
-                  ? `linear-gradient(135deg, var(--accent), var(--accent-hi))`
-                  : C.card,
-                color: m.fromSelf ? "#000" : C.text,
-                border: m.fromSelf ? "none" : `1px solid ${C.border}`,
-                borderRadius: m.fromSelf ? "14px 14px 4px 14px" : "14px 14px 14px 4px",
-                padding:"8px 12px",
-                fontSize:13, lineHeight:1.45, fontFamily:C.font, fontWeight:500,
-                boxShadow: m.fromSelf ? "0 0 10px var(--accent-glow)" : "none",
-              }}>
-                <div>{m.body}</div>
-                <div style={{ fontSize:9.5, marginTop:3, opacity: m.fromSelf?0.55:0.6, fontFamily:C.mono, textAlign:m.fromSelf?"right":"left" }}>{m.time}</div>
+              {/* Reply quote (if this message is a reply) */}
+              {m.replyTo && (
+                <div style={{
+                  maxWidth:"78%",
+                  background: C.bg, border:`1px solid ${C.border}`,
+                  borderLeft:`2px solid var(--accent)`,
+                  borderRadius:8, padding:"4px 8px", marginBottom:-2,
+                  fontSize:10.5, color:C.mutedHi, fontFamily:C.font, fontStyle:"italic",
+                  overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap",
+                  maxWidth:"60%",
+                }}>
+                  {m.replyTo.fromSelf ? "↪ You" : `↪ ${c.name.split(" ")[0]}`}: {m.replyTo.body}
+                </div>
+              )}
+
+              {/* Bubble — tap to open reaction picker */}
+              <div style={{ position:"relative", maxWidth:"78%" }}>
+                <button onClick={(e)=>{ e.stopPropagation(); setReactionOpenFor(reactionOpenFor === m.id ? null : m.id); }} style={{
+                  background: m.fromSelf
+                    ? `linear-gradient(135deg, var(--accent), var(--accent-hi))`
+                    : C.card,
+                  color: m.fromSelf ? "#000" : C.text,
+                  border: m.fromSelf ? "none" : `1px solid ${C.border}`,
+                  borderRadius: m.fromSelf ? "14px 14px 4px 14px" : "14px 14px 14px 4px",
+                  padding: m.image ? "4px 4px 6px" : "8px 12px",
+                  fontSize:13, lineHeight:1.45, fontFamily:C.font, fontWeight:500,
+                  boxShadow: m.fromSelf ? "0 0 10px var(--accent-glow)" : "none",
+                  textAlign:"left", cursor:"pointer", display:"block",
+                }}>
+                  {m.image && (
+                    <img src={m.image} alt="" style={{ display:"block", maxWidth:240, maxHeight:280, borderRadius:10, marginBottom: m.body ? 6 : 2 }}/>
+                  )}
+                  {m.body && <div style={{ padding: m.image ? "0 6px" : 0 }}>{m.body}</div>}
+                  <div style={{ fontSize:9.5, marginTop:3, opacity: m.fromSelf?0.55:0.6, fontFamily:C.mono, textAlign:m.fromSelf?"right":"left", padding: m.image ? "0 6px" : 0 }}>{m.time}</div>
+                </button>
+
+                {/* Reaction picker — small floating row above the bubble */}
+                {reactionOpenFor === m.id && (
+                  <div style={{
+                    position:"absolute",
+                    bottom:"100%", marginBottom:4,
+                    [m.fromSelf ? "right" : "left"]: 0,
+                    background:C.surface, border:`1px solid ${C.border}`, borderRadius:18,
+                    padding:"5px 7px", display:"flex", gap:3,
+                    boxShadow:"0 4px 14px rgba(0,0,0,0.5)",
+                    zIndex:5, animation:"slideUp 160ms var(--ease-spring)",
+                  }}>
+                    {QUICK_REACTIONS.map(emoji => {
+                      const active = (m.reactions || []).includes(emoji);
+                      return (
+                        <button key={emoji} onClick={(e)=>{ e.stopPropagation(); toggleReaction(m.id, emoji); setReactionOpenFor(null); }} style={{
+                          background: active ? "var(--accent-dim)" : "transparent",
+                          border:"none", borderRadius:"50%", width:30, height:30,
+                          fontSize:16, cursor:"pointer", padding:0,
+                          display:"flex", alignItems:"center", justifyContent:"center",
+                          transition:"all var(--t-fast) var(--ease-spring)",
+                        }}>{emoji}</button>
+                      );
+                    })}
+                    <div style={{ width:1, background:C.border, margin:"4px 2px" }}/>
+                    <button onClick={(e)=>{ e.stopPropagation(); setReplyTo(m); setReactionOpenFor(null); }} style={{
+                      background:"transparent", border:"none", color:C.mutedHi,
+                      borderRadius:"50%", width:30, height:30, cursor:"pointer", padding:0,
+                      display:"flex", alignItems:"center", justifyContent:"center",
+                    }}>
+                      <Ic n="reply" s={14} col={C.mutedHi} sw={2}/>
+                    </button>
+                  </div>
+                )}
               </div>
+
+              {/* Existing reactions on this message */}
+              {(m.reactions || []).length > 0 && (
+                <div style={{ display:"flex", gap:3, flexWrap:"wrap" }}>
+                  {[...new Set(m.reactions)].map(emoji => (
+                    <button key={emoji} onClick={(e)=>{ e.stopPropagation(); toggleReaction(m.id, emoji); }} style={{
+                      background:C.bg, border:`1px solid ${C.border}`, borderRadius:10,
+                      padding:"1px 6px", cursor:"pointer", fontSize:11, fontFamily:C.font, fontWeight:600, color:C.text,
+                      display:"inline-flex", alignItems:"center", gap:3,
+                    }}>
+                      <span style={{ fontSize:11 }}>{emoji}</span>
+                      <span style={{ fontSize:9.5, color:C.mutedHi, fontFamily:C.mono }}>{m.reactions.filter(r => r === emoji).length}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>
 
+        {/* Reply quote preview above composer */}
+        {replyTo && (
+          <div style={{
+            background: C.bg, border:`1px solid ${C.border}`,
+            borderLeft:"3px solid var(--accent)",
+            borderRadius:8, padding:"6px 9px", marginBottom:6,
+            display:"flex", justifyContent:"space-between", alignItems:"center", gap:8,
+          }}>
+            <div style={{ minWidth:0, flex:1 }}>
+              <div style={{ fontSize:9.5, color:"var(--accent)", fontWeight:700, letterSpacing:"0.06em", textTransform:"uppercase", fontFamily:C.font }}>Replying to {replyTo.fromSelf ? "yourself" : c.name.split(" ")[0]}</div>
+              <div style={{ fontSize:11, color:C.text, marginTop:1, fontFamily:C.font, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
+                {replyTo.body || (replyTo.image ? "[image]" : "")}
+              </div>
+            </div>
+            <button onClick={()=>setReplyTo(null)} style={{ background:"none", border:"none", color:C.muted, cursor:"pointer", padding:2 }}>
+              <Ic n="x" s={12}/>
+            </button>
+          </div>
+        )}
+
+        {/* Pending image preview */}
+        {pendingImage && (
+          <div style={{ position:"relative", marginBottom:6, alignSelf:"flex-end" }}>
+            <img src={pendingImage} alt="" style={{ maxHeight:120, maxWidth:200, borderRadius:10, border:`1px solid ${C.border}`, display:"block" }}/>
+            <button onClick={()=>setPendingImage(null)} style={{
+              position:"absolute", top:4, right:4,
+              background:"rgba(0,0,0,0.65)", border:"none", color:"#fff",
+              width:22, height:22, borderRadius:"50%", cursor:"pointer",
+              display:"flex", alignItems:"center", justifyContent:"center",
+            }}>
+              <Ic n="x" s={11} col="#fff"/>
+            </button>
+          </div>
+        )}
+
+        {/* Hidden file input — paired with the image button */}
+        <input ref={fileInputRef} type="file" accept="image/*" onChange={onPickFile} style={{ display:"none" }}/>
+
         {/* Composer */}
-        <div style={{ display:"flex", gap:8, alignItems:"flex-end", paddingTop:12, borderTop:`1px solid ${C.sub}` }}>
+        <div style={{ display:"flex", gap:7, alignItems:"flex-end", paddingTop:12, borderTop:`1px solid ${C.sub}` }}>
+          <button onClick={()=>fileInputRef.current?.click()} style={{
+            background:C.card, border:`1px solid ${C.border}`, borderRadius:11,
+            width:42, height:42, cursor:"pointer", color:C.mutedHi, flexShrink:0,
+            display:"flex", alignItems:"center", justifyContent:"center",
+          }}>
+            <Ic n="camera" s={16} col={C.mutedHi} sw={1.8}/>
+          </button>
           <input
             value={draft}
             onChange={e=>setDraft(e.target.value)}
@@ -4455,18 +7377,18 @@ function MessageThread({ creatorId, creators, onClose, thread, addMessage }) {
           />
           <button
             onClick={send}
-            disabled={!draft.trim()}
+            disabled={!draft.trim() && !pendingImage}
             style={{
-              background: draft.trim() ? `linear-gradient(135deg, var(--accent), var(--accent-hi))` : C.sub,
-              color: draft.trim() ? "#000" : C.muted,
+              background: (draft.trim() || pendingImage) ? `linear-gradient(135deg, var(--accent), var(--accent-hi))` : C.sub,
+              color: (draft.trim() || pendingImage) ? "#000" : C.muted,
               border:"none", borderRadius:11,
-              width:42, height:42, cursor: draft.trim()?"pointer":"default",
+              width:42, height:42, cursor: (draft.trim() || pendingImage) ? "pointer" : "default",
               display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0,
-              boxShadow: draft.trim() ? "0 0 10px var(--accent-glow)" : "none",
-              transition:"all 200ms ease",
+              boxShadow: (draft.trim() || pendingImage) ? "0 0 10px var(--accent-glow)" : "none",
+              transition:"all var(--t-medium) var(--ease-soft)",
             }}
           >
-            <Ic n="send" s={16} col={draft.trim()?"#000":C.muted} sw={2.2}/>
+            <Ic n="send" s={16} col={(draft.trim() || pendingImage) ? "#000" : C.muted} sw={2.2}/>
           </button>
         </div>
       </div>
@@ -4474,16 +7396,19 @@ function MessageThread({ creatorId, creators, onClose, thread, addMessage }) {
   );
 }
 
-function PostComposer({ onClose, onSave }) {
-  const [body, setBody] = useState("");
+function PostComposer({ onClose, onSave, prefillImage = null, prefillBody = "" }) {
+  const [body, setBody] = useState(prefillBody);
   const [attached, setAttached] = useState(null);
+  const [image, setImage] = useState(prefillImage); // dataURL or null
   const [pickerOpen, setPickerOpen] = useState(false);
-  const valid = body.trim().length > 0;
-  const save = () => valid && onSave(body.trim(), attached);
+  // A post is valid if there's body text OR an image — empty body but a photo
+  // is a totally reasonable "progress pic" share.
+  const valid = body.trim().length > 0 || !!image;
+  const save = () => valid && onSave(body.trim(), attached, image);
   const attachedTemplate = attached ? COMMUNITY_TEMPLATES.find(t=>t.id===attached) : null;
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms cubic-bezier(0.34, 1.56, 0.64, 1)", maxHeight:"80%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
 
@@ -4497,10 +7422,10 @@ function PostComposer({ onClose, onSave }) {
             </div>
             <div style={{ display:"flex", flexDirection:"column", gap:6, maxHeight:380, overflowY:"auto" }}>
               {COMMUNITY_TEMPLATES.map(t => (
-                <button key={t.id} onClick={()=>{ setAttached(t.id); setPickerOpen(false); }} style={{
+                <button className="dosr-card" key={t.id} onClick={()=>{ setAttached(t.id); setPickerOpen(false); }} style={{
                   background:C.card, border:`1px solid ${C.border}`, borderRadius:10,
                   padding:"10px 12px", cursor:"pointer", textAlign:"left",
-                  transition:"border-color 200ms ease",
+                  transition:"border-color var(--t-medium) var(--ease-soft)",
                 }}>
                   <div style={{ fontSize:12.5, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>{t.name}</div>
                   <div style={{ fontSize:10.5, color:C.mutedHi, marginTop:2, fontFamily:C.font }}>{t.cat} · {t.items.length} compounds</div>
@@ -4520,12 +7445,26 @@ function PostComposer({ onClose, onSave }) {
               </button>
             </div>
 
-            <textarea value={body} onChange={e=>setBody(e.target.value)} placeholder="What are you thinking about? Share an update, ask a question, request feedback…" rows={5} style={{
+            <textarea value={body} onChange={e=>setBody(e.target.value)} placeholder="What are you thinking about? Share an update, ask a question, request feedback…" rows={image ? 3 : 5} style={{
               width:"100%", background:C.bg, border:`1px solid ${C.border}`, borderRadius:11,
               padding:"12px 13px", color:C.white, fontSize:13.5, outline:"none", boxSizing:"border-box",
               fontFamily:C.font, fontWeight:500, resize:"none", lineHeight:1.5,
-              transition:"border-color 200ms ease",
+              transition:"border-color var(--t-medium) var(--ease-soft)",
             }}/>
+
+            {image && (
+              <div style={{ position:"relative", marginTop:10, borderRadius:11, overflow:"hidden", border:`1px solid ${C.border}` }}>
+                <img src={image} alt="" style={{ width:"100%", maxHeight:280, objectFit:"cover", display:"block" }}/>
+                <button onClick={()=>setImage(null)} style={{
+                  position:"absolute", top:8, right:8,
+                  background:"rgba(0,0,0,0.65)", border:"none", color:C.white,
+                  width:28, height:28, borderRadius:"50%", cursor:"pointer",
+                  display:"flex", alignItems:"center", justifyContent:"center",
+                }}>
+                  <Ic n="x" s={14} col={C.white}/>
+                </button>
+              </div>
+            )}
 
             {attachedTemplate ? (
               <div style={{
@@ -4546,12 +7485,12 @@ function PostComposer({ onClose, onSave }) {
                 </button>
               </div>
             ) : (
-              <button onClick={()=>setPickerOpen(true)} style={{
+              <button className="dosr-card" onClick={()=>setPickerOpen(true)} style={{
                 width:"100%", background:C.card, border:`1px dashed ${C.border}`, borderRadius:10,
                 padding:"10px 12px", cursor:"pointer", marginTop:10,
                 display:"flex", alignItems:"center", gap:8, color:C.mutedHi, fontFamily:C.font,
                 fontSize:11.5, fontWeight:600, letterSpacing:"-0.01em",
-                transition:"border-color 200ms ease",
+                transition:"border-color var(--t-medium) var(--ease-soft)",
               }}>
                 <Ic n="plus" s={13} col={C.mutedHi} sw={2}/>
                 Attach a protocol (optional)
@@ -4566,7 +7505,7 @@ function PostComposer({ onClose, onSave }) {
               fontSize:13, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
               boxShadow: valid ? "0 0 16px var(--accent-glow)" : "none",
               display:"flex", alignItems:"center", justifyContent:"center", gap:7,
-              transition:"transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+              transition:"transform var(--t-fast) var(--ease-spring)",
             }}
               onMouseDown={e=>valid && (e.currentTarget.style.transform="scale(0.97)")}
               onMouseUp={e=>e.currentTarget.style.transform="scale(1)"}
@@ -4596,7 +7535,7 @@ function CreatorSheet({ creatorId, creators, onClose, addProtocol }) {
   };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms cubic-bezier(0.34, 1.56, 0.64, 1)", maxHeight:"86%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
 
@@ -4615,15 +7554,6 @@ function CreatorSheet({ creatorId, creators, onClose, addProtocol }) {
               fontSize:22, fontWeight:800, color:"#000", fontFamily:C.font, letterSpacing:"-0.02em",
               boxShadow:`0 0 22px ${c.color}66`,
             }}>{c.initials}</div>
-            {c.verified && <div style={{
-              position:"absolute", bottom:-3, right:-3,
-              width:24, height:24, borderRadius:"50%",
-              background:"var(--accent)",
-              border:`3px solid ${C.surface}`,
-              display:"flex", alignItems:"center", justifyContent:"center",
-            }}>
-              <Ic n="check" s={12} col="#000" sw={3.5}/>
-            </div>}
           </div>
           <div style={{ fontSize:18, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.025em" }}>{c.name}</div>
           <div style={{ fontSize:12, color:C.mutedHi, fontFamily:C.mono, marginTop:2, fontWeight:500 }}>{c.handle}</div>
@@ -4649,7 +7579,7 @@ function CreatorSheet({ creatorId, creators, onClose, addProtocol }) {
             borderRadius:11, padding:"12px", cursor:"pointer",
             fontSize:13, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
             boxShadow: following ? "none" : "0 0 14px var(--accent-glow)",
-            transition:"all 220ms ease",
+            transition:"all var(--t-medium) var(--ease-soft)",
           }}>
             {following ? "Following" : "Follow"}
           </button>
@@ -4661,10 +7591,10 @@ function CreatorSheet({ creatorId, creators, onClose, addProtocol }) {
           {featured.map(t => {
             const just = adopted.has(t.id);
             return (
-              <div key={t.id} style={{
+              <div className="dosr-card" key={t.id} style={{
                 background:C.card, border:`1px solid ${just?"var(--accent)":C.border}`, borderRadius:12,
                 padding:"11px 12px",
-                transition:"border-color 240ms ease, box-shadow 240ms ease",
+                transition:"border-color var(--t-medium) var(--ease-soft), box-shadow var(--t-medium) var(--ease-soft)",
                 boxShadow: just ? "0 0 14px var(--accent-glow)" : "none",
               }}>
                 <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10 }}>
@@ -4680,7 +7610,7 @@ function CreatorSheet({ creatorId, creators, onClose, addProtocol }) {
                     fontSize:10.5, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
                     boxShadow: just ? "none" : "0 0 8px var(--accent-glow)",
                     display:"flex", alignItems:"center", gap:4, flexShrink:0,
-                    transition:"transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+                    transition:"transform var(--t-fast) var(--ease-spring)",
                   }}>
                     {just ? <><Ic n="check" s={10} col="var(--accent)" sw={3}/>Added</> : "Adopt"}
                   </button>
@@ -4804,130 +7734,198 @@ function markerStatus(value, range) {
 }
 function statusColor(s) {
   if (s === "ok") return "#10b981";
-  if (s === "borderline-low" || s === "borderline-high") return "#f59e0b";
-  return "#ef4444";
+  // Softer palette — amber for borderline, rose for true out-of-range. We avoid
+  // pure red (#ef4444) so flagged markers feel like "look here" not "panic".
+  if (s === "borderline-low" || s === "borderline-high") return "#fbbf24";
+  return "#fb7185";
 }
 function statusLabel(s) {
   if (s === "ok") return "In range";
   if (s === "borderline-high") return "Borderline high";
   if (s === "borderline-low")  return "Borderline low";
-  if (s === "high" || s === "high-far") return "High";
-  if (s === "low" || s === "low-far")   return "Low";
+  // Mascot-voice for true out-of-range — gentler than "HIGH" / "LOW" / "FLAGGED".
+  if (s === "high" || s === "high-far") return "Heads up";
+  if (s === "low" || s === "low-far")   return "Below range";
   return s;
+}
+
+// Returns true if the marker should display soft-warning UI (mascot, note, etc.).
+const isFlaggedStatus = (s) => s && s !== "ok";
+
+// Plain-language explanation for an out-of-range marker. Per-marker copy where
+// we have something useful to say; otherwise a gentle fallback. Returned text
+// is one sentence, friendly, no hedging — designed to sit under the value.
+function statusNote(markerId, status) {
+  if (!isFlaggedStatus(status)) return "";
+  const isHigh = status === "high" || status === "high-far" || status === "borderline-high";
+  const isLow  = status === "low"  || status === "low-far"  || status === "borderline-low";
+  const NOTES = {
+    ldl: {
+      high: "Your LDL is a bit above where most cardiologists prefer it. Common levers: more soluble fiber, more cardio, less saturated fat.",
+      low:  "LDL is quite low — usually fine, but worth flagging if it dropped suddenly.",
+    },
+    hdl: {
+      high: "HDL is on the higher side — generally a good thing.",
+      low:  "HDL is on the lower side. More cardio and swapping in olive oil tend to nudge it up.",
+    },
+    alt: {
+      high: "Liver enzymes are elevated — pretty common during oral cycles. Hydrate, consider TUDCA, and recheck in a few weeks.",
+      low:  "ALT below range is rarely an issue on its own.",
+    },
+    ast: {
+      high: "AST is elevated. Often tracks with ALT during cycles — hydration and TUDCA usually help.",
+      low:  "AST below range is rarely an issue on its own.",
+    },
+    hct: {
+      high: "Hematocrit is elevated. Extra hydration plus a blood donation usually brings it back down.",
+      low:  "Hematocrit is on the low side — worth checking iron and B12 if it persists.",
+    },
+    hgb: {
+      high: "Hemoglobin elevated, often alongside hematocrit. Same playbook: hydrate and consider donating.",
+      low:  "Hemoglobin low — worth checking iron stores and recent blood loss.",
+    },
+    e2: {
+      high: "Estradiol is running higher than ideal. Splitting your test injection or a low-dose AI usually settles it.",
+      low:  "E2 too low can feel as rough as too high — joint aches, low libido. If you're on an AI, dose down.",
+    },
+    total_t: {
+      high: "Total T is over range. If you're on TRT, your provider may want to trim the dose.",
+      low:  "Total T is below range. If you're not yet on protocol, this is the conversation to have with a provider.",
+    },
+    free_t: {
+      high: "Free T elevated — usually tracks with total T. SHBG is worth checking.",
+      low:  "Free T low. SHBG affects this number a lot — worth pairing the two.",
+    },
+    shbg: {
+      high: "SHBG is high — it ties up testosterone. Lower-carb diets and oral steroids both push it down.",
+      low:  "SHBG is low. Usually fine, but it skews free-T calculations upward.",
+    },
+    tsh: {
+      high: "TSH elevated suggests the thyroid is working harder than it should. Pair with free-T3/T4 to see the full picture.",
+      low:  "TSH on the low side — could be normal for you, or signal hyperthyroid. Pair with free-T3/T4.",
+    },
+    glucose: {
+      high: "Fasted glucose is a bit high. Carbs earlier in the day and a short walk after meals both help.",
+      low:  "Fasted glucose is low — usually fine if you feel OK, but worth noting.",
+    },
+    a1c: {
+      high: "A1C is creeping up. Trim refined carbs and add resistance training — both move this needle.",
+      low:  "A1C is very low. Usually fine, occasionally signals anemia masking the result.",
+    },
+    prolactin: {
+      high: "Prolactin elevated. Cabergoline is the usual tool, but check for a stress lab first — it spikes easily.",
+      low:  "Prolactin low — rarely a concern.",
+    },
+  };
+  const entry = NOTES[markerId];
+  if (entry) {
+    if (isHigh && entry.high) return entry.high;
+    if (isLow && entry.low) return entry.low;
+  }
+  return isHigh
+    ? "This one's running over range. Worth a conversation with your provider if it sticks."
+    : "This one's running under range. Worth a conversation with your provider if it sticks.";
 }
 
 // ─── SIDE EFFECT & SYMPTOM TRACKING ───────────────────────────────────────────
 // Predefined symptom library, organized by system
+// Each symptom carries an `ic` field pointing to a name in the Ic icon set.
+// The system color (from SYMPTOM_SYSTEMS) is what differentiates similar icons
+// (e.g. "warn" is used for several symptoms but each lives in a different
+// system, so it gets a different colored chip).
 const SYMPTOMS = [
   // Mood & cognition
-  { id:"mood",          name:"Mood",                system:"mood",  e:"😶", related:["TRT","SSRI","Selank","Semax"] },
-  { id:"anxiety",       name:"Anxiety",             system:"mood",  e:"😰", related:["Trenbolone","Selank","Apigenin"] },
-  { id:"irritability",  name:"Irritability",        system:"mood",  e:"😤", related:["Trenbolone","TRT"] },
-  { id:"focus",         name:"Focus / Cognition",   system:"mood",  e:"🧠", related:["Modafinil","Alpha GPC","Semax"] },
+  { id:"mood",          name:"Mood",                system:"mood",  ic:"face",     related:["TRT","SSRI","Selank","Semax"] },
+  { id:"anxiety",       name:"Anxiety",             system:"mood",  ic:"bell",     related:["Trenbolone","Selank","Apigenin"] },
+  { id:"irritability",  name:"Irritability",        system:"mood",  ic:"flame",    related:["Trenbolone","TRT"] },
+  { id:"focus",         name:"Focus / Cognition",   system:"mood",  ic:"spark",    related:["Modafinil","Alpha GPC","Semax"] },
   // Sleep & energy
-  { id:"sleep",         name:"Sleep Quality",       system:"sleep", e:"🌙", related:["DSIP","Apigenin","Glycine","Trenbolone"] },
-  { id:"energy",        name:"Energy",              system:"sleep", e:"⚡", related:["TRT","T3","B12"] },
-  { id:"fatigue",       name:"Fatigue",             system:"sleep", e:"😴", related:["TRT","Anastrozole","T3"] },
+  { id:"sleep",         name:"Sleep Quality",       system:"sleep", ic:"clock",    related:["DSIP","Apigenin","Glycine","Trenbolone"] },
+  { id:"energy",        name:"Energy",              system:"sleep", ic:"activity", related:["TRT","T3","B12"] },
+  { id:"fatigue",       name:"Fatigue",             system:"sleep", ic:"eye",      related:["TRT","Anastrozole","T3"] },
   // Body / physical
-  { id:"joint_pain",    name:"Joint Pain",          system:"body",  e:"🦴", related:["Anastrozole","Letrozole","Winstrol"] },
-  { id:"headache",      name:"Headache",            system:"body",  e:"🤕", related:["Anastrozole","PT-141","Cabergoline"] },
-  { id:"nausea",        name:"Nausea",              system:"body",  e:"🤢", related:["Semaglutide","Tirzepatide","Melanotan II","Cabergoline"] },
-  { id:"water_ret",     name:"Water Retention",     system:"body",  e:"💧", related:["Dianabol","Anadrol","Test","HGH","MK-677"] },
-  { id:"acne",          name:"Acne",                system:"skin",  e:"🩹", related:["TRT","DHT","Trenbolone"] },
-  { id:"hair_shed",     name:"Hair Shedding",       system:"skin",  e:"💇", related:["DHT","TRT","Finasteride"] },
+  { id:"joint_pain",    name:"Joint Pain",          system:"body",  ic:"body",     related:["Anastrozole","Letrozole","Winstrol"] },
+  { id:"headache",      name:"Headache",            system:"body",  ic:"warn",     related:["Anastrozole","PT-141","Cabergoline"] },
+  { id:"nausea",        name:"Nausea",              system:"body",  ic:"droplet",  related:["Semaglutide","Tirzepatide","Melanotan II","Cabergoline"] },
+  { id:"water_ret",     name:"Water Retention",     system:"body",  ic:"droplet",  related:["Dianabol","Anadrol","Test","HGH","MK-677"] },
+  { id:"acne",          name:"Acne",                system:"skin",  ic:"dna",      related:["TRT","DHT","Trenbolone"] },
+  { id:"hair_shed",     name:"Hair Shedding",       system:"skin",  ic:"dna",      related:["DHT","TRT","Finasteride"] },
   // Hormonal / sexual
-  { id:"libido",        name:"Libido",              system:"sex",   e:"❤️", related:["TRT","E2","Cabergoline","PT-141"] },
-  { id:"erectile",      name:"Erectile Function",   system:"sex",   e:"💪", related:["TRT","E2","Tadalafil","Trenbolone"] },
-  { id:"gyno_sens",     name:"Gyno Sensitivity",    system:"sex",   e:"⚠️",  related:["Estradiol","Anastrozole","Raloxifene","19-nor"] },
+  { id:"libido",        name:"Libido",              system:"sex",   ic:"heart",    related:["TRT","E2","Cabergoline","PT-141"] },
+  { id:"erectile",      name:"Erectile Function",   system:"sex",   ic:"activity", related:["TRT","E2","Tadalafil","Trenbolone"] },
+  { id:"gyno_sens",     name:"Gyno Sensitivity",    system:"sex",   ic:"shield",   related:["Estradiol","Anastrozole","Raloxifene","19-nor"] },
   // CV / metabolic
-  { id:"bp_high",       name:"Blood Pressure (High)", system:"cv", e:"🫀",  related:["Trenbolone","Anadrol","Tadalafil"] },
-  { id:"cardio_red",    name:"Cardio Capacity",     system:"cv",    e:"🏃", related:["TRT","Trenbolone","Anadrol"] },
-  { id:"appetite",      name:"Appetite",            system:"meta",  e:"🍽", related:["GLP-1","MK-677","GHRP-6","Trenbolone"] },
+  { id:"bp_high",       name:"Blood Pressure (High)", system:"cv",  ic:"trend",    related:["Trenbolone","Anadrol","Tadalafil"] },
+  { id:"cardio_red",    name:"Cardio Capacity",     system:"cv",    ic:"activity", related:["TRT","Trenbolone","Anadrol"] },
+  { id:"appetite",      name:"Appetite",            system:"meta",  ic:"flame",    related:["GLP-1","MK-677","GHRP-6","Trenbolone"] },
   // Injection
-  { id:"inj_pain",      name:"Injection Pain",      system:"inj",   e:"💉", related:["Test","Trenbolone","DHB"] },
-  { id:"inj_swell",     name:"Injection Swelling",  system:"inj",   e:"🟥", related:["Test","Trenbolone","BPC-157"] },
-  { id:"hot_flush",     name:"Hot Flush / Sweat",   system:"misc",  e:"🥵", related:["Trenbolone","Clomid","Tamoxifen"] },
+  { id:"inj_pain",      name:"Injection Pain",      system:"inj",   ic:"vial",     related:["Test","Trenbolone","DHB"] },
+  { id:"inj_swell",     name:"Injection Swelling",  system:"inj",   ic:"droplet",  related:["Test","Trenbolone","BPC-157"] },
+  { id:"hot_flush",     name:"Hot Flush / Sweat",   system:"misc",  ic:"flame",    related:["Trenbolone","Clomid","Tamoxifen"] },
 ];
 
+// Each system carries a fallback icon used when a custom symptom doesn't
+// specify one (or for legacy entries).
 const SYMPTOM_SYSTEMS = [
-  { id:"mood",  l:"Mood",      c:"#a78bfa" },
-  { id:"sleep", l:"Sleep",     c:"#3b82f6" },
-  { id:"body",  l:"Body",      c:"#f59e0b" },
-  { id:"skin",  l:"Skin",      c:"#ec4899" },
-  { id:"sex",   l:"Sexual",    c:"#fb7185" },
-  { id:"cv",    l:"CV",        c:"#ef4444" },
-  { id:"meta",  l:"Metabolic", c:"#22d3ee" },
-  { id:"inj",   l:"Injection", c:"#84cc16" },
-  { id:"misc",  l:"Other",     c:"#71717a" },
+  { id:"mood",  l:"Mood",      c:"#a78bfa", ic:"face"     },
+  { id:"sleep", l:"Sleep",     c:"#3b82f6", ic:"clock"    },
+  { id:"body",  l:"Body",      c:"#f59e0b", ic:"body"     },
+  { id:"skin",  l:"Skin",      c:"#ec4899", ic:"dna"      },
+  { id:"sex",   l:"Sexual",    c:"#fb7185", ic:"heart"    },
+  { id:"cv",    l:"CV",        c:"#ef4444", ic:"activity" },
+  { id:"meta",  l:"Metabolic", c:"#22d3ee", ic:"flame"    },
+  { id:"inj",   l:"Injection", c:"#84cc16", ic:"vial"     },
+  { id:"misc",  l:"Other",     c:"#71717a", ic:"spark"    },
 ];
 
-// Sample seed entries so the heatmap has data on first run
-const SAMPLE_SYMPTOMS = (() => {
-  const out = [];
-  const today = new Date();
-  let id = 1000;
-  for (let d = 0; d < 21; d++) {
-    const date = new Date(today); date.setDate(today.getDate() - d);
-    const dateStr = date.toISOString().split("T")[0];
-    if (Math.random() > 0.3) {
-      const picks = ["sleep","energy","mood","joint_pain","libido","focus","acne"];
-      const n = 1 + Math.floor(Math.random() * 3);
-      for (let i = 0; i < n; i++) {
-        const sym = picks[Math.floor(Math.random() * picks.length)];
-        out.push({
-          id:`s${id++}`, date:dateStr, time:"08:30", symptomId:sym,
-          severity: 1 + Math.floor(Math.random() * 8),
-          notes: "", linkedDoseId: null,
-        });
-      }
-    }
-  }
-  return out;
-})();
+// Resolve a renderable icon name for a symptom — uses the symptom's own `ic`
+// if present, falls back to its system's icon. Defensive for legacy entries
+// from old localStorage where neither field exists.
+const symIcon = (sym) => {
+  if (sym?.ic) return sym.ic;
+  const sys = SYMPTOM_SYSTEMS.find(s => s.id === sym?.system);
+  return sys?.ic || "spark";
+};
 
-function SymptomsScreen({ entries, addEntry, customSymptoms, addCustomSymptom, doses }) {
+function SymptomsScreen({ entries, addEntry, clearEntries, customSymptoms, addCustomSymptom, doses }) {
   const [showLog,    setShowLog]    = useState(false);
-  const [view,       setView]       = useState("heatmap"); // heatmap | history | patterns
+  const [prefillSym, setPrefillSym] = useState(null);   // for quick-log shortcuts
   const [openDetail, setOpenDetail] = useState(null);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   const allSymptoms = [...SYMPTOMS, ...customSymptoms];
 
-  // Sort by date desc for history
-  const sortedEntries = [...entries].sort((a,b) => (b.date+b.time).localeCompare(a.date+a.time));
-
-  // Heatmap: rows = top 8 most-logged symptoms in last 30 days
-  const last30 = entries.filter(e => {
-    const d = new Date(e.date);
-    return (Date.now() - d.getTime()) < 30 * 86400000;
+  // Window helpers — everything in this screen lives inside a "recent" frame
+  // so insights stay actionable. Going back 30+ days adds noise without insight.
+  const isInWindow = (date, days) => (Date.now() - new Date(date).getTime()) < days * 86400000;
+  const last7  = entries.filter(e => isInWindow(e.date, 7));
+  const last14 = entries.filter(e => isInWindow(e.date, 14));
+  const prev7  = entries.filter(e => {
+    const t = Date.now() - new Date(e.date).getTime();
+    return t >= 7 * 86400000 && t < 14 * 86400000;
   });
+
+  // Recent timeline — last 14 days, newest first
+  const recent = [...last14].sort((a,b) => (b.date+b.time).localeCompare(a.date+a.time));
+
+  // Top 3 most-logged symptoms in the last 14 days
   const tally = {};
-  last30.forEach(e => { tally[e.symptomId] = (tally[e.symptomId]||0) + 1; });
-  const topSymptoms = Object.entries(tally)
-    .sort((a,b)=>b[1]-a[1])
-    .slice(0,8)
-    .map(([id]) => allSymptoms.find(s=>s.id===id))
+  last14.forEach(e => { tally[e.symptomId] = (tally[e.symptomId] || 0) + 1; });
+  const topSyms = Object.entries(tally)
+    .sort((a,b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([id]) => allSymptoms.find(s => s.id === id))
     .filter(Boolean);
 
-  // Build day columns for heatmap (last 21 days)
-  const days = [];
-  for (let i = 20; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    days.push(d.toISOString().split("T")[0]);
-  }
-  const cellSeverity = (symId, day) => {
-    const entriesOnDay = last30.filter(e => e.symptomId === symId && e.date === day);
-    if (!entriesOnDay.length) return 0;
-    return Math.max(...entriesOnDay.map(e => e.severity));
-  };
-
-  // Pattern detection: for each symptom, find compound from active doses with strongest correlation
-  const patterns = topSymptoms.map(sym => {
-    const symEntries = last30.filter(e => e.symptomId === sym.id);
+  // Pattern detection — for each top symptom, find the compound from recent
+  // doses with the strongest correlation in the 1–3 day window after dosing.
+  // Threshold bumped from 6 → 9 (sum of severity) so we don't show low-
+  // confidence "links" — three mild entries shouldn't trigger a callout.
+  const patterns = topSyms.map(sym => {
+    const symEntries = last14.filter(e => e.symptomId === sym.id);
     if (symEntries.length < 3) return null;
-    // For each compound in user's recent doses, count how often a symptom occurred 1-3 days after
     const compoundScores = {};
-    doses.forEach(dose => {
+    (doses || []).forEach(dose => {
       symEntries.forEach(se => {
         const dayDiff = Math.round(
           (new Date(se.date).getTime() - new Date(dose.date || 0).getTime()) / 86400000
@@ -4937,230 +7935,307 @@ function SymptomsScreen({ entries, addEntry, customSymptoms, addCustomSymptom, d
         }
       });
     });
-    const best = Object.entries(compoundScores).sort((a,b)=>b[1]-a[1])[0];
-    if (!best || best[1] < 6) return null;
-    return { symptom:sym, compound:best[0], score:best[1] };
+    const best = Object.entries(compoundScores).sort((a,b) => b[1] - a[1])[0];
+    if (!best || best[1] < 9) return null;
+    return { symptom: sym, compound: best[0], score: best[1] };
   }).filter(Boolean);
 
-  // Avg severity per symptom
-  const avgSev = (symId) => {
-    const e = last30.filter(x => x.symptomId === symId);
-    if (!e.length) return 0;
-    return e.reduce((s,x)=>s+x.severity,0) / e.length;
+  // Week-vs-week trend in average severity
+  const avg = (list) => list.length === 0 ? 0 : list.reduce((s,e) => s + e.severity, 0) / list.length;
+  const thisAvg = avg(last7);
+  const lastAvg = avg(prev7);
+  // 0 = no comparison; +1 = worse than last week; -1 = better
+  const trendDir = prev7.length === 0 ? 0 : Math.sign(thisAvg - lastAvg);
+
+  // For the "what's bothering you" cards — last-14-day severity timeline per symptom
+  const symSparkline = (symId) => {
+    const out = [];
+    for (let d = 13; d >= 0; d--) {
+      const date = new Date();
+      date.setDate(date.getDate() - d);
+      const dateStr = date.toISOString().split("T")[0];
+      const onDay = last14.filter(e => e.symptomId === symId && e.date === dateStr);
+      out.push(onDay.length === 0 ? 0 : Math.max(...onDay.map(e => e.severity)));
+    }
+    return out;
+  };
+
+  // Quick-log shortcuts: 6 broadly useful symptoms surfaced when the user
+  // hasn't logged anything yet. Pre-selected for breadth across body systems.
+  const QUICK_LOG_IDS = ["sleep", "energy", "mood", "joint_pain", "headache", "libido"];
+  const quickPicks = QUICK_LOG_IDS.map(id => SYMPTOMS.find(s => s.id === id)).filter(Boolean);
+
+  const openLogger = (sym = null) => {
+    setPrefillSym(sym);
+    setShowLog(true);
+  };
+  const closeLogger = () => {
+    setShowLog(false);
+    setPrefillSym(null);
+  };
+
+  // Severity color helper — soft palette, no full red
+  const sevC = (s) => s >= 7 ? "#fb7185" : s >= 4 ? "#fbbf24" : "#10b981";
+
+  // Sparkline renderer — 14 dots, severity drives height
+  const Sparkline = ({ values, color }) => {
+    const W = 130, H = 30, padX = 2;
+    const innerW = W - padX * 2;
+    const step = innerW / Math.max(1, values.length - 1);
+    return (
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} style={{ display:"block" }}>
+        {values.map((v, i) => {
+          if (v === 0) return null;
+          const x = padX + i * step;
+          const h = (v / 10) * (H - 6);
+          return <rect key={i} x={x - 1.5} y={H - h - 2} width="3" height={h} rx="1" fill={color} opacity={0.4 + (v/10)*0.5}/>;
+        })}
+      </svg>
+    );
   };
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
-      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-end" }}>
+      {/* Top action bar — small label + Log CTA. No giant duplicate header
+          (the Safety wrapper already provides one). */}
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
         <div>
-          <div style={{ fontSize:11, color:C.mutedHi, fontWeight:600, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Health</div>
-          <div style={{ fontSize:28, fontWeight:800, color:C.white, fontFamily:C.font, lineHeight:1.1, marginTop:3, letterSpacing:"-0.03em" }}>Symptoms</div>
+          <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", fontFamily:C.font }}>My symptoms</div>
+          <div style={{ fontSize:13, color:C.text, fontFamily:C.font, marginTop:2, fontWeight:500 }}>
+            {entries.length === 0
+              ? "Track how you're feeling"
+              : `${last7.length} logged this week`}
+          </div>
         </div>
-        <button onClick={()=>setShowLog(true)} style={{
+        <button onClick={()=>openLogger(null)} style={{
           background:`linear-gradient(135deg, var(--accent), var(--accent-hi))`,
-          color:"#000", border:"none", borderRadius:10, padding:"8px 12px", cursor:"pointer",
+          color:"#000", border:"none", borderRadius:10, padding:"8px 13px", cursor:"pointer",
           fontSize:11.5, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
           display:"flex", alignItems:"center", gap:5,
           boxShadow:"0 0 12px var(--accent-glow)",
         }}>
           <Ic n="plus" s={13} col="#000" sw={2.5}/>
-          Log
+          Log symptom
         </button>
       </div>
 
-      {/* Hero summary */}
-      <div style={{
-        background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`,
-        border:`1px solid ${C.border}`, borderRadius:16, padding:"15px 16px",
-        position:"relative", overflow:"hidden",
-      }}>
-        <div style={{ position:"absolute", top:-30, right:-30, width:130, height:130, background:`radial-gradient(circle, var(--accent-glow) 0%, transparent 70%)`, pointerEvents:"none" }}/>
-        <div style={{ position:"relative", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-          <div>
-            <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase" }}>Last 30 days</div>
-            <div style={{ fontSize:22, fontWeight:800, color:C.white, fontFamily:C.font, marginTop:3, letterSpacing:"-0.025em" }}>{last30.length} <span style={{ fontSize:13, color:C.mutedHi, fontWeight:600 }}>entries</span></div>
-            <div style={{ fontSize:11, color:C.mutedHi, marginTop:2, fontFamily:C.font }}>across {topSymptoms.length} symptom{topSymptoms.length!==1?"s":""}</div>
-          </div>
-          <div style={{ textAlign:"center" }}>
-            <div style={{ fontSize:22, color:patterns.length>0?"var(--accent)":C.muted, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.025em" }}>{patterns.length}</div>
-            <div style={{ fontSize:9.5, color:C.mutedHi, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", marginTop:2 }}>Patterns</div>
-          </div>
-        </div>
-      </div>
-
-      {/* Pattern detection card */}
-      {patterns.length > 0 && (
-        <div style={{
-          background:`linear-gradient(135deg, var(--accent-dim), rgba(0,0,0,0))`,
-          border:`1px solid var(--accent-line)`, borderRadius:14, padding:"13px 14px",
-          animation:"pageEnter 360ms var(--ease-out-expo)",
-        }}>
-          <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:10 }}>
-            <div style={{ width:24, height:24, borderRadius:7, background:"var(--accent-dim)", border:"1px solid var(--accent-line)", display:"flex", alignItems:"center", justifyContent:"center" }}>
-              <Ic n="spark" s={12} col="var(--accent)" sw={2.2}/>
+      {entries.length === 0 ? (
+        // ── EMPTY STATE ──────────────────────────────────────────────────────
+        <>
+          <div className="dosr-card" style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"22px 16px 24px", textAlign:"center" }}>
+            <div style={{ display:"flex", justifyContent:"center", marginBottom:10 }}>
+              <Mascot pose="thinking" size={84}/>
             </div>
-            <span style={{ fontSize:11, color:"var(--accent)", fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Detected Patterns</span>
+            <div style={{ fontSize:13, color:C.text, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>Tracking how things feel helps spot patterns.</div>
+            <div style={{ fontSize:11.5, color:C.mutedHi, marginTop:3, fontFamily:C.font, lineHeight:1.5 }}>Tap one below to log it in two taps, or hit <span style={{ color:"var(--accent)", fontWeight:700 }}>Log symptom</span> for the full picker.</div>
           </div>
-          <div style={{ display:"flex", flexDirection:"column", gap:7 }}>
-            {patterns.slice(0,3).map(p => (
-              <div key={p.symptom.id} style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, padding:"9px 11px" }}>
-                <div style={{ fontSize:11.5, color:C.text, fontFamily:C.font, lineHeight:1.45, letterSpacing:"-0.005em" }}>
-                  <span style={{ marginRight:5 }}>{p.symptom.e}</span>
-                  <span style={{ color:C.white, fontWeight:700 }}>{p.symptom.name}</span> spikes within <span style={{ color:"var(--accent)", fontWeight:700 }}>1-3 days</span> of <span style={{ color:C.white, fontWeight:700 }}>{p.compound}</span>.
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* View toggle */}
-      <div style={{ display:"flex", gap:5, background:C.card, padding:4, borderRadius:11, border:`1px solid ${C.border}` }}>
-        {[{id:"heatmap",l:"Heatmap"},{id:"history",l:"History"},{id:"patterns",l:"Per-symptom"}].map(t => {
-          const active = view===t.id;
-          return (
-            <button key={t.id} onClick={()=>setView(t.id)} style={{
-              flex:1,
-              background: active ? `linear-gradient(135deg, var(--accent), var(--accent-hi))` : "transparent",
-              color: active ? "#000" : C.mutedHi,
-              border:"none", borderRadius:8, padding:"9px 4px", cursor:"pointer",
-              fontSize:11.5, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em",
-              boxShadow: active ? "0 0 10px var(--accent-glow)" : "none",
-              transition:"background 220ms ease, color 220ms ease, box-shadow 220ms ease",
-            }}>{t.l}</button>
-          );
-        })}
-      </div>
-
-      <div key={view} style={{ animation:"pageEnter 280ms var(--ease-out-expo)" }}>
-      {view === "heatmap" && (
-        topSymptoms.length === 0 ? (
-          <div style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"22px 16px 26px", textAlign:"center" }}>
-            <div style={{ display:"flex", justifyContent:"center", marginBottom:10 }}><Mascot pose="thinking" size={84}/></div>
-            <div style={{ fontSize:13, color:C.text, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>No data yet</div>
-            <div style={{ fontSize:11.5, color:C.mutedHi, marginTop:3, fontFamily:C.font }}>Log a symptom to start building your heatmap.</div>
-          </div>
-        ) : (
-          <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:13, padding:"12px 12px 14px" }}>
-            <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:10, paddingLeft:2, fontFamily:C.font }}>Severity Heatmap · 21 days</div>
-            <div style={{ display:"flex", flexDirection:"column", gap:5 }}>
-              {topSymptoms.map(sym => {
-                const sysMeta = SYMPTOM_SYSTEMS.find(s=>s.id===sym.system) || { c:C.muted };
+          <div>
+            <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:7, fontFamily:C.font }}>Quick log</div>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(2, 1fr)", gap:6 }}>
+              {quickPicks.map(s => {
+                const sysMeta = SYMPTOM_SYSTEMS.find(x=>x.id===s.system) || { c:C.muted };
                 return (
-                  <div key={sym.id} onClick={()=>setOpenDetail(sym.id)} style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer" }}>
-                    <div style={{ flex:"0 0 90px", display:"flex", alignItems:"center", gap:5 }}>
-                      <span style={{ fontSize:12 }}>{sym.e}</span>
-                      <span style={{ fontSize:10.5, color:C.text, fontWeight:600, fontFamily:C.font, letterSpacing:"-0.005em", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{sym.name}</span>
+                  <button className="dosr-card" key={s.id} onClick={()=>openLogger(s)} style={{
+                    background:C.card, border:`1px solid ${C.border}`, borderRadius:11,
+                    padding:"10px 11px", cursor:"pointer", textAlign:"left",
+                    display:"flex", alignItems:"center", gap:9,
+                  }}>
+                    <div style={{ width:30, height:30, borderRadius:8, background:`${sysMeta.c}22`, border:`1px solid ${sysMeta.c}55`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+                      <Ic n={symIcon(s)} s={14} col={sysMeta.c} sw={1.9}/>
                     </div>
-                    <div style={{ flex:1, display:"flex", gap:1.5 }}>
-                      {days.map(d => {
-                        const sev = cellSeverity(sym.id, d);
-                        const opacity = sev === 0 ? 0.06 : 0.20 + (sev / 10) * 0.75;
-                        return (
-                          <div key={d} title={`${d}: ${sev||"none"}`} style={{
-                            flex:1, height:14, borderRadius:2,
-                            background: sev===0 ? C.sub : sysMeta.c,
-                            opacity: sev===0 ? 0.3 : opacity,
-                          }}/>
-                        );
-                      })}
+                    <div style={{ flex:1, minWidth:0 }}>
+                      <div style={{ fontSize:12, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em" }}>{s.name}</div>
+                      <div style={{ fontSize:9.5, color:C.mutedHi, fontFamily:C.font, marginTop:1, fontWeight:600, letterSpacing:"0.06em", textTransform:"uppercase" }}>{sysMeta.l || s.system}</div>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
-            {/* Legend */}
-            <div style={{ display:"flex", justifyContent:"center", alignItems:"center", gap:6, marginTop:11 }}>
-              <span style={{ fontSize:9, color:C.mutedHi, fontWeight:600, letterSpacing:"0.05em" }}>Mild</span>
-              {[0.25, 0.45, 0.65, 0.85, 1].map((o,i)=>(
-                <div key={i} style={{ width:14, height:8, borderRadius:2, background:"var(--accent)", opacity:o }}/>
-              ))}
-              <span style={{ fontSize:9, color:C.mutedHi, fontWeight:600, letterSpacing:"0.05em" }}>Severe</span>
+          </div>
+        </>
+      ) : (
+        // ── HAS DATA ─────────────────────────────────────────────────────────
+        <>
+          {/* Pattern callout — the headline insight. Only renders when we
+              actually have a confident link, not "X happened once". */}
+          {patterns.length > 0 && (
+            <div style={{
+              background:`linear-gradient(135deg, var(--accent-dim), rgba(0,0,0,0))`,
+              border:`1px solid var(--accent-line)`, borderRadius:14, padding:"13px 14px",
+              animation:"pageEnter 360ms var(--ease-out-expo)",
+            }}>
+              <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:10 }}>
+                <div style={{ width:24, height:24, borderRadius:7, background:"var(--accent-dim)", border:"1px solid var(--accent-line)", display:"flex", alignItems:"center", justifyContent:"center" }}>
+                  <Ic n="spark" s={12} col="var(--accent)" sw={2.2}/>
+                </div>
+                <span style={{ fontSize:11, color:"var(--accent)", fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Possible link</span>
+              </div>
+              <div style={{ display:"flex", flexDirection:"column", gap:7 }}>
+                {patterns.map(p => (
+                  <button key={p.symptom.id} onClick={()=>setOpenDetail(p.symptom.id)} className="dosr-card" style={{
+                    width:"100%", textAlign:"left",
+                    background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, padding:"9px 11px",
+                    cursor:"pointer", color:"inherit",
+                  }}>
+                    <div style={{ fontSize:11.5, color:C.text, fontFamily:C.font, lineHeight:1.45, letterSpacing:"-0.005em" }}>
+                      Your <span style={{ color:C.white, fontWeight:700 }}>{p.symptom.name}</span> tends to spike <span style={{ color:"var(--accent)", fontWeight:700 }}>1–3 days</span> after <span style={{ color:C.white, fontWeight:700 }}>{p.compound}</span>.
+                    </div>
+                  </button>
+                ))}
+              </div>
+              <div style={{ fontSize:9.5, color:C.muted, marginTop:9, fontFamily:C.font, lineHeight:1.4 }}>
+                Correlation only — not proof of cause. Tap a pattern to see its full trend.
+              </div>
+            </div>
+          )}
+
+          {/* This-week vs last-week summary */}
+          <div className="dosr-card" style={{ background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`, border:`1px solid ${C.border}`, borderRadius:14, padding:"13px 14px" }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
+              <div>
+                <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", fontFamily:C.font }}>This week</div>
+                <div style={{ fontSize:18, fontWeight:800, color:C.white, fontFamily:C.font, marginTop:4, letterSpacing:"-0.02em" }}>
+                  {last7.length} <span style={{ fontSize:12, color:C.mutedHi, fontWeight:600 }}>entries</span>
+                  {last7.length > 0 && (
+                    <span style={{ marginLeft:8, fontSize:14, color:sevC(thisAvg) }}>avg {thisAvg.toFixed(1)}/10</span>
+                  )}
+                </div>
+                {prev7.length > 0 && (
+                  <div style={{ fontSize:11, marginTop:5, fontFamily:C.font, fontWeight:600, color: trendDir > 0 ? "#fb7185" : trendDir < 0 ? "#10b981" : C.mutedHi, display:"flex", alignItems:"center", gap:4 }}>
+                    <Ic n="trend" s={11} col={trendDir > 0 ? "#fb7185" : trendDir < 0 ? "#10b981" : C.mutedHi}/>
+                    {trendDir > 0 ? "Slightly worse" : trendDir < 0 ? "Slightly better" : "About the same"} vs last week
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        )
-      )}
 
-      {view === "history" && (
-        sortedEntries.length === 0 ? (
-          <div style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"24px 16px", textAlign:"center" }}>
-            <div style={{ fontSize:13, color:C.text, fontWeight:600, fontFamily:C.font }}>No entries yet</div>
-          </div>
-        ) : (
-          <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-            {sortedEntries.slice(0,30).map((e, i) => {
-              const sym = allSymptoms.find(s=>s.id===e.symptomId);
-              if (!sym) return null;
-              const sysMeta = SYMPTOM_SYSTEMS.find(s=>s.id===sym.system) || { c:C.muted };
-              const sevColor = e.severity >= 7 ? "#fb7185" : e.severity >= 4 ? "#fbbf24" : "#10b981";
-              return (
-                <div key={e.id} style={{
-                  background:C.card, border:`1px solid ${C.border}`, borderRadius:11,
-                  padding:"10px 12px", position:"relative", overflow:"hidden",
-                  animation:`pageEnter 320ms var(--ease-out-expo) ${Math.min(i,8)*30}ms backwards`,
-                }}>
-                  <div style={{ position:"absolute", left:0, top:10, bottom:10, width:3, background:sysMeta.c, borderRadius:"0 2px 2px 0", opacity:0.85 }}/>
-                  <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", paddingLeft:7, gap:8 }}>
-                    <div style={{ flex:1, minWidth:0 }}>
-                      <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-                        <span style={{ fontSize:14 }}>{sym.e}</span>
-                        <span style={{ fontSize:12.5, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>{sym.name}</span>
+          {/* Top symptoms with mini sparklines */}
+          {topSyms.length > 0 && (
+            <div>
+              <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:7, fontFamily:C.font }}>Most tracked · 14 days</div>
+              <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+                {topSyms.map(sym => {
+                  const sysMeta = SYMPTOM_SYSTEMS.find(s=>s.id===sym.system) || { c:C.muted };
+                  const symEntries = last14.filter(e => e.symptomId === sym.id);
+                  const symAvg = avg(symEntries);
+                  return (
+                    <button className="dosr-card" key={sym.id} onClick={()=>setOpenDetail(sym.id)} style={{
+                      width:"100%", textAlign:"left", color:"inherit",
+                      background:C.card, border:`1px solid ${C.border}`, borderRadius:12,
+                      padding:"10px 12px", cursor:"pointer",
+                      display:"flex", alignItems:"center", gap:10,
+                    }}>
+                      <div style={{ width:34, height:34, borderRadius:9, background:`${sysMeta.c}22`, border:`1px solid ${sysMeta.c}55`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+                        <Ic n={symIcon(sym)} s={16} col={sysMeta.c} sw={1.9}/>
                       </div>
-                      <div style={{ fontSize:10, color:C.mutedHi, fontFamily:C.mono, marginTop:2, fontWeight:500 }}>
-                        {new Date(e.date).toLocaleDateString("en-US",{ month:"short", day:"numeric" })} · {e.time}
+                      <div style={{ flex:1, minWidth:0 }}>
+                        <div style={{ fontSize:12.5, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>{sym.name}</div>
+                        <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.mono, marginTop:1, fontWeight:500 }}>
+                          {symEntries.length} entries · avg <span style={{ color: sevC(symAvg) }}>{symAvg.toFixed(1)}</span>/10
+                        </div>
                       </div>
-                      {e.notes && <div style={{ fontSize:11, color:C.text, marginTop:5, fontFamily:C.font, fontStyle:"italic", opacity:0.85, lineHeight:1.4 }}>"{e.notes}"</div>}
-                    </div>
-                    <div style={{ flexShrink:0, textAlign:"center" }}>
-                      <div style={{ fontSize:18, color:sevColor, fontWeight:800, fontFamily:C.mono, letterSpacing:"-0.02em", lineHeight:1 }}>{e.severity}</div>
-                      <div style={{ fontSize:8, color:sevColor, fontWeight:700, letterSpacing:"0.06em", textTransform:"uppercase", marginTop:2 }}>/ 10</div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )
-      )}
-
-      {view === "patterns" && (
-        <div style={{ display:"flex", flexDirection:"column", gap:7 }}>
-          {topSymptoms.map(sym => {
-            const sysMeta = SYMPTOM_SYSTEMS.find(s=>s.id===sym.system) || { c:C.muted };
-            const avg = avgSev(sym.id);
-            const count = last30.filter(e=>e.symptomId===sym.id).length;
-            return (
-              <div key={sym.id} onClick={()=>setOpenDetail(sym.id)} style={{
-                background:C.card, border:`1px solid ${C.border}`, borderRadius:12,
-                padding:"11px 12px", cursor:"pointer", position:"relative", overflow:"hidden",
-              }}>
-                <div style={{ position:"absolute", left:0, top:11, bottom:11, width:3, background:sysMeta.c, borderRadius:"0 2px 2px 0", opacity:0.85 }}/>
-                <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", paddingLeft:7 }}>
-                  <div style={{ display:"flex", alignItems:"center", gap:9 }}>
-                    <span style={{ fontSize:18 }}>{sym.e}</span>
-                    <div>
-                      <div style={{ fontSize:13, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>{sym.name}</div>
-                      <div style={{ fontSize:10.5, color:C.mutedHi, marginTop:1, fontFamily:C.mono, fontWeight:500 }}>{count} entries · avg {avg.toFixed(1)}/10</div>
-                    </div>
-                  </div>
-                  <Ic n="chevR" s={13} col={C.mutedHi}/>
-                </div>
+                      <div style={{ flexShrink:0 }}>
+                        <Sparkline values={symSparkline(sym.id)} color={sysMeta.c}/>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-            );
-          })}
+            </div>
+          )}
+
+          {/* Recent entries — actual chronological log, no fake data */}
+          <div>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:7 }}>
+              <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", fontFamily:C.font }}>Recent</div>
+              {clearEntries && (
+                <button onClick={()=>setConfirmClear(true)} style={{
+                  background:"none", border:"none", padding:"2px 4px", cursor:"pointer",
+                  color:C.mutedHi, fontSize:10, fontWeight:600, letterSpacing:"0.04em",
+                  fontFamily:C.font, textDecoration:"underline", textUnderlineOffset:2,
+                }}>Clear all</button>
+              )}
+            </div>
+            <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+              {recent.length === 0 ? (
+                <div className="dosr-card" style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:12, padding:"16px 14px", textAlign:"center", fontSize:11.5, color:C.mutedHi, fontFamily:C.font }}>
+                  Nothing in the last 14 days — older entries still show in detail view.
+                </div>
+              ) : recent.slice(0, 20).map((e, i) => {
+                const sym = allSymptoms.find(s=>s.id===e.symptomId);
+                if (!sym) return null;
+                const sysMeta = SYMPTOM_SYSTEMS.find(s=>s.id===sym.system) || { c:C.muted };
+                const c = sevC(e.severity);
+                return (
+                  <button className="dosr-card" key={e.id} onClick={()=>setOpenDetail(sym.id)} style={{
+                    width:"100%", textAlign:"left", color:"inherit",
+                    background:C.card, border:`1px solid ${C.border}`, borderRadius:11,
+                    padding:"10px 12px", position:"relative", overflow:"hidden", cursor:"pointer",
+                    animation:`pageEnter 320ms var(--ease-out-expo) ${Math.min(i,8)*30}ms backwards`,
+                  }}>
+                    <div style={{ position:"absolute", left:0, top:10, bottom:10, width:3, background:sysMeta.c, borderRadius:"0 2px 2px 0", opacity:0.85 }}/>
+                    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", paddingLeft:7, gap:8 }}>
+                      <div style={{ flex:1, minWidth:0 }}>
+                        <div style={{ display:"flex", alignItems:"center", gap:7 }}>
+                          <Ic n={symIcon(sym)} s={13} col={sysMeta.c} sw={2}/>
+                          <span style={{ fontSize:12.5, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>{sym.name}</span>
+                        </div>
+                        <div style={{ fontSize:10, color:C.mutedHi, fontFamily:C.mono, marginTop:2, fontWeight:500 }}>
+                          {new Date(e.date).toLocaleDateString("en-US",{ month:"short", day:"numeric" })} · {e.time}
+                        </div>
+                        {e.notes && <div style={{ fontSize:11, color:C.text, marginTop:5, fontFamily:C.font, fontStyle:"italic", opacity:0.85, lineHeight:1.4 }}>"{e.notes}"</div>}
+                      </div>
+                      <div style={{ flexShrink:0, textAlign:"center" }}>
+                        <div style={{ fontSize:18, color:c, fontWeight:800, fontFamily:C.mono, letterSpacing:"-0.02em", lineHeight:1 }}>{e.severity}</div>
+                        <div style={{ fontSize:8, color:c, fontWeight:700, letterSpacing:"0.06em", textTransform:"uppercase", marginTop:2 }}>/ 10</div>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
+
+      {showLog && <LogSymptomModal onClose={closeLogger} onSave={(entry)=>{ addEntry(entry); closeLogger(); }} customSymptoms={customSymptoms} addCustomSymptom={addCustomSymptom} doses={doses} prefillSymptom={prefillSym}/>}
+      {openDetail && <SymptomDetailSheet symptomId={openDetail} entries={entries} customSymptoms={customSymptoms} onClose={()=>setOpenDetail(null)}/>}
+
+      {/* Clear-all confirm — destructive action gets one chance to back out */}
+      {confirmClear && (
+        <div onClick={()=>setConfirmClear(false)} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:60, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms var(--ease-soft)" }}>
+          <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 24px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)" }}>
+            <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
+            <div style={{ fontSize:19, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.025em" }}>Clear all symptom entries?</div>
+            <div style={{ fontSize:12.5, color:C.mutedHi, fontFamily:C.font, marginTop:6, lineHeight:1.5 }}>
+              This deletes every logged entry — {entries.length} total. Custom symptoms you created stay. Nothing else is touched.
+            </div>
+            <div style={{ display:"flex", gap:8, marginTop:18 }}>
+              <button onClick={()=>setConfirmClear(false)} style={{
+                flex:1, background:C.card, border:`1px solid ${C.border}`, color:C.text,
+                padding:"12px", borderRadius:11, cursor:"pointer",
+                fontSize:13, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em",
+              }}>Cancel</button>
+              <button onClick={()=>{ clearEntries(); setConfirmClear(false); haptic("medium"); }} style={{
+                flex:1, background:"#fb7185", color:"#0e0e11", border:"none",
+                padding:"12px", borderRadius:11, cursor:"pointer",
+                fontSize:13, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
+                boxShadow:"0 0 14px rgba(251,113,133,0.45)",
+              }}>Clear all</button>
+            </div>
+          </div>
         </div>
       )}
-      </div>
-
-      {showLog && <LogSymptomModal onClose={()=>setShowLog(false)} onSave={(entry)=>{ addEntry(entry); setShowLog(false); }} customSymptoms={customSymptoms} addCustomSymptom={addCustomSymptom} doses={doses}/>}
-      {openDetail && <SymptomDetailSheet symptomId={openDetail} entries={entries} customSymptoms={customSymptoms} onClose={()=>setOpenDetail(null)}/>}
     </div>
   );
 }
 
-function LogSymptomModal({ onClose, onSave, customSymptoms, addCustomSymptom, doses }) {
-  const [step,     setStep]     = useState("pick"); // pick | detail | custom
-  const [picked,   setPicked]   = useState(null);
+function LogSymptomModal({ onClose, onSave, customSymptoms, addCustomSymptom, doses, prefillSymptom = null }) {
+  // If a prefill symptom is provided (e.g., from a quick-log shortcut on the
+  // symptoms screen), jump straight to the severity/notes step.
+  const [step,     setStep]     = useState(prefillSymptom ? "detail" : "pick"); // pick | detail | custom
+  const [picked,   setPicked]   = useState(prefillSymptom);
   const [severity, setSeverity] = useState(5);
   const [notes,    setNotes]    = useState("");
   const [date,     setDate]     = useState(new Date().toISOString().split("T")[0]);
@@ -5168,10 +8243,12 @@ function LogSymptomModal({ onClose, onSave, customSymptoms, addCustomSymptom, do
   const [linkDose, setLinkDose] = useState(null);
   const [search,   setSearch]   = useState("");
 
-  // Custom creation state
+  // Custom creation state — icon picker replaces the old emoji input.
   const [customName, setCustomName] = useState("");
   const [customSys,  setCustomSys]  = useState("misc");
-  const [customE,    setCustomE]    = useState("📌");
+  const [customIc,   setCustomIc]   = useState("spark");
+  // Curated icon palette for custom symptoms — keep small to avoid choice overload.
+  const CUSTOM_IC_CHOICES = ["spark", "warn", "heart", "flame", "droplet", "body", "clock", "shield", "bell", "activity", "dna", "eye"];
 
   const allSymptoms = [...SYMPTOMS, ...customSymptoms];
   const filtered = search
@@ -5195,7 +8272,7 @@ function LogSymptomModal({ onClose, onSave, customSymptoms, addCustomSymptom, do
 
   const saveCustom = () => {
     if (!customName.trim()) return;
-    const newSym = { id:`csym${Date.now()}`, name:customName.trim(), system:customSys, e:customE, related:[], custom:true };
+    const newSym = { id:`csym${Date.now()}`, name:customName.trim(), system:customSys, ic:customIc, related:[], custom:true };
     addCustomSymptom(newSym);
     setPicked(newSym);
     setStep("detail");
@@ -5206,7 +8283,7 @@ function LogSymptomModal({ onClose, onSave, customSymptoms, addCustomSymptom, do
   const LS = { fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", display:"block", marginBottom:5, fontFamily:C.font };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"90%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
 
@@ -5238,13 +8315,15 @@ function LogSymptomModal({ onClose, onSave, customSymptoms, addCustomSymptom, do
               {filtered.map(s => {
                 const sysMeta = SYMPTOM_SYSTEMS.find(x=>x.id===s.system) || { c:C.muted };
                 return (
-                  <button key={s.id} onClick={()=>{ setPicked(s); setStep("detail"); }} style={{
+                  <button className="dosr-card" key={s.id} onClick={()=>{ setPicked(s); setStep("detail"); }} style={{
                     background:C.card, border:`1px solid ${C.border}`, borderRadius:11,
                     padding:"10px 11px", cursor:"pointer", textAlign:"left",
                     display:"flex", alignItems:"center", gap:8,
-                    transition:"border-color 200ms var(--ease-soft)",
+                    transition:"border-color var(--t-medium) var(--ease-soft)",
                   }}>
-                    <div style={{ width:28, height:28, borderRadius:8, background:`${sysMeta.c}22`, border:`1px solid ${sysMeta.c}55`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, flexShrink:0 }}>{s.e}</div>
+                    <div style={{ width:28, height:28, borderRadius:8, background:`${sysMeta.c}22`, border:`1px solid ${sysMeta.c}55`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+                      <Ic n={symIcon(s)} s={13} col={sysMeta.c} sw={1.9}/>
+                    </div>
                     <div style={{ flex:1, minWidth:0 }}>
                       <div style={{ fontSize:11.5, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{s.name}</div>
                       {s.custom && <div style={{ fontSize:8, color:C.violet, fontFamily:C.font, fontWeight:700, letterSpacing:"0.06em", marginTop:1 }}>CUSTOM</div>}
@@ -5253,7 +8332,7 @@ function LogSymptomModal({ onClose, onSave, customSymptoms, addCustomSymptom, do
                 );
               })}
             </div>
-            <button onClick={()=>setStep("custom")} style={{
+            <button className="dosr-card" onClick={()=>setStep("custom")} style={{
               width:"100%", background:C.card, border:`1px dashed ${C.border}`, borderRadius:11,
               padding:"10px 12px", cursor:"pointer", color:C.mutedHi, fontFamily:C.font,
               fontSize:11.5, fontWeight:600, letterSpacing:"-0.01em",
@@ -5265,42 +8344,65 @@ function LogSymptomModal({ onClose, onSave, customSymptoms, addCustomSymptom, do
           </>
         )}
 
-        {step === "custom" && (
-          <div style={{ display:"flex", flexDirection:"column", gap:11 }}>
-            <div>
-              <label style={LS}>Name *</label>
-              <input value={customName} onChange={e=>setCustomName(e.target.value)} placeholder="e.g. Calf cramps" style={IS}/>
-            </div>
-            <div style={{ display:"flex", gap:10 }}>
-              <div style={{ flex:2 }}>
+        {step === "custom" && (() => {
+          const sysMeta = SYMPTOM_SYSTEMS.find(s => s.id === customSys) || { c: C.muted };
+          return (
+            <div style={{ display:"flex", flexDirection:"column", gap:11 }}>
+              <div>
+                <label style={LS}>Name *</label>
+                <input value={customName} onChange={e=>setCustomName(e.target.value)} placeholder="e.g. Calf cramps" style={IS}/>
+              </div>
+              <div>
                 <label style={LS}>System</label>
                 <select value={customSys} onChange={e=>setCustomSys(e.target.value)} style={{...IS, cursor:"pointer"}}>
                   {SYMPTOM_SYSTEMS.map(s=><option key={s.id} value={s.id}>{s.l}</option>)}
                 </select>
               </div>
-              <div style={{ flex:1 }}>
-                <label style={LS}>Emoji</label>
-                <input value={customE} onChange={e=>setCustomE(e.target.value.slice(0,2))} maxLength={2} style={{...IS, textAlign:"center", fontSize:18}}/>
+              <div>
+                <label style={LS}>Icon</label>
+                <div style={{ display:"grid", gridTemplateColumns:"repeat(6, 1fr)", gap:5 }}>
+                  {CUSTOM_IC_CHOICES.map(name => {
+                    const sel = name === customIc;
+                    return (
+                      <button key={name} onClick={()=>setCustomIc(name)} style={{
+                        aspectRatio:"1",
+                        background: sel ? `${sysMeta.c}26` : C.card,
+                        border: `1px solid ${sel ? sysMeta.c : C.border}`,
+                        borderRadius: 9, cursor:"pointer",
+                        display:"flex", alignItems:"center", justifyContent:"center",
+                        boxShadow: sel ? `0 0 10px ${sysMeta.c}55` : "none",
+                        transition:"all var(--t-fast) var(--ease-snap)",
+                      }}>
+                        <Ic n={name} s={16} col={sel ? sysMeta.c : C.mutedHi} sw={1.9}/>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+              <button onClick={saveCustom} disabled={!customName.trim()} style={{
+                background: customName.trim() ? `linear-gradient(135deg, var(--accent), var(--accent-hi))` : C.sub,
+                color: customName.trim() ? "#000" : C.muted,
+                padding:"13px", borderRadius:11, border:"none", cursor:customName.trim()?"pointer":"default",
+                fontSize:13, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
+                boxShadow: customName.trim() ? "0 0 16px var(--accent-glow)" : "none",
+                marginTop:4,
+              }}>Continue</button>
             </div>
-            <button onClick={saveCustom} disabled={!customName.trim()} style={{
-              background: customName.trim() ? `linear-gradient(135deg, var(--accent), var(--accent-hi))` : C.sub,
-              color: customName.trim() ? "#000" : C.muted,
-              padding:"13px", borderRadius:11, border:"none", cursor:customName.trim()?"pointer":"default",
-              fontSize:13, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
-              boxShadow: customName.trim() ? "0 0 16px var(--accent-glow)" : "none",
-              marginTop:4,
-            }}>Continue</button>
-          </div>
-        )}
+          );
+        })()}
 
-        {step === "detail" && picked && (
+        {step === "detail" && picked && (() => {
+          const pickedSys = SYMPTOM_SYSTEMS.find(s=>s.id===picked.system);
+          const pickedColor = pickedSys?.c || C.muted;
+          return (
           <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
-            <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"12px 14px", display:"flex", alignItems:"center", gap:11 }}>
-              <div style={{ width:38, height:38, borderRadius:10, background:`${(SYMPTOM_SYSTEMS.find(s=>s.id===picked.system)?.c)||C.muted}22`, border:`1px solid ${(SYMPTOM_SYSTEMS.find(s=>s.id===picked.system)?.c)||C.muted}55`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:18, flexShrink:0 }}>{picked.e}</div>
+            <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"12px 14px", display:"flex", alignItems:"center", gap:11 }}>
+              <div style={{ width:38, height:38, borderRadius:10, background:`${pickedColor}22`, border:`1px solid ${pickedColor}55`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+                <Ic n={symIcon(picked)} s={18} col={pickedColor} sw={1.9}/>
+              </div>
               <div style={{ flex:1 }}>
                 <div style={{ fontSize:14, fontWeight:700, color:C.white, fontFamily:C.font, letterSpacing:"-0.015em" }}>{picked.name}</div>
-                <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.font, marginTop:1 }}>{(SYMPTOM_SYSTEMS.find(s=>s.id===picked.system)?.l) || picked.system}</div>
+                <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.font, marginTop:1 }}>{pickedSys?.l || picked.system}</div>
               </div>
             </div>
 
@@ -5359,7 +8461,8 @@ function LogSymptomModal({ onClose, onSave, customSymptoms, addCustomSymptom, do
               marginTop:4,
             }}>Save Entry</button>
           </div>
-        )}
+          );
+        })()}
       </div>
     </div>
   );
@@ -5389,13 +8492,15 @@ function SymptomDetailSheet({ symptomId, entries, customSymptoms, onClose }) {
   const peak = Math.max(...myEntries.map(e=>e.severity));
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"86%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
 
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
           <div style={{ display:"flex", alignItems:"center", gap:11, flex:1, minWidth:0 }}>
-            <div style={{ width:46, height:46, borderRadius:13, background:`${sysMeta.c}22`, border:`1px solid ${sysMeta.c}55`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:22, flexShrink:0 }}>{sym.e}</div>
+            <div style={{ width:46, height:46, borderRadius:13, background:`${sysMeta.c}22`, border:`1px solid ${sysMeta.c}55`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+              <Ic n={symIcon(sym)} s={22} col={sysMeta.c} sw={1.9}/>
+            </div>
             <div>
               <div style={{ fontSize:9.5, color:sysMeta.c, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", fontFamily:C.font }}>{(SYMPTOM_SYSTEMS.find(s=>s.id===sym.system)?.l) || sym.system}</div>
               <div style={{ fontSize:18, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.025em", marginTop:2 }}>{sym.name}</div>
@@ -5413,7 +8518,7 @@ function SymptomDetailSheet({ symptomId, entries, customSymptoms, onClose }) {
             { l:"Avg",     v:avg.toFixed(1) },
             { l:"Peak",    v:`${peak}/10`, c:peak>=7?"#fb7185":peak>=4?"#fbbf24":"#10b981" },
           ].map(s => (
-            <div key={s.l} style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:10, padding:"9px 8px", textAlign:"center" }}>
+            <div className="dosr-card" key={s.l} style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:10, padding:"9px 8px", textAlign:"center" }}>
               <div style={{ fontSize:9, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase" }}>{s.l}</div>
               <div style={{ fontSize:16, fontWeight:800, color:s.c||C.white, marginTop:3, fontFamily:C.mono, letterSpacing:"-0.02em" }}>{s.v}</div>
             </div>
@@ -5422,7 +8527,7 @@ function SymptomDetailSheet({ symptomId, entries, customSymptoms, onClose }) {
 
         {/* Trend chart */}
         {data.length > 1 && (
-          <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"12px 10px 6px", marginBottom:13 }}>
+          <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"12px 10px 6px", marginBottom:13 }}>
             <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:8, paddingLeft:4 }}>Trend · 30 days</div>
             <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display:"block" }}>
               {/* Y gridlines */}
@@ -5447,7 +8552,7 @@ function SymptomDetailSheet({ symptomId, entries, customSymptoms, onClose }) {
           {myEntries.slice(0,20).map(e => {
             const c = e.severity >= 7 ? "#fb7185" : e.severity >= 4 ? "#fbbf24" : "#10b981";
             return (
-              <div key={e.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"9px 12px", background:C.card, border:`1px solid ${C.border}`, borderRadius:9 }}>
+              <div className="dosr-card" key={e.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"9px 12px", background:C.card, border:`1px solid ${C.border}`, borderRadius:9 }}>
                 <div>
                   <div style={{ fontSize:11.5, color:C.text, fontWeight:600, fontFamily:C.font, letterSpacing:"-0.01em" }}>{new Date(e.date).toLocaleDateString("en-US",{ month:"short", day:"numeric" })} · {e.time}</div>
                   {e.notes && <div style={{ fontSize:10.5, color:C.mutedHi, marginTop:2, fontFamily:C.font, fontStyle:"italic", lineHeight:1.4 }}>"{e.notes}"</div>}
@@ -5760,54 +8865,57 @@ const sevLabel = (s) => s === "high" ? "Caution" : s === "medium" ? "Watch" : "N
 const sevDim = (s) => s === "high" ? "rgba(251,113,133,0.12)" : s === "medium" ? "rgba(251,191,36,0.12)" : "rgba(34,211,238,0.12)";
 const sevLine = (s) => s === "high" ? "rgba(251,113,133,0.32)" : s === "medium" ? "rgba(251,191,36,0.32)" : "rgba(34,211,238,0.32)";
 
-// Standalone screen — browse interaction database
+// Stack conflicts screen — only shows flags that apply to the user's actual
+// stacks. The full INTERACTIONS reference database lives in the codebase but
+// is no longer browseable here; the user wanted a focused, personalized view.
 function InteractionsScreen({ protocols, labs }) {
-  const [search,   setSearch]   = useState("");
-  const [filter,   setFilter]   = useState("all"); // all | high | medium | low | mine
+  const [pickStack, setPickStack] = useState(false);
+  const [scanningStack, setScanningStack] = useState(null);
 
-  // "mine" — interactions relevant to the user's current protocols
+  // Compounds across all of the user's stacks
   const myCompounds = [...new Set(protocols.flatMap(p => p.items.map(i => i.compound)))];
   const labsLatest = (() => {
     const dates = Object.keys(labs || {}).sort();
     return dates.length ? labs[dates[dates.length - 1]] : {};
   })();
   const myInteractions = checkInteractions(myCompounds, { labs:labsLatest });
+  // Sort by severity so high → medium → low reads top-down
+  const sevWeight = { high: 0, medium: 1, low: 2 };
+  const myInteractionsSorted = [...myInteractions].sort(
+    (a, b) => (sevWeight[a.severity] ?? 9) - (sevWeight[b.severity] ?? 9)
+  );
 
   const counters = recommendCounters(myCompounds);
 
-  const browse = INTERACTIONS.filter(i => {
-    let match = true;
-    if (filter === "mine") match = myInteractions.includes(i);
-    else if (filter === "supplement") match = i.category === "supplement";
-    else if (filter === "timing") match = i.category === "timing";
-    else if (filter !== "all") match = i.severity === filter;
-    const q = search.toLowerCase();
-    const matchQ = !search || i.title.toLowerCase().includes(q) || i.detail.toLowerCase().includes(q);
-    return match && matchQ;
-  });
-
-  const supplementCount = INTERACTIONS.filter(i => i.category === "supplement").length;
-  const timingCount     = INTERACTIONS.filter(i => i.category === "timing").length;
-
-  const FILTERS = [
-    { id:"all",        l:"All"     },
-    { id:"mine",       l:`My Stack · ${myInteractions.length}` },
-    { id:"high",       l:"Caution" },
-    { id:"medium",     l:"Watch"   },
-    { id:"low",        l:"Note"    },
-    { id:"supplement", l:`Supps · ${supplementCount}` },
-    { id:"timing",     l:`Timing · ${timingCount}` },
-  ];
-
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
-      <div style={{ marginBottom:2 }}>
-        <div style={{ fontSize:11, color:C.mutedHi, fontWeight:600, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Safety</div>
-        <div style={{ fontSize:28, fontWeight:800, color:C.white, fontFamily:C.font, lineHeight:1.1, marginTop:3, letterSpacing:"-0.03em" }}>Interactions</div>
+      {/* Top label — no big duplicate header; the Safety wrapper has one */}
+      <div>
+        <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", fontFamily:C.font }}>Stack conflicts</div>
+        <div style={{ fontSize:13, color:C.text, fontFamily:C.font, marginTop:2, fontWeight:500 }}>
+          {protocols.length === 0
+            ? "Build a stack first — I'll scan it for conflicts."
+            : `${myCompounds.length} compound${myCompounds.length!==1?"s":""} across ${protocols.length} stack${protocols.length!==1?"s":""}`}
+        </div>
       </div>
 
+      {/* Scan-a-stack CTA — opens a small picker, then reuses the existing
+          ScanStackModal for a focused audit of the chosen stack. */}
+      {protocols.length > 0 && (
+        <button onClick={()=>{ haptic("light"); setPickStack(true); }} style={{
+          background:`linear-gradient(135deg, var(--accent), var(--accent-hi))`,
+          color:"#000", border:"none", borderRadius:11, padding:"12px 14px", cursor:"pointer",
+          fontSize:12.5, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
+          display:"flex", alignItems:"center", justifyContent:"center", gap:7,
+          boxShadow:"0 0 14px var(--accent-glow)",
+        }}>
+          <Ic n="spark" s={14} col="#000" sw={2.4}/>
+          Scan one of your stacks
+        </button>
+      )}
+
       {/* My stack summary */}
-      <div style={{
+      <div className="dosr-card" style={{
         background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`,
         border:`1px solid ${myInteractions.some(i=>i.severity==="high") ? "rgba(251,113,133,0.32)" : C.border}`,
         borderRadius:16, padding:"15px 16px",
@@ -5816,9 +8924,9 @@ function InteractionsScreen({ protocols, labs }) {
         <div style={{ position:"absolute", top:-30, right:-30, width:130, height:130, background:`radial-gradient(circle, ${myInteractions.some(i=>i.severity==="high")?"rgba(251,113,133,0.18)":"var(--accent-glow)"} 0%, transparent 70%)`, pointerEvents:"none" }}/>
         <div style={{ position:"relative", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
           <div>
-            <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase" }}>Your Active Stacks</div>
-            <div style={{ fontSize:18, fontWeight:800, color:C.white, fontFamily:C.font, marginTop:3, letterSpacing:"-0.025em" }}>{myCompounds.length} compounds across {protocols.length} protocol{protocols.length!==1?"s":""}</div>
-            <div style={{ fontSize:11, color:C.mutedHi, marginTop:2, fontFamily:C.font }}>{myInteractions.length} interaction{myInteractions.length!==1?"s":""} flagged</div>
+            <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase" }}>Across all stacks</div>
+            <div style={{ fontSize:18, fontWeight:800, color:C.white, fontFamily:C.font, marginTop:3, letterSpacing:"-0.025em" }}>{myInteractions.length} flag{myInteractions.length!==1?"s":""} found</div>
+            <div style={{ fontSize:11, color:C.mutedHi, marginTop:2, fontFamily:C.font }}>From {myCompounds.length} compound{myCompounds.length!==1?"s":""}</div>
           </div>
           <div style={{ display:"flex", gap:10 }}>
             {["high","medium","low"].map(s => {
@@ -5855,38 +8963,27 @@ function InteractionsScreen({ protocols, labs }) {
         </div>
       )}
 
-      {/* Search + filters */}
-      <div style={{ position:"relative" }}>
-        <div style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", pointerEvents:"none" }}>
-          <Ic n="search" s={14} col={C.mutedHi}/>
-        </div>
-        <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search interactions…"
-          style={{ width:"100%", background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"11px 12px 11px 36px", color:C.white, fontSize:13, outline:"none", boxSizing:"border-box", fontFamily:C.font, fontWeight:500 }}/>
-      </div>
-      <div style={{ display:"flex", gap:5, overflowX:"auto", paddingBottom:4, margin:"0 -18px", padding:"0 18px 4px" }}>
-        {FILTERS.map(f => {
-          const active = filter === f.id;
-          const c = f.id === "high" ? "#fb7185" : f.id === "medium" ? "#fbbf24" : f.id === "low" ? C.cyan : "var(--accent)";
-          return (
-            <button key={f.id} onClick={()=>setFilter(f.id)} style={{
-              flexShrink:0,
-              background: active ? `linear-gradient(135deg, ${c}, ${c}cc)` : C.card,
-              color: active ? "#000" : C.text,
-              border:`1px solid ${active ? "transparent" : C.border}`,
-              borderRadius:9, padding:"7px 11px", cursor:"pointer",
-              fontSize:11, fontWeight:700, letterSpacing:"-0.01em", fontFamily:C.font,
-              boxShadow: active ? `0 0 10px ${c}66` : "none",
-            }}>{f.l}</button>
-          );
-        })}
-      </div>
-
-      <div style={{ display:"flex", flexDirection:"column", gap:7 }}>
-        {browse.map((i, idx) => {
-          const inMine = myInteractions.includes(i);
-          return (
-            <div key={i.id} style={{
-              background:C.card, border:`1px solid ${inMine ? sevLine(i.severity) : C.border}`, borderRadius:12,
+      {/* Personal flag list — only what applies to the user's stacks.
+          When nothing applies, a clear empty state explains why. */}
+      <div>
+        <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:7, fontFamily:C.font }}>Flags in your stacks</div>
+        <div style={{ display:"flex", flexDirection:"column", gap:7 }}>
+          {myInteractionsSorted.length === 0 ? (
+            <div className="dosr-card" style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"22px 16px 24px", textAlign:"center" }}>
+              <div style={{ fontSize:13, color:C.text, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>
+                {protocols.length === 0
+                  ? "Nothing to scan yet."
+                  : "No conflicts found in your stacks."}
+              </div>
+              <div style={{ fontSize:11.5, color:C.mutedHi, marginTop:3, fontFamily:C.font, lineHeight:1.5 }}>
+                {protocols.length === 0
+                  ? <>Build a stack from Home or Library and I'll start watching for conflicts.</>
+                  : <>I'll flag anything I spot — supplement clashes, timing issues, or compound interactions.</>}
+              </div>
+            </div>
+          ) : myInteractionsSorted.map((i, idx) => (
+            <div key={i.id} className="dosr-card" style={{
+              background:C.card, border:`1px solid ${sevLine(i.severity)}`, borderRadius:12,
               padding:"12px 13px", position:"relative", overflow:"hidden",
               animation:`pageEnter 320ms var(--ease-out-expo) ${Math.min(idx,8)*30}ms backwards`,
             }}>
@@ -5913,24 +9010,80 @@ function InteractionsScreen({ protocols, labs }) {
                       background:sevDim(i.severity), color:sevColor(i.severity), border:`1px solid ${sevLine(i.severity)}`,
                       fontSize:9, fontWeight:700, padding:"3px 7px", borderRadius:5, letterSpacing:"0.05em", textTransform:"uppercase",
                       fontFamily:C.font,
-                    }}>{sevLabel(i.severity)}{inMine?" · In":""}</span>
+                    }}>{sevLabel(i.severity)}</span>
                   </div>
                 </div>
-                <div style={{ fontSize:11.5, color:C.text, lineHeight:1.5, fontFamily:C.font, opacity:0.88, marginBottom:6, letterSpacing:"-0.005em" }}>{i.detail}</div>
+                <div style={{ fontSize:11.5, color:C.text, lineHeight:1.5, fontFamily:C.font, opacity:0.88, marginBottom:6, letterSpacing:"-0.005em" }}><GlossaryText>{i.detail}</GlossaryText></div>
                 <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 10px" }}>
                   <div style={{ fontSize:9, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:3 }}>Counter</div>
-                  <div style={{ fontSize:11.5, color:C.text, lineHeight:1.45, fontFamily:C.font }}>{i.counter}</div>
+                  <div style={{ fontSize:11.5, color:C.text, lineHeight:1.45, fontFamily:C.font }}><GlossaryText>{i.counter}</GlossaryText></div>
                 </div>
               </div>
             </div>
-          );
-        })}
-        {browse.length === 0 && (
-          <div style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"24px 16px", textAlign:"center", fontSize:12, color:C.muted, fontFamily:C.font }}>
-            No interactions match those filters.
-          </div>
-        )}
+          ))}
+        </div>
       </div>
+
+      {/* Stack picker for "Scan a stack" — shows compound count + a quick
+          preview of how many flags each stack already has from this screen's
+          live interaction scan. */}
+      {pickStack && (
+        <div onClick={()=>setPickStack(false)} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms var(--ease-soft)" }}>
+          <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 24px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"80%", overflowY:"auto" }}>
+            <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
+              <div>
+                <div style={{ fontSize:11, color:C.mutedHi, fontWeight:600, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Scan a stack</div>
+                <div style={{ fontSize:19, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.025em", marginTop:2 }}>Pick which one to audit</div>
+              </div>
+              <button onClick={()=>setPickStack(false)} style={{ background:C.sub, border:`1px solid ${C.border}`, borderRadius:9, width:30, height:30, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", color:C.muted, flexShrink:0 }}>
+                <Ic n="x" s={13}/>
+              </button>
+            </div>
+            <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+              {protocols.map(stack => {
+                const compounds = stack.items.map(i => i.compound);
+                const flags = checkInteractions(compounds, { labs:labsLatest });
+                const flagCount = flags.length;
+                const worst = flags.some(f => f.severity === "high") ? "high"
+                  : flags.some(f => f.severity === "medium") ? "medium"
+                  : flags.length > 0 ? "low" : null;
+                return (
+                  <button className="dosr-card" key={stack.id}
+                    onClick={()=>{ setPickStack(false); setScanningStack(stack); haptic("medium"); }}
+                    style={{
+                      width:"100%", textAlign:"left", color:"inherit",
+                      background:C.card, border:`1px solid ${C.border}`, borderRadius:11,
+                      padding:"11px 13px", cursor:"pointer",
+                      display:"flex", alignItems:"center", justifyContent:"space-between", gap:10,
+                    }}>
+                    <div style={{ flex:1, minWidth:0 }}>
+                      <div style={{ fontSize:13, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>{stack.name}</div>
+                      <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.mono, marginTop:1, fontWeight:500 }}>
+                        {stack.items.length} compound{stack.items.length !== 1 ? "s" : ""}
+                      </div>
+                    </div>
+                    <div style={{ flexShrink:0, display:"flex", alignItems:"center", gap:8 }}>
+                      {worst && (
+                        <span style={{
+                          background: sevDim(worst), color: sevColor(worst), border:`1px solid ${sevLine(worst)}`,
+                          fontSize:9.5, fontWeight:800, padding:"3px 8px", borderRadius:5,
+                          letterSpacing:"0.05em", textTransform:"uppercase", fontFamily:C.font,
+                        }}>{flagCount} {sevLabel(worst).toLowerCase()}</span>
+                      )}
+                      <Ic n="chevR" s={13} col={C.mutedHi}/>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {scanningStack && (
+        <ScanStackModal stack={scanningStack} onClose={()=>setScanningStack(null)}/>
+      )}
     </div>
   );
 }
@@ -5939,11 +9092,17 @@ function InteractionsScreen({ protocols, labs }) {
 function InteractionWarning({ compoundNames, labsLatest, onClose, onProceed, addedCompound }) {
   const interactions = checkInteractions(compoundNames, { labs:labsLatest });
   const counters = recommendCounters(compoundNames);
+  const { reactMascot } = useContext(MascotContext);
 
-  if (interactions.length === 0 && counters.length === 0) return null;
+  const willRender = interactions.length > 0 || counters.length > 0;
+  useEffect(() => {
+    if (willRender && interactions.length > 0) reactMascot("worried", 2000);
+  }, [willRender, interactions.length, reactMascot]);
+
+  if (!willRender) return null;
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:60, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:60, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 24px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"86%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 14px" }}/>
 
@@ -5964,7 +9123,7 @@ function InteractionWarning({ compoundNames, labsLatest, onClose, onProceed, add
 
         <div style={{ display:"flex", flexDirection:"column", gap:7, marginBottom:14 }}>
           {interactions.map(i => (
-            <div key={i.id} style={{
+            <div className="dosr-card" key={i.id} style={{
               background:C.card, border:`1px solid ${sevLine(i.severity)}`, borderRadius:12,
               padding:"12px 13px", position:"relative", overflow:"hidden",
             }}>
@@ -6007,7 +9166,7 @@ function InteractionWarning({ compoundNames, labsLatest, onClose, onProceed, add
             <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:8 }}>Suggested additions</div>
             <div style={{ display:"flex", flexDirection:"column", gap:6, marginBottom:14 }}>
               {counters.map((r,i) => (
-                <div key={i} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:10, padding:"9px 11px" }}>
+                <div className="dosr-card" key={i} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:10, padding:"9px 11px" }}>
                   <div style={{ fontSize:11.5, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>{r.compound}</div>
                   <div style={{ fontSize:10.5, color:C.mutedHi, marginTop:2, fontFamily:C.font }}>{r.reason}</div>
                 </div>
@@ -6017,7 +9176,7 @@ function InteractionWarning({ compoundNames, labsLatest, onClose, onProceed, add
         )}
 
         <div style={{ display:"flex", gap:8 }}>
-          <button onClick={onClose} style={{
+          <button className="dosr-card" onClick={onClose} style={{
             flex:1, background:C.card, border:`1px solid ${C.border}`, color:C.text,
             padding:"12px", borderRadius:11, cursor:"pointer",
             fontSize:13, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em",
@@ -6144,8 +9303,13 @@ const concentrationAt = (events, t, weightKg = 80) => {
   return { total, byCompound };
 };
 
-function PharmacokineticsScreen({ doses, protocols }) {
-  const [weight, setWeight] = useState(82);
+function PharmacokineticsScreen({ doses, protocols, unitSystem = "metric", demographics }) {
+  // Body weight is stored in kg internally (used by the PK math). Defaults to
+  // the user's demographics weight if entered, otherwise 82 kg average.
+  const [weight, setWeight] = useState(demographics?.weightKg || 82);
+  const isImperial = unitSystem === "imperial";
+  const wUnit = isImperial ? "lb" : "kg";
+  const wDisplay = (kg) => isImperial ? Math.round(kg * 2.20462) : kg;
   const [showHealth, setShowHealth] = useState(false);
   const [windowDays, setWindowDays] = useState(7);
   const [activeCompound, setActiveCompound] = useState(null);
@@ -6196,15 +9360,15 @@ function PharmacokineticsScreen({ doses, protocols }) {
       </div>
 
       {/* Apple Health weight chip */}
-      <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"10px 13px", display:"flex", alignItems:"center", gap:10 }}>
+      <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"10px 13px", display:"flex", alignItems:"center", gap:10 }}>
         <div style={{ width:30, height:30, borderRadius:8, background:`linear-gradient(135deg, rgba(251,113,133,0.18), rgba(251,113,133,0.05))`, border:"1px solid rgba(251,113,133,0.32)", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
           <Ic n="heart" s={14} col="#fb7185"/>
         </div>
         <div style={{ flex:1, minWidth:0 }}>
-          <div style={{ fontSize:11.5, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>Weight · {weight} kg</div>
+          <div style={{ fontSize:11.5, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>Weight · {wDisplay(weight)} {wUnit}</div>
           <div style={{ fontSize:10, color:C.mutedHi, fontFamily:C.font, marginTop:1 }}>{showHealth ? "Synced from Apple Health" : "Manual entry · tap to sync"}</div>
         </div>
-        <button onClick={()=>{ setShowHealth(true); setWeight(82); }} style={{
+        <button onClick={()=>{ setShowHealth(true); setWeight(demographics?.weightKg || 82); }} style={{
           background: showHealth ? "rgba(251,113,133,0.12)" : C.surface,
           color: showHealth ? "#fb7185" : C.text,
           border:`1px solid ${showHealth ? "rgba(251,113,133,0.32)" : C.border}`,
@@ -6214,7 +9378,7 @@ function PharmacokineticsScreen({ doses, protocols }) {
       </div>
 
       {events.length === 0 ? (
-        <div style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"22px 16px 26px", textAlign:"center" }}>
+        <div className="dosr-card" style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"22px 16px 26px", textAlign:"center" }}>
           <div style={{ display:"flex", justifyContent:"center", marginBottom:10 }}><Mascot pose="empty" size={84}/></div>
           <div style={{ fontSize:13, color:C.text, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>No dose data</div>
           <div style={{ fontSize:11.5, color:C.mutedHi, marginTop:3, fontFamily:C.font, lineHeight:1.5 }}>
@@ -6224,7 +9388,7 @@ function PharmacokineticsScreen({ doses, protocols }) {
       ) : (
         <>
           {/* Chart */}
-          <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"14px 10px 6px" }}>
+          <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"14px 10px 6px" }}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10, paddingLeft:4 }}>
               <span style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", fontFamily:C.font }}>
                 Concentration · {windowDays * 2}d window
@@ -6320,7 +9484,7 @@ function PharmacokineticsScreen({ doses, protocols }) {
                   borderRadius:12, padding:"11px 13px", cursor:"pointer",
                   position:"relative", overflow:"hidden",
                   boxShadow: isActive ? `0 0 12px ${col}40` : "none",
-                  transition:"border-color 200ms var(--ease-soft), box-shadow 200ms var(--ease-soft)",
+                  transition:"border-color var(--t-medium) var(--ease-soft), box-shadow var(--t-medium) var(--ease-soft)",
                   animation:`pageEnter 320ms var(--ease-out-expo) ${ci*30}ms backwards`,
                 }}>
                   <div style={{ position:"absolute", left:0, top:11, bottom:11, width:3, background:col, borderRadius:"0 2px 2px 0", boxShadow:`0 0 6px ${col}88` }}/>
@@ -6622,13 +9786,135 @@ const FOOD_DB = [
   { id:"f370", name:"Sushi (8pc nigiri)",          brand:"Generic",       serv:"8 pc",  cal:340, p:24,  c:54,   f:3,    fib:1,   cat:"restaurant" },
   { id:"f371", name:"California Roll (8pc)",       brand:"Generic",       serv:"8 pc",  cal:255, p:9,   c:38,   f:7,    fib:6,   cat:"restaurant" },
   { id:"f372", name:"Spicy Tuna Roll (8pc)",       brand:"Generic",       serv:"8 pc",  cal:290, p:24,  c:26,   f:11,   fib:2,   cat:"restaurant" },
+
+  // ── Common generic foods (facts about everyday items) ──────────────────────
+  { id:"f400", name:"Hard-boiled Egg",              brand:"Generic",       serv:"1 lg",  cal:78,  p:6,   c:0.6,  f:5,    fib:0,   cat:"protein" },
+  { id:"f401", name:"Scrambled Eggs (no oil)",      brand:"Generic",       serv:"2 lg",  cal:140, p:13,  c:1,    f:10,   fib:0,   cat:"protein" },
+  { id:"f402", name:"Greek Yogurt 2% (plain)",      brand:"Generic",       serv:"170g",  cal:130, p:17,  c:7,    f:4,    fib:0,   cat:"protein" },
+  { id:"f403", name:"Cottage Cheese 2%",            brand:"Generic",       serv:"100g",  cal:84,  p:11,  c:4,    f:2.5,  fib:0,   cat:"protein" },
+  { id:"f404", name:"Mozzarella (part-skim)",       brand:"Generic",       serv:"28g",   cal:72,  p:7,   c:1,    f:5,    fib:0,   cat:"protein" },
+  { id:"f405", name:"Cheddar Cheese",               brand:"Generic",       serv:"28g",   cal:114, p:7,   c:0.4,  f:9,    fib:0,   cat:"protein" },
+  { id:"f406", name:"Feta Cheese",                  brand:"Generic",       serv:"28g",   cal:75,  p:4,   c:1,    f:6,    fib:0,   cat:"protein" },
+  { id:"f407", name:"Parmesan (grated)",            brand:"Generic",       serv:"1 tbsp",cal:22,  p:2,   c:0.2,  f:1.4,  fib:0,   cat:"protein" },
+  { id:"f408", name:"Ricotta (whole milk)",         brand:"Generic",       serv:"125g",  cal:216, p:14,  c:4,    f:16,   fib:0,   cat:"protein" },
+  { id:"f409", name:"Chicken Drumstick",            brand:"Generic",       serv:"1",     cal:120, p:14,  c:0,    f:7,    fib:0,   cat:"protein" },
+  { id:"f410", name:"Chicken Wing (cooked)",        brand:"Generic",       serv:"1",     cal:81,  p:7.5, c:0,    f:5.6,  fib:0,   cat:"protein" },
+  { id:"f411", name:"Pork Chop (lean)",             brand:"Generic",       serv:"100g",  cal:172, p:25,  c:0,    f:7.5,  fib:0,   cat:"protein" },
+  { id:"f412", name:"Ground Beef 80/20",            brand:"Generic",       serv:"100g",  cal:254, p:25,  c:0,    f:17,   fib:0,   cat:"protein" },
+
+  // Grains / Carbs
+  { id:"f420", name:"White Bread",                  brand:"Generic",       serv:"1 sli", cal:79,  p:2.6, c:14,   f:1,    fib:0.7, cat:"carb" },
+  { id:"f421", name:"Whole-Grain Crackers",         brand:"Generic",       serv:"6 cr",  cal:120, p:2,   c:20,   f:3,    fib:2,   cat:"carb" },
+  { id:"f422", name:"Pretzels",                     brand:"Generic",       serv:"28g",   cal:108, p:3,   c:23,   f:0.8,  fib:1,   cat:"carb" },
+  { id:"f423", name:"Popcorn (air-popped)",         brand:"Generic",       serv:"1 cup", cal:31,  p:1,   c:6,    f:0.4,  fib:1.2, cat:"carb" },
+  { id:"f424", name:"Tortilla Chips",               brand:"Generic",       serv:"28g",   cal:140, p:2,   c:19,   f:7,    fib:1,   cat:"carb" },
+  { id:"f425", name:"Granola Bar",                  brand:"Generic",       serv:"1 bar", cal:130, p:3,   c:21,   f:4,    fib:2,   cat:"carb" },
+
+  // Produce
+  { id:"f440", name:"Apple",                        brand:"Generic",       serv:"1 med", cal:95,  p:0.5, c:25,   f:0.3,  fib:4.4, cat:"produce" },
+  { id:"f441", name:"Orange",                       brand:"Generic",       serv:"1 med", cal:62,  p:1.2, c:15,   f:0.2,  fib:3,   cat:"produce" },
+  { id:"f442", name:"Grapes (red/green)",           brand:"Generic",       serv:"100g",  cal:69,  p:0.7, c:18,   f:0.2,  fib:0.9, cat:"produce" },
+  { id:"f443", name:"Strawberries",                 brand:"Generic",       serv:"100g",  cal:32,  p:0.7, c:7.7,  f:0.3,  fib:2,   cat:"produce" },
+  { id:"f444", name:"Blueberries",                  brand:"Generic",       serv:"100g",  cal:57,  p:0.7, c:14,   f:0.3,  fib:2.4, cat:"produce" },
+  { id:"f445", name:"Raspberries",                  brand:"Generic",       serv:"100g",  cal:52,  p:1.2, c:12,   f:0.7,  fib:6.5, cat:"produce" },
+  { id:"f446", name:"Avocado",                      brand:"Generic",       serv:"1/2",   cal:160, p:2,   c:9,    f:15,   fib:7,   cat:"produce" },
+  { id:"f447", name:"Cucumber",                     brand:"Generic",       serv:"100g",  cal:16,  p:0.7, c:3.6,  f:0.1,  fib:0.5, cat:"produce" },
+  { id:"f448", name:"Bell Pepper (red)",            brand:"Generic",       serv:"1 med", cal:37,  p:1.2, c:7.2,  f:0.4,  fib:2.5, cat:"produce" },
+  { id:"f449", name:"Tomato",                       brand:"Generic",       serv:"1 med", cal:22,  p:1.1, c:4.8,  f:0.3,  fib:1.5, cat:"produce" },
+  { id:"f450", name:"Carrots (raw)",                brand:"Generic",       serv:"100g",  cal:41,  p:0.9, c:10,   f:0.2,  fib:2.8, cat:"produce" },
+  { id:"f451", name:"Spinach (raw)",                brand:"Generic",       serv:"100g",  cal:23,  p:2.9, c:3.6,  f:0.4,  fib:2.2, cat:"produce" },
+  { id:"f452", name:"Kale (raw)",                   brand:"Generic",       serv:"100g",  cal:49,  p:4.3, c:9,    f:0.9,  fib:3.6, cat:"produce" },
+  { id:"f453", name:"Broccoli (steamed)",           brand:"Generic",       serv:"100g",  cal:35,  p:2.4, c:7.2,  f:0.4,  fib:3.3, cat:"produce" },
+  { id:"f454", name:"Cauliflower (raw)",            brand:"Generic",       serv:"100g",  cal:25,  p:1.9, c:5,    f:0.3,  fib:2,   cat:"produce" },
+  { id:"f455", name:"Asparagus (steamed)",          brand:"Generic",       serv:"100g",  cal:22,  p:2.4, c:4.1,  f:0.2,  fib:2.1, cat:"produce" },
+  { id:"f456", name:"Brussels Sprouts (roasted)",   brand:"Generic",       serv:"100g",  cal:56,  p:3,   c:11,   f:0.8,  fib:4,   cat:"produce" },
+  { id:"f457", name:"Mushrooms (white)",            brand:"Generic",       serv:"100g",  cal:22,  p:3.1, c:3.3,  f:0.3,  fib:1,   cat:"produce" },
+  { id:"f458", name:"Onion (raw)",                  brand:"Generic",       serv:"100g",  cal:40,  p:1.1, c:9.3,  f:0.1,  fib:1.7, cat:"produce" },
+  { id:"f459", name:"Garlic (clove)",               brand:"Generic",       serv:"1 cl",  cal:4,   p:0.2, c:1,    f:0,    fib:0.1, cat:"produce" },
+  { id:"f460", name:"Mango",                        brand:"Generic",       serv:"1 cup", cal:99,  p:1.4, c:25,   f:0.6,  fib:2.6, cat:"produce" },
+  { id:"f461", name:"Pineapple",                    brand:"Generic",       serv:"1 cup", cal:82,  p:0.9, c:22,   f:0.2,  fib:2.3, cat:"produce" },
+  { id:"f462", name:"Watermelon",                   brand:"Generic",       serv:"1 cup", cal:46,  p:0.9, c:11.5, f:0.2,  fib:0.6, cat:"produce" },
+  { id:"f463", name:"Cantaloupe",                   brand:"Generic",       serv:"1 cup", cal:54,  p:1.3, c:13,   f:0.3,  fib:1.4, cat:"produce" },
+
+  // Beverages
+  { id:"f470", name:"Coffee (black)",               brand:"Generic",       serv:"1 cup", cal:2,   p:0.3, c:0,    f:0,    fib:0,   cat:"beverage" },
+  { id:"f471", name:"Latte (whole milk)",           brand:"Generic",       serv:"12 oz", cal:170, p:9,   c:14,   f:9,    fib:0,   cat:"beverage" },
+  { id:"f472", name:"Cappuccino (whole milk)",      brand:"Generic",       serv:"12 oz", cal:110, p:6,   c:8.5,  f:6,    fib:0,   cat:"beverage" },
+  { id:"f473", name:"Iced Coffee (black)",          brand:"Generic",       serv:"16 oz", cal:5,   p:0.3, c:0,    f:0,    fib:0,   cat:"beverage" },
+  { id:"f474", name:"Green Tea",                    brand:"Generic",       serv:"1 cup", cal:0,   p:0,   c:0,    f:0,    fib:0,   cat:"beverage" },
+  { id:"f475", name:"Whole Milk",                   brand:"Generic",       serv:"1 cup", cal:149, p:8,   c:12,   f:8,    fib:0,   cat:"beverage" },
+  { id:"f476", name:"Skim Milk",                    brand:"Generic",       serv:"1 cup", cal:83,  p:8,   c:12,   f:0.2,  fib:0,   cat:"beverage" },
+  { id:"f477", name:"Almond Milk (unsweetened)",    brand:"Generic",       serv:"1 cup", cal:30,  p:1,   c:1,    f:2.5,  fib:1,   cat:"beverage" },
+  { id:"f478", name:"Oat Milk",                     brand:"Generic",       serv:"1 cup", cal:120, p:3,   c:16,   f:5,    fib:2,   cat:"beverage" },
+  { id:"f479", name:"Soy Milk (unsweetened)",       brand:"Generic",       serv:"1 cup", cal:80,  p:7,   c:4,    f:4,    fib:1,   cat:"beverage" },
+  { id:"f480", name:"Orange Juice",                 brand:"Generic",       serv:"1 cup", cal:112, p:2,   c:26,   f:0.5,  fib:0.5, cat:"beverage" },
+  { id:"f481", name:"Apple Juice",                  brand:"Generic",       serv:"1 cup", cal:114, p:0.2, c:28,   f:0.3,  fib:0.5, cat:"beverage" },
+  { id:"f482", name:"Diet Soda",                    brand:"Generic",       serv:"12 oz", cal:0,   p:0,   c:0,    f:0,    fib:0,   cat:"beverage" },
+  { id:"f483", name:"Regular Soda",                 brand:"Generic",       serv:"12 oz", cal:140, p:0,   c:39,   f:0,    fib:0,   cat:"beverage" },
+  { id:"f484", name:"Beer (light, 12 oz)",          brand:"Generic",       serv:"12 oz", cal:103, p:0.9, c:5.8,  f:0,    fib:0,   cat:"beverage" },
+  { id:"f485", name:"Beer (regular, 12 oz)",        brand:"Generic",       serv:"12 oz", cal:153, p:1.6, c:12.6, f:0,    fib:0,   cat:"beverage" },
+  { id:"f486", name:"Red Wine",                     brand:"Generic",       serv:"5 oz",  cal:125, p:0.1, c:4,    f:0,    fib:0,   cat:"beverage" },
+  { id:"f487", name:"White Wine",                   brand:"Generic",       serv:"5 oz",  cal:121, p:0.1, c:3.8,  f:0,    fib:0,   cat:"beverage" },
+  { id:"f488", name:"Whiskey (1.5 oz)",             brand:"Generic",       serv:"1.5 oz",cal:97,  p:0,   c:0,    f:0,    fib:0,   cat:"beverage" },
+  { id:"f489", name:"Vodka (1.5 oz)",               brand:"Generic",       serv:"1.5 oz",cal:97,  p:0,   c:0,    f:0,    fib:0,   cat:"beverage" },
+  { id:"f490", name:"Tequila (1.5 oz)",             brand:"Generic",       serv:"1.5 oz",cal:97,  p:0,   c:0,    f:0,    fib:0,   cat:"beverage" },
+  { id:"f491", name:"Sparkling Water",              brand:"Generic",       serv:"12 oz", cal:0,   p:0,   c:0,    f:0,    fib:0,   cat:"beverage" },
+  { id:"f492", name:"Kombucha",                     brand:"Generic",       serv:"16 oz", cal:60,  p:0,   c:14,   f:0,    fib:0,   cat:"beverage" },
+  { id:"f493", name:"Protein Shake (water + scoop)",brand:"Generic",       serv:"1",     cal:130, p:25,  c:3,    f:1.5,  fib:0,   cat:"beverage" },
+
+  // Nuts / Seeds / Oils
+  { id:"f500", name:"Almonds",                      brand:"Generic",       serv:"28g",   cal:164, p:6,   c:6,    f:14,   fib:3.5, cat:"fat" },
+  { id:"f501", name:"Cashews",                      brand:"Generic",       serv:"28g",   cal:157, p:5,   c:9,    f:12,   fib:0.9, cat:"fat" },
+  { id:"f502", name:"Walnuts",                      brand:"Generic",       serv:"28g",   cal:185, p:4.3, c:3.9,  f:18,   fib:1.9, cat:"fat" },
+  { id:"f503", name:"Peanuts (roasted)",            brand:"Generic",       serv:"28g",   cal:166, p:7,   c:6,    f:14,   fib:2.5, cat:"fat" },
+  { id:"f504", name:"Pistachios",                   brand:"Generic",       serv:"28g",   cal:159, p:6,   c:8,    f:13,   fib:3,   cat:"fat" },
+  { id:"f505", name:"Peanut Butter",                brand:"Generic",       serv:"2 tbsp",cal:188, p:8,   c:6,    f:16,   fib:1.6, cat:"fat" },
+  { id:"f506", name:"Almond Butter",                brand:"Generic",       serv:"2 tbsp",cal:196, p:7,   c:7,    f:18,   fib:3.3, cat:"fat" },
+  { id:"f507", name:"Chia Seeds",                   brand:"Generic",       serv:"1 tbsp",cal:60,  p:2,   c:5,    f:3.8,  fib:4.1, cat:"fat" },
+  { id:"f508", name:"Flax Seeds (ground)",          brand:"Generic",       serv:"1 tbsp",cal:37,  p:1.3, c:2,    f:3,    fib:1.9, cat:"fat" },
+  { id:"f509", name:"Olive Oil",                    brand:"Generic",       serv:"1 tbsp",cal:119, p:0,   c:0,    f:14,   fib:0,   cat:"fat" },
+  { id:"f510", name:"Coconut Oil",                  brand:"Generic",       serv:"1 tbsp",cal:117, p:0,   c:0,    f:14,   fib:0,   cat:"fat" },
+  { id:"f511", name:"Butter (unsalted)",            brand:"Generic",       serv:"1 tbsp",cal:102, p:0.1, c:0,    f:11.5, fib:0,   cat:"fat" },
 ];
 
+// Inline SVG icon components for each meal — replaces the emoji set so the
+// nutrition screen reads consistently with the rest of the icon-driven UI.
+const MealIcons = {
+  breakfast: ({size=18, col="currentColor"}) => (
+    // Sunrise — half-sun + ray + horizon line
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={col} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 18h18"/><path d="M5 14a7 7 0 0114 0"/>
+      <line x1="12" y1="2" x2="12" y2="6"/>
+      <line x1="4" y1="10" x2="6" y2="11.5"/>
+      <line x1="20" y1="10" x2="18" y2="11.5"/>
+    </svg>
+  ),
+  lunch: ({size=18, col="currentColor"}) => (
+    // Plate + fork — top-down bowl with utensil
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={col} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9"/>
+      <circle cx="12" cy="12" r="5"/>
+    </svg>
+  ),
+  dinner: ({size=18, col="currentColor"}) => (
+    // Moon — clean crescent
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={col} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+    </svg>
+  ),
+  snack: ({size=18, col="currentColor"}) => (
+    // Apple — generic snack glyph
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={col} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 6c-2-3-6-3-7 0-1 3 1 8 4 11 1 1 2 1 3 0 1 1 2 1 3 0 3-3 5-8 4-11-1-3-5-3-7 0z"/>
+      <path d="M12 6c0-2 1-3 2-4"/>
+    </svg>
+  ),
+};
 const MEAL_TYPES = [
-  { id:"breakfast", l:"Breakfast", e:"☀️" },
-  { id:"lunch",     l:"Lunch",     e:"🌤️" },
-  { id:"dinner",    l:"Dinner",    e:"🌙" },
-  { id:"snack",     l:"Snacks",    e:"🥨" },
+  { id:"breakfast", l:"Breakfast", ic:"breakfast" },
+  { id:"lunch",     l:"Lunch",     ic:"lunch"     },
+  { id:"dinner",    l:"Dinner",    ic:"dinner"    },
+  { id:"snack",     l:"Snacks",    ic:"snack"     },
 ];
 
 const SAMPLE_NUTRITION_LOGS = [
@@ -6647,11 +9933,33 @@ function NutritionScreen({ logs, addLog, removeLog, goals, setGoals, water, addW
   const [showGoals,  setShowGoals]  = useState(false);
   const [showDemo,   setShowDemo]   = useState(false);
 
+  // Day navigator — lets the user step backward/forward through dates so they
+  // can review past nutrition (and edit it). Default is today.
+  const todayStr = new Date().toISOString().split("T")[0];
+  const [viewDate, setViewDate] = useState(todayStr);
+  const isToday = viewDate === todayStr;
+  const isFuture = viewDate > todayStr;
+  const goDay = (deltaDays) => {
+    const d = new Date(viewDate + "T00:00:00");
+    d.setDate(d.getDate() + deltaDays);
+    setViewDate(d.toISOString().split("T")[0]);
+  };
+  const dayLabel = (() => {
+    if (isToday) return "Today";
+    const d = new Date(viewDate + "T00:00:00");
+    const diffDays = Math.round((new Date(todayStr) - d) / 86400000);
+    if (diffDays === 1) return "Yesterday";
+    if (diffDays === -1) return "Tomorrow";
+    return d.toLocaleDateString(undefined, { weekday:"short", month:"short", day:"numeric" });
+  })();
+
   // Effective goals: if user-set goals exist use them; otherwise derive from
   // demographics; if demographics also missing, return null and prompt user.
   const effectiveGoals = goals || computeNutritionGoalsFromDemographics(demographics);
 
-  const today = new Date().toISOString().split("T")[0];
+  // `today` retained as a name for the view-date filter (slight misnomer for
+  // history days, but every consumer reads it as "currently-shown day").
+  const today = viewDate;
   const todayLogs = logs.filter(l => l.date === today);
 
   // Compute totals
@@ -6688,7 +9996,7 @@ function NutritionScreen({ logs, addLog, removeLog, goals, setGoals, water, addW
           <div style={{ fontSize:11, color:C.mutedHi, fontWeight:600, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Health</div>
           <div style={{ fontSize:28, fontWeight:800, color:C.white, fontFamily:C.font, lineHeight:1.1, marginTop:3, letterSpacing:"-0.03em" }}>Nutrition</div>
         </div>
-        <button onClick={()=>setShowGoals(true)} style={{
+        <button className="dosr-card" onClick={()=>setShowGoals(true)} style={{
           background:C.card, border:`1px solid ${C.border}`, color:C.text,
           borderRadius:10, padding:"8px 12px", cursor:"pointer",
           fontSize:11.5, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em",
@@ -6697,6 +10005,41 @@ function NutritionScreen({ logs, addLog, removeLog, goals, setGoals, water, addW
           <Ic n="spark" s={12} col={C.text} sw={2}/>
           Goals
         </button>
+      </div>
+
+      {/* Day navigator — chevron back, label center, chevron forward. Caps
+          forward navigation at today (no future entries). */}
+      <div className="dosr-card" style={{
+        background:C.card, border:`1px solid ${C.border}`, borderRadius:11,
+        padding:"6px 6px", display:"flex", alignItems:"center", gap:4,
+      }}>
+        <button onClick={()=>goDay(-1)} style={{
+          background:C.surface, border:`1px solid ${C.border}`, borderRadius:8,
+          padding:"7px 9px", cursor:"pointer", color:C.text,
+          display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0,
+        }}>
+          <Ic n="chevL" s={14} col={C.text} sw={2.2}/>
+        </button>
+        <div style={{ flex:1, textAlign:"center" }}>
+          <div style={{ fontSize:13, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.01em" }}>{dayLabel}</div>
+          <div style={{ fontSize:10, color:C.mutedHi, fontFamily:C.mono, fontWeight:500, marginTop:1 }}>{viewDate}</div>
+        </div>
+        <button onClick={()=>goDay(1)} disabled={isToday} style={{
+          background: isToday ? "transparent" : C.surface,
+          border: `1px solid ${isToday ? "transparent" : C.border}`,
+          borderRadius:8, padding:"7px 9px", cursor: isToday ? "default" : "pointer",
+          color: isToday ? C.muted : C.text, opacity: isToday ? 0.35 : 1,
+          display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0,
+        }}>
+          <Ic n="chevR" s={14} col={isToday ? C.muted : C.text} sw={2.2}/>
+        </button>
+        {!isToday && (
+          <button onClick={()=>setViewDate(todayStr)} style={{
+            background:"var(--accent-dim)", border:"1px solid var(--accent-line)", color:"var(--accent)",
+            borderRadius:8, padding:"7px 10px", cursor:"pointer",
+            fontSize:10.5, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em", flexShrink:0,
+          }}>Today</button>
+        )}
       </div>
 
       {/* Hero ring + macros */}
@@ -6720,7 +10063,7 @@ function NutritionScreen({ logs, addLog, removeLog, goals, setGoals, water, addW
               <circle cx="52" cy="52" r="44" fill="none" stroke="url(#nutriRing)" strokeWidth="6"
                 strokeDasharray={`${(calPct/100) * 2 * Math.PI * 44} ${2 * Math.PI * 44}`}
                 strokeLinecap="round" transform="rotate(-90 52 52)"
-                style={{ transition:"stroke-dasharray 600ms var(--ease-out-expo)" }}/>
+                style={{ transition:"stroke-dasharray var(--t-celebrate) var(--ease-soft)" }}/>
             </svg>
             <div style={{ position:"absolute", inset:0, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center" }}>
               <div style={{ fontSize:24, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.03em", lineHeight:1 }}>{Math.round(totals.cal)}</div>
@@ -6744,7 +10087,7 @@ function NutritionScreen({ logs, addLog, removeLog, goals, setGoals, water, addW
                     <span style={{ fontSize:10.5, color:C.white, fontWeight:700, fontFamily:C.mono }}>{Math.round(m.v)}<span style={{ color:C.mutedHi, fontWeight:500 }}>/{m.g}{m.u}</span></span>
                   </div>
                   <div style={{ height:5, borderRadius:3, background:C.sub, overflow:"hidden" }}>
-                    <div style={{ height:"100%", width:`${pct}%`, background:m.c, borderRadius:3, boxShadow:`0 0 4px ${m.c}66`, transition:"width 600ms var(--ease-out-expo)" }}/>
+                    <div style={{ height:"100%", width:`${pct}%`, background:m.c, borderRadius:3, boxShadow:`0 0 4px ${m.c}66`, transition:"width var(--t-celebrate) var(--ease-soft)" }}/>
                   </div>
                 </div>
               );
@@ -6763,10 +10106,18 @@ function NutritionScreen({ logs, addLog, removeLog, goals, setGoals, water, addW
         const items = todayLogs.filter(l => l.meal === meal.id);
         const totals2 = mealTotals[meal.id];
         return (
-          <div key={meal.id} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:13, padding:"12px 13px" }}>
+          <div className="dosr-card" key={meal.id} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:13, padding:"12px 13px" }}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom: items.length ? 9 : 0 }}>
               <div style={{ display:"flex", alignItems:"center", gap:9 }}>
-                <span style={{ fontSize:18 }}>{meal.e}</span>
+                {/* Replaced the meal emoji with a coloured icon tile so the
+                    nutrition screen looks consistent with the rest of the UI. */}
+                <div style={{
+                  width:32, height:32, borderRadius:9,
+                  background:"var(--accent-dim)", border:"1px solid var(--accent-line)",
+                  display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0,
+                }}>
+                  {MealIcons[meal.ic] && MealIcons[meal.ic]({ size:16, col:"var(--accent)" })}
+                </div>
                 <div>
                   <div style={{ fontSize:13, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>{meal.l}</div>
                   <div style={{ fontSize:10.5, color:C.mutedHi, marginTop:1, fontFamily:C.mono, fontWeight:500 }}>
@@ -6819,7 +10170,7 @@ function NutritionWaterCard({ water, addWater, goal }) {
   // water = number of cups today (8oz each)
   const pct = Math.min(100, (water / goal) * 100);
   return (
-    <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:13, padding:"12px 14px" }}>
+    <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:13, padding:"12px 14px" }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:9 }}>
         <div style={{ display:"flex", alignItems:"center", gap:9 }}>
           <div style={{ width:32, height:32, borderRadius:9, background:`linear-gradient(135deg, rgba(34,211,238,0.2), rgba(34,211,238,0.05))`, border:"1px solid rgba(34,211,238,0.32)", display:"flex", alignItems:"center", justifyContent:"center" }}>
@@ -6842,7 +10193,7 @@ function NutritionWaterCard({ water, addWater, goal }) {
             }}>
               <svg viewBox="0 0 24 30" width="100%" height="100%">
                 <path d="M5 4 L19 4 L17 26 Q12 28 7 26 Z" fill="none" stroke="rgba(34,211,238,0.4)" strokeWidth="1.5" strokeLinejoin="round"/>
-                {filled && <path d="M5.5 4.5 L18.5 4.5 L16.5 25.5 Q12 27.5 7.5 25.5 Z" fill="rgba(34,211,238,0.8)" style={{ transition:"fill 200ms var(--ease-soft)" }}/>}
+                {filled && <path d="M5.5 4.5 L18.5 4.5 L16.5 25.5 Q12 27.5 7.5 25.5 Z" fill="rgba(34,211,238,0.8)" style={{ transition:"fill var(--t-medium) var(--ease-soft)" }}/>}
               </svg>
             </button>
           );
@@ -6853,6 +10204,7 @@ function NutritionWaterCard({ water, addWater, goal }) {
 }
 
 function AddFoodModal({ mealId, onClose, onSave, favorites, toggleFavorite }) {
+  const { reactMascot } = useContext(MascotContext);
   const [tab, setTab] = useState("search");
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState(null);
@@ -6872,6 +10224,61 @@ function AddFoodModal({ mealId, onClose, onSave, favorites, toggleFavorite }) {
   const [photoF, setPhotoF]           = useState("");
   const photoInputRef = useRef(null);
 
+  // Live barcode scanner (uses the browser's BarcodeDetector API on Chrome/Android).
+  // Falls back to the manual entry field on iOS / unsupported browsers.
+  const [cameraActive, setCameraActive] = useState(false);
+  const videoRef  = useRef(null);
+  const streamRef = useRef(null);
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(t => t.stop());
+      streamRef.current = null;
+    }
+    setCameraActive(false);
+  };
+  const startBarcodeScan = async () => {
+    setScanError("");
+    if (typeof window === "undefined" || !window.BarcodeDetector) {
+      setScanError("Live scanner isn't supported on this browser. Try typing the code below instead.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" },
+      });
+      streamRef.current = stream;
+      setCameraActive(true);
+      // Wait a tick for the <video> to mount before attaching the stream.
+      setTimeout(async () => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(()=>{});
+        }
+        const detector = new window.BarcodeDetector({
+          formats: ["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf"],
+        });
+        const tick = async () => {
+          if (!streamRef.current || !videoRef.current) return;
+          try {
+            const codes = await detector.detect(videoRef.current);
+            if (codes && codes.length > 0) {
+              const code = codes[0].rawValue;
+              stopCamera();
+              setBarcodeInput(code);
+              lookupBarcode(code);
+              return;
+            }
+          } catch { /* ignore individual frame errors */ }
+          if (streamRef.current) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }, 60);
+    } catch (err) {
+      setScanError("I need camera access to scan. Allow it in your browser, or type the code below.");
+    }
+  };
+  useEffect(() => () => stopCamera(), []); // cleanup on unmount
+
   const filtered = search
     ? FOOD_DB.filter(f => f.name.toLowerCase().includes(search.toLowerCase()) || f.brand.toLowerCase().includes(search.toLowerCase())).slice(0, 30)
     : FOOD_DB.slice(0, 40);
@@ -6886,14 +10293,16 @@ function AddFoodModal({ mealId, onClose, onSave, favorites, toggleFavorite }) {
     setScanType("barcode");
     setScanning(true);
     setScanError("");
+    reactMascot("thinking", 800);
     try {
       const url = `https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(code)}.json`;
       const res = await fetch(url);
       const data = await res.json();
       if (data.status !== 1 || !data.product) {
-        setScanError(`No product found for barcode ${code}. Try search instead.`);
+        setScanError(`I couldn't find ${code} in the database. Try searching by name instead.`);
         setScanning(false);
         setScanType(null);
+        reactMascot("sad", 1500);
         return;
       }
       const p = data.product;
@@ -6916,16 +10325,17 @@ function AddFoodModal({ mealId, onClose, onSave, favorites, toggleFavorite }) {
       setScanning(false);
       setScanType(null);
     } catch (err) {
-      setScanError("Couldn't reach the food database. Check connection and try again.");
+      setScanError("I couldn't reach the food database. Check your connection and we'll try again.");
       setScanning(false);
       setScanType(null);
+      reactMascot("sad", 1500);
     }
   };
 
   const submitBarcode = () => {
     const code = barcodeInput.replace(/\D/g, "");
     if (code.length < 8 || code.length > 14) {
-      setScanError("Barcode should be 8-14 digits (UPC/EAN).");
+      setScanError("Barcodes are usually 8-14 digits — looks like that one's off. Mind double-checking?");
       return;
     }
     lookupBarcode(code);
@@ -6945,7 +10355,7 @@ function AddFoodModal({ mealId, onClose, onSave, favorites, toggleFavorite }) {
 
   const submitPhoto = () => {
     if (!photoName.trim() || !photoCal) {
-      setScanError("Name and calories are required.");
+      setScanError("I need at least a name and calories to save this one.");
       return;
     }
     const food = {
@@ -6974,7 +10384,7 @@ function AddFoodModal({ mealId, onClose, onSave, favorites, toggleFavorite }) {
   ];
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"90%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
 
@@ -6990,7 +10400,7 @@ function AddFoodModal({ mealId, onClose, onSave, favorites, toggleFavorite }) {
 
         {!picked && !scanning && (
           <>
-            <div style={{ display:"flex", gap:5, background:C.card, padding:4, borderRadius:11, border:`1px solid ${C.border}`, marginBottom:12 }}>
+            <div className="dosr-card" style={{ display:"flex", gap:5, background:C.card, padding:4, borderRadius:11, border:`1px solid ${C.border}`, marginBottom:12 }}>
               {TABS.map(t => {
                 const active = tab===t.id;
                 return (
@@ -7012,7 +10422,7 @@ function AddFoodModal({ mealId, onClose, onSave, favorites, toggleFavorite }) {
 
             {tab === "search" && (
               <>
-                <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search 1M+ foods…" autoFocus style={{
+                <input value={search} onChange={e=>setSearch(e.target.value)} placeholder={`Search ${FOOD_DB.length} foods + OpenFoodFacts barcodes…`} autoFocus style={{
                   width:"100%", background:C.bg, border:`1px solid ${C.border}`, borderRadius:11,
                   padding:"11px 13px", color:C.white, fontSize:13, outline:"none", boxSizing:"border-box",
                   fontFamily:C.font, fontWeight:500, marginBottom:10,
@@ -7028,52 +10438,28 @@ function AddFoodModal({ mealId, onClose, onSave, favorites, toggleFavorite }) {
 
             {tab === "scan" && (
               <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
-                {/* Barcode lookup — real OpenFoodFacts API */}
-                <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:13, padding:"14px" }}>
-                  <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:10 }}>
-                    <div style={{ width:36, height:36, borderRadius:10, background:`linear-gradient(135deg, var(--accent-dim), rgba(0,0,0,0))`, border:"1px solid var(--accent-line)", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
-                      <Ic n="calc" s={16} col="var(--accent)" sw={2}/>
+                {/* AI Food Scanner — primary card. Photo capture + manual macro
+                    entry today; AI-driven estimation is a roadmap feature.
+                    Honest disclaimer up front. */}
+                <div className="dosr-card" style={{ background:C.card, border:"1px solid var(--accent-line)", borderRadius:13, padding:"14px", position:"relative", overflow:"hidden" }}>
+                  <div style={{ position:"absolute", top:-30, right:-30, width:120, height:120, background:"radial-gradient(circle, var(--accent-glow) 0%, transparent 70%)", pointerEvents:"none" }}/>
+                  <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:10, position:"relative" }}>
+                    <div style={{ width:38, height:38, borderRadius:11, background:"linear-gradient(135deg, var(--accent), var(--accent-hi))", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, boxShadow:"0 0 14px var(--accent-glow)" }}>
+                      <Ic n="spark" s={18} col="#000" sw={2.4}/>
                     </div>
                     <div style={{ flex:1 }}>
-                      <div style={{ fontSize:13, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.015em" }}>Barcode lookup</div>
-                      <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.font, marginTop:1 }}>Powered by OpenFoodFacts · 3M+ products</div>
-                    </div>
-                  </div>
-                  <div style={{ display:"flex", gap:6 }}>
-                    <input
-                      value={barcodeInput}
-                      onChange={e=>{ setBarcodeInput(e.target.value); setScanError(""); }}
-                      onKeyDown={e=>{ if (e.key === "Enter") submitBarcode(); }}
-                      placeholder="Type or paste UPC (8–14 digits)"
-                      inputMode="numeric"
-                      style={{ flex:1, background:C.bg, border:`1px solid ${C.border}`, borderRadius:9, padding:"10px 12px", color:C.white, fontSize:13, outline:"none", boxSizing:"border-box", fontFamily:C.mono, fontWeight:600 }}
-                    />
-                    <button onClick={submitBarcode} disabled={!barcodeInput.trim()} style={{
-                      background: barcodeInput.trim() ? `linear-gradient(135deg, var(--accent), var(--accent-hi))` : C.sub,
-                      color: barcodeInput.trim() ? "#000" : C.muted,
-                      border:"none", borderRadius:9, padding:"10px 14px",
-                      cursor: barcodeInput.trim() ? "pointer" : "default",
-                      fontSize:12, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
-                    }}>Look up</button>
-                  </div>
-                </div>
-
-                {/* Photo entry — real photo + manual macros */}
-                <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:13, padding:"14px" }}>
-                  <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:10 }}>
-                    <div style={{ width:36, height:36, borderRadius:10, background:C.surface, border:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
-                      <Ic n="spark" s={16} col={C.text} sw={1.8}/>
-                    </div>
-                    <div style={{ flex:1 }}>
-                      <div style={{ fontSize:13, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.015em" }}>Photo entry</div>
-                      <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.font, marginTop:1 }}>Snap your meal · type macros</div>
+                      <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+                        <div style={{ fontSize:13.5, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.015em" }}>AI Food Scan</div>
+                        <span style={{ fontSize:8.5, color:"var(--accent)", background:"var(--accent-dim)", border:"1px solid var(--accent-line)", padding:"1.5px 6px", borderRadius:4, fontWeight:800, letterSpacing:"0.08em", textTransform:"uppercase" }}>Beta</span>
+                      </div>
+                      <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.font, marginTop:2, lineHeight:1.4 }}>Snap your meal — vision-based macro estimation rolling out; today you confirm the macros.</div>
                     </div>
                   </div>
                   <input ref={photoInputRef} type="file" accept="image/*" capture="environment" style={{ display:"none" }} onChange={handlePhoto}/>
 
                   {photoUrl ? (
-                    <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-                      <img src={photoUrl} alt="meal" style={{ width:"100%", maxHeight:160, objectFit:"cover", borderRadius:9, border:`1px solid ${C.border}` }}/>
+                    <div style={{ display:"flex", flexDirection:"column", gap:8, position:"relative" }}>
+                      <img src={photoUrl} alt="meal" style={{ width:"100%", maxHeight:180, objectFit:"cover", borderRadius:9, border:"1px solid var(--accent-line)" }}/>
                       <input value={photoName} onChange={e=>setPhotoName(e.target.value)} placeholder="What is it? (e.g. chipotle bowl)" style={{ width:"100%", background:C.bg, border:`1px solid ${C.border}`, borderRadius:9, padding:"9px 11px", color:C.white, fontSize:12.5, outline:"none", boxSizing:"border-box", fontFamily:C.font }}/>
                       <div style={{ display:"grid", gridTemplateColumns:"repeat(4, 1fr)", gap:6 }}>
                         {[
@@ -7095,24 +10481,90 @@ function AddFoodModal({ mealId, onClose, onSave, favorites, toggleFavorite }) {
                         }}>Discard</button>
                         <button onClick={submitPhoto} disabled={!photoName.trim() || !photoCal} style={{
                           flex:2,
-                          background: (photoName.trim() && photoCal) ? `linear-gradient(135deg, var(--accent), var(--accent-hi))` : C.sub,
+                          background: (photoName.trim() && photoCal) ? "linear-gradient(135deg, var(--accent), var(--accent-hi))" : C.sub,
                           color: (photoName.trim() && photoCal) ? "#000" : C.muted,
                           border:"none", borderRadius:9, padding:"9px",
                           cursor: (photoName.trim() && photoCal) ? "pointer" : "default",
                           fontSize:12, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
-                        }}>Save photo entry</button>
+                        }}>Save</button>
                       </div>
                     </div>
                   ) : (
                     <button onClick={()=>photoInputRef.current?.click()} style={{
-                      width:"100%", background:C.surface, border:`1px dashed ${C.border}`, borderRadius:10, padding:"22px 14px",
-                      cursor:"pointer", color:C.mutedHi, fontSize:11.5, fontWeight:600, fontFamily:C.font,
-                      display:"flex", flexDirection:"column", alignItems:"center", gap:6,
+                      width:"100%", background:C.surface, border:"1px dashed var(--accent-line)", borderRadius:11, padding:"24px 14px",
+                      cursor:"pointer", color:"var(--accent)", fontSize:12, fontWeight:700, fontFamily:C.font,
+                      display:"flex", flexDirection:"column", alignItems:"center", gap:8, position:"relative",
                     }}>
-                      <Ic n="upload" s={18} col={C.mutedHi} sw={1.8}/>
-                      Tap to take or upload a photo
+                      <Ic n="camera" s={22} col="var(--accent)" sw={1.8}/>
+                      Take or upload a photo
+                      <span style={{ fontSize:10, color:C.mutedHi, fontWeight:600 }}>Confirm macros after capture</span>
                     </button>
                   )}
+                </div>
+
+                {/* Barcode scanner — secondary. Live camera scan via BarcodeDetector
+                    where supported, with manual entry as the side option. */}
+                <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:13, padding:"14px" }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:10 }}>
+                    <div style={{ width:36, height:36, borderRadius:10, background:"var(--accent-dim)", border:"1px solid var(--accent-line)", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+                      <Ic n="calc" s={16} col="var(--accent)" sw={2}/>
+                    </div>
+                    <div style={{ flex:1 }}>
+                      <div style={{ fontSize:13, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.015em" }}>Barcode</div>
+                      <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.font, marginTop:1 }}>OpenFoodFacts · 3M+ products</div>
+                    </div>
+                  </div>
+
+                  {/* Live scan viewport. Mounts only while scanning. */}
+                  {cameraActive ? (
+                    <div style={{ position:"relative", marginBottom:8 }}>
+                      <video ref={videoRef} playsInline muted style={{ width:"100%", maxHeight:200, borderRadius:10, border:"1px solid var(--accent-line)", background:"#000" }}/>
+                      {/* Reticle overlay */}
+                      <div style={{ position:"absolute", inset:0, pointerEvents:"none", display:"flex", alignItems:"center", justifyContent:"center" }}>
+                        <div style={{ width:"60%", height:"40%", border:"2px solid var(--accent)", borderRadius:8, boxShadow:"0 0 12px var(--accent-glow), inset 0 0 12px rgba(0,0,0,0.4)" }}/>
+                      </div>
+                      <button onClick={stopCamera} style={{
+                        position:"absolute", top:8, right:8,
+                        background:"rgba(0,0,0,0.6)", border:"1px solid rgba(255,255,255,0.2)", color:"#fff",
+                        borderRadius:8, padding:"5px 10px", cursor:"pointer",
+                        fontSize:10.5, fontWeight:700, fontFamily:C.font,
+                      }}>Stop</button>
+                    </div>
+                  ) : (
+                    <button onClick={startBarcodeScan} style={{
+                      width:"100%",
+                      background:"linear-gradient(135deg, var(--accent), var(--accent-hi))",
+                      color:"#000", border:"none", borderRadius:10, padding:"11px",
+                      cursor:"pointer",
+                      fontSize:12.5, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
+                      display:"flex", alignItems:"center", justifyContent:"center", gap:7,
+                      boxShadow:"0 0 12px var(--accent-glow)",
+                      marginBottom:9,
+                    }}>
+                      <Ic n="camera" s={14} col="#000" sw={2.4}/>
+                      Scan with camera
+                    </button>
+                  )}
+
+                  <div style={{ fontSize:9.5, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:6, fontFamily:C.font }}>or type it</div>
+                  <div style={{ display:"flex", gap:6 }}>
+                    <input
+                      value={barcodeInput}
+                      onChange={e=>{ setBarcodeInput(e.target.value); setScanError(""); }}
+                      onKeyDown={e=>{ if (e.key === "Enter") submitBarcode(); }}
+                      placeholder="UPC (8–14 digits)"
+                      inputMode="numeric"
+                      style={{ flex:1, background:C.bg, border:`1px solid ${C.border}`, borderRadius:9, padding:"10px 12px", color:C.white, fontSize:13, outline:"none", boxSizing:"border-box", fontFamily:C.mono, fontWeight:600 }}
+                    />
+                    <button onClick={submitBarcode} disabled={!barcodeInput.trim()} style={{
+                      background: barcodeInput.trim() ? "var(--accent-dim)" : C.sub,
+                      color: barcodeInput.trim() ? "var(--accent)" : C.muted,
+                      border: `1px solid ${barcodeInput.trim() ? "var(--accent-line)" : C.border}`,
+                      borderRadius:9, padding:"10px 14px",
+                      cursor: barcodeInput.trim() ? "pointer" : "default",
+                      fontSize:12, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
+                    }}>Look up</button>
+                  </div>
                 </div>
 
                 {scanError && (
@@ -7126,10 +10578,10 @@ function AddFoodModal({ mealId, onClose, onSave, favorites, toggleFavorite }) {
 
             {tab === "favs" && (
               favs.length === 0 ? (
-                <div style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:12, padding:"20px 16px 24px", textAlign:"center" }}>
+                <div className="dosr-card" style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:12, padding:"20px 16px 24px", textAlign:"center" }}>
                   <div style={{ display:"flex", justifyContent:"center", marginBottom:8 }}><Mascot pose="idle" size={72}/></div>
-                  <div style={{ fontSize:12, color:C.text, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>No favorites yet</div>
-                  <div style={{ fontSize:11, color:C.mutedHi, marginTop:3, fontFamily:C.font }}>Tap the star on any food to save it.</div>
+                  <div style={{ fontSize:12, color:C.text, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>No favorites yet.</div>
+                  <div style={{ fontSize:11, color:C.mutedHi, marginTop:3, fontFamily:C.font }}>Tap the star on any food and I'll keep them here for you.</div>
                 </div>
               ) : (
                 <div style={{ display:"flex", flexDirection:"column", gap:5, maxHeight:380, overflowY:"auto" }}>
@@ -7163,7 +10615,7 @@ function AddFoodModal({ mealId, onClose, onSave, favorites, toggleFavorite }) {
 
         {picked && !scanning && (
           <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
-            <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"13px 14px" }}>
+            <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"13px 14px" }}>
               <div style={{ fontSize:14, fontWeight:700, color:C.white, fontFamily:C.font, letterSpacing:"-0.015em" }}>{picked.name}</div>
               <div style={{ fontSize:11, color:C.mutedHi, marginTop:2, fontFamily:C.font }}>{picked.brand} · {picked.serv}</div>
               <div style={{ display:"grid", gridTemplateColumns:"repeat(4, 1fr)", gap:6, marginTop:11 }}>
@@ -7183,7 +10635,7 @@ function AddFoodModal({ mealId, onClose, onSave, favorites, toggleFavorite }) {
             <div>
               <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:8 }}>Servings</div>
               <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-                <button onClick={()=>setServings(Math.max(0.25, servings - 0.25))} style={{
+                <button className="dosr-card" onClick={()=>setServings(Math.max(0.25, servings - 0.25))} style={{
                   width:38, height:38, borderRadius:10, background:C.card, border:`1px solid ${C.border}`,
                   cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", color:C.text, fontSize:18, fontWeight:600,
                 }}>−</button>
@@ -7191,7 +10643,7 @@ function AddFoodModal({ mealId, onClose, onSave, favorites, toggleFavorite }) {
                   flex:1, background:C.bg, border:`1px solid ${C.border}`, borderRadius:10, padding:"10px 12px", color:C.white,
                   fontSize:14, outline:"none", boxSizing:"border-box", fontFamily:C.mono, fontWeight:700, textAlign:"center",
                 }}/>
-                <button onClick={()=>setServings(servings + 0.25)} style={{
+                <button className="dosr-card" onClick={()=>setServings(servings + 0.25)} style={{
                   width:38, height:38, borderRadius:10, background:C.card, border:`1px solid ${C.border}`,
                   cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", color:C.text, fontSize:18, fontWeight:600,
                 }}>+</button>
@@ -7216,7 +10668,7 @@ function AddFoodModal({ mealId, onClose, onSave, favorites, toggleFavorite }) {
 
 function FoodRow({ food, fav, onPick, onToggleFav }) {
   return (
-    <div style={{ display:"flex", alignItems:"center", gap:8, padding:"8px 10px", background:C.card, border:`1px solid ${C.border}`, borderRadius:10 }}>
+    <div className="dosr-card" style={{ display:"flex", alignItems:"center", gap:8, padding:"8px 10px", background:C.card, border:`1px solid ${C.border}`, borderRadius:10 }}>
       <button onClick={onPick} style={{ flex:1, minWidth:0, background:"none", border:"none", padding:0, cursor:"pointer", textAlign:"left" }}>
         <div style={{ fontSize:11.5, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>{food.name}</div>
         <div style={{ fontSize:10, color:C.mutedHi, marginTop:1, fontFamily:C.mono, fontWeight:500 }}>
@@ -7224,7 +10676,7 @@ function FoodRow({ food, fav, onPick, onToggleFav }) {
         </div>
       </button>
       <button onClick={onToggleFav} style={{ background:"none", border:"none", padding:5, cursor:"pointer", flexShrink:0 }}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill={fav?"#fbbf24":"none"} stroke={fav?"#fbbf24":C.mutedHi} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ transition:"fill 200ms var(--ease-soft), stroke 200ms var(--ease-soft)" }}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill={fav?"#fbbf24":"none"} stroke={fav?"#fbbf24":C.mutedHi} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ transition:"fill var(--t-medium) var(--ease-soft), stroke var(--t-medium) var(--ease-soft)" }}>
           <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
         </svg>
       </button>
@@ -7305,7 +10757,7 @@ function GoalsModal({ goals, setGoals, demographics, setDemographics, onClose })
   const PRESETS = computePresets();
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"90%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
@@ -7319,7 +10771,7 @@ function GoalsModal({ goals, setGoals, demographics, setDemographics, onClose })
         </div>
 
         {!hasDemo && (
-          <div style={{ marginBottom:16, background:C.card, border:`1px solid var(--accent-line)`, borderRadius:13, padding:"14px", boxShadow:"0 0 12px var(--accent-glow)" }}>
+          <div className="dosr-card" style={{ marginBottom:16, background:C.card, border:`1px solid var(--accent-line)`, borderRadius:13, padding:"14px", boxShadow:"0 0 12px var(--accent-glow)" }}>
             <div style={{ fontSize:12, fontWeight:800, color:"var(--accent)", fontFamily:C.font, letterSpacing:"-0.015em", marginBottom:4 }}>Tell us about you</div>
             <div style={{ fontSize:11, color:C.mutedHi, fontFamily:C.font, lineHeight:1.5, marginBottom:14 }}>Quick presets need your age, height, and weight to compute realistic targets. Same as signup.</div>
 
@@ -7426,7 +10878,7 @@ function GoalsModal({ goals, setGoals, demographics, setDemographics, onClose })
             <div style={LS}>Quick presets <span style={{ color:"var(--accent)", letterSpacing:0, textTransform:"none", fontWeight:600 }}>· based on your stats</span></div>
             <div style={{ display:"grid", gridTemplateColumns:"repeat(2, 1fr)", gap:6 }}>
               {PRESETS.map(p => (
-                <button key={p.l} onClick={()=>setG({...g, cal:p.cal, p:p.p, c:p.c, f:p.f, fib:p.fib})} style={{
+                <button className="dosr-card" key={p.l} onClick={()=>setG({...g, cal:p.cal, p:p.p, c:p.c, f:p.f, fib:p.fib})} style={{
                   background:C.card, border:`1px solid ${C.border}`, borderRadius:10,
                   padding:"10px 11px", cursor:"pointer", textAlign:"left",
                 }}>
@@ -7451,7 +10903,7 @@ function GoalsModal({ goals, setGoals, demographics, setDemographics, onClose })
               <label style={LS}>{field.l}</label>
               <div style={{ display:"flex", gap:6 }}>
                 <input type="number" value={g[field.k]} onChange={e=>setG({...g, [field.k]:parseInt(e.target.value)||0})} style={{...IS, flex:2}}/>
-                {field.u && <div style={{ flex:1, display:"flex", alignItems:"center", justifyContent:"center", background:C.card, border:`1px solid ${C.border}`, borderRadius:9, color:C.mutedHi, fontSize:12, fontFamily:C.font, fontWeight:600 }}>{field.u}</div>}
+                {field.u && <div className="dosr-card" style={{ flex:1, display:"flex", alignItems:"center", justifyContent:"center", background:C.card, border:`1px solid ${C.border}`, borderRadius:9, color:C.mutedHi, fontSize:12, fontFamily:C.font, fontWeight:600 }}>{field.u}</div>}
               </div>
             </div>
           ))}
@@ -7546,7 +10998,7 @@ function BloodworkScreen() {
       </div>
 
       {/* Tabs */}
-      <div style={{ display:"flex", gap:4, background:C.card, padding:4, borderRadius:11, border:`1px solid ${C.border}` }}>
+      <div className="dosr-card" style={{ display:"flex", gap:4, background:C.card, padding:4, borderRadius:11, border:`1px solid ${C.border}` }}>
         {TABS.map(t => {
           const active = tab===t.id;
           return (
@@ -7557,7 +11009,7 @@ function BloodworkScreen() {
               border:"none", borderRadius:8, padding:"9px 4px", cursor:"pointer",
               fontSize:11, fontWeight:700, letterSpacing:"-0.005em", fontFamily:C.font,
               boxShadow: active ? "0 0 12px var(--accent-glow)" : "none",
-              transition:"all 200ms ease",
+              transition:"all var(--t-medium) var(--ease-soft)",
             }}>{t.l}</button>
           );
         })}
@@ -7565,16 +11017,16 @@ function BloodworkScreen() {
 
       <div key={tab} style={{ animation:"pageEnter 280ms cubic-bezier(0.16, 1, 0.3, 1)" }}>
         {draws.length === 0 && (
-          <div style={{
+          <div className="dosr-card" style={{
             background:C.card, border:`1px dashed ${C.border}`, borderRadius:14,
             padding:"32px 18px", textAlign:"center",
           }}>
             <div style={{ display:"flex", justifyContent:"center", marginBottom:12 }}>
               <Mascot pose="idle" size={88}/>
             </div>
-            <div style={{ fontSize:14, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.015em" }}>No bloodwork yet</div>
+            <div style={{ fontSize:14, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.015em" }}>Drop in a lab PDF and I'll pull the markers for you.</div>
             <div style={{ fontSize:11.5, color:C.mutedHi, marginTop:5, fontFamily:C.font, lineHeight:1.55, maxWidth:280, marginLeft:"auto", marginRight:"auto" }}>
-              Upload a lab PDF or enter values manually to start tracking trends.
+              Or enter values by hand — either way I'll start charting trends.
             </div>
             <button onClick={()=>setShowUpload(true)} style={{
               marginTop:18,
@@ -7603,7 +11055,7 @@ function BloodworkScreen() {
                     border: `1px solid ${active ? "var(--accent-line)" : C.border}`,
                     borderRadius:10, padding:"7px 11px", cursor:"pointer",
                     fontSize:11, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
-                    transition:"all 200ms ease", textAlign:"left",
+                    transition:"all var(--t-medium) var(--ease-soft)", textAlign:"left",
                   }}>
                     <div style={{ fontWeight:800 }}>{d.label}</div>
                     <div style={{ fontSize:9.5, color:C.mutedHi, fontFamily:C.mono, marginTop:1 }}>{d.date}</div>
@@ -7625,12 +11077,12 @@ function BloodworkScreen() {
                   <div style={{ fontSize:15, color:C.white, fontWeight:800, fontFamily:C.font, marginTop:3, letterSpacing:"-0.015em" }}>{draws[draw].label}</div>
                   <div style={{ fontSize:11, color:C.mutedHi, fontFamily:C.mono, marginTop:1 }}>{draws[draw].date}</div>
                 </div>
-                <div style={{ fontSize:30, fontWeight:800, color:flagged.length>0?"#ef4444":"var(--accent)", fontFamily:C.font, letterSpacing:"-0.04em" }}>{flagged.length}</div>
+                <div style={{ fontSize:30, fontWeight:800, color:flagged.length>0?"#fb7185":"var(--accent)", fontFamily:C.font, letterSpacing:"-0.04em" }}>{flagged.length}</div>
               </div>
               <div style={{ display:"flex", gap:6, position:"relative" }}>
                 <SummaryStat label="In range"   count={inRange}        color="#10b981"/>
-                <SummaryStat label="Borderline" count={borderline.length} color="#f59e0b"/>
-                <SummaryStat label="Flagged"    count={flagged.length} color="#ef4444"/>
+                <SummaryStat label="Borderline" count={borderline.length} color="#fbbf24"/>
+                <SummaryStat label="Heads up"   count={flagged.length} color="#fb7185"/>
               </div>
             </div>
 
@@ -7705,7 +11157,7 @@ function BloodworkScreen() {
                       <div style={{ fontSize:10.5, color:C.mutedHi, marginTop:1, fontFamily:C.font }}>{panel.markers.length} markers</div>
                     </div>
                     {flaggedInPanel > 0 && (
-                      <span style={{ fontSize:10, color:"#ef4444", background:"rgba(239,68,68,0.12)", border:"1px solid rgba(239,68,68,0.28)", padding:"3px 8px", borderRadius:5, fontWeight:800, letterSpacing:"0.05em", textTransform:"uppercase" }}>{flaggedInPanel} flagged</span>
+                      <span style={{ fontSize:10, color:"#fb7185", background:"rgba(251,113,133,0.12)", border:"1px solid rgba(251,113,133,0.32)", padding:"3px 8px", borderRadius:5, fontWeight:800, letterSpacing:"0.05em", textTransform:"uppercase" }}>{flaggedInPanel} heads up</span>
                     )}
                   </div>
                   <div style={{ display:"flex", flexDirection:"column" }}>
@@ -7768,7 +11220,7 @@ function BloodworkScreen() {
             ))}
 
             {/* Suggested markers */}
-            <div style={{
+            <div className="dosr-card" style={{
               background:C.card, border:`1px solid ${C.border}`, borderRadius:14,
               padding:"14px", marginTop:6,
             }}>
@@ -7853,11 +11305,11 @@ function SummaryStat({ label, count, color }) {
 
 function ActionTile({ icon, label, sublabel, onClick }) {
   return (
-    <button onClick={onClick} style={{
+    <button className="dosr-card" onClick={onClick} style={{
       flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:12,
       padding:"13px 11px", cursor:"pointer", textAlign:"left",
       display:"flex", flexDirection:"column", gap:6,
-      transition:"border-color 220ms ease, transform 200ms ease",
+      transition:"border-color var(--t-medium) var(--ease-soft), transform var(--t-medium) var(--ease-soft)",
     }}
       onMouseDown={e=>e.currentTarget.style.transform="scale(0.97)"}
       onMouseUp={e=>e.currentTarget.style.transform="scale(1)"}
@@ -7880,23 +11332,37 @@ function FlaggedMarkerCard({ marker, drawIdx, draws = [] }) {
   if (value === null) return null;
   const status = markerStatus(value, marker.range);
   const color = statusColor(status);
+  const note = statusNote(marker.id, status);
+  const flagged = isFlaggedStatus(status);
   return (
-    <div style={{
+    <div className="dosr-card" style={{
       background:C.card, border:`1px solid ${color}55`, borderRadius:11,
       padding:"10px 12px",
-      display:"flex", alignItems:"center", gap:11,
+      display:"flex", flexDirection:"column", gap:8,
     }}>
-      <div style={{ width:6, height:36, borderRadius:3, background:color, flexShrink:0 }}/>
-      <div style={{ flex:1, minWidth:0 }}>
-        <div style={{ fontSize:12.5, fontWeight:700, color:C.white, fontFamily:C.font, letterSpacing:"-0.01em" }}>{marker.name}</div>
-        <div style={{ fontSize:10.5, color:C.mutedHi, marginTop:1, fontFamily:C.mono, fontWeight:500 }}>
-          Range: {marker.range[0]}–{marker.range[1]} {marker.unit}
+      <div style={{ display:"flex", alignItems:"center", gap:11 }}>
+        <div style={{ width:6, height:36, borderRadius:3, background:color, flexShrink:0 }}/>
+        <div style={{ flex:1, minWidth:0 }}>
+          <div style={{ fontSize:12.5, fontWeight:700, color:C.white, fontFamily:C.font, letterSpacing:"-0.01em" }}>{marker.name}</div>
+          <div style={{ fontSize:10.5, color:C.mutedHi, marginTop:1, fontFamily:C.mono, fontWeight:500 }}>
+            Range: {marker.range[0]}–{marker.range[1]} {marker.unit}
+          </div>
+        </div>
+        {flagged && (
+          <div style={{ flexShrink:0, marginRight:4 }}>
+            <Mascot pose="worried" size={28}/>
+          </div>
+        )}
+        <div style={{ textAlign:"right", flexShrink:0 }}>
+          <div style={{ fontSize:14, fontWeight:800, color, fontFamily:C.mono, letterSpacing:"-0.02em" }}>{value}</div>
+          <div style={{ fontSize:9, color:C.mutedHi, fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase", marginTop:1, fontFamily:C.font }}>{statusLabel(status)}</div>
         </div>
       </div>
-      <div style={{ textAlign:"right", flexShrink:0 }}>
-        <div style={{ fontSize:14, fontWeight:800, color, fontFamily:C.mono, letterSpacing:"-0.02em" }}>{value}</div>
-        <div style={{ fontSize:9, color:C.mutedHi, fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase", marginTop:1, fontFamily:C.font }}>{statusLabel(status)}</div>
-      </div>
+      {note && (
+        <div style={{ fontSize:11, color:C.text, lineHeight:1.45, fontFamily:C.font, paddingLeft:17 }}>
+          <GlossaryText>{note}</GlossaryText>
+        </div>
+      )}
     </div>
   );
 }
@@ -7907,6 +11373,8 @@ function MarkerRow({ marker, drawIdx, isOpen, onToggle, last, draws = [] }) {
   if (value === null) return null;
   const status = markerStatus(value, marker.range);
   const color = statusColor(status);
+  const note = statusNote(marker.id, status);
+  const flagged = isFlaggedStatus(status);
   const [min, max] = marker.range;
   const span = max - min;
   // For the bar, clamp a bit beyond range
@@ -7951,11 +11419,16 @@ function MarkerRow({ marker, drawIdx, isOpen, onToggle, last, draws = [] }) {
             <span style={{ fontSize:9.5, color:C.muted, fontFamily:C.mono, fontWeight:600 }}>{max} {marker.unit}</span>
           </div>
         </div>
+        {flagged && (
+          <div style={{ flexShrink:0, marginRight:2 }}>
+            <Mascot pose="worried" size={26}/>
+          </div>
+        )}
         <div style={{ textAlign:"right", flexShrink:0, minWidth:60 }}>
           <div style={{ fontSize:14, fontWeight:800, color, fontFamily:C.mono, letterSpacing:"-0.02em" }}>{value}</div>
           <div style={{ fontSize:9, color:C.mutedHi, fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase", marginTop:1, fontFamily:C.font }}>{statusLabel(status)}</div>
         </div>
-        <div style={{ flexShrink:0, color:C.muted, transform: isOpen?"rotate(180deg)":"rotate(0)", transition:"transform 200ms ease" }}>
+        <div style={{ flexShrink:0, color:C.muted, transform: isOpen?"rotate(180deg)":"rotate(0)", transition:"transform var(--t-medium) var(--ease-soft)" }}>
           <Ic n="chevD" s={14} col={C.muted}/>
         </div>
       </button>
@@ -7963,14 +11436,24 @@ function MarkerRow({ marker, drawIdx, isOpen, onToggle, last, draws = [] }) {
         <div style={{ padding:"0 14px 12px", animation:"slideUp 220ms ease" }}>
           {/* Trend chart */}
           <Sparkline values={marker.values} range={marker.range}/>
-          {marker.alert && (
+          {note && (
             <div style={{
-              background:"rgba(239,68,68,0.08)", border:"1px solid rgba(239,68,68,0.25)",
+              background:`${color}14`, border:`1px solid ${color}40`,
               borderRadius:9, padding:"8px 10px", marginTop:9,
               display:"flex", alignItems:"flex-start", gap:8,
             }}>
-              <Ic n="info" s={13} col="#ef4444"/>
-              <div style={{ fontSize:11, color:"#fca5a5", fontFamily:C.font, lineHeight:1.45 }}>{marker.alert}</div>
+              <Ic n="info" s={13} col={color}/>
+              <div style={{ fontSize:11, color:C.text, fontFamily:C.font, lineHeight:1.45 }}><GlossaryText>{note}</GlossaryText></div>
+            </div>
+          )}
+          {marker.alert && (
+            <div style={{
+              background:`${color}14`, border:`1px solid ${color}40`,
+              borderRadius:9, padding:"8px 10px", marginTop:note ? 6 : 9,
+              display:"flex", alignItems:"flex-start", gap:8,
+            }}>
+              <Ic n="info" s={13} col={color}/>
+              <div style={{ fontSize:11, color:C.text, fontFamily:C.font, lineHeight:1.45 }}><GlossaryText>{marker.alert}</GlossaryText></div>
             </div>
           )}
         </div>
@@ -8026,7 +11509,7 @@ function Sparkline({ values, range, draws = [] }) {
 
 function ComparePicker({ label, value, onChange, accent, draws = [] }) {
   return (
-    <div style={{
+    <div className="dosr-card" style={{
       flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:11,
       padding:"10px 12px",
     }}>
@@ -8098,33 +11581,35 @@ function InsightCard({ marker, drawIdx, delay=0, draws = [] }) {
   if (value === null) return null;
   const status = markerStatus(value, marker.range);
   const color = statusColor(status);
-  const isHigh = status.startsWith("high") || status === "borderline-high";
+  const flagged = isFlaggedStatus(status);
 
-  // Generate contextual recommendation
-  let recommendation = marker.alert || "";
-  if (!recommendation) {
-    if (marker.id === "ldl") recommendation = "LDL elevated — consider Berberine 500mg 2x daily, increase soluble fiber";
-    else if (marker.id === "alt" || marker.id === "ast") recommendation = "Liver enzymes elevated — TUDCA 500mg/day during cycle, ensure hydration";
-    else if (marker.id === "hct") recommendation = "Hematocrit high — consider therapeutic phlebotomy, hydration, lower test dose";
-    else if (marker.id === "e2") recommendation = "E2 high relative to T — consider AI dose adjustment or split test injection";
-    else if (isHigh) recommendation = `${marker.name} elevated — discuss with your provider`;
-    else recommendation = `${marker.name} below range — investigate underlying cause`;
-  }
+  // Prefer the marker's own alert text, otherwise fall back to the centralized
+  // plain-language note. Final fallback is a generic but warm sentence.
+  const recommendation = marker.alert || statusNote(marker.id, status) ||
+    "This one's outside range. Worth a conversation with your provider if it sticks.";
 
   return (
-    <div style={{
+    <div className="dosr-card" style={{
       background:C.card, border:`1px solid ${color}55`, borderRadius:13,
       padding:"13px 14px",
       animation:`pageEnter 360ms cubic-bezier(0.16, 1, 0.3, 1) ${delay}ms backwards`,
     }}>
       <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:10 }}>
-        <div style={{
-          width:32, height:32, borderRadius:9,
-          background:`${color}22`, border:`1px solid ${color}55`,
-          display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0,
-        }}>
-          <Ic n="warn" s={15} col={color}/>
-        </div>
+        {flagged ? (
+          // Worried mascot replaces the generic warn icon for flagged markers —
+          // softens the visual without losing the "look here" signal.
+          <div style={{ width:36, height:36, flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center" }}>
+            <Mascot pose="worried" size={36}/>
+          </div>
+        ) : (
+          <div style={{
+            width:32, height:32, borderRadius:9,
+            background:`${color}22`, border:`1px solid ${color}55`,
+            display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0,
+          }}>
+            <Ic n="warn" s={15} col={color}/>
+          </div>
+        )}
         <div style={{ flex:1, minWidth:0 }}>
           <div style={{ fontSize:13, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.015em" }}>{marker.name}</div>
           <div style={{ fontSize:10.5, color:C.mutedHi, marginTop:1, fontFamily:C.mono, fontWeight:500 }}>{value} {marker.unit} · Range {marker.range[0]}–{marker.range[1]}</div>
@@ -8132,7 +11617,7 @@ function InsightCard({ marker, drawIdx, delay=0, draws = [] }) {
         <span style={{ fontSize:9.5, color, background:`${color}1a`, border:`1px solid ${color}55`, padding:"3px 8px", borderRadius:5, fontWeight:800, letterSpacing:"0.05em", textTransform:"uppercase", fontFamily:C.font, whiteSpace:"nowrap" }}>{statusLabel(status)}</span>
       </div>
       <div style={{ fontSize:12, color:C.text, lineHeight:1.5, fontFamily:C.font }}>
-        {recommendation}
+        <GlossaryText>{recommendation}</GlossaryText>
       </div>
     </div>
   );
@@ -8227,25 +11712,25 @@ function BloodworkUploadSheet({ onClose, onSave }) {
       } else if (f.type.startsWith("image/")) {
         // Image: in-browser OCR isn't available without a heavy library or API.
         // Fall through to manual entry.
-        setScanError("Image files need OCR (not yet available offline). Tap below for manual entry.");
+        setScanError("Image files need OCR, which I can't do offline yet. Tap below to enter values by hand.");
         setStage("pick");
         return;
       } else {
-        setScanError("Unsupported file format. Use PDF, TXT, or CSV.");
+        setScanError("I can only read PDF, TXT, or CSV files right now. Try a different format?");
         setStage("pick");
         return;
       }
 
       const found = extractFromText(text);
       if (Object.keys(found).length === 0) {
-        setScanError("Couldn't read any markers from this file. The PDF may be a scanned image — try manual entry.");
+        setScanError("I couldn't read any markers from this file — looks like a scanned image. Manual entry will be quicker.");
         setStage("pick");
         return;
       }
       setExtracted(found);
       setStage("review");
     } catch (err) {
-      setScanError("Failed to read the file. Try a different export or use manual entry.");
+      setScanError("Something went wrong reading that file. Try a different export, or enter the values by hand.");
       setStage("pick");
     }
   };
@@ -8279,7 +11764,7 @@ function BloodworkUploadSheet({ onClose, onSave }) {
   };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{
         background:C.surface, borderRadius:"24px 24px 0 0",
         padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none",
@@ -8306,11 +11791,11 @@ function BloodworkUploadSheet({ onClose, onSave }) {
           <>
             <input ref={fileRef} type="file" accept=".pdf,.txt,.csv,application/pdf,text/plain,text/csv" style={{ display:"none" }} onChange={handleFile}/>
 
-            <button onClick={()=>fileRef.current?.click()} style={{
+            <button className="dosr-card" onClick={()=>fileRef.current?.click()} style={{
               width:"100%", background:C.card, border:`1px dashed var(--accent-line)`, borderRadius:14,
               padding:"30px 18px", cursor:"pointer", marginBottom:10,
               display:"flex", flexDirection:"column", alignItems:"center", gap:10,
-              transition:"border-color 200ms ease, background 200ms ease",
+              transition:"border-color var(--t-medium) var(--ease-soft), background var(--t-medium) var(--ease-soft)",
             }}
               onMouseEnter={e=>e.currentTarget.style.background=C.cardHi}
               onMouseLeave={e=>e.currentTarget.style.background=C.card}
@@ -8324,7 +11809,7 @@ function BloodworkUploadSheet({ onClose, onSave }) {
               </div>
             </button>
 
-            <button onClick={startManual} style={{
+            <button className="dosr-card" onClick={startManual} style={{
               width:"100%", background:C.card, border:`1px solid ${C.border}`, borderRadius:12,
               padding:"12px 16px", cursor:"pointer", marginBottom:10,
               display:"flex", alignItems:"center", justifyContent:"center", gap:8,
@@ -8341,7 +11826,7 @@ function BloodworkUploadSheet({ onClose, onSave }) {
               </div>
             )}
 
-            <div style={{ display:"flex", alignItems:"flex-start", gap:8, padding:"10px 12px", background:C.card, border:`1px solid ${C.border}`, borderRadius:11 }}>
+            <div className="dosr-card" style={{ display:"flex", alignItems:"flex-start", gap:8, padding:"10px 12px", background:C.card, border:`1px solid ${C.border}`, borderRadius:11 }}>
               <Ic n="info" s={13} col={C.mutedHi}/>
               <span style={{ fontSize:11, color:C.mutedHi, fontFamily:C.font, lineHeight:1.45 }}>
                 Works best on text-based lab PDFs (most online portal exports). Scanned image PDFs aren't yet readable on-device — use manual entry for those.
@@ -8516,7 +12001,7 @@ function ManualEntrySheet({ onClose }) {
   const [panel, setPanel] = useState("hormones");
   const selectedPanel = BLOODWORK_PANELS.find(p => p.id === panel);
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{
         background:C.surface, borderRadius:"24px 24px 0 0",
         padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none",
@@ -8547,7 +12032,7 @@ function ManualEntrySheet({ onClose }) {
                 border:`1px solid ${active ? p.color+"55" : C.border}`,
                 borderRadius:8, padding:"6px 10px", cursor:"pointer",
                 fontSize:11, fontWeight:700, fontFamily:C.font,
-                whiteSpace:"nowrap", transition:"all 200ms ease",
+                whiteSpace:"nowrap", transition:"all var(--t-medium) var(--ease-soft)",
               }}>{p.label}</button>
             );
           })}
@@ -8556,7 +12041,7 @@ function ManualEntrySheet({ onClose }) {
         {/* Marker inputs */}
         <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
           {selectedPanel.markers.map(m => (
-            <div key={m.id} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:10, padding:"10px 12px", display:"flex", alignItems:"center", gap:10 }}>
+            <div className="dosr-card" key={m.id} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:10, padding:"10px 12px", display:"flex", alignItems:"center", gap:10 }}>
               <div style={{ flex:1 }}>
                 <div style={{ fontSize:12, fontWeight:700, color:C.white, fontFamily:C.font, letterSpacing:"-0.01em" }}>{m.name}</div>
                 <div style={{ fontSize:9.5, color:C.mutedHi, marginTop:1, fontFamily:C.mono }}>Ref: {m.range[0]}–{m.range[1]}</div>
@@ -8590,26 +12075,51 @@ function ManualEntrySheet({ onClose }) {
 
 // Site definitions — coordinates on a stylized 100x180 body SVG
 // Front view positions; sides indicated for L/R pairs
+// Site coordinates are in viewBox 0 0 100 200 (designed against the new body
+// silhouette below). Y values are absolute — no scaling hack. Front-view sites
+// are visible from the anterior body, back-view from the posterior.
+// Coordinates correspond to the redrawn BodyMap silhouette (viewBox 100×200).
+// Anatomical landmarks used:
+//   navel  ≈ (50, 80)
+//   chest-bottom ≈ y=64
+//   waist narrowest ≈ y=92
+//   hip flare (iliac crest) ≈ y=104
+//   knee  ≈ y=164
+//   ankle ≈ y=192
+//   deltoid IM cap ≈ y=48
+//   vastus lateralis (outer mid-thigh) ≈ y=138
 const INJECTION_SITES = [
-  // SubQ — soft tissue
-  { id:"abd-ul",   name:"Upper Left Abdomen",      side:"L", route:"SubQ", view:"front", region:"abdomen", x:42, y:78,  preferred:["Semaglutide","Tirzepatide","BPC-157","HCG","Insulin"] },
-  { id:"abd-ur",   name:"Upper Right Abdomen",     side:"R", route:"SubQ", view:"front", region:"abdomen", x:58, y:78,  preferred:["Semaglutide","Tirzepatide","BPC-157","HCG","Insulin"] },
-  { id:"abd-ll",   name:"Lower Left Abdomen",      side:"L", route:"SubQ", view:"front", region:"abdomen", x:42, y:88,  preferred:["Semaglutide","Tirzepatide","BPC-157","HCG","Insulin"] },
-  { id:"abd-lr",   name:"Lower Right Abdomen",     side:"R", route:"SubQ", view:"front", region:"abdomen", x:58, y:88,  preferred:["Semaglutide","Tirzepatide","BPC-157","HCG","Insulin"] },
-  { id:"thigh-l",  name:"Left Thigh (SubQ)",       side:"L", route:"SubQ", view:"front", region:"thigh",   x:42, y:120, preferred:["BPC-157","TB-500","HCG","HGH"] },
-  { id:"thigh-r",  name:"Right Thigh (SubQ)",      side:"R", route:"SubQ", view:"front", region:"thigh",   x:58, y:120, preferred:["BPC-157","TB-500","HCG","HGH"] },
-  { id:"shoulder-l",name:"Left Shoulder (SubQ)",   side:"L", route:"SubQ", view:"front", region:"shoulder",x:32, y:48,  preferred:["Ipamorelin","CJC-1295","Selank"] },
-  { id:"shoulder-r",name:"Right Shoulder (SubQ)",  side:"R", route:"SubQ", view:"front", region:"shoulder",x:68, y:48,  preferred:["Ipamorelin","CJC-1295","Selank"] },
+  // ── SubQ — soft tissue (front) ───────────────────────────────────────────
+  // Four abdominal quadrants ~2 inches from navel.
+  { id:"abd-ul",     name:"Upper Left Abdomen",     side:"L", route:"SubQ", view:"front", region:"abdomen",  x:44, y:74,  preferred:["Semaglutide","Tirzepatide","BPC-157","HCG","Insulin"] },
+  { id:"abd-ur",     name:"Upper Right Abdomen",    side:"R", route:"SubQ", view:"front", region:"abdomen",  x:56, y:74,  preferred:["Semaglutide","Tirzepatide","BPC-157","HCG","Insulin"] },
+  { id:"abd-ll",     name:"Lower Left Abdomen",     side:"L", route:"SubQ", view:"front", region:"abdomen",  x:44, y:88,  preferred:["Semaglutide","Tirzepatide","BPC-157","HCG","Insulin"] },
+  { id:"abd-lr",     name:"Lower Right Abdomen",    side:"R", route:"SubQ", view:"front", region:"abdomen",  x:56, y:88,  preferred:["Semaglutide","Tirzepatide","BPC-157","HCG","Insulin"] },
+  // Anterior mid-thigh SubQ (over rectus femoris belly, between hip + knee).
+  { id:"thigh-l",    name:"Left Thigh (SubQ)",      side:"L", route:"SubQ", view:"front", region:"thigh",    x:43, y:138, preferred:["BPC-157","TB-500","HCG","HGH"] },
+  { id:"thigh-r",    name:"Right Thigh (SubQ)",     side:"R", route:"SubQ", view:"front", region:"thigh",    x:57, y:138, preferred:["BPC-157","TB-500","HCG","HGH"] },
+  // Upper-arm SubQ (lateral deltoid skin pinch — slightly inferior to IM cap).
+  { id:"shoulder-l", name:"Left Shoulder (SubQ)",   side:"L", route:"SubQ", view:"front", region:"shoulder", x:24, y:58,  preferred:["Ipamorelin","CJC-1295","Selank"] },
+  { id:"shoulder-r", name:"Right Shoulder (SubQ)",  side:"R", route:"SubQ", view:"front", region:"shoulder", x:76, y:58,  preferred:["Ipamorelin","CJC-1295","Selank"] },
 
-  // IM — large muscles
-  { id:"delt-l",   name:"Left Deltoid (IM)",       side:"L", route:"IM",   view:"front", region:"delt",    x:24, y:55,  preferred:["Testosterone","Test Cyp","Test Prop","Nandrolone"] },
-  { id:"delt-r",   name:"Right Deltoid (IM)",      side:"R", route:"IM",   view:"front", region:"delt",    x:76, y:55,  preferred:["Testosterone","Test Cyp","Test Prop","Nandrolone"] },
-  { id:"vl-l",     name:"Left Vastus Lateralis",   side:"L", route:"IM",   view:"front", region:"thigh-im",x:38, y:130, preferred:["Testosterone","Test Cyp","Nandrolone","Trenbolone"] },
-  { id:"vl-r",     name:"Right Vastus Lateralis",  side:"R", route:"IM",   view:"front", region:"thigh-im",x:62, y:130, preferred:["Testosterone","Test Cyp","Nandrolone","Trenbolone"] },
-  { id:"glute-l",  name:"Left Glute (IM)",         side:"L", route:"IM",   view:"back",  region:"glute",   x:40, y:100, preferred:["Testosterone","Test Cyp","Test E","Nandrolone","Trenbolone"] },
-  { id:"glute-r",  name:"Right Glute (IM)",        side:"R", route:"IM",   view:"back",  region:"glute",   x:60, y:100, preferred:["Testosterone","Test Cyp","Test E","Nandrolone","Trenbolone"] },
-  { id:"vg-l",     name:"Left Ventrogluteal (IM)", side:"L", route:"IM",   view:"back",  region:"glute",   x:32, y:96,  preferred:["Testosterone","Nandrolone"] },
-  { id:"vg-r",     name:"Right Ventrogluteal (IM)",side:"R", route:"IM",   view:"back",  region:"glute",   x:68, y:96,  preferred:["Testosterone","Nandrolone"] },
+  // ── SubQ — glute fat pad (back) ──────────────────────────────────────────
+  // Upper-outer subcutaneous fat over the buttock.
+  { id:"glutefat-l", name:"Left Glute Fat (SubQ)",  side:"L", route:"SubQ", view:"back",  region:"glute-fat", x:39, y:118, preferred:["Semaglutide","Tirzepatide","HCG","HGH","BPC-157"] },
+  { id:"glutefat-r", name:"Right Glute Fat (SubQ)", side:"R", route:"SubQ", view:"back",  region:"glute-fat", x:61, y:118, preferred:["Semaglutide","Tirzepatide","HCG","HGH","BPC-157"] },
+
+  // ── IM — large muscles ───────────────────────────────────────────────────
+  // Deltoid IM — cap of the shoulder, lateral to acromion.
+  { id:"delt-l",     name:"Left Deltoid (IM)",      side:"L", route:"IM",   view:"front", region:"delt",     x:23, y:48,  preferred:["Testosterone","Test Cyp","Test Prop","Nandrolone"] },
+  { id:"delt-r",     name:"Right Deltoid (IM)",     side:"R", route:"IM",   view:"front", region:"delt",     x:77, y:48,  preferred:["Testosterone","Test Cyp","Test Prop","Nandrolone"] },
+  // Vastus lateralis — outer mid-thigh, lateral to rectus femoris.
+  { id:"vl-l",       name:"Left Vastus Lateralis",  side:"L", route:"IM",   view:"front", region:"thigh-im", x:33, y:138, preferred:["Testosterone","Test Cyp","Nandrolone","Trenbolone"] },
+  { id:"vl-r",       name:"Right Vastus Lateralis", side:"R", route:"IM",   view:"front", region:"thigh-im", x:67, y:138, preferred:["Testosterone","Test Cyp","Nandrolone","Trenbolone"] },
+  // Dorsogluteal (upper-outer quadrant of buttock) — back view.
+  { id:"glute-l",    name:"Left Glute (IM)",        side:"L", route:"IM",   view:"back",  region:"glute",    x:42, y:115, preferred:["Testosterone","Test Cyp","Test E","Nandrolone","Trenbolone"] },
+  { id:"glute-r",    name:"Right Glute (IM)",       side:"R", route:"IM",   view:"back",  region:"glute",    x:58, y:115, preferred:["Testosterone","Test Cyp","Test E","Nandrolone","Trenbolone"] },
+  // Ventrogluteal — lateral hip, anterior to iliac crest (over greater trochanter).
+  { id:"vg-l",       name:"Left Ventrogluteal (IM)",side:"L", route:"IM",   view:"back",  region:"glute",    x:32, y:108, preferred:["Testosterone","Nandrolone"] },
+  { id:"vg-r",       name:"Right Ventrogluteal (IM)",side:"R",route:"IM",   view:"back",  region:"glute",    x:68, y:108, preferred:["Testosterone","Nandrolone"] },
 ];
 
 // Compound → preferred sites lookup
@@ -8635,18 +12145,6 @@ const DEFAULT_REST = { IM: 7, SubQ: 3 };
 
 // Lipodystrophy thresholds (uses in last 30 days at same site)
 const LIPO_WARN_THRESHOLD = 6;
-
-// Sample seed history so the screen has substance on first visit
-const SAMPLE_SITE_LOGS = [
-  { id:"sl1", siteId:"abd-ur",   compound:"Semaglutide", dose:"0.5mg",  date: new Date(Date.now() - 1*86400000).toISOString() },
-  { id:"sl2", siteId:"glute-l",  compound:"Test Cyp",    dose:"100mg",  date: new Date(Date.now() - 3*86400000).toISOString() },
-  { id:"sl3", siteId:"abd-ll",   compound:"Semaglutide", dose:"0.5mg",  date: new Date(Date.now() - 8*86400000).toISOString() },
-  { id:"sl4", siteId:"glute-r",  compound:"Test Cyp",    dose:"100mg",  date: new Date(Date.now() - 7*86400000).toISOString() },
-  { id:"sl5", siteId:"thigh-l",  compound:"BPC-157",     dose:"250mcg", date: new Date(Date.now() - 2*86400000).toISOString() },
-  { id:"sl6", siteId:"abd-ul",   compound:"Tirzepatide", dose:"5mg",    date: new Date(Date.now() - 14*86400000).toISOString() },
-  { id:"sl7", siteId:"vl-r",     compound:"Test Cyp",    dose:"100mg",  date: new Date(Date.now() - 11*86400000).toISOString() },
-  { id:"sl8", siteId:"shoulder-r",compound:"Ipamorelin", dose:"200mcg", date: new Date(Date.now() - 4*86400000).toISOString() },
-];
 
 function daysSince(iso) {
   const ms = Date.now() - new Date(iso).getTime();
@@ -8684,23 +12182,141 @@ const SITE_STATE_LABEL = {
   overused: "Overused (30d)",
 };
 
-// Stylized body SVG component — front and back views
+// Clean medical-reference-style human silhouette — viewBox 0 0 100 200.
+// Single closed path, no interior anatomical detail. Proportions follow
+// standard 8-head canon for a relaxed-pose adult figure with arms at the
+// sides and palms turned toward the thighs.
+//
+// Key landmarks (so injection-site coordinates line up correctly):
+//   crown          (50, 4)
+//   chin / jaw     y=28
+//   trapezius base y=34
+//   deltoid cap    y=46–56
+//   chest line     y=64
+//   navel          (50, 80)
+//   waist          y=92
+//   iliac crest    y=104
+//   thigh peak     y=114
+//   knee           y=164
+//   ankle          y=192
+//   vastus lat.    (33, 138) outer mid-thigh
 function BodyMap({ view, sites, statuses, selectedId, onSelectSite }) {
-  // Proper humanoid SVG built from primitives — head, neck, shoulders, arms, torso, legs.
-  // viewBox 0 0 100 200 — sites use existing coordinates which roughly fit this canvas.
+  // Path built as LEFT-side-down + horizontal hip-bridge + mirror RIGHT-side-up.
+  // The horizontal segment at the hips prevents a crotch V. Curves are
+  // quadratic so the body reads as a smooth medical-reference outline rather
+  // than a hand-drawn cartoon.
+  const FRONT_BODY_PATH = [
+    "M 50 4",
+    // ── HEAD: crown → skull → temple → cheek → jaw → chin ──
+    "C 41 4, 37 14, 41 22",
+    "Q 43 26, 47 28",
+    // ── NECK (left side) — gentle taper, no straight lines ──
+    "Q 46 31, 45 33",
+    // ── TRAPEZIUS slope to shoulder ──
+    "Q 39 34, 32 38",
+    // ── SHOULDER → DELTOID cap (rounded) ──
+    "Q 26 40, 23 46",
+    "Q 22 50, 22 56",
+    // ── UPPER ARM (slight bicep/tricep bulge) ──
+    "Q 22 64, 23 76",
+    "Q 23 82, 24 90",
+    // ── FOREARM tapering to wrist ──
+    "Q 23 110, 22 130",
+    "Q 21 135, 21 140",
+    // ── HAND: outer edge → fingertips → palm bottom → thumb side ──
+    "Q 20 144, 19 148",
+    "L 21 150",
+    "L 24 150",
+    "Q 25 145, 25 140",
+    // ── INNER FOREARM + UPPER ARM back up to armpit ──
+    "Q 26 135, 26 130",
+    "Q 27 110, 28 90",
+    "Q 29 82, 29 76",
+    "Q 30 64, 32 56",
+    "Q 32 54, 35 54",
+    // ── LAT down toward waist (V-taper) ──
+    "Q 37 64, 38 76",
+    "Q 40 84, 41 92",
+    // ── HIP flare (iliac crest) ──
+    "Q 39 98, 39 104",
+    // ── TOP OF OUTER THIGH ──
+    "Q 38 110, 38 114",
+    // ── OUTER THIGH down to knee (subtle quad sweep) ──
+    "Q 36 140, 40 158",
+    "Q 40 163, 41 168",
+    // ── CALF belly → ankle ──
+    "Q 37 180, 41 190",
+    "Q 41 193, 41 194",
+    // ── FOOT (heel back → toes front) ──
+    "L 39 197",
+    "L 49 197",
+    "L 47 194",
+    // ── INNER CALF + KNEE + THIGH back up ──
+    "Q 47 193, 47 190",
+    "Q 47 180, 46 168",
+    "Q 46 163, 47 158",
+    "Q 47 140, 48 114",
+    // ── HIP BRIDGE — horizontal so legs branch cleanly (no crotch V) ──
+    "L 48 110",
+    "L 52 110",
+    // ── RIGHT SIDE: strict mirror image going UP back to crown ──
+    "L 52 114",
+    "Q 53 140, 53 158",
+    "Q 54 163, 54 168",
+    "Q 54 180, 53 190",
+    "Q 53 193, 53 194",
+    "L 51 197",
+    "L 61 197",
+    "L 59 194",
+    "Q 59 193, 59 190",
+    "Q 63 180, 59 168",
+    "Q 60 163, 60 158",
+    "Q 64 140, 62 114",
+    "Q 62 110, 62 104",
+    "Q 61 98, 59 92",
+    "Q 60 84, 62 76",
+    "Q 63 64, 65 54",
+    "Q 68 54, 68 56",
+    "Q 70 64, 71 76",
+    "Q 71 82, 72 90",
+    "Q 73 110, 74 130",
+    "Q 74 135, 75 140",
+    "Q 75 145, 76 150",
+    "L 79 150",
+    "L 81 148",
+    "Q 80 144, 79 140",
+    "Q 79 135, 78 130",
+    "Q 77 110, 76 90",
+    "Q 77 82, 77 76",
+    "Q 78 64, 78 56",
+    "Q 78 50, 77 46",
+    "Q 74 40, 68 38",
+    "Q 61 34, 55 33",
+    "Q 54 31, 53 28",
+    "Q 57 26, 59 22",
+    "C 63 14, 59 4, 50 4",
+    "Z",
+  ].join(" ");
+
   return (
-    <svg viewBox="0 0 100 200" width="100%" style={{ maxHeight:420, display:"block" }}>
+    <svg viewBox="0 0 100 200" width="100%" style={{ maxHeight:440, display:"block" }}>
       <defs>
         <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%"   stopColor="#1c1c22"/>
-          <stop offset="100%" stopColor="#0e0e11"/>
+          <stop offset="0%"   stopColor="#1d1d24"/>
+          <stop offset="55%"  stopColor="#15151b"/>
+          <stop offset="100%" stopColor="#0c0c10"/>
         </linearGradient>
-        <radialGradient id="bodyGloss" cx="50%" cy="22%" r="55%">
-          <stop offset="0%"   stopColor="rgba(255,255,255,0.07)"/>
+        <radialGradient id="bodyGloss" cx="50%" cy="18%" r="60%">
+          <stop offset="0%"   stopColor="rgba(255,255,255,0.09)"/>
+          <stop offset="60%"  stopColor="rgba(255,255,255,0.03)"/>
           <stop offset="100%" stopColor="transparent"/>
         </radialGradient>
+        <radialGradient id="bodyRim" cx="50%" cy="50%" r="60%">
+          <stop offset="80%" stopColor="transparent"/>
+          <stop offset="100%" stopColor="var(--accent-dim)"/>
+        </radialGradient>
         <filter id="bodyShadow" x="-20%" y="-20%" width="140%" height="140%">
-          <feGaussianBlur stdDeviation="0.8" result="blur"/>
+          <feGaussianBlur stdDeviation="0.7" result="blur"/>
           <feMerge>
             <feMergeNode in="blur"/>
             <feMergeNode in="SourceGraphic"/>
@@ -8708,107 +12324,54 @@ function BodyMap({ view, sites, statuses, selectedId, onSelectSite }) {
         </filter>
       </defs>
 
-      <g fill="url(#bodyGrad)" stroke="#22222a" strokeWidth="0.45" strokeLinejoin="round">
-        {/* Head */}
-        <ellipse cx="50" cy="18" rx="9" ry="11"/>
-        {/* Neck */}
-        <path d="M45 27 L45 33 Q50 34 55 33 L55 27 Z"/>
-        {/* Shoulders + trapezius */}
-        <path d="M30 38 Q40 31 50 32 Q60 31 70 38 Q72 41 71 44 L29 44 Q28 41 30 38 Z"/>
-        {/* Torso (chest → waist) */}
-        <path d="M29 44 L71 44 L70 60 Q68 76 65 92 L63 105 L37 105 L35 92 Q32 76 30 60 Z"/>
-        {/* Hips */}
-        <path d="M35 105 L65 105 L67 118 Q66 124 60 125 L40 125 Q34 124 33 118 Z"/>
-        {/* Left arm — upper */}
-        <path d="M28 41 Q22 45 19 56 Q17 68 18 80 L23 80 Q24 68 26 58 Q28 50 32 45 Z"/>
-        {/* Left arm — forearm */}
-        <path d="M18 80 L23 80 Q24 92 22 104 Q21 116 20 124 L15 124 Q14 116 14 104 Q15 92 18 80 Z"/>
-        {/* Left hand */}
-        <ellipse cx="17" cy="130" rx="4" ry="6"/>
-        {/* Right arm — upper */}
-        <path d="M72 41 Q78 45 81 56 Q83 68 82 80 L77 80 Q76 68 74 58 Q72 50 68 45 Z"/>
-        {/* Right arm — forearm */}
-        <path d="M82 80 L77 80 Q76 92 78 104 Q79 116 80 124 L85 124 Q86 116 86 104 Q85 92 82 80 Z"/>
-        {/* Right hand */}
-        <ellipse cx="83" cy="130" rx="4" ry="6"/>
-        {/* Left thigh */}
-        <path d="M37 125 L49 125 L48 145 Q47 160 45 175 L38 175 Q37 160 36 145 Z"/>
-        {/* Left calf */}
-        <path d="M38 175 L46 175 Q45 185 43 192 L41 192 Q39 185 38 175 Z"/>
-        {/* Right thigh */}
-        <path d="M51 125 L63 125 L64 145 Q63 160 62 175 L55 175 Q54 160 52 145 Z"/>
-        {/* Right calf */}
-        <path d="M54 175 L62 175 Q61 185 59 192 L57 192 Q55 185 54 175 Z"/>
-      </g>
+      {/* Body silhouette */}
+      <path d={FRONT_BODY_PATH}
+        fill="url(#bodyGrad)"
+        stroke="#26262e"
+        strokeWidth="0.55"
+        strokeLinejoin="round"/>
 
-      {/* Soft top-light gloss across whole body */}
-      <rect x="0" y="0" width="100" height="200" fill="url(#bodyGloss)" pointerEvents="none"/>
+      {/* Top-light gloss to give the body subtle depth */}
+      <path d={FRONT_BODY_PATH} fill="url(#bodyGloss)" pointerEvents="none"/>
 
-      {/* Anatomical landmarks for orientation */}
-      {view === "front" && (
-        <g stroke="#2a2a32" strokeWidth="0.35" fill="none" opacity="0.85" strokeLinecap="round">
-          {/* Pec divider */}
-          <line x1="50" y1="46" x2="50" y2="62"/>
-          {/* Pec underline */}
-          <path d="M34 58 Q42 62 50 60" />
-          <path d="M66 58 Q58 62 50 60" />
-          {/* Linea alba */}
-          <line x1="50" y1="64" x2="50" y2="100"/>
-          {/* Abs grid */}
-          <path d="M40 72 L60 72" />
-          <path d="M40 82 L60 82" />
-          <path d="M40 92 L60 92" />
-          {/* Hip flexor lines */}
-          <path d="M40 108 Q44 116 42 124"/>
-          <path d="M60 108 Q56 116 58 124"/>
-          {/* Bicep separation hint */}
-          <path d="M22 60 Q23 70 21 78" opacity="0.6"/>
-          <path d="M78 60 Q77 70 79 78" opacity="0.6"/>
-        </g>
-      )}
+      {/* Clean reference-style: no interior pec/ab/lat lines, no face features.
+          Just the bare outline plus a couple of structural cues that genuinely
+          help orientation (front vs back distinction). */}
       {view === "back" && (
-        <g stroke="#2a2a32" strokeWidth="0.35" fill="none" opacity="0.85" strokeLinecap="round">
-          {/* Spine */}
-          <line x1="50" y1="44" x2="50" y2="118"/>
-          {/* Trap V */}
-          <path d="M40 38 L50 50 L60 38"/>
-          {/* Lat outlines */}
-          <path d="M33 60 Q36 80 38 95"/>
-          <path d="M67 60 Q64 80 62 95"/>
-          {/* Glute divider */}
-          <path d="M50 110 L50 125"/>
-          {/* Hamstring centerlines */}
-          <path d="M43 132 L43 170" opacity="0.5"/>
-          <path d="M57 132 L57 170" opacity="0.5"/>
+        <g stroke="#2c2c34" strokeWidth="0.45" fill="none" opacity="0.6" strokeLinecap="round">
+          {/* Back-of-neck / hairline notch — only thing that distinguishes back
+              view from a featureless silhouette. */}
+          <path d="M45 28 Q50 30 55 28" opacity="0.55" strokeWidth="0.4"/>
+          {/* Glute cleft — single short line, no full split, no surrounding
+              detail. Just enough to read as "back". */}
+          <line x1="50" y1="112" x2="50" y2="124" opacity="0.45"/>
         </g>
       )}
 
-      {/* Site dots */}
+      {/* Subtle accent rim — picks up the user's chosen accent color */}
+      <path d={FRONT_BODY_PATH} fill="url(#bodyRim)" opacity="0.55" pointerEvents="none"/>
+
+      {/* Injection-site dots */}
       {sites.filter(s => s.view === view).map(s => {
         const stat = statuses[s.id];
         const col = SITE_STATE_COLOR[stat.state];
         const isSelected = selectedId === s.id;
-        // Coordinates were authored against an old viewBox 0 0 100 180 — scale Y to fit 200.
-        const x = s.x;
-        const y = s.y * (200/180);
         const r = isSelected ? 3.4 : 2.5;
         return (
           <g key={s.id} style={{ cursor:"pointer" }} onClick={()=>onSelectSite(s.id)}>
             {isSelected && (
-              <circle cx={x} cy={y} r="6"
-                fill="none" stroke={col} strokeWidth="0.45" opacity="0.6">
+              <circle cx={s.x} cy={s.y} r="6" fill="none" stroke={col} strokeWidth="0.55" opacity="0.7">
                 <animate attributeName="r" values="3.5;8;3.5" dur="1.6s" repeatCount="indefinite"/>
                 <animate attributeName="opacity" values="0.7;0;0.7" dur="1.6s" repeatCount="indefinite"/>
               </circle>
             )}
-            <circle cx={x} cy={y} r={r + 1.8}
-              fill={col} opacity="0.2" filter="url(#bodyShadow)"/>
-            <circle cx={x} cy={y} r={r}
+            <circle cx={s.x} cy={s.y} r={r + 1.8} fill={col} opacity="0.22" filter="url(#bodyShadow)"/>
+            <circle cx={s.x} cy={s.y} r={r}
               fill={col}
-              stroke={isSelected ? "#fff" : "rgba(255,255,255,0.35)"}
-              strokeWidth={isSelected ? 0.5 : 0.3}
-            />
-            <circle cx={x} cy={y} r="6.5" fill="transparent"/>
+              stroke={isSelected ? "#fff" : "rgba(255,255,255,0.4)"}
+              strokeWidth={isSelected ? 0.55 : 0.3}/>
+            {/* Larger transparent target for easier tapping */}
+            <circle cx={s.x} cy={s.y} r="7" fill="transparent"/>
           </g>
         );
       })}
@@ -8820,7 +12383,7 @@ function SiteTrackerScreen({ siteLogs, addSiteLog, restPeriods, setRestPeriods }
   const [view, setView]               = useState("front"); // front | back
   const [filter, setFilter]           = useState("all");   // all | IM | SubQ
   const [selectedId, setSelectedId]   = useState(null);
-  const [tab, setTab]                 = useState("map");   // map | sites | history | settings
+  const [tab, setTab]                 = useState("map");   // map | history
   const [showLog, setShowLog]         = useState(false);
 
   // Compute statuses for every site
@@ -8834,27 +12397,7 @@ function SiteTrackerScreen({ siteLogs, addSiteLog, restPeriods, setRestPeriods }
   const selected = selectedId ? INJECTION_SITES.find(s => s.id === selectedId) : null;
   const selStat = selected ? statuses[selected.id] : null;
 
-  // Smart rotation — find best site (ready, low recent count) per route
-  const recommendNextSite = (route) => {
-    const candidates = INJECTION_SITES.filter(s => s.route === route);
-    const ranked = candidates
-      .map(s => ({ site:s, stat:statuses[s.id] }))
-      .sort((a, b) => {
-        // Priority: fresh → ready → resting (most days first) → overused
-        const stateRank = { fresh:0, ready:1, resting:2, today:3, overused:4 };
-        if (stateRank[a.stat.state] !== stateRank[b.stat.state]) return stateRank[a.stat.state] - stateRank[b.stat.state];
-        // Then prefer site with fewest 30d uses
-        if (a.stat.count30 !== b.stat.count30) return a.stat.count30 - b.stat.count30;
-        // Then prefer site with most days since use
-        return (b.stat.daysAgo ?? 999) - (a.stat.daysAgo ?? 999);
-      });
-    return ranked[0];
-  };
-
-  const nextIM   = recommendNextSite("IM");
-  const nextSubQ = recommendNextSite("SubQ");
-
-  // Site count summary
+  // Per-state site counts for the summary row
   const overusedCount = INJECTION_SITES.filter(s => statuses[s.id].state === "overused").length;
   const restingCount  = INJECTION_SITES.filter(s => statuses[s.id].state === "resting").length;
   const readyCount    = INJECTION_SITES.filter(s => statuses[s.id].state === "ready" || statuses[s.id].state === "fresh").length;
@@ -8879,13 +12422,11 @@ function SiteTrackerScreen({ siteLogs, addSiteLog, restPeriods, setRestPeriods }
         </button>
       </div>
 
-      {/* Tabs */}
-      <div style={{ display:"flex", gap:4, background:C.card, padding:4, borderRadius:11, border:`1px solid ${C.border}` }}>
+      {/* Tabs — visual map for picking sites, history for the log */}
+      <div className="dosr-card" style={{ display:"flex", gap:4, background:C.card, padding:4, borderRadius:11, border:`1px solid ${C.border}` }}>
         {[
-          { id:"map",      l:"Body Map" },
-          { id:"sites",    l:"Sites"    },
-          { id:"history",  l:"History"  },
-          { id:"settings", l:"Rest"     },
+          { id:"map",     l:"Body Map" },
+          { id:"history", l:"History"  },
         ].map(t => {
           const active = tab === t.id;
           return (
@@ -8896,7 +12437,7 @@ function SiteTrackerScreen({ siteLogs, addSiteLog, restPeriods, setRestPeriods }
               border:"none", borderRadius:8, padding:"9px 4px", cursor:"pointer",
               fontSize:11, fontWeight:700, letterSpacing:"-0.005em", fontFamily:C.font,
               boxShadow: active ? "0 0 12px var(--accent-glow)" : "none",
-              transition:"all 200ms ease",
+              transition:"all var(--t-medium) var(--ease-soft)",
             }}>{t.l}</button>
           );
         })}
@@ -8915,7 +12456,7 @@ function SiteTrackerScreen({ siteLogs, addSiteLog, restPeriods, setRestPeriods }
 
             {/* Front/Back toggle + route filter */}
             <div style={{ display:"flex", gap:8 }}>
-              <div style={{ flex:1, display:"flex", gap:3, background:C.card, padding:4, borderRadius:10, border:`1px solid ${C.border}` }}>
+              <div className="dosr-card" style={{ flex:1, display:"flex", gap:3, background:C.card, padding:4, borderRadius:10, border:`1px solid ${C.border}` }}>
                 {[{id:"front",l:"Front"},{id:"back",l:"Back"}].map(v => {
                   const active = view === v.id;
                   return (
@@ -8926,12 +12467,12 @@ function SiteTrackerScreen({ siteLogs, addSiteLog, restPeriods, setRestPeriods }
                       border: active ? "1px solid var(--accent-line)" : "1px solid transparent",
                       borderRadius:7, padding:"6px 4px", cursor:"pointer",
                       fontSize:11, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
-                      transition:"all 180ms ease",
+                      transition:"all var(--t-fast) var(--ease-soft)",
                     }}>{v.l}</button>
                   );
                 })}
               </div>
-              <div style={{ display:"flex", gap:3, background:C.card, padding:4, borderRadius:10, border:`1px solid ${C.border}` }}>
+              <div className="dosr-card" style={{ display:"flex", gap:3, background:C.card, padding:4, borderRadius:10, border:`1px solid ${C.border}` }}>
                 {[
                   { id:"all",  l:"All"  },
                   { id:"IM",   l:"IM"   },
@@ -8989,27 +12530,17 @@ function SiteTrackerScreen({ siteLogs, addSiteLog, restPeriods, setRestPeriods }
                 site={selected}
                 stat={selStat}
                 logs={siteLogs.filter(l => l.siteId === selected.id)}
+                restDays={restPeriods[selected.id] ?? DEFAULT_REST[selected.route]}
+                onChangeRest={(delta)=>{
+                  const current = restPeriods[selected.id] ?? DEFAULT_REST[selected.route];
+                  setRestPeriods(prev => ({
+                    ...prev,
+                    [selected.id]: Math.max(1, Math.min(30, current + delta)),
+                  }));
+                }}
                 onLog={()=>setShowLog(true)}
                 onClose={()=>setSelectedId(null)}
               />
-            )}
-
-            {/* Smart rotation recommendations */}
-            {!selected && (
-              <div style={{
-                background:`linear-gradient(135deg, var(--accent-dim), rgba(0,0,0,0))`,
-                border:`1px solid var(--accent-line)`, borderRadius:14,
-                padding:"13px 14px",
-              }}>
-                <div style={{ display:"flex", alignItems:"center", gap:9, marginBottom:11 }}>
-                  <Ic n="rotate" s={15} col="var(--accent)" sw={2}/>
-                  <div style={{ fontSize:12.5, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.01em" }}>Smart rotation</div>
-                </div>
-                <div style={{ display:"flex", flexDirection:"column", gap:7 }}>
-                  {nextIM && <RotationSuggestion route="IM" rec={nextIM}/>}
-                  {nextSubQ && <RotationSuggestion route="SubQ" rec={nextSubQ}/>}
-                </div>
-              </div>
             )}
 
             {/* Lipodystrophy warning */}
@@ -9033,45 +12564,11 @@ function SiteTrackerScreen({ siteLogs, addSiteLog, restPeriods, setRestPeriods }
           </div>
         )}
 
-        {/* ── SITES LIST TAB ── */}
-        {tab === "sites" && (
-          <div style={{ display:"flex", flexDirection:"column", gap:8, marginTop:10 }}>
-            {INJECTION_SITES.map((site, i) => {
-              const stat = statuses[site.id];
-              const restDays = restPeriods[site.id] ?? DEFAULT_REST[site.route];
-              const col = SITE_STATE_COLOR[stat.state];
-              return (
-                <button key={site.id} onClick={()=>{ setSelectedId(site.id); setView(site.view); setTab("map"); }} style={{
-                  background:C.card, border:`1px solid ${C.border}`, borderRadius:12,
-                  padding:"11px 13px", cursor:"pointer", textAlign:"left",
-                  display:"flex", alignItems:"center", gap:11,
-                  animation:`pageEnter 320ms cubic-bezier(0.16, 1, 0.3, 1) ${i*25}ms backwards`,
-                  transition:"border-color 180ms ease",
-                }}>
-                  <div style={{ width:6, height:36, borderRadius:3, background:col, boxShadow:`0 0 6px ${col}88`, flexShrink:0 }}/>
-                  <div style={{ flex:1, minWidth:0 }}>
-                    <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:2 }}>
-                      <span style={{ fontSize:12.5, fontWeight:700, color:C.white, fontFamily:C.font, letterSpacing:"-0.01em" }}>{site.name}</span>
-                      <span style={{ fontSize:8.5, color: site.route==="IM"?"#a78bfa":"#22d3ee", background: site.route==="IM"?"rgba(167,139,250,0.12)":"rgba(34,211,238,0.12)", border:`1px solid ${site.route==="IM"?"rgba(167,139,250,0.3)":"rgba(34,211,238,0.3)"}`, padding:"1.5px 5px", borderRadius:4, fontWeight:800, letterSpacing:"0.05em" }}>{site.route}</span>
-                    </div>
-                    <div style={{ fontSize:10, color:C.mutedHi, fontFamily:C.mono, fontWeight:500 }}>
-                      {stat.last
-                        ? `Last: ${stat.daysAgo === 0 ? "today" : stat.daysAgo === 1 ? "yesterday" : `${stat.daysAgo}d ago`} · ${stat.count30} use${stat.count30===1?"":"s"} (30d) · rest ${restDays}d`
-                        : `Never used · rest ${restDays}d`}
-                    </div>
-                  </div>
-                  <span style={{ fontSize:9.5, color:col, fontFamily:C.font, fontWeight:800, letterSpacing:"0.05em", textTransform:"uppercase", whiteSpace:"nowrap" }}>{SITE_STATE_LABEL[stat.state]}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
         {/* ── HISTORY TAB ── */}
         {tab === "history" && (
           <div style={{ display:"flex", flexDirection:"column", gap:8, marginTop:10 }}>
             {siteLogs.length === 0 ? (
-              <div style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"32px 16px", textAlign:"center" }}>
+              <div className="dosr-card" style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"32px 16px", textAlign:"center" }}>
                 <Ic n="clock" s={24} col={C.muted}/>
                 <div style={{ fontSize:13, color:C.text, fontWeight:600, fontFamily:C.font, marginTop:8 }}>No site logs yet</div>
                 <div style={{ fontSize:11.5, color:C.mutedHi, marginTop:3, fontFamily:C.font }}>Tap "Log Site" to record an injection.</div>
@@ -9109,56 +12606,6 @@ function SiteTrackerScreen({ siteLogs, addSiteLog, restPeriods, setRestPeriods }
           </div>
         )}
 
-        {/* ── REST PERIODS TAB ── */}
-        {tab === "settings" && (
-          <div style={{ display:"flex", flexDirection:"column", gap:11, marginTop:10 }}>
-            <div style={{
-              background:`linear-gradient(135deg, var(--accent-dim), rgba(0,0,0,0))`,
-              border:`1px solid var(--accent-line)`, borderRadius:13,
-              padding:"12px 14px",
-            }}>
-              <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:5 }}>
-                <Ic n="clock" s={14} col="var(--accent)"/>
-                <div style={{ fontSize:12.5, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.005em" }}>Rest periods</div>
-              </div>
-              <div style={{ fontSize:11, color:C.mutedHi, fontFamily:C.font, lineHeight:1.5 }}>
-                Customize how many days each site needs to recover before being marked "ready" again. Defaults: IM = 7 days, SubQ = 3 days.
-              </div>
-            </div>
-
-            {/* Site rest list */}
-            {INJECTION_SITES.map((site, i) => {
-              const restDays = restPeriods[site.id] ?? DEFAULT_REST[site.route];
-              return (
-                <div key={site.id} style={{
-                  background:C.card, border:`1px solid ${C.border}`, borderRadius:11,
-                  padding:"10px 13px", display:"flex", alignItems:"center", gap:11,
-                  animation:`pageEnter 280ms cubic-bezier(0.16, 1, 0.3, 1) ${i*22}ms backwards`,
-                }}>
-                  <div style={{ flex:1, minWidth:0 }}>
-                    <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-                      <span style={{ fontSize:12, fontWeight:700, color:C.white, fontFamily:C.font, letterSpacing:"-0.005em" }}>{site.name}</span>
-                      <span style={{ fontSize:8.5, color: site.route==="IM"?"#a78bfa":"#22d3ee", background: site.route==="IM"?"rgba(167,139,250,0.12)":"rgba(34,211,238,0.12)", border:`1px solid ${site.route==="IM"?"rgba(167,139,250,0.3)":"rgba(34,211,238,0.3)"}`, padding:"1.5px 5px", borderRadius:4, fontWeight:800, letterSpacing:"0.05em" }}>{site.route}</span>
-                    </div>
-                  </div>
-                  <div style={{ display:"flex", alignItems:"center", gap:6, flexShrink:0 }}>
-                    <button onClick={()=>setRestPeriods(prev => ({ ...prev, [site.id]: Math.max(1, restDays - 1) }))} style={{
-                      width:26, height:26, borderRadius:7, background:C.surface, border:`1px solid ${C.border}`,
-                      color:C.mutedHi, cursor:"pointer",
-                      display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, fontFamily:C.font,
-                    }}>−</button>
-                    <span style={{ fontSize:13, color:"var(--accent)", fontFamily:C.mono, fontWeight:800, minWidth:36, textAlign:"center" }}>{restDays}d</span>
-                    <button onClick={()=>setRestPeriods(prev => ({ ...prev, [site.id]: Math.min(30, restDays + 1) }))} style={{
-                      width:26, height:26, borderRadius:7, background:C.surface, border:`1px solid ${C.border}`,
-                      color:C.mutedHi, cursor:"pointer",
-                      display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, fontFamily:C.font,
-                    }}>+</button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </div>
 
       {/* Log site modal */}
@@ -9175,7 +12622,7 @@ function SiteTrackerScreen({ siteLogs, addSiteLog, restPeriods, setRestPeriods }
 
 function SiteSummaryStat({ label, count, color }) {
   return (
-    <div style={{
+    <div className="dosr-card" style={{
       flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:11,
       padding:"10px 8px", textAlign:"center", position:"relative", overflow:"hidden",
     }}>
@@ -9186,31 +12633,7 @@ function SiteSummaryStat({ label, count, color }) {
   );
 }
 
-function RotationSuggestion({ route, rec }) {
-  const col = SITE_STATE_COLOR[rec.stat.state];
-  return (
-    <div style={{
-      background:C.card, border:`1px solid ${C.border}`, borderRadius:10,
-      padding:"9px 11px", display:"flex", alignItems:"center", gap:10,
-    }}>
-      <div style={{ width:30, height:30, borderRadius:9, background: route==="IM"?"rgba(167,139,250,0.12)":"rgba(34,211,238,0.12)", border:`1px solid ${route==="IM"?"rgba(167,139,250,0.3)":"rgba(34,211,238,0.3)"}`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
-        <span style={{ fontSize:10, color: route==="IM"?"#a78bfa":"#22d3ee", fontWeight:800, fontFamily:C.font, letterSpacing:"0.05em" }}>{route}</span>
-      </div>
-      <div style={{ flex:1, minWidth:0 }}>
-        <div style={{ fontSize:12, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.005em" }}>{rec.site.name}</div>
-        <div style={{ fontSize:10, color:C.mutedHi, fontFamily:C.mono, fontWeight:500, marginTop:1 }}>
-          {rec.stat.last
-            ? `Last used ${rec.stat.daysAgo === 0 ? "today" : `${rec.stat.daysAgo}d ago`}`
-            : "Never used"}
-          {" · "}{rec.stat.count30} in 30d
-        </div>
-      </div>
-      <span style={{ fontSize:9, color:col, background:`${col}1a`, border:`1px solid ${col}55`, padding:"2px 7px", borderRadius:5, fontWeight:800, letterSpacing:"0.05em", textTransform:"uppercase", fontFamily:C.font, whiteSpace:"nowrap" }}>{SITE_STATE_LABEL[rec.stat.state]}</span>
-    </div>
-  );
-}
-
-function SelectedSiteCard({ site, stat, logs, onLog, onClose }) {
+function SelectedSiteCard({ site, stat, logs, restDays, onChangeRest, onLog, onClose }) {
   const col = SITE_STATE_COLOR[stat.state];
   // Last 5 logs at this site
   const recent = [...logs].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0, 5);
@@ -9288,6 +12711,34 @@ function SelectedSiteCard({ site, stat, logs, onLog, onClose }) {
         </div>
       )}
 
+      {/* Rest period — adjusts how many days this site has to wait before
+          flipping back to "ready" after use. Default by route. */}
+      {onChangeRest && (
+        <div style={{
+          background:C.surface, border:`1px solid ${C.border}`, borderRadius:8,
+          padding:"8px 11px", marginBottom:10,
+          display:"flex", alignItems:"center", justifyContent:"space-between", gap:10,
+        }}>
+          <div style={{ minWidth:0 }}>
+            <div style={{ fontSize:9, color:C.mutedHi, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", fontFamily:C.font }}>Rest period</div>
+            <div style={{ fontSize:10.5, color:C.muted, fontFamily:C.font, marginTop:1 }}>Days until "ready" again</div>
+          </div>
+          <div style={{ display:"flex", alignItems:"center", gap:6, flexShrink:0 }}>
+            <button onClick={()=>onChangeRest(-1)} style={{
+              width:26, height:26, borderRadius:7, background:C.card, border:`1px solid ${C.border}`,
+              color:C.mutedHi, cursor:"pointer",
+              display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, fontFamily:C.font,
+            }}>−</button>
+            <span style={{ fontSize:13, color:"var(--accent)", fontFamily:C.mono, fontWeight:800, minWidth:34, textAlign:"center" }}>{restDays}d</span>
+            <button onClick={()=>onChangeRest(1)} style={{
+              width:26, height:26, borderRadius:7, background:C.card, border:`1px solid ${C.border}`,
+              color:C.mutedHi, cursor:"pointer",
+              display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, fontFamily:C.font,
+            }}>+</button>
+          </div>
+        </div>
+      )}
+
       <button onClick={onLog} style={{
         width:"100%", background:`linear-gradient(135deg, var(--accent), var(--accent-hi))`,
         color:"#000", border:"none", borderRadius:10,
@@ -9326,7 +12777,7 @@ function SiteLogModal({ onClose, preselectSite, onSave }) {
   };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:55, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{
         background:C.surface, borderRadius:"24px 24px 0 0",
         padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none",
@@ -9414,7 +12865,7 @@ function SiteLogModal({ onClose, preselectSite, onSave }) {
                 border: `1px solid ${active ? "var(--accent-line)" : C.border}`,
                 borderRadius:8, padding:"7px 4px", cursor:"pointer",
                 fontSize:10.5, fontWeight:700, fontFamily:C.font,
-                transition:"all 180ms ease",
+                transition:"all var(--t-fast) var(--ease-soft)",
               }}>{r.l}</button>
             );
           })}
@@ -9431,7 +12882,7 @@ function SiteLogModal({ onClose, preselectSite, onSave }) {
                 border:`1px solid ${active ? "var(--accent-line)" : C.border}`,
                 borderRadius:9, padding:"8px 11px", cursor:"pointer", textAlign:"left",
                 display:"flex", alignItems:"center", gap:9,
-                transition:"all 180ms ease",
+                transition:"all var(--t-fast) var(--ease-soft)",
               }}>
                 <div style={{ width:6, height:6, borderRadius:"50%", background: active ? "var(--accent)" : C.muted, flexShrink:0, boxShadow: active ? "0 0 6px var(--accent)" : "none" }}/>
                 <span style={{ flex:1, fontSize:11.5, fontWeight: active?700:600, color: active?C.white:C.text, fontFamily:C.font, letterSpacing:"-0.005em" }}>{site.name}</span>
@@ -9449,7 +12900,7 @@ function SiteLogModal({ onClose, preselectSite, onSave }) {
           cursor: valid?"pointer":"default",
           fontSize:13.5, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
           boxShadow: valid ? "0 0 14px var(--accent-glow)" : "none",
-          transition:"all 200ms ease",
+          transition:"all var(--t-medium) var(--ease-soft)",
         }}>
           Log Injection
         </button>
@@ -9473,7 +12924,7 @@ function MoreSheet({ onClose, onPick }) {
     { id:"customize",    ic:"spark",   l:"Settings",       sub:"Units, accent, layout",             c:C.violet       },
   ];
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 0.2s ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 0.2s ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 32px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 18px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:18 }}>
@@ -9487,10 +12938,10 @@ function MoreSheet({ onClose, onPick }) {
         </div>
         <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
           {ITEMS.map(it => (
-            <button key={it.id} onClick={()=>{ onPick(it.id); onClose(); }} style={{
+            <button className="dosr-card" key={it.id} onClick={()=>{ onPick(it.id); onClose(); }} style={{
               background:C.card, border:`1px solid ${C.border}`, borderRadius:13,
               padding:"13px 14px", cursor:"pointer", display:"flex", alignItems:"center", gap:13,
-              textAlign:"left", transition:"all 0.15s",
+              textAlign:"left", transition:"all var(--t-fast) var(--ease-soft)",
             }}>
               <div style={{ width:38, height:38, borderRadius:11, background:`${it.c}1a`, border:`1px solid ${it.c}33`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
                 <Ic n={it.ic} s={18} col={it.c} sw={2}/>
@@ -9518,9 +12969,321 @@ function MoreSheet({ onClose, onPick }) {
 }
 
 // ─── LIBRARY ──────────────────────────────────────────────────────────────────
+// Map a compound to a mechanism-animation variant. Pure function so it can be
+// reused from both the list and the detail view. Returns null if there's no
+// matching animation — in which case the detail view just renders the text.
+const compoundMechType = (p) => {
+  // GH / IGF axis — secretagogues, GHRH analogues, direct GH, IGF, gonadotropins
+  // (HCG drives the same Leydig-cell pathway visually), and CNP (growth-plate).
+  if (p.cls === "GHRP" || p.cls === "GHRH analogue" || p.cls === "GH secretagogue"
+   || p.cls === "Growth hormone" || p.cls === "GH fragment" || p.cls === "Growth factor"
+   || p.cls === "Gonadotropin" || p.cls === "CNP analogue") return "gh";
+
+  // GLP-1 family and amylin (similar gut/appetite axis)
+  if (p.cat === "glp1" || p.cls === "Amylin analogue") return "glp1";
+
+  // Estrogen receptor space — SERMs plus direct estrogen/progestin agonists
+  if (p.cls === "SERM" || p.cls === "Estrogen" || p.cls === "Progestin") return "serm";
+
+  // Aromatase inhibition
+  if (p.cls === "Aromatase inhibitor") return "ai";
+
+  // Steroid receptor agonism — all AAS subclasses, plus DHEA (adrenal androgen precursor)
+  if (p.cat === "steroid" || p.cls === "Adrenal hormone") return "aas";
+
+  // SARMs — PPARδ gets fat-oxidation; others (incl. Myostatin inhibitor + REV-ERB) share sarm anim
+  if (p.cat === "sarm" && p.cls === "PPARδ agonist") return "fatox";
+  if (p.cat === "sarm") return "sarm";
+
+  // Kinase blockade — FGFR inhibitors (Erdafitinib, Pemigatinib, Futibatinib, etc.) share sarm-style receptor block
+  if (p.cls === "FGFR inhibitor" || p.cls === "FGFR1-3 inhibitor" || p.cls === "Irreversible FGFR") return "sarm";
+
+  // 5α-reductase enzyme inhibition (Finasteride, Dutasteride)
+  if (p.cls === "5α-reductase") return "fivealpha";
+
+  // Healing / immune / anti-inflammatory peptides + tetrapeptides + bile-acid liver protection
+  if (p.cls === "Stable peptide" || p.cls === "Thymosin β4 frag" || p.cls === "Copper peptide"
+   || p.cls === "Antimicrobial" || p.cls === "Immunomodulator" || p.cls === "Tetrapeptide"
+   || p.cls === "Anti-angiogenic" || p.cls === "Bile acid") return "healing";
+
+  // Brain / cognition / sleep — nootropics, neuropeptides, neurosteroids, choline sources, amino acids, melatonin (Hormone)
+  if (p.cls === "Anxiolytic" || p.cls === "Nootropic" || p.cls === "Neuropeptide"
+   || p.cls === "Neurosteroid" || p.cls === "Choline source" || p.cls === "Amino acid"
+   || p.cls === "Hormone") return "nootropic";
+
+  // Melanocortin family
+  if (p.cls === "Melanocortin" || p.cls === "α-MSH fragment") return "melanocortin";
+
+  // Dopamine receptor agonists
+  if (p.cls === "Dopamine agonist") return "dopamine";
+
+  // Autophagy / mTOR / polyamines
+  if (p.cls === "mTOR inhibitor" || p.cls === "Polyamine") return "mtor";
+
+  // Insulin / glucose / kidney transport — biguanides, alkaloids, insulins, vasopressin, NNMT, alpha-glucosidase, pseudovitamin (inositol)
+  if (p.cls === "Biguanide" || p.cls === "Alkaloid" || p.cls === "Rapid insulin"
+   || p.cls === "Regular insulin" || p.cls === "α-glucosidase inhibitor"
+   || p.cls === "NNMT inhibitor" || p.cls === "Vasopressin analogue"
+   || p.cls === "Pseudovitamin") return "insulin";
+
+  // Vasodilation / blood pressure — PDE5, generic vasodilators, ACE/ARB
+  if (p.cls === "PDE5 inhibitor" || p.cls === "Vasodilator"
+   || p.cls === "ACE inhibitor" || p.cls === "ARB / PPARγ partial agonist") return "pde5";
+
+  // Wakefulness
+  if (p.cls === "Wakefulness agent") return "wakefulness";
+
+  // Mitochondrial — NAD+ precursors, mitochondrial peptides, antioxidants, thyroid (metabolic rate driver)
+  if (p.cls === "NAD+ precursor" || p.cls === "Performance"
+   || p.cls === "Mitochondrial" || p.cls === "Antioxidant"
+   || p.cls === "Thyroid hormone") return "mitochondria";
+
+  // Vitamin / mineral transport — fat & water soluble vitamins, minerals, trace minerals
+  if (p.cls === "Fat-soluble vitamin" || p.cls === "Water-soluble vitamin"
+   || p.cls === "Mineral" || p.cls === "Trace mineral") return "vitamin";
+
+  // HPA modulation / hormone-receptor flavonoids
+  if (p.cls === "Adaptogen" || p.cls === "Flavonoid") return "adaptogen";
+
+  // Membrane fatty acids
+  if (p.cls === "Essential fatty acid") return "omega";
+
+  // Plant compounds — botanicals + ecdysteroids
+  if (p.cls === "Botanical" || p.cls === "Ecdysteroid") return "botanical";
+
+  // Final safety net — mitochondria is generic enough to imply cellular activity
+  // for any class we missed. Better than no animation at all per the same-template goal.
+  return "mitochondria";
+};
+
+// Merge COMPOUND_DETAILS with LIBRARY-level fallbacks so every compound can
+// render the same template (mechanism, dosing, benefits, side effects). Studies
+// only appear when COMPOUND_DETAILS has them — fabricated research would be
+// dishonest.
+const getCompoundDetail = (p) => {
+  const det = COMPOUND_DETAILS[p.name] || {};
+  return {
+    mechanism: det.mechanism || p.mech || CLASS_MECHANISMS[p.cls] || `${p.cls} — detailed mechanism not yet catalogued. Class indicates general action.`,
+    dosing: det.dosing || p.dosing || `Compound-specific dosing protocol not yet catalogued. ${p.cls} compounds vary widely — refer to clinical literature or a qualified clinician.`,
+    benefits: det.benefits || p.benefits || ["Effects depend on individual response, dose, and stack context", "See description above for primary research uses", "Class-specific behaviour: see Mechanism section"],
+    sideEffects: det.sideEffects || p.sideEffects || ["Side-effect profile varies by dose and duration", "Refer to primary literature for compound-specific adverse events", "Discontinue and consult a clinician if unexpected symptoms appear"],
+    studies: det.studies || [],
+  };
+};
+
+// Full-page detail view for a single compound. Replaces the old inline expand
+// pattern — back button at top, all sections always present, same template
+// for every compound regardless of whether it has hand-authored deep details.
+function CompoundDetailView({ compound, onBack, onAddToStack, doses, symptomEntries, customSymptoms }) {
+  const p = compound;
+  const cmeta = CATEGORIES.find(c=>c.id===p.cat) || { c:C.muted, l:p.cat };
+  const cmcol = p.custom ? C.violet : cmeta.c;
+  const detail = getCompoundDetail(p);
+  const mechType = compoundMechType(p);
+
+  const SectionHeader = ({label, color, ic}) => (
+    <div style={{ display:"flex", alignItems:"center", gap:6, fontSize:9.5, color:color||C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginTop:14, marginBottom:7, fontFamily:C.font }}>
+      {ic && <Ic n={ic} s={11} col={color||C.mutedHi} sw={2.2}/>}
+      {label}
+    </div>
+  );
+
+  // Personal side-effect history (kept identical to the old inline version)
+  const personalHistory = (() => {
+    const myDoseIds = new Set((doses || []).filter(d => d.peptide === p.name).map(d => d.id));
+    const myEntries = (symptomEntries || []).filter(e => e.linkedDoseId && myDoseIds.has(e.linkedDoseId));
+    if (myEntries.length === 0) return null;
+    const byId = {};
+    myEntries.forEach(e => {
+      if (!byId[e.symptomId]) byId[e.symptomId] = { count:0, total:0, last:e.date };
+      byId[e.symptomId].count++;
+      byId[e.symptomId].total += (e.severity || 0);
+      if (e.date > byId[e.symptomId].last) byId[e.symptomId].last = e.date;
+    });
+    const allSymptoms = [...SYMPTOMS, ...(customSymptoms || [])];
+    const rows = Object.entries(byId)
+      .map(([sid, v]) => {
+        const sym = allSymptoms.find(s => s.id === sid);
+        return sym ? { sym, count:v.count, avg:(v.total/v.count), last:v.last } : null;
+      })
+      .filter(Boolean)
+      .sort((a,b) => b.avg - a.avg);
+    if (rows.length === 0) return null;
+    return rows;
+  })();
+
+  return (
+    <div style={{ display:"flex", flexDirection:"column", gap:11, animation:"pageEnter 320ms var(--ease-out-expo)" }}>
+      {/* Back button */}
+      <button onClick={onBack} style={{
+        alignSelf:"flex-start",
+        background:C.card, border:`1px solid ${C.border}`, borderRadius:10,
+        padding:"7px 12px 7px 8px", cursor:"pointer",
+        display:"flex", alignItems:"center", gap:5,
+        fontSize:12, fontWeight:700, color:C.text, fontFamily:C.font, letterSpacing:"-0.005em",
+      }}>
+        <Ic n="chevL" s={14} col="var(--accent)" sw={2.4}/>
+        Back
+      </button>
+
+      {/* Compound title card */}
+      <div style={{ background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`, border:`1px solid ${cmcol}66`, borderRadius:14, padding:"16px 16px 14px", position:"relative", overflow:"hidden", boxShadow:`0 0 18px ${cmcol}30` }}>
+        <div style={{ position:"absolute", left:0, top:14, bottom:14, width:3, background:cmcol, borderRadius:"0 2px 2px 0", opacity:0.9 }}/>
+        <div style={{ paddingLeft:9, position:"relative" }}>
+          <div style={{ fontSize:10, color:cmcol, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:4, fontFamily:C.font }}>{cmeta.l}</div>
+          <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+            <div style={{ fontSize:22, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.025em" }}>{p.name}</div>
+            <span style={{
+              background: p.risk==="High"?C.redDim:p.risk==="Medium"?C.amberDim:C.emDim,
+              color:    p.risk==="High"?C.red:p.risk==="Medium"?C.amber:C.em,
+              border:`1px solid ${p.risk==="High"?C.redLine:p.risk==="Medium"?C.amberLine:C.emLine}`,
+              fontSize:9, fontWeight:700, padding:"3px 7px", borderRadius:5,
+              letterSpacing:"0.05em", textTransform:"uppercase", fontFamily:C.font,
+            }}>{p.risk}</span>
+            {p.custom && <span style={{ fontSize:9, color:C.violet, background:"rgba(167,139,250,0.15)", border:"1px solid rgba(167,139,250,0.35)", padding:"2px 7px", borderRadius:5, fontWeight:700, letterSpacing:"0.06em", textTransform:"uppercase", fontFamily:C.font }}>Custom</span>}
+          </div>
+          <div style={{ fontSize:11, color:C.mutedHi, marginTop:4, fontFamily:C.mono, fontWeight:500 }}>{p.cls} · t½ {p.hl} · {p.unit}</div>
+        </div>
+      </div>
+
+      {/* Description */}
+      <p style={{ fontSize:12.5, color:C.text, lineHeight:1.65, fontFamily:C.font, fontWeight:400, margin:0 }}>
+        {p.desc || "Description not yet catalogued for this compound."}
+      </p>
+
+      {/* Category / Half-life / Route grid */}
+      <div style={{ display:"flex", gap:6 }}>
+        {[{l:"Category",v:cmeta.l},{l:"Half-life",v:p.hl},{l:"Route",v:p.route}].map(m=>(
+          <div key={m.l} style={{ flex:1, background:C.surface, borderRadius:9, padding:"9px 8px", border:`1px solid ${C.border}` }}>
+            <div style={{ fontSize:9, color:C.mutedHi, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", fontFamily:C.font }}>{m.l}</div>
+            <div style={{ fontSize:11, fontWeight:700, color:C.white, marginTop:3, fontFamily:m.l==="Half-life"?C.mono:C.font, letterSpacing:"-0.005em" }}>{m.v}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Add to stack */}
+      <button
+        onClick={onAddToStack}
+        style={{
+          width:"100%",
+          background: `linear-gradient(135deg, var(--accent), var(--accent-hi))`,
+          color:"#000", border:"none", borderRadius:11,
+          padding:"12px", cursor:"pointer",
+          fontSize:13, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
+          display:"flex", alignItems:"center", justifyContent:"center", gap:6,
+          boxShadow:"0 0 14px var(--accent-glow)",
+          transition:"transform var(--t-fast) var(--ease-spring)",
+        }}
+        onMouseDown={e=>e.currentTarget.style.transform="scale(0.97)"}
+        onMouseUp={e=>e.currentTarget.style.transform="scale(1)"}
+        onMouseLeave={e=>e.currentTarget.style.transform="scale(1)"}
+      >
+        <Ic n="plus" s={14} col="#000" sw={2.6}/>
+        Add to stack
+      </button>
+
+      {/* Mechanism — always */}
+      <div style={{ animation:"pageEnter 360ms 60ms var(--ease-out-expo) backwards" }}>
+        <SectionHeader label="Mechanism" ic="spark" color={cmcol}/>
+        {mechType && <MechanismAnim type={mechType} accent={cmcol}/>}
+        <p style={{ fontSize:12, color:C.text, lineHeight:1.6, fontFamily:C.font, marginBottom:0 }}>
+          <GlossaryText>{detail.mechanism}</GlossaryText>
+        </p>
+      </div>
+
+      {/* Typical Dosing */}
+      <div style={{ animation:"pageEnter 360ms 130ms var(--ease-out-expo) backwards" }}>
+        <SectionHeader label="Typical Dosing" ic="vial" color={cmcol}/>
+        <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:9, padding:"10px 11px" }}>
+          <p style={{ fontSize:11.5, color:C.text, lineHeight:1.5, fontFamily:C.font, fontWeight:500, margin:0 }}>
+            <GlossaryText>{detail.dosing}</GlossaryText>
+          </p>
+        </div>
+        <div style={{ marginTop:7, padding:"7px 10px", background:"rgba(251,191,36,0.06)", border:"1px solid rgba(251,191,36,0.22)", borderRadius:8, display:"flex", alignItems:"flex-start", gap:7 }}>
+          <Ic n="warn" s={11} col="#fbbf24" sw={2}/>
+          <span style={{ fontSize:10, color:"#fbbf24", fontFamily:C.font, fontWeight:600, lineHeight:1.4, letterSpacing:"-0.005em" }}>
+            Not medical advice. Dosing here is observational — research literature and community use, not a prescription. Talk to a qualified clinician before starting anything.
+          </span>
+        </div>
+      </div>
+
+      {/* Benefits */}
+      <div style={{ animation:"pageEnter 360ms 200ms var(--ease-out-expo) backwards" }}>
+        <SectionHeader label="Benefits" ic="check" color="#10b981"/>
+        <div style={{ display:"flex", flexDirection:"column", gap:5 }}>
+          {detail.benefits.map((b,i) => (
+            <div key={i} style={{ display:"flex", gap:8, padding:"7px 10px", background:"rgba(16,185,129,0.06)", border:"1px solid rgba(16,185,129,0.18)", borderRadius:8 }}>
+              <span style={{ color:"#10b981", fontWeight:800, fontFamily:C.mono, fontSize:11, flexShrink:0, lineHeight:1.4 }}>+</span>
+              <span style={{ fontSize:11.5, color:C.text, lineHeight:1.45, fontFamily:C.font }}><GlossaryText>{b}</GlossaryText></span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Side Effects */}
+      <div style={{ animation:"pageEnter 360ms 270ms var(--ease-out-expo) backwards" }}>
+        <SectionHeader label="Side Effects" ic="warn" color="#fb7185"/>
+        <div style={{ display:"flex", flexDirection:"column", gap:5 }}>
+          {detail.sideEffects.map((s,i) => (
+            <div key={i} style={{ display:"flex", gap:8, padding:"7px 10px", background:"rgba(251,113,133,0.06)", border:"1px solid rgba(251,113,133,0.18)", borderRadius:8 }}>
+              <span style={{ color:"#fb7185", fontWeight:800, fontFamily:C.mono, fontSize:11, flexShrink:0, lineHeight:1.4 }}>−</span>
+              <span style={{ fontSize:11.5, color:C.text, lineHeight:1.45, fontFamily:C.font }}><GlossaryText>{s}</GlossaryText></span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Research — only when present */}
+      {detail.studies && detail.studies.length > 0 && (
+        <div style={{ animation:"pageEnter 360ms 340ms var(--ease-out-expo) backwards" }}>
+          <SectionHeader label="Research" ic="book" color={cmcol}/>
+          <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+            {detail.studies.map((s,i) => (
+              <div key={i} style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:9, padding:"9px 11px" }}>
+                <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:4 }}>
+                  <span style={{ fontSize:9.5, color:cmcol, fontWeight:800, fontFamily:C.mono, letterSpacing:"0.04em" }}>{s.year}</span>
+                  {s.journal && <span style={{ fontSize:9, color:C.mutedHi, fontWeight:600, fontFamily:C.mono, fontStyle:"italic" }}>{s.journal}</span>}
+                </div>
+                <div style={{ fontSize:11.5, color:C.text, lineHeight:1.5, fontFamily:C.font }}>{s.finding}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Personal side-effect history */}
+      {personalHistory && (
+        <div style={{ animation:"pageEnter 360ms 410ms var(--ease-out-expo) backwards" }}>
+          <SectionHeader label="Your side-effect history" ic="activity" color="#fbbf24"/>
+          <div style={{ display:"flex", flexDirection:"column", gap:5 }}>
+            {personalHistory.map(r => {
+              const sevC = r.avg >= 7 ? "#fb7185" : r.avg >= 4 ? "#fbbf24" : C.cyan;
+              return (
+                <div key={r.sym.id} style={{ display:"flex", alignItems:"center", gap:9, padding:"8px 11px", background:C.surface, border:`1px solid ${C.border}`, borderRadius:9 }}>
+                  <span style={{ fontSize:15 }}>{r.sym.e || "•"}</span>
+                  <div style={{ flex:1, minWidth:0 }}>
+                    <div style={{ fontSize:11.5, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em" }}>{r.sym.name}</div>
+                    <div style={{ fontSize:9.5, color:C.mutedHi, fontFamily:C.mono, marginTop:1 }}>{r.count}× logged · last {new Date(r.last).toLocaleDateString(undefined, { month:"short", day:"numeric" })}</div>
+                  </div>
+                  <span style={{ fontSize:11, color:sevC, fontWeight:800, fontFamily:C.mono, background:`${sevC}15`, border:`1px solid ${sevC}33`, padding:"2px 7px", borderRadius:5 }}>
+                    {r.avg.toFixed(1)}/10
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <div style={{ fontSize:10, color:C.mutedHi, fontFamily:C.font, marginTop:6, lineHeight:1.5 }}>
+            Aggregated from symptoms you've linked to {p.name} doses.
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function LibScreen({ customCompounds, addCustomCompound, protocols, addProtocol, updateProtocol, doses = [], symptomEntries = [], customSymptoms = [] }) {
   const [q, setQ]       = useState("");
-  const [exp, setExp]   = useState(null);
+  const [selected, setSelected] = useState(null); // compound object | null — null shows the list, an object shows that compound's detail page
   const [cat, setCat]   = useState("all");
   const [showAdd, setShowAdd] = useState(false);
   const [showRequest, setShowRequest] = useState(false);
@@ -9543,6 +13306,77 @@ function LibScreen({ customCompounds, addCustomCompound, protocols, addProtocol,
 
   const TABS = [{id:"all",l:"All"}, ...CATEGORIES, ...(customCompounds.length?[{id:"custom",l:"Custom",c:C.violet}]:[])];
 
+  // ── DETAIL VIEW ────────────────────────────────────────────────
+  // When a compound is selected, the entire screen becomes the detail page.
+  // Back button returns to the list with all search/filter state preserved.
+  if (selected) {
+    return (
+      <div style={{ display:"flex", flexDirection:"column", gap:11 }}>
+        <CompoundDetailView
+          compound={selected}
+          onBack={()=>setSelected(null)}
+          onAddToStack={()=>setStackPickerFor(selected)}
+          doses={doses}
+          symptomEntries={symptomEntries}
+          customSymptoms={customSymptoms}
+        />
+
+        {/* Stack-picker and confirmation overlays still live here so they sit
+            on top of the detail page when triggered from the Add to stack button. */}
+        {stackPickerFor && (
+          <StackPickerModal
+            compound={stackPickerFor}
+            stacks={protocols || []}
+            onClose={()=>setStackPickerFor(null)}
+            onPick={(stackId) => {
+              const cmp = stackPickerFor;
+              const unit = (cmp.unit || "").toLowerCase();
+              const item = {
+                compound: cmp.name,
+                dose: unit === "mcg" ? "250mcg" : unit === "mg" ? "10mg" : unit === "iu" ? "2IU" : "100mg",
+                freq: "Daily",
+              };
+              if (stackId === "__new__") {
+                const n = (protocols || []).length + 1;
+                const id = `s${Date.now()}`;
+                addProtocol({ id, name: `Stack ${n}`, items: [item], weeks: 8 });
+                setJustAddedTo({ compound: cmp.name, stackName: `Stack ${n}` });
+              } else {
+                const target = (protocols || []).find(p => p.id === stackId);
+                const existingItems = (target && Array.isArray(target.items)) ? target.items : [];
+                const exists = existingItems.some(it => it.compound === cmp.name);
+                if (!exists) {
+                  updateProtocol(stackId, p => ({ ...p, items: [...(Array.isArray(p.items) ? p.items : []), item] }));
+                }
+                setJustAddedTo({ compound: cmp.name, stackName: target?.name || "stack" });
+              }
+              haptic("medium");
+              setStackPickerFor(null);
+              setTimeout(()=>setJustAddedTo(null), 2400);
+            }}
+          />
+        )}
+
+        {justAddedTo && (
+          <div style={{
+            position:"absolute", left:"50%", bottom:110, transform:"translateX(-50%)",
+            background:"var(--accent-dim)", border:"1px solid var(--accent-line)",
+            color:"var(--accent)", borderRadius:11, padding:"10px 14px",
+            display:"flex", alignItems:"center", gap:8,
+            fontSize:12, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em",
+            boxShadow:"0 0 16px var(--accent-glow)",
+            animation:"pageEnter 280ms var(--ease-out-expo)",
+            zIndex:30, pointerEvents:"none",
+          }}>
+            <Ic n="check" s={14} col="var(--accent)" sw={2.5}/>
+            {justAddedTo.compound} → {justAddedTo.stackName}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ── LIST VIEW ──────────────────────────────────────────────────
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:11 }}>
       <div style={{ marginBottom:2, display:"flex", justifyContent:"space-between", alignItems:"flex-end", gap:8 }}>
@@ -9551,7 +13385,7 @@ function LibScreen({ customCompounds, addCustomCompound, protocols, addProtocol,
           <div style={{ fontSize:28, fontWeight:800, color:C.white, fontFamily:C.font, lineHeight:1.1, marginTop:3, letterSpacing:"-0.03em" }}>Library</div>
         </div>
         <div style={{ display:"flex", gap:6, flexShrink:0 }}>
-          <button onClick={()=>setShowRequest(true)} style={{
+          <button className="dosr-card" onClick={()=>setShowRequest(true)} style={{
             background:C.card, color:"var(--accent)", border:`1px solid var(--accent-line)`, borderRadius:10, padding:"8px 11px", cursor:"pointer",
             fontSize:11, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em",
             display:"flex", alignItems:"center", gap:5,
@@ -9597,7 +13431,7 @@ function LibScreen({ customCompounds, addCustomCompound, protocols, addProtocol,
               fontSize:11, fontWeight:700, letterSpacing:"-0.01em", fontFamily:C.font,
               boxShadow: active ? `0 0 10px ${t.c?`${t.c}66`:"var(--accent-glow)"}` : "none",
               display:"flex", alignItems:"center", gap:6,
-              transition:"all 0.15s",
+              transition:"all var(--t-fast) var(--ease-soft)",
             }}>
               {t.l}
               <span style={{ fontSize:9.5, fontWeight:700, opacity:0.7 }}>{count}</span>
@@ -9613,18 +13447,16 @@ function LibScreen({ customCompounds, addCustomCompound, protocols, addProtocol,
       {list.map(p => {
         const cmeta = CATEGORIES.find(c=>c.id===p.cat) || { c:C.muted, l:p.cat };
         const cmcol = p.custom ? C.violet : cmeta.c;
-        const isExp = exp === p.id;
         return (
           <div key={p.id}>
-            <div onClick={()=>setExp(isExp?null:p.id)}
+            <div onClick={()=>{ haptic("light"); setSelected(p); }}
               style={{
-                background: isExp ? `linear-gradient(135deg, ${C.card}, ${C.cardHi})` : C.card,
-                border:`1px solid ${isExp?cmcol+"66":C.border}`,
+                background: C.card,
+                border:`1px solid ${C.border}`,
                 borderRadius:13,
                 padding:"12px 14px",
                 cursor:"pointer",
-                transition:"all 0.2s",
-                boxShadow: isExp ? `0 0 14px ${cmcol}40` : "none",
+                transition:"all var(--t-medium) var(--ease-soft)",
                 position:"relative", overflow:"hidden",
               }}>
               <div style={{ position:"absolute", left:0, top:12, bottom:12, width:3, background:cmcol, borderRadius:"0 2px 2px 0", opacity:0.85 }}/>
@@ -9644,161 +13476,9 @@ function LibScreen({ customCompounds, addCustomCompound, protocols, addProtocol,
                     fontSize:8.5, fontWeight:700, padding:"3px 7px", borderRadius:5,
                     letterSpacing:"0.05em", textTransform:"uppercase", fontFamily:C.font,
                   }}>{p.risk}</span>
-                  <div style={{ transform: isExp?"rotate(90deg)":"rotate(0)", transition:"transform 0.2s" }}>
-                    <Ic n="chevR" s={13} col={isExp?cmcol:C.mutedHi}/>
-                  </div>
+                  <Ic n="chevR" s={13} col={C.mutedHi}/>
                 </div>
               </div>
-              {isExp && (
-                <div style={{ marginTop:12, paddingTop:12, borderTop:`1px solid ${C.sub}`, animation:"slideUp 0.2s ease", paddingLeft:7 }}>
-                  <p style={{ fontSize:12.5, color:C.text, lineHeight:1.65, marginBottom:12, fontFamily:C.font, fontWeight:400 }}>{p.desc}</p>
-                  <div style={{ display:"flex", gap:6 }}>
-                    {[{l:"Category",v:cmeta.l},{l:"Half-life",v:p.hl},{l:"Route",v:p.route}].map(m=>(
-                      <div key={m.l} style={{ flex:1, background:C.surface, borderRadius:9, padding:"9px 8px", border:`1px solid ${C.border}` }}>
-                        <div style={{ fontSize:9, color:C.mutedHi, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", fontFamily:C.font }}>{m.l}</div>
-                        <div style={{ fontSize:11, fontWeight:700, color:C.white, marginTop:3, fontFamily:m.l==="Half-life"?C.mono:C.font, letterSpacing:"-0.005em" }}>{m.v}</div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Add to stack */}
-                  <button
-                    onClick={(e)=>{ e.stopPropagation(); setStackPickerFor(p); }}
-                    style={{
-                      width:"100%", marginTop:11,
-                      background: `linear-gradient(135deg, var(--accent), var(--accent-hi))`,
-                      color:"#000", border:"none", borderRadius:10,
-                      padding:"10px 12px", cursor:"pointer",
-                      fontSize:12, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
-                      display:"flex", alignItems:"center", justifyContent:"center", gap:6,
-                      boxShadow:"0 0 12px var(--accent-glow)",
-                      transition:"transform 180ms var(--ease-spring)",
-                    }}
-                    onMouseDown={e=>e.currentTarget.style.transform="scale(0.96)"}
-                    onMouseUp={e=>e.currentTarget.style.transform="scale(1)"}
-                    onMouseLeave={e=>e.currentTarget.style.transform="scale(1)"}
-                  >
-                    <Ic n="plus" s={13} col="#000" sw={2.6}/>
-                    Add to stack
-                  </button>
-
-                  {/* Deep details if available */}
-                  {COMPOUND_DETAILS[p.name] && (() => {
-                    const det = COMPOUND_DETAILS[p.name];
-                    const SectionHeader = ({label, color, ic}) => (
-                      <div style={{ display:"flex", alignItems:"center", gap:6, fontSize:9.5, color:color||C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginTop:14, marginBottom:7, fontFamily:C.font }}>
-                        {ic && <Ic n={ic} s={11} col={color||C.mutedHi} sw={2.2}/>}
-                        {label}
-                      </div>
-                    );
-                    return (
-                      <>
-                        <div style={{ animation:"pageEnter 360ms 60ms var(--ease-out-expo) backwards" }}>
-                          <SectionHeader label="Mechanism" ic="spark" color={cmcol}/>
-                          <p style={{ fontSize:12, color:C.text, lineHeight:1.6, fontFamily:C.font, marginBottom:0 }}>{det.mechanism}</p>
-                        </div>
-
-                        <div style={{ animation:"pageEnter 360ms 130ms var(--ease-out-expo) backwards" }}>
-                          <SectionHeader label="Typical Dosing" ic="vial" color={cmcol}/>
-                          <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:9, padding:"10px 11px" }}>
-                            <p style={{ fontSize:11.5, color:C.text, lineHeight:1.5, fontFamily:C.font, fontWeight:500 }}>{det.dosing}</p>
-                          </div>
-                        </div>
-
-                        <div style={{ animation:"pageEnter 360ms 200ms var(--ease-out-expo) backwards" }}>
-                          <SectionHeader label="Benefits" ic="check" color="#10b981"/>
-                          <div style={{ display:"flex", flexDirection:"column", gap:5 }}>
-                            {det.benefits.map((b,i) => (
-                              <div key={i} style={{ display:"flex", gap:8, padding:"7px 10px", background:"rgba(16,185,129,0.06)", border:"1px solid rgba(16,185,129,0.18)", borderRadius:8 }}>
-                                <span style={{ color:"#10b981", fontWeight:800, fontFamily:C.mono, fontSize:11, flexShrink:0, lineHeight:1.4 }}>+</span>
-                                <span style={{ fontSize:11.5, color:C.text, lineHeight:1.45, fontFamily:C.font }}>{b}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div style={{ animation:"pageEnter 360ms 270ms var(--ease-out-expo) backwards" }}>
-                          <SectionHeader label="Side Effects" ic="warn" color="#fb7185"/>
-                          <div style={{ display:"flex", flexDirection:"column", gap:5 }}>
-                            {det.sideEffects.map((s,i) => (
-                              <div key={i} style={{ display:"flex", gap:8, padding:"7px 10px", background:"rgba(251,113,133,0.06)", border:"1px solid rgba(251,113,133,0.18)", borderRadius:8 }}>
-                                <span style={{ color:"#fb7185", fontWeight:800, fontFamily:C.mono, fontSize:11, flexShrink:0, lineHeight:1.4 }}>−</span>
-                                <span style={{ fontSize:11.5, color:C.text, lineHeight:1.45, fontFamily:C.font }}>{s}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-
-                        {det.studies && det.studies.length > 0 && (
-                          <div style={{ animation:"pageEnter 360ms 340ms var(--ease-out-expo) backwards" }}>
-                            <SectionHeader label="Research" ic="book" color={cmcol}/>
-                            <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-                              {det.studies.map((s,i) => (
-                                <div key={i} style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:9, padding:"9px 11px" }}>
-                                  <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:4 }}>
-                                    <span style={{ fontSize:9.5, color:cmcol, fontWeight:800, fontFamily:C.mono, letterSpacing:"0.04em" }}>{s.year}</span>
-                                    {s.journal && <span style={{ fontSize:9, color:C.mutedHi, fontWeight:600, fontFamily:C.mono, fontStyle:"italic" }}>{s.journal}</span>}
-                                  </div>
-                                  <div style={{ fontSize:11.5, color:C.text, lineHeight:1.5, fontFamily:C.font }}>{s.finding}</div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Personal side-effect history — derived from logged symptoms linked to doses of this compound */}
-                        {(() => {
-                          const myDoseIds = new Set((doses || []).filter(d => d.peptide === p.name).map(d => d.id));
-                          const myEntries = (symptomEntries || []).filter(e => e.linkedDoseId && myDoseIds.has(e.linkedDoseId));
-                          if (myEntries.length === 0) return null;
-                          // Group by symptomId, count + avg severity
-                          const byId = {};
-                          myEntries.forEach(e => {
-                            if (!byId[e.symptomId]) byId[e.symptomId] = { count:0, total:0, last:e.date };
-                            byId[e.symptomId].count++;
-                            byId[e.symptomId].total += (e.severity || 0);
-                            if (e.date > byId[e.symptomId].last) byId[e.symptomId].last = e.date;
-                          });
-                          const allSymptoms = [...SYMPTOMS, ...(customSymptoms || [])];
-                          const rows = Object.entries(byId)
-                            .map(([sid, v]) => {
-                              const sym = allSymptoms.find(s => s.id === sid);
-                              return sym ? { sym, count:v.count, avg:(v.total/v.count), last:v.last } : null;
-                            })
-                            .filter(Boolean)
-                            .sort((a,b) => b.avg - a.avg);
-                          if (rows.length === 0) return null;
-                          return (
-                            <div style={{ animation:"pageEnter 360ms 410ms var(--ease-out-expo) backwards" }}>
-                              <SectionHeader label="Your side-effect history" ic="activity" color="#fbbf24"/>
-                              <div style={{ display:"flex", flexDirection:"column", gap:5 }}>
-                                {rows.map(r => {
-                                  const sevC = r.avg >= 7 ? "#fb7185" : r.avg >= 4 ? "#fbbf24" : C.cyan;
-                                  return (
-                                    <div key={r.sym.id} style={{ display:"flex", alignItems:"center", gap:9, padding:"8px 11px", background:C.surface, border:`1px solid ${C.border}`, borderRadius:9 }}>
-                                      <span style={{ fontSize:15 }}>{r.sym.e || "•"}</span>
-                                      <div style={{ flex:1, minWidth:0 }}>
-                                        <div style={{ fontSize:11.5, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em" }}>{r.sym.name}</div>
-                                        <div style={{ fontSize:9.5, color:C.mutedHi, fontFamily:C.mono, marginTop:1 }}>{r.count}× logged · last {new Date(r.last).toLocaleDateString(undefined, { month:"short", day:"numeric" })}</div>
-                                      </div>
-                                      <span style={{ fontSize:11, color:sevC, fontWeight:800, fontFamily:C.mono, background:`${sevC}15`, border:`1px solid ${sevC}33`, padding:"2px 7px", borderRadius:5 }}>
-                                        {r.avg.toFixed(1)}/10
-                                      </span>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                              <div style={{ fontSize:10, color:C.mutedHi, fontFamily:C.font, marginTop:6, lineHeight:1.5 }}>
-                                Aggregated from symptoms you've linked to {p.name} doses.
-                              </div>
-                            </div>
-                          );
-                        })()}
-                      </>
-                    );
-                  })()}
-                </div>
-              )}
             </div>
           </div>
         );
@@ -9815,9 +13495,12 @@ function LibScreen({ customCompounds, addCustomCompound, protocols, addProtocol,
           onClose={()=>setStackPickerFor(null)}
           onPick={(stackId) => {
             const cmp = stackPickerFor;
+            // Default-dose by unit; falls back to a safe placeholder if `unit`
+            // is missing (some custom or partially-spec'd compounds).
+            const unit = (cmp.unit || "").toLowerCase();
             const item = {
               compound: cmp.name,
-              dose: cmp.unit === "mcg" ? "250mcg" : cmp.unit === "mg" ? "10mg" : cmp.unit === "IU" ? "2IU" : "100mg",
+              dose: unit === "mcg" ? "250mcg" : unit === "mg" ? "10mg" : unit === "iu" ? "2IU" : "100mg",
               freq: "Daily",
             };
             if (stackId === "__new__") {
@@ -9827,9 +13510,12 @@ function LibScreen({ customCompounds, addCustomCompound, protocols, addProtocol,
               setJustAddedTo({ compound: cmp.name, stackName: `Stack ${n}` });
             } else {
               const target = (protocols || []).find(p => p.id === stackId);
-              const exists = target?.items.some(it => it.compound === cmp.name);
+              // Guard: legacy stacks may not have an items array. Treat missing
+              // as empty so we never crash on .some / spread.
+              const existingItems = (target && Array.isArray(target.items)) ? target.items : [];
+              const exists = existingItems.some(it => it.compound === cmp.name);
               if (!exists) {
-                updateProtocol(stackId, p => ({ ...p, items: [...p.items, item] }));
+                updateProtocol(stackId, p => ({ ...p, items: [...(Array.isArray(p.items) ? p.items : []), item] }));
               }
               setJustAddedTo({ compound: cmp.name, stackName: target?.name || "stack" });
             }
@@ -9861,7 +13547,7 @@ function LibScreen({ customCompounds, addCustomCompound, protocols, addProtocol,
 
 function StackPickerModal({ compound, stacks, onClose, onPick }) {
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"85%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
@@ -9876,7 +13562,8 @@ function StackPickerModal({ compound, stacks, onClose, onPick }) {
         </div>
         <div style={{ display:"flex", flexDirection:"column", gap:6, marginBottom:11 }}>
           {stacks.map(s => {
-            const has = s.items.some(it => it.compound === compound.name);
+            const items = Array.isArray(s.items) ? s.items : [];
+            const has = items.some(it => it.compound === compound.name);
             return (
               <button key={s.id} onClick={()=>!has && onPick(s.id)} disabled={has} style={{
                 background: has ? "var(--accent-dim)" : C.card,
@@ -9884,11 +13571,11 @@ function StackPickerModal({ compound, stacks, onClose, onPick }) {
                 borderRadius:11, padding:"12px 13px", cursor: has ? "not-allowed" : "pointer",
                 display:"flex", justifyContent:"space-between", alignItems:"center",
                 textAlign:"left", color:"inherit",
-                transition:"all 180ms ease",
+                transition:"all var(--t-fast) var(--ease-soft)",
               }}>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontSize:13.5, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>{s.name}</div>
-                  <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.mono, marginTop:2, fontWeight:500 }}>{s.items.length} compounds</div>
+                  <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.mono, marginTop:2, fontWeight:500 }}>{items.length} compounds</div>
                 </div>
                 {has ? (
                   <span style={{ fontSize:10, color:"var(--accent)", fontWeight:800, fontFamily:C.font, letterSpacing:"0.06em", textTransform:"uppercase" }}>Already in</span>
@@ -9932,7 +13619,7 @@ function CustomCompoundModal({ onClose, onSave }) {
   const LS = { fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", display:"block", marginBottom:5, fontFamily:C.font };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 0.2s ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 0.2s ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)", maxHeight:"80%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:16 }}>
@@ -10063,7 +13750,7 @@ function RequestCompoundModal({ onClose }) {
       }
     } catch (err) {
       setStatus("error");
-      setErrMsg("Couldn't reach the server. Check your connection and try again.");
+      setErrMsg("I couldn't reach the server. Check your connection and we'll try again.");
       haptic("error");
     }
   };
@@ -10087,7 +13774,7 @@ function RequestCompoundModal({ onClose }) {
         </div>
 
         {status === "sent" ? (
-          <div style={{ background:C.card, border:`1px solid var(--accent-line)`, borderRadius:13, padding:"22px 18px", textAlign:"center", boxShadow:"0 0 18px var(--accent-glow)" }}>
+          <div className="dosr-card" style={{ background:C.card, border:`1px solid var(--accent-line)`, borderRadius:13, padding:"22px 18px", textAlign:"center", boxShadow:"0 0 18px var(--accent-glow)" }}>
             <div style={{ width:48, height:48, borderRadius:"50%", background:"var(--accent-dim)", border:"1px solid var(--accent-line)", display:"flex", alignItems:"center", justifyContent:"center", margin:"0 auto 10px", animation:"successPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)" }}>
               <Ic n="check" s={26} col="var(--accent)" sw={3} filled={true}/>
             </div>
@@ -10129,7 +13816,7 @@ function RequestCompoundModal({ onClose }) {
               />
             </div>
 
-            <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:10, padding:"10px 12px", display:"flex", alignItems:"flex-start", gap:9 }}>
+            <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:10, padding:"10px 12px", display:"flex", alignItems:"flex-start", gap:9 }}>
               <Ic n="info" s={14} col={C.mutedHi}/>
               <div style={{ fontSize:11, color:C.mutedHi, fontFamily:C.font, lineHeight:1.5 }}>
                 Sent anonymously. No email, name, or identifying info is attached — just the form fields above. We typically add requested compounds within 1–2 weeks.
@@ -10206,10 +13893,10 @@ function ProtocolsScreen({ protocols, addProtocol, removeProtocol, duplicateProt
       </div>
 
       {protocols.length === 0 ? (
-        <div style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"20px 16px 26px", textAlign:"center" }}>
+        <div className="dosr-card" style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"20px 16px 26px", textAlign:"center" }}>
           <div style={{ display:"flex", justifyContent:"center", marginBottom:10 }}><Mascot pose="idle" size={84}/></div>
-          <div style={{ fontSize:13, color:C.text, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>No protocols yet</div>
-          <div style={{ fontSize:11.5, color:C.mutedHi, marginTop:3, fontFamily:C.font, lineHeight:1.5 }}>Build a stack from scratch or pick<br/>a template below to get started.</div>
+          <div style={{ fontSize:13, color:C.text, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>I'll help you build your first protocol.</div>
+          <div style={{ fontSize:11.5, color:C.mutedHi, marginTop:3, fontFamily:C.font, lineHeight:1.5 }}>Start from scratch or pick a template<br/>below — I'll take it from there.</div>
         </div>
       ) : (
         protocols.map((p, i) => {
@@ -10301,10 +13988,10 @@ function ProtocolsScreen({ protocols, addProtocol, removeProtocol, duplicateProt
       </div>
 
       {PROTOCOL_TEMPLATES.map(t => (
-        <div key={t.id} onClick={()=>setShowTemplate(t)} style={{
+        <div className="dosr-card" key={t.id} onClick={()=>setShowTemplate(t)} style={{
           background:C.card, border:`1px solid ${C.border}`,
           borderRadius:13, padding:"12px 14px", cursor:"pointer",
-          transition:"all 0.15s",
+          transition:"all var(--t-fast) var(--ease-soft)",
         }}>
           <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
             <div style={{ flex:1, minWidth:0 }}>
@@ -10340,7 +14027,7 @@ function ProtocolsScreen({ protocols, addProtocol, removeProtocol, duplicateProt
 
 function TemplatePreviewModal({ template, onClose, onAdopt }) {
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 0.2s ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 0.2s ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)", maxHeight:"80%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:6 }}>
@@ -10354,12 +14041,12 @@ function TemplatePreviewModal({ template, onClose, onAdopt }) {
         </div>
         <div style={{ display:"flex", gap:6, marginBottom:14, flexWrap:"wrap" }}>
           <span style={{ fontSize:9.5, color:"var(--accent)", background:"var(--accent-dim)", border:"1px solid var(--accent-line)", padding:"3px 9px", borderRadius:5, fontWeight:700, letterSpacing:"0.06em", textTransform:"uppercase" }}>{template.category}</span>
-          <span style={{ fontSize:9.5, color:C.mutedHi, background:C.card, border:`1px solid ${C.border}`, padding:"3px 9px", borderRadius:5, fontWeight:700, letterSpacing:"0.06em", textTransform:"uppercase" }}>{template.weeks?`${template.weeks} weeks`:"Ongoing"}</span>
+          <span className="dosr-card" style={{ fontSize:9.5, color:C.mutedHi, background:C.card, border:`1px solid ${C.border}`, padding:"3px 9px", borderRadius:5, fontWeight:700, letterSpacing:"0.06em", textTransform:"uppercase" }}>{template.weeks?`${template.weeks} weeks`:"Ongoing"}</span>
         </div>
         <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:8, fontFamily:C.font }}>Compounds</div>
         <div style={{ display:"flex", flexDirection:"column", gap:6, marginBottom:18 }}>
           {template.items.map((it,j) => (
-            <div key={j} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"10px 12px", background:C.card, border:`1px solid ${C.border}`, borderRadius:10 }}>
+            <div className="dosr-card" key={j} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"10px 12px", background:C.card, border:`1px solid ${C.border}`, borderRadius:10 }}>
               <span style={{ fontSize:13, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.015em" }}>{it.compound}</span>
               <span style={{ fontSize:11, color:"var(--accent)", fontWeight:600, fontFamily:C.mono }}>{it.dose} · {it.freq}</span>
             </div>
@@ -10414,7 +14101,7 @@ function CreateProtocolModal({ customCompounds, onClose, onSave }) {
   const LS = { fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", display:"block", marginBottom:5, fontFamily:C.font };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 0.2s ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 0.2s ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)", maxHeight:"86%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:16 }}>
@@ -10464,11 +14151,11 @@ function CreateProtocolModal({ customCompounds, onClose, onSave }) {
 
             {items.length === 0 ? (
               <div style={{ background:C.bg, border:`1px dashed ${C.border}`, borderRadius:11, padding:"18px", textAlign:"center", fontSize:11.5, color:C.muted, fontFamily:C.font }}>
-                No compounds added yet.
+                Add a compound and I'll start the protocol with it.
               </div>
             ) : (
               items.map((it,i) => (
-                <div key={i} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"10px 11px" }}>
+                <div className="dosr-card" key={i} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"10px 11px" }}>
                   <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:7 }}>
                     <span style={{ fontSize:12.5, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>{it.compound}</span>
                     <button onClick={()=>removeItem(i)} style={{ background:"none", border:"none", color:C.muted, cursor:"pointer", padding:4 }}>
@@ -10506,7 +14193,7 @@ function CreateProtocolModal({ customCompounds, onClose, onSave }) {
               {filtered.map(c => {
                 const cmeta = CATEGORIES.find(cat=>cat.id===c.cat) || { c:C.muted, l:c.cat };
                 return (
-                  <button key={c.id} onClick={()=>addItem(c)} style={{
+                  <button className="dosr-card" key={c.id} onClick={()=>addItem(c)} style={{
                     background:C.card, border:`1px solid ${C.border}`, borderRadius:10,
                     padding:"9px 11px", cursor:"pointer", textAlign:"left",
                     display:"flex", alignItems:"center", gap:8,
@@ -10549,7 +14236,7 @@ function DoseLogScreen({ doses, removeDose, editDose, addDose }) {
           <div style={{ fontSize:28, fontWeight:800, color:C.white, fontFamily:C.font, lineHeight:1.1, marginTop:3, letterSpacing:"-0.03em" }}>Dose Log</div>
         </div>
         {addDose && (
-          <button onClick={()=>{ haptic("light"); setShowImport(true); }} style={{
+          <button className="dosr-card" onClick={()=>{ haptic("light"); setShowImport(true); }} style={{
             background:C.card, border:`1px solid ${C.border}`, color:C.text,
             borderRadius:9, padding:"7px 11px", cursor:"pointer",
             fontSize:11, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
@@ -10568,7 +14255,7 @@ function DoseLogScreen({ doses, removeDose, editDose, addDose }) {
           { l:"This week", v:doses.filter(d => new Date(d.date||0) > new Date(Date.now()-7*864e5)).length, c:C.cyan },
           { l:"Today", v:doses.filter(d => (d.date||"").startsWith(new Date().toISOString().split("T")[0])).length, c:C.amber },
         ].map(s => (
-          <div key={s.l} style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"10px 8px", textAlign:"center" }}>
+          <div className="dosr-card" key={s.l} style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"10px 8px", textAlign:"center" }}>
             <div style={{ fontSize:9, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase" }}>{s.l}</div>
             <div style={{ fontSize:18, fontWeight:800, color:s.c, marginTop:4, fontFamily:C.font, letterSpacing:"-0.025em" }}>{s.v}</div>
           </div>
@@ -10576,10 +14263,10 @@ function DoseLogScreen({ doses, removeDose, editDose, addDose }) {
       </div>
 
       {sortedDates.length === 0 ? (
-        <div style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"22px 16px 26px", textAlign:"center" }}>
+        <div className="dosr-card" style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:14, padding:"22px 16px 26px", textAlign:"center" }}>
           <div style={{ display:"flex", justifyContent:"center", marginBottom:10 }}><Mascot pose="idle" size={84}/></div>
-          <div style={{ fontSize:13, color:C.text, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>No doses logged yet</div>
-          <div style={{ fontSize:11.5, color:C.mutedHi, marginTop:3, fontFamily:C.font, lineHeight:1.5 }}>Use the Log button on Home to record<br/>a dose. It'll appear here.</div>
+          <div style={{ fontSize:13, color:C.text, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em" }}>Log your first dose and I'll start from there.</div>
+          <div style={{ fontSize:11.5, color:C.mutedHi, marginTop:3, fontFamily:C.font, lineHeight:1.5 }}>Use the Log button on Home — everything<br/>you record shows up in this history.</div>
         </div>
       ) : sortedDates.map(date => (
         <div key={date}>
@@ -10591,7 +14278,7 @@ function DoseLogScreen({ doses, removeDose, editDose, addDose }) {
               const compound = LIBRARY.find(c => c.name===d.peptide);
               const cmeta = compound ? (CATEGORIES.find(c=>c.id===compound.cat) || { c:C.muted }) : { c:C.muted };
               return (
-                <div key={d.id} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"11px 12px", position:"relative", overflow:"hidden" }}>
+                <div className="dosr-card" key={d.id} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"11px 12px", position:"relative", overflow:"hidden" }}>
                   <div style={{ position:"absolute", left:0, top:11, bottom:11, width:3, background:cmeta.c, borderRadius:"0 2px 2px 0", opacity:0.85 }}/>
                   <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", paddingLeft:7 }}>
                     <div style={{ flex:1, minWidth:0 }}>
@@ -10667,13 +14354,13 @@ function CSVImportModal({ onClose, onImport }) {
       try {
         const parsed = parseCSV(String(reader.result));
         if (parsed.length === 0) {
-          setError("No valid rows found in the CSV.");
+          setError("I couldn't find any valid rows in that CSV. Mind double-checking the file?");
           return;
         }
         setRows(parsed);
         setStage("preview");
       } catch (err) {
-        setError(err.message || "Couldn't parse this CSV.");
+        setError(err.message || "I couldn't parse that CSV. Try re-exporting it?");
       }
     };
     reader.readAsText(f);
@@ -10682,7 +14369,7 @@ function CSVImportModal({ onClose, onImport }) {
   const TEMPLATE = "date,time,compound,amount,unit,route,notes\n2025-01-15,08:00,BPC-157,250,mcg,SubQ,Morning dose\n2025-01-15,20:00,Ipamorelin,200,mcg,SubQ,Pre-bed";
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"88%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
@@ -10697,7 +14384,7 @@ function CSVImportModal({ onClose, onImport }) {
 
         {stage === "pick" && (
           <>
-            <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"12px 13px", marginBottom:11 }}>
+            <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"12px 13px", marginBottom:11 }}>
               <div style={{ fontSize:11, color:C.mutedHi, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:6 }}>Required columns</div>
               <div style={{ fontSize:11, color:C.text, fontFamily:C.mono, lineHeight:1.6 }}>
                 <span style={{ color:"var(--accent)", fontWeight:700 }}>date</span> · <span style={{ color:"var(--accent)", fontWeight:700 }}>compound</span> · time · amount · unit · route · notes
@@ -10743,7 +14430,7 @@ function CSVImportModal({ onClose, onImport }) {
 
             <div style={{ maxHeight:280, overflowY:"auto", display:"flex", flexDirection:"column", gap:5, marginBottom:14 }}>
               {rows.slice(0, 50).map((r, i) => (
-                <div key={i} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:9, padding:"9px 11px" }}>
+                <div className="dosr-card" key={i} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:9, padding:"9px 11px" }}>
                   <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
                     <div style={{ fontSize:12, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em" }}>{r.peptide}</div>
                     <div style={{ fontSize:10.5, color:"var(--accent)", fontWeight:700, fontFamily:C.mono }}>{r.amount}{r.unit}</div>
@@ -10757,7 +14444,7 @@ function CSVImportModal({ onClose, onImport }) {
             </div>
 
             <div style={{ display:"flex", gap:7 }}>
-              <button onClick={()=>setStage("pick")} style={{
+              <button className="dosr-card" onClick={()=>setStage("pick")} style={{
                 background:C.card, color:C.text, border:`1px solid ${C.border}`,
                 borderRadius:11, padding:"12px", cursor:"pointer", flex:1,
                 fontSize:12, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
@@ -10784,7 +14471,7 @@ function EditDoseModal({ dose, onClose, onSave }) {
   const LS = { fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", display:"block", marginBottom:5, fontFamily:C.font };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 0.2s ease" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 0.2s ease" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)", maxHeight:"80%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:16 }}>
@@ -10841,16 +14528,173 @@ function EditDoseModal({ dose, onClose, onSave }) {
   );
 }
 
+// ─── EDIT PROFILE MODAL ─────────────────────────────────────────────────────
+// Lets the user change profile pic (camera/file), nickname, bio, and — once
+// every 14 days — their username. Username field is locked + shows a countdown
+// if it was changed within the cooldown window.
+const USERNAME_COOLDOWN_MS = 14 * 86400000;
+function EditProfileModal({
+  username, usernameLastChanged, nickname, bio, profilePic,
+  setUsername, setUsernameLastChanged, setNickname, setBio, setProfilePic,
+  onClose,
+}) {
+  const [unameDraft, setUnameDraft] = useState(username);
+  const [nickDraft, setNickDraft] = useState(nickname);
+  const [bioDraft, setBioDraft] = useState(bio);
+  const [picDraft, setPicDraft] = useState(profilePic);
+  const fileRef = useRef(null);
+
+  const now = Date.now();
+  const lockedUntil = (usernameLastChanged || 0) + USERNAME_COOLDOWN_MS;
+  const usernameLocked = (usernameLastChanged || 0) > 0 && now < lockedUntil;
+  const daysLeft = usernameLocked ? Math.ceil((lockedUntil - now) / 86400000) : 0;
+  const usernameChanged = unameDraft.trim() !== (username || "").trim();
+
+  const onPickFile = (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => setPicDraft(ev.target.result);
+    reader.readAsDataURL(f);
+  };
+
+  const clearPic = () => setPicDraft(null);
+
+  const save = () => {
+    setNickname(nickDraft.trim());
+    setBio(bioDraft.trim());
+    setProfilePic(picDraft || null);
+    if (!usernameLocked && usernameChanged && unameDraft.trim()) {
+      setUsername(unameDraft.trim());
+      setUsernameLastChanged(Date.now());
+    }
+    haptic("medium");
+    onClose();
+  };
+
+  const initials = (nickDraft || username || "Friend").split(" ").map(w=>w[0]).join("").substring(0,2).toUpperCase();
+
+  return (
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:60, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
+      <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"94%", overflowY:"auto" }}>
+        <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:18 }}>
+          <div>
+            <div style={{ fontSize:11, color:C.mutedHi, fontWeight:600, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Account</div>
+            <div style={{ fontSize:22, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.025em", marginTop:2 }}>Edit profile</div>
+          </div>
+          <button onClick={onClose} style={{ background:C.sub, border:`1px solid ${C.border}`, borderRadius:9, width:32, height:32, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", color:C.muted }}>
+            <Ic n="x" s={14}/>
+          </button>
+        </div>
+
+        {/* Photo upload */}
+        <div style={{ display:"flex", alignItems:"center", gap:14, marginBottom:18 }}>
+          <div style={{
+            width:72, height:72, borderRadius:"50%",
+            background: picDraft ? `url(${picDraft}) center / cover` : `linear-gradient(135deg, var(--accent), var(--accent-hi))`,
+            display:"flex", alignItems:"center", justifyContent:"center",
+            fontSize:22, fontWeight:800, color:"#000", flexShrink:0, fontFamily:C.font,
+            boxShadow:"0 0 16px var(--accent-glow)",
+            border:"2px solid var(--accent-line)",
+            overflow:"hidden",
+          }}>{!picDraft && initials}</div>
+          <div style={{ flex:1, display:"flex", flexDirection:"column", gap:6 }}>
+            <button onClick={()=>fileRef.current && fileRef.current.click()} style={{ background:"var(--accent-dim)", color:"var(--accent)", border:"1px solid var(--accent-line)", borderRadius:9, padding:"8px 12px", cursor:"pointer", fontSize:12, fontWeight:700, fontFamily:C.font, display:"flex", alignItems:"center", gap:6 }}>
+              <Ic n="camera" s={13} col="var(--accent)"/>
+              {picDraft ? "Change photo" : "Upload photo"}
+            </button>
+            {picDraft && (
+              <button onClick={clearPic} style={{ background:"transparent", color:C.mutedHi, border:`1px solid ${C.border}`, borderRadius:9, padding:"6px 10px", cursor:"pointer", fontSize:11, fontWeight:600, fontFamily:C.font }}>
+                Remove
+              </button>
+            )}
+            <input ref={fileRef} type="file" accept="image/*" onChange={onPickFile} style={{ display:"none" }}/>
+          </div>
+        </div>
+
+        {/* Username — locked / cooldown */}
+        <div style={{ marginBottom:14 }}>
+          <label style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", display:"block", marginBottom:6, fontFamily:C.font }}>Username</label>
+          <div style={{ position:"relative" }}>
+            <span style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", color:C.mutedHi, fontSize:14, fontFamily:C.mono }}>@</span>
+            <input
+              value={unameDraft}
+              onChange={e=>setUnameDraft(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))}
+              disabled={usernameLocked}
+              placeholder="your_handle"
+              style={{
+                width:"100%", background:C.bg, border:`1px solid ${usernameLocked ? C.border : "var(--accent-line)"}`,
+                borderRadius:9, padding:"11px 13px 11px 28px", color: usernameLocked ? C.muted : C.white,
+                fontSize:13, outline:"none", boxSizing:"border-box", fontFamily:C.mono, fontWeight:500,
+                opacity: usernameLocked ? 0.55 : 1,
+              }}
+            />
+          </div>
+          <div style={{ fontSize:10.5, color: usernameLocked ? C.amber : C.mutedHi, fontFamily:C.font, marginTop:6, lineHeight:1.4 }}>
+            {usernameLocked
+              ? `Locked for ${daysLeft} more day${daysLeft===1?"":"s"}. Username can be changed once every 14 days.`
+              : "Changeable once every 14 days. Letters, numbers, underscores."}
+          </div>
+        </div>
+
+        {/* Nickname */}
+        <div style={{ marginBottom:14 }}>
+          <label style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", display:"block", marginBottom:6, fontFamily:C.font }}>Nickname</label>
+          <input
+            value={nickDraft}
+            onChange={e=>setNickDraft(e.target.value)}
+            placeholder="What people call you"
+            style={{ width:"100%", background:C.bg, border:`1px solid ${C.border}`, borderRadius:9, padding:"11px 13px", color:C.white, fontSize:13, outline:"none", boxSizing:"border-box", fontFamily:C.font, fontWeight:500 }}
+          />
+        </div>
+
+        {/* Bio */}
+        <div style={{ marginBottom:18 }}>
+          <label style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", display:"block", marginBottom:6, fontFamily:C.font }}>Bio</label>
+          <textarea
+            value={bioDraft}
+            onChange={e=>setBioDraft(e.target.value.slice(0, 160))}
+            placeholder="A short line about you, your goals, or your stack."
+            rows={3}
+            style={{ width:"100%", background:C.bg, border:`1px solid ${C.border}`, borderRadius:9, padding:"11px 13px", color:C.white, fontSize:13, outline:"none", boxSizing:"border-box", fontFamily:C.font, fontWeight:500, resize:"vertical", lineHeight:1.45 }}
+          />
+          <div style={{ fontSize:10, color:C.muted, fontFamily:C.mono, marginTop:4, textAlign:"right" }}>{bioDraft.length}/160</div>
+        </div>
+
+        <button onClick={save} style={{
+          width:"100%",
+          background:"linear-gradient(135deg, var(--accent), var(--accent-hi))",
+          color:"#000", padding:"13px", borderRadius:11, border:"none", cursor:"pointer",
+          fontSize:13, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
+          boxShadow:"0 0 16px var(--accent-glow)",
+        }}>Save changes</button>
+      </div>
+    </div>
+  );
+}
+
 // ─── PROFILE ──────────────────────────────────────────────────────────────────
-function ProfileScreen({ logCount, streak, userName }) {
+function ProfileScreen({
+  userName, username, usernameLastChanged, nickname, bio, profilePic,
+  setUsername, setUsernameLastChanged, setNickname, setBio, setProfilePic,
+  followersCount = 0, followingCount = 0,
+  onRetakeTutorial, onSignOut, authProvider,
+  doses = [], protocols = [],
+  logCount, streak,
+}) {
   const [n, setN] = useState({ dose:true, weekly:true, safety:true });
+  const [showEdit, setShowEdit] = useState(false);
+  const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
+  // Label for the provider chip on the signout dialog. Falls back gracefully.
+  const providerLabel = authProvider === "google" ? "Google" : authProvider === "apple" ? "Apple" : authProvider === "phone" ? "Phone" : "Account";
 
   const Toggle = ({ on, toggle }) => (
     <div onClick={toggle} style={{
       width:42, height:24, borderRadius:12,
       background: on ? `linear-gradient(135deg, var(--accent), var(--accent-hi))` : C.sub,
       position:"relative", cursor:"pointer",
-      transition:"background 0.2s",
+      transition:"background var(--t-medium) var(--ease-soft)",
       flexShrink:0,
       boxShadow: on ? `0 0 10px var(--accent-glow)` : "none",
     }}>
@@ -10859,22 +14703,64 @@ function ProfileScreen({ logCount, streak, userName }) {
         left:on?20:2,
         width:20, height:20, borderRadius:"50%",
         background: on ? "#000" : C.mutedHi,
-        transition:"left 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)",
+        transition:"left var(--t-medium) var(--ease-spring)",
         boxShadow:"0 1px 3px rgba(0,0,0,0.3)",
       }}/>
     </div>
   );
 
-  const displayName = userName || "Friend";
+  const displayName = nickname || userName || "Friend";
   const initials = displayName.split(" ").map(w=>w[0]).join("").substring(0,2).toUpperCase();
 
-  // Achievement badges
+  // Achievement badges — outline-style Ic glyphs in place of emoji
   const badges = [
-    { e:"🔥", l:"7-Day Streak",   unlocked:streak>=7,  c:C.amber },
-    { e:"💎", l:"30-Day Champ",   unlocked:streak>=30, c:C.cyan  },
-    { e:"⚡", l:"100 Doses",       unlocked:logCount>=100, c:C.violet },
-    { e:"🏆", l:"Year One",        unlocked:streak>=365, c:"var(--accent)" },
+    { ic:"flame",  l:"7-Day Streak", unlocked:streak>=7,     c:C.amber },
+    { ic:"star",   l:"30-Day Champ", unlocked:streak>=30,    c:C.cyan  },
+    { ic:"spark",  l:"100 Doses",    unlocked:logCount>=100, c:C.violet },
+    { ic:"shield", l:"Year One",     unlocked:streak>=365,   c:"var(--accent)" },
   ];
+
+  // ── Export helpers ─────────────────────────────────────────────────────────
+  // Both downloads run client-side: build a blob, anchor-click it, revoke.
+  const triggerDownload = (filename, contents, mime) => {
+    const blob = new Blob([contents], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 1000);
+  };
+  const escapeCsv = (v) => {
+    if (v == null) return "";
+    const s = String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const exportProtocolsCsv = () => {
+    const header = ["stack","compound","dose","frequency","route","notes"];
+    const rows = [header.join(",")];
+    for (const p of (protocols || [])) {
+      for (const it of (p.items || [])) {
+        rows.push([p.name, it.compound, it.dose, it.freq, it.route, it.notes].map(escapeCsv).join(","));
+      }
+    }
+    const csv = rows.join("\n");
+    triggerDownload(`dosr-protocols-${new Date().toISOString().split("T")[0]}.csv`, csv, "text/csv;charset=utf-8");
+    haptic("light");
+  };
+  const exportLogsJson = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      user: { username, nickname, userName },
+      doses: doses || [],
+    };
+    triggerDownload(`dosr-logs-${new Date().toISOString().split("T")[0]}.json`, JSON.stringify(payload, null, 2), "application/json");
+    haptic("light");
+  };
+
+  const handleAt = username ? `@${username}` : "@set_your_handle";
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:13 }}>
@@ -10890,52 +14776,59 @@ function ProfileScreen({ logCount, streak, userName }) {
         borderRadius:16,
         padding:"16px",
         display:"flex",
-        alignItems:"center",
-        gap:14,
+        flexDirection:"column",
+        gap:12,
         position:"relative",
         overflow:"hidden",
       }}>
         <div style={{ position:"absolute", top:-40, right:-40, width:140, height:140, background:`radial-gradient(circle, var(--accent-glow) 0%, transparent 70%)`, pointerEvents:"none" }}/>
-        <div style={{
-          width:54, height:54, borderRadius:15,
-          background:`linear-gradient(135deg, var(--accent), var(--accent-hi))`,
-          display:"flex", alignItems:"center", justifyContent:"center",
-          fontSize:18, fontWeight:800, color:"#000", flexShrink:0, fontFamily:C.font,
-          boxShadow:`0 0 20px var(--accent-glow)`,
-          letterSpacing:"-0.02em",
-        }}>{initials}</div>
-        <div style={{ position:"relative" }}>
-          <div style={{ fontSize:17, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.02em" }}>{displayName}</div>
-          <div style={{ fontSize:12, color:C.mutedHi, marginTop:1, fontFamily:C.font }}>Researcher</div>
-          <span style={{ display:"inline-flex", alignItems:"center", gap:5, marginTop:7, background:"var(--accent-dim)", color:"var(--accent)", border:`1px solid var(--accent-line)`, fontSize:9, fontWeight:700, padding:"3px 9px", borderRadius:5, letterSpacing:"0.08em", textTransform:"uppercase", fontFamily:C.font }}>
-            <Ic n="spark" s={9} col="var(--accent)" sw={2.5}/>
-            Pro Tier
-          </span>
+        <div style={{ display:"flex", alignItems:"center", gap:14, position:"relative" }}>
+          <div style={{
+            width:64, height:64, borderRadius:"50%",
+            background: profilePic ? `url(${profilePic}) center / cover` : `linear-gradient(135deg, var(--accent), var(--accent-hi))`,
+            display:"flex", alignItems:"center", justifyContent:"center",
+            fontSize:20, fontWeight:800, color:"#000", flexShrink:0, fontFamily:C.font,
+            boxShadow:"0 0 20px var(--accent-glow)",
+            letterSpacing:"-0.02em",
+            border:"2px solid var(--accent-line)",
+            overflow:"hidden",
+          }}>{!profilePic && initials}</div>
+          <div style={{ flex:1, minWidth:0 }}>
+            <div style={{ fontSize:17, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.02em" }}>{displayName}</div>
+            <div style={{ fontSize:12, color:"var(--accent)", marginTop:1, fontFamily:C.mono, fontWeight:600 }}>{handleAt}</div>
+          </div>
+          <button onClick={()=>setShowEdit(true)} style={{
+            background:"var(--accent-dim)", color:"var(--accent)", border:"1px solid var(--accent-line)",
+            borderRadius:9, padding:"7px 11px", cursor:"pointer",
+            fontSize:11, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
+            display:"flex", alignItems:"center", gap:5, flexShrink:0,
+          }}>
+            <Ic n="edit" s={12} col="var(--accent)" sw={2}/>
+            Edit
+          </button>
+        </div>
+
+        {bio && (
+          <div style={{ fontSize:12.5, color:C.text, fontFamily:C.font, lineHeight:1.5, position:"relative" }}>
+            {bio}
+          </div>
+        )}
+
+        {/* Followers / Following */}
+        <div style={{ display:"flex", gap:18, paddingTop:6, borderTop:`1px solid ${C.sub}`, position:"relative" }}>
+          <div style={{ display:"flex", alignItems:"baseline", gap:5 }}>
+            <span style={{ fontSize:15, color:C.white, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.02em" }}>{followersCount}</span>
+            <span style={{ fontSize:10.5, color:C.mutedHi, fontWeight:600, letterSpacing:"0.06em", textTransform:"uppercase", fontFamily:C.font }}>Followers</span>
+          </div>
+          <div style={{ display:"flex", alignItems:"baseline", gap:5 }}>
+            <span style={{ fontSize:15, color:C.white, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.02em" }}>{followingCount}</span>
+            <span style={{ fontSize:10.5, color:C.mutedHi, fontWeight:600, letterSpacing:"0.06em", textTransform:"uppercase", fontFamily:C.font }}>Following</span>
+          </div>
         </div>
       </div>
 
-      {/* Stats */}
-      <div style={{ display:"flex", gap:8 }}>
-        {[{l:"Streak",v:`${streak}d`,e:"🔥"},{l:"Adherence",v:"91%",e:"📊"},{l:"Active",v:"6",e:"💉"}].map(s=>(
-          <div key={s.l} style={{
-            flex:1,
-            background:C.card,
-            border:`1px solid ${C.border}`,
-            borderRadius:13,
-            padding:"13px 8px",
-            textAlign:"center",
-            position:"relative",
-            overflow:"hidden",
-          }}>
-            <div style={{ fontSize:20 }}>{s.e}</div>
-            <div style={{ fontSize:18, fontWeight:800, color:C.white, fontFamily:C.font, marginTop:5, letterSpacing:"-0.025em" }}>{s.v}</div>
-            <div style={{ fontSize:9, color:C.mutedHi, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", marginTop:2, fontFamily:C.font }}>{s.l}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Achievement badges — research: badges/achievements drive engagement */}
-      <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"14px 16px" }}>
+      {/* Achievement badges — icons instead of emoji */}
+      <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"14px 16px" }}>
         {label("Achievements", true)}
         <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:8 }}>
           {badges.map(b => (
@@ -10943,20 +14836,21 @@ function ProfileScreen({ logCount, streak, userName }) {
               background: b.unlocked ? `linear-gradient(135deg, ${b.c}22, ${b.c}08)` : C.surface,
               border:`1px solid ${b.unlocked ? b.c+"55" : C.border}`,
               borderRadius:11,
-              padding:"10px 4px",
+              padding:"12px 4px 10px",
               textAlign:"center",
               opacity: b.unlocked ? 1 : 0.45,
               boxShadow: b.unlocked ? `0 0 12px ${b.c}33` : "none",
+              display:"flex", flexDirection:"column", alignItems:"center", gap:6,
             }}>
-              <div style={{ fontSize:22, filter: b.unlocked ? "none" : "grayscale(1)" }}>{b.e}</div>
-              <div style={{ fontSize:8.5, color: b.unlocked ? b.c : C.muted, fontWeight:700, marginTop:4, fontFamily:C.font, letterSpacing:"0.03em", lineHeight:1.2 }}>{b.l}</div>
+              <Ic n={b.ic} s={22} col={b.unlocked ? b.c : C.muted} sw={1.8} filled={b.unlocked}/>
+              <div style={{ fontSize:8.5, color: b.unlocked ? b.c : C.muted, fontWeight:700, fontFamily:C.font, letterSpacing:"0.03em", lineHeight:1.2 }}>{b.l}</div>
             </div>
           ))}
         </div>
       </div>
 
       {/* Notifications */}
-      <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"14px 16px" }}>
+      <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"14px 16px" }}>
         {label("Notifications", true)}
         {[{k:"dose",l:"Dose Reminders",s:"Alert when doses are due"},{k:"weekly",l:"Weekly Report",s:"Adherence summary each Monday"},{k:"safety",l:"Safety Alerts",s:"Critical warnings & interactions"}].map((x,i)=>(
           <div key={x.k} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", paddingBottom:i<2?12:0, marginBottom:i<2?12:0, borderBottom:i<2?`1px solid ${C.sub}`:"none" }}>
@@ -10969,17 +14863,49 @@ function ProfileScreen({ logCount, streak, userName }) {
         ))}
       </div>
 
-      {/* Data */}
-      <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"14px 16px" }}>
+      {/* Data — Export only; Delete All Data removed */}
+      <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"14px 16px" }}>
         {label("Data", true)}
         <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {[{l:"Export Protocol (CSV)",c:C.em},{l:"Export Logs (JSON)",c:C.em},{l:"Delete All Data",c:C.red}].map(a=>(
-            <button key={a.l} style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:9, padding:"11px 13px", cursor:"pointer", fontSize:12.5, color:a.c, fontWeight:600, textAlign:"left", width:"100%", fontFamily:C.font, transition:"border 0.15s" }}>
-              {a.l}
-            </button>
-          ))}
+          <button onClick={exportProtocolsCsv} style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:9, padding:"11px 13px", cursor:"pointer", fontSize:12.5, color:"var(--accent)", fontWeight:600, textAlign:"left", width:"100%", fontFamily:C.font, display:"flex", alignItems:"center", gap:8 }}>
+            <Ic n="file" s={14} col="var(--accent)"/>
+            Export Protocols (CSV)
+          </button>
+          <button onClick={exportLogsJson} style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:9, padding:"11px 13px", cursor:"pointer", fontSize:12.5, color:"var(--accent)", fontWeight:600, textAlign:"left", width:"100%", fontFamily:C.font, display:"flex", alignItems:"center", gap:8 }}>
+            <Ic n="upload" s={14} col="var(--accent)"/>
+            Export Logs (JSON)
+          </button>
         </div>
       </div>
+
+      {/* Retake tutorial */}
+      <button
+        onClick={()=>{ haptic("light"); onRetakeTutorial && onRetakeTutorial(); }}
+        style={{
+          background:C.card, border:`1px solid ${C.border}`, borderRadius:11,
+          padding:"12px 14px", cursor:"pointer", color:C.text,
+          fontSize:12.5, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
+          display:"flex", alignItems:"center", justifyContent:"center", gap:8,
+        }}
+      >
+        <Ic n="rotate" s={14} col="var(--accent)" sw={2}/>
+        Retake tutorial
+      </button>
+
+      {/* Sign out — muted/red destructive treatment so it doesn't compete with
+          the accent CTAs. Opens a confirm sheet before actually clearing. */}
+      <button
+        onClick={()=>{ haptic("light"); setShowSignOutConfirm(true); }}
+        style={{
+          background:"transparent", border:`1px solid ${C.border}`, borderRadius:11,
+          padding:"12px 14px", cursor:"pointer", color:C.red,
+          fontSize:12.5, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
+          display:"flex", alignItems:"center", justifyContent:"center", gap:8,
+        }}
+      >
+        <Ic n="arrowR" s={14} col={C.red} sw={2}/>
+        Sign out
+      </button>
 
       <div style={{ textAlign:"center", paddingBottom:4, display:"flex", flexDirection:"column", alignItems:"center", gap:6 }}>
         <DosrLogo size={28}/>
@@ -10988,6 +14914,64 @@ function ProfileScreen({ logCount, streak, userName }) {
           <span style={{ fontSize:9.5, color:C.muted, letterSpacing:"0.14em", fontFamily:C.font, fontWeight:700 }}>· v2.0 · PEPTIDE EDITION</span>
         </div>
       </div>
+
+      {showSignOutConfirm && (
+        <div onClick={()=>setShowSignOutConfirm(false)} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:60, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
+          <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 26px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)" }}>
+            <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 18px" }}/>
+            <div style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:10, marginBottom:18 }}>
+              <div style={{ width:54, height:54, borderRadius:"50%", background:C.redDim, border:`1px solid ${C.redLine}`, display:"flex", alignItems:"center", justifyContent:"center" }}>
+                <Ic n="warn" s={26} col={C.red} sw={2.2}/>
+              </div>
+              <div style={{ fontSize:19, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.025em", textAlign:"center" }}>Sign out of {providerLabel}?</div>
+              <div style={{ fontSize:12.5, color:C.mutedHi, fontFamily:C.font, lineHeight:1.5, textAlign:"center", maxWidth:300 }}>
+                Your stack, logs, and protocols stay on this device. Your profile (username, nickname, bio, photo) will be cleared and you'll pick a fresh handle when you sign back in.
+              </div>
+            </div>
+            <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+              <button
+                onClick={()=>{ haptic("medium"); setShowSignOutConfirm(false); onSignOut && onSignOut(); }}
+                style={{
+                  width:"100%",
+                  background:C.red, color:"#fff", border:"none",
+                  padding:"13px", borderRadius:11, cursor:"pointer",
+                  fontSize:13, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
+                  boxShadow:"0 0 18px rgba(239,68,68,0.35)",
+                }}
+              >
+                Sign out
+              </button>
+              <button
+                onClick={()=>setShowSignOutConfirm(false)}
+                style={{
+                  width:"100%",
+                  background:"transparent", color:C.text, border:`1px solid ${C.border}`,
+                  padding:"12px", borderRadius:11, cursor:"pointer",
+                  fontSize:13, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em",
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showEdit && (
+        <EditProfileModal
+          username={username}
+          usernameLastChanged={usernameLastChanged}
+          nickname={nickname}
+          bio={bio}
+          profilePic={profilePic}
+          setUsername={setUsername}
+          setUsernameLastChanged={setUsernameLastChanged}
+          setNickname={setNickname}
+          setBio={setBio}
+          setProfilePic={setProfilePic}
+          onClose={()=>setShowEdit(false)}
+        />
+      )}
     </div>
   );
 }
@@ -10995,11 +14979,11 @@ function ProfileScreen({ logCount, streak, userName }) {
 // ─── THEMES & ACCENTS ────────────────────────────────────────────────────────
 // Accent color presets — affect CTA, hero ring, highlights via CSS variables
 const ACCENTS = {
-  emerald: { name:"Emerald",  base:"#10b981", hi:"#34d399", glow:"rgba(16,185,129,0.35)",   dim:"rgba(16,185,129,0.12)", line:"rgba(16,185,129,0.28)" },
-  violet:  { name:"Violet",   base:"#a78bfa", hi:"#c4b5fd", glow:"rgba(167,139,250,0.4)",   dim:"rgba(167,139,250,0.14)", line:"rgba(167,139,250,0.32)" },
-  cyan:    { name:"Cyan",     base:"#22d3ee", hi:"#67e8f9", glow:"rgba(34,211,238,0.4)",    dim:"rgba(34,211,238,0.14)",  line:"rgba(34,211,238,0.32)" },
-  amber:   { name:"Amber",    base:"#f59e0b", hi:"#fbbf24", glow:"rgba(245,158,11,0.4)",    dim:"rgba(245,158,11,0.14)",  line:"rgba(245,158,11,0.32)" },
-  rose:    { name:"Rose",     base:"#f43f5e", hi:"#fb7185", glow:"rgba(244,63,94,0.4)",     dim:"rgba(244,63,94,0.14)",   line:"rgba(244,63,94,0.32)" },
+  emerald: { name:"Emerald",  base:"#10b981", hi:"#34d399", rgb:"16,185,129",  glow:"rgba(16,185,129,0.35)",   dim:"rgba(16,185,129,0.12)", line:"rgba(16,185,129,0.28)" },
+  violet:  { name:"Violet",   base:"#a78bfa", hi:"#c4b5fd", rgb:"167,139,250", glow:"rgba(167,139,250,0.4)",   dim:"rgba(167,139,250,0.14)", line:"rgba(167,139,250,0.32)" },
+  cyan:    { name:"Cyan",     base:"#22d3ee", hi:"#67e8f9", rgb:"34,211,238",  glow:"rgba(34,211,238,0.4)",    dim:"rgba(34,211,238,0.14)",  line:"rgba(34,211,238,0.32)" },
+  amber:   { name:"Amber",    base:"#f59e0b", hi:"#fbbf24", rgb:"245,158,11",  glow:"rgba(245,158,11,0.4)",    dim:"rgba(245,158,11,0.14)",  line:"rgba(245,158,11,0.32)" },
+  rose:    { name:"Crimson",  base:"#b91c1c", hi:"#dc2626", rgb:"185,28,28",   glow:"rgba(185,28,28,0.4)",     dim:"rgba(185,28,28,0.14)",   line:"rgba(185,28,28,0.32)" },
 };
 
 const THEMES = {
@@ -11035,20 +15019,72 @@ const COMMON_COMPOUNDS = ["BPC-157","TB-500","Ipamorelin","CJC-1295 no DAC","Sel
 // Pure helper, top-level so any screen can re-use it. Uses Mifflin-St Jeor BMR
 // × moderate activity multiplier, then 2 g/kg protein, 40% carbs, 30% fat.
 // Returns: { cal, p, c, f, fib, water } where p/c/f are grams, water is cups.
+// Activity factors per Harris-Benedict / Mifflin-St Jeor convention.
+const ACTIVITY_FACTORS = {
+  sedentary: { v: 1.2,   l: "Sedentary",     sub: "Desk job, little exercise" },
+  light:     { v: 1.375, l: "Lightly active", sub: "1–3 days/week light exercise" },
+  moderate:  { v: 1.55,  l: "Moderate",       sub: "3–5 days/week exercise" },
+  active:    { v: 1.725, l: "Active",         sub: "6–7 days/week intense" },
+  athlete:   { v: 1.9,   l: "Athlete",        sub: "2×/day or heavy physical job" },
+};
+
+// Goal-adjustment factors (calorie surplus/deficit relative to TDEE).
+// Cut/bulk are 20% and 10% respectively — moderate enough to avoid muscle
+// loss on the cut side and excess fat gain on the bulk side.
+const GOAL_FACTORS = {
+  cut:      { v: 0.80, l: "Cut",       sub: "Lose fat (20% deficit)",       proteinPerLb: 1.0 },
+  maintain: { v: 1.00, l: "Maintain",  sub: "Hold current weight",          proteinPerLb: 0.8 },
+  bulk:     { v: 1.10, l: "Lean bulk", sub: "Build muscle (10% surplus)",   proteinPerLb: 1.0 },
+};
+
+// Science-based macro goals from demographics + activity + cutting/bulking goal.
+//   BMR     — Mifflin-St Jeor (most accurate for general population)
+//   TDEE    — BMR × activity factor
+//   Target  — TDEE × goal factor (cut/maintain/bulk)
+//   Protein — g per lb body weight (1.0 cut/bulk, 0.8 maintain) per ISSN
+//   Fat     — ~25% of calories (sufficient for hormonal function)
+//   Carbs   — remaining calories
+//   Fiber   — USDA: ~14g per 1000 calories
+//   Water   — ~35 mL/kg body weight, rounded to 8-oz cups
 function computeNutritionGoalsFromDemographics(demo) {
   if (!demo || !demo.heightCm || !demo.weightKg || !demo.age || !demo.gender) return null;
   const { age, gender, heightCm, weightKg } = demo;
+  const activity = ACTIVITY_FACTORS[demo.activity || "moderate"] || ACTIVITY_FACTORS.moderate;
+  const goal     = GOAL_FACTORS[demo.goal || "maintain"] || GOAL_FACTORS.maintain;
+
+  // Mifflin-St Jeor BMR
   const bmr = gender === "female"
     ? 10 * weightKg + 6.25 * heightCm - 5 * age - 161
     : 10 * weightKg + 6.25 * heightCm - 5 * age + 5;
-  const tdee = Math.round(bmr * 1.55); // moderate activity
+  const tdee   = bmr * activity.v;
+  const target = Math.round(tdee * goal.v);
+
+  // Protein: per-lb body weight (1g/lb is the well-supported active range)
+  const lb = weightKg * 2.20462;
+  const proteinG = Math.round(lb * goal.proteinPerLb);
+
+  // Fat: 25% of calories (within the 20–35% AMDR sweet spot for body comp)
+  const fatG = Math.round((target * 0.25) / 9);
+
+  // Carbs: remaining calories after protein + fat are accounted for
+  const remainingCal = Math.max(0, target - proteinG * 4 - fatG * 9);
+  const carbG = Math.round(remainingCal / 4);
+
+  // Fiber: USDA recommendation of 14g per 1000 kcal
+  const fiberG = Math.round((target / 1000) * 14);
+
+  // Water: 35 mL per kg, rounded to 8-oz (~237 mL) cups
+  const cups = Math.max(8, Math.round((weightKg * 35) / 237));
+
   return {
-    cal: tdee,
-    p:   Math.round(weightKg * 2),
-    c:   Math.round((tdee * 0.4) / 4),
-    f:   Math.round((tdee * 0.3) / 9),
-    fib: 35,
-    water: 8,
+    cal: target,
+    p:   proteinG,
+    c:   carbG,
+    f:   fatG,
+    fib: fiberG,
+    water: cups,
+    bmr: Math.round(bmr),
+    tdee: Math.round(tdee),
   };
 }
 
@@ -11066,6 +15102,10 @@ function DemographicsModal({ initial, onClose, onSave }) {
   const [weightUnit, setWeightUnit] = useState("lb");
   const [weightLb, setWeightLb] = useState(initial?.weightKg ? Math.round(initial.weightKg * 2.205) : 180);
   const [weightKg, setWeightKg] = useState(initial?.weightKg ?? 82);
+  // Activity + goal feed into macro-target calculation. Defaults are the
+  // moderate-everyman case — most realistic starting point for an average user.
+  const [activity, setActivity] = useState(initial?.activity || "moderate");
+  const [goalSel, setGoalSel]   = useState(initial?.goal || "maintain");
 
   const valid = age >= 18 && gender;
 
@@ -11074,7 +15114,7 @@ function DemographicsModal({ initial, onClose, onSave }) {
     haptic("medium");
     const cm = heightUnit === "ft" ? Math.round((heightFt * 12 + heightIn) * 2.54) : heightCm;
     const kg = weightUnit === "lb" ? Math.round(weightLb / 2.205) : weightKg;
-    const demo = { age, gender, heightCm: cm, weightKg: kg };
+    const demo = { age, gender, heightCm: cm, weightKg: kg, activity, goal: goalSel };
     const goals = computeNutritionGoalsFromDemographics(demo);
     onSave(demo, goals);
   };
@@ -11150,7 +15190,7 @@ function DemographicsModal({ initial, onClose, onSave }) {
         <div style={{ marginBottom:18 }}>
           <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:9 }}>
             <span style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Height</span>
-            <div style={{ display:"flex", gap:3, background:C.card, border:`1px solid ${C.border}`, borderRadius:8, padding:3 }}>
+            <div className="dosr-card" style={{ display:"flex", gap:3, background:C.card, border:`1px solid ${C.border}`, borderRadius:8, padding:3 }}>
               {["ft","cm"].map(u => (
                 <button key={u} onClick={()=>setHeightUnit(u)} style={{
                   background: heightUnit===u ? "var(--accent)" : "transparent",
@@ -11163,14 +15203,14 @@ function DemographicsModal({ initial, onClose, onSave }) {
           </div>
           {heightUnit === "ft" ? (
             <div style={{ display:"flex", gap:8 }}>
-              <div style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"11px 13px", display:"flex", alignItems:"baseline", gap:6 }}>
+              <div className="dosr-card" style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"11px 13px", display:"flex", alignItems:"baseline", gap:6 }}>
                 <input type="number" min="3" max="8" value={heightFt} onChange={e=>setHeightFt(parseInt(e.target.value)||5)} style={{
                   flex:1, background:"transparent", border:"none", color:C.white, fontSize:20, outline:"none",
                   fontFamily:C.font, fontWeight:800, letterSpacing:"-0.02em", padding:0,
                 }}/>
                 <span style={{ fontSize:11, color:C.mutedHi, fontWeight:600, fontFamily:C.mono }}>ft</span>
               </div>
-              <div style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"11px 13px", display:"flex", alignItems:"baseline", gap:6 }}>
+              <div className="dosr-card" style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"11px 13px", display:"flex", alignItems:"baseline", gap:6 }}>
                 <input type="number" min="0" max="11" value={heightIn} onChange={e=>setHeightIn(parseInt(e.target.value)||0)} style={{
                   flex:1, background:"transparent", border:"none", color:C.white, fontSize:20, outline:"none",
                   fontFamily:C.font, fontWeight:800, letterSpacing:"-0.02em", padding:0,
@@ -11179,7 +15219,7 @@ function DemographicsModal({ initial, onClose, onSave }) {
               </div>
             </div>
           ) : (
-            <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"11px 13px", display:"flex", alignItems:"baseline", gap:6 }}>
+            <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"11px 13px", display:"flex", alignItems:"baseline", gap:6 }}>
               <input type="number" min="120" max="230" value={heightCm} onChange={e=>setHeightCm(parseInt(e.target.value)||178)} style={{
                 flex:1, background:"transparent", border:"none", color:C.white, fontSize:20, outline:"none",
                 fontFamily:C.font, fontWeight:800, letterSpacing:"-0.02em", padding:0,
@@ -11193,7 +15233,7 @@ function DemographicsModal({ initial, onClose, onSave }) {
         <div style={{ marginBottom:22 }}>
           <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:9 }}>
             <span style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Weight</span>
-            <div style={{ display:"flex", gap:3, background:C.card, border:`1px solid ${C.border}`, borderRadius:8, padding:3 }}>
+            <div className="dosr-card" style={{ display:"flex", gap:3, background:C.card, border:`1px solid ${C.border}`, borderRadius:8, padding:3 }}>
               {["lb","kg"].map(u => (
                 <button key={u} onClick={()=>setWeightUnit(u)} style={{
                   background: weightUnit===u ? "var(--accent)" : "transparent",
@@ -11205,7 +15245,7 @@ function DemographicsModal({ initial, onClose, onSave }) {
             </div>
           </div>
           {weightUnit === "lb" ? (
-            <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"11px 13px", display:"flex", alignItems:"baseline", gap:6 }}>
+            <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"11px 13px", display:"flex", alignItems:"baseline", gap:6 }}>
               <input type="number" min="60" max="500" value={weightLb} onChange={e=>setWeightLb(parseInt(e.target.value)||180)} style={{
                 flex:1, background:"transparent", border:"none", color:C.white, fontSize:20, outline:"none",
                 fontFamily:C.font, fontWeight:800, letterSpacing:"-0.02em", padding:0,
@@ -11213,7 +15253,7 @@ function DemographicsModal({ initial, onClose, onSave }) {
               <span style={{ fontSize:11, color:C.mutedHi, fontWeight:600, fontFamily:C.mono }}>lb</span>
             </div>
           ) : (
-            <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"11px 13px", display:"flex", alignItems:"baseline", gap:6 }}>
+            <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"11px 13px", display:"flex", alignItems:"baseline", gap:6 }}>
               <input type="number" min="30" max="230" value={weightKg} onChange={e=>setWeightKg(parseInt(e.target.value)||82)} style={{
                 flex:1, background:"transparent", border:"none", color:C.white, fontSize:20, outline:"none",
                 fontFamily:C.font, fontWeight:800, letterSpacing:"-0.02em", padding:0,
@@ -11221,6 +15261,55 @@ function DemographicsModal({ initial, onClose, onSave }) {
               <span style={{ fontSize:11, color:C.mutedHi, fontWeight:600, fontFamily:C.mono }}>kg</span>
             </div>
           )}
+        </div>
+
+        {/* Activity level — feeds into TDEE calculation (BMR × activity factor). */}
+        <div style={{ marginBottom:18 }}>
+          <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:9, fontFamily:C.font }}>Activity level</div>
+          <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+            {Object.entries(ACTIVITY_FACTORS).map(([id, a]) => {
+              const sel = activity === id;
+              return (
+                <button key={id} onClick={()=>setActivity(id)} style={{
+                  background: sel ? "var(--accent-dim)" : C.card,
+                  border: `1px solid ${sel ? "var(--accent-line)" : C.border}`,
+                  color: "inherit",
+                  borderRadius:10, padding:"10px 12px", cursor:"pointer",
+                  display:"flex", justifyContent:"space-between", alignItems:"center",
+                  textAlign:"left",
+                }}>
+                  <div style={{ flex:1 }}>
+                    <div style={{ fontSize:13, fontWeight:700, color: sel ? "var(--accent)" : C.white, fontFamily:C.font, letterSpacing:"-0.01em" }}>{a.l}</div>
+                    <div style={{ fontSize:10.5, color:C.mutedHi, marginTop:1, fontFamily:C.font, fontWeight:500 }}>{a.sub}</div>
+                  </div>
+                  <span style={{ fontSize:10, color:sel?"var(--accent)":C.mutedHi, fontFamily:C.mono, fontWeight:700, letterSpacing:"0.05em" }}>×{a.v}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Body-composition goal — applies a calorie multiplier on top of TDEE. */}
+        <div style={{ marginBottom:22 }}>
+          <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:9, fontFamily:C.font }}>Goal</div>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(3, 1fr)", gap:7 }}>
+            {Object.entries(GOAL_FACTORS).map(([id, g]) => {
+              const sel = goalSel === id;
+              return (
+                <button key={id} onClick={()=>setGoalSel(id)} style={{
+                  background: sel ? `linear-gradient(135deg, var(--accent), var(--accent-hi))` : C.card,
+                  color: sel ? "#000" : C.text,
+                  border: `1px solid ${sel ? "transparent" : C.border}`,
+                  borderRadius:11, padding:"10px 6px", cursor:"pointer",
+                  fontFamily:C.font,
+                  boxShadow: sel ? "0 0 12px var(--accent-glow)" : "none",
+                }}>
+                  <div style={{ fontSize:12, fontWeight:800, letterSpacing:"-0.015em" }}>{g.l}</div>
+                  <div style={{ fontSize:9, fontWeight:600, marginTop:2, opacity:0.85, fontFamily:C.font }}>{g.sub.split(" (")[0]}</div>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <button onClick={save} disabled={!valid} style={{
@@ -11238,9 +15327,560 @@ function DemographicsModal({ initial, onClose, onSave }) {
   );
 }
 
-function OnboardingFlow({ onComplete, onSkip }) {
+// ─── SIGN UP FLOW ────────────────────────────────────────────────────────────
+// First gate the user sees on a fresh install. Three steps:
+//   1) Pick a provider (Google / Apple / Phone) — visual sign-in only, no real
+//      OAuth yet; this is a UI shell pending a real backend.
+//   2) For Phone, collect number + a fake 6-digit OTP. For Google/Apple, simulate
+//      a brief "signing you in" pause then proceed.
+//   3) Pick a @username + nickname. Username is sanitized + checked for length.
+// Hands the chosen identity to App via `onComplete({ provider, ident, username, nickname })`.
+// ─── INTERACTIVE TUTORIAL ────────────────────────────────────────────────────
+// Step-by-step guided tour with the mascot. Each step describes a slice of
+// the app; the tutorial overlay dims the rest of the screen, shows Doc with
+// a speech bubble, and auto-navigates to the relevant tab. Triggered after
+// onboarding completes, and re-triggerable from Profile → Retake tutorial.
+//
+// Step shape:
+//   text         — message in the speech bubble (1-2 sentences)
+//   pose         — Mascot SVG pose (idle | happy | thinking | proud | cheering | …)
+//   targetTab    — optional tab id; the tutorial auto-navigates there when the step opens
+//   highlight    — optional bottom-nav button to halo: "home" | "social" | "more" | "lib" | "prof"
+const TUTORIAL_STEPS = [
+  {
+    text: "Welcome to DOSR.AI. I'm Doc, your AI coach. Quick tour of every feature — tap Next or Skip anytime.",
+    pose: "cheering",
+    targetTab: "home",
+  },
+  {
+    text: "This is Home. The flame at the top is your streak — it counts real days you logged a dose, not doses themselves. Doses logged, weeks tracked, and cycles completed sit under your name.",
+    pose: "proud",
+    targetTab: "home",
+  },
+  {
+    text: "The big glowing pill is Log Dose — your main action. Tap it whenever you take something. Today's scheduled doses appear above it.",
+    pose: "happy",
+    targetTab: "home",
+  },
+  {
+    text: "Tap More to open the radial menu — every other tool in the app lives there. It also handles long-press for faster selection.",
+    pose: "happy",
+    targetTab: "home",
+    highlight: "more",
+  },
+  {
+    text: "The Library has 130+ compounds — peptides, SARMs, steroids, GLP-1s, hormones, vitamins. Tap any compound for mechanism, dosing, benefits, and side effects with an animated graphic.",
+    pose: "thinking",
+    targetTab: "lib",
+    highlight: "lib",
+  },
+  {
+    text: "The AI Coach is me, full screen. I pull from your real data — streak, weights, stack, macros — and answer in natural language. Try 'how am I doing?' or 'log: 2 eggs and toast'.",
+    pose: "happy",
+    targetTab: "assistant",
+  },
+  {
+    text: "Calculator handles reconstitution, blend math, unit conversions, premixed vials, and cost-per-dose. Save presets so it's one tap next time.",
+    pose: "thinking",
+    targetTab: "calc",
+  },
+  {
+    text: "History has a calendar heatmap of every day you logged. Each square's intensity = doses that day. Cyan dot means you logged a weight too.",
+    pose: "idle",
+    targetTab: "history",
+  },
+  {
+    text: "Progress tracks your body — weight check-ins with trend, lift sessions with PR detection, and progress photos. Log weights every few days for a real trend line.",
+    pose: "proud",
+    targetTab: "progress",
+  },
+  {
+    text: "Safety is where you log symptoms — mood, energy, sleep, soreness. Patterns show up at ~3 weeks of data; I'll surface anything that correlates with your stack.",
+    pose: "thinking",
+    targetTab: "safety",
+  },
+  {
+    text: "Nutrition tracks calories and macros against your goals (computed from your demographics). The AI Coach can log meals for you in chat.",
+    pose: "happy",
+    targetTab: "nutrition",
+  },
+  {
+    text: "Tap me on any screen — I'll surface a contextual tip for that tab. I also react when you hit a milestone, log a PR, or land somewhere new.",
+    pose: "cheering",
+    targetTab: "home",
+  },
+  {
+    text: "Settings (in the More menu) lets you pick an accent color that themes the whole app — the calendar heatmap, calculator highlights, and CTAs all retint live.",
+    pose: "happy",
+    targetTab: "customize",
+  },
+  {
+    text: "Profile is your account. Edit photo, nickname, and bio; see followers/following; export your data; retake this tutorial; sign out.",
+    pose: "idle",
+    targetTab: "prof",
+    highlight: "prof",
+  },
+  {
+    text: "That's the full tour. Log your first dose to start your streak — and tap me anywhere if you need a hand. Welcome to DOSR.AI.",
+    pose: "celebrating",
+    targetTab: "home",
+  },
+];
+
+function InteractiveTutorial({ step, totalSteps, currentStep, onNext, onPrev, onSkip, currentTab, goTab }) {
+  const { text, pose, targetTab, highlight } = currentStep;
+
+  // Auto-navigate to the target tab when a step opens. The dependency on `step`
+  // means each tap of Next re-runs this effect once. We intentionally exclude
+  // goTab from deps — it's stable but not memoised, and we don't want to refire
+  // on parent re-renders that change its reference.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (targetTab && currentTab !== targetTab) goTab(targetTab);
+  }, [step, targetTab]);
+
+  return (
+    <div
+      style={{
+        position:"absolute", inset:0, zIndex:65,
+        // Solid dark fill — no backdrop-filter blur. The blur was the dominant
+        // cause of the per-step lag (full-screen GPU pass on every advance).
+        background:"rgba(0,0,0,0.78)",
+        animation:"fadeIn 180ms var(--ease-soft)",
+        pointerEvents:"auto",
+      }}
+    >
+      {/* Step counter — small monospace pill at top centre */}
+      <div style={{
+        position:"absolute", top:18, left:"50%", transform:"translateX(-50%)",
+        background:"rgba(255,255,255,0.08)", border:"1px solid rgba(255,255,255,0.16)",
+        borderRadius:999, padding:"5px 14px",
+        fontSize:10.5, color:C.text, fontFamily:C.mono, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase",
+      }}>
+        Step {step} of {totalSteps}
+      </div>
+
+      {/* Skip — always available, top right */}
+      <button
+        onClick={onSkip}
+        style={{
+          position:"absolute", top:14, right:14,
+          background:"rgba(255,255,255,0.1)", border:"1px solid rgba(255,255,255,0.18)",
+          color:C.text, borderRadius:10,
+          padding:"7px 13px", cursor:"pointer",
+          fontSize:11.5, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
+        }}
+      >
+        Skip tour
+      </button>
+
+      {/* Mascot + bubble. Keyed on step so the bubble text/pose animate
+          cleanly on each advance. Animation kept short to feel responsive. */}
+      <div
+        key={step}
+        style={{
+          position:"absolute", top:"42%", left:"50%", transform:"translate(-50%, -50%)",
+          display:"flex", flexDirection:"column", alignItems:"center", gap:14,
+          width:"min(86%, 320px)",
+          animation:"pageEnter 200ms var(--ease-out-expo)",
+          willChange:"transform, opacity",
+        }}
+      >
+        <div
+          style={{
+            background:"linear-gradient(135deg, var(--accent), var(--accent-hi))",
+            color:"#000",
+            borderRadius:18,
+            padding:"15px 18px",
+            fontSize:13.5, fontFamily:C.font, fontWeight:600, lineHeight:1.5, letterSpacing:"-0.005em",
+            // Single solid shadow, no glow filter — much cheaper to repaint.
+            boxShadow:"0 8px 24px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.2)",
+            position:"relative",
+            textAlign:"left",
+          }}
+        >
+          {text}
+          <div style={{
+            position:"absolute", bottom:-7, left:"50%", transform:"translateX(-50%) rotate(45deg)",
+            width:14, height:14,
+            background:"linear-gradient(135deg, var(--accent), var(--accent-hi))",
+          }}/>
+        </div>
+        {/* Mascot wrapper — no drop-shadow filter. The Mascot itself already
+            renders a soft halo via its own SVG glow circles. */}
+        <Mascot pose={pose} size={92}/>
+      </div>
+
+      {/* Halo around the relevant bottom-nav tab. Position calculated against
+          the 5-tab strip — center is left:50%, side tabs offset by ~38%. */}
+      {highlight && (
+        <div style={{
+          position:"absolute", bottom:18, left:0, right:0, height:64,
+          pointerEvents:"none", display:"flex", justifyContent:"space-around", alignItems:"center", padding:"0 8px",
+        }}>
+          {["home","social","more","lib","prof"].map(id => (
+            <div key={id} style={{
+              flex:1, height:"100%", display:"flex", alignItems:"center", justifyContent:"center",
+            }}>
+              {id === highlight && (
+                <div style={{
+                  width:54, height:54, borderRadius:14,
+                  background:"transparent",
+                  border:"2px solid var(--accent)",
+                  boxShadow:"0 0 22px var(--accent-glow), inset 0 0 12px var(--accent-glow)",
+                  animation:"glow 1.6s ease-in-out infinite",
+                }}/>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Progress bar */}
+      <div style={{
+        position:"absolute", bottom:110, left:24, right:24,
+        height:4, background:"rgba(255,255,255,0.1)", borderRadius:3, overflow:"hidden",
+      }}>
+        <div style={{
+          height:"100%",
+          width:`${(step / totalSteps) * 100}%`,
+          background:"linear-gradient(90deg, var(--accent), var(--accent-hi))",
+          borderRadius:3,
+          boxShadow:"0 0 10px var(--accent-glow)",
+          transition:"width 380ms var(--ease-out-expo)",
+        }}/>
+      </div>
+
+      {/* Back + Next controls, just above the nav */}
+      <div style={{
+        position:"absolute", bottom:96, left:18, right:18,
+        display:"flex", gap:8, alignItems:"center",
+      }}>
+        {step > 1 ? (
+          <button
+            onClick={onPrev}
+            style={{
+              flex:"0 0 auto",
+              background:"rgba(255,255,255,0.1)", border:"1px solid rgba(255,255,255,0.18)",
+              color:C.text, borderRadius:12,
+              padding:"12px 18px", cursor:"pointer",
+              fontSize:13, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
+              display:"flex", alignItems:"center", gap:5,
+            }}
+          >
+            <Ic n="chevL" s={13} col={C.text} sw={2.4}/>
+            Back
+          </button>
+        ) : <div/>}
+        <button
+          onClick={onNext}
+          style={{
+            flex:1,
+            background:"linear-gradient(135deg, var(--accent), var(--accent-hi))",
+            color:"#000", border:"none", borderRadius:12,
+            padding:"12px", cursor:"pointer",
+            fontSize:14, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
+            boxShadow:"0 0 18px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.2)",
+            display:"flex", alignItems:"center", justifyContent:"center", gap:6,
+          }}
+        >
+          {step === totalSteps ? "Finish" : "Next"}
+          {step !== totalSteps && <Ic n="arrowR" s={14} col="#000" sw={2.5}/>}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SignUpFlow({ onComplete }) {
+  const [step, setStep]         = useState(0); // 0 provider, 1 phone, 2 handle
+  const [provider, setProvider] = useState(null);
+  const [phone, setPhone]       = useState("");
+  const [otp, setOtp]           = useState("");
+  const [otpSent, setOtpSent]   = useState(false);
+  const [busy, setBusy]         = useState(false);
+  const [uname, setUname]       = useState("");
+  const [nick, setNick]         = useState("");
+
+  // Brand glyph for each provider — kept inline so the file stays self-contained.
+  const GoogleG = () => (
+    <svg width="20" height="20" viewBox="0 0 48 48">
+      <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8c-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4C12.955 4 4 12.955 4 24s8.955 20 20 20s20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/>
+      <path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4C16.318 4 9.656 8.337 6.306 14.691z"/>
+      <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/>
+      <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002l6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/>
+    </svg>
+  );
+  const AppleLogo = () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff">
+      <path d="M17.05 20.28c-.98.95-2.05.86-3.08.43-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.43C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8c1.18-.24 2.31-.93 3.57-.84c1.51.12 2.65.72 3.4 1.8c-3.12 1.87-2.38 5.98.48 7.13c-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25c.29 2.58-2.34 4.5-3.74 4.25z"/>
+    </svg>
+  );
+  const PhoneIc = () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+    </svg>
+  );
+
+  // Provider button — fakes a network call so the spinner moment feels real.
+  const pickProvider = (id) => {
+    haptic("medium");
+    setProvider(id);
+    if (id === "phone") {
+      setStep(1);
+      return;
+    }
+    setBusy(true);
+    // Simulate OAuth round-trip
+    setTimeout(() => {
+      setBusy(false);
+      setStep(2);
+    }, 850);
+  };
+
+  const sendOtp = () => {
+    if (phone.replace(/\D/g, "").length < 7) return;
+    haptic("light");
+    setBusy(true);
+    setTimeout(() => {
+      setBusy(false);
+      setOtpSent(true);
+    }, 700);
+  };
+  const verifyOtp = () => {
+    if (otp.length < 4) return;
+    haptic("medium");
+    setBusy(true);
+    setTimeout(() => {
+      setBusy(false);
+      setStep(2);
+    }, 700);
+  };
+
+  const unameOk = uname.trim().length >= 3 && uname.trim().length <= 24;
+  const nickOk  = nick.trim().length >= 1 && nick.trim().length <= 30;
+  const handleReady = unameOk && nickOk;
+  const finish = () => {
+    if (!handleReady) return;
+    haptic("success");
+    onComplete({
+      provider,
+      ident: provider === "phone" ? phone : `${uname.trim()}@${provider}.stub`,
+      username: uname.trim(),
+      nickname: nick.trim(),
+    });
+  };
+
+  const IS = { width:"100%", background:C.bg, border:`1px solid ${C.border}`, borderRadius:11, padding:"13px 14px", color:C.white, fontSize:14, outline:"none", boxSizing:"border-box", fontFamily:C.font, fontWeight:500 };
+  const LS = { fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", display:"block", marginBottom:6, fontFamily:C.font };
+
+  const primary = (label, onClick, disabled=false, icon=null) => (
+    <button onClick={onClick} disabled={disabled || busy} style={{
+      width:"100%",
+      background: (disabled || busy) ? C.sub : "linear-gradient(135deg, var(--accent), var(--accent-hi))",
+      color: (disabled || busy) ? C.muted : "#000",
+      padding:"14px", borderRadius:13, border:"none",
+      cursor: (disabled || busy) ? "default" : "pointer",
+      fontSize:14, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
+      boxShadow: (disabled || busy) ? "none" : "0 0 24px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.2)",
+      display:"flex", alignItems:"center", justifyContent:"center", gap:8,
+    }}>
+      {busy && <span style={{ width:14, height:14, borderRadius:"50%", border:"2px solid currentColor", borderTopColor:"transparent", animation:"spin 0.8s linear infinite" }}/>}
+      {!busy && icon}
+      {busy ? "One sec…" : label}
+    </button>
+  );
+
+  return (
+    <div style={{ position:"absolute", inset:0, background:C.bg, zIndex:60, overflowY:"auto", display:"flex", flexDirection:"column" }}>
+      <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
+
+      {/* Header */}
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"22px 22px 8px" }}>
+        <button onClick={()=>{ if (step === 0) return; if (step === 1) setStep(0); else if (step === 2) setStep(provider === "phone" ? 1 : 0); }} disabled={step===0} style={{ background:"none", border:"none", padding:6, cursor: step===0 ? "default" : "pointer", opacity: step===0 ? 0 : 1 }}>
+          <Ic n="chevL" s={18} col={C.mutedHi}/>
+        </button>
+        <div style={{ display:"flex", gap:5 }}>
+          {[0,1,2].map(i => (
+            <div key={i} style={{
+              width: i===step ? 18 : 5, height:5, borderRadius:3,
+              background: i<=step ? "var(--accent)" : C.sub,
+              transition:"all 240ms var(--ease-soft)",
+              boxShadow: i===step ? "0 0 6px var(--accent-glow)" : "none",
+            }}/>
+          ))}
+        </div>
+        <div style={{ width:30 }}/>
+      </div>
+
+      {/* Body */}
+      <div style={{ flex:1, padding:"22px 22px 28px", display:"flex", flexDirection:"column" }}>
+        {step === 0 && (
+          <>
+            <div style={{ marginBottom:24, textAlign:"center" }}>
+              <div style={{ display:"flex", justifyContent:"center", marginBottom:14 }}>
+                <DosrLogo size={56}/>
+              </div>
+              <div style={{ fontSize:11, color:C.mutedHi, fontWeight:600, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Welcome</div>
+              <div style={{ fontSize:28, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.03em", marginTop:4 }}>Create your account</div>
+              <div style={{ fontSize:13, color:C.mutedHi, fontFamily:C.font, marginTop:8, lineHeight:1.5, maxWidth:300, margin:"8px auto 0" }}>
+                Pick a sign-in method to keep your stack, logs, and protocols.
+              </div>
+            </div>
+
+            <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+              <button onClick={()=>pickProvider("google")} disabled={busy} style={{
+                width:"100%", background:"#fff", color:"#1f1f1f", border:"none",
+                padding:"13px 16px", borderRadius:12, cursor: busy ? "default" : "pointer",
+                fontSize:14, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
+                display:"flex", alignItems:"center", justifyContent:"center", gap:10,
+                boxShadow:"0 1px 0 rgba(255,255,255,0.1) inset, 0 4px 12px rgba(0,0,0,0.3)",
+                opacity: busy && provider !== "google" ? 0.4 : 1,
+              }}>
+                {busy && provider === "google"
+                  ? <span style={{ width:14, height:14, borderRadius:"50%", border:"2px solid #1f1f1f", borderTopColor:"transparent", animation:"spin 0.8s linear infinite" }}/>
+                  : <GoogleG/>}
+                Continue with Google
+              </button>
+
+              <button onClick={()=>pickProvider("apple")} disabled={busy} style={{
+                width:"100%", background:"#000", color:"#fff", border:"1px solid #2a2a30",
+                padding:"13px 16px", borderRadius:12, cursor: busy ? "default" : "pointer",
+                fontSize:14, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
+                display:"flex", alignItems:"center", justifyContent:"center", gap:10,
+                opacity: busy && provider !== "apple" ? 0.4 : 1,
+              }}>
+                {busy && provider === "apple"
+                  ? <span style={{ width:14, height:14, borderRadius:"50%", border:"2px solid #fff", borderTopColor:"transparent", animation:"spin 0.8s linear infinite" }}/>
+                  : <AppleLogo/>}
+                Continue with Apple
+              </button>
+
+              <button onClick={()=>pickProvider("phone")} disabled={busy} style={{
+                width:"100%", background:C.card, color:C.white, border:`1px solid ${C.border}`,
+                padding:"13px 16px", borderRadius:12, cursor: busy ? "default" : "pointer",
+                fontSize:14, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
+                display:"flex", alignItems:"center", justifyContent:"center", gap:10,
+                opacity: busy ? 0.4 : 1,
+              }}>
+                <PhoneIc/>
+                Continue with phone
+              </button>
+            </div>
+
+            <div style={{ marginTop:"auto", paddingTop:28 }}>
+              <div style={{ fontSize:10.5, color:C.muted, fontFamily:C.font, textAlign:"center", lineHeight:1.6 }}>
+                Demo build — accounts are stored locally on this device. Real auth + cross-device sync ships with the backend.
+              </div>
+            </div>
+          </>
+        )}
+
+        {step === 1 && provider === "phone" && (
+          <>
+            <div style={{ marginBottom:22 }}>
+              <div style={{ fontSize:11, color:C.mutedHi, fontWeight:600, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Step 2 of 3</div>
+              <div style={{ fontSize:24, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.025em", marginTop:4 }}>
+                {otpSent ? "Enter your code" : "Phone number"}
+              </div>
+              <div style={{ fontSize:12.5, color:C.mutedHi, fontFamily:C.font, marginTop:6, lineHeight:1.5 }}>
+                {otpSent
+                  ? `We sent a 6-digit code to ${phone}. (Demo: any 4+ digits works.)`
+                  : "We'll send you a one-time code to verify. (Demo: nothing actually sends.)"}
+              </div>
+            </div>
+
+            {!otpSent ? (
+              <>
+                <label style={LS}>Phone number</label>
+                <input
+                  autoFocus
+                  inputMode="tel"
+                  value={phone}
+                  onChange={e=>setPhone(e.target.value)}
+                  placeholder="+1 555 123 4567"
+                  style={IS}
+                />
+                <div style={{ marginTop:14 }}>
+                  {primary("Send code", sendOtp, phone.replace(/\D/g, "").length < 7)}
+                </div>
+              </>
+            ) : (
+              <>
+                <label style={LS}>Verification code</label>
+                <input
+                  autoFocus
+                  inputMode="numeric"
+                  value={otp}
+                  onChange={e=>setOtp(e.target.value.replace(/\D/g, "").slice(0,6))}
+                  placeholder="123456"
+                  style={{ ...IS, letterSpacing:"0.4em", fontFamily:C.mono, fontSize:18, textAlign:"center" }}
+                />
+                <div style={{ marginTop:14 }}>
+                  {primary("Verify", verifyOtp, otp.length < 4)}
+                </div>
+                <button onClick={()=>{ setOtp(""); setOtpSent(false); }} style={{ marginTop:10, width:"100%", background:"none", border:"none", color:C.mutedHi, fontSize:12, fontWeight:600, fontFamily:C.font, cursor:"pointer" }}>
+                  Use a different number
+                </button>
+              </>
+            )}
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <div style={{ marginBottom:22 }}>
+              <div style={{ fontSize:11, color:C.mutedHi, fontWeight:600, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Last step</div>
+              <div style={{ fontSize:24, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.025em", marginTop:4 }}>Pick a username & nickname</div>
+              <div style={{ fontSize:12.5, color:C.mutedHi, fontFamily:C.font, marginTop:6, lineHeight:1.5 }}>
+                Username is your @handle (changeable once every 14 days). Nickname is how the app addresses you.
+              </div>
+            </div>
+
+            <label style={LS}>Username</label>
+            <div style={{ position:"relative" }}>
+              <span style={{ position:"absolute", left:14, top:"50%", transform:"translateY(-50%)", color:C.mutedHi, fontSize:15, fontFamily:C.mono }}>@</span>
+              <input
+                autoFocus
+                value={uname}
+                onChange={e=>setUname(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))}
+                placeholder="your_handle"
+                maxLength={24}
+                style={{ ...IS, paddingLeft:30, fontFamily:C.mono }}
+              />
+            </div>
+            <div style={{ fontSize:10.5, color: uname.length > 0 && !unameOk ? "#fbbf24" : C.mutedHi, fontFamily:C.font, marginTop:6, lineHeight:1.4 }}>
+              {uname.length > 0 && !unameOk
+                ? "3–24 characters. Letters, numbers, underscores."
+                : "3–24 characters. Letters, numbers, underscores."}
+            </div>
+
+            <div style={{ marginTop:16 }}>
+              <label style={LS}>Nickname</label>
+              <input
+                value={nick}
+                onChange={e=>setNick(e.target.value.slice(0,30))}
+                placeholder="What people call you"
+                style={IS}
+              />
+              <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.font, marginTop:6 }}>
+                Shown on your profile and in messages. You can change this anytime.
+              </div>
+            </div>
+
+            <div style={{ marginTop:22 }}>
+              {primary("Create account", finish, !handleReady)}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function OnboardingFlow({ onComplete, onSkip, initialName = "" }) {
   const [step, setStep] = useState(0);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialName);
   const [exp, setExp] = useState(null);
   const [goals, setGoals] = useState([]);
   const [current, setCurrent] = useState([]);
@@ -11334,7 +15974,7 @@ function OnboardingFlow({ onComplete, onSkip }) {
             <div key={i} style={{
               width: i===step ? 18 : 5, height:5, borderRadius:3,
               background: i<=step ? "var(--accent)" : C.sub,
-              transition:"all 0.3s ease",
+              transition:"all var(--t-slow) var(--ease-soft)",
               boxShadow: i===step ? "0 0 6px var(--accent-glow)" : "none",
             }}/>
           ))}
@@ -11381,7 +16021,7 @@ function OnboardingFlow({ onComplete, onSkip }) {
                   borderRadius:11,
                   padding:"14px 15px", color:C.white, fontSize:14, outline:"none", boxSizing:"border-box",
                   fontFamily:C.font, fontWeight:500,
-                  transition:"border-color 200ms ease",
+                  transition:"border-color var(--t-medium) var(--ease-soft)",
                 }}
               />
               {!name.trim() && (
@@ -11403,7 +16043,7 @@ function OnboardingFlow({ onComplete, onSkip }) {
                     borderRadius:13, padding:"14px 15px", cursor:"pointer", textAlign:"left",
                     display:"flex", gap:13, alignItems:"center",
                     boxShadow: sel ? "0 0 16px var(--accent-glow)" : "none",
-                    transition:"all 0.15s",
+                    transition:"all var(--t-fast) var(--ease-soft)",
                   }}>
                     <div style={{ fontSize:22, flexShrink:0 }}>{o.e}</div>
                     <div style={{ flex:1 }}>
@@ -11433,7 +16073,7 @@ function OnboardingFlow({ onComplete, onSkip }) {
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:9 }}>
                 <span style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Age</span>
                 <div style={{ display:"flex", alignItems:"baseline", gap:4 }}>
-                  <span style={{ fontSize:28, color: age < 18 ? "#fb7185" : C.white, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.03em", lineHeight:1, transition:"color 200ms ease" }}>{age}</span>
+                  <span style={{ fontSize:28, color: age < 18 ? "#fb7185" : C.white, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.03em", lineHeight:1, transition:"color var(--t-medium) var(--ease-soft)" }}>{age}</span>
                   <span style={{ fontSize:11, color:C.mutedHi, fontWeight:600, fontFamily:C.mono }}>yrs</span>
                 </div>
               </div>
@@ -11476,7 +16116,7 @@ function OnboardingFlow({ onComplete, onSkip }) {
                       fontSize:12.5, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
                       boxShadow: sel ? "0 0 14px var(--accent-glow)" : "none",
                       display:"flex", alignItems:"center", justifyContent:"center", gap:6,
-                      transition:"all 0.15s",
+                      transition:"all var(--t-fast) var(--ease-soft)",
                     }}>
                       <span style={{ fontSize:16 }}>{g.e}</span>
                       {g.l}
@@ -11490,7 +16130,7 @@ function OnboardingFlow({ onComplete, onSkip }) {
             <div style={{ marginBottom:20 }}>
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:9 }}>
                 <span style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Height</span>
-                <div style={{ display:"flex", gap:3, background:C.card, border:`1px solid ${C.border}`, borderRadius:8, padding:3 }}>
+                <div className="dosr-card" style={{ display:"flex", gap:3, background:C.card, border:`1px solid ${C.border}`, borderRadius:8, padding:3 }}>
                   {["ft","cm"].map(u => (
                     <button key={u} onClick={()=>setHeightUnit(u)} style={{
                       background: heightUnit===u ? "var(--accent)" : "transparent",
@@ -11503,14 +16143,14 @@ function OnboardingFlow({ onComplete, onSkip }) {
               </div>
               {heightUnit === "ft" ? (
                 <div style={{ display:"flex", gap:8 }}>
-                  <div style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"12px 14px", display:"flex", alignItems:"baseline", gap:6 }}>
+                  <div className="dosr-card" style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"12px 14px", display:"flex", alignItems:"baseline", gap:6 }}>
                     <input type="number" min="3" max="8" value={heightFt} onChange={e=>setHeightFt(parseInt(e.target.value)||5)} style={{
                       flex:1, background:"transparent", border:"none", color:C.white, fontSize:22, outline:"none",
                       fontFamily:C.font, fontWeight:800, letterSpacing:"-0.02em", padding:0,
                     }}/>
                     <span style={{ fontSize:12, color:C.mutedHi, fontWeight:600, fontFamily:C.mono }}>ft</span>
                   </div>
-                  <div style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"12px 14px", display:"flex", alignItems:"baseline", gap:6 }}>
+                  <div className="dosr-card" style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"12px 14px", display:"flex", alignItems:"baseline", gap:6 }}>
                     <input type="number" min="0" max="11" value={heightIn} onChange={e=>setHeightIn(parseInt(e.target.value)||0)} style={{
                       flex:1, background:"transparent", border:"none", color:C.white, fontSize:22, outline:"none",
                       fontFamily:C.font, fontWeight:800, letterSpacing:"-0.02em", padding:0,
@@ -11519,7 +16159,7 @@ function OnboardingFlow({ onComplete, onSkip }) {
                   </div>
                 </div>
               ) : (
-                <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"12px 14px", display:"flex", alignItems:"baseline", gap:6 }}>
+                <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"12px 14px", display:"flex", alignItems:"baseline", gap:6 }}>
                   <input type="number" min="120" max="230" value={heightCm} onChange={e=>setHeightCm(parseInt(e.target.value)||178)} style={{
                     flex:1, background:"transparent", border:"none", color:C.white, fontSize:22, outline:"none",
                     fontFamily:C.font, fontWeight:800, letterSpacing:"-0.02em", padding:0,
@@ -11533,7 +16173,7 @@ function OnboardingFlow({ onComplete, onSkip }) {
             <div style={{ marginBottom:24 }}>
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:9 }}>
                 <span style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Weight</span>
-                <div style={{ display:"flex", gap:3, background:C.card, border:`1px solid ${C.border}`, borderRadius:8, padding:3 }}>
+                <div className="dosr-card" style={{ display:"flex", gap:3, background:C.card, border:`1px solid ${C.border}`, borderRadius:8, padding:3 }}>
                   {["lb","kg"].map(u => (
                     <button key={u} onClick={()=>setWeightUnit(u)} style={{
                       background: weightUnit===u ? "var(--accent)" : "transparent",
@@ -11545,7 +16185,7 @@ function OnboardingFlow({ onComplete, onSkip }) {
                 </div>
               </div>
               {weightUnit === "lb" ? (
-                <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"12px 14px", display:"flex", alignItems:"baseline", gap:6 }}>
+                <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"12px 14px", display:"flex", alignItems:"baseline", gap:6 }}>
                   <input type="number" min="60" max="500" value={weightLb} onChange={e=>setWeightLb(parseInt(e.target.value)||180)} style={{
                     flex:1, background:"transparent", border:"none", color:C.white, fontSize:22, outline:"none",
                     fontFamily:C.font, fontWeight:800, letterSpacing:"-0.02em", padding:0,
@@ -11553,7 +16193,7 @@ function OnboardingFlow({ onComplete, onSkip }) {
                   <span style={{ fontSize:12, color:C.mutedHi, fontWeight:600, fontFamily:C.mono }}>lb</span>
                 </div>
               ) : (
-                <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"12px 14px", display:"flex", alignItems:"baseline", gap:6 }}>
+                <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, padding:"12px 14px", display:"flex", alignItems:"baseline", gap:6 }}>
                   <input type="number" min="30" max="230" value={weightKg} onChange={e=>setWeightKg(parseInt(e.target.value)||82)} style={{
                     flex:1, background:"transparent", border:"none", color:C.white, fontSize:22, outline:"none",
                     fontFamily:C.font, fontWeight:800, letterSpacing:"-0.02em", padding:0,
@@ -11587,7 +16227,7 @@ function OnboardingFlow({ onComplete, onSkip }) {
                     background: sel ? `linear-gradient(135deg, var(--accent-dim), ${C.card})` : C.card,
                     border:`1px solid ${sel ? "var(--accent)" : C.border}`,
                     borderRadius:13, padding:"14px 12px", cursor:"pointer", textAlign:"center",
-                    transition:"all 0.15s",
+                    transition:"all var(--t-fast) var(--ease-soft)",
                     boxShadow: sel ? "0 0 14px var(--accent-glow)" : "none",
                   }}>
                     <div style={{ fontSize:26 }}>{g.e}</div>
@@ -11617,7 +16257,7 @@ function OnboardingFlow({ onComplete, onSkip }) {
                     color: sel ? "var(--accent)" : C.text,
                     padding:"9px 13px", borderRadius:9, cursor:"pointer",
                     fontSize:12, fontWeight:600, fontFamily:C.font,
-                    transition:"all 0.15s", letterSpacing:"-0.01em",
+                    transition:"all var(--t-fast) var(--ease-soft)", letterSpacing:"-0.01em",
                   }}>{n}</button>
                 );
               })}
@@ -11627,7 +16267,7 @@ function OnboardingFlow({ onComplete, onSkip }) {
             <div style={{ marginTop:24, paddingTop:20, borderTop:`1px solid ${C.border}` }}>
               <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:10, fontFamily:C.font }}>Or Import from spreadsheet</div>
               <input ref={fileRef} type="file" accept=".csv" style={{ display:"none" }} onChange={handleFile}/>
-              <button onClick={()=>fileRef.current?.click()} style={{
+              <button className="dosr-card" onClick={()=>fileRef.current?.click()} style={{
                 width:"100%", background:C.card, border:`1px dashed ${C.border}`, borderRadius:12,
                 padding:"14px", cursor:"pointer", display:"flex", flexDirection:"column", alignItems:"center", gap:5,
                 fontFamily:C.font,
@@ -11659,7 +16299,7 @@ function OnboardingFlow({ onComplete, onSkip }) {
                     border:`1px solid ${sel ? "var(--accent)" : C.border}`,
                     borderRadius:13, padding:"13px 14px", cursor:"pointer", textAlign:"left",
                     boxShadow: sel ? "0 0 16px var(--accent-glow)" : "none",
-                    transition:"all 0.15s",
+                    transition:"all var(--t-fast) var(--ease-soft)",
                   }}>
                     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
                       <div style={{ flex:1 }}>
@@ -11702,7 +16342,7 @@ function OnboardingFlow({ onComplete, onSkip }) {
               Your dashboard is configured around your goals. Tap below to start tracking.
             </div>
             {/* Summary */}
-            <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"14px 16px", marginTop:24, width:"100%", textAlign:"left" }}>
+            <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"14px 16px", marginTop:24, width:"100%", textAlign:"left" }}>
               <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:10, fontFamily:C.font }}>Your setup</div>
               <div style={{ display:"flex", flexDirection:"column", gap:7 }}>
                 {[
@@ -11735,22 +16375,11 @@ function OnboardingFlow({ onComplete, onSkip }) {
 const HOME_SECTIONS_DEFAULT = [
   { id:"greeting",  l:"Greeting & streak",  sub:"Time-of-day greeting and your streak count",  required:true,  visible:true },
   { id:"today",     l:"Today's doses",       sub:"Pending and completed scheduled doses",      required:false, visible:true },
-  { id:"glance",    l:"At a glance",         sub:"Two stat tiles — adherence and stack count", required:false, visible:true },
-  { id:"stacks",    l:"Manage stacks",       sub:"Stack list, edit, scan, and add new",        required:false, visible:true },
+  { id:"logbutton", l:"Log dose button",     sub:"Main action — opens the dose log sheet",     required:true,  visible:true },
+  { id:"glance",    l:"At a glance",         sub:"Pending doses tile",                          required:false, visible:true },
 ];
 
-function CustomizeScreen({ accent, setAccent, sections, setSections, unitSystem, setUnitSystem }) {
-  const moveSection = (id, dir) => {
-    setSections(prev => {
-      const i = prev.findIndex(s => s.id===id);
-      if (i < 0) return prev;
-      const j = i + dir;
-      if (j < 0 || j >= prev.length) return prev;
-      const out = [...prev];
-      [out[i], out[j]] = [out[j], out[i]];
-      return out;
-    });
-  };
+function CustomizeScreen({ accent, setAccent, sections, setSections, unitSystem, setUnitSystem, mascotChatter, setMascotChatter }) {
   const toggleVis = (id) => setSections(prev => prev.map(s => s.id===id ? { ...s, visible: s.required || !s.visible } : s));
 
   const sectionTitle = (txt) => (
@@ -11770,7 +16399,7 @@ function CustomizeScreen({ accent, setAccent, sections, setSections, unitSystem,
       {/* Units — lb / kg */}
       <div>
         {sectionTitle("Units")}
-        <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:4, display:"flex", gap:4 }}>
+        <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:4, display:"flex", gap:4 }}>
           {[
             { id:"imperial", l:"Pounds",     sub:"lb · in · °F" },
             { id:"metric",   l:"Kilograms",  sub:"kg · cm · °C" },
@@ -11784,7 +16413,7 @@ function CustomizeScreen({ accent, setAccent, sections, setSections, unitSystem,
                 border:"none", borderRadius:11, padding:"11px 6px", cursor:"pointer",
                 fontFamily:C.font,
                 boxShadow: sel ? "0 0 12px var(--accent-glow)" : "none",
-                transition:"all 0.2s",
+                transition:"all var(--t-medium) var(--ease-soft)",
               }}>
                 <div style={{ fontSize:13, fontWeight:800, letterSpacing:"-0.015em" }}>{u.l}</div>
                 <div style={{ fontSize:10, fontWeight:600, marginTop:2, opacity:0.85, fontFamily:C.mono, letterSpacing:"0.02em" }}>{u.sub}</div>
@@ -11800,7 +16429,7 @@ function CustomizeScreen({ accent, setAccent, sections, setSections, unitSystem,
       {/* Accent color picker */}
       <div>
         {sectionTitle("Accent Color")}
-        <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"14px" }}>
+        <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"14px" }}>
           <div style={{ display:"flex", gap:10, justifyContent:"space-between" }}>
             {Object.entries(ACCENTS).map(([k,a]) => {
               const sel = accent === k;
@@ -11814,7 +16443,7 @@ function CustomizeScreen({ accent, setAccent, sections, setSections, unitSystem,
                     background:`linear-gradient(135deg, ${a.base}, ${a.hi})`,
                     border: sel?"2px solid #fff":"2px solid transparent",
                     boxShadow: sel ? `0 0 16px ${a.glow}` : `0 0 8px ${a.glow}`,
-                    transition:"all 0.15s",
+                    transition:"all var(--t-fast) var(--ease-soft)",
                     transform: sel?"scale(1.05)":"scale(1)",
                   }}/>
                   <div style={{ fontSize:9.5, color:sel?C.white:C.mutedHi, fontWeight:700, fontFamily:C.font, letterSpacing:"0.02em" }}>{a.name}</div>
@@ -11825,41 +16454,65 @@ function CustomizeScreen({ accent, setAccent, sections, setSections, unitSystem,
         </div>
       </div>
 
-      {/* Home layout — reorder & toggle */}
+      {/* Mascot — chatter toggle */}
+      <div>
+        {sectionTitle("Mascot")}
+        <div className="dosr-card" style={{
+          background:C.card, border:`1px solid ${C.border}`, borderRadius:14,
+          padding:"12px 13px", display:"flex", alignItems:"center", gap:12,
+        }}>
+          <div style={{ flex:1 }}>
+            <div style={{ fontSize:13, fontWeight:700, color:C.white, fontFamily:C.font, letterSpacing:"-0.01em" }}>Tips & remarks</div>
+            <div style={{ fontSize:11, color:C.mutedHi, fontFamily:C.font, marginTop:2, lineHeight:1.45 }}>
+              When on, the corner mascot shows occasional tips (max one every 2 minutes). Milestone callouts always show.
+            </div>
+          </div>
+          <div onClick={()=>{ haptic("light"); setMascotChatter(!mascotChatter); }} style={{
+            width:38, height:22, borderRadius:11,
+            background: mascotChatter ? `linear-gradient(135deg, var(--accent), var(--accent-hi))` : C.sub,
+            position:"relative", cursor:"pointer",
+            transition:"background var(--t-medium) var(--ease-soft)",
+            flexShrink:0,
+          }}>
+            <div style={{
+              position:"absolute", top:2, left: mascotChatter?18:2,
+              width:18, height:18, borderRadius:"50%", background: mascotChatter ? "#000" : C.mutedHi,
+              transition:"left var(--t-medium) var(--ease-spring)",
+            }}/>
+          </div>
+        </div>
+        <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.font, marginTop:7, lineHeight:1.5 }}>
+          Tap the mascot any time to jump straight into the AI Coach.
+        </div>
+      </div>
+
+      {/* Home layout — toggle visibility per section */}
       <div>
         {sectionTitle("Home Layout")}
-        <div style={{ fontSize:11, color:C.mutedHi, fontFamily:C.font, marginBottom:10, lineHeight:1.45 }}>Reorder sections and toggle visibility. Required sections cannot be hidden.</div>
+        <div style={{ fontSize:11, color:C.mutedHi, fontFamily:C.font, marginBottom:10, lineHeight:1.45 }}>Toggle which sections show up on Home. Required sections always stay visible.</div>
         <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-          {sections.map((s, i) => (
-            <div key={s.id} style={{
+          {sections.map((s) => (
+            <div className="dosr-card" key={s.id} style={{
               background:C.card, border:`1px solid ${C.border}`, borderRadius:11,
-              padding:"10px 11px", display:"flex", alignItems:"center", gap:10,
+              padding:"10px 12px", display:"flex", alignItems:"center", gap:10,
             }}>
-              <div style={{ display:"flex", flexDirection:"column", gap:2 }}>
-                <button onClick={()=>moveSection(s.id, -1)} disabled={i===0} style={{ background:"none", border:"none", padding:2, cursor:i===0?"default":"pointer", opacity:i===0?0.3:1, color:C.mutedHi }}>
-                  <svg width="14" height="8" viewBox="0 0 14 8" fill="none"><polyline points="2 6 7 2 12 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                </button>
-                <button onClick={()=>moveSection(s.id, 1)} disabled={i===sections.length-1} style={{ background:"none", border:"none", padding:2, cursor:i===sections.length-1?"default":"pointer", opacity:i===sections.length-1?0.3:1, color:C.mutedHi }}>
-                  <svg width="14" height="8" viewBox="0 0 14 8" fill="none"><polyline points="2 2 7 6 12 2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                </button>
-              </div>
               <div style={{ flex:1, opacity: s.visible?1:0.45 }}>
                 <div style={{ fontSize:13, fontWeight:700, color:C.white, fontFamily:C.font, letterSpacing:"-0.01em" }}>{s.l}{s.required && <span style={{ fontSize:9, color:C.mutedHi, marginLeft:6, fontWeight:600, letterSpacing:"0.05em", textTransform:"uppercase" }}>required</span>}</div>
                 <div style={{ fontSize:11, color:C.mutedHi, fontFamily:C.font, marginTop:1 }}>{s.sub}</div>
               </div>
-              {/* Toggle */}
+              {/* Visibility toggle */}
               <div onClick={()=>toggleVis(s.id)} style={{
                 width:38, height:22, borderRadius:11,
                 background: s.visible ? `linear-gradient(135deg, var(--accent), var(--accent-hi))` : C.sub,
                 position:"relative", cursor:s.required?"default":"pointer",
                 opacity:s.required?0.6:1,
-                transition:"background 0.2s",
+                transition:"background var(--t-medium) var(--ease-soft)",
                 flexShrink:0,
               }}>
                 <div style={{
                   position:"absolute", top:2, left: s.visible?18:2,
                   width:18, height:18, borderRadius:"50%", background: s.visible ? "#000" : C.mutedHi,
-                  transition:"left 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)",
+                  transition:"left var(--t-medium) var(--ease-spring)",
                 }}/>
               </div>
             </div>
@@ -11871,20 +16524,224 @@ function CustomizeScreen({ accent, setAccent, sections, setSections, unitSystem,
 }
 // ─── MERGED ROUTES (consolidated More menu) ───────────────────────────────────
 // ─── LIFT TRACKING ────────────────────────────────────────────────────────────
+// Bodyweight reps aren't really "0 weight" — they represent moving bodyweight.
+// We treat their `weight` field as "added load" (0 by default; user can enter
+// weighted-vest or belt-load). Equipment tag is used for filter chips and to
+// hint default rep/set ranges in the log modal.
 const LIFT_EXERCISES = [
-  { id:"bench",    l:"Bench Press",       cat:"push",  muscle:"Chest"     },
-  { id:"squat",    l:"Back Squat",        cat:"legs",  muscle:"Quads"     },
-  { id:"dead",     l:"Deadlift",          cat:"pull",  muscle:"Back"      },
-  { id:"ohp",      l:"Overhead Press",    cat:"push",  muscle:"Shoulders" },
-  { id:"row",      l:"Barbell Row",       cat:"pull",  muscle:"Back"      },
-  { id:"frontsq",  l:"Front Squat",       cat:"legs",  muscle:"Quads"     },
-  { id:"rdl",      l:"Romanian Deadlift", cat:"pull",  muscle:"Hamstrings"},
-  { id:"incb",     l:"Incline Bench",     cat:"push",  muscle:"Chest"     },
-  { id:"pullup",   l:"Pull-up",           cat:"pull",  muscle:"Back"      },
-  { id:"dip",      l:"Dip",               cat:"push",  muscle:"Chest"     },
-  { id:"curl",     l:"Barbell Curl",      cat:"pull",  muscle:"Biceps"    },
-  { id:"tricep",   l:"Tricep Pushdown",   cat:"push",  muscle:"Triceps"   },
+  // ── Push: Chest ──────────────────────────────────────────────────────────
+  { id:"bench",      l:"Bench Press",            cat:"push", muscle:"Chest",     equip:"barbell"  },
+  { id:"incb",       l:"Incline Bench",          cat:"push", muscle:"Chest",     equip:"barbell"  },
+  { id:"declb",      l:"Decline Bench",          cat:"push", muscle:"Chest",     equip:"barbell"  },
+  { id:"dbpress",    l:"DB Bench Press",         cat:"push", muscle:"Chest",     equip:"dumbbell" },
+  { id:"incdbpress", l:"DB Incline Press",       cat:"push", muscle:"Chest",     equip:"dumbbell" },
+  { id:"machchest",  l:"Machine Chest Press",    cat:"push", muscle:"Chest",     equip:"machine"  },
+  { id:"pec",        l:"Pec Deck / Cable Fly",   cat:"push", muscle:"Chest",     equip:"cable"    },
+  { id:"dbfly",      l:"DB Fly",                 cat:"push", muscle:"Chest",     equip:"dumbbell" },
+  { id:"pushup",     l:"Push-up",                cat:"push", muscle:"Chest",     equip:"bw"       },
+  { id:"dip",        l:"Dip",                    cat:"push", muscle:"Chest",     equip:"bw"       },
+
+  // ── Push: Shoulders ──────────────────────────────────────────────────────
+  { id:"ohp",        l:"Overhead Press",         cat:"push", muscle:"Shoulders", equip:"barbell"  },
+  { id:"dbohp",      l:"DB Shoulder Press",      cat:"push", muscle:"Shoulders", equip:"dumbbell" },
+  { id:"machohp",    l:"Machine Shoulder Press", cat:"push", muscle:"Shoulders", equip:"machine"  },
+  { id:"lat",        l:"Lateral Raise",          cat:"push", muscle:"Shoulders", equip:"dumbbell" },
+  { id:"cabllat",    l:"Cable Lateral Raise",    cat:"push", muscle:"Shoulders", equip:"cable"    },
+  { id:"front",      l:"Front Raise",            cat:"push", muscle:"Shoulders", equip:"dumbbell" },
+  { id:"reardelt",   l:"Rear Delt Fly",          cat:"pull", muscle:"Shoulders", equip:"dumbbell" },
+  { id:"facepull",   l:"Face Pull",              cat:"pull", muscle:"Shoulders", equip:"cable"    },
+
+  // ── Push: Triceps ────────────────────────────────────────────────────────
+  { id:"tricep",     l:"Tricep Pushdown",        cat:"push", muscle:"Triceps",   equip:"cable"    },
+  { id:"oheext",     l:"Overhead Tricep Ext.",   cat:"push", muscle:"Triceps",   equip:"cable"    },
+  { id:"skullcr",    l:"Skullcrusher",           cat:"push", muscle:"Triceps",   equip:"barbell"  },
+  { id:"closeb",     l:"Close-Grip Bench",       cat:"push", muscle:"Triceps",   equip:"barbell"  },
+  { id:"diamondp",   l:"Diamond Push-up",        cat:"push", muscle:"Triceps",   equip:"bw"       },
+
+  // ── Pull: Back ───────────────────────────────────────────────────────────
+  { id:"dead",       l:"Deadlift",               cat:"pull", muscle:"Back",      equip:"barbell"  },
+  { id:"sumo",       l:"Sumo Deadlift",          cat:"pull", muscle:"Back",      equip:"barbell"  },
+  { id:"row",        l:"Barbell Row",            cat:"pull", muscle:"Back",      equip:"barbell"  },
+  { id:"pendlay",    l:"Pendlay Row",            cat:"pull", muscle:"Back",      equip:"barbell"  },
+  { id:"dbrow",      l:"DB Row",                 cat:"pull", muscle:"Back",      equip:"dumbbell" },
+  { id:"tbar",       l:"T-Bar Row",              cat:"pull", muscle:"Back",      equip:"machine"  },
+  { id:"cabrow",     l:"Seated Cable Row",       cat:"pull", muscle:"Back",      equip:"cable"    },
+  { id:"machrow",    l:"Machine Row",            cat:"pull", muscle:"Back",      equip:"machine"  },
+  { id:"latpull",    l:"Lat Pulldown",           cat:"pull", muscle:"Back",      equip:"cable"    },
+  { id:"pullup",     l:"Pull-up",                cat:"pull", muscle:"Back",      equip:"bw"       },
+  { id:"chinup",     l:"Chin-up",                cat:"pull", muscle:"Back",      equip:"bw"       },
+  { id:"shrug",      l:"Shrug",                  cat:"pull", muscle:"Back",      equip:"dumbbell" },
+
+  // ── Pull: Biceps ─────────────────────────────────────────────────────────
+  { id:"curl",       l:"Barbell Curl",           cat:"pull", muscle:"Biceps",    equip:"barbell"  },
+  { id:"dbcurl",     l:"DB Curl",                cat:"pull", muscle:"Biceps",    equip:"dumbbell" },
+  { id:"hammer",     l:"Hammer Curl",            cat:"pull", muscle:"Biceps",    equip:"dumbbell" },
+  { id:"preach",     l:"Preacher Curl",          cat:"pull", muscle:"Biceps",    equip:"machine"  },
+  { id:"cabcurl",    l:"Cable Curl",             cat:"pull", muscle:"Biceps",    equip:"cable"    },
+
+  // ── Legs ─────────────────────────────────────────────────────────────────
+  { id:"squat",      l:"Back Squat",             cat:"legs", muscle:"Quads",     equip:"barbell"  },
+  { id:"frontsq",    l:"Front Squat",            cat:"legs", muscle:"Quads",     equip:"barbell"  },
+  { id:"hacksq",     l:"Hack Squat",             cat:"legs", muscle:"Quads",     equip:"machine"  },
+  { id:"legpress",   l:"Leg Press",              cat:"legs", muscle:"Quads",     equip:"machine"  },
+  { id:"lunge",      l:"Walking Lunge",          cat:"legs", muscle:"Quads",     equip:"dumbbell" },
+  { id:"bulgsq",     l:"Bulgarian Split Squat",  cat:"legs", muscle:"Quads",     equip:"dumbbell" },
+  { id:"legext",     l:"Leg Extension",          cat:"legs", muscle:"Quads",     equip:"machine"  },
+  { id:"airsq",      l:"Air Squat",              cat:"legs", muscle:"Quads",     equip:"bw"       },
+  { id:"rdl",        l:"Romanian Deadlift",      cat:"legs", muscle:"Hamstrings",equip:"barbell"  },
+  { id:"goodm",      l:"Good Morning",           cat:"legs", muscle:"Hamstrings",equip:"barbell"  },
+  { id:"legcurl",    l:"Leg Curl",               cat:"legs", muscle:"Hamstrings",equip:"machine"  },
+  { id:"hipth",      l:"Hip Thrust",             cat:"legs", muscle:"Glutes",    equip:"barbell"  },
+  { id:"gbridge",    l:"Glute Bridge",           cat:"legs", muscle:"Glutes",    equip:"bw"       },
+  { id:"calfst",     l:"Standing Calf Raise",    cat:"legs", muscle:"Calves",    equip:"machine"  },
+  { id:"calfse",     l:"Seated Calf Raise",      cat:"legs", muscle:"Calves",    equip:"machine"  },
+
+  // ── Push: Chest (extras) ─────────────────────────────────────────────────
+  { id:"dbdeclb",    l:"DB Decline Press",       cat:"push", muscle:"Chest",     equip:"dumbbell" },
+  { id:"cablecross", l:"Cable Crossover",        cat:"push", muscle:"Chest",     equip:"cable"    },
+  { id:"lowcablefly",l:"Low Cable Fly",          cat:"push", muscle:"Chest",     equip:"cable"    },
+  { id:"highcablefly",l:"High Cable Fly",        cat:"push", muscle:"Chest",     equip:"cable"    },
+  { id:"smithbench", l:"Smith Bench Press",      cat:"push", muscle:"Chest",     equip:"machine"  },
+  { id:"weighteddip",l:"Weighted Dip",           cat:"push", muscle:"Chest",     equip:"bw"       },
+  { id:"incpushup",  l:"Incline Push-up",        cat:"push", muscle:"Chest",     equip:"bw"       },
+  { id:"declpushup", l:"Decline Push-up",        cat:"push", muscle:"Chest",     equip:"bw"       },
+  { id:"plyopush",   l:"Plyometric Push-up",     cat:"push", muscle:"Chest",     equip:"bw"       },
+
+  // ── Push: Shoulders (extras) ─────────────────────────────────────────────
+  { id:"arnold",     l:"Arnold Press",           cat:"push", muscle:"Shoulders", equip:"dumbbell" },
+  { id:"smithohp",   l:"Smith Overhead Press",   cat:"push", muscle:"Shoulders", equip:"machine"  },
+  { id:"pikepush",   l:"Pike Push-up",           cat:"push", muscle:"Shoulders", equip:"bw"       },
+  { id:"hsp",        l:"Handstand Push-up",      cat:"push", muscle:"Shoulders", equip:"bw"       },
+  { id:"machlat",    l:"Machine Lateral Raise",  cat:"push", muscle:"Shoulders", equip:"machine"  },
+  { id:"cabfront",   l:"Cable Front Raise",      cat:"push", muscle:"Shoulders", equip:"cable"    },
+  { id:"plateraise", l:"Plate Front Raise",      cat:"push", muscle:"Shoulders", equip:"barbell"  },
+  { id:"machreardelt",l:"Machine Rear Delt Fly", cat:"pull", muscle:"Shoulders", equip:"machine"  },
+  { id:"cabreardelt",l:"Cable Rear Delt Fly",    cat:"pull", muscle:"Shoulders", equip:"cable"    },
+  { id:"urow",       l:"Upright Row",            cat:"push", muscle:"Shoulders", equip:"barbell"  },
+  { id:"cabupright", l:"Cable Upright Row",      cat:"push", muscle:"Shoulders", equip:"cable"    },
+
+  // ── Push: Triceps (extras) ───────────────────────────────────────────────
+  { id:"ropepush",   l:"Rope Pushdown",          cat:"push", muscle:"Triceps",   equip:"cable"    },
+  { id:"dbkick",     l:"DB Tricep Kickback",     cat:"push", muscle:"Triceps",   equip:"dumbbell" },
+  { id:"machtri",    l:"Machine Tricep Press",   cat:"push", muscle:"Triceps",   equip:"machine"  },
+  { id:"jmpress",    l:"JM Press",               cat:"push", muscle:"Triceps",   equip:"barbell"  },
+  { id:"dbskull",    l:"DB Skullcrusher",        cat:"push", muscle:"Triceps",   equip:"dumbbell" },
+  { id:"benchdip",   l:"Bench Dip",              cat:"push", muscle:"Triceps",   equip:"bw"       },
+  { id:"singleohe",  l:"Single-arm Overhead Ext",cat:"push", muscle:"Triceps",   equip:"dumbbell" },
+
+  // ── Pull: Back (extras) ──────────────────────────────────────────────────
+  { id:"rackpull",   l:"Rack Pull",              cat:"pull", muscle:"Back",      equip:"barbell"  },
+  { id:"defdead",    l:"Deficit Deadlift",       cat:"pull", muscle:"Back",      equip:"barbell"  },
+  { id:"snatchdead", l:"Snatch-Grip Deadlift",   cat:"pull", muscle:"Back",      equip:"barbell"  },
+  { id:"trapbar",    l:"Trap Bar Deadlift",      cat:"pull", muscle:"Back",      equip:"barbell"  },
+  { id:"meadows",    l:"Meadows Row",            cat:"pull", muscle:"Back",      equip:"barbell"  },
+  { id:"krocrow",    l:"Kroc Row",               cat:"pull", muscle:"Back",      equip:"dumbbell" },
+  { id:"chestrow",   l:"Chest-supported Row",    cat:"pull", muscle:"Back",      equip:"machine"  },
+  { id:"singarmcabrow",l:"Single-arm Cable Row", cat:"pull", muscle:"Back",      equip:"cable"    },
+  { id:"vbarpull",   l:"V-bar Pulldown",         cat:"pull", muscle:"Back",      equip:"cable"    },
+  { id:"neutralpull",l:"Neutral-grip Pulldown",  cat:"pull", muscle:"Back",      equip:"cable"    },
+  { id:"weightedpull",l:"Weighted Pull-up",      cat:"pull", muscle:"Back",      equip:"bw"       },
+  { id:"weightedchin",l:"Weighted Chin-up",      cat:"pull", muscle:"Back",      equip:"bw"       },
+  { id:"invrow",     l:"Inverted Row",           cat:"pull", muscle:"Back",      equip:"bw"       },
+  { id:"barshrug",   l:"Barbell Shrug",          cat:"pull", muscle:"Back",      equip:"barbell"  },
+  { id:"trapbarsh",  l:"Trap Bar Shrug",         cat:"pull", muscle:"Back",      equip:"barbell"  },
+  { id:"backext",    l:"Back Extension",         cat:"pull", muscle:"Back",      equip:"bw"       },
+  { id:"hyperext",   l:"Weighted Hyperextension",cat:"pull", muscle:"Back",      equip:"bw"       },
+
+  // ── Pull: Biceps (extras) ────────────────────────────────────────────────
+  { id:"incdbcurl",  l:"Incline DB Curl",        cat:"pull", muscle:"Biceps",    equip:"dumbbell" },
+  { id:"spider",     l:"Spider Curl",            cat:"pull", muscle:"Biceps",    equip:"dumbbell" },
+  { id:"concur",     l:"Concentration Curl",     cat:"pull", muscle:"Biceps",    equip:"dumbbell" },
+  { id:"ezcurl",     l:"EZ-bar Curl",            cat:"pull", muscle:"Biceps",    equip:"barbell"  },
+  { id:"dragcurl",   l:"Drag Curl",              cat:"pull", muscle:"Biceps",    equip:"barbell"  },
+  { id:"21s",        l:"21s",                    cat:"pull", muscle:"Biceps",    equip:"barbell"  },
+  { id:"cabhammer",  l:"Cable Hammer Curl",      cat:"pull", muscle:"Biceps",    equip:"cable"    },
+  { id:"machcurl",   l:"Machine Curl",           cat:"pull", muscle:"Biceps",    equip:"machine"  },
+  { id:"reversecurl",l:"Reverse Curl",           cat:"pull", muscle:"Biceps",    equip:"barbell"  },
+
+  // ── Legs (extras) ────────────────────────────────────────────────────────
+  { id:"sumosq",     l:"Sumo Squat",             cat:"legs", muscle:"Quads",     equip:"barbell"  },
+  { id:"pausesq",    l:"Pause Squat",            cat:"legs", muscle:"Quads",     equip:"barbell"  },
+  { id:"boxsq",      l:"Box Squat",              cat:"legs", muscle:"Quads",     equip:"barbell"  },
+  { id:"smithsq",    l:"Smith Machine Squat",    cat:"legs", muscle:"Quads",     equip:"machine"  },
+  { id:"gobletsq",   l:"Goblet Squat",           cat:"legs", muscle:"Quads",     equip:"dumbbell" },
+  { id:"sissysq",    l:"Sissy Squat",            cat:"legs", muscle:"Quads",     equip:"bw"       },
+  { id:"reverselunge",l:"Reverse Lunge",         cat:"legs", muscle:"Quads",     equip:"dumbbell" },
+  { id:"steplunge",  l:"Step-up",                cat:"legs", muscle:"Quads",     equip:"dumbbell" },
+  { id:"narrowlegpr",l:"Narrow-stance Leg Press",cat:"legs", muscle:"Quads",     equip:"machine"  },
+  { id:"slrdl",      l:"Single-leg RDL",         cat:"legs", muscle:"Hamstrings",equip:"dumbbell" },
+  { id:"slcurl",     l:"Single-leg Curl",        cat:"legs", muscle:"Hamstrings",equip:"machine"  },
+  { id:"nordic",     l:"Nordic Hamstring Curl",  cat:"legs", muscle:"Hamstrings",equip:"bw"       },
+  { id:"ghr",        l:"Glute-Ham Raise",        cat:"legs", muscle:"Hamstrings",equip:"machine"  },
+  { id:"slhipth",    l:"Single-leg Hip Thrust",  cat:"legs", muscle:"Glutes",    equip:"bw"       },
+  { id:"machhipth",  l:"Machine Hip Thrust",     cat:"legs", muscle:"Glutes",    equip:"machine"  },
+  { id:"cabkick",    l:"Cable Kickback",         cat:"legs", muscle:"Glutes",    equip:"cable"    },
+  { id:"abductor",   l:"Hip Abductor",           cat:"legs", muscle:"Glutes",    equip:"machine"  },
+  { id:"adductor",   l:"Hip Adductor",           cat:"legs", muscle:"Glutes",    equip:"machine"  },
+  { id:"calfpress",  l:"Leg Press Calf Raise",   cat:"legs", muscle:"Calves",    equip:"machine"  },
+  { id:"donkeycalf", l:"Donkey Calf Raise",      cat:"legs", muscle:"Calves",    equip:"machine"  },
+  { id:"sliedcalf",  l:"Single-leg Calf Raise",  cat:"legs", muscle:"Calves",    equip:"bw"       },
+
+  // ── Olympic / Power ──────────────────────────────────────────────────────
+  { id:"powerclean", l:"Power Clean",            cat:"pull", muscle:"Back",      equip:"barbell"  },
+  { id:"hangclean",  l:"Hang Clean",             cat:"pull", muscle:"Back",      equip:"barbell"  },
+  { id:"powersnatch",l:"Power Snatch",           cat:"pull", muscle:"Back",      equip:"barbell"  },
+  { id:"pushpress",  l:"Push Press",             cat:"push", muscle:"Shoulders", equip:"barbell"  },
+  { id:"pushjerk",   l:"Push Jerk",              cat:"push", muscle:"Shoulders", equip:"barbell"  },
+  { id:"cleanjerk",  l:"Clean & Jerk",           cat:"push", muscle:"Shoulders", equip:"barbell"  },
+  { id:"kbswing",    l:"Kettlebell Swing",       cat:"pull", muscle:"Glutes",    equip:"dumbbell" },
+  { id:"kbsnatch",   l:"Kettlebell Snatch",      cat:"pull", muscle:"Back",      equip:"dumbbell" },
+  { id:"turkish",    l:"Turkish Get-up",         cat:"core", muscle:"Core",      equip:"dumbbell" },
+
+  // ── Forearms / Grip ──────────────────────────────────────────────────────
+  { id:"wristcurl",  l:"Wrist Curl",             cat:"pull", muscle:"Forearms",  equip:"dumbbell" },
+  { id:"revwrist",   l:"Reverse Wrist Curl",     cat:"pull", muscle:"Forearms",  equip:"dumbbell" },
+  { id:"farmcarry",  l:"Farmer's Carry",         cat:"pull", muscle:"Forearms",  equip:"dumbbell" },
+  { id:"deadhang",   l:"Dead Hang",              cat:"pull", muscle:"Forearms",  equip:"bw"       },
+  { id:"platepinch", l:"Plate Pinch",            cat:"pull", muscle:"Forearms",  equip:"dumbbell" },
+
+  // ── Core ─────────────────────────────────────────────────────────────────
+  { id:"plank",      l:"Plank",                  cat:"core", muscle:"Core",      equip:"bw"       },
+  { id:"sideplank",  l:"Side Plank",             cat:"core", muscle:"Core",      equip:"bw"       },
+  { id:"hangleg",    l:"Hanging Leg Raise",      cat:"core", muscle:"Core",      equip:"bw"       },
+  { id:"cabcrunch",  l:"Cable Crunch",           cat:"core", muscle:"Core",      equip:"cable"    },
+  { id:"abwheel",    l:"Ab Wheel Rollout",       cat:"core", muscle:"Core",      equip:"bw"       },
+  { id:"russian",    l:"Russian Twist",          cat:"core", muscle:"Core",      equip:"bw"       },
+  { id:"crunch",     l:"Crunch",                 cat:"core", muscle:"Core",      equip:"bw"       },
+  { id:"situp",      l:"Sit-up",                 cat:"core", muscle:"Core",      equip:"bw"       },
+  { id:"vsit",       l:"V-up",                   cat:"core", muscle:"Core",      equip:"bw"       },
+  { id:"bicycle",    l:"Bicycle Crunch",         cat:"core", muscle:"Core",      equip:"bw"       },
+  { id:"deadbug",    l:"Dead Bug",               cat:"core", muscle:"Core",      equip:"bw"       },
+  { id:"hollowhold", l:"Hollow Body Hold",       cat:"core", muscle:"Core",      equip:"bw"       },
+  { id:"woodchop",   l:"Cable Woodchop",         cat:"core", muscle:"Core",      equip:"cable"    },
+  { id:"pallof",     l:"Pallof Press",           cat:"core", muscle:"Core",      equip:"cable"    },
+  { id:"toes2bar",   l:"Toes to Bar",            cat:"core", muscle:"Core",      equip:"bw"       },
+  { id:"mtnclimber", l:"Mountain Climber",       cat:"core", muscle:"Core",      equip:"bw"       },
+
+  // ── Conditioning (logged as duration in 'reps' field, no weight needed) ──
+  { id:"run",        l:"Running",                cat:"core", muscle:"Cardio",    equip:"bw"       },
+  { id:"walking",    l:"Walking",                cat:"core", muscle:"Cardio",    equip:"bw"       },
+  { id:"inclinewalk",l:"Incline Walk (Treadmill)",cat:"core",muscle:"Cardio",    equip:"machine"  },
+  { id:"cycling",    l:"Cycling",                cat:"core", muscle:"Cardio",    equip:"machine"  },
+  { id:"rowing",     l:"Rowing (Erg)",           cat:"core", muscle:"Cardio",    equip:"machine"  },
+  { id:"elliptical", l:"Elliptical",             cat:"core", muscle:"Cardio",    equip:"machine"  },
+  { id:"stairmaster",l:"StairMaster",            cat:"core", muscle:"Cardio",    equip:"machine"  },
+  { id:"jumprope",   l:"Jump Rope",              cat:"core", muscle:"Cardio",    equip:"bw"       },
+  { id:"swim",       l:"Swimming",               cat:"core", muscle:"Cardio",    equip:"bw"       },
+  { id:"burpee",     l:"Burpee",                 cat:"core", muscle:"Cardio",    equip:"bw"       },
+  { id:"sprints",    l:"Sprints",                cat:"core", muscle:"Cardio",    equip:"bw"       },
+  { id:"sledpush",   l:"Sled Push",              cat:"core", muscle:"Cardio",    equip:"machine"  },
+  { id:"battlerope", l:"Battle Ropes",           cat:"core", muscle:"Cardio",    equip:"machine"  },
 ];
+
+const LIFT_EQUIP_LABEL = {
+  bw:       "Bodyweight",
+  barbell:  "Barbell",
+  dumbbell: "Dumbbell",
+  machine:  "Machine",
+  cable:    "Cable",
+  kb:       "Kettlebell",
+};
 
 // Epley 1RM estimate: weight × (1 + reps/30). Most accurate at 2-10 rep range.
 const estimate1RM = (weight, reps) => {
@@ -11947,91 +16804,122 @@ const SAMPLE_LIFT_SESSIONS = (() => {
   return out.sort((a,b) => a.date.localeCompare(b.date));
 })();
 
-function ProgressScreen({ userName, unitSystem = "imperial" }) {
+function ProgressScreen({
+  userName, unitSystem = "imperial",
+  weights = [], logWeight,
+  progressPhotos = [], addProgressPhoto, removeProgressPhoto,
+  addPost, goSocial,
+  customExercises = [], addCustomExercise,
+}) {
+  const { say } = useContext(MascotContext);
   const [tab, setTab] = useState("body");
-  // Internally we always store kg; display converts to lb if imperial.
+  // Internally we always store kg; display converts to lb if imperial. Lift
+  // weights persist in kg too — keeps math + storage stable regardless of the
+  // user's display preference.
   const isImperial = unitSystem === "imperial";
   const kgToLb = (kg) => kg * 2.20462;
   const lbToKg = (lb) => lb / 2.20462;
-  const displayWeight = (kg) => isImperial ? kgToLb(kg) : kg;
+  const toDisplay = (kg) => isImperial ? kgToLb(kg) : kg;
+  const toStorage = (val) => isImperial ? lbToKg(val) : val;
+  const fmtW = (kg, decimals = 1) => toDisplay(kg).toFixed(decimals);
   const weightUnit = isImperial ? "lb" : "kg";
-  // Sample weight log (kg) over last 30 days
-  const [weights, setWeights] = useState(() => {
-    const out = [];
-    const today = new Date();
-    let w = 84.2;
-    for (let i = 29; i >= 0; i--) {
-      const d = new Date(today); d.setDate(d.getDate() - i);
-      w += (Math.random() - 0.55) * 0.4;
-      out.push({ date: d.toISOString().split("T")[0], kg: parseFloat(w.toFixed(1)) });
-    }
-    return out;
-  });
+
+  const today = new Date().toISOString().split("T")[0];
+
   const [showWeightModal, setShowWeightModal] = useState(false);
   const [draftWeight, setDraftWeight] = useState("");
 
-  // Measurements (cm)
-  const [measurements, setMeasurements] = useState({
-    chest: 105, arms: 38, waist: 84, thighs: 60, calves: 38, neck: 41, shoulders: 124, hips: 98,
-  });
-  const [editingMeasure, setEditingMeasure] = useState(null);
+  // Crosshair index for the weight chart — the data point the user is currently
+  // hovering / dragging over. null = no probe, show last point as default.
+  const [probeIdx, setProbeIdx] = useState(null);
 
-  // Daily check-in (energy/mood/libido) — 7-day history
-  const [checkins, setCheckins] = useState(() => {
-    const out = [];
-    const today = new Date();
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(today); d.setDate(d.getDate() - i);
-      out.push({
-        date: d.toISOString().split("T")[0],
-        energy: Math.floor(5 + Math.random() * 4),
-        mood:   Math.floor(5 + Math.random() * 4),
-        libido: Math.floor(4 + Math.random() * 4),
-      });
-    }
-    return out;
-  });
-  const [todayCheckin, setTodayCheckin] = useState({ energy:7, mood:8, libido:7 });
-  const today = new Date().toISOString().split("T")[0];
-  const hasCheckedIn = checkins.some(c => c.date === today);
+  // Photo input + share state
+  const photoInputRef = useRef(null);
+  const [sharingPhoto, setSharingPhoto] = useState(null); // { dataUrl, date } or null
 
-  // Lift sessions
-  const [liftSessions, setLiftSessions] = usePersistentState("liftSessions", SAMPLE_LIFT_SESSIONS);
+  // Lift sessions — kg-stored, displayed in the user's unit. Starts empty;
+  // the user logs their first session and the screen builds from there.
+  // Key bumped to v2 to wipe any seeded sessions left in old localStorage.
+  const [liftSessions, setLiftSessions] = usePersistentState("liftSessions_v2", []);
   const [showLiftLog, setShowLiftLog] = useState(false);
   const [focusedExercise, setFocusedExercise] = useState("bench");
 
-
   const TABS = [
-    { id:"body",     l:"Body",      ic:"body"   },
-    { id:"checkins", l:"Check-ins", ic:"heart"  },
-    { id:"lifts",    l:"Lifts",     ic:"vial"   },
+    { id:"body",  l:"Body",   ic:"body" },
+    { id:"lifts", l:"Lifts",  ic:"vial" },
   ];
 
   // Weight chart geometry
-  const W = 320, H = 110, padL = 4, padR = 4, padT = 8, padB = 8;
+  const W = 320, H = 130, padL = 4, padR = 4, padT = 8, padB = 22;
   const innerW = W - padL - padR, innerH = H - padT - padB;
-  const minW = Math.min(...weights.map(w => w.kg)) - 0.5;
-  const maxW = Math.max(...weights.map(w => w.kg)) + 0.5;
-  const xFor = (i) => padL + (i / (weights.length - 1)) * innerW;
-  const yFor = (kg) => padT + innerH - ((kg - minW) / (maxW - minW)) * innerH;
+  const hasWeights = weights.length > 0;
+  const minW = hasWeights ? Math.min(...weights.map(w => w.kg)) - 0.5 : 0;
+  const maxW = hasWeights ? Math.max(...weights.map(w => w.kg)) + 0.5 : 1;
+  const xFor = (i) => weights.length <= 1 ? padL + innerW / 2 : padL + (i / (weights.length - 1)) * innerW;
+  const yFor = (kg) => maxW === minW ? padT + innerH / 2 : padT + innerH - ((kg - minW) / (maxW - minW)) * innerH;
 
-  const trend = weights[weights.length-1].kg - weights[0].kg;
+  // Trend = latest minus earliest entry in the log. Empty log = no trend.
+  const trend = hasWeights ? weights[weights.length-1].kg - weights[0].kg : 0;
+  const latestKg = hasWeights ? weights[weights.length-1].kg : null;
+  const probed = probeIdx != null && probeIdx >= 0 && probeIdx < weights.length ? weights[probeIdx] : null;
+
+  // Convert clientX on the chart container into the nearest weight-log index
+  // so the user can drag along the line and see day-to-day progress.
+  const onChartProbe = (e) => {
+    const svg = e.currentTarget;
+    const rect = svg.getBoundingClientRect();
+    const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+    const ratio = Math.max(0, Math.min(1, x / rect.width));
+    // Map ratio across the inner chart area
+    const idx = Math.round(((ratio * W) - padL) / Math.max(1, innerW) * Math.max(1, weights.length - 1));
+    const clamped = Math.max(0, Math.min(weights.length - 1, idx));
+    setProbeIdx(clamped);
+  };
 
   const submitWeight = () => {
     const v = parseFloat(draftWeight);
     if (!isNaN(v) && v > 0) {
-      const tIdx = weights.findIndex(w => w.date === today);
-      if (tIdx >= 0) setWeights(prev => prev.map(w => w.date === today ? { ...w, kg: v } : w));
-      else setWeights(prev => [...prev, { date: today, kg: v }]);
-      setDraftWeight(""); setShowWeightModal(false);
+      // Convert from user's display unit back into kg before storage.
+      const kg = toStorage(v);
+      logWeight(parseFloat(kg.toFixed(2)), today);
+      setDraftWeight("");
+      setShowWeightModal(false);
     }
   };
 
-  const submitCheckin = () => {
-    setCheckins(prev => {
-      const filtered = prev.filter(c => c.date !== today);
-      return [...filtered, { date: today, ...todayCheckin }];
+  // Save a captured/chosen photo into the persistent progress-photos store.
+  // Same shape regardless of whether the dataURL came from Capacitor or the
+  // web file picker — keeps downstream rendering uniform.
+  const saveProgressPhoto = (dataUrl) => {
+    addProgressPhoto({
+      id: `p_${Date.now()}`,
+      dataUrl,
+      date: today,
+      weightKg: latestKg, // attach the most-recent weight if available
     });
+  };
+
+  // Photo upload (web fallback). Reads the file as base64 dataURL.
+  const onPhotoFile = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => saveProgressPhoto(reader.result);
+    reader.readAsDataURL(file);
+    // Reset so the user can re-upload the same file later if they want
+    e.target.value = "";
+  };
+
+  // Single entry point for "add a progress photo" — tries the native camera
+  // first (Capacitor iOS/Android), then falls back to the web file input.
+  // Either path ends up calling saveProgressPhoto with a dataURL.
+  const onAddPhoto = async () => {
+    const native = await captureNativePhoto();
+    if (native) {
+      saveProgressPhoto(native);
+    } else {
+      photoInputRef.current?.click();
+    }
   };
 
   return (
@@ -12042,7 +16930,7 @@ function ProgressScreen({ userName, unitSystem = "imperial" }) {
       </div>
 
       {/* Tab strip */}
-      <div style={{ display:"flex", gap:4, background:C.card, padding:4, borderRadius:11, border:`1px solid ${C.border}`, overflowX:"auto" }}>
+      <div className="dosr-card" style={{ display:"flex", gap:4, background:C.card, padding:4, borderRadius:11, border:`1px solid ${C.border}`, overflowX:"auto" }}>
         {TABS.map(t => {
           const active = tab===t.id;
           return (
@@ -12053,7 +16941,7 @@ function ProgressScreen({ userName, unitSystem = "imperial" }) {
               border:"none", borderRadius:8, padding:"7px 4px", cursor:"pointer",
               fontSize:10.5, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
               boxShadow: active ? "0 0 10px var(--accent-glow)" : "none",
-              transition:"all 220ms ease",
+              transition:"all var(--t-medium) var(--ease-soft)",
               display:"flex", alignItems:"center", justifyContent:"center", gap:5,
             }}>
               <Ic n={t.ic} s={11} col={active?"#000":C.mutedHi} sw={active?2.2:1.8} filled={active}/>
@@ -12066,23 +16954,33 @@ function ProgressScreen({ userName, unitSystem = "imperial" }) {
       <div key={tab} style={{ animation:"pageEnter 280ms var(--ease-out-expo)", display:"flex", flexDirection:"column", gap:12 }}>
         {tab === "body" && (
           <>
-            {/* Weight hero card */}
-            <div style={{ background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`, border:`1px solid ${C.border}`, borderRadius:14, padding:"14px 14px 10px" }}>
+            {/* Weight hero card — draggable graph + day-to-day log */}
+            <div className="dosr-card" style={{ background:`linear-gradient(135deg, ${C.card}, ${C.cardHi})`, border:`1px solid ${C.border}`, borderRadius:14, padding:"14px 14px 10px" }}>
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:9 }}>
                 <div>
-                  <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Weight</div>
+                  <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>
+                    {probed ? new Date(probed.date).toLocaleDateString("en-US", { month:"short", day:"numeric" }) : "Latest weight"}
+                  </div>
                   <div style={{ display:"flex", alignItems:"baseline", gap:5, marginTop:3 }}>
-                    <span style={{ fontSize:30, color:C.white, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.03em", lineHeight:1 }}>{displayWeight(weights[weights.length-1].kg).toFixed(1)}</span>
+                    <span style={{ fontSize:30, color:C.white, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.03em", lineHeight:1 }}>
+                      {hasWeights ? fmtW(probed ? probed.kg : latestKg) : "—"}
+                    </span>
                     <span style={{ fontSize:13, color:C.mutedHi, fontWeight:600, fontFamily:C.mono }}>{weightUnit}</span>
                   </div>
-                  <div style={{ display:"flex", alignItems:"center", gap:4, marginTop:5 }}>
-                    <Ic n="trend" s={11} col={trend < 0 ? "#10b981" : trend > 0 ? "#fb7185" : C.mutedHi}/>
-                    <span style={{ fontSize:11, color: trend < 0 ? "#10b981" : trend > 0 ? "#fb7185" : C.mutedHi, fontWeight:700, fontFamily:C.mono }}>
-                      {trend > 0 ? "+" : ""}{(isImperial ? kgToLb(trend) : trend).toFixed(1)} {weightUnit} · 30d
-                    </span>
-                  </div>
+                  {hasWeights && weights.length > 1 ? (
+                    <div style={{ display:"flex", alignItems:"center", gap:4, marginTop:5 }}>
+                      <Ic n="trend" s={11} col={trend < 0 ? "#10b981" : trend > 0 ? "#fb7185" : C.mutedHi}/>
+                      <span style={{ fontSize:11, color: trend < 0 ? "#10b981" : trend > 0 ? "#fb7185" : C.mutedHi, fontWeight:700, fontFamily:C.mono }}>
+                        {trend > 0 ? "+" : ""}{(isImperial ? kgToLb(trend) : trend).toFixed(1)} {weightUnit} · {weights.length}d log
+                      </span>
+                    </div>
+                  ) : (
+                    <div style={{ fontSize:11, color:C.mutedHi, marginTop:5, fontFamily:C.font, fontWeight:500 }}>
+                      {hasWeights ? "Log another day to see your trend." : "Log your first weight to start tracking."}
+                    </div>
+                  )}
                 </div>
-                <button onClick={()=>{ setDraftWeight(displayWeight(weights[weights.length-1].kg).toFixed(1)); setShowWeightModal(true); }} style={{
+                <button onClick={()=>{ setDraftWeight(hasWeights ? fmtW(latestKg) : ""); setShowWeightModal(true); }} style={{
                   background:`linear-gradient(135deg, var(--accent), var(--accent-hi))`, color:"#000", border:"none",
                   borderRadius:9, padding:"7px 11px", cursor:"pointer",
                   fontSize:11, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
@@ -12093,166 +16991,144 @@ function ProgressScreen({ userName, unitSystem = "imperial" }) {
                   Log
                 </button>
               </div>
-              {/* Sparkline */}
-              <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display:"block" }}>
-                <defs>
-                  <linearGradient id="weightFill" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.4"/>
-                    <stop offset="100%" stopColor="var(--accent)" stopOpacity="0"/>
-                  </linearGradient>
-                </defs>
-                <polygon
-                  points={`${xFor(0).toFixed(1)},${(padT+innerH).toFixed(1)} ${weights.map((w,i) => `${xFor(i).toFixed(1)},${yFor(w.kg).toFixed(1)}`).join(" ")} ${xFor(weights.length-1).toFixed(1)},${(padT+innerH).toFixed(1)}`}
-                  fill="url(#weightFill)"
-                />
-                <polyline
-                  points={weights.map((w,i) => `${xFor(i).toFixed(1)},${yFor(w.kg).toFixed(1)}`).join(" ")}
-                  fill="none" stroke="var(--accent)" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round"
-                  style={{ filter:"drop-shadow(0 0 6px var(--accent-glow))" }}
-                />
-                {/* Last point marker */}
-                <circle cx={xFor(weights.length-1)} cy={yFor(weights[weights.length-1].kg)} r="3.5" fill="var(--accent)" style={{ filter:"drop-shadow(0 0 6px var(--accent-glow))" }}/>
-              </svg>
+              {hasWeights ? (
+                <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display:"block", touchAction:"none", cursor:"crosshair" }}
+                  onMouseMove={onChartProbe} onMouseLeave={()=>setProbeIdx(null)}
+                  onTouchStart={onChartProbe} onTouchMove={onChartProbe} onTouchEnd={()=>setProbeIdx(null)}
+                >
+                  <defs>
+                    <linearGradient id="weightFill" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.4"/>
+                      <stop offset="100%" stopColor="var(--accent)" stopOpacity="0"/>
+                    </linearGradient>
+                  </defs>
+                  {weights.length > 1 && (
+                    <>
+                      <polygon
+                        points={`${xFor(0).toFixed(1)},${(padT+innerH).toFixed(1)} ${weights.map((w,i) => `${xFor(i).toFixed(1)},${yFor(w.kg).toFixed(1)}`).join(" ")} ${xFor(weights.length-1).toFixed(1)},${(padT+innerH).toFixed(1)}`}
+                        fill="url(#weightFill)"
+                      />
+                      <polyline
+                        points={weights.map((w,i) => `${xFor(i).toFixed(1)},${yFor(w.kg).toFixed(1)}`).join(" ")}
+                        fill="none" stroke="var(--accent)" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round"
+                        style={{ filter:"drop-shadow(0 0 6px var(--accent-glow))" }}
+                      />
+                    </>
+                  )}
+                  {/* Per-day dots — visible markers so users see each entry */}
+                  {weights.map((w,i) => (
+                    <circle key={w.date} cx={xFor(i)} cy={yFor(w.kg)} r={probeIdx === i ? 4.5 : 2.5}
+                      fill="var(--accent)" opacity={probeIdx == null || probeIdx === i ? 1 : 0.45}
+                      style={{ filter: probeIdx === i ? "drop-shadow(0 0 6px var(--accent-glow))" : "none", transition:"r var(--t-fast) var(--ease-spring), opacity var(--t-fast) var(--ease-soft)" }}/>
+                  ))}
+                  {/* Crosshair when dragging */}
+                  {probed && (
+                    <>
+                      <line x1={xFor(probeIdx)} y1={padT} x2={xFor(probeIdx)} y2={padT + innerH}
+                        stroke="var(--accent)" strokeWidth="1" strokeDasharray="3,3" opacity="0.6"/>
+                      <text x={xFor(probeIdx)} y={H - 6} textAnchor="middle"
+                        fontSize="9" fill="var(--accent)" fontFamily="monospace" fontWeight="700">
+                        {fmtW(probed.kg)}{weightUnit}
+                      </text>
+                    </>
+                  )}
+                </svg>
+              ) : (
+                <div style={{ height:H, display:"flex", alignItems:"center", justifyContent:"center", color:C.mutedHi, fontSize:11, fontFamily:C.font }}>
+                  No data yet — your graph appears after the first log.
+                </div>
+              )}
+              {hasWeights && (
+                <div style={{ fontSize:9.5, color:C.muted, fontFamily:C.font, textAlign:"center", marginTop:4, letterSpacing:"0.04em" }}>
+                  Drag across the line to scrub day-to-day
+                </div>
+              )}
             </div>
 
-            {/* Measurements grid */}
+            {/* Progress photos — upload, grid, share to social */}
             <div>
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:7 }}>
-                <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", fontFamily:C.font }}>Measurements</div>
-                <span style={{ fontSize:10, color:C.mutedHi, fontFamily:C.mono, fontWeight:500 }}>cm · tap to edit</span>
+                <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", fontFamily:C.font }}>Progress photos</div>
+                {progressPhotos.length > 0 && (
+                  <span style={{ fontSize:10, color:C.mutedHi, fontFamily:C.mono, fontWeight:500 }}>{progressPhotos.length} saved</span>
+                )}
               </div>
-              <div style={{ display:"grid", gridTemplateColumns:"repeat(2, 1fr)", gap:6 }}>
-                {[
-                  { k:"chest",     l:"Chest",     e:"💪" },
-                  { k:"shoulders", l:"Shoulders", e:"🏋️" },
-                  { k:"arms",      l:"Arms",      e:"💪" },
-                  { k:"waist",     l:"Waist",     e:"📏" },
-                  { k:"hips",      l:"Hips",      e:"🦵" },
-                  { k:"thighs",    l:"Thighs",    e:"🦵" },
-                  { k:"calves",    l:"Calves",    e:"🦶" },
-                  { k:"neck",      l:"Neck",      e:"👔" },
-                ].map(m => (
-                  <button key={m.k} onClick={()=>setEditingMeasure(m.k)} style={{
-                    background: editingMeasure === m.k ? "var(--accent-dim)" : C.card,
-                    border:`1px solid ${editingMeasure === m.k ? "var(--accent-line)" : C.border}`,
-                    borderRadius:11, padding:"10px 11px", cursor:"pointer",
-                    display:"flex", justifyContent:"space-between", alignItems:"center",
-                    transition:"all 180ms ease",
+
+              <input ref={photoInputRef} type="file" accept="image/*" capture="environment"
+                onChange={onPhotoFile} style={{ display:"none" }}/>
+
+              {progressPhotos.length === 0 ? (
+                <div className="dosr-card" style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:13, padding:"22px 16px", textAlign:"center" }}>
+                  <div style={{ display:"flex", justifyContent:"center", marginBottom:9 }}>
+                    <div style={{ width:54, height:54, borderRadius:13, background:`linear-gradient(135deg, var(--accent-dim), rgba(0,0,0,0))`, border:"1px solid var(--accent-line)", display:"flex", alignItems:"center", justifyContent:"center" }}>
+                      <Ic n="camera" s={24} col="var(--accent)" sw={1.9}/>
+                    </div>
+                  </div>
+                  <div style={{ fontSize:13, color:C.text, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.015em" }}>Take a progress photo</div>
+                  <div style={{ fontSize:11, color:C.mutedHi, marginTop:3, fontFamily:C.font, lineHeight:1.5 }}>I'll keep them here side-by-side so you can see the change over time.</div>
+                  <button onClick={onAddPhoto} style={{
+                    marginTop:11,
+                    background:"var(--accent-dim)", color:"var(--accent)", border:"1px solid var(--accent-line)",
+                    borderRadius:9, padding:"7px 13px", cursor:"pointer",
+                    fontSize:11, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
+                    display:"inline-flex", alignItems:"center", gap:5,
                   }}>
-                    <div style={{ display:"flex", alignItems:"center", gap:7 }}>
-                      <span style={{ fontSize:14 }}>{m.e}</span>
-                      <span style={{ fontSize:11, color:C.text, fontWeight:600, fontFamily:C.font, letterSpacing:"-0.01em" }}>{m.l}</span>
-                    </div>
-                    {editingMeasure === m.k ? (
-                      <input
-                        autoFocus value={measurements[m.k]} type="number" step="0.5"
-                        onChange={e=>setMeasurements(prev => ({...prev, [m.k]: parseFloat(e.target.value) || 0 }))}
-                        onBlur={()=>setEditingMeasure(null)}
-                        onKeyDown={e=>{ if (e.key === "Enter") e.currentTarget.blur(); }}
-                        onClick={e=>e.stopPropagation()}
-                        style={{ width:50, background:C.bg, border:`1px solid var(--accent-line)`, borderRadius:6, padding:"3px 6px", color:"var(--accent)", fontSize:12.5, fontWeight:800, fontFamily:C.mono, outline:"none", textAlign:"right" }}
-                      />
-                    ) : (
-                      <span style={{ fontSize:13, color:C.white, fontWeight:800, fontFamily:C.mono }}>{measurements[m.k]}</span>
-                    )}
+                    <Ic n="plus" s={11} col="var(--accent)" sw={2.4}/>
+                    Add photo
                   </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Photos placeholder */}
-            <div>
-              <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:7, fontFamily:C.font }}>Progress photos</div>
-              <div style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:13, padding:"22px 16px", textAlign:"center" }}>
-                <div style={{ display:"flex", justifyContent:"center", marginBottom:9 }}>
-                  <div style={{ width:54, height:54, borderRadius:13, background:`linear-gradient(135deg, var(--accent-dim), rgba(0,0,0,0))`, border:"1px solid var(--accent-line)", display:"flex", alignItems:"center", justifyContent:"center" }}>
-                    <Ic n="spark" s={22} col="var(--accent)" sw={2}/>
-                  </div>
                 </div>
-                <div style={{ fontSize:13, color:C.text, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.015em" }}>Take a progress photo</div>
-                <div style={{ fontSize:11, color:C.mutedHi, marginTop:3, fontFamily:C.font, lineHeight:1.5 }}>Side-by-side comparison view will appear here once you've logged 2+ photos.</div>
-                <button style={{
-                  marginTop:11,
-                  background:"var(--accent-dim)", color:"var(--accent)", border:"1px solid var(--accent-line)",
-                  borderRadius:9, padding:"7px 13px", cursor:"pointer",
-                  fontSize:11, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
-                  display:"inline-flex", alignItems:"center", gap:5,
-                }}>
-                  <Ic n="plus" s={11} col="var(--accent)" sw={2.4}/>
-                  Add photo (mock)
-                </button>
-              </div>
-            </div>
-          </>
-        )}
-
-        {tab === "checkins" && (
-          <>
-            {/* Today's check-in */}
-            <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"13px 14px" }}>
-              <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:11 }}>
-                <div>
-                  <div style={{ fontSize:13, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.015em" }}>Today's check-in</div>
-                  <div style={{ fontSize:10.5, color:C.mutedHi, fontFamily:C.font, marginTop:1, fontWeight:500 }}>How are you feeling?</div>
-                </div>
-                {hasCheckedIn && <span style={{ fontSize:9.5, color:"#10b981", background:"rgba(16,185,129,0.1)", border:"1px solid rgba(16,185,129,0.3)", padding:"3px 7px", borderRadius:5, fontWeight:700, letterSpacing:"0.06em", textTransform:"uppercase" }}>✓ Logged</span>}
-              </div>
-              {[
-                { k:"energy", l:"Energy", e:"⚡", c:"#fbbf24" },
-                { k:"mood",   l:"Mood",   e:"😊", c:"#a78bfa" },
-                { k:"libido", l:"Libido", e:"🔥", c:"#fb7185" },
-              ].map(m => (
-                <div key={m.k} style={{ marginBottom:10 }}>
-                  <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:5 }}>
-                    <div style={{ display:"flex", alignItems:"center", gap:5 }}>
-                      <span style={{ fontSize:12 }}>{m.e}</span>
-                      <span style={{ fontSize:10.5, color:C.mutedHi, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", fontFamily:C.font }}>{m.l}</span>
-                    </div>
-                    <span style={{ fontSize:14, color:m.c, fontWeight:800, fontFamily:C.mono }}>{todayCheckin[m.k]}/10</span>
-                  </div>
-                  <input type="range" min="1" max="10" step="1"
-                    value={todayCheckin[m.k]} onChange={e=>setTodayCheckin(prev => ({...prev, [m.k]: parseInt(e.target.value)}))}
-                    style={{ width:"100%", height:5, accentColor:m.c, cursor:"pointer" }}
-                  />
-                </div>
-              ))}
-              <button onClick={submitCheckin} style={{
-                width:"100%", marginTop:5,
-                background:`linear-gradient(135deg, var(--accent), var(--accent-hi))`, color:"#000", border:"none",
-                borderRadius:10, padding:"10px", cursor:"pointer",
-                fontSize:12, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
-                boxShadow:"0 0 10px var(--accent-glow)",
-              }}>{hasCheckedIn ? "Update today's check-in" : "Save check-in"}</button>
-            </div>
-
-            {/* 7-day history */}
-            <div>
-              <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:7, fontFamily:C.font }}>Last 7 days</div>
-              <div style={{ display:"flex", flexDirection:"column", gap:5 }}>
-                {[...checkins].reverse().slice(0,7).map((c,i) => {
-                  const d = new Date(c.date);
-                  const dayLabel = i === 0 ? "Today" : d.toLocaleDateString("en-US", { weekday:"short" });
-                  return (
-                    <div key={c.date} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:9, padding:"8px 11px", display:"flex", alignItems:"center", gap:9 }}>
-                      <div style={{ width:50, fontSize:11, color:i===0?"var(--accent)":C.mutedHi, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em" }}>{dayLabel}</div>
-                      <div style={{ flex:1, display:"flex", gap:7 }}>
-                        {[
-                          { k:"energy", c:"#fbbf24" },
-                          { k:"mood",   c:"#a78bfa" },
-                          { k:"libido", c:"#fb7185" },
-                        ].map(m => (
-                          <div key={m.k} style={{ flex:1, display:"flex", alignItems:"center", gap:4 }}>
-                            <div style={{ flex:1, height:4, borderRadius:2, background:C.sub, overflow:"hidden" }}>
-                              <div style={{ width:`${c[m.k]*10}%`, height:"100%", background:m.c, borderRadius:2 }}/>
-                            </div>
-                            <span style={{ fontSize:10, color:m.c, fontWeight:700, fontFamily:C.mono, minWidth:14, textAlign:"right" }}>{c[m.k]}</span>
+              ) : (
+                <div style={{ display:"grid", gridTemplateColumns:"repeat(2, 1fr)", gap:6 }}>
+                  {[...progressPhotos].reverse().map(p => (
+                    <div className="dosr-card" key={p.id} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:11, overflow:"hidden", position:"relative" }}>
+                      <img src={p.dataUrl} alt="" style={{ width:"100%", aspectRatio:"1", objectFit:"cover", display:"block" }}/>
+                      <div style={{ padding:"7px 9px" }}>
+                        <div style={{ fontSize:10.5, color:C.white, fontWeight:700, fontFamily:C.mono, letterSpacing:"-0.005em" }}>
+                          {new Date(p.date).toLocaleDateString("en-US", { month:"short", day:"numeric" })}
+                        </div>
+                        {p.weightKg != null && (
+                          <div style={{ fontSize:9.5, color:"var(--accent)", fontFamily:C.mono, fontWeight:600, marginTop:1 }}>
+                            {fmtW(p.weightKg)} {weightUnit}
                           </div>
-                        ))}
+                        )}
+                      </div>
+                      <div style={{ display:"flex", gap:0, borderTop:`1px solid ${C.sub}` }}>
+                        <button onClick={()=>setSharingPhoto({ dataUrl: p.dataUrl, date: p.date })} style={{
+                          flex:1, background:"none", border:"none", color:"var(--accent)",
+                          padding:"7px 0", cursor:"pointer",
+                          display:"flex", alignItems:"center", justifyContent:"center", gap:4,
+                          fontSize:10.5, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
+                        }}>
+                          <Ic n="send" s={10} col="var(--accent)" sw={2.2}/>
+                          Share
+                        </button>
+                        <div style={{ width:1, background:C.sub }}/>
+                        <button onClick={()=>removeProgressPhoto(p.id)} style={{
+                          flex:1, background:"none", border:"none", color:C.muted,
+                          padding:"7px 0", cursor:"pointer",
+                          display:"flex", alignItems:"center", justifyContent:"center", gap:4,
+                          fontSize:10.5, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
+                        }}>
+                          <Ic n="x" s={10} col={C.muted} sw={2.2}/>
+                          Remove
+                        </button>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
+                  ))}
+                  {/* Add-another tile */}
+                  <button onClick={onAddPhoto} className="dosr-card" style={{
+                    background:C.card, border:`1px dashed ${C.border}`, borderRadius:11,
+                    cursor:"pointer", aspectRatio:"1",
+                    display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:7,
+                    color:"var(--accent)", fontFamily:C.font, fontWeight:700, fontSize:11,
+                  }}>
+                    <div style={{ width:36, height:36, borderRadius:9, background:"var(--accent-dim)", border:"1px solid var(--accent-line)", display:"flex", alignItems:"center", justifyContent:"center" }}>
+                      <Ic n="plus" s={16} col="var(--accent)" sw={2.4}/>
+                    </div>
+                    Add photo
+                  </button>
+                </div>
+              )}
             </div>
           </>
         )}
@@ -12302,7 +17178,7 @@ function ProgressScreen({ userName, unitSystem = "imperial" }) {
                 Log a lift
               </button>
 
-              <RepMaxCalc/>
+              <RepMaxCalc weightUnit={weightUnit}/>
 
               {/* Focused exercise card with chart */}
               {focused && focused.sessions.length > 0 && (
@@ -12312,8 +17188,8 @@ function ProgressScreen({ userName, unitSystem = "imperial" }) {
                       <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>{focused.ex.muscle} · 1RM est.</div>
                       <div style={{ fontSize:24, color:C.white, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.03em", lineHeight:1.1, marginTop:3 }}>{focused.ex.l}</div>
                       <div style={{ display:"flex", alignItems:"baseline", gap:6, marginTop:5 }}>
-                        <span style={{ fontSize:30, color:"var(--accent)", fontWeight:800, fontFamily:C.mono, letterSpacing:"-0.03em", lineHeight:1 }}>{focused.best1RM}</span>
-                        <span style={{ fontSize:13, color:C.mutedHi, fontWeight:600, fontFamily:C.mono }}>kg</span>
+                        <span style={{ fontSize:30, color:"var(--accent)", fontWeight:800, fontFamily:C.mono, letterSpacing:"-0.03em", lineHeight:1 }}>{Math.round(toDisplay(focused.best1RM))}</span>
+                        <span style={{ fontSize:13, color:C.mutedHi, fontWeight:600, fontFamily:C.mono }}>{weightUnit}</span>
                       </div>
                     </div>
                     {detectPlateau(focused.sessions) && (
@@ -12344,9 +17220,9 @@ function ProgressScreen({ userName, unitSystem = "imperial" }) {
                   )}
                   <div style={{ display:"flex", gap:6, marginTop:8 }}>
                     {[
-                      { l:"Sessions",   v: focused.sessions.length },
-                      { l:"Last",       v: focused.lastDate ? `${Math.round((Date.now() - new Date(focused.lastDate).getTime()) / 86400000)}d` : "—" },
-                      { l:"Volume kg",  v: Math.round(focused.totalVolume).toLocaleString() },
+                      { l:"Sessions",        v: focused.sessions.length },
+                      { l:"Last",            v: focused.lastDate ? `${Math.round((Date.now() - new Date(focused.lastDate).getTime()) / 86400000)}d` : "—" },
+                      { l:`Volume ${weightUnit}`, v: Math.round(toDisplay(focused.totalVolume)).toLocaleString() },
                     ].map(s => (
                       <div key={s.l} style={{ flex:1, background:C.surface, border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 6px", textAlign:"center" }}>
                         <div style={{ fontSize:9, color:C.mutedHi, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase" }}>{s.l}</div>
@@ -12361,9 +17237,9 @@ function ProgressScreen({ userName, unitSystem = "imperial" }) {
               <div>
                 <div style={{ fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:7, fontFamily:C.font }}>Tracked lifts</div>
                 {tracked.length === 0 ? (
-                  <div style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:12, padding:"18px 16px", textAlign:"center" }}>
-                    <div style={{ fontSize:12, color:C.text, fontWeight:600, fontFamily:C.font }}>No lifts logged yet</div>
-                    <div style={{ fontSize:10.5, color:C.mutedHi, marginTop:3, fontFamily:C.font, lineHeight:1.5 }}>Tap "Log a lift" above to start tracking.</div>
+                  <div className="dosr-card" style={{ background:C.card, border:`1px dashed ${C.border}`, borderRadius:12, padding:"18px 16px", textAlign:"center" }}>
+                    <div style={{ fontSize:12, color:C.text, fontWeight:600, fontFamily:C.font }}>Log a lift and I'll track your numbers here.</div>
+                    <div style={{ fontSize:10.5, color:C.mutedHi, marginTop:3, fontFamily:C.font, lineHeight:1.5 }}>Tap "Log a lift" above whenever you're done with a set.</div>
                   </div>
                 ) : (
                   <div style={{ display:"flex", gap:5, flexWrap:"wrap" }}>
@@ -12377,10 +17253,10 @@ function ProgressScreen({ userName, unitSystem = "imperial" }) {
                           borderRadius:9, padding:"7px 10px", cursor:"pointer",
                           fontSize:11, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
                           display:"flex", alignItems:"center", gap:5,
-                          transition:"all 180ms ease",
+                          transition:"all var(--t-fast) var(--ease-soft)",
                         }}>
                           {s.ex.l}
-                          <span style={{ fontSize:10, color: sel ? "var(--accent)" : C.muted, fontFamily:C.mono, fontWeight:600 }}>{s.best1RM}kg</span>
+                          <span style={{ fontSize:10, color: sel ? "var(--accent)" : C.muted, fontFamily:C.mono, fontWeight:600 }}>{Math.round(toDisplay(s.best1RM))}{weightUnit}</span>
                         </button>
                       );
                     })}
@@ -12401,7 +17277,7 @@ function ProgressScreen({ userName, unitSystem = "imperial" }) {
                       const daysAgo = Math.round((Date.now() - d.getTime()) / 86400000);
                       const dayLabel = daysAgo === 0 ? "Today" : daysAgo === 1 ? "Yesterday" : `${daysAgo}d ago`;
                       return (
-                        <div key={s.id} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:9, padding:"9px 11px" }}>
+                        <div className="dosr-card" key={s.id} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:9, padding:"9px 11px" }}>
                           <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:4 }}>
                             <span style={{ fontSize:12, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em" }}>{ex?.l || s.exerciseId}</span>
                             <span style={{ fontSize:10, color:C.mutedHi, fontFamily:C.mono, fontWeight:500 }}>{dayLabel}</span>
@@ -12409,13 +17285,13 @@ function ProgressScreen({ userName, unitSystem = "imperial" }) {
                           <div style={{ display:"flex", gap:5, flexWrap:"wrap" }}>
                             {s.sets.map((set, i) => (
                               <span key={i} style={{ fontSize:10, color:C.text, background:C.surface, border:`1px solid ${C.border}`, padding:"2px 6px", borderRadius:4, fontFamily:C.mono, fontWeight:600 }}>
-                                {set.weight}×{set.reps}
+                                {Math.round(toDisplay(set.weight) * 10) / 10}×{set.reps}
                               </span>
                             ))}
                           </div>
                           <div style={{ display:"flex", gap:11, marginTop:5 }}>
-                            <span style={{ fontSize:9.5, color:"var(--accent)", fontFamily:C.mono, fontWeight:700 }}>1RM est. {best}kg</span>
-                            <span style={{ fontSize:9.5, color:C.mutedHi, fontFamily:C.mono, fontWeight:600 }}>vol {Math.round(vol)}kg</span>
+                            <span style={{ fontSize:9.5, color:"var(--accent)", fontFamily:C.mono, fontWeight:700 }}>1RM est. {Math.round(toDisplay(best))}{weightUnit}</span>
+                            <span style={{ fontSize:9.5, color:C.mutedHi, fontFamily:C.mono, fontWeight:600 }}>vol {Math.round(toDisplay(vol))}{weightUnit}</span>
                           </div>
                         </div>
                       );
@@ -12426,11 +17302,30 @@ function ProgressScreen({ userName, unitSystem = "imperial" }) {
 
               {showLiftLog && (
                 <LogLiftModal
+                  unitSystem={unitSystem}
+                  customExercises={customExercises}
+                  addCustomExercise={addCustomExercise}
                   onClose={()=>setShowLiftLog(false)}
                   onSave={(session)=>{
+                    // PR detection — compare new session's best 1RM estimate
+                    // against the prior max for the same exercise. Fires the
+                    // mascot if it's a new high.
+                    const prior = (liftSessions || []).filter(s => s.exerciseId === session.exerciseId);
+                    const priorBest = prior.length > 0 ? Math.max(...prior.map(s => sessionBest1RM(s.sets || []))) : 0;
+                    const newBest = sessionBest1RM(session.sets || []);
                     setLiftSessions(prev => [...prev, { id:`ls_${Date.now()}`, ...session }].sort((a,b) => a.date.localeCompare(b.date)));
                     setShowLiftLog(false);
                     haptic("medium");
+                    const allEx = [...LIFT_EXERCISES, ...(customExercises || [])];
+                    const ex = allEx.find(e => e.id === session.exerciseId);
+                    if (newBest > priorBest && priorBest > 0) {
+                      const isImperial = unitSystem === "imperial";
+                      const unit = isImperial ? "lb" : "kg";
+                      const fmt = (v) => (isImperial ? v * 2.20462 : v).toFixed(1);
+                      say(`New PR on ${ex?.l || session.exerciseId} — est. 1RM ${fmt(newBest)} ${unit}.`, { duration: 6000, pose: "celebrating", urgent: true });
+                    } else if (priorBest === 0) {
+                      say(`First ${ex?.l || session.exerciseId} session logged. Few more and I'll show your trend.`, { duration: 5000, pose: "happy", urgent: true });
+                    }
                   }}
                 />
               )}
@@ -12440,14 +17335,14 @@ function ProgressScreen({ userName, unitSystem = "imperial" }) {
       </div>
 
       {showWeightModal && (
-        <div onClick={()=>setShowWeightModal(false)} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
+        <div onClick={()=>setShowWeightModal(false)} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms var(--ease-soft)" }}>
           <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)" }}>
             <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
-            <div style={{ fontSize:19, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.025em", marginBottom:14 }}>Log weight</div>
+            <div style={{ fontSize:19, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.025em", marginBottom:14 }}>Log today's weight</div>
             <input type="number" step="0.1" value={draftWeight} onChange={e=>setDraftWeight(e.target.value)} autoFocus
               onKeyDown={e=>{ if (e.key === "Enter") submitWeight(); }}
               style={{ width:"100%", background:C.bg, border:`1px solid ${C.border}`, borderRadius:11, padding:"14px 14px", color:C.white, fontSize:24, outline:"none", boxSizing:"border-box", fontFamily:C.mono, fontWeight:800, textAlign:"center" }}
-              placeholder="kg"
+              placeholder={weightUnit}
             />
             <button onClick={submitWeight} style={{
               width:"100%", marginTop:12, background:`linear-gradient(135deg, var(--accent), var(--accent-hi))`, color:"#000", padding:"13px", borderRadius:11, border:"none", cursor:"pointer",
@@ -12456,11 +17351,30 @@ function ProgressScreen({ userName, unitSystem = "imperial" }) {
           </div>
         </div>
       )}
+
+      {/* Photo-share composer — reuses the social-tab PostComposer with the
+          chosen progress photo pre-attached. On save we push the post to the
+          shared posts array and optionally jump to the social tab. */}
+      {sharingPhoto && (
+        <PostComposer
+          prefillImage={sharingPhoto.dataUrl}
+          prefillBody={`Progress check-in · ${new Date(sharingPhoto.date).toLocaleDateString("en-US", { month:"short", day:"numeric" })}`}
+          onClose={()=>setSharingPhoto(null)}
+          onSave={(body, attached, image) => {
+            addPost && addPost({
+              id: `u${Date.now()}`, authorId:"self", time:"now",
+              body, likes:0, comments:0, attached, image,
+            });
+            setSharingPhoto(null);
+            goSocial && goSocial();
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function RepMaxCalc() {
+function RepMaxCalc({ weightUnit = "kg" }) {
   const [open, setOpen] = useState(false);
   const [weight, setWeight] = useState("100");
   const [reps, setReps] = useState("5");
@@ -12486,7 +17400,7 @@ function RepMaxCalc() {
   const valid = w > 0 && r > 0 && r < 37;
 
   return (
-    <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:13, overflow:"hidden" }}>
+    <div className="dosr-card" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:13, overflow:"hidden" }}>
       <button onClick={()=>{ haptic("tick"); setOpen(o => !o); }} style={{
         width:"100%", background:"none", border:"none", cursor:"pointer",
         padding:"12px 14px",
@@ -12510,7 +17424,7 @@ function RepMaxCalc() {
           {/* Inputs */}
           <div style={{ display:"flex", gap:7 }}>
             <div style={{ flex:1 }}>
-              <div style={{ fontSize:9.5, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:5, fontFamily:C.font }}>Weight (kg)</div>
+              <div style={{ fontSize:9.5, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:5, fontFamily:C.font }}>Weight ({weightUnit})</div>
               <input
                 type="number" inputMode="decimal" step="0.5" value={weight}
                 onChange={e=>setWeight(e.target.value)}
@@ -12534,7 +17448,7 @@ function RepMaxCalc() {
                 <div style={{ fontSize:9.5, color:"var(--accent)", fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Estimated 1RM</div>
                 <div style={{ display:"flex", alignItems:"baseline", gap:5, marginTop:3 }}>
                   <span style={{ fontSize:30, color:"var(--accent)", fontWeight:800, fontFamily:C.mono, letterSpacing:"-0.03em", lineHeight:1 }}>{avg1RM}</span>
-                  <span style={{ fontSize:12, color:C.mutedHi, fontWeight:600, fontFamily:C.mono }}>kg avg</span>
+                  <span style={{ fontSize:12, color:C.mutedHi, fontWeight:600, fontFamily:C.mono }}>{weightUnit} avg</span>
                 </div>
                 <div style={{ display:"flex", gap:11, marginTop:7 }}>
                   <span style={{ fontSize:10, color:C.mutedHi, fontFamily:C.mono, fontWeight:600 }}>Epley {Math.round(epley1RM)}</span>
@@ -12571,18 +17485,154 @@ function RepMaxCalc() {
   );
 }
 
-function LogLiftModal({ onClose, onSave }) {
+// Bottom-sheet modal for adding a user-defined exercise. Stays minimal —
+// name + muscle group + equipment is enough metadata for the picker and
+// PR detection to work correctly.
+function CustomExerciseModal({ onClose, onSave }) {
+  const [name, setName] = useState("");
+  const [muscle, setMuscle] = useState("Chest");
+  const [equip, setEquip] = useState("barbell");
+  const valid = name.trim().length >= 2;
+
+  const MUSCLES = ["Chest","Shoulders","Triceps","Back","Biceps","Forearms","Quads","Hamstrings","Glutes","Calves","Core","Cardio","Other"];
+  const EQUIPS = [
+    { id:"barbell",  l:"Barbell"   },
+    { id:"dumbbell", l:"Dumbbell"  },
+    { id:"machine",  l:"Machine"   },
+    { id:"cable",    l:"Cable"     },
+    { id:"bw",       l:"Bodyweight"},
+  ];
+
+  // Map common muscle groups to category for icon coloring / search filters.
+  const muscleToCat = (m) =>
+    ["Chest","Shoulders","Triceps"].includes(m) ? "push"
+    : ["Back","Biceps","Forearms"].includes(m) ? "pull"
+    : ["Quads","Hamstrings","Glutes","Calves"].includes(m) ? "legs"
+    : "core";
+
+  const save = () => {
+    if (!valid) return;
+    haptic("medium");
+    onSave({
+      id: `cu_${Date.now()}`,
+      l: name.trim(),
+      cat: muscleToCat(muscle),
+      muscle,
+      equip,
+    });
+  };
+
+  const IS = { width:"100%", background:C.bg, border:`1px solid ${C.border}`, borderRadius:10, padding:"11px 13px", color:C.white, fontSize:13.5, outline:"none", boxSizing:"border-box", fontFamily:C.font, fontWeight:500 };
+  const LS = { fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", display:"block", marginBottom:6, fontFamily:C.font };
+
+  return (
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:60, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
+      <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"85%", overflowY:"auto" }}>
+        <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:18 }}>
+          <div>
+            <div style={{ fontSize:11, color:C.mutedHi, fontWeight:600, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Custom</div>
+            <div style={{ fontSize:22, fontWeight:800, color:C.white, fontFamily:C.font, letterSpacing:"-0.025em", marginTop:2 }}>Add exercise</div>
+          </div>
+          <button onClick={onClose} style={{ background:C.sub, border:`1px solid ${C.border}`, borderRadius:9, width:32, height:32, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", color:C.muted }}>
+            <Ic n="x" s={14}/>
+          </button>
+        </div>
+
+        <div style={{ marginBottom:14 }}>
+          <label style={LS}>Exercise name</label>
+          <input autoFocus value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Cable Pullover, Trap Bar Carry" style={IS}/>
+        </div>
+
+        <div style={{ marginBottom:14 }}>
+          <label style={LS}>Muscle group</label>
+          <div style={{ display:"flex", gap:5, flexWrap:"wrap" }}>
+            {MUSCLES.map(m => {
+              const sel = muscle === m;
+              return (
+                <button key={m} onClick={()=>setMuscle(m)} style={{
+                  background: sel ? "var(--accent-dim)" : C.card,
+                  color: sel ? "var(--accent)" : C.text,
+                  border: `1px solid ${sel ? "var(--accent-line)" : C.border}`,
+                  borderRadius:8, padding:"7px 10px", cursor:"pointer",
+                  fontSize:11.5, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
+                }}>{m}</button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div style={{ marginBottom:18 }}>
+          <label style={LS}>Equipment</label>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(5, 1fr)", gap:5 }}>
+            {EQUIPS.map(eq => {
+              const sel = equip === eq.id;
+              return (
+                <button key={eq.id} onClick={()=>setEquip(eq.id)} style={{
+                  background: sel ? "var(--accent-dim)" : C.card,
+                  color: sel ? "var(--accent)" : C.text,
+                  border: `1px solid ${sel ? "var(--accent-line)" : C.border}`,
+                  borderRadius:8, padding:"8px 4px", cursor:"pointer",
+                  fontSize:10.5, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
+                }}>{eq.l}</button>
+              );
+            })}
+          </div>
+        </div>
+
+        <button onClick={save} disabled={!valid} style={{
+          width:"100%",
+          background: valid ? "linear-gradient(135deg, var(--accent), var(--accent-hi))" : C.sub,
+          color: valid ? "#000" : C.muted,
+          padding:"13px", borderRadius:11, border:"none", cursor: valid ? "pointer" : "not-allowed",
+          fontSize:13, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
+          boxShadow: valid ? "0 0 16px var(--accent-glow)" : "none",
+          display:"flex", alignItems:"center", justifyContent:"center", gap:7,
+        }}>
+          {valid && <Ic n="check" s={14} col="#000" sw={3}/>}
+          Save exercise
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function LogLiftModal({ onClose, onSave, unitSystem = "metric", customExercises = [], addCustomExercise }) {
   const [exerciseId, setExerciseId] = useState("bench");
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [sets, setSets] = useState([{ weight:"", reps:"" }, { weight:"", reps:"" }, { weight:"", reps:"" }]);
   const [notes, setNotes] = useState("");
   const [search, setSearch] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [equipFilter, setEquipFilter] = useState("all");
+  const [showCustomExerciseModal, setShowCustomExerciseModal] = useState(false);
 
-  const exercise = LIFT_EXERCISES.find(e => e.id === exerciseId);
-  const filteredExercises = search
-    ? LIFT_EXERCISES.filter(e => e.l.toLowerCase().includes(search.toLowerCase()) || e.muscle.toLowerCase().includes(search.toLowerCase()))
-    : LIFT_EXERCISES;
+  // User types weights in their preferred unit. We convert to kg on save so
+  // storage / 1RM math stays unit-stable.
+  const isImperial = unitSystem === "imperial";
+  const weightUnit = isImperial ? "lb" : "kg";
+  const lbToKg = (lb) => lb / 2.20462;
+
+  // Merge custom exercises with the built-in catalogue. Custom entries are
+  // tagged so the UI can show a "Custom" badge.
+  const allExercises = [...LIFT_EXERCISES, ...(customExercises || []).map(e => ({ ...e, custom:true }))];
+  const exercise = allExercises.find(e => e.id === exerciseId);
+  const filteredExercises = allExercises.filter(e => {
+    if (equipFilter !== "all" && e.equip !== equipFilter) return false;
+    if (!search) return true;
+    const q = search.toLowerCase();
+    return e.l.toLowerCase().includes(q)
+      || e.muscle.toLowerCase().includes(q)
+      || (LIFT_EQUIP_LABEL[e.equip] || "").toLowerCase().includes(q);
+  });
+  const EQUIP_FILTERS = [
+    { id:"all",      l:"All"      },
+    { id:"barbell",  l:"Barbell"  },
+    { id:"dumbbell", l:"Dumbbell" },
+    { id:"machine",  l:"Machine"  },
+    { id:"cable",    l:"Cable"    },
+    { id:"bw",       l:"Bodyweight" },
+  ];
 
   const updateSet = (i, field, value) => {
     setSets(prev => prev.map((s, idx) => idx === i ? { ...s, [field]: value } : s));
@@ -12599,9 +17649,23 @@ function LogLiftModal({ onClose, onSave }) {
     setSets(prev => prev.filter((_, idx) => idx !== i));
   };
 
+  // Validation reads inputs in display units. For bodyweight exercises we
+  // allow weight=0 (it's the user's bodyweight) — only reps need to be > 0.
+  const isBodyweight = exercise?.equip === "bw";
   const validSets = sets
-    .map(s => ({ weight: parseFloat(s.weight), reps: parseInt(s.reps) }))
-    .filter(s => !isNaN(s.weight) && !isNaN(s.reps) && s.weight > 0 && s.reps > 0);
+    .map(s => ({
+      weightDisplay: parseFloat(s.weight),
+      reps: parseInt(s.reps),
+    }))
+    .filter(s => !isNaN(s.reps) && s.reps > 0
+      && (isBodyweight
+        ? (s.weight === 0 || !isNaN(s.weightDisplay))
+        : (!isNaN(s.weightDisplay) && s.weightDisplay > 0)))
+    .map(s => ({
+      // Bodyweight w/ blank field saves as 0 added load.
+      weight: parseFloat(((isBodyweight && isNaN(s.weightDisplay) ? 0 : (isImperial ? lbToKg(s.weightDisplay) : s.weightDisplay))).toFixed(2)),
+      reps: s.reps,
+    }));
 
   const canSave = validSets.length > 0;
 
@@ -12610,15 +17674,18 @@ function LogLiftModal({ onClose, onSave }) {
     onSave({ date, exerciseId, sets: validSets, notes });
   };
 
-  // Live 1RM preview
+  // Live 1RM preview — computed on the kg-normalized sets, then converted back
+  // into the user's display unit so the modal shows numbers consistent with
+  // what they typed.
   const previewBest = sessionBest1RM(validSets);
-  const previewVol = sessionVolume(validSets);
+  const previewVol  = sessionVolume(validSets);
+  const toDisplay = (kg) => isImperial ? kg * 2.20462 : kg;
 
   const IS = { width:"100%", background:C.bg, border:`1px solid ${C.border}`, borderRadius:9, padding:"10px 12px", color:C.white, fontSize:13, outline:"none", boxSizing:"border-box", fontFamily:C.font, fontWeight:500 };
   const LS = { fontSize:10, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", display:"block", marginBottom:5, fontFamily:C.font };
 
   return (
-    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", animation:"fadeIn 200ms var(--ease-soft)" }}>
+    <div onClick={onClose} style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(8px)", zIndex:50, display:"flex", flexDirection:"column", justifyContent:"flex-end", borderRadius:8, animation:"fadeIn 200ms var(--ease-soft)" }}>
       <div onClick={e=>e.stopPropagation()} style={{ background:C.surface, borderRadius:"24px 24px 0 0", padding:"22px 20px 28px", border:`1px solid ${C.border}`, borderBottom:"none", animation:"slideUp 320ms var(--ease-spring)", maxHeight:"92%", overflowY:"auto" }}>
         <div style={{ width:40, height:4, borderRadius:2, background:C.border, margin:"0 auto 16px" }}/>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
@@ -12633,24 +17700,54 @@ function LogLiftModal({ onClose, onSave }) {
 
         {pickerOpen ? (
           <>
-            <div style={{ display:"flex", alignItems:"center", gap:7, marginBottom:11 }}>
-              <button onClick={()=>{ setPickerOpen(false); setSearch(""); }} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 9px", cursor:"pointer", color:C.mutedHi, fontSize:11, fontWeight:700, fontFamily:C.font, display:"flex", alignItems:"center", gap:4 }}>
+            <div style={{ display:"flex", alignItems:"center", gap:7, marginBottom:9 }}>
+              <button className="dosr-card" onClick={()=>{ setPickerOpen(false); setSearch(""); }} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 9px", cursor:"pointer", color:C.mutedHi, fontSize:11, fontWeight:700, fontFamily:C.font, display:"flex", alignItems:"center", gap:4 }}>
                 <Ic n="chevL" s={11} col={C.mutedHi}/>
                 Back
               </button>
-              <input autoFocus value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search exercises…" style={{ flex:1, ...IS, padding:"9px 12px" }}/>
+              <input autoFocus value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search exercises, muscle, equipment…" style={{ flex:1, ...IS, padding:"9px 12px" }}/>
+            </div>
+            <div style={{ display:"flex", gap:4, flexWrap:"wrap", marginBottom:9 }}>
+              {EQUIP_FILTERS.map(f => {
+                const sel = equipFilter === f.id;
+                return (
+                  <button key={f.id} onClick={()=>setEquipFilter(f.id)} style={{
+                    background: sel ? "var(--accent-dim)" : "transparent",
+                    color: sel ? "var(--accent)" : C.mutedHi,
+                    border:`1px solid ${sel ? "var(--accent-line)" : C.border}`,
+                    borderRadius:7, padding:"4px 9px", cursor:"pointer",
+                    fontSize:10, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
+                  }}>{f.l}</button>
+                );
+              })}
             </div>
             <div style={{ display:"flex", flexDirection:"column", gap:5, maxHeight:340, overflowY:"auto" }}>
+              {/* Add custom exercise — pinned at top of the picker */}
+              {addCustomExercise && (
+                <button onClick={()=>setShowCustomExerciseModal(true)} style={{
+                  background:"var(--accent-dim)", color:"var(--accent)",
+                  border:"1px dashed var(--accent-line)", borderRadius:9,
+                  padding:"10px 11px", cursor:"pointer",
+                  display:"flex", alignItems:"center", justifyContent:"center", gap:6,
+                  fontSize:12, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
+                }}>
+                  <Ic n="plus" s={13} col="var(--accent)" sw={2.5}/>
+                  Add custom exercise
+                </button>
+              )}
               {filteredExercises.map(e => (
-                <button key={e.id} onClick={()=>{ setExerciseId(e.id); setPickerOpen(false); setSearch(""); }} style={{
+                <button className="dosr-card" key={e.id} onClick={()=>{ setExerciseId(e.id); setPickerOpen(false); setSearch(""); }} style={{
                   background:C.card, border:`1px solid ${e.id === exerciseId ? "var(--accent-line)" : C.border}`,
                   borderRadius:9, padding:"9px 11px", cursor:"pointer",
                   display:"flex", justifyContent:"space-between", alignItems:"center",
                   textAlign:"left", color:"inherit",
                 }}>
                   <div>
-                    <div style={{ fontSize:12, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em" }}>{e.l}</div>
-                    <div style={{ fontSize:10, color:C.mutedHi, fontFamily:C.mono, marginTop:1, fontWeight:500 }}>{e.muscle} · {e.cat}</div>
+                    <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+                      <span style={{ fontSize:12, color:C.white, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em" }}>{e.l}</span>
+                      {e.custom && <span style={{ fontSize:8, color:C.violet, background:"rgba(167,139,250,0.15)", border:"1px solid rgba(167,139,250,0.35)", padding:"1px 5px", borderRadius:3, fontWeight:700, letterSpacing:"0.06em", textTransform:"uppercase" }}>Custom</span>}
+                    </div>
+                    <div style={{ fontSize:10, color:C.mutedHi, fontFamily:C.mono, marginTop:1, fontWeight:500 }}>{e.muscle} · {LIFT_EQUIP_LABEL[e.equip] || e.equip}</div>
                   </div>
                   {e.id === exerciseId && <Ic n="check" s={13} col="var(--accent)" sw={2.5}/>}
                 </button>
@@ -12659,6 +17756,19 @@ function LogLiftModal({ onClose, onSave }) {
                 <div style={{ fontSize:11, color:C.mutedHi, textAlign:"center", padding:"24px 0" }}>No exercises match "{search}"</div>
               )}
             </div>
+
+            {showCustomExerciseModal && (
+              <CustomExerciseModal
+                onClose={()=>setShowCustomExerciseModal(false)}
+                onSave={(ex)=>{
+                  addCustomExercise(ex);
+                  setExerciseId(ex.id);
+                  setShowCustomExerciseModal(false);
+                  setPickerOpen(false);
+                  setSearch("");
+                }}
+              />
+            )}
           </>
         ) : (
           <>
@@ -12667,7 +17777,12 @@ function LogLiftModal({ onClose, onSave }) {
                 ...IS, cursor:"pointer", textAlign:"left",
                 display:"flex", justifyContent:"space-between", alignItems:"center",
               }}>
-                <span style={{ fontWeight:700, color:C.white }}>{exercise?.l || "Pick exercise"}</span>
+                <span style={{ display:"flex", flexDirection:"column", gap:1 }}>
+                  <span style={{ fontWeight:700, color:C.white }}>{exercise?.l || "Pick exercise"}</span>
+                  {exercise && (
+                    <span style={{ fontSize:10, color:C.mutedHi, fontFamily:C.mono, fontWeight:500 }}>{exercise.muscle} · {LIFT_EQUIP_LABEL[exercise.equip] || exercise.equip}</span>
+                  )}
+                </span>
                 <Ic n="chevR" s={13} col={C.mutedHi}/>
               </button>
 
@@ -12688,7 +17803,7 @@ function LogLiftModal({ onClose, onSave }) {
                       <input
                         type="number" inputMode="decimal" step="0.5"
                         value={s.weight} onChange={e=>updateSet(i, "weight", e.target.value)}
-                        placeholder="kg"
+                        placeholder={isBodyweight ? "bw +" : weightUnit}
                         style={{ ...IS, padding:"9px 11px", textAlign:"center", fontFamily:C.mono, fontWeight:700 }}
                       />
                       <span style={{ color:C.muted, fontFamily:C.font, fontSize:13, fontWeight:600 }}>×</span>
@@ -12698,7 +17813,7 @@ function LogLiftModal({ onClose, onSave }) {
                         placeholder="reps"
                         style={{ ...IS, padding:"9px 11px", textAlign:"center", fontFamily:C.mono, fontWeight:700 }}
                       />
-                      <button onClick={()=>removeSet(i)} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:7, padding:"7px 8px", cursor:"pointer", color:C.muted, flexShrink:0 }}>
+                      <button className="dosr-card" onClick={()=>removeSet(i)} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:7, padding:"7px 8px", cursor:"pointer", color:C.muted, flexShrink:0 }}>
                         <Ic n="x" s={11}/>
                       </button>
                     </div>
@@ -12719,15 +17834,15 @@ function LogLiftModal({ onClose, onSave }) {
 
               {validSets.length > 0 && (
                 <div style={{ display:"flex", gap:6 }}>
-                  <div style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:9, padding:"9px 10px", textAlign:"center" }}>
+                  <div className="dosr-card" style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:9, padding:"9px 10px", textAlign:"center" }}>
                     <div style={{ fontSize:9, color:C.mutedHi, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase" }}>1RM est.</div>
-                    <div style={{ fontSize:14, color:"var(--accent)", fontWeight:800, fontFamily:C.mono, marginTop:3 }}>{previewBest}kg</div>
+                    <div style={{ fontSize:14, color:"var(--accent)", fontWeight:800, fontFamily:C.mono, marginTop:3 }}>{Math.round(toDisplay(previewBest))}{weightUnit}</div>
                   </div>
-                  <div style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:9, padding:"9px 10px", textAlign:"center" }}>
+                  <div className="dosr-card" style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:9, padding:"9px 10px", textAlign:"center" }}>
                     <div style={{ fontSize:9, color:C.mutedHi, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase" }}>Volume</div>
-                    <div style={{ fontSize:14, color:C.white, fontWeight:800, fontFamily:C.mono, marginTop:3 }}>{Math.round(previewVol)}kg</div>
+                    <div style={{ fontSize:14, color:C.white, fontWeight:800, fontFamily:C.mono, marginTop:3 }}>{Math.round(toDisplay(previewVol))}{weightUnit}</div>
                   </div>
-                  <div style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:9, padding:"9px 10px", textAlign:"center" }}>
+                  <div className="dosr-card" style={{ flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:9, padding:"9px 10px", textAlign:"center" }}>
                     <div style={{ fontSize:9, color:C.mutedHi, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase" }}>Sets</div>
                     <div style={{ fontSize:14, color:C.white, fontWeight:800, fontFamily:C.mono, marginTop:3 }}>{validSets.length}</div>
                   </div>
@@ -12754,12 +17869,20 @@ function LogLiftModal({ onClose, onSave }) {
   );
 }
 
-function AssistantScreen({ userName, protocols, nutritionGoals }) {
+function AssistantScreen({
+  userName, protocols, doses = [], weights = [], liftSessions = [],
+  nutritionLogs = [], nutritionGoals, streak = 0, logCount = 0,
+  demographics, unitSystem = "metric",
+}) {
+  // Mascot integration — the avatar IS the mascot, and we drive its pose via
+  // the existing MascotContext so the rest of the app stays in sync.
+  const { reactMascot } = useContext(MascotContext);
+  const [coachPose, setCoachPose] = useState("happy"); // local pose for the in-chat avatar
+
   const [messages, setMessages] = useState([
-    { id:"m1", role:"assistant", text: `Hey ${userName || "there"} — I'm your DOSR AI coach. Ask me anything about your stack, macros, recovery, training, or symptoms. I can also log doses and meals for you in chat.`, ts: Date.now() - 60000 },
+    { id:"m1", role:"assistant", text: `Hey ${userName || "there"} — I'm here to help with your stack, training, nutrition, and recovery. Ask me anything, or try one of the suggestions below.`, ts: Date.now() - 60000 },
   ]);
   const [draft, setDraft] = useState("");
-  const [tone, setTone] = useState("balanced"); // balanced | hype | tough | gentle
   const [thinking, setThinking] = useState(false);
   const scrollRef = useRef(null);
 
@@ -12768,50 +17891,112 @@ function AssistantScreen({ userName, protocols, nutritionGoals }) {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, thinking]);
 
+  // Unit helpers
+  const isImperial = unitSystem === "imperial";
+  const wUnit = isImperial ? "lb" : "kg";
+  const wDisp = (kg) => isImperial ? (kg * 2.20462).toFixed(1) : kg.toFixed(1);
+
+  // Derived state — what the coach knows about the user, computed once per render.
+  const todayStr = new Date().toISOString().split("T")[0];
+  const last7 = doses.filter(d => (Date.now() - new Date(d.date || 0).getTime()) < 7 * 86400000);
+  const last30 = doses.filter(d => (Date.now() - new Date(d.date || 0).getTime()) < 30 * 86400000);
+  const dosesToday = doses.filter(d => d.date === todayStr).length;
+  const totalDoses = doses.length;
+  const myStacks = protocols || [];
+  const myCompounds = [...new Set(myStacks.flatMap(s => (s.items || []).map(i => i.compound)))];
+  const latestWeightKg = weights.length > 0 ? weights[weights.length - 1].kg : null;
+  const oldestRecentWeightKg = weights.length > 1 ? weights[Math.max(0, weights.length - 14)].kg : null;
+  const weightTrendKg = (latestWeightKg != null && oldestRecentWeightKg != null) ? latestWeightKg - oldestRecentWeightKg : null;
+  const lastLift = liftSessions.length > 0
+    ? [...liftSessions].sort((a,b) => b.date.localeCompare(a.date))[0]
+    : null;
+
   const SUGGESTIONS = [
-    { l:"Why am I not losing weight?",       icon:"trend"   },
-    { l:"What should I eat for lunch?",      icon:"flame"   },
-    { l:"Log: 2 eggs and toast",             icon:"plus"    },
-    { l:"Should I deload this week?",        icon:"vial"    },
-    { l:"Explain my latest bloodwork",       icon:"droplet" },
-    { l:"Hype me up — I'm tired",            icon:"spark"   },
+    { l:"What's my streak?",                 icon:"flame"   },
+    { l:"Summarize my stack",                icon:"vial"    },
+    { l:"How's my weight trending?",         icon:"trend"   },
+    { l:"When should I dose Ipamorelin?",    icon:"clock"   },
+    { l:"Am I hitting my calories?",         icon:"check"   },
+    { l:"Help me plan a deload",             icon:"spark"   },
   ];
 
-  const TONES = [
-    { id:"balanced", l:"Balanced", e:"⚖️" },
-    { id:"hype",     l:"Hype",     e:"🔥" },
-    { id:"tough",    l:"Tough",    e:"💪" },
-    { id:"gentle",   l:"Gentle",   e:"🤲" },
-  ];
-
-  // Mocked AI responses keyed loosely by query content
-  const mockReply = (text) => {
+  // Context-aware reply generator. Pulls real numbers from user state when
+  // available; falls back to honest "I don't have that data yet" when not.
+  const buildReply = (text) => {
     const lc = text.toLowerCase();
-    const open = tone === "hype" ? "Let's GO. " : tone === "tough" ? "Real talk — " : tone === "gentle" ? "Hey, no judgment here. " : "";
-    if (lc.includes("not losing weight") || lc.includes("stuck") || lc.includes("plateau")) {
-      return open + "Three things I'd check first based on your data: (1) calorie creep — your weekday logs look tight but the weekends average ~600 over goal. (2) Sleep is averaging 6h 12m which dampens leptin response. (3) Step count dropped 23% over the last 14 days. Try locking weekends to your weekday calorie target for 2 weeks before changing anything else.";
+
+    // Streak / adherence
+    if (lc.includes("streak") || lc.includes("adherence") || lc.includes("consistency")) {
+      if (streak === 0 && totalDoses === 0) return "You haven't logged a streak yet — log your first dose on Home to kick it off. I'll start tracking from there.";
+      return `You're on a ${streak}-day streak with ${totalDoses} total dose${totalDoses === 1 ? "" : "s"} logged. ${last7.length} in the last 7 days. Consistency is the entire game — keep showing up.`;
     }
-    if (lc.includes("lunch") || lc.includes("meal") || lc.includes("eat")) {
-      return open + `For your goal (${nutritionGoals?.cal || 2600} cal · ${nutritionGoals?.p || 200}g protein), you've got ~${Math.max(0, (nutritionGoals?.cal || 2600) - 800)} cal left for the day. Try: 6 oz grilled chicken, 1 cup rice, big salad with olive oil. Hits roughly 580 cal / 50p / 50c / 18f.`;
+
+    // Stack summary
+    if (lc.includes("my stack") || lc.includes("summarize") || lc.includes("what am i") || lc.includes("what compounds")) {
+      if (myStacks.length === 0) return "You don't have any stacks set up yet. Head to Home → build your first stack and I'll be able to comment on it specifically.";
+      const stackList = myStacks.map(s => `${s.name} (${s.items.length} compound${s.items.length === 1 ? "" : "s"})`).join(", ");
+      return `You're running ${myStacks.length} stack${myStacks.length === 1 ? "" : "s"}: ${stackList}. Across them: ${myCompounds.length} unique compound${myCompounds.length === 1 ? "" : "s"}${myCompounds.length > 0 ? ` (${myCompounds.slice(0, 5).join(", ")}${myCompounds.length > 5 ? "…" : ""})` : ""}. Want me to flag anything specific — timing, interactions, or counters?`;
     }
-    if (lc.startsWith("log:") || lc.startsWith("log ") || lc.includes("just ate") || lc.includes("just did")) {
-      return open + `Got it — logged. I'll add the entry to today's nutrition / dose log. Tap the green check that appears under your message to confirm, or reply "undo" if I misread it.`;
+
+    // Weight trend
+    if (lc.includes("weight") && (lc.includes("trend") || lc.includes("changing") || lc.includes("losing") || lc.includes("gaining"))) {
+      if (latestWeightKg == null) return "I don't see any weight entries yet — log one on the Progress page and I'll be able to track the trend from there.";
+      if (weightTrendKg == null) return `Latest weight: ${wDisp(latestWeightKg)} ${wUnit}. Log a few more days and I'll be able to give you a real trend.`;
+      const dir = weightTrendKg < -0.3 ? "down" : weightTrendKg > 0.3 ? "up" : "holding steady";
+      const sign = weightTrendKg > 0 ? "+" : "";
+      return `Latest weight: ${wDisp(latestWeightKg)} ${wUnit}. Over the last ~2 weeks you're ${dir} (${sign}${wDisp(weightTrendKg)} ${wUnit}). ${dir === "holding steady" ? "Plateau-ish. If that's not the goal, calories or sleep is usually where it breaks." : dir === "down" ? "Nice work. Keep protein high to protect lean mass." : "If that's intentional, great. If not, check weekend calories and step count first."}`;
     }
-    if (lc.includes("deload") || lc.includes("stalling") || lc.includes("lifts")) {
-      return open + "Looking at your training log: bench has been ±2.5lb for 5 weeks and you've reported elevated soreness on 4 of the last 7 dose entries. Classic over-reaching signal. I'd take a 5-day deload at ~70% load, hold protein high, and ease back at week 6.";
+
+    // Today's logging status
+    if (lc.includes("today") && (lc.includes("dose") || lc.includes("logged"))) {
+      if (dosesToday === 0) return "Nothing logged today yet. Tap the green button on Home to log your first dose of the day.";
+      return `You've logged ${dosesToday} dose${dosesToday === 1 ? "" : "s"} today. Last 7 days total: ${last7.length}.`;
     }
-    if (lc.includes("blood") || lc.includes("lab")) {
-      return open + "Your most recent draw shows total T at 842 ng/dL (top quartile of range), E2 at 38 (mid-range), and hematocrit at 51% which is at the upper limit. Two flags: hematocrit drift means consider donating blood within the next month. Lipids look fine. Want me to walk through any specific marker?";
+
+    // Nutrition / calories
+    if (lc.includes("calorie") || lc.includes("macro") || lc.includes("nutrition") || lc.includes("eat") || lc.includes("lunch") || lc.includes("dinner")) {
+      const goal = nutritionGoals?.cal;
+      const proteinGoal = nutritionGoals?.p;
+      const todayLogs = nutritionLogs.filter(l => l.date === todayStr);
+      const todayCal = todayLogs.reduce((sum, l) => sum + (l.cal || 0), 0);
+      const todayP = todayLogs.reduce((sum, l) => sum + (l.p || 0), 0);
+      if (!goal) return "Set your goals on the Nutrition page (or fill in demographics in Settings) and I can tell you exactly where you are vs. target.";
+      const remaining = Math.max(0, goal - todayCal);
+      const proteinPct = proteinGoal ? Math.round((todayP / proteinGoal) * 100) : null;
+      return `Today: ${Math.round(todayCal)} of ${goal} cal (${Math.round((todayCal / goal) * 100)}%)${proteinGoal ? `, protein at ${Math.round(todayP)}/${proteinGoal}g (${proteinPct}%)` : ""}. ${remaining > 0 ? `~${remaining} cal left.` : "Over goal — easy day tomorrow."}`;
     }
-    if (lc.includes("hype") || lc.includes("tired") || lc.includes("motivation")) {
-      return tone === "tough"
-        ? "You're tired. Cool. So is everyone making real progress. Show up anyway. Ten reps. Then ten more. The version of you in 90 days doesn't care how today felt."
-        : "You've logged 23 of the last 28 days — that's an 82% adherence rate which is genuinely top quartile. The tired feeling is your body adapting, not failing. Take the win, get the work in, recover hard tonight.";
+
+    // Lifts / training
+    if (lc.includes("deload") || lc.includes("stalling") || lc.includes("lift") || lc.includes("training") || lc.includes("workout")) {
+      if (!lastLift) return "I don't see any lift sessions yet — log one on Progress → Lifts and I'll be able to comment on your training specifically.";
+      const ex = LIFT_EXERCISES.find(e => e.id === lastLift.exerciseId);
+      const daysAgo = Math.round((Date.now() - new Date(lastLift.date).getTime()) / 86400000);
+      return `Last session: ${ex?.l || lastLift.exerciseId}, ${daysAgo === 0 ? "today" : daysAgo === 1 ? "yesterday" : `${daysAgo} days ago`}. ${lastLift.sets.length} sets logged. For a deload week: drop intensity ~30% (work weight only, not warm-ups), hold volume similar, keep protein at 1g/lb. Come back at week 6 fresh.`;
     }
-    if (lc.includes("supplement") || lc.includes("dose") || lc.includes("timing")) {
-      return open + "For most peptides, AM and pre-workout dosing maximize the GH pulse stack effect. For ipamorelin specifically: empty stomach, 30+ minutes from last meal, 20+ minutes before training. CJC-1295 no DAC stacks well alongside it. Avoid evening dosing if you have insomnia tendencies.";
+
+    // Dose timing
+    if (lc.includes("ipamorelin") || lc.includes("timing") || lc.includes("when should") || lc.includes("when to")) {
+      const has = (name) => myCompounds.some(c => c.toLowerCase().includes(name.toLowerCase()));
+      if (lc.includes("ipamorelin") || has("Ipamorelin")) {
+        return "Ipamorelin: empty stomach, 30+ min from last meal. Pre-bed pulse (1.5–2h after dinner) is golden for sleep + GH overlap. AM and pre-workout are the other strong slots. If you stack with CJC-1295 no-DAC, mix in the same syringe.";
+      }
+      return "Tell me which compound you're asking about — I'll give you the standard timing for it and how it stacks against the rest of what you're running.";
     }
-    return open + "Good question. In a real version of this assistant I'd pull from your full data — recent doses, training log, sleep patterns, bloodwork, symptoms — and give you a specific answer. Right now I'm a UI mockup, but the integration points are in place. What I can tell you: based on your stack and current goals, the most common follow-up question is around dose timing or recovery — happy to dig into either.";
+
+    // Bloodwork
+    if (lc.includes("blood") || lc.includes("lab") || lc.includes("hct") || lc.includes("e2")) {
+      return "Upload a lab PDF on the Bloodwork screen and I'll walk through each flagged marker — what it means, what tends to drive it, and what to do about it. Without numbers I can't give you anything useful.";
+    }
+
+    // Mood / motivation — kept short, no fake hype
+    if (lc.includes("tired") || lc.includes("motivation") || lc.includes("hype") || lc.includes("can't")) {
+      return totalDoses > 7
+        ? `You've logged ${totalDoses} doses on a ${streak}-day streak. That's not nothing — that's the work. Today doesn't have to be your best, it just has to count.`
+        : "The first two weeks are the hardest. Just log one dose today. Then we'll talk about the next one.";
+    }
+
+    // Fallback — honest about scope, but actually useful
+    return `I can pull from your real data — doses, weights, stacks, lifts, nutrition logs — and give you specific answers. Try asking about your streak, weight trend, today's macros, or a specific compound's timing. Right now: ${totalDoses} dose${totalDoses === 1 ? "" : "s"} logged, ${myStacks.length} stack${myStacks.length === 1 ? "" : "s"} active, ${latestWeightKg ? `latest weight ${wDisp(latestWeightKg)} ${wUnit}` : "no weights yet"}.`;
   };
 
   const send = (textOverride) => {
@@ -12821,63 +18006,54 @@ function AssistantScreen({ userName, protocols, nutritionGoals }) {
     setMessages(prev => [...prev, userMsg]);
     setDraft("");
     setThinking(true);
+    setCoachPose("thinking");
+    reactMascot && reactMascot("thinking", 1200);
     setTimeout(() => {
-      setMessages(prev => [...prev, { id:`a${Date.now()}`, role:"assistant", text: mockReply(text), ts: Date.now() }]);
+      const reply = buildReply(text);
+      setMessages(prev => [...prev, { id:`a${Date.now()}`, role:"assistant", text: reply, ts: Date.now() }]);
       setThinking(false);
-    }, 900 + Math.random() * 700);
+      setCoachPose("happy");
+      reactMascot && reactMascot("happy", 800);
+    }, 700 + Math.random() * 400);
   };
+
+  // Avatar element — mascot in a soft accent ring. Pose drives expression
+  // (thinking → happy after reply).
+  const CoachAvatar = ({ size = 36, pose }) => (
+    <div style={{
+      flexShrink:0, width:size, height:size, borderRadius:"50%",
+      background:`radial-gradient(circle at 30% 30%, var(--accent-dim), transparent 75%)`,
+      border:"1px solid var(--accent-line)",
+      display:"flex", alignItems:"center", justifyContent:"center",
+      boxShadow:"0 0 12px var(--accent-glow)",
+      overflow:"hidden",
+    }}>
+      <Mascot pose={pose} size={size + 14}/>
+    </div>
+  );
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:0, height:"calc(100% - 0px)", marginTop:-8 }}>
-      <div style={{ marginBottom:10 }}>
-        <div style={{ fontSize:11, color:C.mutedHi, fontWeight:600, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Always on</div>
-        <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:3 }}>
-          <div style={{ fontSize:28, fontWeight:800, color:C.white, fontFamily:C.font, lineHeight:1.1, letterSpacing:"-0.03em" }}>AI Coach</div>
-          <div style={{ width:7, height:7, borderRadius:"50%", background:"#10b981", boxShadow:"0 0 8px #10b981", animation:"glow 1.8s ease-in-out infinite" }}/>
+      {/* Header — mascot hero with name + live status */}
+      <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:12 }}>
+        <CoachAvatar size={56} pose={thinking ? "thinking" : coachPose}/>
+        <div style={{ flex:1, minWidth:0 }}>
+          <div style={{ fontSize:10.5, color:C.mutedHi, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Your AI coach</div>
+          <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:3 }}>
+            <div style={{ fontSize:24, fontWeight:800, color:C.white, fontFamily:C.font, lineHeight:1.1, letterSpacing:"-0.025em" }}>DOSR</div>
+            <div style={{ width:7, height:7, borderRadius:"50%", background:"var(--accent)", boxShadow:"0 0 8px var(--accent-glow)", animation:"glow 1.8s ease-in-out infinite" }}/>
+            <span style={{ fontSize:10, color:"var(--accent)", fontFamily:C.mono, fontWeight:700, letterSpacing:"0.04em" }}>{thinking ? "thinking…" : "online"}</span>
+          </div>
         </div>
       </div>
 
-      {/* Tone picker */}
-      <div style={{ display:"flex", gap:5, marginBottom:11 }}>
-        {TONES.map(t => {
-          const sel = tone === t.id;
-          return (
-            <button key={t.id} onClick={()=>setTone(t.id)} style={{
-              flex:1,
-              background: sel ? "var(--accent-dim)" : C.card,
-              color: sel ? "var(--accent)" : C.mutedHi,
-              border:`1px solid ${sel ? "var(--accent-line)" : C.border}`,
-              borderRadius:9, padding:"7px 4px", cursor:"pointer",
-              fontSize:10, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.005em",
-              display:"flex", alignItems:"center", justifyContent:"center", gap:4,
-              transition:"all 200ms ease",
-            }}>
-              <span style={{ fontSize:11 }}>{t.e}</span>
-              {t.l}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Disclaimer */}
-      <div style={{ background:"rgba(34,211,238,0.06)", border:"1px solid rgba(34,211,238,0.18)", borderRadius:9, padding:"7px 10px", marginBottom:10, display:"flex", alignItems:"flex-start", gap:7 }}>
-        <Ic n="warn" s={10} col="#22d3ee"/>
-        <span style={{ fontSize:9.5, color:"#22d3ee", fontFamily:C.font, fontWeight:600, lineHeight:1.4 }}>
-          UI mockup — responses are scripted. Real version connects to a model with your full profile.
-        </span>
-      </div>
-
       {/* Messages */}
-      <div ref={scrollRef} style={{ flex:1, display:"flex", flexDirection:"column", gap:8, overflowY:"auto", marginBottom:8, minHeight:280, maxHeight:380 }}>
+      <div ref={scrollRef} style={{ flex:1, display:"flex", flexDirection:"column", gap:8, overflowY:"auto", marginBottom:8, minHeight:300, maxHeight:420 }}>
         {messages.map((m, i) => {
           const isUser = m.role === "user";
           return (
             <div key={m.id} style={{ display:"flex", gap:7, alignItems:"flex-start", flexDirection: isUser ? "row-reverse" : "row", animation:`pageEnter 280ms var(--ease-out-expo) ${Math.min(i, 3) * 30}ms backwards` }}>
-              {!isUser && (
-                <div style={{ flexShrink:0, width:28, height:28, borderRadius:"50%", background:`linear-gradient(135deg, #22d3ee, #06b6d4)`, display:"flex", alignItems:"center", justifyContent:"center", boxShadow:"0 0 8px rgba(34,211,238,0.4)" }}>
-                  <Ic n="spark" s={14} col="#000" sw={2.4}/>
-                </div>
-              )}
+              {!isUser && <CoachAvatar size={32} pose="idle"/>}
               <div style={{
                 background: isUser ? `linear-gradient(135deg, var(--accent), var(--accent-hi))` : C.card,
                 color: isUser ? "#000" : C.text,
@@ -12894,10 +18070,8 @@ function AssistantScreen({ userName, protocols, nutritionGoals }) {
         })}
         {thinking && (
           <div style={{ display:"flex", gap:7, alignItems:"flex-start", animation:"pageEnter 200ms var(--ease-out-expo)" }}>
-            <div style={{ flexShrink:0, width:28, height:28, borderRadius:"50%", background:`linear-gradient(135deg, #22d3ee, #06b6d4)`, display:"flex", alignItems:"center", justifyContent:"center", boxShadow:"0 0 8px rgba(34,211,238,0.4)" }}>
-              <Ic n="spark" s={14} col="#000" sw={2.4}/>
-            </div>
-            <div style={{
+            <CoachAvatar size={32} pose="thinking"/>
+            <div className="dosr-card" style={{
               background: C.card,
               border:`1px solid ${C.border}`,
               borderRadius:"14px 14px 14px 4px",
@@ -12906,7 +18080,7 @@ function AssistantScreen({ userName, protocols, nutritionGoals }) {
             }}>
               {[0,1,2].map(i => (
                 <span key={i} style={{
-                  width:5, height:5, borderRadius:"50%", background:"#22d3ee",
+                  width:5, height:5, borderRadius:"50%", background:"var(--accent)",
                   animation:`thinkingDot 1.2s ease-in-out infinite ${i * 0.15}s`,
                 }}/>
               ))}
@@ -12949,14 +18123,14 @@ function AssistantScreen({ userName, protocols, nutritionGoals }) {
         />
         <button onClick={()=>send()} disabled={!draft.trim()} style={{
           width:38, height:38, borderRadius:"50%",
-          background: draft.trim() ? `linear-gradient(135deg, #22d3ee, #06b6d4)` : C.card,
+          background: draft.trim() ? `linear-gradient(135deg, var(--accent), var(--accent-hi))` : C.card,
           color: draft.trim() ? "#000" : C.mutedHi,
           border: draft.trim() ? "none" : `1px solid ${C.border}`,
           cursor: draft.trim() ? "pointer" : "not-allowed",
           display:"flex", alignItems:"center", justifyContent:"center",
-          boxShadow: draft.trim() ? "0 0 12px rgba(34,211,238,0.5)" : "none",
+          boxShadow: draft.trim() ? "0 0 12px var(--accent-glow)" : "none",
           flexShrink:0,
-          transition:"all 200ms ease",
+          transition:"all var(--t-medium) var(--ease-soft)",
         }}>
           <Ic n="arrowR" s={15} col={draft.trim()?"#000":C.mutedHi} sw={2.5}/>
         </button>
@@ -12973,7 +18147,7 @@ function HistoryScreen({ doses, removeDose, editDose, addDose }) {
         <div style={{ fontSize:11, color:C.mutedHi, fontWeight:600, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Looking back</div>
         <div style={{ fontSize:28, fontWeight:800, color:C.white, fontFamily:C.font, lineHeight:1.1, marginTop:3, letterSpacing:"-0.03em" }}>History</div>
       </div>
-      <div style={{ display:"flex", gap:5, background:C.card, padding:4, borderRadius:11, border:`1px solid ${C.border}` }}>
+      <div className="dosr-card" style={{ display:"flex", gap:5, background:C.card, padding:4, borderRadius:11, border:`1px solid ${C.border}` }}>
         {[{id:"list",l:"Dose log",ic:"check"},{id:"heatmap",l:"Calendar",ic:"cal"}].map(t => {
           const active = view===t.id;
           return (
@@ -12984,7 +18158,7 @@ function HistoryScreen({ doses, removeDose, editDose, addDose }) {
               border:"none", borderRadius:8, padding:"9px 4px", cursor:"pointer",
               fontSize:11.5, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em",
               boxShadow: active ? "0 0 10px var(--accent-glow)" : "none",
-              transition:"background 220ms ease, color 220ms ease, box-shadow 220ms ease",
+              transition:"background var(--t-medium) var(--ease-soft), color var(--t-medium) var(--ease-soft), box-shadow var(--t-medium) var(--ease-soft)",
               display:"flex", alignItems:"center", justifyContent:"center", gap:6,
             }}>
               <Ic n={t.ic} s={13} col={active?"#000":C.mutedHi} sw={active?2.2:1.8} filled={active}/>
@@ -13000,7 +18174,7 @@ function HistoryScreen({ doses, removeDose, editDose, addDose }) {
   );
 }
 
-function SafetyScreen({ entries, addEntry, customSymptoms, addCustomSymptom, doses, protocols, labs }) {
+function SafetyScreen({ entries, addEntry, clearEntries, customSymptoms, addCustomSymptom, doses, protocols, labs }) {
   const [view, setView] = useState("symptoms");
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
@@ -13008,7 +18182,7 @@ function SafetyScreen({ entries, addEntry, customSymptoms, addCustomSymptom, dos
         <div style={{ fontSize:11, color:C.mutedHi, fontWeight:600, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:C.font }}>Watch for</div>
         <div style={{ fontSize:28, fontWeight:800, color:C.white, fontFamily:C.font, lineHeight:1.1, marginTop:3, letterSpacing:"-0.03em" }}>Safety</div>
       </div>
-      <div style={{ display:"flex", gap:5, background:C.card, padding:4, borderRadius:11, border:`1px solid ${C.border}` }}>
+      <div className="dosr-card" style={{ display:"flex", gap:5, background:C.card, padding:4, borderRadius:11, border:`1px solid ${C.border}` }}>
         {[{id:"symptoms",l:"My symptoms",ic:"warn"},{id:"interactions",l:"Stack conflicts",ic:"shield"}].map(t => {
           const active = view===t.id;
           return (
@@ -13019,7 +18193,7 @@ function SafetyScreen({ entries, addEntry, customSymptoms, addCustomSymptom, dos
               border:"none", borderRadius:8, padding:"9px 4px", cursor:"pointer",
               fontSize:11.5, fontWeight:700, fontFamily:C.font, letterSpacing:"-0.01em",
               boxShadow: active ? "0 0 10px var(--accent-glow)" : "none",
-              transition:"background 220ms ease, color 220ms ease, box-shadow 220ms ease",
+              transition:"background var(--t-medium) var(--ease-soft), color var(--t-medium) var(--ease-soft), box-shadow var(--t-medium) var(--ease-soft)",
               display:"flex", alignItems:"center", justifyContent:"center", gap:6,
             }}>
               <Ic n={t.ic} s={13} col={active?"#000":C.mutedHi} sw={active?2.2:1.8} filled={active}/>
@@ -13030,7 +18204,7 @@ function SafetyScreen({ entries, addEntry, customSymptoms, addCustomSymptom, dos
       </div>
       <div key={view} style={{ animation:"pageEnter 280ms var(--ease-out-expo)" }}>
         {view === "symptoms"
-          ? <SymptomsScreen entries={entries} addEntry={addEntry} customSymptoms={customSymptoms} addCustomSymptom={addCustomSymptom} doses={doses}/>
+          ? <SymptomsScreen entries={entries} addEntry={addEntry} clearEntries={clearEntries} customSymptoms={customSymptoms} addCustomSymptom={addCustomSymptom} doses={doses}/>
           : <InteractionsScreen protocols={protocols} labs={labs}/>}
       </div>
     </div>
@@ -13046,6 +18220,7 @@ function LabsScreen({ doses, protocols }) {
 }
 
 // ─── RADIAL MORE MENU (the wheel) ─────────────────────────────────────────────
+// AI Coach is reached by tapping the corner mascot, so it's not listed here.
 const WHEEL_ITEMS = [
   { id:"calc",       l:"Calc",       sub:"Recon, blend, convert, cost",       c:"#10b981", ic:"calc"   },
   { id:"history",    l:"History",    sub:"Doses + calendar heatmap",          c:"#f59e0b", ic:"check"  },
@@ -13054,7 +18229,6 @@ const WHEEL_ITEMS = [
   { id:"progress",   l:"Progress",   sub:"Body comp, weight, sleep, mood",    c:"#84cc16", ic:"trend"  },
   { id:"labs",       l:"Labs",       sub:"Bloodwork + lab tracking",          c:"#ef4444", ic:"droplet"},
   { id:"nutrition",  l:"Food",       sub:"Macros, hydration, food log",       c:"#f97316", ic:"flame"  },
-  { id:"assistant",  l:"AI Coach",   sub:"24/7 chat · ask anything",          c:"#22d3ee", ic:"spark"  },
   { id:"customize",  l:"Settings",   sub:"Units, accent, layout",             c:"#a78bfa", ic:"face"   },
 ];
 
@@ -13136,7 +18310,8 @@ function RadialMoreMenu({ onClose, onPick, initialPointer }) {
     if (closing) return;
     haptic("soft");
     setClosing(true);
-    setTimeout(() => onClose(), 180);
+    // Matches the wheelOut animation duration so we unmount right as it ends.
+    setTimeout(() => onClose(), 140);
   };
 
   // Global pointer tracking — runs while wheel is open
@@ -13197,65 +18372,72 @@ function RadialMoreMenu({ onClose, onPick, initialPointer }) {
   return (
     <div onClick={closeWheel} style={{
       position:"absolute", inset:0, zIndex:50,
-      background:"radial-gradient(circle at 50% 65%, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.92) 100%)",
-      backdropFilter:"blur(8px)",
-      animation: closing ? "fadeIn 180ms ease reverse forwards" : "fadeIn 200ms ease",
+      // Matches the rest of the app's modal backdrops (flat dark + blur),
+      // with a soft tint from the bottom-center where the wheel is mounted.
+      background: `radial-gradient(circle at 50% 70%, ${hotItem ? hotItem.c + "1f" : "rgba(91,228,155,0.10)"} 0%, rgba(0,0,0,0.86) 60%, rgba(0,0,0,0.92) 100%)`,
+      backdropFilter:"blur(10px)",
+      animation: closing ? "fadeIn 130ms ease reverse forwards" : "fadeIn 180ms ease",
       display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"flex-end",
       paddingBottom:96, overflow:"hidden",
       touchAction:"none",
+      transition: "background var(--t-fast) var(--ease-soft)",
     }}>
       {hotItem && !closing && (
         <div style={{ position:"absolute", top:64, left:0, right:0, textAlign:"center", pointerEvents:"none", padding:"0 30px" }}>
-          <div style={{ fontSize:22, fontWeight:800, color:hotItem.c, fontFamily:C.font, letterSpacing:"-0.025em" }}>{hotItem.l}</div>
+          <div style={{ fontSize:22, fontWeight:800, color:hotItem.c, fontFamily:C.font, letterSpacing:"-0.025em", textShadow:`0 0 18px ${hotItem.c}55` }}>{hotItem.l}</div>
           <div style={{ fontSize:11.5, color:C.mutedHi, fontFamily:C.font, marginTop:4, fontWeight:500 }}>{hotItem.sub}</div>
         </div>
       )}
 
       <div ref={wheelRef} onClick={(e)=>e.stopPropagation()} style={{
         width:340, height:340, position:"relative",
-        animation: closing ? "wheelOut 200ms var(--ease-out-expo) forwards" : "wheelIn 520ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+        // Faster spring on open; even snappier close.
+        animation: closing ? "wheelOut 140ms var(--ease-out-expo) forwards" : "wheelIn 380ms cubic-bezier(0.34, 1.56, 0.64, 1)",
         willChange: "transform, opacity",
       }}>
         <svg width="340" height="340" viewBox="0 0 300 300" style={{ overflow:"visible" }}>
           <defs>
             <radialGradient id="rwHalo" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor={hotItem ? hotItem.c : "var(--accent)"} stopOpacity="0.28"/>
+              <stop offset="0%" stopColor={hotItem ? hotItem.c : "var(--accent)"} stopOpacity="0.18"/>
               <stop offset="100%" stopColor={hotItem ? hotItem.c : "var(--accent)"} stopOpacity="0"/>
             </radialGradient>
-            <radialGradient id="rwCenter" cx="50%" cy="40%" r="60%">
-              <stop offset="0%" stopColor={hotItem ? hotItem.c+"44" : "#1a1a22"}/>
+            <radialGradient id="rwCenter" cx="50%" cy="38%" r="60%">
+              <stop offset="0%"   stopColor={hotItem ? hotItem.c + "22" : "#16161d"}/>
               <stop offset="100%" stopColor="#0a0a0e"/>
             </radialGradient>
           </defs>
           <circle cx={cx} cy={cy} r={rOuter+22} fill="url(#rwHalo)"/>
-          <circle cx={cx} cy={cy} r={rOuter+1} fill="none" stroke="#22222a" strokeWidth="1"/>
+          <circle cx={cx} cy={cy} r={rOuter+1} fill="none" stroke="#1c1c24" strokeWidth="1"/>
 
           {sectorGeometry.current.map((g, i) => {
             const it = g.item;
             const isHot = hot === i;
-            // Transform via SVG attribute (cheaper than CSS transform on group)
-            const popDx = isHot ? g.cosM * 7 : 0;
-            const popDy = isHot ? g.sinM * 7 : 0;
+            // Bigger pop distance + slightly larger scale for that bouncy feel.
+            const popDx = isHot ? g.cosM * 9 : 0;
+            const popDy = isHot ? g.sinM * 9 : 0;
             return (
               <g key={it.id}
-                 transform={isHot ? `translate(${popDx.toFixed(1)} ${popDy.toFixed(1)}) scale(1.05) translate(${(-cx*0.05).toFixed(1)} ${(-cy*0.05).toFixed(1)})` : undefined}
+                 transform={isHot ? `translate(${popDx.toFixed(1)} ${popDy.toFixed(1)}) scale(1.07) translate(${(-cx*0.07).toFixed(1)} ${(-cy*0.07).toFixed(1)})` : undefined}
                  style={{
-                   // Spring transition on the GROUP transform only (single GPU-accelerated property).
-                   // No transition on the inner path/text fills — those snap immediately so React
-                   // re-render stays cheap. This is what makes it bubbly without lag.
-                   transition: "transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+                   // Fast spring on the group transform — keeps the pop crisp.
+                   // Only one CSS prop animates per re-render so this stays cheap.
+                   transition: "transform var(--t-fast) var(--ease-spring)",
                  }}
               >
+                {/* Dark sector body — the accent shows up via stroke + glow */}
                 <path d={g.path}
-                  fill={it.c}
-                  fillOpacity={isHot ? 0.42 : 0.18}
+                  fill={isHot ? `${it.c}26` : "#13131a"}
                   stroke={it.c}
-                  strokeWidth="0.6"
-                  strokeOpacity={isHot ? 1 : 0.55}
+                  strokeWidth={isHot ? 1.5 : 0.7}
+                  strokeOpacity={isHot ? 1 : 0.42}
+                  style={{
+                    filter: isHot ? `drop-shadow(0 0 10px ${it.c}99)` : "none",
+                    transition: "fill var(--t-fast) var(--ease-snap), stroke-width var(--t-fast) var(--ease-snap), stroke-opacity var(--t-fast) var(--ease-snap), filter var(--t-fast) var(--ease-snap)",
+                  }}
                 />
                 <g transform={`translate(${g.ix.toFixed(1)} ${g.iy.toFixed(1)})`}>
-                  <g transform={`translate(-12 -12)${isHot ? " scale(1.15) translate(1.5 1.5)" : ""}`} style={{ transition:"transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1)" }}>
-                    <Ic n={it.ic} s={24} col={it.c} sw={isHot ? 2 : 1.7} filled={isHot}/>
+                  <g transform={`translate(-12 -12)${isHot ? " scale(1.18) translate(1.8 1.8)" : ""}`} style={{ transition:"transform var(--t-fast) var(--ease-spring)" }}>
+                    <Ic n={it.ic} s={24} col={it.c} sw={isHot ? 2.2 : 1.8} filled={isHot}/>
                   </g>
                 </g>
                 <text x={g.lx.toFixed(1)} y={g.ly.toFixed(1)}
@@ -13263,18 +18445,25 @@ function RadialMoreMenu({ onClose, onPick, initialPointer }) {
                   dominantBaseline="central"
                   fontFamily={C.font}
                   fontSize="9.5"
-                  fontWeight="700"
+                  fontWeight={isHot ? 800 : 700}
                   letterSpacing="-0.025em"
                   fill={it.c}
+                  fillOpacity={isHot ? 1 : 0.78}
+                  style={{ transition: "fill-opacity var(--t-fast) var(--ease-snap)" }}
                 >{it.l}</text>
               </g>
             );
           })}
 
-          {/* Center hub — face */}
+          {/* Center hub — dark face with accent ring */}
           <g style={{ cursor:"pointer" }} onClick={(e)=>{ e.stopPropagation(); closeWheel(); }}>
-            <circle cx={cx} cy={cy} r={rInner-2} fill="none" stroke={hotItem ? hotItem.c : "var(--accent)"} strokeWidth={hotItem ? 1.2 : 0.6} opacity={hotItem ? 0.85 : 0.5}/>
-            <circle cx={cx} cy={cy} r={rInner-6} fill="url(#rwCenter)" stroke={hotItem ? hotItem.c+"66" : "#22222a"} strokeWidth="0.8"/>
+            <circle cx={cx} cy={cy} r={rInner-2} fill="none" stroke={hotItem ? hotItem.c : "var(--accent)"} strokeWidth={hotItem ? 1.5 : 0.8} opacity={hotItem ? 1 : 0.55}
+              style={{
+                filter: hotItem ? `drop-shadow(0 0 6px ${hotItem.c}88)` : "none",
+                transition: "stroke-width var(--t-fast) var(--ease-snap), opacity var(--t-fast) var(--ease-snap), filter var(--t-fast) var(--ease-snap)",
+              }}/>
+            <circle cx={cx} cy={cy} r={rInner-6} fill="url(#rwCenter)" stroke={hotItem ? hotItem.c+"77" : "#22222a"} strokeWidth="0.8"
+              style={{ transition: "stroke var(--t-fast) var(--ease-soft)" }}/>
             <g transform={`translate(${cx} ${cy})`}>
               <circle cx="-7" cy="-2" r="2.4" fill={faceColor}/>
               <circle cx="7"  cy="-2" r="2.4" fill={faceColor}/>
@@ -13329,22 +18518,154 @@ export default function App() {
   const [logPrefill,  setLogPrefill]  = useState(null);
   const [showMore,    setShowMore]    = useState(false);
   const [morePointer, setMorePointer] = useState(null);
-  const [logCount,    setLogCount]    = useState(0);
-  const [streak,      setStreak]      = useState(14);
   const [freezes]                     = useState(2);
+
+  // Mascot reaction system — any descendant can fire a transient pose change
+  // via context. Pose auto-resets to "idle" after `duration` ms; rapid follow-up
+  // calls clear the previous timer so the latest reaction wins.
+  const [mascotPose, setMascotPose] = useState("idle");
+  const mascotResetRef = useRef(null);
+  const reactMascot = useCallback((pose, duration = 1200) => {
+    setMascotPose(pose);
+    if (mascotResetRef.current) clearTimeout(mascotResetRef.current);
+    mascotResetRef.current = setTimeout(() => setMascotPose("idle"), duration);
+  }, []);
+
+  // Mascot speech-bubble channel. `say(text, opts)` shows a single bubble for
+  // `duration` ms (default 5s) and optionally sets a pose for the same window.
+  // Rapid follow-up calls replace the previous bubble — last-write-wins so the
+  // mascot never queues up stale chatter.
+  //
+  // Gated by `mascotChatter` (settings toggle) and a 2-minute global throttle
+  // for non-urgent calls. Pass { urgent: true } to bypass the throttle for
+  // action-triggered moments (dose logged, milestones, etc.) — those should
+  // still respect the chatter toggle. When chatter is OFF entirely, nothing
+  // gets through. The throttle applies across the whole app, so even if the
+  // user darts between tabs they won't be peppered with tips.
+  const [mascotChatter, setMascotChatter] = usePersistentState("mascotChatter", true);
+  const [mascotBubble, setMascotBubble] = useState(null);
+  const bubbleTimerRef = useRef(null);
+  const lastSayRef = useRef(0);
+  const MASCOT_THROTTLE_MS = 2 * 60 * 1000; // 2 minutes between non-urgent tips
+  const dismissBubble = useCallback(() => {
+    if (bubbleTimerRef.current) clearTimeout(bubbleTimerRef.current);
+    bubbleTimerRef.current = null;
+    setMascotBubble(null);
+  }, []);
+  const say = useCallback((text, opts = {}) => {
+    if (!text) return;
+    if (!mascotChatter) return; // global mute
+    const now = Date.now();
+    if (!opts.urgent && now - lastSayRef.current < MASCOT_THROTTLE_MS) return;
+    lastSayRef.current = now;
+    const duration = opts.duration ?? 5000;
+    const pose = opts.pose || "happy";
+    setMascotBubble({ text, pose, id: now });
+    setMascotPose(pose);
+    if (bubbleTimerRef.current) clearTimeout(bubbleTimerRef.current);
+    if (mascotResetRef.current) clearTimeout(mascotResetRef.current);
+    bubbleTimerRef.current = setTimeout(() => setMascotBubble(null), duration);
+    mascotResetRef.current = setTimeout(() => setMascotPose("idle"), duration);
+  }, [mascotChatter]);
+
+  // Refs for the per-tab and per-session mascot effects. Effects themselves
+  // are declared lower (after `onboarded`/`doses` are in scope) — keeping the
+  // refs up here keeps them stable across renders.
+  const visitedTabsRef = useRef(new Set(["home"]));
+  const streakNudgeFiredRef = useRef(false);
+
+  // Celebration queue — inline/toast/modal escalations triggered from anywhere
+  // via CelebrationContext. Lifetimes vary per level (see CELEBRATION_LIFETIME).
+  const { queue: celebrationQueue, celebrate, dismiss: dismissCelebration } = useCelebration();
 
   // Core tracking state
   const [doses,           setDoses]           = usePersistentState("doses", []);
   const [customCompounds, setCustomCompounds] = usePersistentState("customCompounds", []);
+  // User-defined exercises, persisted so they survive reload. Merged into the
+  // LogLiftModal picker alongside the built-in LIFT_EXERCISES catalogue.
+  const [customExercises, setCustomExercises] = usePersistentState("customExercises", []);
   const [protocols,       setProtocols]       = usePersistentState("protocols", []);
 
-  const addDose = (d) => { setDoses(prev => [...prev, d]); setLogCount(c => c+1); };
+  const addDose = (d) => {
+    // Snapshot today's state BEFORE the new dose lands so we can decide which
+    // celebration tier applies (first-of-day vs. completes-the-day, etc.).
+    const todayStr = new Date().toISOString().split("T")[0];
+    const dosesToday = (doses || []).filter(x => x.date === todayStr).length;
+    const scheduledToday = getScheduledToday(protocols).length;
+    const willBeFirstToday = dosesToday === 0 && d.date === todayStr;
+    const willCompleteDay = scheduledToday > 0 && d.date === todayStr && dosesToday + 1 >= scheduledToday;
+    // Streak is day-based: recompute against the (predicted) doses list so the
+    // celebration tier reflects what the user will actually see post-save.
+    const newStreak = computeStreak([...(doses || []), d]);
+    const isMilestone = willBeFirstToday && [1, 7, 30, 90, 180, 365].includes(newStreak);
+
+    setDoses(prev => [...prev, d]);
+
+    // Mascot reaction — milestone wins, otherwise a cheer. Speech bubbles
+    // are also fired here so the mascot has something to say at key moments.
+    if (isMilestone) {
+      reactMascot("celebrating", 2500);
+      say(`${newStreak}-day streak. That's real.`, { duration: 5500, pose: "celebrating", urgent: true });
+    } else if (willCompleteDay) {
+      reactMascot("cheering", 1500);
+      say("Day complete. All scheduled doses logged.", { duration: 4500, pose: "cheering", urgent: true });
+    } else if (willBeFirstToday) {
+      reactMascot("cheering", 1500);
+      say("First dose today — streak alive.", { duration: 4000, pose: "happy", urgent: true });
+    } else {
+      reactMascot("cheering", 1500);
+    }
+
+    // Inline "+1" floating off the Log FAB. The phone-sim container is centered
+    // in the viewport; estimate FAB page coords from window width/height.
+    const fabX = (typeof window !== "undefined" ? window.innerWidth / 2 : 190) + 380/2 - 60;
+    const fabY = (typeof window !== "undefined" ? window.innerHeight / 2 : 380) + 760/2 - 130;
+    celebrate({ level: "inline", title: "+1", emoji: "💉", anchor: { x: fabX, y: fabY } });
+
+    // Toasts: first-of-day and complete-the-day. Complete-the-day takes priority
+    // since the user just finished everything.
+    if (willCompleteDay) {
+      celebrate({ level: "toast", title: "Day complete!", body: "All scheduled doses logged.", emoji: "🔥" });
+    } else if (willBeFirstToday) {
+      celebrate({ level: "toast", title: "First dose logged", body: "Streak alive for today.", emoji: "✅" });
+    }
+
+    // Modal: streak milestones — overrides toasts visually since modal is its own layer.
+    if (isMilestone) {
+      celebrate({
+        level: "modal",
+        title: `${newStreak}-day streak!`,
+        body: "You earned this. Keep showing up.",
+        emoji: "🔥",
+        confetti: true,
+        dismissLabel: "Onward",
+      });
+    }
+  };
   const removeDose = (id) => setDoses(prev => prev.filter(d => d.id !== id));
   const editDose = (updated) => setDoses(prev => prev.map(d => d.id === updated.id ? updated : d));
 
   const addCustomCompound = (c) => setCustomCompounds(prev => [...prev, c]);
+  const addCustomExercise = (e) => setCustomExercises(prev => [...prev, e]);
 
-  const addProtocol = (p) => setProtocols(prev => [...prev, p]);
+  const addProtocol = (p) => {
+    const isFirst = (protocols || []).length === 0;
+    setProtocols(prev => [...prev, p]);
+    if (isFirst) {
+      say("First stack saved. Now log a dose and the calendar lights up.", { duration: 5500, pose: "cheering", urgent: true });
+      celebrate({
+        level: "modal",
+        title: "First stack created",
+        body: "This is where your protocol lives. You can edit it anytime.",
+        emoji: "💎",
+        confetti: true,
+        dismissLabel: "Got it",
+      });
+    } else {
+      say(`Stack saved — you're running ${(protocols || []).length + 1} now.`, { duration: 4000, pose: "happy", urgent: true });
+      celebrate({ level: "toast", title: "Stack saved", emoji: "💎" });
+    }
+  };
   const removeProtocol = (id) => setProtocols(prev => prev.filter(p => p.id !== id));
   const renameProtocol = (id, name) => setProtocols(prev => prev.map(p => p.id === id ? { ...p, name } : p));
   const updateProtocol = (id, updater) => setProtocols(prev => prev.map(p => p.id === id ? updater(p) : p));
@@ -13372,14 +18693,33 @@ export default function App() {
   });
 
   // Site tracker state
-  const [siteLogs,    setSiteLogs]    = useState(SAMPLE_SITE_LOGS);
+  // Site logs persist across reloads and start empty. The user logs their
+  // first injection and the map fills in from there.
+  const [siteLogs,    setSiteLogs]    = usePersistentState("siteLogs_v2", []);
   const [restPeriods, setRestPeriods] = useState({}); // { siteId: days }
   const addSiteLog = (log) => setSiteLogs(prev => [log, ...prev]);
 
   // Symptom tracking state
-  const [symptomEntries,  setSymptomEntries]  = usePersistentState("symptoms", SAMPLE_SYMPTOMS);
+  // Symptoms start empty — the user logs their first entry and the screen
+  // builds from there. The old SAMPLE_SYMPTOMS seed produced fake correlations
+  // in the pattern detector, which is the worst kind of dishonest insight.
+  // Key bumped to v3 to orphan any testing entries left over in v2 storage.
+  const [symptomEntries,  setSymptomEntries]  = usePersistentState("symptoms_v3", []);
   const [customSymptoms,  setCustomSymptoms]  = useState([]);
-  const addSymptomEntry   = (e) => setSymptomEntries(prev => [...prev, e]);
+  const addSymptomEntry   = (e) => {
+    const next = [...(symptomEntries || []), e];
+    setSymptomEntries(next);
+    // Threshold messages — small ack early, pattern-recognition hint later.
+    const n = next.length;
+    if (n === 1) {
+      say("First symptom logged. Patterns show up around 3 weeks in.", { duration: 5000, pose: "thinking", urgent: true });
+    } else if (n === 21) {
+      say("3 weeks of symptom data — open Safety to see what correlates.", { duration: 5500, pose: "happy", urgent: true });
+    }
+  };
+  // Wipe all logged symptom entries — bound to the "Clear all" button on the
+  // Symptoms screen. Custom symptom definitions stay (they live in a separate slot).
+  const clearSymptomEntries = () => setSymptomEntries([]);
   const addCustomSymptom  = (s) => setCustomSymptoms(prev => [...prev, s]);
 
   // Nutrition tracking state
@@ -13399,23 +18739,19 @@ export default function App() {
   // Lab data (placeholder — real bloodwork screen has its own)
   const labs = {};
 
-  // Social state
-  const [posts,       setPosts]       = useState(SAMPLE_POSTS);
-  const [creators]                    = useState(SAMPLE_CREATORS);
+  // Social state — all empty by default. Posts persist (v2 key wipes any old
+  // seeded posts left in localStorage from previous builds). Friends/threads/
+  // comments start fresh; users add their own.
+  const [posts,       setPosts]       = usePersistentState("posts_v2", []);
+  const [creators]                    = useState([]); // populated once friend-system has a backend
   const [likedPosts,  setLikedPosts]  = useState(new Set());
   const [openedCreator, setOpenedCreator] = useState(null);
-  const [friends,     setFriends]     = useState(new Set(["c1", "c3"])); // start with 2 friends to populate Messages
-  const [threads,     setThreads]     = useState({
-    c1: [
-      { fromSelf:false, body:"Welcome — let me know if you want to talk through the longevity stack.", time:"2d" },
-    ],
-    c3: [
-      { fromSelf:false, body:"Saw your post on Achilles rehab. Curious how you're sequencing the eccentrics.", time:"4d" },
-    ],
-  });
-  const [comments,    setComments]    = useState({});
+  const [friends,     setFriends]     = useState(new Set());
+  const [threads,     setThreads]     = useState({});
+  const [comments,    setComments]    = usePersistentState("comments_v2", {});
 
-  const addPost   = (p) => setPosts(prev => [p, ...prev]);
+  const addPost   = (p) => setPosts(prev => [{ ts: Date.now(), ...p }, ...prev]);
+  const removePost = (id) => setPosts(prev => prev.filter(p => p.id !== id));
   const toggleLike = (id) => setLikedPosts(s => {
     const out = new Set(s);
     out.has(id) ? out.delete(id) : out.add(id);
@@ -13426,22 +18762,120 @@ export default function App() {
     out.has(id) ? out.delete(id) : out.add(id);
     return out;
   });
-  const addMessage = (creatorId, text) => {
+  // Messages are objects: { id, ts, fromSelf, body?, image?, replyTo?, reactions: [emoji] }
+  const addMessage = (creatorId, msg) => {
     setThreads(prev => ({
       ...prev,
-      [creatorId]: [...(prev[creatorId] || []), { fromSelf:true, body:text, time:"now" }],
+      [creatorId]: [...(prev[creatorId] || []), {
+        id: `m_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
+        ts: Date.now(),
+        fromSelf: true,
+        time: "now",
+        reactions: [],
+        ...msg,
+      }],
     }));
   };
-  const addComment = (postId, text) => {
+  const toggleMessageReaction = (creatorId, msgId, emoji) => {
+    setThreads(prev => ({
+      ...prev,
+      [creatorId]: (prev[creatorId] || []).map(m => {
+        if (m.id !== msgId) return m;
+        const reactions = m.reactions || [];
+        const has = reactions.includes(emoji);
+        return { ...m, reactions: has ? reactions.filter(r => r !== emoji) : [...reactions, emoji] };
+      }),
+    }));
+  };
+  // Each comment has id, body, time, likes (count), liked (self-liked bool),
+  // and replies (array of the same shape minus replies).
+  const addComment = (postId, body) => {
     setComments(prev => ({
       ...prev,
-      [postId]: [...(prev[postId] || []), { body:text, time:"now" }],
+      [postId]: [...(prev[postId] || []), { id:`cm_${Date.now()}_${Math.random().toString(36).slice(2,6)}`, body, time:"now", ts: Date.now(), likes:0, liked:false, replies:[] }],
+    }));
+  };
+  const toggleCommentLike = (postId, commentId) => {
+    setComments(prev => ({
+      ...prev,
+      [postId]: (prev[postId] || []).map(c => c.id === commentId
+        ? { ...c, liked: !c.liked, likes: c.likes + (c.liked ? -1 : 1) }
+        : c),
+    }));
+  };
+  const addCommentReply = (postId, commentId, body) => {
+    setComments(prev => ({
+      ...prev,
+      [postId]: (prev[postId] || []).map(c => c.id === commentId
+        ? { ...c, replies: [...(c.replies || []), { id:`rp_${Date.now()}_${Math.random().toString(36).slice(2,6)}`, body, time:"now", ts: Date.now(), likes:0, liked:false }] }
+        : c),
+    }));
+  };
+  const toggleReplyLike = (postId, commentId, replyId) => {
+    setComments(prev => ({
+      ...prev,
+      [postId]: (prev[postId] || []).map(c => c.id === commentId
+        ? { ...c, replies: (c.replies || []).map(r => r.id === replyId
+            ? { ...r, liked: !r.liked, likes: r.likes + (r.liked ? -1 : 1) }
+            : r) }
+        : c),
     }));
   };
 
-  // Onboarding
+  // Auth + onboarding gates. Three sequential gates: signed up → onboarded → app.
+  //   authProvider:  null until they finish SignUpFlow; "google" | "apple" | "phone" after.
+  //   onboarded:     becomes true after they finish OnboardingFlow (existing questions+tutorial).
+  // NOTE: This is a LOCAL-ONLY auth stub. There is no backend yet — accounts live in
+  // localStorage on this device. Cross-device sync requires a real auth/data backend
+  // (see Path B plan: Supabase). Visual UX is final; the wiring isn't.
+  const [authProvider, setAuthProvider] = usePersistentState("authProvider", null);
+  const [authIdent,    setAuthIdent]    = usePersistentState("authIdent", ""); // phone or stub email
   const [onboarded,   setOnboarded]   = usePersistentState("onboarded", false);
   const [userName,    setUserName]    = usePersistentState("userName", "");
+
+  // Profile — username is the signup handle (changeable every 14 days),
+  // nickname/bio/photo are free-form and changeable any time.
+  const [username,             setUsername]             = usePersistentState("username", "");
+  const [usernameLastChanged,  setUsernameLastChanged]  = usePersistentState("usernameLastChanged", 0);
+  const [nickname,             setNickname]             = usePersistentState("nickname", "");
+  const [bio,                  setBio]                  = usePersistentState("bio", "");
+  const [profilePic,           setProfilePic]           = usePersistentState("profilePic", null);
+
+  // First-visit auto-tip per tab (session-scoped). Home is pre-seeded so the
+  // user isn't greeted by the mascot the instant the app loads — they get
+  // tips when they navigate into something new. Declared after `onboarded`
+  // so the closure can read it without hitting TDZ.
+  useEffect(() => {
+    if (!onboarded) return;
+    if (tab === "assistant") return; // AI Coach has its own large mascot
+    if (visitedTabsRef.current.has(tab)) return;
+    const tips = TAB_TIPS[tab];
+    if (!tips || !tips[0]) return;
+    visitedTabsRef.current.add(tab);
+    // Small delay so the tab's own page-enter animation finishes first.
+    const t = setTimeout(() => say(tips[0], { duration: 6500, pose: "happy" }), 450);
+    return () => clearTimeout(t);
+  }, [tab, onboarded, say]);
+
+  // Streak-at-risk nudge — when the user lands on Home in the evening (≥17:00)
+  // with nothing logged today, prompt them once per session. Skipped if no
+  // streak to lose. Fires on the home tab only.
+  useEffect(() => {
+    if (!onboarded || tab !== "home" || streakNudgeFiredRef.current) return;
+    const hour = new Date().getHours();
+    if (hour < 17) return;
+    const todayStr = new Date().toISOString().split("T")[0];
+    const dosesToday = (doses || []).some(d => d.date === todayStr);
+    if (dosesToday) return;
+    const currentStreak = computeStreak(doses);
+    if (currentStreak === 0) return;
+    streakNudgeFiredRef.current = true;
+    const t = setTimeout(
+      () => say(`Nothing logged today — your ${currentStreak}-day streak is on the line.`, { duration: 7000, pose: "worried" }),
+      900
+    );
+    return () => clearTimeout(t);
+  }, [tab, onboarded, doses, say]);
 
   // Customization state
   const [accent,      setAccent]      = usePersistentState("accent", "emerald");
@@ -13449,13 +18883,82 @@ export default function App() {
   // Defensive: if a previous version's saved sections (old shape) leaked through
   // localStorage, fall back to defaults. We key by id matching one of our known ids.
   const validIds = new Set(HOME_SECTIONS_DEFAULT.map(s => s.id));
-  const sections = (Array.isArray(sectionsRaw) && sectionsRaw.length > 0 && sectionsRaw.every(s => s && validIds.has(s.id)))
-    ? sectionsRaw
-    : HOME_SECTIONS_DEFAULT;
+  const requiredIds = HOME_SECTIONS_DEFAULT.filter(s => s.required).map(s => s.id);
+  const persistedValid = Array.isArray(sectionsRaw)
+    && sectionsRaw.length > 0
+    && sectionsRaw.every(s => s && validIds.has(s.id))
+    && requiredIds.every(rid => sectionsRaw.some(s => s.id === rid)); // ensures newly-required sections show
+  const sections = persistedValid ? sectionsRaw : HOME_SECTIONS_DEFAULT;
   const [unitSystem,  setUnitSystem]  = usePersistentState("unitSystem", "imperial"); // "imperial" (lb) | "metric" (kg)
 
-  // Tutorial coachmark — shows once until user logs first dose
+  // Body-tracking state — persistent so the Progress screen survives remounts.
+  // Weights are stored internally in kg; the Progress screen converts for display.
+  // Schema: [{ date: "YYYY-MM-DD", kg: number }]. Starts empty — the user logs
+  // their first weight, then everything else builds from there. Key bumped to v2
+  // to wipe any seeded weight log left in old localStorage.
+  const [weights,          setWeights]          = usePersistentState("weights_v2", []);
+  // Progress photos — { id, dataUrl, date, weight (optional, kg) }.
+  // Stored as base64 dataURLs so they survive reloads without a backend.
+  const [progressPhotos,   setProgressPhotos]   = usePersistentState("progressPhotos", []);
+  const addProgressPhoto    = (photo) => setProgressPhotos(prev => [...prev, photo]);
+  const removeProgressPhoto = (id) => setProgressPhotos(prev => prev.filter(p => p.id !== id));
+  const logWeight = (kg, dateStr) => {
+    const date = dateStr || new Date().toISOString().split("T")[0];
+    // Compare against the most recent prior entry (different date) before insert
+    // so the mascot can say something meaningful about the trend.
+    const priorEntries = (weights || []).filter(w => w.date !== date);
+    const prior = priorEntries.length > 0 ? priorEntries[priorEntries.length - 1] : null;
+    setWeights(prev => {
+      const filtered = prev.filter(w => w.date !== date);
+      return [...filtered, { date, kg }].sort((a, b) => a.date.localeCompare(b.date));
+    });
+    const isImperial = unitSystem === "imperial";
+    const unit = isImperial ? "lb" : "kg";
+    const fmt = (v) => (isImperial ? v * 2.20462 : v).toFixed(1);
+    if (!prior) {
+      say(`Logged ${fmt(kg)} ${unit}. Few more days and I'll show you the trend.`, { duration: 5000, pose: "happy", urgent: true });
+    } else {
+      const delta = kg - prior.kg;
+      const absDelta = Math.abs(delta);
+      if (absDelta < 0.2) {
+        say(`Holding steady at ${fmt(kg)} ${unit}.`, { duration: 4500, pose: "thinking", urgent: true });
+      } else if (delta < 0) {
+        say(`${fmt(kg)} ${unit} — down ${fmt(absDelta)} since last check-in.`, { duration: 5000, pose: "proud", urgent: true });
+      } else {
+        say(`${fmt(kg)} ${unit} — up ${fmt(absDelta)} since last check-in.`, { duration: 5000, pose: "thinking", urgent: true });
+      }
+    }
+  };
+
+  // Tutorial coachmark — single floating tip used during legacy onboarding handoff.
   const [showCoach,   setShowCoach]   = useState(false);
+  // Interactive guided tour. 0 = not active; 1..TUTORIAL_STEPS.length = the
+  // current 1-indexed step. Triggered automatically after onboarding completes,
+  // and re-triggerable from Profile → Retake tutorial.
+  const [tutorialStep, setTutorialStep] = useState(0);
+  const advanceTutorial = () => {
+    setTutorialStep(s => {
+      const next = s + 1;
+      if (next > TUTORIAL_STEPS.length) {
+        haptic("medium");
+        return 0; // finish
+      }
+      haptic("light");
+      return next;
+    });
+  };
+  const previousTutorial = () => {
+    setTutorialStep(s => Math.max(1, s - 1));
+    haptic("light");
+  };
+  const skipTutorial = () => {
+    haptic("light");
+    setTutorialStep(0);
+  };
+  const startTutorial = () => {
+    haptic("medium");
+    setTutorialStep(1);
+  };
 
   const moreActive = MORE_ROUTES.includes(tab);
 
@@ -13493,34 +18996,59 @@ export default function App() {
       setProtocols([{ id: `s${Date.now()}`, name: "Stack 1", items, weeks: null, startDate: new Date().toISOString() }]);
     }
     setOnboarded(true);
-    setShowCoach(true);
-    setTimeout(()=>setShowCoach(false), 6500);
+    // Kick off the guided tour — mascot will walk the user through every tab.
+    // Delay so the onboarding-complete animation finishes first.
+    setTimeout(() => setTutorialStep(1), 500);
   };
 
   return (
-    <>
+    <MascotContext.Provider value={{ pose: mascotPose, reactMascot, bubble: mascotBubble, say, dismissBubble }}>
+    <CelebrationContext.Provider value={{ celebrate }}>
       <style>{`
         :root {
+          --t-fast: 160ms;
+          --t-medium: 240ms;
+          --t-slow: 360ms;
+          --t-celebrate: 600ms;
+          --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+          --ease-snap:   cubic-bezier(0.22, 1, 0.36, 1);
+          --ease-soft:   cubic-bezier(0.16, 1, 0.3, 1);
           --accent: ${a.base};
           --accent-hi: ${a.hi};
+          --accent-rgb: ${a.rgb};
           --accent-glow: ${a.glow};
           --accent-dim: ${a.dim};
           --accent-line: ${a.line};
           --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
           --ease-out-expo:  cubic-bezier(0.16, 1, 0.3, 1);
-          --ease-spring:    cubic-bezier(0.34, 1.56, 0.64, 1);
-          --ease-soft:      cubic-bezier(0.4, 0, 0.2, 1);
         }
         @import url('https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800;900&family=Geist+Mono:wght@400;500;600;700&display=swap');
-        * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-font-smoothing:antialiased; }
-        body { background:#040405; min-height:100vh; margin:0; font-family:${C.font}; }
+        * {
+          margin:0; padding:0; box-sizing:border-box;
+          -webkit-tap-highlight-color:transparent;
+          /* Anti-pixelation: maximum-quality glyph rendering, kerning, ligatures. */
+          -webkit-font-smoothing:antialiased;
+          -moz-osx-font-smoothing:grayscale;
+          text-rendering:optimizeLegibility;
+          font-feature-settings:"kern" 1, "liga" 1, "calt" 1;
+        }
+        /* SVG icons + mechanism animations: render with geometric precision so
+           strokes don't get jagged at small sizes and don't blur on sub-pixel
+           positions. The default 'auto' value lets the browser quantise to
+           pixel boundaries — fine for big shapes, terrible for 11-13px icons. */
+        svg { shape-rendering:geometricPrecision; }
+        /* Raster images (profile photos, mascot avatars when used as bg-images,
+           progress photos) — let the browser pick the best filter for the
+           current zoom level rather than defaulting to nearest-neighbor. */
+        img, [style*="background-image"] { image-rendering:auto; }
+        body { background:#040405; display:flex; align-items:center; justify-content:center; min-height:100vh; font-family:${C.font}; }
         select option { background:#111; color:#d4d4d4; }
         ::-webkit-scrollbar { width:0; }
         /* Universal tactile press feedback — every button gets a subtle scale-down on tap.
            Apply to native buttons + any element with role="button" or class .dosr-tap.
            overridable via inline transform. */
         button, [role="button"], .dosr-tap {
-          transition: transform 120ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 120ms ease;
+          transition: transform var(--t-fast) var(--ease-spring), filter var(--t-fast) var(--ease-soft);
           transform-origin: center;
         }
         button:active, [role="button"]:active, .dosr-tap:active {
@@ -13533,7 +19061,22 @@ export default function App() {
         }
         input[type=time]::-webkit-calendar-picker-indicator { filter:invert(0.3); cursor:pointer; }
         input::placeholder, textarea::placeholder { color:#3a3a3a; }
-        input, select, textarea { transition:border-color 200ms var(--ease-soft), box-shadow 240ms var(--ease-soft); }
+        input, select, textarea { transition:border-color var(--t-medium) var(--ease-soft), box-shadow var(--t-medium) var(--ease-soft); }
+        /* Lift-on-hover system for card-like surfaces. Inline-transform elements
+           opt out by simply not adding the class — there's no override here. */
+        .dosr-card {
+          transition: transform var(--t-fast) var(--ease-snap),
+                      box-shadow var(--t-fast) var(--ease-snap),
+                      border-color var(--t-fast) var(--ease-snap);
+        }
+        .dosr-card:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+          border-color: var(--accent-line);
+        }
+        .dosr-card:active {
+          transform: translateY(0) scale(0.985);
+        }
         input:focus, select:focus, textarea:focus { border-color:var(--accent) !important; box-shadow:0 0 0 3px var(--accent-dim); }
         @keyframes pulseDot {
           0%,100% { opacity:1; transform:scale(1); }
@@ -13575,6 +19118,10 @@ export default function App() {
           0%,100% { box-shadow:0 0 0 0   var(--accent-glow), 0 0 24px var(--accent-glow); }
           50%     { box-shadow:0 0 0 8px transparent,         0 0 32px var(--accent-glow); }
         }
+        @keyframes logBtnPulse {
+          0%,100% { box-shadow:0 8px 28px rgba(0,0,0,0.4), 0 0 18px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.25); }
+          50%     { box-shadow:0 8px 28px rgba(0,0,0,0.4), 0 0 32px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.25); }
+        }
         @keyframes coachFade {
           from { opacity:0; transform:translateY(-6px); }
           to   { opacity:1; transform:translateY(0); }
@@ -13595,6 +19142,269 @@ export default function App() {
         @keyframes mascotFloat {
           0%, 100% { transform: translateY(0px); }
           50%      { transform: translateY(-3px); }
+        }
+        @keyframes mascotBreathe {
+          0%, 100% { transform: scale(1); }
+          50%      { transform: scale(1.025); }
+        }
+        @keyframes tapReactGlow {
+          from { transform: scale(0);   opacity: 0.6; }
+          to   { transform: scale(2.5); opacity: 0;   }
+        }
+        @keyframes animNumPulse {
+          0%   { transform: scale(1); }
+          50%  { transform: scale(1.18); }
+          100% { transform: scale(1); }
+        }
+        @keyframes sparkleFly {
+          0%   { opacity: 1; transform: translate(0, 0) scale(0.4); }
+          20%  { opacity: 1; transform: translate(calc(var(--sparkX) * 0.4), calc(var(--sparkY) * 0.4)) scale(1); }
+          100% { opacity: 0; transform: translate(var(--sparkX), calc(var(--sparkY) + 40px)) scale(0.6); }
+        }
+        @keyframes flameFlicker {
+          0%, 100% { transform: scale(1)    rotate(-1deg); }
+          25%      { transform: scale(1.04) rotate(1deg);  }
+          50%      { transform: scale(0.98) rotate(-0.5deg); }
+          75%      { transform: scale(1.03) rotate(0.7deg); }
+        }
+        @keyframes plasmaShift {
+          0%, 100% { filter: hue-rotate(0deg); }
+          50%      { filter: hue-rotate(20deg); }
+        }
+        @keyframes plasmaParticle {
+          0%   { opacity: 0; transform: translate(0, 0) scale(0.5); }
+          30%  { opacity: 0.9; }
+          100% { opacity: 0; transform: translate(var(--pX), var(--pY)) scale(0.3); }
+        }
+        @keyframes inlineBadgeRise {
+          0%   { opacity: 0; transform: translate(-50%, 0) scale(0.6); }
+          25%  { opacity: 1; transform: translate(-50%, -28px) scale(1.05); }
+          100% { opacity: 0; transform: translate(-50%, -56px) scale(0.95); }
+        }
+        @keyframes toastDrop {
+          0%   { opacity: 0; transform: translate(-50%, -120%); }
+          15%  { opacity: 1; transform: translate(-50%, 0); }
+          85%  { opacity: 1; transform: translate(-50%, 0); }
+          100% { opacity: 0; transform: translate(-50%, -120%); }
+        }
+        @keyframes modalCelebrateIn {
+          0%   { opacity: 0; transform: scale(0.85); }
+          100% { opacity: 1; transform: scale(1); }
+        }
+        /* MechanismAnim keyframes — pure-CSS infinite loops for the
+           compound-mechanism illustrations in the library detail view. */
+        @keyframes glp1Key {
+          0%   { transform: translate(80px, 36px) scale(0.7); opacity: 0; }
+          25%  { transform: translate(80px, 36px) scale(0.7); opacity: 1; }
+          55%  { transform: translate(56px, 40px) scale(1);    opacity: 1; }
+          80%  { transform: translate(56px, 40px) scale(1);    opacity: 0.8; }
+          100% { transform: translate(80px, 36px) scale(0.7); opacity: 0; }
+        }
+        @keyframes glp1Pulse {
+          0%, 100% { opacity: 0.6; r: 2.5; }
+          55%      { opacity: 1;   r: 4;   }
+        }
+        @keyframes glp1Food {
+          0%   { transform: translate(0, 0);   opacity: 0.9; }
+          80%  { opacity: 0.6; }
+          100% { transform: translate(0, 30px); opacity: 0; }
+        }
+        @keyframes aasFiber {
+          0%, 100% { stroke-width: 2; opacity: 0.55; }
+          50%      { stroke-width: 6; opacity: 1;    }
+        }
+        @keyframes sarmReceptor {
+          0%, 100% { opacity: 0.4; }
+          50%      { opacity: 1;   }
+        }
+        @keyframes ghPituitary {
+          0%, 100% { r: 5; opacity: 0.9; }
+          50%      { r: 7; opacity: 1;   }
+        }
+        @keyframes ghRipple {
+          0%   { r: 5; opacity: 0.9; }
+          100% { r: 18; opacity: 0;  }
+        }
+        @keyframes ghNum1 { 0%, 32% { opacity: 1; } 33%, 100% { opacity: 0; } }
+        @keyframes ghNum2 { 0%, 32% { opacity: 0; } 33%, 65% { opacity: 1; } 66%, 100% { opacity: 0; } }
+        @keyframes ghNum3 { 0%, 65% { opacity: 0; } 66%, 100% { opacity: 1; } }
+        @keyframes ghArrow {
+          0%   { opacity: 0; transform: translateY(6px); }
+          30%  { opacity: 1; transform: translateY(0); }
+          100% { opacity: 1; transform: translateY(-4px); }
+        }
+        @keyframes fivealphaX {
+          0%, 100% { opacity: 0.8; transform: scale(1); }
+          50%      { opacity: 1;   transform: scale(1.12); }
+        }
+        @keyframes fivealphaBounce {
+          0%   { cx: 50;  opacity: 0; }
+          15%  { cx: 50;  opacity: 1; }
+          50%  { cx: 96;  opacity: 1; }
+          70%  { cx: 96;  opacity: 1; }
+          100% { cx: 50;  opacity: 0; }
+        }
+        /* Healing peptide animations */
+        @keyframes healStitch {
+          0%, 100% { opacity: 0; }
+          30%, 70%  { opacity: 1; }
+        }
+        @keyframes healParticleA {
+          0%   { cx: 40;  cy: 16; opacity: 0; }
+          30%  { opacity: 1; }
+          80%  { cx: 120; cy: 44; opacity: 1; }
+          100% { cx: 120; cy: 44; opacity: 0; }
+        }
+        @keyframes healParticleB {
+          0%   { cx: 200; cy: 72; opacity: 0; }
+          30%  { opacity: 1; }
+          80%  { cx: 120; cy: 44; opacity: 1; }
+          100% { cx: 120; cy: 44; opacity: 0; }
+        }
+        @keyframes healParticleC {
+          0%   { cx: 80;  cy: 76; opacity: 0; }
+          30%  { opacity: 1; }
+          80%  { cx: 120; cy: 44; opacity: 1; }
+          100% { cx: 120; cy: 44; opacity: 0; }
+        }
+        /* SERM — LH/FSH arrows rise */
+        @keyframes sermArrow {
+          0%   { opacity: 0; transform: translate(150px, 40px); }
+          40%  { opacity: 1; transform: translate(150px, 30px); }
+          100% { opacity: 0; transform: translate(150px, 20px); }
+        }
+        /* Dopamine agonist */
+        @keyframes dopaProlactin {
+          0%   { cy: 48; opacity: 0; }
+          20%  { cy: 50; opacity: 1; }
+          60%  { cy: 70; opacity: 0.7; }
+          80%, 100% { opacity: 0; }
+        }
+        @keyframes dopaArrival {
+          0%   { transform: translate(240px, 44px); opacity: 0; }
+          40%  { transform: translate(110px, 44px); opacity: 1; }
+          70%  { transform: translate(80px, 36px);  opacity: 1; }
+          100% { transform: translate(80px, 36px);  opacity: 0; }
+        }
+        /* mTOR / autophagy */
+        @keyframes mtorDebris {
+          0%, 30% { opacity: 0.9; transform: scale(1); }
+          70%      { opacity: 0;  transform: scale(0.2); }
+          100%     { opacity: 0;  transform: scale(0.2); }
+        }
+        @keyframes mtorVacuole {
+          0%   { opacity: 0; r: 2;  }
+          30%  { opacity: 0.6; r: 8;  }
+          70%  { opacity: 0; r: 14; }
+          100% { opacity: 0; r: 14; }
+        }
+        /* Insulin sensitizers */
+        @keyframes insulinChannel {
+          0%, 100% { opacity: 0.7; }
+          50%      { opacity: 1; filter: drop-shadow(0 0 4px var(--accent-glow)); }
+        }
+        @keyframes insulinGlucose {
+          0%   { cy: 22; opacity: 0; }
+          20%  { cy: 30; opacity: 1; }
+          60%  { cy: 58; opacity: 1; }
+          100% { cy: 68; opacity: 0; }
+        }
+        /* Melanocortin (PT-141) */
+        @keyframes melaPulse {
+          0%, 100% { r: 5; opacity: 0.9; }
+          50%      { r: 7; opacity: 1; }
+        }
+        @keyframes melaRipple {
+          0%   { r: 5;  opacity: 0.9; }
+          100% { r: 22; opacity: 0;   }
+        }
+        /* Nootropic — NT packets cross synapses */
+        @keyframes nootropicNT {
+          0%   { cx: 54;  opacity: 0; }
+          10%  { opacity: 1; }
+          50%  { cx: 134; opacity: 1; }
+          60%  { cx: 134; opacity: 0; }
+          70%  { cx: 134; opacity: 1; }
+          95%  { cx: 186; opacity: 1; }
+          100% { cx: 186; opacity: 0; }
+        }
+        /* PDE5 — vessel walls relax, flow particles speed up */
+        @keyframes pde5WallTop {
+          0%, 100% { transform: translateY(0); }
+          50%      { transform: translateY(-6px); }
+        }
+        @keyframes pde5WallBot {
+          0%, 100% { transform: translateY(0); }
+          50%      { transform: translateY(6px); }
+        }
+        @keyframes pde5Flow {
+          0%   { cx: 0;   opacity: 0; }
+          10%  { opacity: 1; }
+          90%  { opacity: 1; }
+          100% { cx: 240; opacity: 0; }
+        }
+        /* Wakefulness — DA lingers in synapse */
+        @keyframes wakeNT {
+          0%   { opacity: 0; transform: translateY(0); }
+          30%  { opacity: 1; transform: translateY(-2px); }
+          70%  { opacity: 1; transform: translateY(2px);  }
+          100% { opacity: 0; transform: translateY(0); }
+        }
+        /* Mitochondria */
+        @keyframes mitoGlow {
+          0%, 100% { opacity: 0.7; transform: scale(1); }
+          50%      { opacity: 1;   transform: scale(1.08); filter: drop-shadow(0 0 6px #fbbf24); }
+        }
+        @keyframes mitoATP {
+          0%   { opacity: 0; transform: translateY(8px); }
+          30%  { opacity: 1; transform: translateY(0); }
+          100% { opacity: 0; transform: translateY(-14px); }
+        }
+        /* Vitamin D — sun particle → cell receptor */
+        @keyframes vitaminTravel {
+          0%   { cx: 36;  cy: 40; opacity: 0; }
+          20%  { opacity: 1; }
+          80%  { cx: 196; cy: 44; opacity: 1; }
+          100% { cx: 200; cy: 44; opacity: 0; }
+        }
+        @keyframes vitaminCell {
+          0%, 50%  { opacity: 0.3; r: 4; }
+          70%      { opacity: 1; r: 6; filter: drop-shadow(0 0 6px var(--accent-glow)); }
+          100%     { opacity: 0.5; r: 4; }
+        }
+        /* Fat oxidation (Cardarine) */
+        @keyframes fatoxShrink {
+          0%, 100% { r: 14; opacity: 0.9; }
+          50%      { r: 6;  opacity: 0.4; }
+        }
+        @keyframes fatoxTick {
+          0%, 100% { opacity: 0.3; }
+          50%      { opacity: 1; }
+        }
+        /* Adaptogen — needle drifting from HIGH to CALM zone */
+        @keyframes adaptoNeedle {
+          0%   { transform: translateY(20px); }
+          50%  { transform: translateY(62px); }
+          100% { transform: translateY(20px); }
+        }
+        /* Omega-3 — inflammation cools */
+        @keyframes omegaCool {
+          0%, 100% { stroke: #fb7185; }
+          50%      { stroke: #60a5fa; }
+        }
+        @keyframes omegaDot {
+          0%, 100% { opacity: 0.9; }
+          50%      { opacity: 0.3; }
+        }
+        /* Botanical — gentle leaf pulse */
+        @keyframes botanicalPulse {
+          0%, 100% { transform: scale(1)    rotate(0deg); }
+          50%      { transform: scale(1.06) rotate(2deg); }
+        }
+        @keyframes botanicalSpark {
+          0%   { cy: 70; opacity: 0; }
+          30%  { opacity: 1; }
+          100% { cy: 14; opacity: 0; }
         }
         @keyframes pageSlideIn {
           0%   { opacity: 0; transform: translate3d(18px, 0, 0); }
@@ -13677,19 +19487,54 @@ export default function App() {
         ${lightOverrides}
       `}</style>
 
-      <div style={{ minHeight:"100vh", width:"100%", background:`radial-gradient(ellipse 70% 40% at 50% 0%, ${a.dim} 0%, #040405 65%)`, display:"flex", alignItems:"center", justifyContent:"center", transition:"background 0.4s ease" }}>
+      <div style={{ minHeight:"100vh", width:"100%", background:`radial-gradient(ellipse 70% 40% at 50% 0%, ${a.dim} 0%, #040405 65%)`, display:"flex", alignItems:"center", justifyContent:"center", padding:"20px 0", transition:"background var(--t-slow) var(--ease-soft)" }}>
 
-        {/* Full-screen — fills the viewport on all devices */}
+        <TapReact/>
+
+        {/* Vertical screen — typical phone aspect (~2:1), not overly tall */}
         <div style={{
-          width:"100%", height:"100vh", maxWidth:480, position:"relative", flexShrink:0, overflow:"hidden",
+          width:380, height:760, position:"relative", flexShrink:0, overflow:"hidden",
           background:C.bg,
+          border:`1px solid ${C.border}`,
+          borderRadius:8,
         }}>
 
+          {/* Auth gate — runs before onboarding. UI-only stub (no real OAuth).
+              Stores provider, username, nickname; OnboardingFlow then takes
+              over to collect the rest. */}
+          {!authProvider && (
+            <SignUpFlow
+              onComplete={({ provider, ident, username: u, nickname: nk }) => {
+                setAuthProvider(provider);
+                setAuthIdent(ident || "");
+                setUsername(u);
+                setUsernameLastChanged(Date.now());
+                setNickname(nk);
+              }}
+            />
+          )}
+
           {/* Onboarding takes over the whole screen */}
-          {!onboarded && (
+          {authProvider && !onboarded && (
             <OnboardingFlow
+              initialName={nickname || ""}
               onComplete={completeOnboarding}
               onSkip={()=>{ setOnboarded(true); }}
+            />
+          )}
+
+          {/* Interactive guided tour. Renders OVER everything else once
+              onboarding is done, until the user finishes or skips it. */}
+          {authProvider && onboarded && tutorialStep > 0 && tutorialStep <= TUTORIAL_STEPS.length && (
+            <InteractiveTutorial
+              step={tutorialStep}
+              totalSteps={TUTORIAL_STEPS.length}
+              currentStep={TUTORIAL_STEPS[tutorialStep - 1]}
+              onNext={advanceTutorial}
+              onPrev={previousTutorial}
+              onSkip={skipTutorial}
+              currentTab={tab}
+              goTab={goTab}
             />
           )}
 
@@ -13718,61 +19563,91 @@ export default function App() {
                   </div>
                 )}
                 <div style={{ padding:"14px 18px 24px" }}>
-                  {tab==="home"      && <Home onLog={(prefill)=>{ setLogPrefill(prefill || null); setShowLog(true); setShowCoach(false); }} streak={streak+logCount} userName={userName} protocols={protocols} renameProtocol={renameProtocol} addProtocol={addProtocol} removeProtocol={removeProtocol} updateProtocol={updateProtocol} duplicateProtocol={duplicateProtocol} reorderProtocol={reorderProtocol} customCompounds={customCompounds} doses={doses} sections={sections}/>}
+                  {tab==="home"      && <Home onLog={(prefill)=>{ setLogPrefill(prefill || null); setShowLog(true); setShowCoach(false); }} streak={computeStreak(doses)} userName={userName} protocols={protocols} renameProtocol={renameProtocol} addProtocol={addProtocol} removeProtocol={removeProtocol} updateProtocol={updateProtocol} duplicateProtocol={duplicateProtocol} reorderProtocol={reorderProtocol} customCompounds={customCompounds} doses={doses} sections={sections}/>}
                   {tab==="social"    && <SocialScreen
-                    creators={creators} posts={posts} addPost={addPost}
+                    creators={creators} posts={posts} addPost={addPost} removePost={removePost}
                     toggleLike={toggleLike} likedPosts={likedPosts}
+                    toggleCommentLike={toggleCommentLike} addCommentReply={addCommentReply} toggleReplyLike={toggleReplyLike}
                     addProtocol={addProtocol} openCreator={(id)=>setOpenedCreator(id)}
                     comments={comments} addComment={addComment}
                     friends={friends} toggleFriend={toggleFriend}
-                    threads={threads} addMessage={addMessage}
+                    threads={threads} addMessage={addMessage} toggleMessageReaction={toggleMessageReaction}
                     userProtocols={protocols}
                   />}
-                  {tab==="cal"       && <CalScreen/>}
+                  {tab==="cal"       && <CalScreen weights={weights} unitSystem={unitSystem}/>}
                   {tab==="calc"      && <CalcScreen/>}
                   {tab==="blood"     && <BloodworkScreen/>}
                   {tab==="sites"     && <SiteTrackerScreen siteLogs={siteLogs} addSiteLog={addSiteLog} restPeriods={restPeriods} setRestPeriods={setRestPeriods}/>}
-                  {tab==="symptoms"  && <SymptomsScreen entries={symptomEntries} addEntry={addSymptomEntry} customSymptoms={customSymptoms} addCustomSymptom={addCustomSymptom} doses={doses}/>}
+                  {tab==="symptoms"  && <SymptomsScreen entries={symptomEntries} addEntry={addSymptomEntry} clearEntries={clearSymptomEntries} customSymptoms={customSymptoms} addCustomSymptom={addCustomSymptom} doses={doses}/>}
                   {tab==="interactions" && <InteractionsScreen protocols={protocols} labs={labs}/>}
-                  {tab==="pk"        && <PharmacokineticsScreen doses={doses} protocols={protocols}/>}
+                  {tab==="pk"        && <PharmacokineticsScreen doses={doses} protocols={protocols} unitSystem={unitSystem} demographics={demographics}/>}
                   {tab==="nutrition" && <NutritionScreen logs={nutritionLogs} addLog={addNutritionLog} removeLog={removeNutritionLog} goals={nutritionGoals} setGoals={setNutritionGoals} water={waterCups} addWater={addWater} favorites={foodFavorites} toggleFavorite={toggleFoodFavorite} demographics={demographics} setDemographics={setDemographics}/>}
                   {tab==="history"   && <HistoryScreen doses={doses} removeDose={removeDose} editDose={editDose} addDose={addDose}/>}
-                  {tab==="safety"    && <SafetyScreen entries={symptomEntries} addEntry={addSymptomEntry} customSymptoms={customSymptoms} addCustomSymptom={addCustomSymptom} doses={doses} protocols={protocols} labs={labs}/>}
+                  {tab==="safety"    && <SafetyScreen entries={symptomEntries} addEntry={addSymptomEntry} clearEntries={clearSymptomEntries} customSymptoms={customSymptoms} addCustomSymptom={addCustomSymptom} doses={doses} protocols={protocols} labs={labs}/>}
                   {tab==="labs"      && <LabsScreen doses={doses} protocols={protocols}/>}
-                  {tab==="assistant" && <AssistantScreen userName={userName} protocols={protocols} nutritionGoals={nutritionGoals}/>}
-                  {tab==="progress"  && <ProgressScreen userName={userName} unitSystem={unitSystem}/>}
+                  {tab==="assistant" && <AssistantScreen
+                    userName={userName}
+                    protocols={protocols}
+                    doses={doses}
+                    weights={weights}
+                    liftSessions={[]}
+                    nutritionLogs={nutritionLogs}
+                    nutritionGoals={nutritionGoals}
+                    streak={computeStreak(doses)}
+                    logCount={doses.length}
+                    demographics={demographics}
+                    unitSystem={unitSystem}
+                  />}
+                  {tab==="progress"  && <ProgressScreen
+                    userName={userName}
+                    unitSystem={unitSystem}
+                    weights={weights}
+                    logWeight={logWeight}
+                    progressPhotos={progressPhotos}
+                    addProgressPhoto={addProgressPhoto}
+                    removeProgressPhoto={removeProgressPhoto}
+                    addPost={addPost}
+                    goSocial={()=>goTab("social")}
+                    customExercises={customExercises}
+                    addCustomExercise={addCustomExercise}
+                  />}
                   {tab==="lib"       && <LibScreen customCompounds={customCompounds} addCustomCompound={addCustomCompound} protocols={protocols} addProtocol={addProtocol} updateProtocol={updateProtocol} doses={doses} symptomEntries={symptomEntries} customSymptoms={customSymptoms}/>}
                   {tab==="protocols" && <ProtocolsScreen protocols={protocols} addProtocol={addProtocol} removeProtocol={removeProtocol} duplicateProtocol={duplicateProtocol} reorderProtocol={reorderProtocol} updateProtocol={updateProtocol} customCompounds={customCompounds}/>}
                   {tab==="doselog"   && <DoseLogScreen doses={doses} removeDose={removeDose} editDose={editDose} addDose={addDose}/>}
-                  {tab==="prof"      && <ProfileScreen logCount={logCount} streak={streak+logCount} userName={userName}/>}
+                  {tab==="prof"      && <ProfileScreen
+                    logCount={doses.length} streak={computeStreak(doses)} userName={userName}
+                    username={username} usernameLastChanged={usernameLastChanged}
+                    nickname={nickname} bio={bio} profilePic={profilePic}
+                    setUsername={setUsername} setUsernameLastChanged={setUsernameLastChanged}
+                    setNickname={setNickname} setBio={setBio} setProfilePic={setProfilePic}
+                    followersCount={friends.size} followingCount={friends.size}
+                    doses={doses} protocols={protocols}
+                    authProvider={authProvider}
+                    onRetakeTutorial={()=>{ goTab("home"); startTutorial(); }}
+                    onSignOut={()=>{
+                      // Local sign-out: clear identity, keep on-device data
+                      // (doses/weights/protocols/etc) so re-auth preserves it.
+                      // Username/nickname/bio/pic are tied to the account, so
+                      // they reset — user picks fresh in SignUpFlow.
+                      setAuthProvider(null);
+                      setAuthIdent("");
+                      setUsername("");
+                      setUsernameLastChanged(0);
+                      setNickname("");
+                      setBio("");
+                      setProfilePic(null);
+                      goTab("home"); // SignUpFlow gates over everything anyway
+                    }}
+                  />}
                   {tab==="customize" && <CustomizeScreen
                     accent={accent}   setAccent={setAccent}
                     sections={sections} setSections={setSections}
                     unitSystem={unitSystem} setUnitSystem={setUnitSystem}
+                    mascotChatter={mascotChatter} setMascotChatter={setMascotChatter}
                   />}
                 </div>
-                {/* Floating "Log a dose" button — bottom-right so it doesn't sit on top of the
-                    centered More-tab button in the nav. Standard mobile FAB placement. */}
-                {tab === "home" && !showMore && !showLog && (
-                  <button
-                    onClick={()=>{ haptic("light"); setShowLog(true); }}
-                    style={{
-                      position:"absolute",
-                      right: 16, bottom: 96, zIndex: 25,
-                      background:`linear-gradient(135deg, var(--accent), var(--accent-hi))`,
-                      color:"#000", border:"none",
-                      borderRadius:999, padding:"13px 18px",
-                      cursor:"pointer",
-                      display:"flex", alignItems:"center", gap:7,
-                      fontSize:13, fontWeight:800, fontFamily:C.font, letterSpacing:"-0.01em",
-                      boxShadow:"0 8px 24px rgba(0,0,0,0.45), 0 0 16px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.18)",
-                      animation:"fadeIn 280ms var(--ease-out-expo)",
-                    }}
-                  >
-                    <Ic n="plus" s={16} col="#000" sw={2.6}/>
-                    Log dose
-                  </button>
-                )}
+                {/* Floating "Log a dose" FAB removed — replaced with the inline
+                    Log dose button rendered inside Home as the `logbutton` section. */}
                 {showLog  && <LogModal onClose={()=>{ setShowLog(false); setLogPrefill(null); }} onSave={(dose)=>addDose(dose)} customCompounds={customCompounds} prefill={logPrefill}/>}
                 {showMore && <RadialMoreMenu
                   initialPointer={morePointer}
@@ -13823,7 +19698,7 @@ export default function App() {
                   width:20,
                   height:2.5,
                   background:`linear-gradient(90deg, transparent, var(--accent), transparent)`,
-                  transition:"left 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)",
+                  transition:"left var(--t-slow) var(--ease-spring)",
                   boxShadow:`0 0 8px var(--accent-glow)`,
                   opacity: (tab && (TABS.some(tEntry=>tEntry.id===tab) || moreActive)) ? 1 : 0,
                 }}/>
@@ -13838,23 +19713,23 @@ export default function App() {
                           setShowMore(true);
                           haptic("light");
                         }}
-                        style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:5, background:"none", border:"none", cursor:"pointer", padding:"4px 0", transition:"transform 0.15s", touchAction:"none" }}
+                        style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:5, background:"none", border:"none", cursor:"pointer", padding:"4px 0", transition:"transform var(--t-fast) var(--ease-soft)", touchAction:"none" }}
                       >
-                        <div style={{ position:"relative", display:"flex", alignItems:"center", justifyContent:"center", transform: active?"scale(1.05)":"scale(1)", transition:"transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)" }}>
+                        <div style={{ position:"relative", display:"flex", alignItems:"center", justifyContent:"center", transform: active?"scale(1.05)":"scale(1)", transition:"transform var(--t-medium) var(--ease-spring)" }}>
                           {active && <div style={{ position:"absolute", inset:-4, background:"var(--accent-glow)", borderRadius:"50%", filter:"blur(8px)", opacity:0.5 }}/>}
                           <Ic n={tEntry.ic} s={22} col={active?a.base:C.muted} sw={active?2:1.7} filled={active}/>
                         </div>
-                        <span style={{ fontSize:9, fontWeight:active?800:600, color:active?a.base:C.muted, letterSpacing:"0.06em", textTransform:"uppercase", fontFamily:C.font, transition:"all 0.2s" }}>{tEntry.l}</span>
+                        <span style={{ fontSize:9, fontWeight:active?800:600, color:active?a.base:C.muted, letterSpacing:"0.06em", textTransform:"uppercase", fontFamily:C.font, transition:"all var(--t-medium) var(--ease-soft)" }}>{tEntry.l}</span>
                       </button>
                     );
                   }
                   return (
-                    <button key={tEntry.id} onClick={()=>goTab(tEntry.id)} style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:5, background:"none", border:"none", cursor:"pointer", padding:"4px 0", transition:"transform 0.15s" }}>
-                      <div style={{ position:"relative", display:"flex", alignItems:"center", justifyContent:"center", transform: active?"scale(1.05)":"scale(1)", transition:"transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)" }}>
+                    <button key={tEntry.id} onClick={()=>goTab(tEntry.id)} style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:5, background:"none", border:"none", cursor:"pointer", padding:"4px 0", transition:"transform var(--t-fast) var(--ease-soft)" }}>
+                      <div style={{ position:"relative", display:"flex", alignItems:"center", justifyContent:"center", transform: active?"scale(1.05)":"scale(1)", transition:"transform var(--t-medium) var(--ease-spring)" }}>
                         {active && <div style={{ position:"absolute", inset:-4, background:"var(--accent-glow)", borderRadius:"50%", filter:"blur(8px)", opacity:0.5 }}/>}
                         <Ic n={tEntry.ic} s={22} col={active?a.base:C.muted} sw={active?2:1.7} filled={active}/>
                       </div>
-                      <span style={{ fontSize:9, fontWeight:active?800:600, color:active?a.base:C.muted, letterSpacing:"0.06em", textTransform:"uppercase", fontFamily:C.font, transition:"all 0.2s" }}>{tEntry.l}</span>
+                      <span style={{ fontSize:9, fontWeight:active?800:600, color:active?a.base:C.muted, letterSpacing:"0.06em", textTransform:"uppercase", fontFamily:C.font, transition:"all var(--t-medium) var(--ease-soft)" }}>{tEntry.l}</span>
                     </button>
                   );
                 })}
@@ -13862,8 +19737,18 @@ export default function App() {
             </>
           )}
 
+          <MascotCorner
+            onNavigateToCoach={() => goTab("assistant")}
+            visible={onboarded && !showLog && !showMore && !showCoach && tab !== "assistant"}
+          />
+
+          {/* Celebration overlay — inline/toast/modal stack rendered inside
+              the phone container so they stay visually scoped to the screen. */}
+          <CelebrationToast queue={celebrationQueue} dismiss={dismissCelebration}/>
+
         </div>
       </div>
-    </>
+    </CelebrationContext.Provider>
+    </MascotContext.Provider>
   );
 }
