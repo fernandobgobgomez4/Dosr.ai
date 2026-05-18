@@ -1,0 +1,84 @@
+// DOSR.AI — design tokens. Pure constants, no React, safe to import anywhere.
+
+export const C = {
+  bg:        '#070709',
+  surface:   '#0e0e11',
+  card:      '#15151a',
+  cardHi:    '#1a1a20',
+  border:    '#22222a',
+  borderHi:  '#2d2d36',
+  em:        '#10b981',
+  emHi:      '#34d399',
+  emGlow:    'rgba(16,185,129,0.35)',
+  emDim:     'rgba(16,185,129,0.12)',
+  emLine:    'rgba(16,185,129,0.28)',
+  red:       '#ef4444',
+  redDim:    'rgba(239,68,68,0.12)',
+  redLine:   'rgba(239,68,68,0.28)',
+  amber:     '#f59e0b',
+  amberDim:  'rgba(245,158,11,0.12)',
+  amberLine: 'rgba(245,158,11,0.28)',
+  violet:    '#a78bfa',
+  cyan:      '#22d3ee',
+  white:     '#ffffff',
+  text:      '#dcdce0',
+  muted:     '#52525b',
+  mutedHi:   '#71717a',
+  sub:       '#1c1c22',
+};
+
+// Geist + Geist Mono — loaded in app/_layout.tsx via expo-font. Values are the
+// family names the fonts register under. Only Regular + Bold weights of Geist
+// are bundled, so the web build's 600/700/800 weights all map to `bold`, and
+// 400/500 to `regular`.
+export const fonts = {
+  regular: 'Geist-Regular',
+  bold: 'Geist-Bold',
+  mono: 'GeistMono-Regular',
+};
+
+// Category color tags — used by the compound library and protocol cards.
+export const CAT_COLOR: Record<string, string> = {
+  healing: C.em, gut: C.em, tendon: C.em,
+  recovery: C.cyan, inflammation: C.cyan,
+  'GH pulse': C.violet, sleep: C.violet, 'GH release': C.violet, anabolic: C.violet,
+  anxiety: C.amber, cognition: C.amber,
+  immune: C.cyan, antiviral: C.cyan,
+};
+
+export type Accent = {
+  name: string;
+  base: string;
+  hi: string;
+  rgb: string;
+  glow: string;
+  dim: string;
+  line: string;
+};
+
+export const ACCENTS: Record<string, Accent> = {
+  emerald: { name: 'Emerald', base: '#10b981', hi: '#34d399', rgb: '16,185,129',  glow: 'rgba(16,185,129,0.35)', dim: 'rgba(16,185,129,0.12)', line: 'rgba(16,185,129,0.28)' },
+  violet:  { name: 'Violet',  base: '#a78bfa', hi: '#c4b5fd', rgb: '167,139,250', glow: 'rgba(167,139,250,0.4)', dim: 'rgba(167,139,250,0.14)', line: 'rgba(167,139,250,0.32)' },
+  cyan:    { name: 'Cyan',    base: '#22d3ee', hi: '#67e8f9', rgb: '34,211,238',  glow: 'rgba(34,211,238,0.4)',  dim: 'rgba(34,211,238,0.14)',  line: 'rgba(34,211,238,0.32)' },
+  amber:   { name: 'Amber',   base: '#f59e0b', hi: '#fbbf24', rgb: '245,158,11',  glow: 'rgba(245,158,11,0.4)',  dim: 'rgba(245,158,11,0.14)',  line: 'rgba(245,158,11,0.32)' },
+  rose:    { name: 'Crimson', base: '#b91c1c', hi: '#dc2626', rgb: '185,28,28',   glow: 'rgba(185,28,28,0.4)',   dim: 'rgba(185,28,28,0.14)',   line: 'rgba(185,28,28,0.32)' },
+};
+
+export type Theme = {
+  name: string;
+  desc: string;
+  bg: string;
+  surface: string;
+  card: string;
+  text: string;
+};
+
+export const THEMES: Record<string, Theme> = {
+  dark:     { name: 'Dark Premium', desc: 'The signature look',    bg: '#070709', surface: '#0e0e11', card: '#15151a', text: '#dcdce0' },
+  midnight: { name: 'Midnight',     desc: 'Deeper, OLED-friendly', bg: '#000000', surface: '#080808', card: '#101010', text: '#dcdce0' },
+  light:    { name: 'Light',        desc: 'Bright & clean',        bg: '#fafafa', surface: '#ffffff', card: '#f4f4f5', text: '#18181b' },
+};
+
+export type AccentKey = keyof typeof ACCENTS;
+export type ThemeKey = keyof typeof THEMES;
+export type Palette = typeof C;

@@ -1,0 +1,210 @@
+// Cycle tracker — start/end dates and progress for each protocol stack.
+// Ported from the cycle-tracking fields the web build attached to protocols
+// (App.jsx.txt:4010+, ProtocolsScreen).
+import React, { useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useTheme } from '../../lib/ThemeContext';
+import { useAppData, type Protocol } from '../../lib/AppDataContext';
+import { haptic } from '../../lib/haptics';
+import { Card, EmptyState, PrimaryButton, ScreenScroll, SectionLabel } from '../../components/ui';
+import { Icon } from '../../components/Icon';
+import { ListSkeleton } from '../../components/Skeleton';
+
+const DAY = 86400000;
+const todayISO = () => new Date().toISOString().split('T')[0];
+
+function fmt(date: string) {
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function CycleCard({ stack }: { stack: Protocol }) {
+  const { colors } = useTheme();
+  const { updateProtocol } = useAppData();
+  const [editOpen, setEditOpen] = useState(false);
+  const [draftStart, setDraftStart] = useState('');
+  const [draftWeeks, setDraftWeeks] = useState('');
+
+  const weeks = stack.weeks ?? 8;
+  const started = !!stack.startDate;
+
+  let progress = 0;
+  let daysElapsed = 0;
+  let daysLeft = 0;
+  let endLabel = '—';
+  if (started && stack.startDate) {
+    const startMs = new Date(stack.startDate).getTime();
+    const endMs = startMs + weeks * 7 * DAY;
+    endLabel = fmt(new Date(endMs).toISOString().split('T')[0]);
+    const now = Date.now();
+    daysElapsed = Math.max(0, Math.floor((now - startMs) / DAY));
+    daysLeft = Math.max(0, Math.ceil((endMs - now) / DAY));
+    progress = Math.max(0, Math.min(100, ((now - startMs) / (endMs - startMs)) * 100));
+  }
+
+  const startCycle = () => {
+    haptic('medium');
+    updateProtocol(stack.id, { startDate: todayISO() });
+  };
+
+  const openEdit = () => {
+    setDraftStart(stack.startDate ?? todayISO());
+    setDraftWeeks(String(weeks));
+    setEditOpen(true);
+  };
+
+  const saveEdit = () => {
+    haptic('light');
+    const w = parseInt(draftWeeks, 10);
+    updateProtocol(stack.id, {
+      startDate: draftStart.trim() || stack.startDate,
+      weeks: isNaN(w) || w <= 0 ? weeks : w,
+    });
+    setEditOpen(false);
+  };
+
+  const complete = started && daysLeft === 0;
+
+  return (
+    <Card>
+      <View style={styles.head}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.name, { color: colors.white }]}>{stack.name}</Text>
+          <Text style={[styles.sub, { color: colors.mutedHi }]}>
+            {(stack.items || []).length} compound{(stack.items || []).length === 1 ? '' : 's'} · {weeks} weeks
+          </Text>
+        </View>
+        {started && (
+          <Pressable onPress={openEdit} hitSlop={8} style={[styles.editBtn, { borderColor: colors.border }]}>
+            <Icon name="edit" size={13} color={colors.text} />
+          </Pressable>
+        )}
+      </View>
+
+      {started ? (
+        <>
+          <View style={styles.dateRow}>
+            <View>
+              <Text style={[styles.dateLabel, { color: colors.mutedHi }]}>START</Text>
+              <Text style={[styles.dateValue, { color: colors.text }]}>{fmt(stack.startDate!)}</Text>
+            </View>
+            <Icon name="arrowR" size={14} color={colors.muted} />
+            <View>
+              <Text style={[styles.dateLabel, { color: colors.mutedHi }]}>END</Text>
+              <Text style={[styles.dateValue, { color: colors.text }]}>{endLabel}</Text>
+            </View>
+          </View>
+
+          <View style={[styles.track, { backgroundColor: colors.bg }]}>
+            <View
+              style={[
+                styles.fill,
+                { width: `${progress}%`, backgroundColor: complete ? colors.em : colors.emHi },
+              ]}
+            />
+          </View>
+          <Text style={[styles.progressNote, { color: complete ? colors.em : colors.mutedHi }]}>
+            {complete
+              ? `Cycle complete — ${daysElapsed} days logged`
+              : `Day ${daysElapsed} of ${weeks * 7} · ${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining`}
+          </Text>
+
+          <Pressable
+            onPress={() => {
+              haptic('soft');
+              updateProtocol(stack.id, { startDate: undefined });
+            }}
+            style={[styles.resetBtn, { borderColor: colors.border }]}
+          >
+            <Text style={[styles.resetText, { color: colors.muted }]}>Reset cycle</Text>
+          </Pressable>
+        </>
+      ) : (
+        <View style={{ marginTop: 10, gap: 8 }}>
+          <Text style={[styles.notStarted, { color: colors.muted }]}>
+            No cycle running. Start one to track {weeks} weeks of progress.
+          </Text>
+          <PrimaryButton label="Start cycle today" icon="flame" onPress={startCycle} />
+        </View>
+      )}
+
+      <Modal visible={editOpen} transparent animationType="fade" onRequestClose={() => setEditOpen(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setEditOpen(false)}>
+          <Pressable
+            style={[styles.editCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <Text style={[styles.editTitle, { color: colors.white }]}>Edit cycle</Text>
+            <Text style={[styles.fieldLabel, { color: colors.mutedHi }]}>START DATE</Text>
+            <TextInput
+              value={draftStart}
+              onChangeText={setDraftStart}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={colors.muted}
+              style={[styles.input, { backgroundColor: colors.bg, borderColor: colors.border, color: colors.white }]}
+            />
+            <Text style={[styles.fieldLabel, { color: colors.mutedHi }]}>LENGTH (WEEKS)</Text>
+            <TextInput
+              value={draftWeeks}
+              onChangeText={setDraftWeeks}
+              keyboardType="number-pad"
+              placeholderTextColor={colors.muted}
+              style={[styles.input, { backgroundColor: colors.bg, borderColor: colors.border, color: colors.white }]}
+            />
+            <PrimaryButton label="Save" icon="check" onPress={saveEdit} />
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </Card>
+  );
+}
+
+export default function CycleScreen() {
+  const { protocols, hydrated } = useAppData();
+  const active = protocols.filter((p) => p.startDate);
+
+  if (!hydrated) {
+    return (
+      <View style={{ flex: 1 }}>
+        <ListSkeleton rows={4} />
+      </View>
+    );
+  }
+
+  return (
+    <ScreenScroll>
+      {active.length > 0 && <SectionLabel>Active cycles</SectionLabel>}
+      {protocols.length === 0 ? (
+        <EmptyState
+          icon="clock"
+          title="No stacks to track"
+          sub="Create a stack first, then start a cycle to track its start and end dates."
+        />
+      ) : (
+        protocols.map((p) => <CycleCard key={p.id} stack={p} />)
+      )}
+    </ScreenScroll>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  name: { fontSize: 15, fontWeight: '800' },
+  sub: { fontSize: 11.5, marginTop: 2 },
+  editBtn: { width: 30, height: 30, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 12, marginBottom: 10 },
+  dateLabel: { fontSize: 9, fontWeight: '700', letterSpacing: 1 },
+  dateValue: { fontSize: 13, fontWeight: '700', marginTop: 2 },
+  track: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 4 },
+  progressNote: { fontSize: 11.5, fontWeight: '600', marginTop: 7 },
+  resetBtn: { borderWidth: 1, borderRadius: 9, paddingVertical: 9, alignItems: 'center', marginTop: 10 },
+  resetText: { fontSize: 12, fontWeight: '700' },
+  notStarted: { fontSize: 12, lineHeight: 17 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', padding: 28 },
+  editCard: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 8 },
+  editTitle: { fontSize: 16, fontWeight: '800', marginBottom: 2 },
+  fieldLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1 },
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 14 },
+});

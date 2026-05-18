@@ -1,0 +1,242 @@
+// Shared UI primitives — themed building blocks used across every ported
+// screen. Keeps individual screen files concise and visually consistent.
+import React from 'react';
+import {
+  Keyboard,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextInputProps,
+  type ViewStyle,
+} from 'react-native';
+import { useTheme } from '../lib/ThemeContext';
+import { haptic } from '../lib/haptics';
+import { Icon, type IconName } from './Icon';
+
+export function ScreenScroll({
+  children,
+  contentStyle,
+  refreshing,
+  onRefresh,
+}: {
+  children: React.ReactNode;
+  contentStyle?: StyleProp<ViewStyle>;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScrollView
+        contentContainerStyle={{ flexGrow: 1 }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={!!refreshing}
+              onRefresh={onRefresh}
+              tintColor={colors.em}
+              colors={[colors.em]}
+              progressBackgroundColor={colors.card}
+            />
+          ) : undefined
+        }
+      >
+        {/* Tapping empty space dismisses the keyboard. */}
+        <Pressable style={[ui.scrollContent, contentStyle]} onPress={() => Keyboard.dismiss()}>
+          {children}
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+}
+
+export function Card({
+  children,
+  style,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={[ui.card, { backgroundColor: colors.card, borderColor: colors.border }, style]}>
+      {children}
+    </View>
+  );
+}
+
+export function SectionLabel({ children }: { children: React.ReactNode }) {
+  const { colors } = useTheme();
+  return <Text style={[ui.sectionLabel, { color: colors.mutedHi }]}>{children}</Text>;
+}
+
+export function TextField({
+  label,
+  ...props
+}: { label?: string } & TextInputProps) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ gap: 6 }}>
+      {label ? <Text style={[ui.fieldLabel, { color: colors.mutedHi }]}>{label}</Text> : null}
+      <TextInput
+        placeholderTextColor={colors.muted}
+        {...props}
+        style={[
+          ui.input,
+          { backgroundColor: colors.bg, borderColor: colors.border, color: colors.white },
+          props.style,
+        ]}
+      />
+    </View>
+  );
+}
+
+export function PrimaryButton({
+  label,
+  onPress,
+  disabled,
+  icon,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  icon?: IconName;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={() => {
+        haptic('medium');
+        onPress();
+      }}
+      disabled={disabled}
+      style={[ui.primaryBtn, { backgroundColor: disabled ? colors.sub : colors.em }]}
+    >
+      {icon && <Icon name={icon} size={16} color={disabled ? colors.muted : '#000'} strokeWidth={2.6} />}
+      <Text style={[ui.primaryBtnText, { color: disabled ? colors.muted : '#000' }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function GhostButton({ label, onPress, icon }: { label: string; onPress: () => void; icon?: IconName }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={() => {
+        haptic('light');
+        onPress();
+      }}
+      style={[ui.ghostBtn, { backgroundColor: colors.sub, borderColor: colors.border }]}
+    >
+      {icon && <Icon name={icon} size={15} color={colors.text} />}
+      <Text style={[ui.ghostBtnText, { color: colors.text }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export type SegOption = { key: string; label: string };
+
+export function Segmented({
+  options,
+  value,
+  onChange,
+}: {
+  options: SegOption[];
+  value: string;
+  onChange: (key: string) => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={[ui.segGroup, { backgroundColor: colors.bg, borderColor: colors.border }]}>
+      {options.map((o) => {
+        const active = o.key === value;
+        return (
+          <Pressable
+            key={o.key}
+            onPress={() => {
+              haptic('light');
+              onChange(o.key);
+            }}
+            style={[ui.segPill, active && { backgroundColor: colors.emDim, borderColor: colors.emLine }]}
+          >
+            <Text style={[ui.segText, { color: active ? colors.em : colors.mutedHi }]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function StatTile({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[ui.statTile, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <Text style={[ui.statLabel, { color: colors.mutedHi }]}>{label.toUpperCase()}</Text>
+      <Text style={[ui.statValue, { color: accent ? colors.em : colors.white }]}>{value}</Text>
+    </View>
+  );
+}
+
+export function EmptyState({ icon, title, sub }: { icon: IconName; title: string; sub?: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={ui.empty}>
+      <View style={[ui.emptyIcon, { backgroundColor: colors.emDim, borderColor: colors.emLine }]}>
+        <Icon name={icon} size={28} color={colors.em} />
+      </View>
+      <Text style={[ui.emptyTitle, { color: colors.text }]}>{title}</Text>
+      {sub ? <Text style={[ui.emptySub, { color: colors.muted }]}>{sub}</Text> : null}
+    </View>
+  );
+}
+
+const ui = StyleSheet.create({
+  scrollContent: { padding: 16, gap: 14, paddingBottom: 48 },
+  card: { borderWidth: 1, borderRadius: 14, padding: 14 },
+  sectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1.2 },
+  fieldLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1 },
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 14 },
+  primaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    borderRadius: 12,
+    paddingVertical: 14,
+  },
+  primaryBtnText: { fontSize: 14, fontWeight: '800' },
+  ghostBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 11,
+    paddingVertical: 11,
+  },
+  ghostBtnText: { fontSize: 13, fontWeight: '700' },
+  segGroup: { flexDirection: 'row', gap: 3, borderWidth: 1, borderRadius: 11, padding: 3 },
+  segPill: {
+    flex: 1,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'transparent',
+    borderRadius: 8,
+    paddingVertical: 8,
+  },
+  segText: { fontSize: 11.5, fontWeight: '700' },
+  statTile: { flex: 1, borderWidth: 1, borderRadius: 12, padding: 12 },
+  statLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 1 },
+  statValue: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, marginTop: 4 },
+  empty: { alignItems: 'center', gap: 10, paddingVertical: 40 },
+  emptyIcon: { width: 64, height: 64, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  emptyTitle: { fontSize: 15, fontWeight: '700' },
+  emptySub: { fontSize: 13, textAlign: 'center', maxWidth: 260, lineHeight: 19 },
+});
