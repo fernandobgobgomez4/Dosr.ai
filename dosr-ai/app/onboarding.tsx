@@ -1,206 +1,1222 @@
-// Onboarding — first-run welcome flow with age verification. Ported from the
-// web build's OnboardingFlow (App.jsx.txt:15856), shown after the disclaimer.
+// Onboarding — fresh port of the web build's OnboardingFlow (App.jsx.txt:15856).
+// A 7-step wizard: 0 welcome, 1 name + experience, 2 demographics, 3 goals,
+// 4 current compounds, 5 starter protocol, 6 done. Reached after sign-up; on
+// finish it persists the user's name, demographics + nutrition goals, seeds a
+// "Stack 1" protocol, marks onboarding done, and enters the app.
 import React, { useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import Animated, { FadeIn, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '../lib/ThemeContext';
 import { useAppData } from '../lib/AppDataContext';
 import { usePersistentState } from '../lib/storage';
-import { haptic } from '../lib/haptics';
-import { Mascot } from '../components/Mascot';
-import { DosrLogo } from '../components/Brand';
+import { fonts } from '../lib/theme';
+import { compoundByName } from '../lib/compounds';
+import { DosrLogo, DosrWordmark } from '../components/Brand';
 import { Icon } from '../components/Icon';
-import { PrimaryButton, TextField } from '../components/ui';
 
-const GOALS = [
-  { id: 'recovery', label: 'Recovery' },
-  { id: 'healing', label: 'Healing' },
-  { id: 'gh', label: 'GH Optimization' },
-  { id: 'cognition', label: 'Cognition' },
-  { id: 'sleep', label: 'Sleep' },
-  { id: 'longevity', label: 'Anti-aging' },
-  { id: 'composition', label: 'Body Comp' },
-  { id: 'immune', label: 'Immune' },
+// ── Data, ported verbatim from App.jsx.txt:14971+ ──────────────────────────
+const STARTER_PROTOCOLS: Record<string, { l: string; sub: string; cmpds: string[] }> = {
+  healing: { l: 'Healing Stack', sub: 'Tendon, gut, soft tissue', cmpds: ['BPC-157', 'TB-500'] },
+  gh: { l: 'GH Optimization', sub: 'Pulse + release synergy', cmpds: ['Ipamorelin', 'CJC-1295 no DAC'] },
+  cognition: { l: 'Cognitive', sub: 'Focus & anti-anxiety', cmpds: ['Selank', 'Semax'] },
+  longevity: { l: 'Longevity', sub: 'Anti-aging + sleep', cmpds: ['Epithalon', 'DSIP'] },
+  immune: { l: 'Immune', sub: 'Antiviral & immunity', cmpds: ['Thymosin Alpha-1', 'LL-37'] },
+  recovery: { l: 'Full Recovery', sub: 'Multi-tissue regeneration', cmpds: ['BPC-157', 'TB-500', 'GHK-Cu'] },
+};
+
+const GOAL_OPTIONS = [
+  { id: 'recovery', l: 'Recovery', e: '💪' },
+  { id: 'healing', l: 'Healing', e: '🩹' },
+  { id: 'gh', l: 'GH Optimization', e: '⚡' },
+  { id: 'cognition', l: 'Cognition', e: '🧠' },
+  { id: 'sleep', l: 'Sleep', e: '🌙' },
+  { id: 'longevity', l: 'Anti-aging', e: '✨' },
+  { id: 'composition', l: 'Body Comp', e: '🔥' },
+  { id: 'immune', l: 'Immune', e: '🛡️' },
 ];
 
-const STEPS = 4;
+const COMMON_COMPOUNDS = [
+  'BPC-157', 'TB-500', 'Ipamorelin', 'CJC-1295 no DAC', 'Selank', 'Thymosin Alpha-1',
+  'DSIP', 'Epithalon', 'Melanotan II', 'PT-141', 'GHK-Cu', 'Semax', 'LL-37',
+  'Tesamorelin', 'MOTS-c',
+];
+
+const EXP_OPTIONS = [
+  { id: 'new', l: 'New to peptides', sub: 'Just researching or starting soon', e: '🌱' },
+  { id: 'some', l: 'Some experience', sub: 'Ran a cycle or two, learning the math', e: '📚' },
+  { id: 'adv', l: 'Advanced', sub: 'Multi-compound stacks, blends, blood work', e: '🎯' },
+];
+
+const TOTAL = 7;
+
+type Demographics = { age: number; gender: string | null; heightCm: number; weightKg: number };
+type NutritionGoals = { cal: number; p: number; c: number; f: number; fib: number; water: number };
+
+// One progress pill in the header — the active step's pill widens to 18px.
+function StepDot({ index, step }: { index: number; step: number }) {
+  const { colors } = useTheme();
+  const w = useSharedValue(index === step ? 18 : 5);
+  React.useEffect(() => {
+    w.value = withTiming(index === step ? 18 : 5, { duration: 240 });
+  }, [index, step, w]);
+  const style = useAnimatedStyle(() => ({ width: w.value }));
+  return (
+    <Animated.View
+      style={[
+        { height: 5, borderRadius: 3, backgroundColor: index <= step ? colors.em : colors.sub },
+        style,
+      ]}
+    />
+  );
+}
+
+// Draggable age slider — the stand-in for the web build's <input type="range">.
+// The web has no built-in equivalent in React Native, so this is hand-built on
+// gesture-handler: a 6px track, a fill, and a draggable thumb. 0–100 range.
+function AgeSlider({
+  value,
+  onChange,
+  accentColor,
+  trackColor,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  accentColor: string;
+  trackColor: string;
+}) {
+  const { colors } = useTheme();
+  const [w, setW] = useState(0);
+  const trackW = Math.max(0, w - 22); // inset by the thumb radius on each side
+
+  const setFromX = (x: number) => {
+    if (trackW <= 0) return;
+    const t = Math.max(0, Math.min(1, (x - 11) / trackW));
+    onChange(Math.round(t * 100));
+  };
+
+  const pan = Gesture.Pan()
+    .onBegin((e) => runOnJS(setFromX)(e.x))
+    .onUpdate((e) => runOnJS(setFromX)(e.x));
+
+  const pct = value / 100;
+
+  return (
+    <GestureDetector gesture={pan}>
+      <View
+        style={{ height: 28, justifyContent: 'center' }}
+        onLayout={(e) => setW(e.nativeEvent.layout.width)}
+      >
+        <View
+          style={{
+            marginHorizontal: 11,
+            height: 6,
+            borderRadius: 3,
+            backgroundColor: trackColor,
+          }}
+        >
+          <View
+            style={{
+              height: 6,
+              borderRadius: 3,
+              width: pct * trackW,
+              backgroundColor: accentColor,
+            }}
+          />
+        </View>
+        <View
+          style={{
+            position: 'absolute',
+            left: pct * trackW,
+            width: 22,
+            height: 22,
+            borderRadius: 11,
+            backgroundColor: accentColor,
+            borderWidth: 3,
+            borderColor: colors.bg,
+          }}
+        />
+      </View>
+    </GestureDetector>
+  );
+}
 
 export default function Onboarding() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { setUserName } = useAppData();
+  const { setUserName, nickname, addProtocol } = useAppData();
+  const [, setDemographics] = usePersistentState<Demographics | null>('demographics', null);
+  const [, setNutritionGoals] = usePersistentState<NutritionGoals | null>('nutritionGoals', null);
   const [, setOnboarded] = usePersistentState<boolean>('onboarded', false);
-  const [, setAgeVerified] = usePersistentState<boolean>('ageVerified', false);
-  const [, setGoals] = usePersistentState<string[]>('userGoals', []);
 
   const [step, setStep] = useState(0);
-  const [ageOk, setAgeOk] = useState(false);
-  const [name, setName] = useState('');
-  const [picked, setPicked] = useState<string[]>([]);
+  const [name, setName] = useState(nickname || '');
+  const [exp, setExp] = useState<string | null>(null);
+  const [goals, setGoals] = useState<string[]>([]);
+  const [current, setCurrent] = useState<string[]>([]);
+  const [starter, setStarter] = useState<string | null>(null);
+  const [csvName] = useState('');
 
-  const next = () => {
-    haptic('light');
-    setStep((s) => s + 1);
+  // Demographics
+  const [age, setAge] = useState(28);
+  const [gender, setGender] = useState<string | null>(null);
+  const [heightUnit, setHeightUnit] = useState<'ft' | 'cm'>('ft');
+  const [heightFt, setHeightFt] = useState(5);
+  const [heightIn, setHeightIn] = useState(10);
+  const [heightCm, setHeightCm] = useState(178);
+  const [weightUnit, setWeightUnit] = useState<'lb' | 'kg'>('lb');
+  const [weightLb, setWeightLb] = useState(180);
+  const [weightKg, setWeightKg] = useState(82);
+
+  const next = () => setStep((s) => Math.min(TOTAL - 1, s + 1));
+  const back = () => setStep((s) => Math.max(0, s - 1));
+
+  const toggleGoal = (id: string) =>
+    setGoals((g) => (g.includes(id) ? g.filter((x) => x !== id) : [...g, id]));
+  const toggleCmp = (n: string) =>
+    setCurrent((c) => (c.includes(n) ? c.filter((x) => x !== n) : [...c, n]));
+
+  // Mifflin-St Jeor BMR → TDEE → macro targets.
+  const computeNutritionGoals = (): NutritionGoals => {
+    const cm = heightUnit === 'ft' ? Math.round((heightFt * 12 + heightIn) * 2.54) : heightCm;
+    const kg = weightUnit === 'lb' ? Math.round(weightLb / 2.205) : weightKg;
+    const bmr =
+      gender === 'female'
+        ? 10 * kg + 6.25 * cm - 5 * age - 161
+        : 10 * kg + 6.25 * cm - 5 * age + 5;
+    const tdee = Math.round(bmr * 1.55); // moderate activity
+    return {
+      cal: tdee,
+      p: Math.round(kg * 2),
+      c: Math.round((tdee * 0.4) / 4),
+      f: Math.round((tdee * 0.3) / 9),
+      fib: 35,
+      water: 8,
+    };
   };
 
   const finish = () => {
-    haptic('success');
-    if (name.trim()) setUserName(name.trim());
-    setGoals(picked);
-    setAgeVerified(true);
+    const cm = heightUnit === 'ft' ? Math.round((heightFt * 12 + heightIn) * 2.54) : heightCm;
+    const kg = weightUnit === 'lb' ? Math.round(weightLb / 2.205) : weightKg;
+    setUserName(name.trim());
+    setDemographics({ age, gender, heightCm: cm, weightKg: kg });
+    if (gender) setNutritionGoals(computeNutritionGoals());
+    // Seed Stack 1 with whatever the user is already running, or the starter.
+    const compounds = current.length ? current : starter ? STARTER_PROTOCOLS[starter].cmpds : [];
+    if (compounds.length > 0) {
+      const items = compounds.map((nm) => {
+        const cmp = compoundByName(nm);
+        const dose =
+          cmp?.unit === 'mcg'
+            ? '250mcg'
+            : cmp?.unit === 'mg'
+              ? '10mg'
+              : cmp?.unit === 'IU'
+                ? '2IU'
+                : '100mg';
+        return { compound: nm, dose, freq: 'Daily' };
+      });
+      addProtocol({ name: 'Stack 1', items, startDate: new Date().toISOString() });
+    }
     setOnboarded(true);
     router.replace('/');
   };
 
-  const toggleGoal = (id: string) => {
-    haptic('light');
-    setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const onSkip = () => {
+    setOnboarded(true);
+    router.replace('/');
   };
 
-  // Continue is disabled on the age step until the user confirms.
-  const canContinue = step !== 1 || ageOk;
+  // ── Shared styles ──────────────────────────────────────────────────────────
+  const stepTitle = {
+    fontSize: 24,
+    fontWeight: '800' as const,
+    fontFamily: fonts.bold,
+    color: colors.white,
+    letterSpacing: -0.72,
+    lineHeight: 27.6,
+    marginBottom: 8,
+  };
+  const stepSub = {
+    fontSize: 13,
+    color: colors.mutedHi,
+    fontFamily: fonts.regular,
+    marginBottom: 22,
+  };
+  const fieldLabel = {
+    fontSize: 10,
+    color: colors.mutedHi,
+    fontWeight: '700' as const,
+    fontFamily: fonts.bold,
+    letterSpacing: 1,
+    textTransform: 'uppercase' as const,
+  };
+  const numBox = {
+    flex: 1,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 11,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    flexDirection: 'row' as const,
+    alignItems: 'baseline' as const,
+    gap: 6,
+  };
+  const numInput = {
+    flex: 1,
+    color: colors.white,
+    fontSize: 22,
+    fontFamily: fonts.bold,
+    fontWeight: '800' as const,
+    letterSpacing: -0.44,
+    padding: 0,
+  };
+  const unitSuffix = {
+    fontSize: 12,
+    color: colors.mutedHi,
+    fontWeight: '600' as const,
+    fontFamily: fonts.mono,
+  };
 
-  return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]}>
-      <View style={styles.progress}>
-        {Array.from({ length: STEPS }).map((_, i) => (
-          <View
-            key={i}
-            style={[styles.dot, { backgroundColor: i <= step ? colors.em : colors.border }]}
-          />
-        ))}
-      </View>
+  // Accent-fill CTA — the web's gradient button reduced to a solid accent fill.
+  const primaryBtn = (label: string, onPress: () => void, disabled = false, withArrow = false) => (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      style={{
+        width: '100%',
+        backgroundColor: disabled ? colors.sub : colors.em,
+        paddingVertical: 15,
+        borderRadius: 13,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+      }}
+    >
+      <Text
+        style={{
+          fontSize: 14,
+          fontWeight: '800',
+          fontFamily: fonts.bold,
+          letterSpacing: -0.14,
+          color: disabled ? colors.muted : '#000',
+        }}
+      >
+        {label}
+      </Text>
+      {withArrow && (
+        <Icon name="arrowR" size={16} color={disabled ? colors.muted : '#000'} strokeWidth={2.5} />
+      )}
+    </Pressable>
+  );
 
-      <Pressable style={styles.body} onPress={() => Keyboard.dismiss()}>
-        {step === 0 && (
-          <View style={styles.center}>
-            <DosrLogo size={72} accent={colors.em} />
-            <Text style={[styles.title, { color: colors.white }]}>Welcome to DOSR.AI</Text>
-            <Text style={[styles.sub, { color: colors.mutedHi }]}>
-              Track every dose, build smart stacks, and stay consistent. Let&apos;s get you set up.
-            </Text>
-          </View>
-        )}
-
-        {step === 1 && (
-          <View style={styles.center}>
-            <Mascot pose="thinking" size={92} />
-            <Text style={[styles.title, { color: colors.white }]}>Quick age check</Text>
-            <Text style={[styles.sub, { color: colors.mutedHi }]}>
-              DOSR.AI covers compounds intended for adults. You must be 17 or older to continue.
-            </Text>
-            <Pressable
-              onPress={() => {
-                haptic('light');
-                setAgeOk((v) => !v);
+  // Unit toggle (ft/cm, lb/kg).
+  const unitToggle = (units: string[], selected: string, onPick: (u: string) => void) => (
+    <View
+      style={{
+        flexDirection: 'row',
+        gap: 3,
+        backgroundColor: colors.card,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 8,
+        padding: 3,
+      }}
+    >
+      {units.map((u) => {
+        const sel = selected === u;
+        return (
+          <Pressable
+            key={u}
+            onPress={() => onPick(u)}
+            style={{
+              backgroundColor: sel ? colors.em : 'transparent',
+              borderRadius: 5,
+              paddingVertical: 4,
+              paddingHorizontal: 9,
+            }}
+          >
+            <Text
+              style={{
+                color: sel ? '#000' : colors.mutedHi,
+                fontSize: 10,
+                fontWeight: '800',
+                fontFamily: fonts.mono,
+                letterSpacing: 0.4,
               }}
-              style={[
-                styles.ageRow,
-                {
-                  backgroundColor: ageOk ? colors.emDim : colors.card,
-                  borderColor: ageOk ? colors.emLine : colors.border,
-                },
-              ]}
             >
-              <View
-                style={[
-                  styles.checkbox,
-                  {
-                    backgroundColor: ageOk ? colors.em : 'transparent',
-                    borderColor: ageOk ? colors.em : colors.border,
-                  },
-                ]}
-              >
-                {ageOk && <Icon name="check" size={13} color="#000" strokeWidth={3} />}
-              </View>
-              <Text style={[styles.ageText, { color: colors.text }]}>
-                I confirm I am 17 years of age or older.
-              </Text>
-            </Pressable>
-          </View>
-        )}
-
-        {step === 2 && (
-          <View style={styles.center}>
-            <Mascot pose="happy" size={92} />
-            <Text style={[styles.title, { color: colors.white }]}>What should I call you?</Text>
-            <View style={{ width: '100%', marginTop: 8 }}>
-              <TextField label="YOUR NAME" value={name} onChangeText={setName} placeholder="Fernando" />
-            </View>
-          </View>
-        )}
-
-        {step === 3 && (
-          <View style={styles.center}>
-            <Text style={[styles.title, { color: colors.white }]}>What are your goals?</Text>
-            <Text style={[styles.sub, { color: colors.mutedHi }]}>Pick any that apply.</Text>
-            <View style={styles.goalGrid}>
-              {GOALS.map((g) => {
-                const on = picked.includes(g.id);
-                return (
-                  <Pressable
-                    key={g.id}
-                    onPress={() => toggleGoal(g.id)}
-                    style={[
-                      styles.goalChip,
-                      {
-                        backgroundColor: on ? colors.emDim : colors.card,
-                        borderColor: on ? colors.emLine : colors.border,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.goalText, { color: on ? colors.em : colors.text }]}>
-                      {g.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        )}
-      </Pressable>
-
-      <View style={styles.footer}>
-        {step < STEPS - 1 ? (
-          <PrimaryButton label="Continue" icon="arrowR" onPress={next} disabled={!canContinue} />
-        ) : (
-          <PrimaryButton label="Start tracking" icon="check" onPress={finish} />
-        )}
-        {step === 0 && (
-          <Pressable onPress={() => router.replace('/sign-in')}>
-            <Text style={[styles.signinLink, { color: colors.mutedHi }]}>
-              Already have an account? Sign in
+              {u.toUpperCase()}
             </Text>
           </Pressable>
-        )}
-      </View>
+        );
+      })}
+    </View>
+  );
+
+  const under18 = age < 18;
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        {/* Header — back chevron, 7 progress pills, Skip */}
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            paddingHorizontal: 22,
+            paddingTop: 22,
+            paddingBottom: 16,
+          }}
+        >
+          <Pressable
+            onPress={back}
+            disabled={step === 0}
+            style={{ padding: 6, opacity: step === 0 ? 0 : 1 }}
+          >
+            <Icon name="chevL" size={18} color={colors.mutedHi} />
+          </Pressable>
+          <View style={{ flexDirection: 'row', gap: 5 }}>
+            {Array.from({ length: TOTAL }).map((_, i) => (
+              <StepDot key={i} index={i} step={step} />
+            ))}
+          </View>
+          <Pressable onPress={onSkip} style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
+            <Text
+              style={{
+                color: colors.mutedHi,
+                fontSize: 12,
+                fontWeight: '700',
+                fontFamily: fonts.bold,
+                letterSpacing: 0.48,
+              }}
+            >
+              Skip
+            </Text>
+          </Pressable>
+        </View>
+
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 8, paddingBottom: 32 }}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Animated.View key={step} entering={FadeIn.duration(400)}>
+            {/* ── Step 0 — welcome ─────────────────────────────────────── */}
+            {step === 0 && (
+              <View style={{ alignItems: 'center', paddingTop: 40 }}>
+                <View style={{ marginBottom: 18 }}>
+                  <DosrLogo size={140} />
+                </View>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'baseline',
+                    justifyContent: 'center',
+                    gap: 12,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 32,
+                      fontWeight: '700',
+                      color: '#E8F0EA',
+                      fontFamily: fonts.bold,
+                      letterSpacing: -1.28,
+                      lineHeight: 33.6,
+                    }}
+                  >
+                    Welcome to
+                  </Text>
+                  <DosrWordmark size={32} />
+                </View>
+                <Text
+                  style={{
+                    fontSize: 14,
+                    color: colors.mutedHi,
+                    fontFamily: fonts.regular,
+                    marginTop: 14,
+                    lineHeight: 21.7,
+                    maxWidth: 280,
+                    textAlign: 'center',
+                  }}
+                >
+                  The most precise peptide tracker built for serious researchers. Let&apos;s set
+                  you up in under a minute.
+                </Text>
+                <View style={{ marginTop: 36, width: '100%' }}>
+                  {primaryBtn('Get Started', next, false, true)}
+                </View>
+              </View>
+            )}
+
+            {/* ── Step 1 — name + experience ───────────────────────────── */}
+            {step === 1 && (
+              <View>
+                <Text style={stepTitle}>What should we call you?</Text>
+                <Text style={stepSub}>And how experienced are you with peptides?</Text>
+
+                <View style={{ position: 'relative', marginBottom: 20 }}>
+                  <TextInput
+                    value={name}
+                    onChangeText={setName}
+                    placeholder="Your name"
+                    placeholderTextColor={colors.muted}
+                    autoFocus
+                    maxLength={40}
+                    style={{
+                      width: '100%',
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: name.trim() ? colors.em : colors.border,
+                      borderRadius: 11,
+                      paddingVertical: 14,
+                      paddingHorizontal: 15,
+                      color: colors.white,
+                      fontSize: 14,
+                      fontFamily: fonts.regular,
+                      fontWeight: '500',
+                    }}
+                  />
+                  {!name.trim() && (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        right: 14,
+                        top: 0,
+                        bottom: 0,
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 9.5,
+                          color: colors.muted,
+                          fontWeight: '700',
+                          fontFamily: fonts.bold,
+                          letterSpacing: 0.76,
+                          textTransform: 'uppercase',
+                        }}
+                      >
+                        Required
+                      </Text>
+                    </View>
+                  )}
+                </View>
+
+                <Text style={[fieldLabel, { marginBottom: 10 }]}>Experience Level</Text>
+                <View style={{ gap: 8 }}>
+                  {EXP_OPTIONS.map((o) => {
+                    const sel = exp === o.id;
+                    return (
+                      <Pressable
+                        key={o.id}
+                        onPress={() => setExp(o.id)}
+                        style={{
+                          backgroundColor: sel ? colors.cardHi : colors.card,
+                          borderWidth: 1,
+                          borderColor: sel ? colors.em : colors.border,
+                          borderRadius: 13,
+                          paddingVertical: 14,
+                          paddingHorizontal: 15,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 13,
+                        }}
+                      >
+                        <Text style={{ fontSize: 22 }}>{o.e}</Text>
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={{
+                              fontSize: 14,
+                              fontWeight: '700',
+                              color: colors.white,
+                              fontFamily: fonts.bold,
+                              letterSpacing: -0.21,
+                            }}
+                          >
+                            {o.l}
+                          </Text>
+                          <Text
+                            style={{
+                              fontSize: 11.5,
+                              color: colors.mutedHi,
+                              fontFamily: fonts.regular,
+                              marginTop: 2,
+                              lineHeight: 16.1,
+                            }}
+                          >
+                            {o.sub}
+                          </Text>
+                        </View>
+                        {sel && (
+                          <View
+                            style={{
+                              width: 20,
+                              height: 20,
+                              borderRadius: 10,
+                              backgroundColor: colors.em,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Icon name="check" size={12} color="#000" strokeWidth={3} />
+                          </View>
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <View style={{ marginTop: 28 }}>
+                  {primaryBtn('Continue', next, !name.trim() || !exp)}
+                </View>
+              </View>
+            )}
+
+            {/* ── Step 2 — demographics ────────────────────────────────── */}
+            {step === 2 && (
+              <View>
+                <Text style={stepTitle}>About you</Text>
+                <Text style={stepSub}>So we can personalize calories, macros, and dose math.</Text>
+
+                {/* Age */}
+                <View style={{ marginBottom: 20 }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'baseline',
+                      marginBottom: 9,
+                    }}
+                  >
+                    <Text style={fieldLabel}>Age</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
+                      <Text
+                        style={{
+                          fontSize: 28,
+                          color: under18 ? '#fb7185' : colors.white,
+                          fontWeight: '800',
+                          fontFamily: fonts.bold,
+                          letterSpacing: -0.84,
+                        }}
+                      >
+                        {age}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          color: colors.mutedHi,
+                          fontWeight: '600',
+                          fontFamily: fonts.mono,
+                        }}
+                      >
+                        yrs
+                      </Text>
+                    </View>
+                  </View>
+                  <AgeSlider
+                    value={age}
+                    onChange={setAge}
+                    accentColor={under18 ? '#fb7185' : colors.em}
+                    trackColor={colors.sub}
+                  />
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      marginTop: 5,
+                    }}
+                  >
+                    {['0', '50', '100'].map((t) => (
+                      <Text
+                        key={t}
+                        style={{
+                          fontSize: 9.5,
+                          color: colors.mutedHi,
+                          fontFamily: fonts.mono,
+                          fontWeight: '600',
+                        }}
+                      >
+                        {t}
+                      </Text>
+                    ))}
+                  </View>
+                  {under18 && (
+                    <View
+                      style={{
+                        marginTop: 10,
+                        paddingVertical: 9,
+                        paddingHorizontal: 11,
+                        backgroundColor: 'rgba(251,113,133,0.1)',
+                        borderWidth: 1,
+                        borderColor: 'rgba(251,113,133,0.3)',
+                        borderRadius: 9,
+                        flexDirection: 'row',
+                        alignItems: 'flex-start',
+                        gap: 8,
+                      }}
+                    >
+                      <Icon name="warn" size={13} color="#fb7185" strokeWidth={2} />
+                      <Text
+                        style={{
+                          flex: 1,
+                          fontSize: 11,
+                          color: '#fb7185',
+                          fontFamily: fonts.bold,
+                          fontWeight: '600',
+                          lineHeight: 15.95,
+                        }}
+                      >
+                        You must be 18 or older to use DOSR.AI. Please adjust your age to
+                        continue.
+                      </Text>
+                    </View>
+                  )}
+                </View>
+
+                {/* Gender */}
+                <View style={{ marginBottom: 20 }}>
+                  <Text style={[fieldLabel, { marginBottom: 9 }]}>Gender</Text>
+                  <View style={{ flexDirection: 'row', gap: 7 }}>
+                    {[
+                      { id: 'male', l: 'Male', e: '♂' },
+                      { id: 'female', l: 'Female', e: '♀' },
+                    ].map((g) => {
+                      const sel = gender === g.id;
+                      return (
+                        <Pressable
+                          key={g.id}
+                          onPress={() => setGender(g.id)}
+                          style={{
+                            flex: 1,
+                            backgroundColor: sel ? colors.em : colors.card,
+                            borderWidth: 1,
+                            borderColor: sel ? 'transparent' : colors.border,
+                            borderRadius: 11,
+                            paddingVertical: 12,
+                            paddingHorizontal: 6,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <Text style={{ fontSize: 16, color: sel ? '#000' : colors.text }}>
+                            {g.e}
+                          </Text>
+                          <Text
+                            style={{
+                              fontSize: 12.5,
+                              fontWeight: '800',
+                              fontFamily: fonts.bold,
+                              letterSpacing: -0.125,
+                              color: sel ? '#000' : colors.text,
+                            }}
+                          >
+                            {g.l}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                {/* Height */}
+                <View style={{ marginBottom: 20 }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: 9,
+                    }}
+                  >
+                    <Text style={fieldLabel}>Height</Text>
+                    {unitToggle(['ft', 'cm'], heightUnit, (u) => setHeightUnit(u as 'ft' | 'cm'))}
+                  </View>
+                  {heightUnit === 'ft' ? (
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <View style={numBox}>
+                        <TextInput
+                          keyboardType="number-pad"
+                          value={String(heightFt)}
+                          onChangeText={(t) => setHeightFt(parseInt(t, 10) || 5)}
+                          style={numInput}
+                        />
+                        <Text style={unitSuffix}>ft</Text>
+                      </View>
+                      <View style={numBox}>
+                        <TextInput
+                          keyboardType="number-pad"
+                          value={String(heightIn)}
+                          onChangeText={(t) => setHeightIn(parseInt(t, 10) || 0)}
+                          style={numInput}
+                        />
+                        <Text style={unitSuffix}>in</Text>
+                      </View>
+                    </View>
+                  ) : (
+                    <View style={numBox}>
+                      <TextInput
+                        keyboardType="number-pad"
+                        value={String(heightCm)}
+                        onChangeText={(t) => setHeightCm(parseInt(t, 10) || 178)}
+                        style={numInput}
+                      />
+                      <Text style={unitSuffix}>cm</Text>
+                    </View>
+                  )}
+                </View>
+
+                {/* Weight */}
+                <View style={{ marginBottom: 24 }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: 9,
+                    }}
+                  >
+                    <Text style={fieldLabel}>Weight</Text>
+                    {unitToggle(['lb', 'kg'], weightUnit, (u) => setWeightUnit(u as 'lb' | 'kg'))}
+                  </View>
+                  {weightUnit === 'lb' ? (
+                    <View style={numBox}>
+                      <TextInput
+                        keyboardType="number-pad"
+                        value={String(weightLb)}
+                        onChangeText={(t) => setWeightLb(parseInt(t, 10) || 180)}
+                        style={numInput}
+                      />
+                      <Text style={unitSuffix}>lb</Text>
+                    </View>
+                  ) : (
+                    <View style={numBox}>
+                      <TextInput
+                        keyboardType="number-pad"
+                        value={String(weightKg)}
+                        onChangeText={(t) => setWeightKg(parseInt(t, 10) || 82)}
+                        style={numInput}
+                      />
+                      <Text style={unitSuffix}>kg</Text>
+                    </View>
+                  )}
+                </View>
+
+                {/* Age guard */}
+                {under18 && (
+                  <View
+                    style={{
+                      backgroundColor: 'rgba(239,68,68,0.1)',
+                      borderWidth: 1,
+                      borderColor: 'rgba(239,68,68,0.32)',
+                      borderRadius: 10,
+                      paddingVertical: 10,
+                      paddingHorizontal: 12,
+                      marginBottom: 14,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <Icon name="warn" size={14} color="#ef4444" />
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        color: '#ef4444',
+                        fontFamily: fonts.bold,
+                        fontWeight: '700',
+                      }}
+                    >
+                      You must be 18 or older to use DOSR.
+                    </Text>
+                  </View>
+                )}
+
+                {primaryBtn('Continue', next, under18 || !gender)}
+              </View>
+            )}
+
+            {/* ── Step 3 — goals ───────────────────────────────────────── */}
+            {step === 3 && (
+              <View>
+                <Text style={stepTitle}>What are your goals?</Text>
+                <Text style={stepSub}>Select all that apply — we&apos;ll tailor your dashboard.</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
+                  {GOAL_OPTIONS.map((g) => {
+                    const sel = goals.includes(g.id);
+                    return (
+                      <Pressable
+                        key={g.id}
+                        onPress={() => toggleGoal(g.id)}
+                        style={{
+                          flexBasis: '47%',
+                          flexGrow: 1,
+                          backgroundColor: sel ? colors.emDim : colors.card,
+                          borderWidth: 1,
+                          borderColor: sel ? colors.em : colors.border,
+                          borderRadius: 13,
+                          paddingVertical: 14,
+                          paddingHorizontal: 12,
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text style={{ fontSize: 26 }}>{g.e}</Text>
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            color: sel ? colors.em : colors.text,
+                            fontWeight: '700',
+                            fontFamily: fonts.bold,
+                            marginTop: 6,
+                            letterSpacing: -0.12,
+                          }}
+                        >
+                          {g.l}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Text
+                  style={{
+                    marginTop: 24,
+                    fontSize: 11,
+                    color: colors.mutedHi,
+                    fontFamily: fonts.regular,
+                    textAlign: 'center',
+                  }}
+                >
+                  {goals.length} selected
+                </Text>
+                <View style={{ marginTop: 16 }}>
+                  {primaryBtn('Continue', next, goals.length === 0)}
+                </View>
+              </View>
+            )}
+
+            {/* ── Step 4 — current compounds + CSV ─────────────────────── */}
+            {step === 4 && (
+              <View>
+                <Text style={stepTitle}>Currently running anything?</Text>
+                <Text style={stepSub}>
+                  Tap any compounds you&apos;re already on. Skip if starting fresh.
+                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {COMMON_COMPOUNDS.map((n) => {
+                    const sel = current.includes(n);
+                    return (
+                      <Pressable
+                        key={n}
+                        onPress={() => toggleCmp(n)}
+                        style={{
+                          backgroundColor: sel ? colors.emDim : colors.card,
+                          borderWidth: 1,
+                          borderColor: sel ? colors.em : colors.border,
+                          borderRadius: 9,
+                          paddingVertical: 9,
+                          paddingHorizontal: 13,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            fontWeight: '600',
+                            fontFamily: fonts.regular,
+                            color: sel ? colors.em : colors.text,
+                            letterSpacing: -0.12,
+                          }}
+                        >
+                          {n}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                {/* CSV import — web-only <input type="file">; the web build never
+                    used the result, so this is a visual-only no-op. */}
+                <View
+                  style={{
+                    marginTop: 24,
+                    paddingTop: 20,
+                    borderTopWidth: 1,
+                    borderTopColor: colors.border,
+                  }}
+                >
+                  <Text style={[fieldLabel, { marginBottom: 10 }]}>Or import from spreadsheet</Text>
+                  <Pressable
+                    onPress={() => {
+                      /* TODO: spreadsheet import — deferred (web used a browser file picker) */
+                    }}
+                    style={{
+                      width: '100%',
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      borderStyle: 'dashed',
+                      borderRadius: 12,
+                      paddingVertical: 14,
+                      alignItems: 'center',
+                      gap: 5,
+                    }}
+                  >
+                    <Icon name="save" size={20} color={csvName ? colors.em : colors.mutedHi} />
+                    <Text
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: '700',
+                        fontFamily: fonts.bold,
+                        color: csvName ? colors.em : colors.text,
+                        letterSpacing: -0.125,
+                      }}
+                    >
+                      {csvName || 'Upload CSV'}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 10.5,
+                        color: colors.mutedHi,
+                        fontFamily: fonts.regular,
+                        fontWeight: '500',
+                      }}
+                    >
+                      name, dose, frequency, half-life
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <View style={{ marginTop: 24 }}>{primaryBtn('Continue', next)}</View>
+              </View>
+            )}
+
+            {/* ── Step 5 — starter protocol ────────────────────────────── */}
+            {step === 5 && (
+              <View>
+                <Text style={stepTitle}>Starter protocol?</Text>
+                <Text style={stepSub}>
+                  We&apos;ll pre-fill your library with these compounds. You can change anything
+                  later.
+                </Text>
+                <View style={{ gap: 9 }}>
+                  {Object.entries(STARTER_PROTOCOLS).map(([k, p]) => {
+                    const sel = starter === k;
+                    return (
+                      <Pressable
+                        key={k}
+                        onPress={() => setStarter(sel ? null : k)}
+                        style={{
+                          backgroundColor: sel ? colors.cardHi : colors.card,
+                          borderWidth: 1,
+                          borderColor: sel ? colors.em : colors.border,
+                          borderRadius: 13,
+                          paddingVertical: 13,
+                          paddingHorizontal: 14,
+                        }}
+                      >
+                        <View
+                          style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <Text
+                              style={{
+                                fontSize: 14,
+                                fontWeight: '700',
+                                color: colors.white,
+                                fontFamily: fonts.bold,
+                                letterSpacing: -0.21,
+                              }}
+                            >
+                              {p.l}
+                            </Text>
+                            <Text
+                              style={{
+                                fontSize: 11.5,
+                                color: colors.mutedHi,
+                                fontFamily: fonts.regular,
+                                marginTop: 1.5,
+                              }}
+                            >
+                              {p.sub}
+                            </Text>
+                            <View
+                              style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 8 }}
+                            >
+                              {p.cmpds.map((c) => (
+                                <Text
+                                  key={c}
+                                  style={{
+                                    fontSize: 9.5,
+                                    fontFamily: fonts.mono,
+                                    color: sel ? colors.em : colors.mutedHi,
+                                    backgroundColor: sel ? colors.emDim : colors.surface,
+                                    paddingVertical: 2,
+                                    paddingHorizontal: 7,
+                                    borderRadius: 5,
+                                    fontWeight: '600',
+                                    letterSpacing: 0.19,
+                                    overflow: 'hidden',
+                                  }}
+                                >
+                                  {c}
+                                </Text>
+                              ))}
+                            </View>
+                          </View>
+                          {sel && (
+                            <View
+                              style={{
+                                width: 20,
+                                height: 20,
+                                borderRadius: 10,
+                                backgroundColor: colors.em,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                marginLeft: 8,
+                              }}
+                            >
+                              <Icon name="check" size={12} color="#000" strokeWidth={3} />
+                            </View>
+                          )}
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <View style={{ marginTop: 24 }}>{primaryBtn('Continue', next)}</View>
+              </View>
+            )}
+
+            {/* ── Step 6 — done ────────────────────────────────────────── */}
+            {step === 6 && (
+              <View style={{ alignItems: 'center', paddingTop: 40 }}>
+                <View
+                  style={{
+                    width: 80,
+                    height: 80,
+                    borderRadius: 40,
+                    backgroundColor: colors.em,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginBottom: 18,
+                  }}
+                >
+                  <Icon name="check" size={38} color="#000" strokeWidth={3} />
+                </View>
+                <Text
+                  style={{
+                    fontSize: 28,
+                    fontWeight: '800',
+                    color: colors.white,
+                    fontFamily: fonts.bold,
+                    letterSpacing: -0.84,
+                  }}
+                >
+                  You&apos;re all set!
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 13,
+                    color: colors.mutedHi,
+                    fontFamily: fonts.regular,
+                    marginTop: 10,
+                    lineHeight: 20.15,
+                    maxWidth: 280,
+                    textAlign: 'center',
+                  }}
+                >
+                  Your dashboard is configured around your goals. Tap below to start tracking.
+                </Text>
+
+                {/* Summary */}
+                <View
+                  style={{
+                    backgroundColor: colors.card,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 14,
+                    paddingVertical: 14,
+                    paddingHorizontal: 16,
+                    marginTop: 24,
+                    width: '100%',
+                  }}
+                >
+                  <Text style={[fieldLabel, { marginBottom: 10 }]}>Your setup</Text>
+                  <View style={{ gap: 7 }}>
+                    {[
+                      { l: 'Name', v: name || 'Friend' },
+                      {
+                        l: 'Experience',
+                        v: exp === 'new' ? 'New' : exp === 'some' ? 'Some experience' : 'Advanced',
+                      },
+                      { l: 'Goals', v: goals.length ? `${goals.length} selected` : '—' },
+                      {
+                        l: 'Starting',
+                        v: `${
+                          current.length || (starter ? STARTER_PROTOCOLS[starter].cmpds.length : 0)
+                        } compounds`,
+                      },
+                    ].map((s) => (
+                      <View
+                        key={s.l}
+                        style={{
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 11.5,
+                            color: colors.mutedHi,
+                            fontFamily: fonts.regular,
+                            fontWeight: '600',
+                          }}
+                        >
+                          {s.l}
+                        </Text>
+                        <Text
+                          style={{
+                            fontSize: 12.5,
+                            color: colors.white,
+                            fontFamily: fonts.bold,
+                            fontWeight: '700',
+                            letterSpacing: -0.125,
+                          }}
+                        >
+                          {s.v}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+
+                <View style={{ marginTop: 28, width: '100%' }}>
+                  {primaryBtn('Open my dashboard', finish, false, true)}
+                </View>
+              </View>
+            )}
+          </Animated.View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  root: { flex: 1, padding: 24 },
-  progress: { flexDirection: 'row', gap: 6, justifyContent: 'center', paddingVertical: 12 },
-  dot: { width: 22, height: 4, borderRadius: 2 },
-  body: { flex: 1, justifyContent: 'center' },
-  center: { alignItems: 'center', gap: 12 },
-  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.6, textAlign: 'center' },
-  sub: { fontSize: 14, lineHeight: 20, textAlign: 'center', maxWidth: 300 },
-  ageRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 14,
-    marginTop: 6,
-  },
-  checkbox: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  ageText: { flex: 1, fontSize: 13.5, fontWeight: '600' },
-  goalGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginTop: 8 },
-  goalChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
-  goalText: { fontSize: 13, fontWeight: '700' },
-  footer: { gap: 14, paddingBottom: 8 },
-  signinLink: { fontSize: 13, textAlign: 'center', fontWeight: '600' },
-});

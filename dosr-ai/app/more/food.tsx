@@ -1,235 +1,1497 @@
-// Nutrition — food logging, macro totals vs goals, water tracking. Ported
-// from the web build's NutritionScreen (App.jsx.txt:9905).
+// Nutrition — day navigator, calorie ring, macro tracking, water, meal
+// sections. Ported fresh from the web build's NutritionScreen (App.jsx.txt:9905)
+// plus its NutritionWaterCard, AddFoodModal and GoalsModal.
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
 import { usePersistentState } from '../../lib/storage';
 import { haptic } from '../../lib/haptics';
-import { Card, EmptyState, PrimaryButton, ScreenScroll, SectionLabel, TextField } from '../../components/ui';
+import { fonts } from '../../lib/theme';
+import { FOOD_DB, MEAL_TYPES, type Food, type FoodLog, type Goals } from '../../lib/foods';
+import {
+  ACTIVITY_FACTORS,
+  GOAL_FACTORS,
+  computeNutritionGoalsFromDemographics,
+  type Demographics,
+  type NutritionGoals,
+} from '../../lib/demographics';
 import { Icon } from '../../components/Icon';
-import { ListSkeleton } from '../../components/Skeleton';
+import { DemographicsSheet } from '../../components/DemographicsSheet';
 
-type FoodLog = { id: number; date: string; name: string; cal: number; p: number; c: number; f: number };
-type Goals = { cal: number; p: number; c: number; f: number };
+const GOALS_DEFAULT: Goals = { cal: 2200, p: 165, c: 220, f: 70, fib: 30, water: 8 };
+const MACRO_COLORS = { p: '#fb7185', c: '#fbbf24', f: '#22d3ee', fib: '#84cc16' };
 
-const num = (s: string) => {
-  const n = parseFloat(s);
-  return isNaN(n) ? 0 : n;
-};
-const todayStr = () => new Date().toISOString().split('T')[0];
-
-function Ring({ label, value, goal, unit }: { label: string; value: number; goal: number; unit: string }) {
-  const { colors } = useTheme();
-  const pct = goal > 0 ? Math.min(100, (value / goal) * 100) : 0;
-  const over = value > goal && goal > 0;
+// ── Meal icons — small custom SVGs (not in the shared icon set) ──────────────
+function MealIcon({ name, size, color }: { name: string; size: number; color: string }) {
+  const props = {
+    fill: 'none' as const,
+    stroke: color,
+    strokeWidth: 1.8,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+  };
   return (
-    <View style={[styles.macro, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Text style={[styles.macroLabel, { color: colors.mutedHi }]}>{label}</Text>
-      <Text style={[styles.macroVal, { color: over ? colors.amber : colors.white }]}>
-        {Math.round(value)}
-        <Text style={[styles.macroGoal, { color: colors.muted }]}>
-          /{goal}{unit}
-        </Text>
-      </Text>
-      <View style={[styles.track, { backgroundColor: colors.bg }]}>
-        <View
-          style={[styles.fill, { width: `${pct}%`, backgroundColor: over ? colors.amber : colors.em }]}
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      {name === 'breakfast' && (
+        <>
+          <Path d="M3 18h18" {...props} />
+          <Path d="M5 14a7 7 0 0114 0" {...props} />
+          <Path d="M12 2v4" {...props} />
+          <Path d="M4 10l2 1.5" {...props} />
+          <Path d="M20 10l-2 1.5" {...props} />
+        </>
+      )}
+      {name === 'lunch' && (
+        <>
+          <Circle cx={12} cy={12} r={9} {...props} />
+          <Circle cx={12} cy={12} r={5} {...props} />
+        </>
+      )}
+      {name === 'dinner' && (
+        <Path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" {...props} />
+      )}
+      {name === 'snack' && (
+        <>
+          <Path d="M12 6c-2-3-6-3-7 0-1 3 1 8 4 11 1 1 2 1 3 0 1 1 2 1 3 0 3-3 5-8 4-11-1-3-5-3-7 0z" {...props} />
+          <Path d="M12 6c0-2 1-3 2-4" {...props} />
+        </>
+      )}
+    </Svg>
+  );
+}
+
+// ── Calorie progress ring ────────────────────────────────────────────────────
+function CalorieRing({ pct, value, goal }: { pct: number; value: number; goal: number }) {
+  const { colors, accent } = useTheme();
+  const circ = 2 * Math.PI * 44;
+  return (
+    <View
+      style={{
+        width: 104,
+        height: 104,
+        borderRadius: 52,
+        boxShadow: `0px 0px 20px rgba(${accent.rgb}, 0.6)`,
+      }}
+    >
+      <Svg width={104} height={104} viewBox="0 0 104 104">
+        <Defs>
+          <LinearGradient id="nutriRing" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={colors.em} />
+            <Stop offset="1" stopColor={colors.emHi} />
+          </LinearGradient>
+        </Defs>
+        <Circle cx={52} cy={52} r={44} fill="none" stroke={colors.sub} strokeWidth={6} />
+        <Circle
+          cx={52}
+          cy={52}
+          r={44}
+          fill="none"
+          stroke="url(#nutriRing)"
+          strokeWidth={6}
+          strokeLinecap="round"
+          strokeDasharray={`${(pct / 100) * circ} ${circ}`}
+          rotation={-90}
+          originX={52}
+          originY={52}
         />
+      </Svg>
+      <View
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: 0,
+          bottom: 0,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Text style={{ fontSize: 24, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.72 }}>
+          {value}
+        </Text>
+        <Text
+          style={{
+            fontSize: 8.5,
+            color: colors.mutedHi,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            letterSpacing: 1,
+            textTransform: 'uppercase',
+            marginTop: 2,
+          }}
+        >
+          of {goal}
+        </Text>
+        <Text style={{ fontSize: 8, color: colors.em, fontWeight: '700', fontFamily: fonts.mono, marginTop: 1 }}>
+          cal
+        </Text>
       </View>
     </View>
   );
 }
 
-export default function FoodScreen() {
+// ── Water card ───────────────────────────────────────────────────────────────
+function WaterCard({ water, addWater, goal }: { water: number; addWater: (d: number) => void; goal: number }) {
   const { colors } = useTheme();
-  const [logs, setLogs, hydrated] = usePersistentState<FoodLog[]>('nutritionLogs', []);
-  const [goals, setGoals] = usePersistentState<Goals>('nutritionGoals', {
-    cal: 2200,
-    p: 165,
-    c: 220,
-    f: 70,
-  });
-  const [water, setWater] = usePersistentState<{ id: number; date: string }[]>('water', []);
-  const [editGoals, setEditGoals] = useState(false);
-  const [goalForm, setGoalForm] = useState<Record<string, string>>({});
-
-  const [name, setName] = useState('');
-  const [cal, setCal] = useState('');
-  const [p, setP] = useState('');
-  const [c, setC] = useState('');
-  const [f, setF] = useState('');
-
-  const today = todayStr();
-  const todayLogs = useMemo(() => logs.filter((l) => l.date === today), [logs, today]);
-  const totals = useMemo(
-    () =>
-      todayLogs.reduce(
-        (acc, l) => ({ cal: acc.cal + l.cal, p: acc.p + l.p, c: acc.c + l.c, f: acc.f + l.f }),
-        { cal: 0, p: 0, c: 0, f: 0 },
-      ),
-    [todayLogs],
-  );
-  const waterToday = water.filter((w) => w.date === today).length;
-
-  const addFood = () => {
-    if (!name.trim()) return;
-    haptic('medium');
-    setLogs((prev) => [
-      ...prev,
-      { id: Date.now(), date: today, name: name.trim(), cal: num(cal), p: num(p), c: num(c), f: num(f) },
-    ]);
-    setName('');
-    setCal('');
-    setP('');
-    setC('');
-    setF('');
-  };
-
-  const saveGoals = () => {
-    haptic('success');
-    setGoals({
-      cal: num(goalForm.cal) || goals.cal,
-      p: num(goalForm.p) || goals.p,
-      c: num(goalForm.c) || goals.c,
-      f: num(goalForm.f) || goals.f,
-    });
-    setEditGoals(false);
-  };
-
-  if (!hydrated) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <ListSkeleton rows={5} />
-      </View>
-    );
-  }
-
   return (
-    <ScreenScroll>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Ring label="CAL" value={totals.cal} goal={goals.cal} unit="" />
-        <Ring label="PROTEIN" value={totals.p} goal={goals.p} unit="g" />
-        <Ring label="CARBS" value={totals.c} goal={goals.c} unit="g" />
-        <Ring label="FAT" value={totals.f} goal={goals.f} unit="g" />
-      </View>
-
-      <Pressable
-        onPress={() => {
-          setGoalForm({
-            cal: String(goals.cal),
-            p: String(goals.p),
-            c: String(goals.c),
-            f: String(goals.f),
-          });
-          setEditGoals((v) => !v);
-        }}
-      >
-        <Text style={[styles.editGoals, { color: colors.mutedHi }]}>
-          {editGoals ? 'Cancel' : 'Edit macro goals'}
+    <View
+      style={{
+        backgroundColor: colors.card,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 13,
+        paddingVertical: 12,
+        paddingHorizontal: 14,
+        boxShadow: '0px 0px 16px rgba(34,211,238,0.3)',
+      }}
+    >
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 9 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+          <View
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 9,
+              backgroundColor: 'rgba(34,211,238,0.14)',
+              borderWidth: 1,
+              borderColor: 'rgba(34,211,238,0.32)',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon name="droplet" size={15} color="#22d3ee" />
+          </View>
+          <View>
+            <Text style={{ fontSize: 12.5, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13 }}>
+              Hydration
+            </Text>
+            <Text style={{ fontSize: 10.5, color: colors.mutedHi, marginTop: 1, fontFamily: fonts.mono, fontWeight: '500' }}>
+              {water * 8}oz of {goal * 8}oz
+            </Text>
+          </View>
+        </View>
+        <Text style={{ fontSize: 14, color: '#22d3ee', fontWeight: '800', fontFamily: fonts.mono }}>
+          {water}/{goal}
         </Text>
-      </Pressable>
-      {editGoals && (
-        <Card>
-          <View style={{ gap: 10 }}>
-            {(['cal', 'p', 'c', 'f'] as const).map((k) => (
-              <TextField
-                key={k}
-                label={{ cal: 'CALORIES', p: 'PROTEIN (g)', c: 'CARBS (g)', f: 'FAT (g)' }[k]}
-                value={goalForm[k] ?? ''}
-                onChangeText={(v) => setGoalForm((pr) => ({ ...pr, [k]: v }))}
-                keyboardType="number-pad"
-              />
-            ))}
-            <PrimaryButton label="Save goals" icon="save" onPress={saveGoals} />
-          </View>
-        </Card>
-      )}
-
-      {/* Water */}
-      <Card style={styles.waterRow}>
-        <Icon name="droplet" size={20} color={colors.cyan} filled />
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.waterTitle, { color: colors.white }]}>Water</Text>
-          <Text style={[styles.waterSub, { color: colors.mutedHi }]}>{waterToday} cups today</Text>
-        </View>
-        <Pressable
-          onPress={() => {
-            haptic('light');
-            setWater((prev) => [...prev, { id: Date.now(), date: today }]);
-          }}
-          style={[styles.waterBtn, { backgroundColor: colors.emDim, borderColor: colors.emLine }]}
-        >
-          <Icon name="plus" size={14} color={colors.em} strokeWidth={2.6} />
-        </Pressable>
-      </Card>
-
-      {/* Add food */}
-      <Card>
-        <View style={{ gap: 10 }}>
-          <Text style={[styles.cardTitle, { color: colors.white }]}>Log food</Text>
-          <TextField label="FOOD" value={name} onChangeText={setName} placeholder="Chicken & rice" />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <View style={{ flex: 1 }}>
-              <TextField label="CAL" value={cal} onChangeText={setCal} keyboardType="number-pad" placeholder="0" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <TextField label="P" value={p} onChangeText={setP} keyboardType="number-pad" placeholder="0" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <TextField label="C" value={c} onChangeText={setC} keyboardType="number-pad" placeholder="0" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <TextField label="F" value={f} onChangeText={setF} keyboardType="number-pad" placeholder="0" />
-            </View>
-          </View>
-          <PrimaryButton label="Add to today" icon="plus" onPress={addFood} />
-        </View>
-      </Card>
-
-      <SectionLabel>Today&apos;s log</SectionLabel>
-      {todayLogs.length === 0 ? (
-        <EmptyState icon="flask" title="Nothing logged today" sub="Add meals to track macros against your goals." />
-      ) : (
-        todayLogs.map((l) => (
-          <Card key={l.id} style={styles.foodRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.foodName, { color: colors.white }]}>{l.name}</Text>
-              <Text style={[styles.foodMacros, { color: colors.mutedHi }]}>
-                {l.cal} cal · {l.p}p · {l.c}c · {l.f}f
-              </Text>
-            </View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 5 }}>
+        {Array.from({ length: goal }).map((_, i) => {
+          const filled = i < water;
+          return (
             <Pressable
+              key={i}
               onPress={() => {
-                haptic('soft');
-                setLogs((prev) => prev.filter((x) => x.id !== l.id));
+                haptic('light');
+                addWater(i < water ? -1 : 1);
               }}
-              hitSlop={8}
-              style={[styles.del, { borderColor: colors.border }]}
+              style={{ flex: 1, height: 30 }}
             >
-              <Icon name="x" size={13} color={colors.muted} />
+              <Svg viewBox="0 0 24 30" width="100%" height="100%">
+                <Path
+                  d="M5 4 L19 4 L17 26 Q12 28 7 26 Z"
+                  fill="none"
+                  stroke="rgba(34,211,238,0.4)"
+                  strokeWidth={1.5}
+                  strokeLinejoin="round"
+                />
+                {filled && (
+                  <Path d="M5.5 4.5 L18.5 4.5 L16.5 25.5 Q12 27.5 7.5 25.5 Z" fill="rgba(34,211,238,0.8)" />
+                )}
+              </Svg>
             </Pressable>
-          </Card>
-        ))
-      )}
-    </ScreenScroll>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  macro: { flex: 1, borderWidth: 1, borderRadius: 12, padding: 9, gap: 5 },
-  macroLabel: { fontSize: 8.5, fontWeight: '700', letterSpacing: 0.5 },
-  macroVal: { fontSize: 15, fontWeight: '800' },
-  macroGoal: { fontSize: 9, fontWeight: '600' },
-  track: { height: 4, borderRadius: 2, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 2 },
-  editGoals: { fontSize: 12, fontWeight: '600', textAlign: 'center', marginTop: -4 },
-  waterRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  waterTitle: { fontSize: 13.5, fontWeight: '700' },
-  waterSub: { fontSize: 11, marginTop: 1 },
-  waterBtn: { width: 34, height: 34, borderRadius: 9, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  cardTitle: { fontSize: 14, fontWeight: '800' },
-  foodRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  foodName: { fontSize: 13, fontWeight: '700' },
-  foodMacros: { fontSize: 11, marginTop: 2 },
-  del: { width: 30, height: 30, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-});
+// ── Food row (search / favorites list) ──────────────────────────────────────
+function FoodRow({
+  food,
+  fav,
+  onPick,
+  onToggleFav,
+}: {
+  food: Food;
+  fav: boolean;
+  onPick: () => void;
+  onToggleFav: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingVertical: 8,
+        paddingHorizontal: 10,
+        backgroundColor: colors.card,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 10,
+      }}
+    >
+      <Pressable style={{ flex: 1 }} onPress={onPick}>
+        <Text style={{ fontSize: 11.5, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.115 }}>
+          {food.name}
+        </Text>
+        <Text style={{ fontSize: 10, color: colors.mutedHi, marginTop: 1, fontFamily: fonts.mono, fontWeight: '500' }}>
+          {food.brand} · {food.serv} · {food.cal}cal · {food.p}p {food.c}c {food.f}f
+        </Text>
+      </Pressable>
+      <Pressable onPress={onToggleFav} style={{ padding: 5 }}>
+        <Icon name="star" size={14} color={fav ? '#fbbf24' : colors.mutedHi} filled={fav} />
+      </Pressable>
+    </View>
+  );
+}
+
+// ── Add Food bottom sheet ────────────────────────────────────────────────────
+function AddFoodSheet({
+  mealId,
+  favorites,
+  onToggleFav,
+  onClose,
+  onSave,
+}: {
+  mealId: string;
+  favorites: string[];
+  onToggleFav: (id: string) => void;
+  onClose: () => void;
+  onSave: (food: Food, servings: number) => void;
+}) {
+  const { colors } = useTheme();
+  const [tab, setTab] = useState<'search' | 'barcode' | 'favs'>('search');
+  const [search, setSearch] = useState('');
+  const [picked, setPicked] = useState<Food | null>(null);
+  const [servings, setServings] = useState(1);
+  const [barcodeInput, setBarcodeInput] = useState('');
+  const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState('');
+
+  const filtered = search
+    ? FOOD_DB.filter(
+        (f) =>
+          f.name.toLowerCase().includes(search.toLowerCase()) ||
+          f.brand.toLowerCase().includes(search.toLowerCase()),
+      ).slice(0, 40)
+    : FOOD_DB.slice(0, 50);
+  const favs = FOOD_DB.filter((f) => favorites.includes(f.id));
+  const mealLabel = MEAL_TYPES.find((m) => m.id === mealId)?.l || mealId;
+
+  const lookupBarcode = async (code: string) => {
+    setScanning(true);
+    setScanError('');
+    try {
+      const res = await fetch(
+        `https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(code)}.json`,
+      );
+      const data = await res.json();
+      if (data.status !== 1 || !data.product) {
+        setScanError(`I couldn't find ${code} in the database. Try searching by name instead.`);
+        setScanning(false);
+        return;
+      }
+      const p = data.product;
+      const n = p.nutriments || {};
+      const cal100 =
+        n['energy-kcal_100g'] ?? n['energy-kcal'] ?? Math.round((n['energy_100g'] ?? 0) / 4.184);
+      setPicked({
+        id: `off_${code}`,
+        name: p.product_name || p.generic_name || `Product ${code}`,
+        brand: p.brands || 'Generic',
+        serv: '100g',
+        cal: Math.round(cal100 || 0),
+        p: Math.round((n['proteins_100g'] ?? 0) * 10) / 10,
+        c: Math.round((n['carbohydrates_100g'] ?? 0) * 10) / 10,
+        f: Math.round((n['fat_100g'] ?? 0) * 10) / 10,
+        fib: Math.round((n['fiber_100g'] ?? 0) * 10) / 10,
+        cat: 'scanned',
+      });
+      setScanning(false);
+    } catch {
+      setScanError("I couldn't reach the food database. Check your connection and try again.");
+      setScanning(false);
+    }
+  };
+
+  const submitBarcode = () => {
+    const code = barcodeInput.replace(/\D/g, '');
+    if (code.length < 8 || code.length > 14) {
+      setScanError("Barcodes are usually 8-14 digits — looks like that one's off.");
+      return;
+    }
+    lookupBarcode(code);
+  };
+
+  const IS = {
+    width: '100%' as const,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 11,
+    paddingVertical: 11,
+    paddingHorizontal: 13,
+    color: colors.white,
+    fontSize: 13,
+    fontFamily: fonts.regular,
+    fontWeight: '500' as const,
+  };
+  const TABS = [
+    { id: 'search', l: 'Search', ic: 'search' as const },
+    { id: 'barcode', l: 'Barcode', ic: 'calc' as const },
+    { id: 'favs', l: 'Favorites', ic: 'heart' as const },
+  ];
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+          <Pressable style={{ flex: 1 }} onPress={onClose} />
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderWidth: 1,
+              borderColor: colors.border,
+              maxHeight: '90%',
+            }}
+          >
+            <ScrollView
+              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View
+                style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 16 }}
+              />
+              <View
+                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}
+              >
+                <View>
+                  <Text style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.475 }}>
+                    Add Food
+                  </Text>
+                  <Text style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular }}>
+                    {mealLabel}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={onClose}
+                  style={{
+                    backgroundColor: colors.sub,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 9,
+                    width: 30,
+                    height: 30,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="x" size={13} color={colors.muted} />
+                </Pressable>
+              </View>
+
+              {!picked && (
+                <>
+                  {/* Tabs */}
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      gap: 5,
+                      backgroundColor: colors.card,
+                      padding: 4,
+                      borderRadius: 11,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      marginBottom: 12,
+                    }}
+                  >
+                    {TABS.map((t) => {
+                      const active = tab === t.id;
+                      return (
+                        <Pressable
+                          key={t.id}
+                          onPress={() => setTab(t.id as any)}
+                          style={{
+                            flex: 1,
+                            backgroundColor: active ? colors.em : 'transparent',
+                            borderRadius: 8,
+                            paddingVertical: 8,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 5,
+                          }}
+                        >
+                          <Icon name={t.ic} size={11} color={active ? '#000' : colors.mutedHi} filled={active} />
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              fontWeight: '700',
+                              fontFamily: fonts.bold,
+                              color: active ? '#000' : colors.mutedHi,
+                            }}
+                          >
+                            {t.l}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+
+                  {tab === 'search' && (
+                    <>
+                      <TextInput
+                        value={search}
+                        onChangeText={setSearch}
+                        placeholder={`Search ${FOOD_DB.length} foods…`}
+                        placeholderTextColor={colors.muted}
+                        style={[IS, { marginBottom: 10 }]}
+                      />
+                      <View style={{ gap: 5 }}>
+                        {filtered.map((food) => (
+                          <FoodRow
+                            key={food.id}
+                            food={food}
+                            fav={favorites.includes(food.id)}
+                            onPick={() => setPicked(food)}
+                            onToggleFav={() => onToggleFav(food.id)}
+                          />
+                        ))}
+                        {filtered.length === 0 && (
+                          <Text style={{ fontSize: 12, color: colors.muted, textAlign: 'center', paddingVertical: 20, fontFamily: fonts.regular }}>
+                            No foods match &quot;{search}&quot;
+                          </Text>
+                        )}
+                      </View>
+                    </>
+                  )}
+
+                  {tab === 'barcode' && (
+                    <View style={{ gap: 10 }}>
+                      <View
+                        style={{
+                          backgroundColor: colors.card,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          borderRadius: 13,
+                          padding: 14,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 10,
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 36,
+                            height: 36,
+                            borderRadius: 10,
+                            backgroundColor: colors.emDim,
+                            borderWidth: 1,
+                            borderColor: colors.emLine,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Icon name="calc" size={16} color={colors.em} strokeWidth={2} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontSize: 13, fontWeight: '800', color: colors.white, fontFamily: fonts.bold }}>
+                            Barcode lookup
+                          </Text>
+                          <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 1 }}>
+                            OpenFoodFacts · 3M+ products
+                          </Text>
+                        </View>
+                      </View>
+                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                        <TextInput
+                          value={barcodeInput}
+                          onChangeText={(v) => {
+                            setBarcodeInput(v);
+                            setScanError('');
+                          }}
+                          placeholder="UPC (8–14 digits)"
+                          placeholderTextColor={colors.muted}
+                          keyboardType="number-pad"
+                          style={[IS, { flex: 1, fontFamily: fonts.mono }]}
+                        />
+                        <Pressable
+                          onPress={submitBarcode}
+                          disabled={!barcodeInput.trim() || scanning}
+                          style={{
+                            backgroundColor: barcodeInput.trim() ? colors.emDim : colors.sub,
+                            borderWidth: 1,
+                            borderColor: barcodeInput.trim() ? colors.emLine : colors.border,
+                            borderRadius: 9,
+                            paddingHorizontal: 14,
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              fontWeight: '800',
+                              fontFamily: fonts.bold,
+                              color: barcodeInput.trim() ? colors.em : colors.muted,
+                            }}
+                          >
+                            {scanning ? '…' : 'Look up'}
+                          </Text>
+                        </Pressable>
+                      </View>
+                      {!!scanError && (
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'flex-start',
+                            gap: 8,
+                            paddingVertical: 9,
+                            paddingHorizontal: 11,
+                            backgroundColor: 'rgba(251,113,133,0.08)',
+                            borderWidth: 1,
+                            borderColor: 'rgba(251,113,133,0.3)',
+                            borderRadius: 10,
+                          }}
+                        >
+                          <Icon name="warn" size={12} color="#fb7185" />
+                          <Text style={{ flex: 1, fontSize: 11, color: '#fb7185', fontFamily: fonts.regular, fontWeight: '600', lineHeight: 15.4 }}>
+                            {scanError}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                  )}
+
+                  {tab === 'favs' &&
+                    (favs.length === 0 ? (
+                      <View
+                        style={{
+                          backgroundColor: colors.card,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          borderStyle: 'dashed',
+                          borderRadius: 12,
+                          paddingVertical: 22,
+                          paddingHorizontal: 16,
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text style={{ fontSize: 12, color: colors.text, fontWeight: '700', fontFamily: fonts.bold }}>
+                          No favorites yet.
+                        </Text>
+                        <Text style={{ fontSize: 11, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular, textAlign: 'center' }}>
+                          Tap the star on any food and I&apos;ll keep them here for you.
+                        </Text>
+                      </View>
+                    ) : (
+                      <View style={{ gap: 5 }}>
+                        {favs.map((food) => (
+                          <FoodRow
+                            key={food.id}
+                            food={food}
+                            fav
+                            onPick={() => setPicked(food)}
+                            onToggleFav={() => onToggleFav(food.id)}
+                          />
+                        ))}
+                      </View>
+                    ))}
+                </>
+              )}
+
+              {picked && (
+                <View style={{ gap: 12 }}>
+                  <View
+                    style={{
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      borderRadius: 12,
+                      paddingVertical: 13,
+                      paddingHorizontal: 14,
+                    }}
+                  >
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.21 }}>
+                      {picked.name}
+                    </Text>
+                    <Text style={{ fontSize: 11, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular }}>
+                      {picked.brand} · {picked.serv}
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 6, marginTop: 11 }}>
+                      {[
+                        { l: 'Cal', v: String(Math.round(picked.cal * servings)), c: colors.em },
+                        { l: 'P', v: `${Math.round(picked.p * servings)}g`, c: MACRO_COLORS.p },
+                        { l: 'C', v: `${Math.round(picked.c * servings)}g`, c: MACRO_COLORS.c },
+                        { l: 'F', v: `${Math.round(picked.f * servings)}g`, c: MACRO_COLORS.f },
+                      ].map((s) => (
+                        <View
+                          key={s.l}
+                          style={{
+                            flex: 1,
+                            backgroundColor: colors.surface,
+                            borderWidth: 1,
+                            borderColor: colors.border,
+                            borderRadius: 8,
+                            paddingVertical: 7,
+                            alignItems: 'center',
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 9,
+                              color: colors.mutedHi,
+                              fontWeight: '700',
+                              fontFamily: fonts.bold,
+                              letterSpacing: 0.72,
+                              textTransform: 'uppercase',
+                            }}
+                          >
+                            {s.l}
+                          </Text>
+                          <Text style={{ fontSize: 13, color: s.c, fontWeight: '800', fontFamily: fonts.mono, marginTop: 2 }}>
+                            {s.v}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                  <View>
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        color: colors.mutedHi,
+                        fontWeight: '700',
+                        fontFamily: fonts.bold,
+                        letterSpacing: 1,
+                        textTransform: 'uppercase',
+                        marginBottom: 8,
+                      }}
+                    >
+                      Servings
+                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <Pressable
+                        onPress={() => setServings((s) => Math.max(0.25, Math.round((s - 0.25) * 100) / 100))}
+                        style={{
+                          width: 38,
+                          height: 38,
+                          borderRadius: 10,
+                          backgroundColor: colors.card,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Text style={{ color: colors.text, fontSize: 18, fontWeight: '600' }}>−</Text>
+                      </Pressable>
+                      <View
+                        style={{
+                          flex: 1,
+                          backgroundColor: colors.bg,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          borderRadius: 10,
+                          paddingVertical: 10,
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text style={{ color: colors.white, fontSize: 14, fontFamily: fonts.mono, fontWeight: '700' }}>
+                          {servings}
+                        </Text>
+                      </View>
+                      <Pressable
+                        onPress={() => setServings((s) => Math.round((s + 0.25) * 100) / 100)}
+                        style={{
+                          width: 38,
+                          height: 38,
+                          borderRadius: 10,
+                          backgroundColor: colors.card,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Text style={{ color: colors.text, fontSize: 18, fontWeight: '600' }}>+</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                  <Pressable
+                    onPress={() => onSave(picked, servings)}
+                    style={{ backgroundColor: colors.em, paddingVertical: 13, borderRadius: 11, alignItems: 'center' }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+                      Add to {mealLabel}
+                    </Text>
+                  </Pressable>
+                  <Pressable onPress={() => setPicked(null)} style={{ alignItems: 'center', padding: 6 }}>
+                    <Text style={{ fontSize: 11, fontWeight: '600', fontFamily: fonts.bold, color: colors.mutedHi }}>
+                      ← Pick a different food
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+// ── Goals bottom sheet ───────────────────────────────────────────────────────
+function GoalsSheet({
+  goals,
+  setGoals,
+  demographics,
+  onClose,
+  onEditDemographics,
+}: {
+  goals: Goals;
+  setGoals: (g: Goals) => void;
+  demographics: Demographics | null;
+  onClose: () => void;
+  onEditDemographics: () => void;
+}) {
+  const { colors } = useTheme();
+  const [g, setG] = useState<Goals>(goals);
+
+  const hasDemo = !!(
+    demographics &&
+    demographics.age &&
+    demographics.gender &&
+    demographics.heightCm &&
+    demographics.weightKg
+  );
+
+  // Personalized presets via the shared computeNutritionGoalsFromDemographics
+  // (honours activity + goal). Generic fallback when demographics aren't set.
+  const presets = useMemo(() => {
+    if (!hasDemo || !demographics) {
+      return [
+        { l: 'Cut', cal: 2200, p: 200, c: 200, f: 60, fib: 30 },
+        { l: 'Recomp', cal: 2600, p: 200, c: 280, f: 75, fib: 35 },
+        { l: 'Lean Bulk', cal: 3000, p: 200, c: 350, f: 85, fib: 35 },
+        { l: 'Bulk', cal: 3400, p: 200, c: 420, f: 95, fib: 40 },
+      ];
+    }
+    const buildFor = (label: string, goalKey: 'cut' | 'maintain' | 'bulk') => {
+      const n =
+        computeNutritionGoalsFromDemographics({ ...demographics, goal: goalKey }) ||
+        ({ cal: 0, p: 0, c: 0, f: 0, fib: 0 } as NutritionGoals);
+      return { l: label, cal: n.cal, p: n.p, c: n.c, f: n.f, fib: n.fib };
+    };
+    return [
+      buildFor('Cut', 'cut'),
+      buildFor('Maintain', 'maintain'),
+      buildFor('Lean Bulk', 'bulk'),
+    ];
+  }, [hasDemo, demographics]);
+
+  const activityLabel = demographics?.activity
+    ? ACTIVITY_FACTORS[demographics.activity].l
+    : null;
+  const goalLabel = demographics?.goal ? GOAL_FACTORS[demographics.goal].l : null;
+
+  const IS = {
+    flex: 2,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 9,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    color: colors.white,
+    fontSize: 13,
+    fontFamily: fonts.mono,
+    fontWeight: '600' as const,
+  };
+  const LS = {
+    fontSize: 10,
+    color: colors.mutedHi,
+    fontWeight: '700' as const,
+    fontFamily: fonts.bold,
+    letterSpacing: 1,
+    textTransform: 'uppercase' as const,
+    marginBottom: 5,
+  };
+  const FIELDS: { k: keyof Goals; l: string; u: string }[] = [
+    { k: 'cal', l: 'Calories', u: '' },
+    { k: 'p', l: 'Protein', u: 'g' },
+    { k: 'c', l: 'Carbs', u: 'g' },
+    { k: 'f', l: 'Fat', u: 'g' },
+    { k: 'fib', l: 'Fiber', u: 'g' },
+    { k: 'water', l: 'Water (cups)', u: '' },
+  ];
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+          <Pressable style={{ flex: 1 }} onPress={onClose} />
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderWidth: 1,
+              borderColor: colors.border,
+              maxHeight: '90%',
+            }}
+          >
+            <ScrollView
+              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View
+                style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 16 }}
+              />
+              <View
+                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}
+              >
+                <View>
+                  <Text style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.475 }}>
+                    Daily Goals
+                  </Text>
+                  <Text style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular }}>
+                    {hasDemo ? 'Tuned for your body comp' : 'Pick a preset or set your own'}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={onClose}
+                  style={{
+                    backgroundColor: colors.sub,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 9,
+                    width: 30,
+                    height: 30,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="x" size={13} color={colors.muted} />
+                </Pressable>
+              </View>
+
+              {/* About-you / demographics CTA */}
+              <Pressable
+                onPress={onEditDemographics}
+                style={{
+                  backgroundColor: hasDemo ? colors.card : colors.emDim,
+                  borderWidth: 1,
+                  borderColor: hasDemo ? colors.border : colors.emLine,
+                  borderRadius: 12,
+                  paddingVertical: 12,
+                  paddingHorizontal: 13,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  marginBottom: 14,
+                }}
+              >
+                <View
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 10,
+                    backgroundColor: hasDemo ? colors.emDim : 'transparent',
+                    borderWidth: 1,
+                    borderColor: hasDemo ? colors.emLine : 'transparent',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon
+                    name={hasDemo ? 'check' : 'spark'}
+                    size={15}
+                    color={colors.em}
+                    strokeWidth={2.2}
+                  />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text
+                    style={{
+                      fontSize: 12.5,
+                      color: colors.white,
+                      fontWeight: '700',
+                      fontFamily: fonts.bold,
+                      letterSpacing: -0.13,
+                    }}
+                  >
+                    {hasDemo ? 'About you' : 'Personalize your targets'}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 10.5,
+                      color: colors.mutedHi,
+                      marginTop: 1,
+                      fontFamily: fonts.regular,
+                      fontWeight: '500',
+                    }}
+                  >
+                    {hasDemo
+                      ? `${demographics?.age}y · ${demographics?.gender ?? 'unset'}${activityLabel ? ` · ${activityLabel}` : ''}${goalLabel ? ` · ${goalLabel}` : ''} — tap to edit`
+                      : 'Add demographics for science-based goals'}
+                  </Text>
+                </View>
+                <Icon name="chevR" size={13} color={colors.mutedHi} />
+              </Pressable>
+
+              {/* Presets */}
+              <Text style={[LS, { marginBottom: 8 }]}>Quick presets</Text>
+              <View style={{ flexDirection: 'row', gap: 6, marginBottom: 14 }}>
+                {presets.map((p) => (
+                  <Pressable
+                    key={p.l}
+                    onPress={() => setG({ ...g, cal: p.cal, p: p.p, c: p.c, f: p.f, fib: p.fib })}
+                    style={{
+                      flex: 1,
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      borderRadius: 10,
+                      paddingVertical: 10,
+                      paddingHorizontal: 10,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        color: colors.white,
+                        fontWeight: '700',
+                        fontFamily: fonts.bold,
+                        letterSpacing: -0.12,
+                      }}
+                    >
+                      {p.l}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 9.5,
+                        color: colors.mutedHi,
+                        fontFamily: fonts.mono,
+                        marginTop: 2,
+                        fontWeight: '500',
+                      }}
+                    >
+                      {p.cal} cal
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 9.5,
+                        color: colors.mutedHi,
+                        fontFamily: fonts.mono,
+                        marginTop: 1,
+                        fontWeight: '500',
+                      }}
+                    >
+                      {p.p}p / {p.c}c / {p.f}f
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              {/* Manual fields */}
+              <View style={{ gap: 10 }}>
+                {FIELDS.map((field) => (
+                  <View key={field.k}>
+                    <Text style={LS}>{field.l}</Text>
+                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                      <TextInput
+                        value={String(g[field.k])}
+                        onChangeText={(v) => setG({ ...g, [field.k]: parseInt(v, 10) || 0 })}
+                        keyboardType="number-pad"
+                        placeholderTextColor={colors.muted}
+                        style={IS}
+                      />
+                      {!!field.u && (
+                        <View
+                          style={{
+                            flex: 1,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: colors.card,
+                            borderWidth: 1,
+                            borderColor: colors.border,
+                            borderRadius: 9,
+                          }}
+                        >
+                          <Text style={{ color: colors.mutedHi, fontSize: 12, fontFamily: fonts.regular, fontWeight: '600' }}>
+                            {field.u}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                  </View>
+                ))}
+              </View>
+
+              <Pressable
+                onPress={() => {
+                  haptic('success');
+                  setGoals(g);
+                  onClose();
+                }}
+                style={{ backgroundColor: colors.em, paddingVertical: 13, borderRadius: 11, alignItems: 'center', marginTop: 14 }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+                  Save Goals
+                </Text>
+              </Pressable>
+            </ScrollView>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+// ── Screen ───────────────────────────────────────────────────────────────────
+export default function NutritionScreen() {
+  const { colors } = useTheme();
+  const [logs, setLogs] = usePersistentState<FoodLog[]>('nutritionLogs', []);
+  const [goals, setGoals] = usePersistentState<Goals>('nutritionGoals', GOALS_DEFAULT);
+  const [water, setWater] = usePersistentState<number>('water', 0);
+  const [favorites, setFavorites] = usePersistentState<string[]>('foodFavorites', []);
+  const [customFoods, setCustomFoods] = usePersistentState<Food[]>('nutritionCustomFoods', []);
+  const [demographics, setDemographics] = usePersistentState<Demographics | null>(
+    'demographics',
+    null,
+  );
+
+  const [showAdd, setShowAdd] = useState(false);
+  const [activeMeal, setActiveMeal] = useState('breakfast');
+  const [showGoals, setShowGoals] = useState(false);
+  const [showDemographics, setShowDemographics] = useState(false);
+
+  const todayStr = new Date().toISOString().split('T')[0];
+  const [viewDate, setViewDate] = useState(todayStr);
+  const isToday = viewDate === todayStr;
+
+  const goDay = (delta: number) => {
+    const d = new Date(viewDate + 'T00:00:00');
+    d.setDate(d.getDate() + delta);
+    setViewDate(d.toISOString().split('T')[0]);
+  };
+  const dayLabel = (() => {
+    if (isToday) return 'Today';
+    const d = new Date(viewDate + 'T00:00:00');
+    const diffDays = Math.round((new Date(todayStr).getTime() - d.getTime()) / 86400000);
+    if (diffDays === 1) return 'Yesterday';
+    return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  })();
+
+  const allFoods = useMemo(() => [...FOOD_DB, ...customFoods], [customFoods]);
+  const findFood = (id: string) => allFoods.find((f) => f.id === id);
+
+  const dayLogs = logs.filter((l) => l.date === viewDate);
+  const totals = dayLogs.reduce(
+    (acc, l) => {
+      const food = findFood(l.foodId);
+      if (!food) return acc;
+      return {
+        cal: acc.cal + food.cal * l.servings,
+        p: acc.p + food.p * l.servings,
+        c: acc.c + food.c * l.servings,
+        f: acc.f + food.f * l.servings,
+        fib: acc.fib + food.fib * l.servings,
+      };
+    },
+    { cal: 0, p: 0, c: 0, f: 0, fib: 0 },
+  );
+  const calPct = Math.min(100, (totals.cal / (goals.cal || 1)) * 100);
+
+  const removeLog = (id: string) => setLogs((prev) => prev.filter((l) => l.id !== id));
+  const addWater = (delta: number) => setWater((w) => Math.max(0, w + delta));
+  const toggleFav = (id: string) =>
+    setFavorites((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+
+  const saveFood = (food: Food, servings: number) => {
+    haptic('success');
+    // Barcode-scanned foods aren't in FOOD_DB — persist them so they resolve.
+    if (!FOOD_DB.find((f) => f.id === food.id) && !customFoods.find((f) => f.id === food.id)) {
+      setCustomFoods((prev) => [...prev, food]);
+    }
+    setLogs((prev) => [
+      ...prev,
+      { id: `n${Date.now()}`, date: viewDate, meal: activeMeal, foodId: food.id, servings },
+    ]);
+    setShowAdd(false);
+  };
+
+  const macros = [
+    { l: 'Protein', v: totals.p, gv: goals.p, c: MACRO_COLORS.p },
+    { l: 'Carbs', v: totals.c, gv: goals.c, c: MACRO_COLORS.c },
+    { l: 'Fat', v: totals.f, gv: goals.f, c: MACRO_COLORS.f },
+    { l: 'Fiber', v: totals.fib, gv: goals.fib, c: MACRO_COLORS.fib },
+  ];
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 12 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header — centered title, Goals pinned right */}
+        <View style={{ minHeight: 50, justifyContent: 'center', alignItems: 'center' }}>
+          <Text
+            style={{
+              fontSize: 11,
+              color: colors.mutedHi,
+              fontWeight: '600',
+              fontFamily: fonts.bold,
+              letterSpacing: 1.1,
+              textTransform: 'uppercase',
+              textAlign: 'center',
+            }}
+          >
+            Health
+          </Text>
+          <Text
+            style={{
+              fontSize: 28,
+              fontWeight: '800',
+              color: colors.white,
+              fontFamily: fonts.bold,
+              lineHeight: 30.8,
+              marginTop: 3,
+              letterSpacing: -0.84,
+              textAlign: 'center',
+            }}
+          >
+            Nutrition
+          </Text>
+          <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, justifyContent: 'center' }}>
+            <Pressable
+              onPress={() => setShowGoals(true)}
+              style={{
+                backgroundColor: colors.card,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 10,
+                paddingVertical: 8,
+                paddingHorizontal: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+              }}
+            >
+              <Icon name="spark" size={12} color={colors.text} strokeWidth={2} />
+              <Text style={{ fontSize: 11.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
+                Goals
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Day navigator */}
+        <View
+          style={{
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 11,
+            padding: 6,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+          }}
+        >
+          <Pressable
+            onPress={() => goDay(-1)}
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 8,
+              paddingVertical: 7,
+              paddingHorizontal: 9,
+            }}
+          >
+            <Icon name="chevL" size={14} color={colors.text} strokeWidth={2.2} />
+          </Pressable>
+          <View style={{ flex: 1, alignItems: 'center' }}>
+            <Text style={{ fontSize: 13, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.13 }}>
+              {dayLabel}
+            </Text>
+            <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 1 }}>
+              {viewDate}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => !isToday && goDay(1)}
+            disabled={isToday}
+            style={{
+              backgroundColor: isToday ? 'transparent' : colors.surface,
+              borderWidth: 1,
+              borderColor: isToday ? 'transparent' : colors.border,
+              borderRadius: 8,
+              paddingVertical: 7,
+              paddingHorizontal: 9,
+              opacity: isToday ? 0.35 : 1,
+            }}
+          >
+            <Icon name="chevR" size={14} color={isToday ? colors.muted : colors.text} strokeWidth={2.2} />
+          </Pressable>
+          {!isToday && (
+            <Pressable
+              onPress={() => setViewDate(todayStr)}
+              style={{
+                backgroundColor: colors.emDim,
+                borderWidth: 1,
+                borderColor: colors.emLine,
+                borderRadius: 8,
+                paddingVertical: 7,
+                paddingHorizontal: 10,
+              }}
+            >
+              <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                Today
+              </Text>
+            </Pressable>
+          )}
+        </View>
+
+        {/* Hero ring + macros */}
+        <View
+          style={{
+            backgroundColor: colors.cardHi,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 18,
+            paddingVertical: 18,
+            paddingHorizontal: 18,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 18,
+          }}
+        >
+          <CalorieRing pct={calPct} value={Math.round(totals.cal)} goal={goals.cal} />
+          <View style={{ flex: 1, gap: 7 }}>
+            {macros.map((m) => {
+              const pct = Math.min(100, (m.v / (m.gv || 1)) * 100);
+              return (
+                <View key={m.l}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 3 }}>
+                    <Text
+                      style={{
+                        fontSize: 9.5,
+                        color: colors.mutedHi,
+                        fontWeight: '700',
+                        fontFamily: fonts.bold,
+                        letterSpacing: 0.76,
+                        textTransform: 'uppercase',
+                      }}
+                    >
+                      {m.l}
+                    </Text>
+                    <Text style={{ fontSize: 10.5, color: colors.white, fontWeight: '700', fontFamily: fonts.mono }}>
+                      {Math.round(m.v)}
+                      <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>
+                        /{m.gv}g
+                      </Text>
+                    </Text>
+                  </View>
+                  <View style={{ height: 5, borderRadius: 3, backgroundColor: colors.sub, overflow: 'hidden' }}>
+                    <View style={{ height: '100%', width: `${pct}%`, backgroundColor: m.c, borderRadius: 3 }} />
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Water */}
+        <WaterCard water={water} addWater={addWater} goal={goals.water || 8} />
+
+        {/* Meals */}
+        <Text
+          style={{
+            fontSize: 10,
+            color: colors.mutedHi,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            letterSpacing: 1.2,
+            textTransform: 'uppercase',
+            marginTop: 2,
+            textAlign: 'center',
+          }}
+        >
+          {isToday ? "Today's Meals" : 'Meals'}
+        </Text>
+        {MEAL_TYPES.map((meal) => {
+          const items = dayLogs.filter((l) => l.meal === meal.id);
+          const mealCal = items.reduce((s, l) => s + (findFood(l.foodId)?.cal || 0) * l.servings, 0);
+          return (
+            <View
+              key={meal.id}
+              style={{
+                backgroundColor: colors.card,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 13,
+                paddingVertical: 12,
+                paddingHorizontal: 13,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: items.length ? 9 : 0,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+                  <View
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: 9,
+                      backgroundColor: colors.emDim,
+                      borderWidth: 1,
+                      borderColor: colors.emLine,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <MealIcon name={meal.ic} size={16} color={colors.em} />
+                  </View>
+                  <View>
+                    <Text style={{ fontSize: 13, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13 }}>
+                      {meal.l}
+                    </Text>
+                    <Text style={{ fontSize: 10.5, color: colors.mutedHi, marginTop: 1, fontFamily: fonts.mono, fontWeight: '500' }}>
+                      {items.length > 0
+                        ? `${items.length} item${items.length !== 1 ? 's' : ''} · ${Math.round(mealCal)} cal`
+                        : 'Empty'}
+                    </Text>
+                  </View>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    haptic('light');
+                    setActiveMeal(meal.id);
+                    setShowAdd(true);
+                  }}
+                  style={{
+                    backgroundColor: colors.emDim,
+                    borderWidth: 1,
+                    borderColor: colors.emLine,
+                    borderRadius: 8,
+                    paddingVertical: 6,
+                    paddingHorizontal: 10,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                  }}
+                >
+                  <Icon name="plus" size={11} color={colors.em} strokeWidth={2.5} />
+                  <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Add</Text>
+                </Pressable>
+              </View>
+              {items.length > 0 && (
+                <View style={{ gap: 5 }}>
+                  {items.map((item) => {
+                    const food = findFood(item.foodId);
+                    if (!food) return null;
+                    return (
+                      <View
+                        key={item.id}
+                        style={{
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          paddingVertical: 8,
+                          paddingHorizontal: 10,
+                          backgroundColor: colors.surface,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          borderRadius: 9,
+                        }}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontSize: 11.5, color: colors.text, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: -0.115 }}>
+                            {food.name}
+                          </Text>
+                          <Text style={{ fontSize: 9.5, color: colors.mutedHi, marginTop: 1, fontFamily: fonts.mono, fontWeight: '500' }}>
+                            {item.servings > 1 ? `${item.servings}× ` : ''}
+                            {food.serv} · {Math.round(food.cal * item.servings)}cal ·{' '}
+                            {Math.round(food.p * item.servings)}p {Math.round(food.c * item.servings)}c{' '}
+                            {Math.round(food.f * item.servings)}f
+                          </Text>
+                        </View>
+                        <Pressable onPress={() => removeLog(item.id)} style={{ padding: 5 }}>
+                          <Icon name="x" size={11} color={colors.muted} />
+                        </Pressable>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+          );
+        })}
+      </ScrollView>
+
+      {showAdd && (
+        <AddFoodSheet
+          mealId={activeMeal}
+          favorites={favorites}
+          onToggleFav={toggleFav}
+          onClose={() => setShowAdd(false)}
+          onSave={saveFood}
+        />
+      )}
+      {showGoals && (
+        <GoalsSheet
+          goals={goals}
+          setGoals={setGoals}
+          demographics={demographics}
+          onClose={() => setShowGoals(false)}
+          onEditDemographics={() => setShowDemographics(true)}
+        />
+      )}
+      {showDemographics && (
+        <DemographicsSheet
+          initial={demographics}
+          onClose={() => setShowDemographics(false)}
+          onSave={(demo, computed) => {
+            setDemographics(demo);
+            // Persisted nutrition goals jump to the new personalized numbers
+            // immediately, matching the web build's "Save & compute targets".
+            if (computed) {
+              setGoals({
+                cal: computed.cal,
+                p: computed.p,
+                c: computed.c,
+                f: computed.f,
+                fib: computed.fib,
+                water: computed.water,
+              });
+            }
+            setShowDemographics(false);
+          }}
+        />
+      )}
+    </SafeAreaView>
+  );
+}

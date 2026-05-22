@@ -1,22 +1,34 @@
-// Home tab — daily dashboard. Ported from the web build's Home (App.jsx.txt:3948).
-// Reorderable sections (greeting / today / glance / log button), streak flame,
-// scheduled-dose list and the dose-logging flow.
+// Home tab — the daily dashboard. Rebuilt fresh from the web build's Home
+// (App.jsx.txt:3948): reorderable sections (greeting / today / glance / log
+// button) driven by homeSections, the streak flame, scheduled-dose list, and
+// the dose-logging flow.
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import Animated, {
+  Easing,
+  FadeIn,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
-import { computeStreak, getScheduledToday, type ScheduledItem } from '../../lib/streak';
+import { computeStreak, getScheduledToday, type Dose } from '../../lib/streak';
 import { haptic } from '../../lib/haptics';
+import { fonts } from '../../lib/theme';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
+import { VerifyEmailBanner } from '../../components/VerifyEmailBanner';
 import { Icon } from '../../components/Icon';
-import { Mascot, MascotCorner } from '../../components/Mascot';
+import { Mascot, useMascot } from '../../components/Mascot';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { StreakFlame, StreakDetailModal } from '../../components/StreakFlame';
 import { LogModal, type LogModalPrefill } from '../../components/LogModal';
-import { ListSkeleton } from '../../components/Skeleton';
+import { useCelebrate } from '../../components/Celebration';
 
-// ISO-8601 week key — "YYYY-Www", used to dedupe distinct weeks.
+// ISO-8601 week key — "YYYY-Www", used to dedupe distinct weeks tracked.
 function isoWeekKey(dateStr: string): string | null {
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return null;
@@ -28,13 +40,62 @@ function isoWeekKey(dateStr: string): string | null {
   return `${t.getUTCFullYear()}-W${String(weekNum).padStart(2, '0')}`;
 }
 
+const slotColor = (slot: string) =>
+  slot === 'AM' ? '#fbbf24' : slot === 'PM' ? '#a78bfa' : slot === 'AM/PM' ? '#22d3ee' : '#71717a';
+
+// ── Log-dose button — the primary CTA, with a subtle pulse ───────────────────
+function LogDoseButton({ onPress }: { onPress: () => void }) {
+  const { colors } = useTheme();
+  const pulse = useSharedValue(0);
+  React.useEffect(() => {
+    pulse.value = withRepeat(
+      withTiming(1, { duration: 2400, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      true,
+    );
+  }, [pulse]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.018 * pulse.value }] }));
+
+  return (
+    <Animated.View style={style}>
+      <Pressable
+        onPress={() => {
+          haptic('medium');
+          onPress();
+        }}
+        style={{
+          width: '100%',
+          minHeight: 96,
+          marginVertical: 4,
+          backgroundColor: colors.em,
+          borderRadius: 18,
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 6,
+        }}
+      >
+        <Icon name="plus" size={26} color="#000" strokeWidth={2.8} />
+        <Text style={{ fontSize: 18, fontWeight: '900', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.36 }}>
+          Log dose
+        </Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+// ── Screen ───────────────────────────────────────────────────────────────────
 export default function HomeScreen() {
   const { colors } = useTheme();
-  const { doses, protocols, customCompounds, addDose, userName, homeSections, hydrated } =
-    useAppData();
+  const router = useRouter();
+  const { doses, protocols, userName, customCompounds, homeSections, addDose } = useAppData();
+  const celebrate = useCelebrate();
+  const { reactMascot, say } = useMascot();
 
-  const [streakOpen, setStreakOpen] = useState(false);
-  const [logPrefill, setLogPrefill] = useState<LogModalPrefill | undefined>(undefined);
+  const [showStreakDetail, setShowStreakDetail] = useState(false);
+  const [showLog, setShowLog] = useState(false);
+  const [logPrefill, setLogPrefill] = useState<LogModalPrefill>(null);
+
+  const streak = useMemo(() => computeStreak(doses), [doses]);
 
   const hour = new Date().getHours();
   const greeting =
@@ -45,264 +106,545 @@ export default function HomeScreen() {
     : 'Late night';
 
   const todayStr = new Date().toISOString().split('T')[0];
-  const streak = useMemo(() => computeStreak(doses), [doses]);
   const scheduled = useMemo(() => getScheduledToday(protocols), [protocols]);
 
   const loggedTodaySet = useMemo(
-    () => new Set(doses.filter((d) => d.date === todayStr).map((d) => d.peptide)),
+    () => new Set((doses || []).filter((d) => d.date === todayStr).map((d) => d.peptide)),
     [doses, todayStr],
   );
   const pendingScheduled = scheduled.filter((s) => !loggedTodaySet.has(s.compound));
   const completedScheduled = scheduled.filter((s) => loggedTodaySet.has(s.compound));
 
   // Cumulative counters for the greeting caption.
-  const totalDoses = doses.length;
+  const totalDosesLogged = (doses || []).length;
   const weeksTracked = useMemo(() => {
     const weeks = new Set<string>();
-    for (const d of doses) {
+    for (const d of doses || []) {
       const k = isoWeekKey(d.date);
       if (k) weeks.add(k);
     }
     return weeks.size;
   }, [doses]);
+  // A stack counts as a completed cycle once its planned end date has passed
+  // AND at least one of its compounds was actually dosed.
   const cyclesCompleted = useMemo(() => {
-    if (!protocols.length) return 0;
-    const now = Date.now();
+    if (!protocols || protocols.length === 0) return 0;
+    const todayMs = Date.now();
     let n = 0;
     for (const stack of protocols) {
       if (!stack.weeks || !stack.startDate) continue;
       const endMs = new Date(stack.startDate).getTime() + stack.weeks * 7 * 86400000;
-      if (isNaN(endMs) || endMs > now) continue;
+      if (isNaN(endMs) || endMs > todayMs) continue;
       const compounds = new Set((stack.items || []).map((i) => i.compound));
-      if (doses.some((d) => compounds.has(d.peptide))) n++;
+      if ((doses || []).some((d) => compounds.has(d.peptide))) n++;
     }
     return n;
   }, [protocols, doses]);
 
-  const slotColor = (slot: string) =>
-    slot === 'AM' ? '#fbbf24'
-    : slot === 'PM' ? colors.violet
-    : slot === 'AM/PM' ? colors.cyan
-    : colors.mutedHi;
+  const openLog = (prefill: LogModalPrefill = null) => {
+    setLogPrefill(prefill);
+    setShowLog(true);
+  };
 
-  const openLog = (prefill?: LogModalPrefill) => {
-    haptic('medium');
-    setLogPrefill(prefill ?? null);
+  // Persist a logged dose, then fire the mascot reaction + celebration tiers
+  // the web build ran inside addDose (App.jsx.txt:18559) — kept here since the
+  // RN addDose stays pure. Tiers escalate: inline "+1" → toast → milestone modal.
+  const handleDoseSaved = (dose: Dose) => {
+    const tStr = new Date().toISOString().split('T')[0];
+    const dosesToday = (doses || []).filter((x) => x.date === tStr).length;
+    const scheduledToday = scheduled.length;
+    const willBeFirstToday = dosesToday === 0 && dose.date === tStr;
+    const willCompleteDay =
+      scheduledToday > 0 && dose.date === tStr && dosesToday + 1 >= scheduledToday;
+    const newStreak = computeStreak([...(doses || []), dose]);
+    const isMilestone = willBeFirstToday && [1, 7, 30, 90, 180, 365].includes(newStreak);
+
+    addDose(dose);
+
+    // Mascot reaction — milestone wins, else a cheer.
+    if (isMilestone) {
+      reactMascot('celebrating', 2500);
+      say(`${newStreak}-day streak. That's real.`, {
+        duration: 5500,
+        pose: 'celebrating',
+        urgent: true,
+      });
+    } else if (willCompleteDay) {
+      reactMascot('cheering', 1500);
+      say('Day complete. All scheduled doses logged.', {
+        duration: 4500,
+        pose: 'cheering',
+        urgent: true,
+      });
+    } else if (willBeFirstToday) {
+      reactMascot('cheering', 1500);
+      say('First dose today — streak alive.', { duration: 4000, pose: 'happy', urgent: true });
+    } else {
+      reactMascot('cheering', 1500);
+    }
+
+    // Inline "+1" badge.
+    celebrate({ level: 'inline', title: '+1', emoji: '💉' });
+
+    // Toast — complete-the-day takes priority over first-of-day.
+    if (willCompleteDay) {
+      celebrate({
+        level: 'toast',
+        title: 'Day complete!',
+        body: 'All scheduled doses logged.',
+        emoji: '🔥',
+      });
+    } else if (willBeFirstToday) {
+      celebrate({
+        level: 'toast',
+        title: 'First dose logged',
+        body: 'Streak alive for today.',
+        emoji: '✅',
+      });
+    }
+
+    // Modal — streak milestones only.
+    if (isMilestone) {
+      celebrate({
+        level: 'modal',
+        title: `${newStreak}-day streak!`,
+        body: 'You earned this. Keep showing up.',
+        emoji: '🔥',
+        confetti: true,
+        dismissLabel: 'Onward',
+      });
+    }
+  };
+
+  const kicker = {
+    fontSize: 11,
+    color: colors.mutedHi,
+    fontWeight: '700' as const,
+    fontFamily: fonts.bold,
+    letterSpacing: 1.32,
+    textTransform: 'uppercase' as const,
   };
 
   // ── Section renderers ──────────────────────────────────────────────────────
   const renderGreeting = () => (
-    <View key="greeting" style={styles.greeting}>
-      <View style={styles.streakSlot}>
-        <StreakFlame count={streak} onPress={() => setStreakOpen(true)} />
+    <View key="greeting" style={{ position: 'relative', paddingTop: 10, paddingBottom: 4 }}>
+      <View style={{ position: 'absolute', top: 0, right: 0, zIndex: 2 }}>
+        <StreakFlame count={streak} onPress={() => setShowStreakDetail(true)} />
       </View>
-      <Text style={[styles.greetingKicker, { color: colors.mutedHi }]}>
-        {greeting.toUpperCase()}
-      </Text>
-      <Text style={[styles.greetingName, { color: colors.white }]}>{userName || 'Friend'}</Text>
-      <View style={styles.counters}>
-        <AnimatedNumber value={totalDoses} style={[styles.counterText, { color: colors.muted }]} />
-        <Text style={[styles.counterText, { color: colors.muted }]}> doses · </Text>
-        <AnimatedNumber value={weeksTracked} style={[styles.counterText, { color: colors.muted }]} />
-        <Text style={[styles.counterText, { color: colors.muted }]}> weeks · </Text>
-        <AnimatedNumber value={cyclesCompleted} style={[styles.counterText, { color: colors.muted }]} />
-        <Text style={[styles.counterText, { color: colors.muted }]}> cycles</Text>
-      </View>
-    </View>
-  );
-
-  const renderPendingRow = (s: ScheduledItem) => (
-    <View key={s.compound} style={[styles.doseRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <View style={[styles.doseCheck, { borderColor: colors.border }]} />
-      <View style={{ flex: 1 }}>
-        <Text style={[styles.doseName, { color: colors.white }]}>{s.compound}</Text>
-        <Text style={[styles.doseMeta, { color: colors.mutedHi }]}>
-          {s.dose} · {s.stackName}
+      <View style={{ alignItems: 'center', gap: 5 }}>
+        <Text
+          style={{
+            fontSize: 11,
+            color: colors.mutedHi,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            letterSpacing: 1.54,
+            textTransform: 'uppercase',
+          }}
+        >
+          {greeting}
         </Text>
-      </View>
-      {s.slot && s.slot !== 'anytime' && (
-        <View style={[styles.slotPill, { borderColor: `${slotColor(s.slot)}55` }]}>
-          <Text style={[styles.slotText, { color: slotColor(s.slot) }]}>{s.slot}</Text>
+        <Text
+          style={{
+            fontSize: 32,
+            fontWeight: '800',
+            color: colors.white,
+            fontFamily: fonts.bold,
+            lineHeight: 33.6,
+            letterSpacing: -1.12,
+            textAlign: 'center',
+          }}
+        >
+          {userName || 'Friend'}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+          {(
+            [
+              [totalDosesLogged, 'doses'],
+              [weeksTracked, 'weeks'],
+              [cyclesCompleted, 'cycles'],
+            ] as [number, string][]
+          ).map(([v, label], i) => (
+            <View key={label} style={{ flexDirection: 'row', alignItems: 'center' }}>
+              {i > 0 && (
+                <Text style={{ fontSize: 10.5, color: colors.muted, fontFamily: fonts.mono }}> · </Text>
+              )}
+              <AnimatedNumber
+                value={v}
+                style={{ fontSize: 10.5, color: colors.muted, fontFamily: fonts.mono, fontWeight: '500' }}
+              />
+              <Text style={{ fontSize: 10.5, color: colors.muted, fontFamily: fonts.mono, fontWeight: '500' }}>
+                {' '}
+                {label}
+              </Text>
+            </View>
+          ))}
         </View>
-      )}
-      <Pressable
-        onPress={() => openLog({ compound: s.compound, dose: s.dose })}
-        style={[styles.logBtnSm, { backgroundColor: colors.emDim, borderColor: colors.emLine }]}
-      >
-        <Text style={[styles.logBtnSmText, { color: colors.em }]}>Log</Text>
-      </Pressable>
-    </View>
-  );
-
-  const renderCompletedRow = (s: ScheduledItem) => (
-    <View
-      key={s.compound}
-      style={[styles.doseRow, { borderColor: colors.border, opacity: 0.55 }]}
-    >
-      <View style={[styles.doseCheckDone, { backgroundColor: colors.em }]}>
-        <Icon name="check" size={11} color="#000" strokeWidth={3} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={[styles.doseNameDone, { color: colors.text }]}>{s.compound}</Text>
-        <Text style={[styles.doseMeta, { color: colors.mutedHi }]}>Logged</Text>
       </View>
     </View>
   );
 
   const renderToday = () => (
     <View key="today">
-      <View style={styles.sectionHead}>
-        <Text style={[styles.sectionLabel, { color: colors.mutedHi }]}>TODAY</Text>
-        {scheduled.length > 0 && (
-          <Text style={[styles.sectionCount, { color: colors.mutedHi }]}>
-            {completedScheduled.length}/{scheduled.length} done
-          </Text>
-        )}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginBottom: 9,
+        }}
+      >
+        <Text style={kicker}>Today</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {scheduled.length > 0 && (
+            <View style={{ flexDirection: 'row' }}>
+              <AnimatedNumber
+                value={completedScheduled.length}
+                style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}
+              />
+              <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
+                /
+              </Text>
+              <AnimatedNumber
+                value={scheduled.length}
+                style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}
+              />
+              <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
+                {' '}
+                done
+              </Text>
+            </View>
+          )}
+          <Pressable
+            onPress={() => {
+              haptic('light');
+              router.push('/more/stacks' as never);
+            }}
+            hitSlop={6}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
+          >
+            <Text
+              style={{
+                fontSize: 10.5,
+                color: colors.em,
+                fontWeight: '700',
+                fontFamily: fonts.bold,
+                letterSpacing: 0.63,
+                textTransform: 'uppercase',
+              }}
+            >
+              Stacks
+            </Text>
+            <Icon name="chevR" size={11} color={colors.em} />
+          </Pressable>
+        </View>
       </View>
+
       {scheduled.length === 0 ? (
-        <View style={[styles.restCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Mascot pose="idle" size={84} />
-          <Text style={[styles.restTitle, { color: colors.text }]}>
-            {protocols.length === 0 ? "I'll help you build your first stack." : 'Looks like a rest day.'}
+        <View
+          style={{
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderStyle: 'dashed',
+            borderRadius: 14,
+            paddingTop: 20,
+            paddingHorizontal: 16,
+            paddingBottom: 24,
+            alignItems: 'center',
+          }}
+        >
+          <View style={{ marginBottom: 10 }}>
+            <Mascot pose="idle" size={84} />
+          </View>
+          <Text
+            style={{
+              fontSize: 13,
+              color: colors.text,
+              fontWeight: '700',
+              fontFamily: fonts.bold,
+              letterSpacing: -0.13,
+              textAlign: 'center',
+            }}
+          >
+            {!protocols || protocols.length === 0
+              ? "I'll help you build your first stack."
+              : 'Looks like a rest day.'}
           </Text>
-          <Text style={[styles.restSub, { color: colors.mutedHi }]}>
-            {protocols.length === 0
+          <Text
+            style={{
+              fontSize: 11.5,
+              color: colors.mutedHi,
+              marginTop: 3,
+              fontFamily: fonts.regular,
+              lineHeight: 17.25,
+              textAlign: 'center',
+            }}
+          >
+            {!protocols || protocols.length === 0
               ? "Tap below to start — I'll keep today's doses here once you do."
               : "I'll be here tomorrow when something's on the calendar."}
           </Text>
         </View>
       ) : (
         <View style={{ gap: 6 }}>
-          {pendingScheduled.map(renderPendingRow)}
-          {completedScheduled.map(renderCompletedRow)}
+          {pendingScheduled.map((s, i) => (
+            <Animated.View
+              key={s.compound}
+              entering={FadeIn.duration(320).delay(i * 35)}
+              style={{
+                backgroundColor: colors.card,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 11,
+                paddingVertical: 11,
+                paddingHorizontal: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+              }}
+            >
+              <View
+                style={{
+                  width: 22,
+                  height: 22,
+                  borderRadius: 11,
+                  borderWidth: 1.5,
+                  borderColor: colors.border,
+                }}
+              />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text
+                  style={{
+                    fontSize: 13,
+                    color: colors.white,
+                    fontWeight: '700',
+                    fontFamily: fonts.bold,
+                    letterSpacing: -0.13,
+                  }}
+                >
+                  {s.compound}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 10.5,
+                    color: colors.mutedHi,
+                    fontFamily: fonts.mono,
+                    marginTop: 1,
+                    fontWeight: '500',
+                  }}
+                >
+                  {s.dose} · {s.stackName}
+                </Text>
+              </View>
+              {!!s.slot && s.slot !== 'anytime' && (
+                <View
+                  style={{
+                    backgroundColor: `${slotColor(s.slot)}1a`,
+                    borderWidth: 1,
+                    borderColor: `${slotColor(s.slot)}33`,
+                    paddingVertical: 2.5,
+                    paddingHorizontal: 7,
+                    borderRadius: 5,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 9,
+                      color: slotColor(s.slot),
+                      fontWeight: '700',
+                      fontFamily: fonts.bold,
+                      letterSpacing: 0.54,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {s.slot}
+                  </Text>
+                </View>
+              )}
+              <Pressable
+                onPress={() => {
+                  haptic('light');
+                  openLog({ compound: s.compound, dose: s.dose });
+                }}
+                style={{
+                  backgroundColor: colors.emDim,
+                  borderWidth: 1,
+                  borderColor: colors.emLine,
+                  borderRadius: 8,
+                  paddingVertical: 6,
+                  paddingHorizontal: 10,
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.bold, color: colors.em }}>
+                  Log
+                </Text>
+              </Pressable>
+            </Animated.View>
+          ))}
+          {completedScheduled.map((s, i) => (
+            <Animated.View
+              key={s.compound}
+              entering={FadeIn.duration(320).delay((pendingScheduled.length + i) * 35)}
+              style={{
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 11,
+                paddingVertical: 10,
+                paddingHorizontal: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                opacity: 0.55,
+              }}
+            >
+              <View
+                style={{
+                  width: 22,
+                  height: 22,
+                  borderRadius: 11,
+                  backgroundColor: colors.em,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="check" size={11} color="#000" strokeWidth={3} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    color: colors.text,
+                    fontWeight: '600',
+                    fontFamily: fonts.regular,
+                    letterSpacing: -0.13,
+                    textDecorationLine: 'line-through',
+                  }}
+                >
+                  {s.compound}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 10,
+                    color: colors.mutedHi,
+                    fontFamily: fonts.mono,
+                    marginTop: 1,
+                    fontWeight: '500',
+                  }}
+                >
+                  Logged
+                </Text>
+              </View>
+            </Animated.View>
+          ))}
         </View>
       )}
     </View>
   );
 
   const renderGlance = () => (
-    <View key="glance" style={[styles.glance, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Text style={[styles.glanceLabel, { color: colors.mutedHi }]}>PENDING</Text>
-      <View style={styles.glanceRow}>
+    <View
+      key="glance"
+      style={{
+        backgroundColor: colors.card,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 11,
+        paddingVertical: 11,
+        paddingHorizontal: 12,
+      }}
+    >
+      <Text
+        style={{
+          fontSize: 9.5,
+          color: colors.mutedHi,
+          fontWeight: '700',
+          fontFamily: fonts.bold,
+          letterSpacing: 0.95,
+          textTransform: 'uppercase',
+        }}
+      >
+        Pending
+      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 5 }}>
         <AnimatedNumber
           value={pendingScheduled.length}
-          style={[styles.glanceNum, { color: pendingScheduled.length > 0 ? colors.white : colors.em }]}
+          style={{
+            fontSize: 24,
+            color: pendingScheduled.length > 0 ? colors.white : colors.em,
+            fontWeight: '800',
+            fontFamily: fonts.bold,
+            letterSpacing: -0.72,
+          }}
         />
-        <Text style={[styles.glanceUnit, { color: colors.mutedHi }]}>
+        <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
           {pendingScheduled.length === 1 ? 'dose' : 'doses'}
         </Text>
       </View>
-      <Text style={[styles.glanceNote, { color: pendingScheduled.length > 0 ? colors.mutedHi : colors.em }]}>
+      <Text
+        style={{
+          fontSize: 10,
+          color: pendingScheduled.length > 0 ? colors.mutedHi : colors.em,
+          marginTop: 3,
+          fontFamily: fonts.regular,
+          fontWeight: '500',
+        }}
+      >
         {pendingScheduled.length === 0 ? 'All done for today' : 'remaining today'}
       </Text>
     </View>
   );
 
-  const renderLogButton = () => (
-    <Pressable
-      key="logbutton"
-      onPress={() => openLog()}
-      style={[styles.logButton, { backgroundColor: colors.em }]}
-    >
-      <Icon name="plus" size={26} color="#000" strokeWidth={2.8} />
-      <Text style={styles.logButtonText}>Log dose</Text>
-    </Pressable>
-  );
-
-  const sectionFor = (id: string) => {
+  const renderSection = (id: string) => {
     if (id === 'greeting') return renderGreeting();
     if (id === 'today') return renderToday();
     if (id === 'glance') return renderGlance();
-    if (id === 'logbutton') return renderLogButton();
+    if (id === 'logbutton') return <LogDoseButton key="logbutton" onPress={() => openLog(null)} />;
     return null;
   };
 
-  const ordered = homeSections.filter((s) => s.visible !== false);
-
-  if (!hydrated) {
-    return (
-      <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]} edges={['top']}>
-        <ListSkeleton rows={5} />
-      </SafeAreaView>
-    );
-  }
+  const orderedSections = (homeSections && homeSections.length > 0 ? homeSections : [])
+    .filter((s) => s.visible !== false)
+    .map((s) => s.id);
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.brandRow}>
-          <DosrLogo size={26} accent={colors.em} />
-          <DosrWordmark size={14} color={colors.text} accent={colors.em} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 18 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Brand mark — always at top, not part of the reorderable sections */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 2, marginBottom: -6 }}>
+          <DosrLogo size={26} />
+          <DosrWordmark size={14} />
         </View>
-        {ordered.map((s) => sectionFor(s.id))}
+
+        {/* Unconfirmed-email nudge — renders only while signed in with an
+            unverified email; auto-clears once verified. */}
+        <VerifyEmailBanner />
+
+        {orderedSections.map((id) => renderSection(id))}
       </ScrollView>
 
-      <MascotCorner />
-
-      {streakOpen && (
-        <StreakDetailModal count={streak} longest={streak} onClose={() => setStreakOpen(false)} />
+      {showStreakDetail && (
+        <StreakDetailModal
+          count={streak}
+          longest={streak}
+          onClose={() => setShowStreakDetail(false)}
+        />
       )}
-      {logPrefill !== undefined && (
+
+      {showLog && (
         <LogModal
           prefill={logPrefill}
           customCompounds={customCompounds}
-          onClose={() => setLogPrefill(undefined)}
-          onSave={(d) =>
-            addDose({
-              peptide: d.peptide,
-              amount: d.amount,
-              unit: d.unit,
-              dose: `${d.amount}${d.unit}`,
-              date: d.date,
-              time: d.time,
-              route: d.route,
-              notes: d.notes,
-            })
-          }
+          onClose={() => {
+            setShowLog(false);
+            setLogPrefill(null);
+          }}
+          onSave={handleDoseSaved}
         />
       )}
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  root: { flex: 1 },
-  scroll: { padding: 16, gap: 18, paddingBottom: 140 },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: -6 },
-
-  greeting: { position: 'relative', paddingTop: 10, paddingBottom: 4, alignItems: 'center', gap: 5 },
-  streakSlot: { position: 'absolute', top: 0, right: 0 },
-  greetingKicker: { fontSize: 11, fontWeight: '700', letterSpacing: 1.4 },
-  greetingName: { fontSize: 32, fontWeight: '800', letterSpacing: -1 },
-  counters: { flexDirection: 'row', alignItems: 'baseline', marginTop: 2 },
-  counterText: { fontSize: 10.5, fontWeight: '500' },
-
-  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 9 },
-  sectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1.3 },
-  sectionCount: { fontSize: 10.5, fontWeight: '500' },
-
-  restCard: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 24, alignItems: 'center', gap: 8 },
-  restTitle: { fontSize: 13, fontWeight: '700', textAlign: 'center' },
-  restSub: { fontSize: 11.5, lineHeight: 17, textAlign: 'center' },
-
-  doseRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 11 },
-  doseCheck: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5 },
-  doseCheckDone: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  doseName: { fontSize: 13, fontWeight: '700' },
-  doseNameDone: { fontSize: 12.5, fontWeight: '600', textDecorationLine: 'line-through' },
-  doseMeta: { fontSize: 10.5, marginTop: 1 },
-  slotPill: { borderWidth: 1, borderRadius: 5, paddingHorizontal: 7, paddingVertical: 2.5 },
-  slotText: { fontSize: 9, fontWeight: '700', letterSpacing: 0.6 },
-  logBtnSm: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
-  logBtnSmText: { fontSize: 11, fontWeight: '800' },
-
-  glance: { borderWidth: 1, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 11 },
-  glanceLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 1 },
-  glanceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 5 },
-  glanceNum: { fontSize: 24, fontWeight: '800', letterSpacing: -0.7 },
-  glanceUnit: { fontSize: 11, fontWeight: '600' },
-  glanceNote: { fontSize: 10, marginTop: 3, fontWeight: '500' },
-
-  logButton: { minHeight: 96, marginVertical: 4, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 6 },
-  logButtonText: { color: '#000', fontSize: 18, fontWeight: '900', letterSpacing: -0.4 },
-});

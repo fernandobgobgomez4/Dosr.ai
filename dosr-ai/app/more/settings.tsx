@@ -105,7 +105,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { colors, accentKey, setAccentKey } = useTheme();
   const { homeSections, setHomeSections } = useAppData();
-  const [unitSystem, setUnitSystem] = usePersistentState<string>('unitSystem', 'metric');
+  const [unitSystem, setUnitSystem] = usePersistentState<string>('unitSystem', 'imperial');
   const [mascotChatter, setMascotChatter] = usePersistentState<boolean>('mascotChatter', true);
 
   // Required sections can't be hidden — toggling one keeps it visible.

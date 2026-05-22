@@ -16,16 +16,16 @@ export default function MoreLayout() {
         headerShadowVisible: false,
       }}
     >
-      <Stack.Screen name="calc" options={{ title: 'Calculators' }} />
-      <Stack.Screen name="stacks" options={{ title: 'Stacks' }} />
+      <Stack.Screen name="calc" options={{ headerShown: false }} />
+      <Stack.Screen name="stacks" options={{ headerShown: false }} />
       <Stack.Screen name="cycle" options={{ title: 'Cycle Tracker' }} />
-      <Stack.Screen name="history" options={{ title: 'Dose History' }} />
-      <Stack.Screen name="sites" options={{ title: 'Injection Sites' }} />
-      <Stack.Screen name="safety" options={{ title: 'Safety & Symptoms' }} />
-      <Stack.Screen name="progress" options={{ title: 'Progress' }} />
-      <Stack.Screen name="labs" options={{ title: 'Bloodwork' }} />
-      <Stack.Screen name="food" options={{ title: 'Nutrition' }} />
-      <Stack.Screen name="assistant" options={{ title: 'AI Coach' }} />
+      <Stack.Screen name="history" options={{ headerShown: false }} />
+      <Stack.Screen name="sites" options={{ headerShown: false }} />
+      <Stack.Screen name="safety" options={{ headerShown: false }} />
+      <Stack.Screen name="progress" options={{ headerShown: false }} />
+      <Stack.Screen name="labs" options={{ headerShown: false }} />
+      <Stack.Screen name="food" options={{ headerShown: false }} />
+      <Stack.Screen name="assistant" options={{ headerShown: false }} />
       <Stack.Screen name="settings" options={{ headerShown: false }} />
     </Stack>
   );

@@ -15,8 +15,9 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../lib/ThemeContext';
+import { haptic } from '../lib/haptics';
 
 export const GLOSSARY: Record<string, string> = {
   // Hormones
@@ -78,10 +79,11 @@ export function GlossaryProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const hide = useCallback(() => setTerm(null), []);
 
-  // Auto-dismiss after 6s so a popover never gets stranded open.
+  // Auto-dismiss after 3.5s — matches the web (App.jsx:2913), short enough
+  // that a stranded tooltip doesn't cover content the user wants to read.
   useEffect(() => {
     if (!term) return;
-    const id = setTimeout(hide, 6000);
+    const id = setTimeout(hide, 3500);
     return () => clearTimeout(id);
   }, [term, hide]);
 
@@ -95,6 +97,7 @@ export function GlossaryProvider({ children }: { children: React.ReactNode }) {
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={[styles.term, { color: colors.em }]}>{term}</Text>
             <Text style={[styles.note, { color: colors.text }]}>{term ? GLOSSARY[term] : ''}</Text>
+            <Text style={[styles.hint, { color: colors.mutedHi }]}>Tap anywhere to close</Text>
           </View>
         </Pressable>
       </Modal>
@@ -103,7 +106,11 @@ export function GlossaryProvider({ children }: { children: React.ReactNode }) {
 }
 
 // ─── INLINE TERM ─────────────────────────────────────────────────────────────
-// Renders a <Text> — safe to nest inside another <Text>.
+// Renders a <Text> — safe to nest inside another <Text>. Styled to match the
+// web (App.jsx:2920): term reads in the parent text color with a subtle
+// dotted accent underline, so it doesn't compete visually inside paragraphs.
+// `textDecorationStyle: 'dotted'` and `textDecorationColor` are honoured on
+// iOS; Android falls back to a plain solid accent underline.
 export function Glossary({ term, children }: { term: string; children?: React.ReactNode }) {
   const { colors } = useTheme();
   const { show } = useGlossary();
@@ -111,9 +118,17 @@ export function Glossary({ term, children }: { term: string; children?: React.Re
   if (!note) return <Text>{children ?? term}</Text>;
   return (
     <Text
-      onPress={() => show(term)}
+      onPress={() => {
+        haptic('tick');
+        show(term);
+      }}
       suppressHighlighting
-      style={{ color: colors.em, textDecorationLine: 'underline' }}
+      style={{
+        color: colors.text,
+        textDecorationLine: 'underline',
+        textDecorationColor: colors.em,
+        ...(Platform.OS === 'ios' ? { textDecorationStyle: 'dotted' as const } : null),
+      }}
     >
       {children ?? term}
     </Text>
@@ -165,5 +180,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 21,
     fontWeight: '500',
+  },
+  hint: {
+    fontSize: 10,
+    fontWeight: '600',
+    letterSpacing: 0.5,
+    marginTop: 10,
+    textAlign: 'center',
+    opacity: 0.6,
   },
 });

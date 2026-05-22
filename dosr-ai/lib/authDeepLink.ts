@@ -1,0 +1,68 @@
+// Auth deep-link handling for standalone (App Store / TestFlight) builds.
+//
+// Flow: signUp is called with `emailRedirectTo: getAuthRedirectUri()`. Supabase
+// emails a verification link; tapping it verifies the address server-side and
+// redirects to `dosrai://auth-callback#access_token=…&refresh_token=…` (the
+// implicit flow — our client uses the default flowType, tokens land in the URL
+// fragment). The app receives that deep link, we extract the tokens and call
+// `supabase.auth.setSession`, which signs the user in and fires
+// onAuthStateChange so the rest of the app (SessionContext) updates.
+//
+// The custom URL scheme `dosrai` is declared in app.json (`expo.scheme`),
+// which Expo turns into the iOS CFBundleURLTypes / Android intent-filter at
+// prebuild/EAS-build time. This does NOT work in Expo Go (which owns the
+// `exp://` scheme) — it requires a standalone/dev build.
+import * as Linking from 'expo-linking';
+import { supabase } from './supabase';
+
+// The deep link Supabase redirects back to after the user taps the email link.
+// In a standalone build this resolves to `dosrai://auth-callback`.
+export function getAuthRedirectUri(): string {
+  return Linking.createURL('auth-callback');
+}
+
+// Pull key/value pairs from BOTH the query string (?a=b) and the URL fragment
+// (#a=b). Supabase's implicit-flow links return tokens in the fragment, which
+// Linking.parse() doesn't expose — so we parse the raw URL ourselves.
+function extractParams(url: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const add = (segment?: string) => {
+    if (!segment) return;
+    for (const pair of segment.split('&')) {
+      if (!pair) continue;
+      const eq = pair.indexOf('=');
+      const key = eq >= 0 ? pair.slice(0, eq) : pair;
+      const val = eq >= 0 ? pair.slice(eq + 1) : '';
+      try {
+        out[decodeURIComponent(key)] = decodeURIComponent(val);
+      } catch {
+        out[key] = val;
+      }
+    }
+  };
+  const hash = url.indexOf('#');
+  const q = url.indexOf('?');
+  if (q >= 0) add(url.slice(q + 1, hash >= 0 ? hash : undefined));
+  if (hash >= 0) add(url.slice(hash + 1));
+  return out;
+}
+
+// Complete the auth flow from an incoming deep-link URL.
+//   • Returns the new session when the URL carried valid tokens.
+//   • Returns null when the URL has no auth payload (a normal app deep link).
+//   • Throws on an explicit auth error (e.g. an expired/invalid link) so the
+//     caller can surface it.
+export async function createSessionFromUrl(url: string) {
+  const params = extractParams(url);
+
+  if (params.error || params.error_code) {
+    throw new Error(params.error_description || params.error_code || params.error);
+  }
+
+  const { access_token, refresh_token } = params;
+  if (!access_token || !refresh_token) return null;
+
+  const { data, error } = await supabase.auth.setSession({ access_token, refresh_token });
+  if (error) throw error;
+  return data.session;
+}

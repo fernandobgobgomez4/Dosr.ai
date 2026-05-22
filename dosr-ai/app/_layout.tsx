@@ -1,17 +1,20 @@
 // Root layout — error boundary, launch splash, providers, the top-level
 // stack, and a first-launch gate (disclaimer → onboarding).
 import React, { useEffect, useState } from 'react';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useRouter, usePathname } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../lib/ThemeContext';
 import { AppDataProvider } from '../lib/AppDataContext';
+import { SessionProvider, useSession } from '../lib/SessionContext';
 import { usePersistentState } from '../lib/storage';
-import { MascotProvider } from '../components/Mascot';
+import { MascotProvider, MascotCorner } from '../components/Mascot';
 import { GlossaryProvider } from '../components/Glossary';
 import { CelebrationProvider } from '../components/Celebration';
+import { MoreWheelProvider, MoreWheelOverlay } from '../components/MoreWheel';
+import { TutorialProvider, TutorialOverlay } from '../components/InteractiveTutorial';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Splash } from '../components/Splash';
 
@@ -29,23 +32,74 @@ function RootStack() {
   );
 }
 
-// First-launch routing — once persisted flags hydrate, send new users to the
-// medical disclaimer, then onboarding. Renders nothing.
+// First-launch routing — session-aware. Once the local flags hydrate AND the
+// Supabase session has resolved (plus the profile pull, if signed in), route:
+//   disclaimer → sign-up/sign-in → onboarding → app.
+//
+// The session gate is what prevents a signed-in returning user on a fresh
+// device from being bounced to sign-up: when a session exists we wait for the
+// profile to hydrate (which fills `username`) before deciding. Renders
+// nothing.
 function StartupGate() {
   const router = useRouter();
+  const { session, loaded, profileReady } = useSession();
   const [disclaimerAccepted, , disclaimerHydrated] = usePersistentState<boolean>(
     'disclaimerAccepted',
     false,
   );
+  const [username, , usernameHydrated] = usePersistentState<string>('username', '');
   const [onboarded, , onboardedHydrated] = usePersistentState<boolean>('onboarded', false);
 
   useEffect(() => {
-    if (!disclaimerHydrated || !onboardedHydrated) return;
-    if (!disclaimerAccepted) router.replace('/disclaimer');
-    else if (!onboarded) router.replace('/onboarding');
-  }, [disclaimerHydrated, onboardedHydrated, disclaimerAccepted, onboarded, router]);
+    // Wait for local flags to hydrate and the auth session to resolve.
+    if (!disclaimerHydrated || !usernameHydrated || !onboardedHydrated) return;
+    if (!loaded) return;
+    // If signed in, hold until the profile pull finishes so `username` is
+    // populated before we judge whether sign-up is needed.
+    if (session && !profileReady) return;
+
+    if (!disclaimerAccepted) {
+      router.replace('/disclaimer');
+    } else if (!username) {
+      // No @handle. A user who has onboarded before but has no handle is a
+      // signed-out returning user → send to sign-in. Otherwise they're new
+      // (or mid-signup) → send to sign-up. This matches Profile's sign-out
+      // navigation (which keeps `onboarded` true), so the two never fight.
+      router.replace(onboarded ? '/sign-in' : '/sign-up');
+    } else if (!onboarded) {
+      router.replace('/onboarding');
+    }
+    // else: username present + onboarded → stay in the app.
+  }, [
+    disclaimerHydrated,
+    usernameHydrated,
+    onboardedHydrated,
+    loaded,
+    session,
+    profileReady,
+    disclaimerAccepted,
+    username,
+    onboarded,
+    router,
+  ]);
 
   return null;
+}
+
+// Global floating mascot + speech bubble. Pinned once at the root so any
+// screen's say()/reactMascot() calls surface. Hidden during the startup flow
+// and on the AI Coach screen (which is itself the mascot). Tapping it opens
+// the coach.
+function GlobalMascot() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const hidden = ['/disclaimer', '/onboarding', '/sign-in', '/sign-up', '/more/assistant'];
+  return (
+    <MascotCorner
+      visible={!hidden.includes(pathname)}
+      onNavigateToCoach={() => router.push('/more/assistant')}
+    />
+  );
 }
 
 export default function RootLayout() {
@@ -66,15 +120,24 @@ export default function RootLayout() {
         <SafeAreaProvider>
           <ThemeProvider>
             <AppDataProvider>
-              <MascotProvider>
-                <GlossaryProvider>
-                  <CelebrationProvider>
-                    <StatusBar style="light" />
-                    <RootStack />
-                    <StartupGate />
-                  </CelebrationProvider>
-                </GlossaryProvider>
-              </MascotProvider>
+              <SessionProvider>
+                <MascotProvider>
+                  <GlossaryProvider>
+                    <CelebrationProvider>
+                      <MoreWheelProvider>
+                        <TutorialProvider>
+                          <StatusBar style="light" />
+                          <RootStack />
+                          <GlobalMascot />
+                          <MoreWheelOverlay />
+                          <TutorialOverlay />
+                          <StartupGate />
+                        </TutorialProvider>
+                      </MoreWheelProvider>
+                    </CelebrationProvider>
+                  </GlossaryProvider>
+                </MascotProvider>
+              </SessionProvider>
             </AppDataProvider>
           </ThemeProvider>
         </SafeAreaProvider>

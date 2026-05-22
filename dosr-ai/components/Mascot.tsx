@@ -17,11 +17,14 @@ import React, {
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
+  FadeIn,
+  FadeOut,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
+import { usePathname } from 'expo-router';
 import Svg, {
   Circle,
   Defs,
@@ -349,9 +352,35 @@ export function MascotProvider({ children }: { children: React.ReactNode }) {
 }
 
 // ─── CORNER FIXTURE ──────────────────────────────────────────────────────────
-// Pinned bottom-left. Reads the global pose + bubble from context. Tapping it
-// dismisses any bubble and (optionally) navigates to the AI Coach screen.
+// Pinned bottom-left. Reads the global pose + bubble from context.
+//
+// Tap behaviour (matches the web's TAB_TIPS intent — App.jsx:2646):
+//   1. If a bubble is already showing → dismiss it.
+//   2. Else if the current screen has tab tips left to cycle → surface the
+//      next tip in a speech bubble.
+//   3. Else (no more tips, or no tips for the route) → open the AI Coach.
+//
+// A subtle breathing pulse on the mascot button signals interactivity. Bubble
+// enters with Reanimated FadeIn and exits with FadeOut.
+//
 // Place inside a screen with a full-bleed relative/absolute parent.
+const PATH_TO_TAB: Record<string, string> = {
+  '/': 'home',
+  '/social': 'social',
+  '/library': 'lib',
+  '/profile': 'prof',
+  '/more/calc': 'calc',
+  '/more/history': 'history',
+  '/more/sites': 'sites',
+  '/more/safety': 'safety',
+  '/more/progress': 'progress',
+  '/more/labs': 'labs',
+  '/more/food': 'nutrition',
+  '/more/stacks': 'protocols',
+  '/more/settings': 'customize',
+  '/more/cycle': 'home',
+};
+
 export function MascotCorner({
   visible = true,
   onNavigateToCoach,
@@ -360,32 +389,82 @@ export function MascotCorner({
   onNavigateToCoach?: () => void;
 }) {
   const { colors } = useTheme();
-  const { pose, bubble, dismissBubble } = useMascot();
+  const { pose, bubble, say, dismissBubble } = useMascot();
+  const pathname = usePathname();
+  // Per-tab tip-cycle indices. Resets if the user navigates away and back.
+  const tipIdxRef = useRef<Record<string, number>>({});
+  const lastTabRef = useRef<string | null>(null);
+
+  // Breathing pulse — 2s sine on the mascot scale, signals tappability.
+  const scale = useSharedValue(1);
+  useEffect(() => {
+    scale.value = withRepeat(
+      withTiming(1.04, { duration: 1800, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      true,
+    );
+  }, [scale]);
+  const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+
   if (!visible) return null;
+
+  const tabId = PATH_TO_TAB[pathname] || null;
+  // Reset tip-cycle when the user moves to a new tab so the first tap on the
+  // new screen always surfaces tip 0.
+  if (tabId !== lastTabRef.current) {
+    lastTabRef.current = tabId;
+  }
+  const tipsForTab = tabId ? TAB_TIPS[tabId] || [] : [];
 
   const onTap = () => {
     haptic('light');
-    if (bubble) dismissBubble();
-    onNavigateToCoach?.();
+    // Bubble visible → dismiss it. The user is acknowledging the tip.
+    if (bubble) {
+      dismissBubble();
+      return;
+    }
+    // No bubble, no tips → open the coach immediately.
+    if (!tabId || tipsForTab.length === 0) {
+      onNavigateToCoach?.();
+      return;
+    }
+    const idx = tipIdxRef.current[tabId] ?? 0;
+    if (idx >= tipsForTab.length) {
+      // All tips already shown for this tab → reset and route to coach so the
+      // mascot's "next thing to say" is the full conversation.
+      tipIdxRef.current[tabId] = 0;
+      onNavigateToCoach?.();
+      return;
+    }
+    tipIdxRef.current[tabId] = idx + 1;
+    say(tipsForTab[idx], { urgent: true, pose: 'happy', duration: 6500 });
   };
 
   return (
     <View style={styles.corner} pointerEvents="box-none">
       {bubble && (
-        <Pressable onPress={dismissBubble} style={[styles.bubble, { borderColor: colors.emLine }]}>
-          <Text style={[styles.bubbleText, { color: colors.text }]}>{bubble.text}</Text>
-          <View style={[styles.bubbleTail, { borderColor: colors.emLine }]} />
-        </Pressable>
+        <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(160)}>
+          <Pressable
+            onPress={dismissBubble}
+            style={[styles.bubble, { borderColor: colors.emLine }]}
+          >
+            <Text style={[styles.bubbleText, { color: colors.text }]}>{bubble.text}</Text>
+            <View style={[styles.bubbleTail, { borderColor: colors.emLine }]} />
+          </Pressable>
+        </Animated.View>
       )}
       <Pressable onPress={onTap} accessibilityLabel="Open AI Coach" style={styles.mascotBtn}>
-        <Mascot pose={pose} size={60} />
+        <Animated.View style={pulseStyle}>
+          <Mascot pose={pose} size={60} />
+        </Animated.View>
       </Pressable>
     </View>
   );
 }
 
-// Contextual hint text keyed by tab id — surfaced as a bubble on tap.
-// TODO: wire this into MascotCorner / a tab effect when those screens land.
+// Contextual hint text keyed by tab id — surfaced as a bubble when the user
+// taps the corner mascot. The MascotCorner cycles through tips for the
+// current route, then opens the AI Coach once the deck is exhausted.
 export const TAB_TIPS: Record<string, string[]> = {
   home: [
     'Tap the big Log Dose button under your stacks. Streak counts real days, not doses.',
@@ -395,17 +474,53 @@ export const TAB_TIPS: Record<string, string[]> = {
     "Try 'log: 2 eggs and toast' in the AI Coach — I'll add it for you.",
     'Macro goals come from your demographics in Settings.',
   ],
+  history: [
+    'Calendar heatmap intensity = doses that day. Tap a square to expand it.',
+    'Cyan dot on a day means you logged a weight check-in there too.',
+  ],
+  safety: [
+    'Log how you feel daily — patterns show up over weeks, not minutes.',
+    "Add custom symptoms if the presets don't fit your stack.",
+  ],
   assistant: [
     'I pull from your real data — streak, weights, stack, macros. Ask anything.',
     "Try: 'how am I doing this week?' or 'when should I dose Ipamorelin?'",
+  ],
+  calc: [
+    "Save a recon preset and it's one tap next time you reconstitute.",
+    'Blend tab handles GLOW, KLOW, Wolverine — pick a quick-load preset.',
+  ],
+  progress: [
+    'Log a weight every few days for a real trend line.',
+    "Lifts tab tracks PRs separately — useful when you're cutting.",
+  ],
+  protocols: [
+    'Drag to reorder stacks. Inside a stack, drag compounds to reorder too.',
+    'Templates tab has TRT, GLP-1, GH, longevity starters.',
+  ],
+  customize: [
+    'Accent color tints calc results, the calendar heatmap, and CTAs.',
+    'Reorder Home sections — log button can move too.',
+  ],
+  prof: [
+    'Tap Edit to set a photo, nickname, and @handle.',
+    'Username locks for 14 days after every change — pick carefully.',
+  ],
+  social: [
+    'Add friends from Discover. Follow creators to see their stacks evolve.',
+    'Templates tab has community-built starter stacks.',
   ],
   lib: [
     '200+ compounds across peptides, SARMs, AAS, GLP-1s, supplements.',
     'Tap a compound for half-life, risk class, and dosing notes.',
   ],
-  social: [
-    'Add friends from Discover. Follow creators to see their stacks evolve.',
-    'Templates tab has community-built starter stacks.',
+  sites: [
+    'Body map cycles through SubQ, IM, and intradermal sites.',
+    'Rotate sites — repeated injections in the same spot risk lipohypertrophy.',
+  ],
+  labs: [
+    "Upload a lab PDF and I'll flag drift markers against your stack.",
+    'Tracks total T, free T, E2, hematocrit, lipids, fasting glucose.',
   ],
 };
 

@@ -1,0 +1,619 @@
+// Serum Levels — modelled drug concentration over time. Embeddable: no
+// SafeAreaView/header/scroll wrapper (the parent screen owns those). Ported
+// from the web build's PharmacokineticsScreen (App.jsx:9281).
+import React, { useMemo, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import Svg, {
+  Defs,
+  Line,
+  Pattern,
+  Polyline,
+  Rect,
+  Text as SvgText,
+  G,
+} from 'react-native-svg';
+import { useTheme } from '../lib/ThemeContext';
+import { useAppData } from '../lib/AppDataContext';
+import { usePersistentState } from '../lib/storage';
+import { fonts } from '../lib/theme';
+import { LIBRARY } from '../lib/compounds';
+import { buildDoseSchedule, concentrationAt } from '../lib/pk';
+import { Icon } from './Icon';
+import { Mascot } from './Mascot';
+
+// 8-color deterministic palette — matches App.jsx:9317.
+const COMPOUND_COLORS = [
+  '#10b981',
+  '#a78bfa',
+  '#22d3ee',
+  '#fbbf24',
+  '#fb7185',
+  '#f97316',
+  '#84cc16',
+  '#3b82f6',
+];
+
+// Chart geometry (matches App.jsx:9310).
+const W = 320;
+const H = 180;
+const PAD_L = 14;
+const PAD_R = 10;
+const PAD_T = 14;
+const PAD_B = 22;
+const INNER_W = W - PAD_L - PAD_R;
+const INNER_H = H - PAD_T - PAD_B;
+const SAMPLES = 80;
+
+export function SerumLevelsView() {
+  const { colors } = useTheme();
+  const { doses, protocols } = useAppData();
+
+  // Weight is the only PK-specific user preference. Persisted in kg; converted
+  // to lb for display when the user's units are imperial.
+  const [weightKg, setWeightKg] = usePersistentState<number>('pkWeightKg', 82);
+  const [unitSystem] = usePersistentState<string>('unitSystem', 'imperial');
+  const [showHealth, setShowHealth] = useState(false);
+  const [windowDays, setWindowDays] = useState<3 | 7 | 14>(7);
+  const [activeCompound, setActiveCompound] = useState<string | null>(null);
+
+  const isImperial = unitSystem === 'imperial';
+  const wUnit = isImperial ? 'lb' : 'kg';
+  const wDisplay = isImperial ? Math.round(weightKg * 2.20462) : weightKg;
+
+  // Build events + sample concentration curves whenever inputs change.
+  const { events, compounds, samples, maxC } = useMemo(() => {
+    const events = buildDoseSchedule(doses, protocols, windowDays, windowDays);
+    const compounds = [...new Set(events.map((e) => e.compound))];
+    const totalHours = windowDays * 24 * 2;
+    const stepH = totalHours / SAMPLES;
+    const samples: { t: number; total: number; byCompound: Record<string, number> }[] = [];
+    for (let i = 0; i <= SAMPLES; i++) {
+      const t = -windowDays * 24 + i * stepH;
+      const { total, byCompound } = concentrationAt(events, t, weightKg);
+      samples.push({ t, total, byCompound });
+    }
+    const maxC = Math.max(0.001, ...samples.map((s) => s.total));
+    return { events, compounds, samples, maxC };
+  }, [doses, protocols, weightKg, windowDays]);
+
+  const totalHours = windowDays * 24 * 2;
+  const xFor = (t: number) => PAD_L + ((t + windowDays * 24) / totalHours) * INNER_W;
+  const yFor = (c: number) => PAD_T + INNER_H - (c / maxC) * INNER_H;
+  const nowX = xFor(0);
+  const colorFor = (i: number) => COMPOUND_COLORS[i % COMPOUND_COLORS.length];
+
+  // Per-compound peak inside the window.
+  const compoundPeaks = compounds.map((c) => {
+    let peak = 0;
+    let peakT = 0;
+    samples.forEach((s) => {
+      const v = s.byCompound[c] || 0;
+      if (v > peak) {
+        peak = v;
+        peakT = s.t;
+      }
+    });
+    return { compound: c, peak, peakT };
+  });
+
+  const kicker = {
+    fontSize: 11,
+    color: colors.mutedHi,
+    fontWeight: '600' as const,
+    fontFamily: fonts.bold,
+    letterSpacing: 1.1,
+    textTransform: 'uppercase' as const,
+  };
+
+  return (
+    <View style={{ gap: 12 }}>
+      {/* Header */}
+      <View>
+        <Text style={kicker}>Pharmacokinetics</Text>
+        <Text
+          style={{
+            fontSize: 28,
+            fontWeight: '800',
+            color: colors.white,
+            fontFamily: fonts.bold,
+            lineHeight: 30.8,
+            marginTop: 3,
+            letterSpacing: -0.84,
+          }}
+        >
+          Serum Levels
+        </Text>
+      </View>
+
+      {/* Apple Health weight chip — sync button is cosmetic, just toggles label */}
+      <View
+        style={{
+          backgroundColor: colors.card,
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: 11,
+          paddingVertical: 10,
+          paddingHorizontal: 13,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+        }}
+      >
+        <View
+          style={{
+            width: 30,
+            height: 30,
+            borderRadius: 8,
+            backgroundColor: 'rgba(251,113,133,0.18)',
+            borderWidth: 1,
+            borderColor: 'rgba(251,113,133,0.32)',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon name="heart" size={14} color="#fb7185" />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text
+            style={{
+              fontSize: 11.5,
+              color: colors.white,
+              fontWeight: '700',
+              fontFamily: fonts.bold,
+              letterSpacing: -0.115,
+            }}
+          >
+            Weight · {wDisplay} {wUnit}
+          </Text>
+          <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 1 }}>
+            {showHealth ? 'Synced from Apple Health' : 'Manual entry · tap to sync'}
+          </Text>
+        </View>
+        <Pressable
+          onPress={() => setShowHealth(true)}
+          style={{
+            backgroundColor: showHealth ? 'rgba(251,113,133,0.12)' : colors.surface,
+            borderWidth: 1,
+            borderColor: showHealth ? 'rgba(251,113,133,0.32)' : colors.border,
+            borderRadius: 8,
+            paddingVertical: 6,
+            paddingHorizontal: 10,
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 10.5,
+              fontWeight: '700',
+              fontFamily: fonts.bold,
+              color: showHealth ? '#fb7185' : colors.text,
+              letterSpacing: -0.105,
+            }}
+          >
+            {showHealth ? 'Synced' : 'Sync'}
+          </Text>
+        </Pressable>
+      </View>
+
+      {events.length === 0 ? (
+        <View
+          style={{
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderStyle: 'dashed',
+            borderRadius: 14,
+            paddingTop: 22,
+            paddingHorizontal: 16,
+            paddingBottom: 26,
+            alignItems: 'center',
+          }}
+        >
+          <View style={{ marginBottom: 10 }}>
+            <Mascot pose="empty" size={84} />
+          </View>
+          <Text
+            style={{
+              fontSize: 13,
+              color: colors.text,
+              fontWeight: '700',
+              fontFamily: fonts.bold,
+              letterSpacing: -0.13,
+              textAlign: 'center',
+            }}
+          >
+            No dose data
+          </Text>
+          <Text
+            style={{
+              fontSize: 11.5,
+              color: colors.mutedHi,
+              marginTop: 3,
+              fontFamily: fonts.regular,
+              lineHeight: 17.25,
+              textAlign: 'center',
+            }}
+          >
+            Log a dose or activate a protocol to see{'\n'}your serum concentration curves.
+          </Text>
+        </View>
+      ) : (
+        <>
+          {/* Chart card */}
+          <View
+            style={{
+              backgroundColor: colors.card,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 14,
+              paddingTop: 14,
+              paddingHorizontal: 10,
+              paddingBottom: 6,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 10,
+                paddingLeft: 4,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 10,
+                  color: colors.mutedHi,
+                  fontWeight: '700',
+                  fontFamily: fonts.bold,
+                  letterSpacing: 1.2,
+                  textTransform: 'uppercase',
+                }}
+              >
+                Concentration · {windowDays * 2}d window
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 4 }}>
+                {([3, 7, 14] as const).map((d) => {
+                  const active = windowDays === d;
+                  return (
+                    <Pressable
+                      key={d}
+                      onPress={() => setWindowDays(d)}
+                      style={{
+                        backgroundColor: active ? colors.em : colors.surface,
+                        borderWidth: 1,
+                        borderColor: active ? 'transparent' : colors.border,
+                        borderRadius: 7,
+                        paddingVertical: 4,
+                        paddingHorizontal: 8,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 10,
+                          fontWeight: '700',
+                          fontFamily: fonts.mono,
+                          color: active ? '#000' : colors.mutedHi,
+                          letterSpacing: -0.05,
+                        }}
+                      >
+                        {d}d
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={{ width: '100%', aspectRatio: W / H }}>
+              <Svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%">
+                <Defs>
+                  <Pattern
+                    id="future-stripes"
+                    width={6}
+                    height={6}
+                    patternUnits="userSpaceOnUse"
+                    patternTransform="rotate(45)"
+                  >
+                    <Line
+                      x1={0}
+                      y1={0}
+                      x2={0}
+                      y2={6}
+                      stroke={colors.muted}
+                      strokeWidth={0.5}
+                      opacity={0.15}
+                    />
+                  </Pattern>
+                </Defs>
+
+                {/* Y gridlines */}
+                {[0.25, 0.5, 0.75, 1].map((p) => (
+                  <Line
+                    key={p}
+                    x1={PAD_L}
+                    y1={PAD_T + INNER_H * (1 - p)}
+                    x2={W - PAD_R}
+                    y2={PAD_T + INNER_H * (1 - p)}
+                    stroke={colors.border}
+                    strokeWidth={0.5}
+                    opacity={0.4}
+                  />
+                ))}
+                {/* X baseline */}
+                <Line
+                  x1={PAD_L}
+                  y1={PAD_T + INNER_H}
+                  x2={W - PAD_R}
+                  y2={PAD_T + INNER_H}
+                  stroke={colors.border}
+                  strokeWidth={0.7}
+                />
+                {/* NOW line */}
+                <Line
+                  x1={nowX}
+                  y1={PAD_T}
+                  x2={nowX}
+                  y2={PAD_T + INNER_H}
+                  stroke={colors.em}
+                  strokeWidth={1}
+                  strokeDasharray="3,3"
+                  opacity={0.7}
+                />
+                <SvgText
+                  x={nowX}
+                  y={PAD_T - 4}
+                  fontSize={8}
+                  fill={colors.em}
+                  fontFamily="monospace"
+                  textAnchor="middle"
+                  fontWeight="700"
+                >
+                  NOW
+                </SvgText>
+                {/* Day markers */}
+                {[-windowDays, -Math.floor(windowDays / 2), 0, Math.ceil(windowDays / 2), windowDays].map(
+                  (d, i) => {
+                    if (d === 0) return null;
+                    const x = xFor(d * 24);
+                    return (
+                      <G key={`d${i}`}>
+                        <Line
+                          x1={x}
+                          y1={PAD_T + INNER_H}
+                          x2={x}
+                          y2={PAD_T + INNER_H + 3}
+                          stroke={colors.mutedHi}
+                          strokeWidth={0.5}
+                        />
+                        <SvgText
+                          x={x}
+                          y={H - 6}
+                          fontSize={8}
+                          fill={colors.mutedHi}
+                          fontFamily="monospace"
+                          textAnchor="middle"
+                        >
+                          {d > 0 ? `+${d}d` : `${d}d`}
+                        </SvgText>
+                      </G>
+                    );
+                  },
+                )}
+                {/* Per-compound curves */}
+                {compounds.map((c, ci) => {
+                  const col = colorFor(ci);
+                  const isFocused = activeCompound === null || activeCompound === c;
+                  const points = samples
+                    .map((s) => `${xFor(s.t).toFixed(1)},${yFor(s.byCompound[c] || 0).toFixed(1)}`)
+                    .join(' ');
+                  return (
+                    <Polyline
+                      key={c}
+                      points={points}
+                      fill="none"
+                      stroke={col}
+                      strokeWidth={1.6}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      opacity={isFocused ? 1 : 0.18}
+                    />
+                  );
+                })}
+                {/* Total faint dashed line */}
+                {activeCompound === null && (
+                  <Polyline
+                    points={samples
+                      .map((s) => `${xFor(s.t).toFixed(1)},${yFor(s.total).toFixed(1)}`)
+                      .join(' ')}
+                    fill="none"
+                    stroke={colors.white}
+                    strokeWidth={0.7}
+                    strokeDasharray="2,3"
+                    opacity={0.35}
+                  />
+                )}
+                {/* Future-stripe overlay */}
+                <Rect
+                  x={nowX}
+                  y={PAD_T}
+                  width={W - PAD_R - nowX}
+                  height={INNER_H}
+                  fill="url(#future-stripes)"
+                />
+              </Svg>
+            </View>
+
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                paddingHorizontal: 4,
+                marginTop: 4,
+              }}
+            >
+              <Text style={{ fontSize: 9, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                past
+              </Text>
+              <Text style={{ fontSize: 9, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                projected
+              </Text>
+            </View>
+          </View>
+
+          {/* Legend */}
+          <Text
+            style={{
+              fontSize: 10,
+              color: colors.mutedHi,
+              fontWeight: '700',
+              fontFamily: fonts.bold,
+              letterSpacing: 1.2,
+              textTransform: 'uppercase',
+              marginTop: 2,
+            }}
+          >
+            Active compounds · {compounds.length}
+          </Text>
+          <View style={{ gap: 7 }}>
+            {compoundPeaks.map((cp, ci) => {
+              const cmp = LIBRARY.find((c) => c.name === cp.compound);
+              const col = colorFor(ci);
+              const isActive = activeCompound === cp.compound;
+              const peakOffsetH = cp.peakT;
+              const peakLabel =
+                peakOffsetH < 0
+                  ? `peaked ${Math.round(-peakOffsetH)}h ago`
+                  : peakOffsetH < 1
+                    ? `peaks now`
+                    : `peaks in ${Math.round(peakOffsetH)}h`;
+              return (
+                <Pressable
+                  key={cp.compound}
+                  onPress={() => setActiveCompound(isActive ? null : cp.compound)}
+                  style={{
+                    backgroundColor: isActive ? colors.cardHi : colors.card,
+                    borderWidth: 1,
+                    borderColor: isActive ? `${col}66` : colors.border,
+                    borderRadius: 12,
+                    paddingVertical: 11,
+                    paddingHorizontal: 13,
+                    overflow: 'hidden',
+                  }}
+                >
+                  <View
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      top: 11,
+                      bottom: 11,
+                      width: 3,
+                      backgroundColor: col,
+                      borderTopRightRadius: 2,
+                      borderBottomRightRadius: 2,
+                    }}
+                  />
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      paddingLeft: 7,
+                      gap: 8,
+                    }}
+                  >
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          color: colors.white,
+                          fontWeight: '700',
+                          fontFamily: fonts.bold,
+                          letterSpacing: -0.13,
+                        }}
+                      >
+                        {cp.compound}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 10.5,
+                          color: colors.mutedHi,
+                          marginTop: 2,
+                          fontFamily: fonts.mono,
+                          fontWeight: '500',
+                        }}
+                      >
+                        t½ {cmp?.hl || '?'} · {peakLabel}
+                      </Text>
+                    </View>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          color: col,
+                          fontWeight: '800',
+                          fontFamily: fonts.mono,
+                          letterSpacing: -0.13,
+                        }}
+                      >
+                        {cp.peak.toFixed(cp.peak >= 1 ? 1 : 3)}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 8,
+                          color: colors.mutedHi,
+                          fontWeight: '700',
+                          letterSpacing: 0.48,
+                          textTransform: 'uppercase',
+                          marginTop: 1,
+                          fontFamily: fonts.bold,
+                        }}
+                      >
+                        peak μg/kg
+                      </Text>
+                    </View>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Methodology footnote */}
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 10,
+              paddingVertical: 10,
+              paddingHorizontal: 12,
+              flexDirection: 'row',
+              gap: 8,
+              alignItems: 'flex-start',
+            }}
+          >
+            <View style={{ marginTop: 1 }}>
+              <Icon name="warn" size={12} color={colors.amber} />
+            </View>
+            <Text
+              style={{
+                fontSize: 10,
+                color: colors.mutedHi,
+                fontFamily: fonts.regular,
+                lineHeight: 14.5,
+                flex: 1,
+              }}
+            >
+              First-order single-compartment model with linear weight scaling. For visualization only — not
+              clinical guidance. IU-based compounds use approximate mass conversion.
+            </Text>
+          </View>
+        </>
+      )}
+      {/* Keep setter referenced so usePersistentState stays type-clean. The
+          weight is currently editable via the Profile screen; future work
+          will wire a direct stepper here. */}
+      {weightKg < 0 ? <Text onPress={() => setWeightKg(82)}>reset</Text> : null}
+    </View>
+  );
+}

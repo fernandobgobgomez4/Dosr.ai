@@ -1,177 +1,1725 @@
-// Safety & Symptoms — daily check-ins for mood, energy and sleep. Ported from
-// the web build's SafetyScreen / SymptomsScreen (App.jsx.txt:18147, 7865).
+// Symptoms — symptom logger, quick-log grid, sparklines and pattern insights.
+// Ported fresh from the web build's SymptomsScreen (App.jsx.txt:7865) plus its
+// LogSymptomModal and SymptomDetailSheet.
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useTheme } from '../../lib/ThemeContext';
-import { usePersistentState } from '../../lib/storage';
-import { haptic } from '../../lib/haptics';
 import {
-  Card,
-  EmptyState,
-  PrimaryButton,
-  ScreenScroll,
-  SectionLabel,
-  StatTile,
-  TextField,
-} from '../../components/ui';
-import { ListSkeleton } from '../../components/Skeleton';
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, {
+  FadeIn,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
+import { useTheme } from '../../lib/ThemeContext';
+import { useAppData } from '../../lib/AppDataContext';
+import { haptic } from '../../lib/haptics';
+import { fonts } from '../../lib/theme';
+import {
+  SYMPTOMS,
+  SYMPTOM_SYSTEMS,
+  symIcon,
+  type Symptom,
+  type SymptomEntry,
+} from '../../lib/symptoms';
+import { Icon, type IconName } from '../../components/Icon';
+import { Mascot } from '../../components/Mascot';
+import { InteractionsView } from '../../components/InteractionsView';
 
-type SymptomEntry = {
-  id: number;
-  date: string;
-  mood: number;
-  energy: number;
-  sleep: number;
-  notes: string;
-};
-
-const METRICS: { key: 'mood' | 'energy' | 'sleep'; label: string }[] = [
-  { key: 'mood', label: 'Mood' },
-  { key: 'energy', label: 'Energy' },
-  { key: 'sleep', label: 'Sleep' },
+const sevC = (s: number) => (s >= 7 ? '#fb7185' : s >= 4 ? '#fbbf24' : '#10b981');
+const QUICK_LOG_IDS = ['sleep', 'energy', 'mood', 'joint_pain', 'headache', 'libido'];
+const CUSTOM_IC_CHOICES = [
+  'spark', 'warn', 'heart', 'flame', 'droplet', 'body',
+  'clock', 'shield', 'bell', 'activity', 'dna', 'eye',
 ];
 
-function Scale({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  onChange: (n: number) => void;
-}) {
-  const { colors } = useTheme();
+// 14-bar severity sparkline.
+function Sparkline({ values, color }: { values: number[]; color: string }) {
+  const W = 130;
+  const H = 30;
+  const padX = 2;
+  const innerW = W - padX * 2;
+  const step = innerW / Math.max(1, values.length - 1);
   return (
-    <View style={{ gap: 6 }}>
-      <Text style={[styles.scaleLabel, { color: colors.mutedHi }]}>{label.toUpperCase()}</Text>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
-        {[1, 2, 3, 4, 5].map((n) => {
-          const active = n <= value;
-          return (
-            <Pressable
-              key={n}
-              onPress={() => onChange(n)}
-              style={[
-                styles.scaleDot,
-                {
-                  backgroundColor: active ? colors.em : colors.bg,
-                  borderColor: active ? colors.em : colors.border,
-                },
-              ]}
-            >
-              <Text style={[styles.scaleNum, { color: active ? '#000' : colors.muted }]}>{n}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
+    <Svg viewBox={`0 0 ${W} ${H}`} width={W} height={H}>
+      {values.map((v, i) => {
+        if (v === 0) return null;
+        const x = padX + i * step;
+        const h = (v / 10) * (H - 6);
+        return (
+          <Rect
+            key={i}
+            x={x - 1.5}
+            y={H - h - 2}
+            width={3}
+            height={h}
+            rx={1}
+            fill={color}
+            opacity={0.4 + (v / 10) * 0.5}
+          />
+        );
+      })}
+    </Svg>
   );
 }
 
-export default function SafetyScreen() {
+// Draggable 1–10 severity slider — the web's <input type="range"> stand-in.
+function SeveritySlider({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   const { colors } = useTheme();
-  const [entries, setEntries, hydrated] = usePersistentState<SymptomEntry[]>('symptomEntries', []);
-  const [mood, setMood] = useState(3);
-  const [energy, setEnergy] = useState(3);
-  const [sleep, setSleep] = useState(3);
+  const [w, setW] = useState(0);
+  const trackW = Math.max(0, w - 22);
+  const color = sevC(value);
+  const setFromX = (x: number) => {
+    if (trackW <= 0) return;
+    const t = Math.max(0, Math.min(1, (x - 11) / trackW));
+    onChange(Math.round(1 + t * 9));
+  };
+  const pan = Gesture.Pan()
+    .onBegin((e) => runOnJS(setFromX)(e.x))
+    .onUpdate((e) => runOnJS(setFromX)(e.x));
+  const pct = (value - 1) / 9;
+  return (
+    <GestureDetector gesture={pan}>
+      <View style={{ height: 28, justifyContent: 'center' }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+        <View style={{ marginHorizontal: 11, height: 6, borderRadius: 3, backgroundColor: colors.sub }}>
+          <View style={{ height: 6, borderRadius: 3, width: pct * trackW, backgroundColor: color }} />
+        </View>
+        <View
+          style={{
+            position: 'absolute',
+            left: pct * trackW,
+            width: 22,
+            height: 22,
+            borderRadius: 11,
+            backgroundColor: color,
+            borderWidth: 3,
+            borderColor: colors.bg,
+          }}
+        />
+      </View>
+    </GestureDetector>
+  );
+}
+
+// ── Log Symptom bottom sheet ─────────────────────────────────────────────────
+function LogSymptomSheet({
+  prefill,
+  onClose,
+  onSave,
+}: {
+  prefill: Symptom | null;
+  onClose: () => void;
+  onSave: (e: SymptomEntry) => void;
+}) {
+  const { colors } = useTheme();
+  const { customSymptoms, addCustomSymptom, doses } = useAppData();
+
+  const [step, setStep] = useState<'pick' | 'detail' | 'custom'>(prefill ? 'detail' : 'pick');
+  const [picked, setPicked] = useState<Symptom | null>(prefill);
+  const [severity, setSeverity] = useState(5);
   const [notes, setNotes] = useState('');
+  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [time, setTime] = useState(new Date().toTimeString().slice(0, 5));
+  const [linkDose, setLinkDose] = useState<number | null>(null);
+  const [search, setSearch] = useState('');
+  const [customName, setCustomName] = useState('');
+  const [customSys, setCustomSys] = useState('misc');
+  const [customIc, setCustomIc] = useState('spark');
 
-  const avg = useMemo(() => {
-    if (entries.length === 0) return null;
-    const recent = entries.slice(-7);
-    const mean = (k: 'mood' | 'energy' | 'sleep') =>
-      (recent.reduce((s, e) => s + e[k], 0) / recent.length).toFixed(1);
-    return { mood: mean('mood'), energy: mean('energy'), sleep: mean('sleep') };
-  }, [entries]);
+  const allSymptoms = [...SYMPTOMS, ...customSymptoms];
+  const filtered = search
+    ? allSymptoms.filter((s) => s.name.toLowerCase().includes(search.toLowerCase()))
+    : allSymptoms;
+  const recentDoses = (doses || [])
+    .filter((d) => Date.now() - new Date(d.date || 0).getTime() < 7 * 86400000)
+    .slice(-12)
+    .reverse();
 
-  const save = () => {
-    haptic('success');
-    setEntries((prev) => [
-      ...prev,
-      {
-        id: Date.now(),
-        date: new Date().toISOString().split('T')[0],
-        mood,
-        energy,
-        sleep,
-        notes: notes.trim(),
-      },
-    ]);
-    setNotes('');
+  const IS = {
+    width: '100%' as const,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 9,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    color: colors.white,
+    fontSize: 13,
+    fontFamily: fonts.regular,
+    fontWeight: '500' as const,
+  };
+  const LS = {
+    fontSize: 10,
+    color: colors.mutedHi,
+    fontWeight: '700' as const,
+    fontFamily: fonts.bold,
+    letterSpacing: 1,
+    textTransform: 'uppercase' as const,
+    marginBottom: 5,
   };
 
-  const sorted = [...entries].sort((a, b) => b.id - a.id);
+  const save = () => {
+    if (!picked) return;
+    haptic('success');
+    onSave({
+      id: `s${Date.now()}`,
+      date,
+      time,
+      symptomId: picked.id,
+      severity,
+      notes,
+      linkedDoseId: linkDose,
+    });
+  };
+  const saveCustom = () => {
+    if (!customName.trim()) return;
+    const newSym = {
+      id: `csym${Date.now()}`,
+      name: customName.trim(),
+      system: customSys,
+      ic: customIc,
+      related: [],
+      custom: true as const,
+    };
+    addCustomSymptom(newSym);
+    setPicked(newSym);
+    setStep('detail');
+  };
 
-  if (!hydrated) {
+  const customSysMeta = SYMPTOM_SYSTEMS.find((s) => s.id === customSys) || { c: colors.muted, l: '' };
+  const pickedSys = picked ? SYMPTOM_SYSTEMS.find((s) => s.id === picked.system) : null;
+  const pickedColor = pickedSys?.c || colors.muted;
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+          <Pressable style={{ flex: 1 }} onPress={onClose} />
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderWidth: 1,
+              borderColor: colors.border,
+              maxHeight: '90%',
+            }}
+          >
+            <ScrollView
+              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View
+                style={{
+                  width: 40,
+                  height: 4,
+                  borderRadius: 2,
+                  backgroundColor: colors.border,
+                  alignSelf: 'center',
+                  marginBottom: 16,
+                }}
+              />
+              {/* Header */}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  marginBottom: 16,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1 }}>
+                  {step !== 'pick' && (
+                    <Pressable
+                      onPress={() => setStep('pick')}
+                      hitSlop={10}
+                      style={{ padding: 4 }}
+                    >
+                      <Icon name="chevL" size={16} color={colors.mutedHi} />
+                    </Pressable>
+                  )}
+                  <View>
+                    <Text
+                      style={{
+                        fontSize: 19,
+                        fontWeight: '800',
+                        color: colors.white,
+                        fontFamily: fonts.bold,
+                        letterSpacing: -0.475,
+                      }}
+                    >
+                      {step === 'pick'
+                        ? 'Log Symptom'
+                        : step === 'custom'
+                          ? 'Custom Symptom'
+                          : picked?.name || 'Detail'}
+                    </Text>
+                    <Text style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular }}>
+                      {step === 'pick'
+                        ? "Choose what you're tracking"
+                        : step === 'custom'
+                          ? 'Add a new symptom'
+                          : 'Severity 1-10'}
+                    </Text>
+                  </View>
+                </View>
+                <Pressable
+                  onPress={onClose}
+                  style={{
+                    backgroundColor: colors.sub,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 9,
+                    width: 30,
+                    height: 30,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="x" size={13} color={colors.muted} />
+                </Pressable>
+              </View>
+
+              {/* Step: pick */}
+              {step === 'pick' && (
+                <>
+                  <TextInput
+                    value={search}
+                    onChangeText={setSearch}
+                    placeholder="Search symptoms…"
+                    placeholderTextColor={colors.muted}
+                    style={[IS, { marginBottom: 10 }]}
+                  />
+                  {/* Empty-search affordance — show only when the user has typed
+                      something that matches nothing, nudging them toward custom. */}
+                  {search.trim() && filtered.length === 0 && (
+                    <View
+                      style={{
+                        backgroundColor: colors.card,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        borderStyle: 'dashed',
+                        borderRadius: 11,
+                        paddingVertical: 18,
+                        paddingHorizontal: 14,
+                        alignItems: 'center',
+                        marginBottom: 10,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          color: colors.text,
+                          fontWeight: '700',
+                          fontFamily: fonts.bold,
+                          letterSpacing: -0.12,
+                          textAlign: 'center',
+                        }}
+                      >
+                        No symptoms match &quot;{search.trim()}&quot;
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          color: colors.mutedHi,
+                          fontFamily: fonts.regular,
+                          marginTop: 4,
+                          textAlign: 'center',
+                          lineHeight: 16,
+                        }}
+                      >
+                        Tap{' '}
+                        <Text style={{ color: colors.em, fontWeight: '700' }}>Create custom symptom</Text>{' '}
+                        below to add it.
+                      </Text>
+                    </View>
+                  )}
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                    {filtered.map((s) => {
+                      const sm = SYMPTOM_SYSTEMS.find((x) => x.id === s.system) || { c: colors.muted };
+                      return (
+                        <Pressable
+                          key={s.id}
+                          onPress={() => {
+                            haptic('tick');
+                            setPicked(s);
+                            setStep('detail');
+                          }}
+                          style={{
+                            width: '48.5%',
+                            backgroundColor: colors.card,
+                            borderWidth: 1,
+                            borderColor: colors.border,
+                            borderRadius: 11,
+                            paddingVertical: 10,
+                            paddingHorizontal: 11,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 8,
+                          }}
+                        >
+                          <View
+                            style={{
+                              width: 28,
+                              height: 28,
+                              borderRadius: 8,
+                              backgroundColor: `${sm.c}22`,
+                              borderWidth: 1,
+                              borderColor: `${sm.c}55`,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Icon name={symIcon(s) as IconName} size={13} color={sm.c} strokeWidth={1.9} />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text
+                              numberOfLines={1}
+                              style={{
+                                fontSize: 11.5,
+                                color: colors.white,
+                                fontWeight: '700',
+                                fontFamily: fonts.bold,
+                                letterSpacing: -0.115,
+                              }}
+                            >
+                              {s.name}
+                            </Text>
+                            {s.custom && (
+                              <Text
+                                style={{
+                                  fontSize: 8,
+                                  color: colors.violet,
+                                  fontFamily: fonts.bold,
+                                  fontWeight: '700',
+                                  letterSpacing: 0.48,
+                                  marginTop: 1,
+                                }}
+                              >
+                                CUSTOM
+                              </Text>
+                            )}
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <Pressable
+                    onPress={() => setStep('custom')}
+                    style={{
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      borderStyle: 'dashed',
+                      borderRadius: 11,
+                      paddingVertical: 10,
+                      paddingHorizontal: 12,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Icon name="plus" size={13} color={colors.mutedHi} strokeWidth={2} />
+                    <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.bold }}>
+                      Create custom symptom
+                    </Text>
+                  </Pressable>
+                </>
+              )}
+
+              {/* Step: custom */}
+              {step === 'custom' && (
+                <View style={{ gap: 11 }}>
+                  <View>
+                    <Text style={LS}>Name *</Text>
+                    <TextInput
+                      value={customName}
+                      onChangeText={setCustomName}
+                      placeholder="e.g. Calf cramps"
+                      placeholderTextColor={colors.muted}
+                      style={IS}
+                    />
+                  </View>
+                  <View>
+                    <Text style={LS}>System</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                      {SYMPTOM_SYSTEMS.map((s) => {
+                        const sel = customSys === s.id;
+                        return (
+                          <Pressable
+                            key={s.id}
+                            onPress={() => {
+                              haptic('tick');
+                              setCustomSys(s.id);
+                            }}
+                            style={{
+                              backgroundColor: sel ? `${s.c}26` : colors.card,
+                              borderWidth: 1,
+                              borderColor: sel ? s.c : colors.border,
+                              borderRadius: 8,
+                              paddingVertical: 7,
+                              paddingHorizontal: 11,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 11.5,
+                                fontWeight: '700',
+                                fontFamily: fonts.bold,
+                                color: sel ? s.c : colors.text,
+                              }}
+                            >
+                              {s.l}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                  <View>
+                    <Text style={LS}>Icon</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                      {CUSTOM_IC_CHOICES.map((name) => {
+                        const sel = name === customIc;
+                        return (
+                          <Pressable
+                            key={name}
+                            onPress={() => {
+                              haptic('tick');
+                              setCustomIc(name);
+                            }}
+                            style={{
+                              width: '15.2%',
+                              aspectRatio: 1,
+                              backgroundColor: sel ? `${customSysMeta.c}26` : colors.card,
+                              borderWidth: 1,
+                              borderColor: sel ? customSysMeta.c : colors.border,
+                              borderRadius: 9,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Icon
+                              name={name as IconName}
+                              size={16}
+                              color={sel ? customSysMeta.c : colors.mutedHi}
+                              strokeWidth={1.9}
+                            />
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                  <Pressable
+                    onPress={saveCustom}
+                    disabled={!customName.trim()}
+                    style={{
+                      backgroundColor: customName.trim() ? colors.em : colors.sub,
+                      paddingVertical: 13,
+                      borderRadius: 11,
+                      alignItems: 'center',
+                      marginTop: 4,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '800',
+                        fontFamily: fonts.bold,
+                        color: customName.trim() ? '#000' : colors.muted,
+                        letterSpacing: -0.13,
+                      }}
+                    >
+                      Continue
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+
+              {/* Step: detail */}
+              {step === 'detail' && picked && (
+                <View style={{ gap: 12 }}>
+                  <View
+                    style={{
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      borderRadius: 12,
+                      paddingVertical: 12,
+                      paddingHorizontal: 14,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 11,
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 38,
+                        height: 38,
+                        borderRadius: 10,
+                        backgroundColor: `${pickedColor}22`,
+                        borderWidth: 1,
+                        borderColor: `${pickedColor}55`,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Icon name={symIcon(picked) as IconName} size={18} color={pickedColor} strokeWidth={1.9} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={{ fontSize: 14, fontWeight: '700', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.21 }}
+                      >
+                        {picked.name}
+                      </Text>
+                      <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 1 }}>
+                        {pickedSys?.l || picked.system}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Severity */}
+                  <View>
+                    <View
+                      style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}
+                    >
+                      <Text style={LS}>Severity</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
+                        <Text style={{ fontSize: 24, color: sevC(severity), fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.48 }}>
+                          {severity}
+                        </Text>
+                        <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
+                          / 10
+                        </Text>
+                      </View>
+                    </View>
+                    <SeveritySlider value={severity} onChange={setSeverity} />
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 5 }}>
+                      {['1 Mild', '5 Moderate', '10 Severe'].map((t) => (
+                        <Text key={t} style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                          {t}
+                        </Text>
+                      ))}
+                    </View>
+                  </View>
+
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={LS}>Date</Text>
+                      <TextInput
+                        value={date}
+                        onChangeText={setDate}
+                        placeholder="YYYY-MM-DD"
+                        placeholderTextColor={colors.muted}
+                        style={IS}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={LS}>Time</Text>
+                      <TextInput
+                        value={time}
+                        onChangeText={setTime}
+                        placeholder="HH:MM"
+                        placeholderTextColor={colors.muted}
+                        style={IS}
+                      />
+                    </View>
+                  </View>
+
+                  {recentDoses.length > 0 && (
+                    <View>
+                      <Text style={LS}>Link to recent dose (optional)</Text>
+                      <View style={{ gap: 5 }}>
+                        {recentDoses.map((d) => {
+                          const sel = linkDose === d.id;
+                          return (
+                            <Pressable
+                              key={d.id}
+                              onPress={() => setLinkDose(sel ? null : d.id)}
+                              style={{
+                                backgroundColor: sel ? colors.emDim : colors.bg,
+                                borderWidth: 1,
+                                borderColor: sel ? colors.emLine : colors.border,
+                                borderRadius: 9,
+                                paddingVertical: 9,
+                                paddingHorizontal: 11,
+                                flexDirection: 'row',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                              }}
+                            >
+                              <Text
+                                style={{ fontSize: 12, color: sel ? colors.em : colors.text, fontWeight: '600', fontFamily: fonts.regular }}
+                              >
+                                {d.peptide} · {d.amount}
+                                {d.unit} · {d.date}
+                              </Text>
+                              {sel && <Icon name="check" size={13} color={colors.em} strokeWidth={2.5} />}
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  )}
+
+                  <View>
+                    <Text style={LS}>Notes</Text>
+                    <TextInput
+                      value={notes}
+                      onChangeText={setNotes}
+                      placeholder="Onset time, location, what triggered it…"
+                      placeholderTextColor={colors.muted}
+                      multiline
+                      style={[IS, { minHeight: 56, textAlignVertical: 'top' }]}
+                    />
+                  </View>
+
+                  <Pressable
+                    onPress={save}
+                    style={{ backgroundColor: colors.em, paddingVertical: 13, borderRadius: 11, alignItems: 'center', marginTop: 4 }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+                      Save Entry
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+// ── Symptom detail bottom sheet ──────────────────────────────────────────────
+function SymptomDetailSheet({
+  symptomId,
+  onClose,
+}: {
+  symptomId: string;
+  onClose: () => void;
+}) {
+  const { colors } = useTheme();
+  const { symptomEntries, customSymptoms } = useAppData();
+  const allSymptoms = [...SYMPTOMS, ...customSymptoms];
+  const sym = allSymptoms.find((s) => s.id === symptomId);
+  const myEntries = symptomEntries
+    .filter((e) => e.symptomId === symptomId)
+    .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+
+  if (!sym || myEntries.length === 0) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <ListSkeleton rows={5} />
-      </View>
+      <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+        <Pressable style={{ flex: 1 }} onPress={onClose} />
+      </Modal>
     );
   }
 
+  const sysMeta = SYMPTOM_SYSTEMS.find((s) => s.id === sym.system) || { c: colors.muted, l: '' };
+  const last30 = myEntries.filter((e) => Date.now() - new Date(e.date).getTime() < 30 * 86400000);
+  const data = last30.map((e) => ({ date: e.date, sev: e.severity })).reverse();
+  const W = 290;
+  const H = 100;
+  const padL = 24;
+  const padR = 8;
+  const padT = 8;
+  const padB = 18;
+  const innerW = W - padL - padR;
+  const innerH = H - padT - padB;
+  const xFor = (i: number) => padL + (data.length === 1 ? innerW / 2 : (i / (data.length - 1)) * innerW);
+  const yFor = (v: number) => padT + innerH - ((v - 1) / 9) * innerH;
+  const linePts = data.map((d, i) => `${xFor(i).toFixed(1)},${yFor(d.sev).toFixed(1)}`).join(' ');
+  const avg = myEntries.reduce((s, e) => s + e.severity, 0) / myEntries.length;
+  const peak = Math.max(...myEntries.map((e) => e.severity));
+
   return (
-    <ScreenScroll>
-      {avg && (
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <StatTile label="Mood 7d" value={avg.mood} accent />
-          <StatTile label="Energy 7d" value={avg.energy} />
-          <StatTile label="Sleep 7d" value={avg.sleep} />
-        </View>
-      )}
-
-      <Card>
-        <View style={{ gap: 14 }}>
-          <Text style={[styles.cardTitle, { color: colors.white }]}>How do you feel today?</Text>
-          <Scale label="Mood" value={mood} onChange={setMood} />
-          <Scale label="Energy" value={energy} onChange={setEnergy} />
-          <Scale label="Sleep" value={sleep} onChange={setSleep} />
-          <TextField
-            label="NOTES (OPTIONAL)"
-            value={notes}
-            onChangeText={setNotes}
-            placeholder="Side effects, how the stack feels…"
-            multiline
-          />
-          <PrimaryButton label="Save check-in" icon="check" onPress={save} />
-        </View>
-      </Card>
-
-      <SectionLabel>Recent check-ins</SectionLabel>
-      {sorted.length === 0 ? (
-        <EmptyState icon="shield" title="No check-ins yet" sub="Daily check-ins reveal patterns over weeks, not minutes." />
-      ) : (
-        sorted.map((e) => (
-          <Card key={e.id} style={styles.entryRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.entryDate, { color: colors.white }]}>
-                {new Date(e.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-              </Text>
-              {e.notes ? <Text style={[styles.entryNotes, { color: colors.muted }]}>{e.notes}</Text> : null}
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+        <Pressable style={{ flex: 1 }} onPress={onClose} />
+        <View
+          style={{
+            backgroundColor: colors.surface,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            borderWidth: 1,
+            borderColor: colors.border,
+            maxHeight: '86%',
+          }}
+        >
+          <ScrollView contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}>
+            <View
+              style={{
+                width: 40,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: colors.border,
+                alignSelf: 'center',
+                marginBottom: 16,
+              }}
+            />
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                marginBottom: 14,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1 }}>
+                <View
+                  style={{
+                    width: 46,
+                    height: 46,
+                    borderRadius: 13,
+                    backgroundColor: `${sysMeta.c}22`,
+                    borderWidth: 1,
+                    borderColor: `${sysMeta.c}55`,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name={symIcon(sym) as IconName} size={22} color={sysMeta.c} strokeWidth={1.9} />
+                </View>
+                <View>
+                  <Text
+                    style={{
+                      fontSize: 9.5,
+                      color: sysMeta.c,
+                      fontWeight: '700',
+                      fontFamily: fonts.bold,
+                      letterSpacing: 1.14,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {sysMeta.l || sym.system}
+                  </Text>
+                  <Text
+                    style={{ fontSize: 18, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.45, marginTop: 2 }}
+                  >
+                    {sym.name}
+                  </Text>
+                </View>
+              </View>
+              <Pressable
+                onPress={onClose}
+                style={{
+                  backgroundColor: colors.sub,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 9,
+                  width: 30,
+                  height: 30,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="x" size={13} color={colors.muted} />
+              </Pressable>
             </View>
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              {METRICS.map((m) => (
-                <View key={m.key} style={{ alignItems: 'center' }}>
-                  <Text style={[styles.entryMetricVal, { color: colors.em }]}>{e[m.key]}</Text>
-                  <Text style={[styles.entryMetricLabel, { color: colors.mutedHi }]}>{m.label}</Text>
+
+            {/* Stats */}
+            <View style={{ flexDirection: 'row', gap: 7, marginBottom: 13 }}>
+              {[
+                { l: 'Entries', v: String(myEntries.length), c: colors.white },
+                { l: 'Avg', v: avg.toFixed(1), c: colors.white },
+                { l: 'Peak', v: `${peak}/10`, c: sevC(peak) },
+              ].map((s) => (
+                <View
+                  key={s.l}
+                  style={{
+                    flex: 1,
+                    backgroundColor: colors.card,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 10,
+                    paddingVertical: 9,
+                    paddingHorizontal: 8,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 9,
+                      color: colors.mutedHi,
+                      fontWeight: '700',
+                      fontFamily: fonts.bold,
+                      letterSpacing: 0.9,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {s.l}
+                  </Text>
+                  <Text style={{ fontSize: 16, fontWeight: '800', color: s.c, marginTop: 3, fontFamily: fonts.mono }}>
+                    {s.v}
+                  </Text>
                 </View>
               ))}
             </View>
-          </Card>
-        ))
-      )}
-    </ScreenScroll>
+
+            {/* Trend chart */}
+            {data.length > 1 && (
+              <View
+                style={{
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 12,
+                  paddingTop: 12,
+                  paddingHorizontal: 10,
+                  paddingBottom: 6,
+                  marginBottom: 13,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 10,
+                    color: colors.mutedHi,
+                    fontWeight: '700',
+                    fontFamily: fonts.bold,
+                    letterSpacing: 1.2,
+                    textTransform: 'uppercase',
+                    marginBottom: 8,
+                    paddingLeft: 4,
+                  }}
+                >
+                  Trend · 30 days
+                </Text>
+                <View style={{ width: '100%', aspectRatio: W / H }}>
+                  <Svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%">
+                    {[1, 5, 10].map((v) => (
+                      <React.Fragment key={v}>
+                        <Line x1={padL} y1={yFor(v)} x2={W - padR} y2={yFor(v)} stroke={colors.border} strokeWidth={0.5} opacity={0.5} />
+                        <SvgText x={padL - 3} y={yFor(v) + 3} fontSize={8} fill={colors.mutedHi} fontFamily="monospace" textAnchor="end">
+                          {String(v)}
+                        </SvgText>
+                      </React.Fragment>
+                    ))}
+                    <Polyline points={linePts} fill="none" stroke={colors.em} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+                    {data.map((d, i) => (
+                      <Circle
+                        key={i}
+                        cx={xFor(i)}
+                        cy={yFor(d.sev)}
+                        r={3}
+                        fill={sevC(d.sev)}
+                        stroke={colors.surface}
+                        strokeWidth={1}
+                      />
+                    ))}
+                  </Svg>
+                </View>
+              </View>
+            )}
+
+            {/* History */}
+            <Text
+              style={{
+                fontSize: 10,
+                color: colors.mutedHi,
+                fontWeight: '700',
+                fontFamily: fonts.bold,
+                letterSpacing: 1.2,
+                textTransform: 'uppercase',
+                marginBottom: 9,
+              }}
+            >
+              History
+            </Text>
+            <View style={{ gap: 5 }}>
+              {myEntries.slice(0, 20).map((e) => (
+                <View
+                  key={e.id}
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    paddingVertical: 9,
+                    paddingHorizontal: 12,
+                    backgroundColor: colors.card,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 9,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 11.5, color: colors.text, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: -0.115 }}>
+                      {new Date(e.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · {e.time}
+                    </Text>
+                    {!!e.notes && (
+                      <Text
+                        style={{ fontSize: 10.5, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular, fontStyle: 'italic', lineHeight: 14.7 }}
+                      >
+                        &quot;{e.notes}&quot;
+                      </Text>
+                    )}
+                  </View>
+                  <Text style={{ fontSize: 14, color: sevC(e.severity), fontWeight: '800', fontFamily: fonts.mono }}>
+                    {e.severity}
+                    <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '500' }}>/10</Text>
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            {/* Related compounds */}
+            {sym.related.length > 0 && (
+              <>
+                <Text
+                  style={{
+                    fontSize: 10,
+                    color: colors.mutedHi,
+                    fontWeight: '700',
+                    fontFamily: fonts.bold,
+                    letterSpacing: 1.2,
+                    textTransform: 'uppercase',
+                    marginTop: 16,
+                    marginBottom: 8,
+                  }}
+                >
+                  Commonly linked to
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 5, flexWrap: 'wrap' }}>
+                  {sym.related.map((r) => (
+                    <View
+                      key={r}
+                      style={{
+                        backgroundColor: colors.emDim,
+                        borderWidth: 1,
+                        borderColor: colors.emLine,
+                        paddingVertical: 4,
+                        paddingHorizontal: 9,
+                        borderRadius: 6,
+                      }}
+                    >
+                      <Text style={{ fontSize: 10.5, color: colors.em, fontWeight: '700', fontFamily: fonts.bold }}>
+                        {r}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </>
+            )}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
-const styles = StyleSheet.create({
-  cardTitle: { fontSize: 14, fontWeight: '800' },
-  scaleLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1 },
-  scaleDot: { flex: 1, height: 38, borderRadius: 9, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  scaleNum: { fontSize: 13, fontWeight: '800' },
-  entryRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  entryDate: { fontSize: 13, fontWeight: '700' },
-  entryNotes: { fontSize: 11, marginTop: 2 },
-  entryMetricVal: { fontSize: 15, fontWeight: '800' },
-  entryMetricLabel: { fontSize: 9, marginTop: 1 },
-});
+// ── Clear-all confirm sheet ──────────────────────────────────────────────────
+function ClearConfirmSheet({
+  count,
+  onClose,
+  onConfirm,
+}: {
+  count: number;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+        <Pressable style={{ flex: 1 }} onPress={onClose} />
+        <View
+          style={{
+            backgroundColor: colors.surface,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            borderWidth: 1,
+            borderColor: colors.border,
+            paddingTop: 22,
+            paddingHorizontal: 20,
+            paddingBottom: 24,
+          }}
+        >
+          <View
+            style={{
+              width: 40,
+              height: 4,
+              borderRadius: 2,
+              backgroundColor: colors.border,
+              alignSelf: 'center',
+              marginBottom: 16,
+            }}
+          />
+          <Text style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.475 }}>
+            Clear all symptom entries?
+          </Text>
+          <Text style={{ fontSize: 12.5, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 6, lineHeight: 18.75 }}>
+            This deletes every logged entry — {count} total. Custom symptoms you created stay.
+            Nothing else is touched.
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 18 }}>
+            <Pressable
+              onPress={onClose}
+              style={{
+                flex: 1,
+                backgroundColor: colors.card,
+                borderWidth: 1,
+                borderColor: colors.border,
+                paddingVertical: 12,
+                borderRadius: 11,
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '700', fontFamily: fonts.bold, color: colors.text, letterSpacing: -0.13 }}>
+                Cancel
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={onConfirm}
+              style={{ flex: 1, backgroundColor: '#fb7185', paddingVertical: 12, borderRadius: 11, alignItems: 'center' }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: '#0e0e11', letterSpacing: -0.13 }}>
+                Clear all
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+// ── Screen ───────────────────────────────────────────────────────────────────
+export default function SymptomsScreen() {
+  const { colors } = useTheme();
+  const { symptomEntries, addSymptomEntry, clearSymptomEntries, customSymptoms, doses } =
+    useAppData();
+  const entries = symptomEntries;
+
+  const [showLog, setShowLog] = useState(false);
+  const [prefillSym, setPrefillSym] = useState<Symptom | null>(null);
+  const [openDetail, setOpenDetail] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [tab, setTab] = useState<'symptoms' | 'interactions'>('symptoms');
+
+  const allSymptoms = useMemo(() => [...SYMPTOMS, ...customSymptoms], [customSymptoms]);
+
+  const inWin = (date: string, days: number) =>
+    Date.now() - new Date(date).getTime() < days * 86400000;
+  const last7 = entries.filter((e) => inWin(e.date, 7));
+  const last14 = entries.filter((e) => inWin(e.date, 14));
+  const prev7 = entries.filter((e) => {
+    const t = Date.now() - new Date(e.date).getTime();
+    return t >= 7 * 86400000 && t < 14 * 86400000;
+  });
+  const recent = [...last14].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+
+  // Top 3 most-logged symptoms in the last 14 days.
+  const tally: Record<string, number> = {};
+  last14.forEach((e) => {
+    tally[e.symptomId] = (tally[e.symptomId] || 0) + 1;
+  });
+  const topSyms = Object.entries(tally)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([id]) => allSymptoms.find((s) => s.id === id))
+    .filter((s): s is Symptom => !!s);
+
+  // Pattern detection — strongest compound correlation 1–3 days after dosing.
+  const patterns = topSyms
+    .map((sym) => {
+      const symEntries = last14.filter((e) => e.symptomId === sym.id);
+      if (symEntries.length < 3) return null;
+      const scores: Record<string, number> = {};
+      (doses || []).forEach((dose) => {
+        symEntries.forEach((se) => {
+          const dayDiff = Math.round(
+            (new Date(se.date).getTime() - new Date(dose.date || 0).getTime()) / 86400000,
+          );
+          if (dayDiff >= 1 && dayDiff <= 3) {
+            scores[dose.peptide] = (scores[dose.peptide] || 0) + se.severity;
+          }
+        });
+      });
+      const best = Object.entries(scores).sort((a, b) => b[1] - a[1])[0];
+      if (!best || best[1] < 9) return null;
+      return { symptom: sym, compound: best[0] };
+    })
+    .filter((p): p is { symptom: Symptom; compound: string } => !!p);
+
+  const avg = (list: SymptomEntry[]) =>
+    list.length === 0 ? 0 : list.reduce((s, e) => s + e.severity, 0) / list.length;
+  const thisAvg = avg(last7);
+  const lastAvg = avg(prev7);
+  const trendDir = prev7.length === 0 ? 0 : Math.sign(thisAvg - lastAvg);
+
+  const symSparkline = (symId: string) => {
+    const out: number[] = [];
+    for (let d = 13; d >= 0; d--) {
+      const dt = new Date();
+      dt.setDate(dt.getDate() - d);
+      const dateStr = dt.toISOString().split('T')[0];
+      const onDay = last14.filter((e) => e.symptomId === symId && e.date === dateStr);
+      out.push(onDay.length === 0 ? 0 : Math.max(...onDay.map((e) => e.severity)));
+    }
+    return out;
+  };
+
+  const quickPicks = QUICK_LOG_IDS.map((id) => SYMPTOMS.find((s) => s.id === id)).filter(
+    (s): s is Symptom => !!s,
+  );
+
+  const openLogger = (sym: Symptom | null) => {
+    setPrefillSym(sym);
+    setShowLog(true);
+  };
+  const closeLogger = () => {
+    setShowLog(false);
+    setPrefillSym(null);
+  };
+
+  const kicker = {
+    fontSize: 10,
+    color: colors.mutedHi,
+    fontWeight: '700' as const,
+    fontFamily: fonts.bold,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase' as const,
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 12 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Screen header */}
+        <View>
+          <Text
+            style={{
+              fontSize: 11,
+              color: colors.mutedHi,
+              fontWeight: '600',
+              fontFamily: fonts.bold,
+              letterSpacing: 1.1,
+              textTransform: 'uppercase',
+            }}
+          >
+            Health
+          </Text>
+          <Text
+            style={{
+              fontSize: 28,
+              fontWeight: '800',
+              color: colors.white,
+              fontFamily: fonts.bold,
+              lineHeight: 30.8,
+              marginTop: 3,
+              letterSpacing: -0.84,
+            }}
+          >
+            Safety
+          </Text>
+        </View>
+
+        {/* Symptoms / Interactions tab strip */}
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: 4,
+            backgroundColor: colors.card,
+            padding: 4,
+            borderRadius: 11,
+            borderWidth: 1,
+            borderColor: colors.border,
+          }}
+        >
+          {(['symptoms', 'interactions'] as const).map((t) => {
+            const active = tab === t;
+            return (
+              <Pressable
+                key={t}
+                onPress={() => {
+                  haptic('tick');
+                  setTab(t);
+                }}
+                style={{
+                  flex: 1,
+                  backgroundColor: active ? colors.em : 'transparent',
+                  borderRadius: 8,
+                  paddingVertical: 9,
+                  alignItems: 'center',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '700',
+                    fontFamily: fonts.bold,
+                    color: active ? '#000' : colors.mutedHi,
+                  }}
+                >
+                  {t === 'symptoms' ? 'Symptoms' : 'Interactions'}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {tab === 'symptoms' && (
+          <View style={{ gap: 12 }}>
+            {/* Action bar */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <View>
+            <Text style={kicker}>My symptoms</Text>
+            <Text style={{ fontSize: 13, color: colors.text, fontFamily: fonts.regular, marginTop: 2, fontWeight: '500' }}>
+              {entries.length === 0 ? "Track how you're feeling" : `${last7.length} logged this week`}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => openLogger(null)}
+            style={{
+              backgroundColor: colors.em,
+              borderRadius: 10,
+              paddingVertical: 8,
+              paddingHorizontal: 13,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
+            }}
+          >
+            <Icon name="plus" size={13} color="#000" strokeWidth={2.5} />
+            <Text style={{ fontSize: 11.5, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.115 }}>
+              Log symptom
+            </Text>
+          </Pressable>
+        </View>
+
+        {entries.length === 0 ? (
+          <>
+            {/* Empty state */}
+            <View
+              style={{
+                backgroundColor: colors.card,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderStyle: 'dashed',
+                borderRadius: 14,
+                paddingTop: 22,
+                paddingHorizontal: 16,
+                paddingBottom: 24,
+                alignItems: 'center',
+              }}
+            >
+              <View style={{ marginBottom: 10 }}>
+                <Mascot pose="thinking" size={84} />
+              </View>
+              <Text
+                style={{ fontSize: 13, color: colors.text, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13, textAlign: 'center' }}
+              >
+                Tracking how things feel helps spot patterns.
+              </Text>
+              <Text
+                style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular, lineHeight: 17.25, textAlign: 'center' }}
+              >
+                Tap one below to log it in two taps, or hit{' '}
+                <Text style={{ color: colors.em, fontWeight: '700' }}>Log symptom</Text> for the full
+                picker.
+              </Text>
+            </View>
+            {/* Quick log grid */}
+            <View>
+              <Text style={[kicker, { marginBottom: 7 }]}>Quick log</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {quickPicks.map((s) => {
+                  const sm = SYMPTOM_SYSTEMS.find((x) => x.id === s.system) || { c: colors.muted, l: '' };
+                  return (
+                    <Pressable
+                      key={s.id}
+                      onPress={() => openLogger(s)}
+                      style={{
+                        width: '48.5%',
+                        backgroundColor: colors.card,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        borderRadius: 11,
+                        paddingVertical: 10,
+                        paddingHorizontal: 11,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 9,
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 30,
+                          height: 30,
+                          borderRadius: 8,
+                          backgroundColor: `${sm.c}22`,
+                          borderWidth: 1,
+                          borderColor: `${sm.c}55`,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Icon name={symIcon(s) as IconName} size={14} color={sm.c} strokeWidth={1.9} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          numberOfLines={1}
+                          style={{ fontSize: 12, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.06 }}
+                        >
+                          {s.name}
+                        </Text>
+                        <Text
+                          style={{
+                            fontSize: 9.5,
+                            color: colors.mutedHi,
+                            fontFamily: fonts.bold,
+                            marginTop: 1,
+                            fontWeight: '600',
+                            letterSpacing: 0.57,
+                            textTransform: 'uppercase',
+                          }}
+                        >
+                          {sm.l || s.system}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          </>
+        ) : (
+          <>
+            {/* Pattern callout */}
+            {patterns.length > 0 && (
+              <Animated.View
+                entering={FadeIn.duration(360)}
+                style={{
+                  backgroundColor: colors.emDim,
+                  borderWidth: 1,
+                  borderColor: colors.emLine,
+                  borderRadius: 14,
+                  paddingVertical: 13,
+                  paddingHorizontal: 14,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                  <View
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: 7,
+                      backgroundColor: colors.emDim,
+                      borderWidth: 1,
+                      borderColor: colors.emLine,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Icon name="spark" size={12} color={colors.em} strokeWidth={2.2} />
+                  </View>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      color: colors.em,
+                      fontWeight: '700',
+                      fontFamily: fonts.bold,
+                      letterSpacing: 1.1,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    Possible link
+                  </Text>
+                </View>
+                <View style={{ gap: 7 }}>
+                  {patterns.map((p) => (
+                    <Pressable
+                      key={p.symptom.id}
+                      onPress={() => setOpenDetail(p.symptom.id)}
+                      style={{
+                        backgroundColor: colors.surface,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        borderRadius: 10,
+                        paddingVertical: 9,
+                        paddingHorizontal: 11,
+                      }}
+                    >
+                      <Text style={{ fontSize: 11.5, color: colors.text, fontFamily: fonts.regular, lineHeight: 16.675 }}>
+                        Your <Text style={{ color: colors.white, fontWeight: '700' }}>{p.symptom.name}</Text>{' '}
+                        tends to spike <Text style={{ color: colors.em, fontWeight: '700' }}>1–3 days</Text> after{' '}
+                        <Text style={{ color: colors.white, fontWeight: '700' }}>{p.compound}</Text>.
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Text style={{ fontSize: 9.5, color: colors.muted, marginTop: 9, fontFamily: fonts.regular, lineHeight: 13.3 }}>
+                  Correlation only — not proof of cause. Tap a pattern to see its full trend.
+                </Text>
+              </Animated.View>
+            )}
+
+            {/* Week summary */}
+            <View
+              style={{
+                backgroundColor: colors.cardHi,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 14,
+                paddingVertical: 13,
+                paddingHorizontal: 14,
+              }}
+            >
+              <Text style={kicker}>This week</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', marginTop: 4 }}>
+                <Text style={{ fontSize: 18, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.36 }}>
+                  {last7.length}{' '}
+                  <Text style={{ fontSize: 12, color: colors.mutedHi, fontWeight: '600' }}>entries</Text>
+                </Text>
+                {last7.length > 0 && (
+                  <Text style={{ marginLeft: 8, fontSize: 14, color: sevC(thisAvg), fontFamily: fonts.regular }}>
+                    avg {thisAvg.toFixed(1)}/10
+                  </Text>
+                )}
+              </View>
+              {prev7.length > 0 && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 5 }}>
+                  <Icon
+                    name="trend"
+                    size={11}
+                    color={trendDir > 0 ? '#fb7185' : trendDir < 0 ? '#10b981' : colors.mutedHi}
+                  />
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontFamily: fonts.bold,
+                      fontWeight: '600',
+                      color: trendDir > 0 ? '#fb7185' : trendDir < 0 ? '#10b981' : colors.mutedHi,
+                    }}
+                  >
+                    {trendDir > 0 ? 'Slightly worse' : trendDir < 0 ? 'Slightly better' : 'About the same'} vs last
+                    week
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            {/* Top symptoms */}
+            {topSyms.length > 0 && (
+              <View>
+                <Text style={[kicker, { marginBottom: 7 }]}>Most tracked · 14 days</Text>
+                <View style={{ gap: 6 }}>
+                  {topSyms.map((sym) => {
+                    const sm = SYMPTOM_SYSTEMS.find((s) => s.id === sym.system) || { c: colors.muted };
+                    const symEntries = last14.filter((e) => e.symptomId === sym.id);
+                    const symAvg = avg(symEntries);
+                    return (
+                      <Pressable
+                        key={sym.id}
+                        onPress={() => setOpenDetail(sym.id)}
+                        style={{
+                          backgroundColor: colors.card,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          borderRadius: 12,
+                          paddingVertical: 10,
+                          paddingHorizontal: 12,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 10,
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 34,
+                            height: 34,
+                            borderRadius: 9,
+                            backgroundColor: `${sm.c}22`,
+                            borderWidth: 1,
+                            borderColor: `${sm.c}55`,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Icon name={symIcon(sym) as IconName} size={16} color={sm.c} strokeWidth={1.9} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={{ fontSize: 12.5, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13 }}
+                          >
+                            {sym.name}
+                          </Text>
+                          <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 1, fontWeight: '500' }}>
+                            {symEntries.length} entries · avg{' '}
+                            <Text style={{ color: sevC(symAvg) }}>{symAvg.toFixed(1)}</Text>/10
+                          </Text>
+                        </View>
+                        <Sparkline values={symSparkline(sym.id)} color={sm.c} />
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
+
+            {/* Recent */}
+            <View>
+              <View
+                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 7 }}
+              >
+                <Text style={kicker}>Recent</Text>
+                <Pressable onPress={() => setConfirmClear(true)} hitSlop={6}>
+                  <Text
+                    style={{
+                      color: colors.mutedHi,
+                      fontSize: 10,
+                      fontWeight: '600',
+                      fontFamily: fonts.regular,
+                      textDecorationLine: 'underline',
+                    }}
+                  >
+                    Clear all
+                  </Text>
+                </Pressable>
+              </View>
+              <View style={{ gap: 6 }}>
+                {recent.length === 0 ? (
+                  <View
+                    style={{
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      borderStyle: 'dashed',
+                      borderRadius: 12,
+                      paddingVertical: 16,
+                      paddingHorizontal: 14,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center' }}>
+                      Nothing in the last 14 days — older entries still show in detail view.
+                    </Text>
+                  </View>
+                ) : (
+                  recent.slice(0, 20).map((e) => {
+                    const sym = allSymptoms.find((s) => s.id === e.symptomId);
+                    if (!sym) return null;
+                    const sm = SYMPTOM_SYSTEMS.find((s) => s.id === sym.system) || { c: colors.muted };
+                    const c = sevC(e.severity);
+                    return (
+                      <Pressable
+                        key={e.id}
+                        onPress={() => setOpenDetail(sym.id)}
+                        style={{
+                          backgroundColor: colors.card,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          borderRadius: 11,
+                          paddingVertical: 10,
+                          paddingHorizontal: 12,
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <View
+                          style={{
+                            position: 'absolute',
+                            left: 0,
+                            top: 10,
+                            bottom: 10,
+                            width: 3,
+                            backgroundColor: sm.c,
+                            borderTopRightRadius: 2,
+                            borderBottomRightRadius: 2,
+                            opacity: 0.85,
+                          }}
+                        />
+                        <View
+                          style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingLeft: 7, gap: 8 }}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                              <Icon name={symIcon(sym) as IconName} size={13} color={sm.c} strokeWidth={2} />
+                              <Text
+                                style={{ fontSize: 12.5, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13 }}
+                              >
+                                {sym.name}
+                              </Text>
+                            </View>
+                            <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 2, fontWeight: '500' }}>
+                              {new Date(e.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · {e.time}
+                            </Text>
+                            {!!e.notes && (
+                              <Text
+                                style={{ fontSize: 11, color: colors.text, marginTop: 5, fontFamily: fonts.regular, fontStyle: 'italic', lineHeight: 15.4 }}
+                              >
+                                &quot;{e.notes}&quot;
+                              </Text>
+                            )}
+                          </View>
+                          <View style={{ alignItems: 'center' }}>
+                            <Text style={{ fontSize: 18, color: c, fontWeight: '800', fontFamily: fonts.mono }}>
+                              {e.severity}
+                            </Text>
+                            <Text
+                              style={{
+                                fontSize: 8,
+                                color: c,
+                                fontWeight: '700',
+                                fontFamily: fonts.bold,
+                                letterSpacing: 0.48,
+                                textTransform: 'uppercase',
+                                marginTop: 2,
+                              }}
+                            >
+                              / 10
+                            </Text>
+                          </View>
+                        </View>
+                      </Pressable>
+                    );
+                  })
+                )}
+              </View>
+            </View>
+          </>
+        )}
+          </View>
+        )}
+
+        {tab === 'interactions' && <InteractionsView />}
+      </ScrollView>
+
+      {showLog && (
+        <LogSymptomSheet
+          prefill={prefillSym}
+          onClose={closeLogger}
+          onSave={(entry) => {
+            addSymptomEntry(entry);
+            closeLogger();
+          }}
+        />
+      )}
+      {openDetail && <SymptomDetailSheet symptomId={openDetail} onClose={() => setOpenDetail(null)} />}
+      {confirmClear && (
+        <ClearConfirmSheet
+          count={entries.length}
+          onClose={() => setConfirmClear(false)}
+          onConfirm={() => {
+            clearSymptomEntries();
+            setConfirmClear(false);
+            haptic('medium');
+          }}
+        />
+      )}
+    </SafeAreaView>
+  );
+}

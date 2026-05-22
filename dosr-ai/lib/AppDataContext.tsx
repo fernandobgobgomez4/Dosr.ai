@@ -5,11 +5,15 @@
 import React, { createContext, useCallback, useContext, useMemo } from 'react';
 import { usePersistentState } from './storage';
 import type { Dose } from './streak';
+import type { SymptomEntry, CustomSymptom } from './symptoms';
 
 export type ProtocolItem = {
   compound: string;
   dose: string;
   freq: string | { type: string; [k: string]: any };
+  startDate?: string | null;
+  endDate?: string | null;
+  titration?: string | null;
 };
 
 export type Protocol = {
@@ -31,6 +35,38 @@ export type CustomCompound = {
   route: string;
   custom: true;
   [k: string]: any;
+};
+
+// ── Social ──────────────────────────────────────────────────────────────────
+export type SocialPost = {
+  id: string;
+  authorId: string; // "self" — the only author until a friend backend exists
+  body?: string;
+  image?: string;
+  attached?: string | null; // attached community-template id
+  likes: number;
+  comments: number;
+  time?: string;
+  ts: number;
+};
+
+export type CommentReply = {
+  id: string;
+  body: string;
+  time?: string;
+  ts: number;
+  likes: number;
+  liked: boolean;
+};
+
+export type PostComment = {
+  id: string;
+  body: string;
+  time?: string;
+  ts: number;
+  likes: number;
+  liked: boolean;
+  replies: CommentReply[];
 };
 
 export type HomeSection = {
@@ -67,8 +103,39 @@ type AppDataValue = {
   customCompounds: CustomCompound[];
   addCustomCompound: (c: Omit<CustomCompound, 'id'> & { id?: number }) => void;
 
+  posts: SocialPost[];
+  addPost: (p: Omit<SocialPost, 'ts'> & { ts?: number }) => void;
+  removePost: (id: string) => void;
+  postComments: Record<string, PostComment[]>;
+  addComment: (postId: string, body: string) => void;
+  toggleCommentLike: (postId: string, commentId: string) => void;
+  addCommentReply: (postId: string, commentId: string, body: string) => void;
+  toggleReplyLike: (postId: string, commentId: string, replyId: string) => void;
+
+  symptomEntries: SymptomEntry[];
+  addSymptomEntry: (e: SymptomEntry) => void;
+  clearSymptomEntries: () => void;
+  customSymptoms: CustomSymptom[];
+  addCustomSymptom: (c: CustomSymptom) => void;
+
   userName: string;
   setUserName: (n: string) => void;
+
+  // Profile fields (web App.jsx held these as top-level state).
+  username: string;
+  setUsername: (v: string) => void;
+  usernameLastChanged: number;
+  setUsernameLastChanged: (v: number) => void;
+  nickname: string;
+  setNickname: (v: string) => void;
+  bio: string;
+  setBio: (v: string) => void;
+  profilePic: string;
+  setProfilePic: (v: string) => void;
+  followersCount: number;
+  setFollowersCount: (v: number) => void;
+  followingCount: number;
+  setFollowingCount: (v: number) => void;
 
   homeSections: HomeSection[];
   setHomeSections: (s: HomeSection[]) => void;
@@ -88,7 +155,30 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     'customCompounds',
     [],
   );
+  const [posts, setPosts] = usePersistentState<SocialPost[]>('posts_v2', []);
+  const [postComments, setPostComments] = usePersistentState<Record<string, PostComment[]>>(
+    'comments_v2',
+    {},
+  );
+  const [symptomEntries, setSymptomEntries] = usePersistentState<SymptomEntry[]>(
+    'symptomEntries',
+    [],
+  );
+  const [customSymptoms, setCustomSymptoms] = usePersistentState<CustomSymptom[]>(
+    'customSymptoms',
+    [],
+  );
   const [userName, setUserName] = usePersistentState<string>('userName', '');
+  const [username, setUsername] = usePersistentState<string>('username', '');
+  const [usernameLastChanged, setUsernameLastChanged] = usePersistentState<number>(
+    'usernameLastChanged',
+    0,
+  );
+  const [nickname, setNickname] = usePersistentState<string>('nickname', '');
+  const [bio, setBio] = usePersistentState<string>('bio', '');
+  const [profilePic, setProfilePic] = usePersistentState<string>('profilePic', '');
+  const [followersCount, setFollowersCount] = usePersistentState<number>('followersCount', 0);
+  const [followingCount, setFollowingCount] = usePersistentState<number>('followingCount', 0);
   const [homeSections, setHomeSections] = usePersistentState<HomeSection[]>(
     'homeSections',
     HOME_SECTIONS_DEFAULT,
@@ -166,6 +256,103 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [setCustomCompounds],
   );
 
+  // ── Social actions ─────────────────────────────────────────────────────────
+  const rid = (prefix: string) =>
+    `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+  const addPost = useCallback(
+    (p: Omit<SocialPost, 'ts'> & { ts?: number }) => {
+      setPosts((prev) => [{ ...p, ts: p.ts ?? Date.now() }, ...prev]);
+    },
+    [setPosts],
+  );
+  const removePost = useCallback(
+    (id: string) => {
+      setPosts((prev) => prev.filter((x) => x.id !== id));
+      setPostComments((prev) => {
+        if (!(id in prev)) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+    },
+    [setPosts, setPostComments],
+  );
+  const addComment = useCallback(
+    (postId: string, body: string) => {
+      setPostComments((prev) => ({
+        ...prev,
+        [postId]: [
+          ...(prev[postId] || []),
+          { id: rid('cm'), body, time: 'now', ts: Date.now(), likes: 0, liked: false, replies: [] },
+        ],
+      }));
+    },
+    [setPostComments],
+  );
+  const toggleCommentLike = useCallback(
+    (postId: string, commentId: string) => {
+      setPostComments((prev) => ({
+        ...prev,
+        [postId]: (prev[postId] || []).map((c) =>
+          c.id === commentId
+            ? { ...c, liked: !c.liked, likes: c.likes + (c.liked ? -1 : 1) }
+            : c,
+        ),
+      }));
+    },
+    [setPostComments],
+  );
+  const addCommentReply = useCallback(
+    (postId: string, commentId: string, body: string) => {
+      setPostComments((prev) => ({
+        ...prev,
+        [postId]: (prev[postId] || []).map((c) =>
+          c.id === commentId
+            ? {
+                ...c,
+                replies: [
+                  ...(c.replies || []),
+                  { id: rid('rp'), body, time: 'now', ts: Date.now(), likes: 0, liked: false },
+                ],
+              }
+            : c,
+        ),
+      }));
+    },
+    [setPostComments],
+  );
+  const toggleReplyLike = useCallback(
+    (postId: string, commentId: string, replyId: string) => {
+      setPostComments((prev) => ({
+        ...prev,
+        [postId]: (prev[postId] || []).map((c) =>
+          c.id === commentId
+            ? {
+                ...c,
+                replies: (c.replies || []).map((r) =>
+                  r.id === replyId
+                    ? { ...r, liked: !r.liked, likes: r.likes + (r.liked ? -1 : 1) }
+                    : r,
+                ),
+              }
+            : c,
+        ),
+      }));
+    },
+    [setPostComments],
+  );
+
+  const addSymptomEntry = useCallback(
+    (e: SymptomEntry) => setSymptomEntries((prev) => [...prev, e]),
+    [setSymptomEntries],
+  );
+  const clearSymptomEntries = useCallback(() => setSymptomEntries([]), [setSymptomEntries]);
+  const addCustomSymptom = useCallback(
+    (c: CustomSymptom) => setCustomSymptoms((prev) => [...prev, c]),
+    [setCustomSymptoms],
+  );
+
   const value = useMemo<AppDataValue>(
     () => ({
       doses,
@@ -181,8 +368,35 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       reorderProtocol,
       customCompounds,
       addCustomCompound,
+      posts,
+      addPost,
+      removePost,
+      postComments,
+      addComment,
+      toggleCommentLike,
+      addCommentReply,
+      toggleReplyLike,
+      symptomEntries,
+      addSymptomEntry,
+      clearSymptomEntries,
+      customSymptoms,
+      addCustomSymptom,
       userName,
       setUserName,
+      username,
+      setUsername,
+      usernameLastChanged,
+      setUsernameLastChanged,
+      nickname,
+      setNickname,
+      bio,
+      setBio,
+      profilePic,
+      setProfilePic,
+      followersCount,
+      setFollowersCount,
+      followingCount,
+      setFollowingCount,
       homeSections,
       setHomeSections,
       hydrated: dosesHydrated && protocolsHydrated,
@@ -201,8 +415,35 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       reorderProtocol,
       customCompounds,
       addCustomCompound,
+      posts,
+      addPost,
+      removePost,
+      postComments,
+      addComment,
+      toggleCommentLike,
+      addCommentReply,
+      toggleReplyLike,
+      symptomEntries,
+      addSymptomEntry,
+      clearSymptomEntries,
+      customSymptoms,
+      addCustomSymptom,
       userName,
       setUserName,
+      username,
+      setUsername,
+      usernameLastChanged,
+      setUsernameLastChanged,
+      nickname,
+      setNickname,
+      bio,
+      setBio,
+      profilePic,
+      setProfilePic,
+      followersCount,
+      setFollowersCount,
+      followingCount,
+      setFollowingCount,
       homeSections,
       setHomeSections,
       dosesHydrated,

@@ -1,16 +1,41 @@
-// Library tab — compound catalogue with search, category filter and a detail
-// view. Ported from the web build's LibScreen + CompoundDetailView
-// (App.jsx.txt:13259, 13052).
+// Library tab — compound catalogue with search, category filter, and a
+// full-page compound detail view. Both ported fresh from the web build's
+// LibScreen + CompoundDetailView (App.jsx.txt:13354, 13052).
 import React, { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
-import { LIBRARY, CATEGORIES, categoryMeta, type Compound } from '../../lib/compounds';
+import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, type Compound } from '../../lib/compounds';
+import type { CustomCompound } from '../../lib/AppDataContext';
 import { getCompoundDetail } from '../../lib/compoundDetails';
 import { haptic } from '../../lib/haptics';
-import { Icon } from '../../components/Icon';
+import { fonts } from '../../lib/theme';
+import type { Protocol } from '../../lib/AppDataContext';
+import { Icon, type IconName } from '../../components/Icon';
 import { GlossaryText } from '../../components/Glossary';
+import { MechanismAnim, compoundMechType } from '../../components/MechanismAnim';
+import { SYMPTOMS, symIcon, type Symptom } from '../../lib/symptoms';
+
+// FormSubmit endpoint — POSTs forward straight to the support inbox without
+// exposing the recipient address. First POST from a new endpoint requires
+// one-time confirmation by the inbox owner; after that every submission
+// relays instantly. Matches App.jsx:13677.
+const REQUEST_ENDPOINT = 'https://formsubmit.co/ajax/dosr.support@gmail.com';
+
+const RISK_OPTIONS: ('Low' | 'Medium' | 'High')[] = ['Low', 'Medium', 'High'];
+const UNIT_OPTIONS = ['mcg', 'mg', 'g', 'IU', 'mL'];
 
 function riskColors(risk: string, colors: any) {
   if (risk === 'High') return { bg: colors.redDim, fg: colors.red, line: colors.redLine };
@@ -18,304 +43,2090 @@ function riskColors(risk: string, colors: any) {
   return { bg: colors.emDim, fg: colors.em, line: colors.emLine };
 }
 
+// Merges COMPOUND_DETAILS with fallbacks so every compound renders the full
+// template. Mirrors the web build's getCompoundDetail (App.jsx.txt:13038);
+// CLASS_MECHANISMS isn't in the project, so the chain is det → compound.mech →
+// generic.
+function resolveDetail(c: Compound) {
+  const det = getCompoundDetail(c.name);
+  return {
+    mechanism:
+      det?.mechanism ||
+      c.mech ||
+      `${c.cls} — detailed mechanism not yet catalogued. Class indicates general action.`,
+    dosing:
+      det?.dosing ||
+      `Compound-specific dosing protocol not yet catalogued. ${c.cls} compounds vary widely — refer to clinical literature or a qualified clinician.`,
+    benefits: det?.benefits || [
+      'Effects depend on individual response, dose, and stack context',
+      'See description above for primary research uses',
+      'Class-specific behaviour: see Mechanism section',
+    ],
+    sideEffects: det?.sideEffects || [
+      'Side-effect profile varies by dose and duration',
+      'Refer to primary literature for compound-specific adverse events',
+      'Discontinue and consult a clinician if unexpected symptoms appear',
+    ],
+    studies: det?.studies || [],
+  };
+}
+
+// Bottom-sheet stack picker — opened by the detail view's "Add to stack".
+function StackPickerSheet({
+  compoundName,
+  protocols,
+  visible,
+  onClose,
+  onPick,
+}: {
+  compoundName: string;
+  protocols: Protocol[];
+  visible: boolean;
+  onClose: () => void;
+  onPick: (stackId: number | '__new__') => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+        <Pressable style={{ flex: 1 }} onPress={onClose} />
+        <View
+          style={{
+            backgroundColor: colors.surface,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            borderWidth: 1,
+            borderColor: colors.border,
+            maxHeight: '85%',
+          }}
+        >
+          <ScrollView contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}>
+            <View
+              style={{
+                width: 40,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: colors.border,
+                alignSelf: 'center',
+                marginBottom: 16,
+              }}
+            />
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                marginBottom: 14,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    fontSize: 11,
+                    color: colors.mutedHi,
+                    fontWeight: '600',
+                    fontFamily: fonts.bold,
+                    letterSpacing: 1.1,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  Add to stack
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 19,
+                    fontWeight: '800',
+                    color: colors.white,
+                    fontFamily: fonts.bold,
+                    letterSpacing: -0.475,
+                    marginTop: 2,
+                  }}
+                >
+                  {compoundName}
+                </Text>
+                <Text
+                  style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 2 }}
+                >
+                  Pick a stack to add this compound to
+                </Text>
+              </View>
+              <Pressable
+                onPress={onClose}
+                style={{
+                  backgroundColor: colors.sub,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 9,
+                  width: 30,
+                  height: 30,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="x" size={13} color={colors.muted} />
+              </Pressable>
+            </View>
+
+            <View style={{ gap: 6, marginBottom: 11 }}>
+              {protocols.map((s) => {
+                const items = Array.isArray(s.items) ? s.items : [];
+                const has = items.some((it) => it.compound === compoundName);
+                return (
+                  <Pressable
+                    key={s.id}
+                    disabled={has}
+                    onPress={() => !has && onPick(s.id)}
+                    style={{
+                      backgroundColor: has ? colors.emDim : colors.card,
+                      borderWidth: 1,
+                      borderColor: has ? colors.emLine : colors.border,
+                      borderRadius: 11,
+                      paddingVertical: 12,
+                      paddingHorizontal: 13,
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={{
+                          fontSize: 13.5,
+                          color: colors.white,
+                          fontWeight: '700',
+                          fontFamily: fonts.bold,
+                          letterSpacing: -0.135,
+                        }}
+                      >
+                        {s.name}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 10.5,
+                          color: colors.mutedHi,
+                          fontFamily: fonts.mono,
+                          fontWeight: '500',
+                          marginTop: 2,
+                        }}
+                      >
+                        {items.length} compounds
+                      </Text>
+                    </View>
+                    {has ? (
+                      <Text
+                        style={{
+                          fontSize: 10,
+                          color: colors.em,
+                          fontWeight: '800',
+                          fontFamily: fonts.bold,
+                          letterSpacing: 0.6,
+                          textTransform: 'uppercase',
+                        }}
+                      >
+                        Already in
+                      </Text>
+                    ) : (
+                      <Icon name="chevR" size={14} color={colors.mutedHi} />
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Pressable
+              onPress={() => onPick('__new__')}
+              style={{
+                backgroundColor: protocols.length === 0 ? colors.em : colors.card,
+                borderWidth: protocols.length === 0 ? 0 : 1,
+                borderColor: colors.emLine,
+                borderStyle: 'dashed',
+                borderRadius: 11,
+                paddingVertical: 12,
+                paddingHorizontal: 14,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 7,
+              }}
+            >
+              <Icon
+                name="plus"
+                size={13}
+                color={protocols.length === 0 ? '#000' : colors.em}
+                strokeWidth={2.5}
+              />
+              <Text
+                style={{
+                  fontSize: 12.5,
+                  fontWeight: '800',
+                  fontFamily: fonts.bold,
+                  color: protocols.length === 0 ? '#000' : colors.em,
+                  letterSpacing: -0.125,
+                }}
+              >
+                Create new stack with {compoundName}
+              </Text>
+            </Pressable>
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 function DetailView({ compound, onBack }: { compound: Compound; onBack: () => void }) {
   const { colors } = useTheme();
-  const { protocols, addProtocol, updateProtocol } = useAppData();
+  const {
+    protocols,
+    addProtocol,
+    updateProtocol,
+    doses,
+    symptomEntries,
+    customSymptoms,
+  } = useAppData();
   const [pickerOpen, setPickerOpen] = useState(false);
-  const meta = categoryMeta(compound.cat);
+  const [justAdded, setJustAdded] = useState<string | null>(null);
+
+  const cmeta = categoryMeta(compound.cat);
+  const cmcol = compound.custom ? colors.violet : cmeta.c;
+  const detail = resolveDetail(compound);
+  const mechType = compoundMechType(compound);
   const risk = riskColors(compound.risk, colors);
-  const detail = getCompoundDetail(compound.name);
 
-  const defaultDose = () => {
+  // Personal side-effect history — aggregates symptoms the user has linked to
+  // doses of this compound (App.jsx:13067). Sorted by avg severity, desc.
+  const personalHistory = useMemo(() => {
+    const myDoseIds = new Set(
+      (doses || []).filter((d) => d.peptide === compound.name).map((d) => d.id),
+    );
+    if (myDoseIds.size === 0) return null;
+    const myEntries = (symptomEntries || []).filter(
+      (e) => e.linkedDoseId != null && myDoseIds.has(e.linkedDoseId),
+    );
+    if (myEntries.length === 0) return null;
+    const byId: Record<string, { count: number; total: number; last: string }> = {};
+    myEntries.forEach((e) => {
+      if (!byId[e.symptomId]) byId[e.symptomId] = { count: 0, total: 0, last: e.date };
+      byId[e.symptomId].count++;
+      byId[e.symptomId].total += e.severity || 0;
+      if (e.date > byId[e.symptomId].last) byId[e.symptomId].last = e.date;
+    });
+    const allSymptoms: Symptom[] = [...SYMPTOMS, ...(customSymptoms || [])];
+    const rows = Object.entries(byId)
+      .map(([sid, v]) => {
+        const sym = allSymptoms.find((s) => s.id === sid);
+        return sym ? { sym, count: v.count, avg: v.total / v.count, last: v.last } : null;
+      })
+      .filter((r): r is { sym: Symptom; count: number; avg: number; last: string } => !!r)
+      .sort((a, b) => b.avg - a.avg);
+    return rows.length > 0 ? rows : null;
+  }, [doses, symptomEntries, customSymptoms, compound.name]);
+
+  const handlePick = (stackId: number | '__new__') => {
     const u = (compound.unit || '').toLowerCase();
-    return u === 'mcg' ? '250mcg' : u === 'mg' ? '10mg' : u === 'iu' ? '2IU' : '100mg';
-  };
-
-  const addToStack = (stackId: number | 'new') => {
-    haptic('medium');
-    const item = { compound: compound.name, dose: defaultDose(), freq: 'Daily' };
-    if (stackId === 'new') {
-      addProtocol({ name: `Stack ${protocols.length + 1}`, items: [item], weeks: 8 });
+    const dose = u === 'mcg' ? '250mcg' : u === 'mg' ? '10mg' : u === 'iu' ? '2IU' : '100mg';
+    const item = { compound: compound.name, dose, freq: 'Daily' };
+    let stackName: string;
+    if (stackId === '__new__') {
+      stackName = `Stack ${protocols.length + 1}`;
+      addProtocol({ name: stackName, items: [item], weeks: 8 });
     } else {
       const target = protocols.find((p) => p.id === stackId);
-      if (target && !target.items.some((i) => i.compound === compound.name)) {
-        updateProtocol(stackId, { items: [...target.items, item] });
+      const existing = target && Array.isArray(target.items) ? target.items : [];
+      if (!existing.some((it) => it.compound === compound.name)) {
+        updateProtocol(stackId, { items: [...existing, item] });
       }
+      stackName = target?.name ?? 'stack';
     }
+    haptic('medium');
     setPickerOpen(false);
+    setJustAdded(stackName);
+    setTimeout(() => setJustAdded(null), 2400);
   };
+
+  // Uppercase section header with an optional leading icon.
+  const sectionHeader = (label: string, color: string, icon: IconName) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14, marginBottom: 7 }}>
+      <Icon name={icon} size={11} color={color} strokeWidth={2.2} />
+      <Text
+        style={{
+          fontSize: 9.5,
+          color,
+          fontWeight: '700',
+          fontFamily: fonts.bold,
+          letterSpacing: 1.14,
+          textTransform: 'uppercase',
+        }}
+      >
+        {label}
+      </Text>
+    </View>
+  );
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 120 }}>
-        <Pressable onPress={onBack} style={[styles.backBtn, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 11, paddingBottom: 120 }}>
+        {/* Back */}
+        <Pressable
+          onPress={onBack}
+          style={{
+            alignSelf: 'flex-start',
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 10,
+            paddingVertical: 7,
+            paddingLeft: 8,
+            paddingRight: 12,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+          }}
+        >
           <Icon name="chevL" size={14} color={colors.em} strokeWidth={2.4} />
-          <Text style={[styles.backText, { color: colors.text }]}>Back</Text>
+          <Text
+            style={{
+              fontSize: 12,
+              fontWeight: '700',
+              fontFamily: fonts.bold,
+              color: colors.text,
+              letterSpacing: -0.06,
+            }}
+          >
+            Back
+          </Text>
         </Pressable>
 
-        <View style={[styles.titleCard, { backgroundColor: colors.card, borderColor: `${meta.c}66` }]}>
-          <View style={[styles.titleStripe, { backgroundColor: meta.c }]} />
-          <Text style={[styles.catLabel, { color: meta.c }]}>{meta.l.toUpperCase()}</Text>
-          <View style={styles.titleRow}>
-            <Text style={[styles.compoundTitle, { color: colors.white }]}>{compound.name}</Text>
-            <View style={[styles.riskPill, { backgroundColor: risk.bg, borderColor: risk.line }]}>
-              <Text style={[styles.riskText, { color: risk.fg }]}>{compound.risk}</Text>
+        {/* Title card */}
+        <View
+          style={{
+            backgroundColor: colors.cardHi,
+            borderWidth: 1,
+            borderColor: `${cmcol}66`,
+            borderRadius: 14,
+            paddingTop: 16,
+            paddingHorizontal: 16,
+            paddingBottom: 14,
+            overflow: 'hidden',
+          }}
+        >
+          <View
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 14,
+              bottom: 14,
+              width: 3,
+              backgroundColor: cmcol,
+              borderTopRightRadius: 2,
+              borderBottomRightRadius: 2,
+              opacity: 0.9,
+            }}
+          />
+          <View style={{ paddingLeft: 9 }}>
+            <Text
+              style={{
+                fontSize: 10,
+                color: cmcol,
+                fontWeight: '700',
+                fontFamily: fonts.bold,
+                letterSpacing: 1.2,
+                textTransform: 'uppercase',
+                marginBottom: 4,
+              }}
+            >
+              {cmeta.l}
+            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <Text
+                style={{
+                  fontSize: 22,
+                  fontWeight: '800',
+                  color: colors.white,
+                  fontFamily: fonts.bold,
+                  letterSpacing: -0.55,
+                }}
+              >
+                {compound.name}
+              </Text>
+              <View
+                style={{
+                  backgroundColor: risk.bg,
+                  borderWidth: 1,
+                  borderColor: risk.line,
+                  paddingVertical: 3,
+                  paddingHorizontal: 7,
+                  borderRadius: 5,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 9,
+                    color: risk.fg,
+                    fontWeight: '700',
+                    fontFamily: fonts.bold,
+                    letterSpacing: 0.45,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {compound.risk}
+                </Text>
+              </View>
+              {compound.custom && (
+                <View
+                  style={{
+                    backgroundColor: 'rgba(167,139,250,0.15)',
+                    borderWidth: 1,
+                    borderColor: 'rgba(167,139,250,0.35)',
+                    paddingVertical: 2,
+                    paddingHorizontal: 7,
+                    borderRadius: 5,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 9,
+                      color: colors.violet,
+                      fontWeight: '700',
+                      fontFamily: fonts.bold,
+                      letterSpacing: 0.54,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    Custom
+                  </Text>
+                </View>
+              )}
             </View>
+            <Text
+              style={{
+                fontSize: 11,
+                color: colors.mutedHi,
+                fontFamily: fonts.mono,
+                fontWeight: '500',
+                marginTop: 4,
+              }}
+            >
+              {compound.cls} · t½ {compound.hl} · {compound.unit}
+            </Text>
           </View>
-          <Text style={[styles.titleMeta, { color: colors.mutedHi }]}>
-            {compound.cls} · t½ {compound.hl} · {compound.unit}
-          </Text>
         </View>
 
-        <Text style={[styles.desc, { color: colors.text }]}>{compound.desc}</Text>
+        {/* Description */}
+        <Text
+          style={{ fontSize: 12.5, color: colors.text, lineHeight: 20.6, fontFamily: fonts.regular }}
+        >
+          {compound.desc || 'Description not yet catalogued for this compound.'}
+        </Text>
 
+        {/* Category / Half-life / Route */}
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {[
-            { l: 'Category', v: meta.l },
+            { l: 'Category', v: cmeta.l },
             { l: 'Half-life', v: compound.hl },
             { l: 'Route', v: compound.route },
           ].map((m) => (
-            <View key={m.l} style={[styles.metaTile, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Text style={[styles.metaTileLabel, { color: colors.mutedHi }]}>{m.l.toUpperCase()}</Text>
-              <Text style={[styles.metaTileVal, { color: colors.white }]}>{m.v}</Text>
+            <View
+              key={m.l}
+              style={{
+                flex: 1,
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 9,
+                paddingVertical: 9,
+                paddingHorizontal: 8,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 9,
+                  color: colors.mutedHi,
+                  fontWeight: '700',
+                  fontFamily: fonts.bold,
+                  letterSpacing: 0.72,
+                  textTransform: 'uppercase',
+                }}
+              >
+                {m.l}
+              </Text>
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: '700',
+                  color: colors.white,
+                  marginTop: 3,
+                  fontFamily: m.l === 'Half-life' ? fonts.mono : fonts.bold,
+                  letterSpacing: -0.055,
+                }}
+              >
+                {m.v}
+              </Text>
             </View>
           ))}
         </View>
 
-        <Pressable onPress={() => setPickerOpen(true)} style={[styles.addBtn, { backgroundColor: colors.em }]}>
+        {/* Add to stack */}
+        <Pressable
+          onPress={() => setPickerOpen(true)}
+          style={{
+            backgroundColor: colors.em,
+            borderRadius: 11,
+            paddingVertical: 12,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+          }}
+        >
           <Icon name="plus" size={14} color="#000" strokeWidth={2.6} />
-          <Text style={styles.addBtnText}>Add to stack</Text>
+          <Text
+            style={{
+              fontSize: 13,
+              fontWeight: '800',
+              fontFamily: fonts.bold,
+              color: '#000',
+              letterSpacing: -0.13,
+            }}
+          >
+            Add to stack
+          </Text>
         </Pressable>
 
-        <Text style={[styles.sectionHead, { color: meta.c }]}>MECHANISM</Text>
-        <Text style={[styles.mechText, { color: colors.text }]}>
-          <GlossaryText>{detail?.mechanism ?? compound.mech}</GlossaryText>
-        </Text>
-
-        <Text style={[styles.sectionHead, { color: meta.c }]}>TYPICAL DOSING</Text>
-        <Text style={[styles.mechText, { color: colors.text }]}>
-          <GlossaryText>
-            {detail?.dosing ??
-              'Dosing not catalogued for this compound — refer to research literature and a qualified clinician.'}
-          </GlossaryText>
-        </Text>
-
-        {detail && detail.benefits.length > 0 && (
-          <>
-            <Text style={[styles.sectionHead, { color: meta.c }]}>BENEFITS</Text>
-            {detail.benefits.map((b, i) => (
-              <View key={i} style={styles.bulletRow}>
-                <View style={[styles.bulletDot, { backgroundColor: colors.em }]} />
-                <Text style={[styles.bulletText, { color: colors.text }]}>{b}</Text>
-              </View>
-            ))}
-          </>
-        )}
-
-        {detail && detail.sideEffects.length > 0 && (
-          <>
-            <Text style={[styles.sectionHead, { color: meta.c }]}>SIDE EFFECTS</Text>
-            {detail.sideEffects.map((s, i) => (
-              <View key={i} style={styles.bulletRow}>
-                <View style={[styles.bulletDot, { backgroundColor: colors.amber }]} />
-                <Text style={[styles.bulletText, { color: colors.text }]}>{s}</Text>
-              </View>
-            ))}
-          </>
-        )}
-
-        {detail && detail.studies.length > 0 && (
-          <>
-            <Text style={[styles.sectionHead, { color: meta.c }]}>STUDIES</Text>
-            {detail.studies.map((st, i) => (
-              <View key={i} style={[styles.studyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Text style={[styles.studyMeta, { color: colors.em }]}>
-                  {st.year} · {st.journal}
-                </Text>
-                <Text style={[styles.studyText, { color: colors.text }]}>{st.finding}</Text>
-              </View>
-            ))}
-          </>
-        )}
-
-        <View style={[styles.warnBox, { borderColor: colors.amberLine }]}>
-          <Icon name="warn" size={12} color={colors.amber} strokeWidth={2} />
-          <Text style={[styles.warnText, { color: colors.amber }]}>
-            Not medical advice. Dosing information is observational — talk to a qualified clinician
-            before starting anything.
+        {/* Mechanism */}
+        <Animated.View entering={FadeIn.duration(360).delay(60)}>
+          {sectionHeader('Mechanism', cmcol, 'spark')}
+          <MechanismAnim type={mechType} accent={cmcol} />
+          <Text style={{ fontSize: 12, color: colors.text, lineHeight: 19.2, fontFamily: fonts.regular }}>
+            <GlossaryText>{detail.mechanism}</GlossaryText>
           </Text>
-        </View>
+        </Animated.View>
+
+        {/* Typical Dosing */}
+        <Animated.View entering={FadeIn.duration(360).delay(130)}>
+          {sectionHeader('Typical Dosing', cmcol, 'vial')}
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 9,
+              paddingVertical: 10,
+              paddingHorizontal: 11,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 11.5,
+                color: colors.text,
+                lineHeight: 17.25,
+                fontFamily: fonts.regular,
+                fontWeight: '500',
+              }}
+            >
+              <GlossaryText>{detail.dosing}</GlossaryText>
+            </Text>
+          </View>
+          <View
+            style={{
+              marginTop: 7,
+              paddingVertical: 7,
+              paddingHorizontal: 10,
+              backgroundColor: 'rgba(251,191,36,0.06)',
+              borderWidth: 1,
+              borderColor: 'rgba(251,191,36,0.22)',
+              borderRadius: 8,
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              gap: 7,
+            }}
+          >
+            <Icon name="warn" size={11} color="#fbbf24" strokeWidth={2} />
+            <Text
+              style={{
+                flex: 1,
+                fontSize: 10,
+                color: '#fbbf24',
+                fontFamily: fonts.regular,
+                fontWeight: '600',
+                lineHeight: 14,
+                letterSpacing: -0.05,
+              }}
+            >
+              Not medical advice. Dosing here is observational — research literature and community
+              use, not a prescription. Talk to a qualified clinician before starting anything.
+            </Text>
+          </View>
+        </Animated.View>
+
+        {/* Benefits */}
+        <Animated.View entering={FadeIn.duration(360).delay(200)}>
+          {sectionHeader('Benefits', '#10b981', 'check')}
+          <View style={{ gap: 5 }}>
+            {detail.benefits.map((b, i) => (
+              <View
+                key={i}
+                style={{
+                  flexDirection: 'row',
+                  gap: 8,
+                  paddingVertical: 7,
+                  paddingHorizontal: 10,
+                  backgroundColor: 'rgba(16,185,129,0.06)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(16,185,129,0.18)',
+                  borderRadius: 8,
+                }}
+              >
+                <Text
+                  style={{
+                    color: '#10b981',
+                    fontWeight: '800',
+                    fontFamily: fonts.mono,
+                    fontSize: 11,
+                    lineHeight: 16.675,
+                  }}
+                >
+                  +
+                </Text>
+                <Text
+                  style={{
+                    flex: 1,
+                    fontSize: 11.5,
+                    color: colors.text,
+                    lineHeight: 16.675,
+                    fontFamily: fonts.regular,
+                  }}
+                >
+                  <GlossaryText>{b}</GlossaryText>
+                </Text>
+              </View>
+            ))}
+          </View>
+        </Animated.View>
+
+        {/* Side Effects */}
+        <Animated.View entering={FadeIn.duration(360).delay(270)}>
+          {sectionHeader('Side Effects', '#fb7185', 'warn')}
+          <View style={{ gap: 5 }}>
+            {detail.sideEffects.map((s, i) => (
+              <View
+                key={i}
+                style={{
+                  flexDirection: 'row',
+                  gap: 8,
+                  paddingVertical: 7,
+                  paddingHorizontal: 10,
+                  backgroundColor: 'rgba(251,113,133,0.06)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(251,113,133,0.18)',
+                  borderRadius: 8,
+                }}
+              >
+                <Text
+                  style={{
+                    color: '#fb7185',
+                    fontWeight: '800',
+                    fontFamily: fonts.mono,
+                    fontSize: 11,
+                    lineHeight: 16.675,
+                  }}
+                >
+                  −
+                </Text>
+                <Text
+                  style={{
+                    flex: 1,
+                    fontSize: 11.5,
+                    color: colors.text,
+                    lineHeight: 16.675,
+                    fontFamily: fonts.regular,
+                  }}
+                >
+                  <GlossaryText>{s}</GlossaryText>
+                </Text>
+              </View>
+            ))}
+          </View>
+        </Animated.View>
+
+        {/* Research — only when present */}
+        {detail.studies.length > 0 && (
+          <Animated.View entering={FadeIn.duration(360).delay(340)}>
+            {sectionHeader('Research', cmcol, 'book')}
+            <View style={{ gap: 6 }}>
+              {detail.studies.map((s, i) => (
+                <View
+                  key={i}
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 9,
+                    paddingVertical: 9,
+                    paddingHorizontal: 11,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginBottom: 4,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 9.5,
+                        color: cmcol,
+                        fontWeight: '800',
+                        fontFamily: fonts.mono,
+                        letterSpacing: 0.38,
+                      }}
+                    >
+                      {String(s.year)}
+                    </Text>
+                    {!!s.journal && (
+                      <Text
+                        style={{
+                          fontSize: 9,
+                          color: colors.mutedHi,
+                          fontWeight: '600',
+                          fontFamily: fonts.mono,
+                          fontStyle: 'italic',
+                        }}
+                      >
+                        {s.journal}
+                      </Text>
+                    )}
+                  </View>
+                  <Text
+                    style={{ fontSize: 11.5, color: colors.text, lineHeight: 17.25, fontFamily: fonts.regular }}
+                  >
+                    {s.finding}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </Animated.View>
+        )}
+
+        {/* Your side-effect history — only when the user has linked symptoms
+            to doses of this compound. Mirrors App.jsx:13229. */}
+        {personalHistory && (
+          <Animated.View entering={FadeIn.duration(360).delay(410)}>
+            {sectionHeader('Your side-effect history', '#fbbf24', 'activity')}
+            <View style={{ gap: 5 }}>
+              {personalHistory.map((r) => {
+                const sevC = r.avg >= 7 ? '#fb7185' : r.avg >= 4 ? '#fbbf24' : colors.cyan;
+                return (
+                  <View
+                    key={r.sym.id}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 9,
+                      paddingVertical: 8,
+                      paddingHorizontal: 11,
+                      backgroundColor: colors.surface,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      borderRadius: 9,
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 26,
+                        height: 26,
+                        borderRadius: 7,
+                        backgroundColor: `${sevC}1a`,
+                        borderWidth: 1,
+                        borderColor: `${sevC}33`,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Icon name={symIcon(r.sym) as IconName} size={12} color={sevC} strokeWidth={2} />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text
+                        style={{
+                          fontSize: 11.5,
+                          color: colors.white,
+                          fontWeight: '700',
+                          fontFamily: fonts.bold,
+                          letterSpacing: -0.055,
+                        }}
+                      >
+                        {r.sym.name}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 9.5,
+                          color: colors.mutedHi,
+                          fontFamily: fonts.mono,
+                          marginTop: 1,
+                          fontWeight: '500',
+                        }}
+                      >
+                        {r.count}× logged · last{' '}
+                        {new Date(r.last).toLocaleDateString(undefined, {
+                          month: 'short',
+                          day: 'numeric',
+                        })}
+                      </Text>
+                    </View>
+                    <View
+                      style={{
+                        backgroundColor: `${sevC}1a`,
+                        borderWidth: 1,
+                        borderColor: `${sevC}33`,
+                        borderRadius: 5,
+                        paddingVertical: 2,
+                        paddingHorizontal: 7,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          color: sevC,
+                          fontWeight: '800',
+                          fontFamily: fonts.mono,
+                        }}
+                      >
+                        {r.avg.toFixed(1)}/10
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+            <Text
+              style={{
+                fontSize: 10,
+                color: colors.mutedHi,
+                fontFamily: fonts.regular,
+                marginTop: 6,
+                lineHeight: 15,
+              }}
+            >
+              Aggregated from symptoms you&apos;ve linked to {compound.name} doses.
+            </Text>
+          </Animated.View>
+        )}
       </ScrollView>
 
-      <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setPickerOpen(false)}>
-          <View style={[styles.pickerCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[styles.pickerTitle, { color: colors.white }]}>Add to which stack?</Text>
-            {protocols.map((p) => (
-              <Pressable
-                key={p.id}
-                onPress={() => addToStack(p.id)}
-                style={[styles.pickerRow, { backgroundColor: colors.card, borderColor: colors.border }]}
-              >
-                <Text style={[styles.pickerRowText, { color: colors.text }]}>{p.name}</Text>
-                <Icon name="chevR" size={14} color={colors.mutedHi} />
-              </Pressable>
-            ))}
-            <Pressable
-              onPress={() => addToStack('new')}
-              style={[styles.pickerRow, { backgroundColor: colors.emDim, borderColor: colors.emLine }]}
-            >
-              <Text style={[styles.pickerRowText, { color: colors.em }]}>+ New stack</Text>
-            </Pressable>
-          </View>
-        </Pressable>
-      </Modal>
+      {/* Add-to-stack confirmation toast */}
+      {justAdded && (
+        <Animated.View
+          pointerEvents="none"
+          entering={FadeIn.duration(280)}
+          style={{
+            position: 'absolute',
+            alignSelf: 'center',
+            bottom: 90,
+            backgroundColor: colors.emDim,
+            borderWidth: 1,
+            borderColor: colors.emLine,
+            borderRadius: 11,
+            paddingVertical: 10,
+            paddingHorizontal: 14,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <Icon name="check" size={14} color={colors.em} strokeWidth={2.5} />
+          <Text
+            style={{
+              fontSize: 12,
+              fontWeight: '700',
+              fontFamily: fonts.bold,
+              color: colors.em,
+              letterSpacing: -0.12,
+            }}
+          >
+            {compound.name} → {justAdded}
+          </Text>
+        </Animated.View>
+      )}
+
+      <StackPickerSheet
+        compoundName={compound.name}
+        protocols={protocols}
+        visible={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        onPick={handlePick}
+      />
     </SafeAreaView>
+  );
+}
+
+// ── Custom Compound bottom sheet ─────────────────────────────────────────────
+// Lets the user add an off-catalogue compound that surfaces in the Library
+// under the Custom tab and becomes selectable in the dose log and stacks.
+// Ported from App.jsx:13583.
+function CustomCompoundSheet({
+  onClose,
+  onSave,
+}: {
+  onClose: () => void;
+  onSave: (c: Omit<CustomCompound, 'id'> & { id?: number }) => void;
+}) {
+  const { colors } = useTheme();
+  const [name, setName] = useState('');
+  const [cat, setCat] = useState('peptide');
+  const [risk, setRisk] = useState<'Low' | 'Medium' | 'High'>('Low');
+  const [cls, setCls] = useState('');
+  const [hl, setHl] = useState('');
+  const [unit, setUnit] = useState('mcg');
+  const [route, setRoute] = useState('SubQ');
+  const [desc, setDesc] = useState('');
+
+  const valid = name.trim().length > 0 && cls.trim().length > 0;
+
+  const save = () => {
+    if (!valid) return;
+    haptic('success');
+    onSave({
+      id: 1000 + Date.now(),
+      name: name.trim(),
+      cat,
+      cls: cls.trim(),
+      hl: hl.trim() || '—',
+      risk,
+      unit,
+      route,
+      desc: desc.trim(),
+      custom: true,
+    });
+  };
+
+  const IS = {
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 9,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    color: colors.white,
+    fontSize: 13,
+    fontFamily: fonts.regular,
+    fontWeight: '500' as const,
+  };
+  const LS = {
+    fontSize: 10,
+    color: colors.mutedHi,
+    fontWeight: '700' as const,
+    fontFamily: fonts.bold,
+    letterSpacing: 1,
+    textTransform: 'uppercase' as const,
+    marginBottom: 5,
+  };
+
+  // Tiny chip used by Risk / Unit / Category / Route pickers.
+  const Chip = ({
+    label,
+    active,
+    onPress,
+    accent,
+  }: {
+    label: string;
+    active: boolean;
+    onPress: () => void;
+    accent?: string;
+  }) => {
+    const tint = accent || colors.em;
+    return (
+      <Pressable
+        onPress={() => {
+          haptic('tick');
+          onPress();
+        }}
+        style={{
+          backgroundColor: active ? `${tint}26` : colors.card,
+          borderWidth: 1,
+          borderColor: active ? tint : colors.border,
+          borderRadius: 8,
+          paddingVertical: 6,
+          paddingHorizontal: 10,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 11,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            color: active ? tint : colors.text,
+            letterSpacing: -0.06,
+          }}
+        >
+          {label}
+        </Text>
+      </Pressable>
+    );
+  };
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+          <Pressable style={{ flex: 1 }} onPress={onClose} />
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderWidth: 1,
+              borderColor: colors.border,
+              maxHeight: '88%',
+            }}
+          >
+            <ScrollView
+              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View
+                style={{
+                  width: 40,
+                  height: 4,
+                  borderRadius: 2,
+                  backgroundColor: colors.border,
+                  alignSelf: 'center',
+                  marginBottom: 16,
+                }}
+              />
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  marginBottom: 16,
+                  gap: 10,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: 19,
+                      fontWeight: '800',
+                      color: colors.white,
+                      fontFamily: fonts.bold,
+                      letterSpacing: -0.475,
+                    }}
+                  >
+                    Add Custom Compound
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      color: colors.mutedHi,
+                      marginTop: 2,
+                      fontFamily: fonts.regular,
+                    }}
+                  >
+                    Define any compound for your library
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={onClose}
+                  style={{
+                    backgroundColor: colors.sub,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 9,
+                    width: 30,
+                    height: 30,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="x" size={13} color={colors.muted} />
+                </Pressable>
+              </View>
+
+              <View style={{ gap: 11 }}>
+                {/* Name */}
+                <View>
+                  <Text style={LS}>Compound name *</Text>
+                  <TextInput
+                    value={name}
+                    onChangeText={setName}
+                    placeholder="e.g. Custom Peptide X"
+                    placeholderTextColor={colors.muted}
+                    autoFocus
+                    style={IS}
+                  />
+                </View>
+
+                {/* Category chips */}
+                <View>
+                  <Text style={LS}>Category</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                    {CATEGORIES.map((c) => (
+                      <Chip
+                        key={c.id}
+                        label={c.l}
+                        active={cat === c.id}
+                        onPress={() => setCat(c.id)}
+                        accent={c.c}
+                      />
+                    ))}
+                  </View>
+                </View>
+
+                {/* Risk */}
+                <View>
+                  <Text style={LS}>Risk</Text>
+                  <View style={{ flexDirection: 'row', gap: 5 }}>
+                    {RISK_OPTIONS.map((r) => {
+                      const tint =
+                        r === 'High' ? colors.red : r === 'Medium' ? colors.amber : colors.em;
+                      return (
+                        <Chip
+                          key={r}
+                          label={r}
+                          active={risk === r}
+                          onPress={() => setRisk(r)}
+                          accent={tint}
+                        />
+                      );
+                    })}
+                  </View>
+                </View>
+
+                {/* Class */}
+                <View>
+                  <Text style={LS}>Class / Description *</Text>
+                  <TextInput
+                    value={cls}
+                    onChangeText={setCls}
+                    placeholder="e.g. GHRP, SARM"
+                    placeholderTextColor={colors.muted}
+                    style={IS}
+                  />
+                </View>
+
+                {/* Half-life + unit row */}
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={LS}>Half-life</Text>
+                    <TextInput
+                      value={hl}
+                      onChangeText={setHl}
+                      placeholder="~2h"
+                      placeholderTextColor={colors.muted}
+                      style={[IS, { fontFamily: fonts.mono }]}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={LS}>Default unit</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+                      {UNIT_OPTIONS.map((u) => (
+                        <Chip
+                          key={u}
+                          label={u}
+                          active={unit === u}
+                          onPress={() => setUnit(u)}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                </View>
+
+                {/* Route */}
+                <View>
+                  <Text style={LS}>Default route</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                    {ROUTES.map((r) => (
+                      <Chip key={r} label={r} active={route === r} onPress={() => setRoute(r)} />
+                    ))}
+                  </View>
+                </View>
+
+                {/* Notes */}
+                <View>
+                  <Text style={LS}>Notes / description</Text>
+                  <TextInput
+                    value={desc}
+                    onChangeText={setDesc}
+                    placeholder="Optional context, mechanism, warnings…"
+                    placeholderTextColor={colors.muted}
+                    multiline
+                    style={[IS, { minHeight: 60, textAlignVertical: 'top' }]}
+                  />
+                </View>
+
+                <Pressable
+                  onPress={save}
+                  disabled={!valid}
+                  style={{
+                    backgroundColor: valid ? colors.em : colors.card,
+                    borderWidth: valid ? 0 : 1,
+                    borderColor: colors.border,
+                    paddingVertical: 13,
+                    borderRadius: 11,
+                    alignItems: 'center',
+                    marginTop: 3,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: '800',
+                      fontFamily: fonts.bold,
+                      color: valid ? '#000' : colors.mutedHi,
+                      letterSpacing: -0.13,
+                    }}
+                  >
+                    {valid ? 'Save Compound' : 'Name and class required'}
+                  </Text>
+                </Pressable>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+// ── Request Compound bottom sheet ────────────────────────────────────────────
+// Anonymous FormSubmit-backed request form. Same endpoint as App.jsx:13679.
+function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
+  const { colors } = useTheme();
+  const [name, setName] = useState('');
+  const [category, setCategory] = useState('');
+  const [notes, setNotes] = useState('');
+  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [errMsg, setErrMsg] = useState('');
+
+  const valid = name.trim().length > 1 && category && status !== 'sending';
+
+  const submit = async () => {
+    if (!valid) return;
+    haptic('medium');
+    setStatus('sending');
+    setErrMsg('');
+    try {
+      const res = await fetch(REQUEST_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          Compound: name.trim(),
+          Category: category,
+          Notes: notes.trim() || '(none provided)',
+          Source: 'DOSR.AI app · anonymous',
+          _subject: `Compound request: ${name.trim()}`,
+          _captcha: 'false',
+          _template: 'table',
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      // FormSubmit returns { success: "true" } on success; first POST may
+      // need activation but still reaches the inbox queue, so treat any 2xx
+      // as success from the user's perspective.
+      setStatus('sent');
+      haptic('success');
+      setTimeout(() => onClose(), 2200);
+    } catch {
+      setStatus('error');
+      setErrMsg("I couldn't reach the server. Check your connection and try again.");
+      haptic('error');
+    }
+  };
+
+  const IS = {
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 13,
+    color: colors.white,
+    fontSize: 13.5,
+    fontFamily: fonts.regular,
+    fontWeight: '500' as const,
+  };
+  const LS = {
+    fontSize: 10,
+    color: colors.mutedHi,
+    fontWeight: '700' as const,
+    fontFamily: fonts.bold,
+    letterSpacing: 1,
+    textTransform: 'uppercase' as const,
+    marginBottom: 6,
+  };
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+          <Pressable style={{ flex: 1 }} onPress={onClose} />
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderWidth: 1,
+              borderColor: colors.border,
+              maxHeight: '86%',
+            }}
+          >
+            <ScrollView
+              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View
+                style={{
+                  width: 40,
+                  height: 4,
+                  borderRadius: 2,
+                  backgroundColor: colors.border,
+                  alignSelf: 'center',
+                  marginBottom: 16,
+                }}
+              />
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  marginBottom: 14,
+                  gap: 10,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      color: colors.mutedHi,
+                      fontWeight: '600',
+                      fontFamily: fonts.bold,
+                      letterSpacing: 1.1,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    Help us grow
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 22,
+                      fontWeight: '800',
+                      color: colors.white,
+                      fontFamily: fonts.bold,
+                      letterSpacing: -0.55,
+                      marginTop: 2,
+                    }}
+                  >
+                    Request a compound
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      color: colors.mutedHi,
+                      marginTop: 4,
+                      fontFamily: fonts.regular,
+                      lineHeight: 16.7,
+                    }}
+                  >
+                    Don&apos;t see something you&apos;d expect in the library? Send a request — we review
+                    and add new compounds with full data.
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={onClose}
+                  style={{
+                    backgroundColor: colors.sub,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 9,
+                    width: 32,
+                    height: 32,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="x" size={14} color={colors.muted} />
+                </Pressable>
+              </View>
+
+              {status === 'sent' ? (
+                <Animated.View
+                  entering={FadeIn.duration(280)}
+                  style={{
+                    backgroundColor: colors.card,
+                    borderWidth: 1,
+                    borderColor: colors.emLine,
+                    borderRadius: 13,
+                    paddingVertical: 22,
+                    paddingHorizontal: 18,
+                    alignItems: 'center',
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 48,
+                      height: 48,
+                      borderRadius: 24,
+                      backgroundColor: colors.emDim,
+                      borderWidth: 1,
+                      borderColor: colors.emLine,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginBottom: 10,
+                    }}
+                  >
+                    <Icon name="check" size={26} color={colors.em} strokeWidth={3} />
+                  </View>
+                  <Text
+                    style={{
+                      fontSize: 15,
+                      fontWeight: '800',
+                      color: colors.white,
+                      fontFamily: fonts.bold,
+                      letterSpacing: -0.225,
+                    }}
+                  >
+                    Request sent
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      color: colors.mutedHi,
+                      fontFamily: fonts.regular,
+                      marginTop: 4,
+                      lineHeight: 18,
+                      textAlign: 'center',
+                    }}
+                  >
+                    Thanks — we&apos;ll review and add it. Anonymous, no email or identifying info
+                    attached.
+                  </Text>
+                </Animated.View>
+              ) : (
+                <View style={{ gap: 13 }}>
+                  {/* Name */}
+                  <View>
+                    <Text style={LS}>Compound name *</Text>
+                    <TextInput
+                      value={name}
+                      onChangeText={setName}
+                      placeholder="e.g. Retatrutide, PQQ, NAD+ patch"
+                      placeholderTextColor={colors.muted}
+                      autoFocus
+                      editable={status !== 'sending'}
+                      style={IS}
+                    />
+                  </View>
+
+                  {/* Category — chip picker, ends with "I don't know" */}
+                  <View>
+                    <Text style={LS}>Category *</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                      {[...CATEGORIES.map((c) => c.l), "I don't know"].map((label) => {
+                        const sel = category === label;
+                        const meta = CATEGORIES.find((c) => c.l === label);
+                        const tint = meta?.c || colors.mutedHi;
+                        return (
+                          <Pressable
+                            key={label}
+                            onPress={() => {
+                              haptic('tick');
+                              setCategory(label);
+                            }}
+                            disabled={status === 'sending'}
+                            style={{
+                              backgroundColor: sel ? `${tint}26` : colors.card,
+                              borderWidth: 1,
+                              borderColor: sel ? tint : colors.border,
+                              borderRadius: 8,
+                              paddingVertical: 6,
+                              paddingHorizontal: 10,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 11,
+                                fontWeight: '700',
+                                fontFamily: fonts.bold,
+                                color: sel ? tint : colors.text,
+                                letterSpacing: -0.06,
+                              }}
+                            >
+                              {label}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  {/* Notes */}
+                  <View>
+                    <Text style={LS}>
+                      Notes / source{' '}
+                      <Text
+                        style={{
+                          color: colors.muted,
+                          fontWeight: '500',
+                          letterSpacing: 0,
+                          textTransform: 'none',
+                        }}
+                      >
+                        (optional)
+                      </Text>
+                    </Text>
+                    <TextInput
+                      value={notes}
+                      onChangeText={setNotes}
+                      placeholder="Where did you hear about it? Links, half-life, dosing range, or context that could help us research it…"
+                      placeholderTextColor={colors.muted}
+                      multiline
+                      editable={status !== 'sending'}
+                      style={[IS, { fontSize: 12.5, minHeight: 90, textAlignVertical: 'top' }]}
+                    />
+                  </View>
+
+                  {/* Anonymous note */}
+                  <View
+                    style={{
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      borderRadius: 10,
+                      paddingVertical: 10,
+                      paddingHorizontal: 12,
+                      flexDirection: 'row',
+                      alignItems: 'flex-start',
+                      gap: 9,
+                    }}
+                  >
+                    <View style={{ marginTop: 1 }}>
+                      <Icon name="info" size={14} color={colors.mutedHi} />
+                    </View>
+                    <Text
+                      style={{
+                        flex: 1,
+                        fontSize: 11,
+                        color: colors.mutedHi,
+                        fontFamily: fonts.regular,
+                        lineHeight: 16.5,
+                      }}
+                    >
+                      Sent anonymously. No email, name, or identifying info is attached — just the
+                      form fields above. We typically add requested compounds within 1–2 weeks.
+                    </Text>
+                  </View>
+
+                  {status === 'error' && (
+                    <View
+                      style={{
+                        backgroundColor: 'rgba(251,113,133,0.08)',
+                        borderWidth: 1,
+                        borderColor: 'rgba(251,113,133,0.3)',
+                        borderRadius: 10,
+                        paddingVertical: 9,
+                        paddingHorizontal: 12,
+                        flexDirection: 'row',
+                        alignItems: 'flex-start',
+                        gap: 8,
+                      }}
+                    >
+                      <Icon name="warn" size={13} color="#fb7185" />
+                      <Text
+                        style={{
+                          flex: 1,
+                          fontSize: 11,
+                          color: '#fb7185',
+                          fontFamily: fonts.regular,
+                          lineHeight: 16.5,
+                          fontWeight: '600',
+                        }}
+                      >
+                        {errMsg}
+                      </Text>
+                    </View>
+                  )}
+
+                  <Pressable
+                    onPress={submit}
+                    disabled={!valid}
+                    style={{
+                      backgroundColor: valid ? colors.em : colors.card,
+                      borderWidth: valid ? 0 : 1,
+                      borderColor: colors.border,
+                      paddingVertical: 13,
+                      borderRadius: 11,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 7,
+                      opacity: status === 'sending' ? 0.7 : 1,
+                    }}
+                  >
+                    {status === 'sending' ? (
+                      <>
+                        <Icon name="spark" size={14} color={colors.mutedHi} strokeWidth={2.4} />
+                        <Text
+                          style={{
+                            fontSize: 13.5,
+                            fontWeight: '800',
+                            fontFamily: fonts.bold,
+                            color: colors.mutedHi,
+                            letterSpacing: -0.135,
+                          }}
+                        >
+                          Sending…
+                        </Text>
+                      </>
+                    ) : (
+                      <>
+                        <Icon
+                          name="send"
+                          size={14}
+                          color={valid ? '#000' : colors.mutedHi}
+                          strokeWidth={2.4}
+                        />
+                        <Text
+                          style={{
+                            fontSize: 13.5,
+                            fontWeight: '800',
+                            fontFamily: fonts.bold,
+                            color: valid ? '#000' : colors.mutedHi,
+                            letterSpacing: -0.135,
+                          }}
+                        >
+                          Send request
+                        </Text>
+                      </>
+                    )}
+                  </Pressable>
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 }
 
 export default function LibraryScreen() {
   const { colors } = useTheme();
-  const { customCompounds } = useAppData();
-  const [query, setQuery] = useState('');
+  const { customCompounds, addCustomCompound } = useAppData();
+  const [q, setQ] = useState('');
   const [cat, setCat] = useState('all');
   const [selected, setSelected] = useState<Compound | null>(null);
+  const [showAdd, setShowAdd] = useState(false);
+  const [showRequest, setShowRequest] = useState(false);
 
   const all = useMemo<Compound[]>(
     () => [...LIBRARY, ...(customCompounds as unknown as Compound[])],
     [customCompounds],
   );
   const list = useMemo(() => {
-    const q = query.toLowerCase();
+    const ql = q.toLowerCase();
     return all.filter((p) => {
       const matchCat = cat === 'all' || p.cat === cat || (cat === 'custom' && p.custom);
-      const matchQ = !q || p.name.toLowerCase().includes(q) || p.cls.toLowerCase().includes(q);
+      const matchQ = !q || p.name.toLowerCase().includes(ql) || p.cls.toLowerCase().includes(ql);
       return matchCat && matchQ;
     });
-  }, [all, query, cat]);
+  }, [all, q, cat]);
 
-  const chips = [
+  const catCount = (id: string) =>
+    id === 'all'
+      ? all.length
+      : id === 'custom'
+        ? customCompounds.length
+        : all.filter((p) => p.cat === id).length;
+
+  // All + the category list + a Custom tab once the user has custom compounds.
+  const tabs: { id: string; l: string; c?: string }[] = [
     { id: 'all', l: 'All' },
-    ...CATEGORIES.map((c) => ({ id: c.id, l: c.l })),
-    ...(customCompounds.length ? [{ id: 'custom', l: 'Custom' }] : []),
+    ...CATEGORIES.map((c) => ({ id: c.id, l: c.l, c: c.c })),
+    ...(customCompounds.length ? [{ id: 'custom', l: 'Custom', c: colors.violet }] : []),
   ];
 
   if (selected) return <DetailView compound={selected} onBack={() => setSelected(null)} />;
 
+  // Header element (not a component) so the search field keeps focus across
+  // keystrokes — FlatList reconciles an element but remounts a component.
+  const header = (
+    <View style={{ gap: 11 }}>
+      {/* Title + actions */}
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'flex-end',
+          gap: 8,
+        }}
+      >
+        <View>
+          <Text
+            style={{
+              fontSize: 11,
+              color: colors.mutedHi,
+              fontWeight: '600',
+              fontFamily: fonts.bold,
+              letterSpacing: 1.1,
+              textTransform: 'uppercase',
+            }}
+          >
+            Reference
+          </Text>
+          <Text
+            style={{
+              fontSize: 28,
+              fontWeight: '800',
+              color: colors.white,
+              fontFamily: fonts.bold,
+              lineHeight: 30.8,
+              marginTop: 3,
+              letterSpacing: -0.84,
+            }}
+          >
+            Library
+          </Text>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <Pressable
+            onPress={() => {
+              haptic('light');
+              setShowRequest(true);
+            }}
+            style={{
+              backgroundColor: colors.card,
+              borderWidth: 1,
+              borderColor: colors.emLine,
+              borderRadius: 10,
+              paddingVertical: 8,
+              paddingHorizontal: 11,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
+            }}
+          >
+            <Icon name="plus" size={12} color={colors.em} strokeWidth={2.4} />
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: '700',
+                fontFamily: fonts.bold,
+                color: colors.em,
+                letterSpacing: -0.11,
+              }}
+            >
+              Request
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              haptic('light');
+              setShowAdd(true);
+            }}
+            style={{
+              backgroundColor: colors.em,
+              borderRadius: 10,
+              paddingVertical: 8,
+              paddingHorizontal: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
+            }}
+          >
+            <Icon name="plus" size={13} color="#000" strokeWidth={2.5} />
+            <Text
+              style={{
+                fontSize: 11.5,
+                fontWeight: '800',
+                fontFamily: fonts.bold,
+                color: '#000',
+                letterSpacing: -0.115,
+              }}
+            >
+              Custom
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {/* Search */}
+      <View style={{ position: 'relative' }}>
+        <View
+          style={{
+            position: 'absolute',
+            left: 12,
+            top: 0,
+            bottom: 0,
+            justifyContent: 'center',
+            zIndex: 1,
+          }}
+        >
+          <Icon name="search" size={14} color={colors.mutedHi} />
+        </View>
+        <TextInput
+          value={q}
+          onChangeText={setQ}
+          placeholder="Search compounds, classes…"
+          placeholderTextColor={colors.muted}
+          style={{
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 11,
+            paddingVertical: 11,
+            paddingLeft: 36,
+            paddingRight: 12,
+            color: colors.white,
+            fontSize: 13,
+            fontFamily: fonts.regular,
+            fontWeight: '500',
+          }}
+        />
+      </View>
+
+      {/* Category filter strip */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ marginHorizontal: -16 }}
+        contentContainerStyle={{ gap: 5, paddingHorizontal: 16 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        {tabs.map((t) => {
+          const active = cat === t.id;
+          const activeBg = t.id === 'all' ? colors.em : t.c || colors.em;
+          return (
+            <Pressable
+              key={t.id}
+              onPress={() => {
+                haptic('light');
+                setCat(t.id);
+              }}
+              style={{
+                backgroundColor: active ? activeBg : colors.card,
+                borderWidth: 1,
+                borderColor: active ? 'transparent' : colors.border,
+                borderRadius: 9,
+                paddingVertical: 7,
+                paddingHorizontal: 11,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: '700',
+                  fontFamily: fonts.bold,
+                  letterSpacing: -0.11,
+                  color: active ? '#000' : colors.text,
+                }}
+              >
+                {t.l}
+              </Text>
+              <Text
+                style={{
+                  fontSize: 9.5,
+                  fontWeight: '700',
+                  fontFamily: fonts.bold,
+                  opacity: 0.7,
+                  color: active ? '#000' : colors.text,
+                }}
+              >
+                {catCount(t.id)}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      {/* Result count */}
+      <Text
+        style={{
+          fontSize: 10,
+          color: colors.mutedHi,
+          fontWeight: '600',
+          fontFamily: fonts.regular,
+          letterSpacing: 0.5,
+          paddingHorizontal: 2,
+        }}
+      >
+        {list.length} {list.length === 1 ? 'compound' : 'compounds'}
+      </Text>
+    </View>
+  );
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <View style={{ padding: 16, gap: 12 }}>
-        <View>
-          <Text style={[styles.kicker, { color: colors.mutedHi }]}>REFERENCE</Text>
-          <Text style={[styles.screenTitle, { color: colors.white }]}>Library</Text>
-        </View>
-        <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Icon name="search" size={15} color={colors.mutedHi} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search 120+ compounds…"
-            placeholderTextColor={colors.muted}
-            style={{ flex: 1, color: colors.white, fontSize: 14, paddingVertical: 10 }}
-          />
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-          {chips.map((c) => {
-            const active = c.id === cat;
-            return (
-              <Pressable
-                key={c.id}
-                onPress={() => {
-                  haptic('light');
-                  setCat(c.id);
-                }}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: active ? colors.emDim : colors.card,
-                    borderColor: active ? colors.emLine : colors.border,
-                  },
-                ]}
-              >
-                <Text style={[styles.chipText, { color: active ? colors.em : colors.mutedHi }]}>{c.l}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
       <FlatList
         data={list}
         keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120, gap: 6 }}
+        ListHeaderComponent={header}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 11 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
         renderItem={({ item }) => {
           const meta = categoryMeta(item.cat);
+          const barColor = item.custom ? colors.violet : meta.c;
+          const risk = riskColors(item.risk, colors);
           return (
             <Pressable
               onPress={() => {
                 haptic('light');
                 setSelected(item);
               }}
-              style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
+              style={{
+                backgroundColor: colors.card,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 13,
+                paddingVertical: 12,
+                paddingHorizontal: 14,
+                overflow: 'hidden',
+              }}
             >
-              <View style={[styles.rowDot, { backgroundColor: item.custom ? colors.violet : meta.c }]} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.rowName, { color: colors.white }]}>{item.name}</Text>
-                <Text style={[styles.rowMeta, { color: colors.mutedHi }]}>
-                  {meta.l} · {item.cls} · t½ {item.hl}
-                </Text>
+              {/* Category color bar */}
+              <View
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: 12,
+                  bottom: 12,
+                  width: 3,
+                  backgroundColor: barColor,
+                  borderTopRightRadius: 2,
+                  borderBottomRightRadius: 2,
+                  opacity: 0.85,
+                }}
+              />
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  paddingLeft: 7,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <View
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 14.5,
+                        fontWeight: '700',
+                        color: colors.white,
+                        fontFamily: fonts.bold,
+                        letterSpacing: -0.22,
+                      }}
+                    >
+                      {item.name}
+                    </Text>
+                    {item.custom && (
+                      <View
+                        style={{
+                          backgroundColor: 'rgba(167,139,250,0.15)',
+                          borderWidth: 1,
+                          borderColor: 'rgba(167,139,250,0.35)',
+                          paddingVertical: 1.5,
+                          paddingHorizontal: 6,
+                          borderRadius: 4,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 8.5,
+                            color: colors.violet,
+                            fontWeight: '700',
+                            fontFamily: fonts.bold,
+                            letterSpacing: 0.51,
+                            textTransform: 'uppercase',
+                          }}
+                        >
+                          Custom
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      color: colors.mutedHi,
+                      fontFamily: fonts.mono,
+                      fontWeight: '500',
+                      marginTop: 2,
+                    }}
+                  >
+                    {item.cls} · t½ {item.hl} · {item.unit}
+                  </Text>
+                </View>
+                <View
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 8 }}
+                >
+                  <View
+                    style={{
+                      backgroundColor: risk.bg,
+                      borderWidth: 1,
+                      borderColor: risk.line,
+                      paddingVertical: 3,
+                      paddingHorizontal: 7,
+                      borderRadius: 5,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 8.5,
+                        color: risk.fg,
+                        fontWeight: '700',
+                        fontFamily: fonts.bold,
+                        letterSpacing: 0.43,
+                        textTransform: 'uppercase',
+                      }}
+                    >
+                      {item.risk}
+                    </Text>
+                  </View>
+                  <Icon name="chevR" size={13} color={colors.mutedHi} />
+                </View>
               </View>
-              <Icon name="chevR" size={14} color={colors.mutedHi} />
             </Pressable>
           );
         }}
         ListEmptyComponent={
-          <Text style={[styles.empty, { color: colors.muted }]}>No compounds match your search.</Text>
+          <Text
+            style={{
+              fontSize: 13,
+              color: colors.muted,
+              textAlign: 'center',
+              paddingVertical: 32,
+              fontFamily: fonts.regular,
+            }}
+          >
+            No compounds match those filters
+          </Text>
         }
       />
+
+      {showAdd && (
+        <CustomCompoundSheet
+          onClose={() => setShowAdd(false)}
+          onSave={(comp) => {
+            addCustomCompound(comp);
+            setShowAdd(false);
+            setCat('custom');
+          }}
+        />
+      )}
+      {showRequest && <RequestCompoundSheet onClose={() => setShowRequest(false)} />}
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  kicker: { fontSize: 11, fontWeight: '600', letterSpacing: 1.2 },
-  screenTitle: { fontSize: 28, fontWeight: '800', letterSpacing: -0.8, marginTop: 3 },
-  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 11, paddingHorizontal: 12 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7 },
-  chipText: { fontSize: 11.5, fontWeight: '700' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 11 },
-  rowDot: { width: 7, height: 7, borderRadius: 4 },
-  rowName: { fontSize: 13.5, fontWeight: '700' },
-  rowMeta: { fontSize: 11, marginTop: 1 },
-  empty: { textAlign: 'center', fontSize: 13, padding: 40 },
-  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', borderWidth: 1, borderRadius: 10, paddingVertical: 7, paddingHorizontal: 11 },
-  backText: { fontSize: 12, fontWeight: '700' },
-  titleCard: { borderWidth: 1, borderRadius: 14, padding: 16, overflow: 'hidden' },
-  titleStripe: { position: 'absolute', left: 0, top: 14, bottom: 14, width: 3, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
-  catLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1.2, marginBottom: 4 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  compoundTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
-  riskPill: { borderWidth: 1, borderRadius: 5, paddingHorizontal: 7, paddingVertical: 3 },
-  riskText: { fontSize: 9, fontWeight: '700', letterSpacing: 0.5 },
-  titleMeta: { fontSize: 11, marginTop: 4 },
-  desc: { fontSize: 13, lineHeight: 21 },
-  metaTile: { flex: 1, borderWidth: 1, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 9 },
-  metaTileLabel: { fontSize: 8.5, fontWeight: '700', letterSpacing: 0.6 },
-  metaTileVal: { fontSize: 11, fontWeight: '700', marginTop: 3 },
-  addBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 11, paddingVertical: 12 },
-  addBtnText: { color: '#000', fontSize: 13, fontWeight: '800' },
-  sectionHead: { fontSize: 9.5, fontWeight: '700', letterSpacing: 1.2, marginTop: 4 },
-  mechText: { fontSize: 12.5, lineHeight: 20 },
-  bulletRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
-  bulletDot: { width: 5, height: 5, borderRadius: 3, marginTop: 7 },
-  bulletText: { flex: 1, fontSize: 12.5, lineHeight: 19 },
-  studyCard: { borderWidth: 1, borderRadius: 10, padding: 11, gap: 3 },
-  studyMeta: { fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
-  studyText: { fontSize: 12, lineHeight: 18 },
-  warnBox: { flexDirection: 'row', gap: 7, borderWidth: 1, borderRadius: 8, padding: 9, alignItems: 'flex-start' },
-  warnText: { flex: 1, fontSize: 10.5, fontWeight: '600', lineHeight: 15 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 28 },
-  pickerCard: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 8 },
-  pickerTitle: { fontSize: 15, fontWeight: '800', marginBottom: 4 },
-  pickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderRadius: 10, paddingHorizontal: 13, paddingVertical: 12 },
-  pickerRowText: { fontSize: 13, fontWeight: '700' },
-});

@@ -1,0 +1,111 @@
+// Injection-site catalogue, status logic, and the body silhouette paths.
+// Site catalogue/logic ported from the web build (App.jsx.txt:12051-12183);
+// the body figure is a hand-drawn pair of SVG paths (front + back), redrawn
+// for a clean, anatomically-proportioned look per user request.
+
+export type InjectionSite = {
+  id: string;
+  name: string;
+  side: string;
+  route: string;
+  view: 'front' | 'back';
+  region: string;
+  x: number;
+  y: number;
+  preferred: string[];
+};
+
+export type SiteLog = {
+  id: string;
+  siteId: string;
+  compound: string;
+  dose: string;
+  date: string;
+  route: string;
+};
+
+export type SiteState = 'today' | 'resting' | 'ready' | 'fresh' | 'overused';
+
+// Coordinates are in viewBox 0 0 100 200, positioned against the body
+// silhouettes below. Front/back sets are placed to sit on their muscle group.
+export const INJECTION_SITES: InjectionSite[] = [
+  { id: 'abd-ul', name: 'Upper Left Abdomen', side: 'L', route: 'SubQ', view: 'front', region: 'abdomen', x: 44, y: 76, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
+  { id: 'abd-ur', name: 'Upper Right Abdomen', side: 'R', route: 'SubQ', view: 'front', region: 'abdomen', x: 56, y: 76, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
+  { id: 'abd-ll', name: 'Lower Left Abdomen', side: 'L', route: 'SubQ', view: 'front', region: 'abdomen', x: 45, y: 90, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
+  { id: 'abd-lr', name: 'Lower Right Abdomen', side: 'R', route: 'SubQ', view: 'front', region: 'abdomen', x: 55, y: 90, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
+  { id: 'thigh-l', name: 'Left Thigh (SubQ)', side: 'L', route: 'SubQ', view: 'front', region: 'thigh', x: 44, y: 134, preferred: ['BPC-157', 'TB-500', 'HCG', 'HGH'] },
+  { id: 'thigh-r', name: 'Right Thigh (SubQ)', side: 'R', route: 'SubQ', view: 'front', region: 'thigh', x: 56, y: 134, preferred: ['BPC-157', 'TB-500', 'HCG', 'HGH'] },
+  { id: 'shoulder-l', name: 'Left Shoulder (SubQ)', side: 'L', route: 'SubQ', view: 'front', region: 'shoulder', x: 25, y: 57, preferred: ['Ipamorelin', 'CJC-1295', 'Selank'] },
+  { id: 'shoulder-r', name: 'Right Shoulder (SubQ)', side: 'R', route: 'SubQ', view: 'front', region: 'shoulder', x: 75, y: 57, preferred: ['Ipamorelin', 'CJC-1295', 'Selank'] },
+  { id: 'glutefat-l', name: 'Left Glute Fat (SubQ)', side: 'L', route: 'SubQ', view: 'back', region: 'glute-fat', x: 43, y: 124, preferred: ['Semaglutide', 'Tirzepatide', 'HCG', 'HGH', 'BPC-157'] },
+  { id: 'glutefat-r', name: 'Right Glute Fat (SubQ)', side: 'R', route: 'SubQ', view: 'back', region: 'glute-fat', x: 57, y: 124, preferred: ['Semaglutide', 'Tirzepatide', 'HCG', 'HGH', 'BPC-157'] },
+  { id: 'delt-l', name: 'Left Deltoid (IM)', side: 'L', route: 'IM', view: 'front', region: 'delt', x: 28, y: 50, preferred: ['Testosterone', 'Test Cyp', 'Test Prop', 'Nandrolone'] },
+  { id: 'delt-r', name: 'Right Deltoid (IM)', side: 'R', route: 'IM', view: 'front', region: 'delt', x: 72, y: 50, preferred: ['Testosterone', 'Test Cyp', 'Test Prop', 'Nandrolone'] },
+  { id: 'vl-l', name: 'Left Vastus Lateralis', side: 'L', route: 'IM', view: 'front', region: 'thigh-im', x: 40, y: 130, preferred: ['Testosterone', 'Test Cyp', 'Nandrolone', 'Trenbolone'] },
+  { id: 'vl-r', name: 'Right Vastus Lateralis', side: 'R', route: 'IM', view: 'front', region: 'thigh-im', x: 60, y: 130, preferred: ['Testosterone', 'Test Cyp', 'Nandrolone', 'Trenbolone'] },
+  { id: 'glute-l', name: 'Left Glute (IM)', side: 'L', route: 'IM', view: 'back', region: 'glute', x: 41, y: 117, preferred: ['Testosterone', 'Test Cyp', 'Test E', 'Nandrolone', 'Trenbolone'] },
+  { id: 'glute-r', name: 'Right Glute (IM)', side: 'R', route: 'IM', view: 'back', region: 'glute', x: 59, y: 117, preferred: ['Testosterone', 'Test Cyp', 'Test E', 'Nandrolone', 'Trenbolone'] },
+  { id: 'vg-l', name: 'Left Ventrogluteal (IM)', side: 'L', route: 'IM', view: 'back', region: 'glute', x: 38, y: 108, preferred: ['Testosterone', 'Nandrolone'] },
+  { id: 'vg-r', name: 'Right Ventrogluteal (IM)', side: 'R', route: 'IM', view: 'back', region: 'glute', x: 62, y: 108, preferred: ['Testosterone', 'Nandrolone'] },
+];
+
+export const COMPOUND_SITE_HINTS: Record<string, { sites: string[]; route: string; note: string }> = {
+  'Test Cyp': { sites: ['Glute', 'Vastus Lateralis', 'Ventrogluteal', 'Deltoid'], route: 'IM', note: 'Large oil-based ester. Use IM into large muscle.' },
+  Testosterone: { sites: ['Glute', 'Vastus Lateralis', 'Ventrogluteal', 'Deltoid'], route: 'IM', note: 'Standard IM injection sites.' },
+  Nandrolone: { sites: ['Glute', 'Vastus Lateralis'], route: 'IM', note: 'Large-muscle IM only.' },
+  Semaglutide: { sites: ['Abdomen'], route: 'SubQ', note: 'Always abdomen SubQ. 2 inches from navel.' },
+  Tirzepatide: { sites: ['Abdomen', 'Thigh'], route: 'SubQ', note: 'SubQ — abdomen preferred.' },
+  'BPC-157': { sites: ['Local to injury', 'Abdomen', 'Thigh'], route: 'SubQ', note: 'Inject as close to injury as possible for best results.' },
+  'TB-500': { sites: ['Glute', 'Thigh', 'Abdomen'], route: 'IM/SubQ', note: 'Either IM or SubQ — IM preferred for systemic effect.' },
+  Ipamorelin: { sites: ['Abdomen', 'Shoulder', 'Thigh'], route: 'SubQ', note: 'Empty stomach. Rotate to avoid scar tissue.' },
+  'CJC-1295': { sites: ['Abdomen', 'Shoulder', 'Thigh'], route: 'SubQ', note: 'Pair with Ipamorelin in same syringe.' },
+  HCG: { sites: ['Abdomen', 'Thigh'], route: 'SubQ', note: 'Small SubQ doses. Rotate sites every injection.' },
+  HGH: { sites: ['Abdomen', 'Thigh'], route: 'SubQ', note: 'AM or PM consistent timing matters more than site.' },
+  Insulin: { sites: ['Abdomen'], route: 'SubQ', note: 'Abdomen SubQ. Vary by inch each injection.' },
+  Selank: { sites: ['Shoulder', 'Abdomen'], route: 'SubQ/Intranasal', note: 'Intranasal also viable.' },
+  Anastrozole: { sites: [], route: 'Oral', note: 'Oral — no injection.' },
+};
+
+export const DEFAULT_REST: Record<string, number> = { IM: 7, SubQ: 3 };
+export const LIPO_WARN_THRESHOLD = 6;
+
+export const SITE_STATE_COLOR: Record<SiteState, string> = {
+  today: '#ef4444',
+  resting: '#f59e0b',
+  ready: '#10b981',
+  fresh: '#22d3ee',
+  overused: '#a855f7',
+};
+export const SITE_STATE_LABEL: Record<SiteState, string> = {
+  today: 'Used today',
+  resting: 'Resting',
+  ready: 'Ready',
+  fresh: 'Never used',
+  overused: 'Overused (30d)',
+};
+
+export function daysSince(iso: string): number {
+  return Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+}
+
+export type SiteStatus = {
+  state: SiteState;
+  last: SiteLog | null;
+  daysAgo: number | null;
+  count30: number;
+};
+
+export function siteStatus(site: InjectionSite, logs: SiteLog[], restDays: number): SiteStatus {
+  const sl = logs.filter((l) => l.siteId === site.id);
+  if (sl.length === 0) return { state: 'fresh', last: null, daysAgo: null, count30: 0 };
+  const sorted = [...sl].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const last = sorted[0];
+  const daysAgo = daysSince(last.date);
+  const count30 = sl.filter((l) => daysSince(l.date) <= 30).length;
+  let state: SiteState;
+  if (daysAgo === 0) state = 'today';
+  else if (daysAgo < restDays) state = 'resting';
+  else if (count30 >= LIPO_WARN_THRESHOLD) state = 'overused';
+  else state = 'ready';
+  return { state, last, daysAgo, count30 };
+}

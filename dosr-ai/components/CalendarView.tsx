@@ -1,0 +1,468 @@
+// Calendar — GitHub-style monthly heatmap of the user's logged doses, plus a
+// day-detail card. Lives as a tab inside Dose History. Rebuilt fresh from the
+// web build's CalScreen (App.jsx.txt:5201) but wired to REAL data (the web
+// version used random seeded counts and the chevL/chevR were dead buttons).
+import React, { useEffect, useMemo, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { useTheme } from '../lib/ThemeContext';
+import { useAppData } from '../lib/AppDataContext';
+import { usePersistentState } from '../lib/storage';
+import { haptic } from '../lib/haptics';
+import { fonts } from '../lib/theme';
+import { LIBRARY, CATEGORIES } from '../lib/compounds';
+import { Icon } from './Icon';
+
+type WeightEntry = { date: string; kg: number };
+
+const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+// Per-day intensity → alpha hex suffix on the accent colour.
+function tintHex(cnt: number, accent: string, fallback: string): string {
+  if (cnt === 0) return fallback;
+  const intensity = cnt === 1 ? 0.25 : cnt === 2 ? 0.5 : cnt === 3 ? 0.75 : 1;
+  const alpha = 0.15 + intensity * 0.55;
+  const aByte = Math.round(alpha * 255)
+    .toString(16)
+    .padStart(2, '0');
+  return `${accent}${aByte}`;
+}
+
+export function CalendarView() {
+  const { colors } = useTheme();
+  const { doses } = useAppData();
+  const [weights] = usePersistentState<WeightEntry[]>('weights_v2', []);
+  const [unitSystem] = usePersistentState<string>('unitSystem', 'imperial');
+
+  const today = new Date();
+  const [shown, setShown] = useState<{ y: number; m: number }>({
+    y: today.getFullYear(),
+    m: today.getMonth(),
+  });
+  const [sel, setSel] = useState<number | null>(null);
+
+  // Reset selection when the displayed month changes.
+  useEffect(() => {
+    setSel(null);
+  }, [shown.y, shown.m]);
+
+  const isImperial = unitSystem === 'imperial';
+  const wDisp = (kg: number) => (isImperial ? kg * 2.20462 : kg).toFixed(1);
+  const wUnit = isImperial ? 'lb' : 'kg';
+
+  // Use the same date-key format the rest of the app uses for doses.
+  const keyFor = (d: number) => new Date(shown.y, shown.m, d).toISOString().split('T')[0];
+
+  // Group doses + weights by date once.
+  const dosesByDate = useMemo(() => {
+    const out: Record<string, typeof doses> = {};
+    for (const d of doses) {
+      if (!d.date) continue;
+      (out[d.date] = out[d.date] || []).push(d);
+    }
+    return out;
+  }, [doses]);
+  const weightByDate = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const w of weights) out[w.date] = w.kg;
+    return out;
+  }, [weights]);
+
+  // Month grid math.
+  const first = new Date(shown.y, shown.m, 1).getDay();
+  const dmax = new Date(shown.y, shown.m + 1, 0).getDate();
+  const cells: (number | null)[] = [
+    ...Array(first).fill(null),
+    ...Array.from({ length: dmax }, (_, i) => i + 1),
+  ];
+
+  const monthLabel = new Date(shown.y, shown.m, 1).toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+  });
+  const isCurMonth = shown.y === today.getFullYear() && shown.m === today.getMonth();
+
+  // Days in the shown month with at least one dose logged.
+  const daysLogged = useMemo(
+    () =>
+      cells.reduce<number>(
+        (n, d) => (d != null && (dosesByDate[keyFor(d)]?.length || 0) > 0 ? n + 1 : n),
+        0,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dosesByDate, shown.y, shown.m],
+  );
+
+  const stepMonth = (dir: -1 | 1) => {
+    haptic('tick');
+    setShown((s) => {
+      let y = s.y;
+      let m = s.m + dir;
+      if (m < 0) {
+        m = 11;
+        y -= 1;
+      } else if (m > 11) {
+        m = 0;
+        y += 1;
+      }
+      return { y, m };
+    });
+  };
+  const jumpToToday = () => {
+    haptic('light');
+    setShown({ y: today.getFullYear(), m: today.getMonth() });
+  };
+
+  // Selected-day data.
+  const selKey = sel != null ? keyFor(sel) : null;
+  const selDoses = selKey ? dosesByDate[selKey] || [] : [];
+  const selWeight = selKey ? weightByDate[selKey] : undefined;
+
+  // Per-dose category dot.
+  const dotForDose = (peptide: string): string => {
+    const cmp = LIBRARY.find((c) => c.name === peptide);
+    const meta = cmp ? CATEGORIES.find((cat) => cat.id === cmp.cat) : null;
+    return meta?.c || colors.em;
+  };
+
+  // Legend swatches at fixed percentages (matches the web's 15/35/55/75/95).
+  const LEGEND_PCTS = [0.15, 0.35, 0.55, 0.75, 0.95];
+
+  return (
+    <View style={{ gap: 14 }}>
+      {/* Month summary banner */}
+      <View
+        style={{
+          backgroundColor: colors.cardHi,
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: 14,
+          paddingVertical: 14,
+          paddingHorizontal: 16,
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+        }}
+      >
+        <View>
+          <Text
+            style={{
+              fontSize: 11,
+              color: colors.mutedHi,
+              fontWeight: '700',
+              fontFamily: fonts.bold,
+              letterSpacing: 1.1,
+              textTransform: 'uppercase',
+            }}
+          >
+            This month
+          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 2 }}>
+            <Text
+              style={{
+                fontSize: 24,
+                fontWeight: '800',
+                color: colors.white,
+                fontFamily: fonts.bold,
+                letterSpacing: -0.48,
+              }}
+            >
+              {daysLogged}
+            </Text>
+            <Text style={{ fontSize: 13, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.regular }}>
+              days logged
+            </Text>
+          </View>
+        </View>
+        {/* Decorative bars */}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
+          {[0.4, 0.6, 0.8, 1].map((o, i) => (
+            <View
+              key={i}
+              style={{
+                width: 6,
+                height: 24 + i * 4,
+                borderRadius: 2,
+                backgroundColor: colors.em,
+                opacity: o,
+              }}
+            />
+          ))}
+        </View>
+      </View>
+
+      {/* Month nav row */}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+          <Text
+            style={{
+              fontSize: 14,
+              fontWeight: '700',
+              color: colors.text,
+              fontFamily: fonts.bold,
+              letterSpacing: -0.14,
+            }}
+          >
+            {monthLabel}
+          </Text>
+          {!isCurMonth && (
+            <Pressable
+              onPress={jumpToToday}
+              style={{
+                backgroundColor: colors.emDim,
+                borderWidth: 1,
+                borderColor: colors.emLine,
+                borderRadius: 7,
+                paddingVertical: 3,
+                paddingHorizontal: 8,
+              }}
+            >
+              <Text style={{ fontSize: 10, fontWeight: '700', fontFamily: fonts.bold, color: colors.em, letterSpacing: 0.4, textTransform: 'uppercase' }}>
+                Today
+              </Text>
+            </Pressable>
+          )}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {(['chevL', 'chevR'] as const).map((n) => (
+            <Pressable
+              key={n}
+              onPress={() => stepMonth(n === 'chevL' ? -1 : 1)}
+              style={{
+                backgroundColor: colors.card,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 8,
+                width: 30,
+                height: 30,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Icon name={n} size={13} color={colors.mutedHi} />
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      {/* Day headers + cells (one wrapping grid, 7 cols) */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+        {DOW.map((d, i) => (
+          <View key={`h${i}`} style={{ width: '13.3%', alignItems: 'center', paddingBottom: 4 }}>
+            <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.6 }}>
+              {d}
+            </Text>
+          </View>
+        ))}
+        {cells.map((d, i) => {
+          if (d == null) {
+            return <View key={`e${i}`} style={{ width: '13.3%', aspectRatio: 1 }} />;
+          }
+          const k = keyFor(d);
+          const cnt = dosesByDate[k]?.length || 0;
+          const hasWeight = weightByDate[k] != null;
+          const isToday = isCurMonth && d === today.getDate();
+          const isSel = d === sel;
+          const bg = isSel ? colors.emDim : tintHex(cnt, colors.em, colors.sub);
+          const dayColor = isSel ? colors.emHi : isToday || cnt > 0 ? colors.white : colors.muted;
+          return (
+            <Pressable
+              key={d}
+              onPress={() => setSel((s) => (s === d ? null : d))}
+              style={{
+                width: '13.3%',
+                aspectRatio: 1,
+                borderRadius: 8,
+                backgroundColor: bg,
+                borderWidth: 1.5,
+                borderColor: isSel ? colors.em : isToday ? colors.emHi : 'transparent',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {hasWeight && (
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: 3,
+                    right: 3,
+                    width: 5,
+                    height: 5,
+                    borderRadius: 2.5,
+                    backgroundColor: '#22d3ee',
+                  }}
+                />
+              )}
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: isToday || isSel ? '800' : '600',
+                  color: dayColor,
+                  fontFamily: fonts.bold,
+                }}
+              >
+                {d}
+              </Text>
+              {cnt > 0 && (
+                <View style={{ flexDirection: 'row', gap: 1.5, marginTop: 2 }}>
+                  {Array.from({ length: Math.min(cnt, 3) }).map((_, j) => (
+                    <View
+                      key={j}
+                      style={{
+                        width: 3,
+                        height: 3,
+                        borderRadius: 1.5,
+                        backgroundColor: cnt >= 4 ? colors.emHi : 'rgba(255,255,255,0.7)',
+                      }}
+                    />
+                  ))}
+                </View>
+              )}
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {/* Day-detail card */}
+      {sel != null && (
+        <Animated.View
+          entering={FadeIn.duration(220)}
+          style={{
+            backgroundColor: colors.cardHi,
+            borderWidth: 1,
+            borderColor: selDoses.length > 0 || selWeight != null ? colors.emLine : colors.border,
+            borderRadius: 14,
+            paddingVertical: 14,
+            paddingHorizontal: 15,
+          }}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8 }}>
+            <Text
+              style={{
+                flex: 1,
+                fontSize: 13,
+                fontWeight: '700',
+                color: colors.white,
+                fontFamily: fonts.bold,
+                letterSpacing: -0.13,
+              }}
+            >
+              {new Date(shown.y, shown.m, sel).toLocaleDateString('en-US', {
+                weekday: 'long',
+                month: 'short',
+                day: 'numeric',
+              })}
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 5 }}>
+              {selWeight != null && (
+                <View
+                  style={{
+                    backgroundColor: 'rgba(34,211,238,0.12)',
+                    borderWidth: 1,
+                    borderColor: 'rgba(34,211,238,0.32)',
+                    paddingVertical: 3,
+                    paddingHorizontal: 8,
+                    borderRadius: 5,
+                  }}
+                >
+                  <Text
+                    style={{ fontSize: 10, color: '#22d3ee', fontWeight: '700', fontFamily: fonts.mono, letterSpacing: 0.5, textTransform: 'uppercase' }}
+                  >
+                    {wDisp(selWeight)}
+                    {wUnit}
+                  </Text>
+                </View>
+              )}
+              {selDoses.length > 0 && (
+                <View
+                  style={{
+                    backgroundColor: colors.emDim,
+                    borderWidth: 1,
+                    borderColor: colors.emLine,
+                    paddingVertical: 3,
+                    paddingHorizontal: 8,
+                    borderRadius: 5,
+                  }}
+                >
+                  <Text
+                    style={{ fontSize: 10, color: colors.em, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.5, textTransform: 'uppercase' }}
+                  >
+                    {selDoses.length} dose{selDoses.length === 1 ? '' : 's'}
+                  </Text>
+                </View>
+              )}
+            </View>
+          </View>
+
+          {selDoses.length === 0 && selWeight == null ? (
+            <Text style={{ fontSize: 12, color: colors.muted, fontFamily: fonts.regular }}>
+              Quiet day — nothing was logged.
+            </Text>
+          ) : selDoses.length > 0 ? (
+            <View>
+              {selDoses.map((d, i) => (
+                <View
+                  key={d.id}
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    paddingVertical: 8,
+                    borderBottomWidth: i === selDoses.length - 1 ? 0 : 1,
+                    borderBottomColor: colors.sub,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
+                    <View
+                      style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: dotForDose(d.peptide) }}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={{ fontSize: 12.5, color: colors.text, fontWeight: '600', fontFamily: fonts.regular }}
+                    >
+                      {d.peptide}
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
+                    {d.amount || ''}
+                    {d.unit || ''}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={{ fontSize: 12, color: colors.text, fontFamily: fonts.regular }}>
+              Weight check-in logged.
+            </Text>
+          )}
+        </Animated.View>
+      )}
+
+      {/* Legend */}
+      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingTop: 4 }}>
+        <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontWeight: '600', letterSpacing: 0.5 }}>
+          Less
+        </Text>
+        {LEGEND_PCTS.map((alpha, i) => {
+          const aByte = Math.round(alpha * 255)
+            .toString(16)
+            .padStart(2, '0');
+          return (
+            <View
+              key={i}
+              style={{
+                width: 14,
+                height: 14,
+                borderRadius: 4,
+                backgroundColor: `${colors.em}${aByte}`,
+              }}
+            />
+          );
+        })}
+        <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontWeight: '600', letterSpacing: 0.5 }}>
+          More
+        </Text>
+      </View>
+    </View>
+  );
+}

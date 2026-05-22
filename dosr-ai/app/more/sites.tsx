@@ -1,139 +1,1068 @@
-// Injection Sites — rotation tracker. Ported from the web build's
-// SiteTrackerScreen (App.jsx.txt:12357). The web BodyMap SVG is replaced with
-// a tappable site list; rotation logic (rest days) is preserved.
-import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+// Site Tracker — body-map diagram, injection-site dots, front/back toggle,
+// history tab. Ported fresh from the web build's SiteTrackerScreen
+// (App.jsx.txt:12357) plus BodyMap, SelectedSiteCard and SiteLogModal.
+import React, { useMemo, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
 import { usePersistentState } from '../../lib/storage';
 import { haptic } from '../../lib/haptics';
-import { Card, EmptyState, ScreenScroll, SectionLabel } from '../../components/ui';
+import { fonts } from '../../lib/theme';
+import {
+  INJECTION_SITES,
+  COMPOUND_SITE_HINTS,
+  DEFAULT_REST,
+  LIPO_WARN_THRESHOLD,
+  SITE_STATE_COLOR,
+  SITE_STATE_LABEL,
+  daysSince,
+  siteStatus,
+  type InjectionSite,
+  type SiteLog,
+  type SiteStatus,
+} from '../../lib/sites';
 import { Icon } from '../../components/Icon';
-import { ListSkeleton } from '../../components/Skeleton';
+import { MALE_FRONT_PATHS, MALE_BACK_PATHS } from '../../lib/maleBody';
 
-type SiteLog = { id: number; siteId: string; date: string };
+const routeColor = (route: string) => (route === 'IM' ? '#a78bfa' : '#22d3ee');
 
-const SITES = [
-  { id: 'abdomen-l', label: 'Abdomen — Left' },
-  { id: 'abdomen-r', label: 'Abdomen — Right' },
-  { id: 'thigh-l', label: 'Thigh — Left' },
-  { id: 'thigh-r', label: 'Thigh — Right' },
-  { id: 'glute-l', label: 'Glute — Left' },
-  { id: 'glute-r', label: 'Glute — Right' },
-  { id: 'delt-l', label: 'Delt — Left' },
-  { id: 'delt-r', label: 'Delt — Right' },
-];
+// Onboarding persists this under the `demographics` key; read for gender.
+type Demographics = { age: number; gender: string | null; heightCm: number; weightKg: number };
 
-const REST_DAYS = 7; // recommended rest before reusing a site
+// Body figure paths by gender, recoloured from the supplied line-art SVG and
+// normalised into viewBox 0 0 100 200. The female figure currently reuses the
+// male silhouette — swap in FEMALE_*_PATHS once a vector female SVG is supplied.
+const FIGURE: Record<'male' | 'female', { front: string[]; back: string[] }> = {
+  male: { front: MALE_FRONT_PATHS, back: MALE_BACK_PATHS },
+  female: { front: MALE_FRONT_PATHS, back: MALE_BACK_PATHS },
+};
+const FIGURE_FILL = '#7c7c86';
 
-function daysSince(date: string) {
-  return Math.floor((Date.now() - new Date(date).getTime()) / 86400000);
-}
-
-export default function SitesScreen() {
-  const { colors } = useTheme();
-  const [logs, setLogs, hydrated] = usePersistentState<SiteLog[]>('siteLogs', []);
-
-  const lastUsed = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const l of logs) {
-      const prev = map.get(l.siteId);
-      if (!prev || l.date > prev) map.set(l.siteId, l.date);
-    }
-    return map;
-  }, [logs]);
-
-  const logSite = (siteId: string) => {
-    haptic('medium');
-    setLogs((prev) => [
-      ...prev,
-      { id: Date.now(), siteId, date: new Date().toISOString().split('T')[0] },
-    ]);
-  };
-
-  // Recommend the site that has rested longest.
-  const recommended = useMemo(() => {
-    let best: string | null = null;
-    let bestDays = -1;
-    for (const s of SITES) {
-      const last = lastUsed.get(s.id);
-      const d = last ? daysSince(last) : 999;
-      if (d > bestDays) {
-        bestDays = d;
-        best = s.id;
-      }
-    }
-    return best;
-  }, [lastUsed]);
-
-  if (!hydrated) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <ListSkeleton rows={6} />
-      </View>
-    );
-  }
-
+// ── Body map ─────────────────────────────────────────────────────────────────
+function BodyMap({
+  view,
+  gender,
+  sites,
+  statuses,
+  selectedId,
+  onSelectSite,
+}: {
+  view: 'front' | 'back';
+  gender: 'male' | 'female';
+  sites: InjectionSite[];
+  statuses: Record<string, SiteStatus>;
+  selectedId: string | null;
+  onSelectSite: (id: string) => void;
+}) {
+  const shown = sites.filter((s) => s.view === view);
+  const figure = (FIGURE[gender] ?? FIGURE.male)[view];
   return (
-    <ScreenScroll>
-      <Card>
-        <Text style={[styles.recoLabel, { color: colors.mutedHi }]}>NEXT RECOMMENDED SITE</Text>
-        <Text style={[styles.recoSite, { color: colors.em }]}>
-          {SITES.find((s) => s.id === recommended)?.label ?? '—'}
-        </Text>
-        <Text style={[styles.recoNote, { color: colors.muted }]}>
-          Rotate sites and rest each one ~{REST_DAYS} days to avoid scar tissue.
-        </Text>
-      </Card>
+    <View style={{ height: 420, aspectRatio: 0.5, alignSelf: 'center' }}>
+      <Svg width="100%" height="100%" viewBox="0 0 100 200">
+        {/* Line-art body figure — recoloured for the dark theme */}
+        {figure.map((d, i) => (
+          <Path key={i} d={d} fill={FIGURE_FILL} />
+        ))}
 
-      <SectionLabel>All sites</SectionLabel>
-      {SITES.map((s) => {
-        const last = lastUsed.get(s.id);
-        const since = last ? daysSince(last) : null;
-        const rested = since == null || since >= REST_DAYS;
-        return (
-          <Card key={s.id} style={styles.row}>
-            <View
-              style={[
-                styles.statusDot,
-                { backgroundColor: rested ? colors.em : colors.amber },
-              ]}
-            />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.siteName, { color: colors.white }]}>{s.label}</Text>
-              <Text style={[styles.siteMeta, { color: colors.mutedHi }]}>
-                {since == null
-                  ? 'Never used'
-                  : since === 0
-                    ? 'Used today'
-                    : `${since} day${since === 1 ? '' : 's'} rest`}
-              </Text>
-            </View>
-            <Pressable
-              onPress={() => logSite(s.id)}
-              style={[styles.logBtn, { backgroundColor: colors.emDim, borderColor: colors.emLine }]}
-            >
-              <Icon name="plus" size={13} color={colors.em} strokeWidth={2.6} />
-              <Text style={[styles.logBtnText, { color: colors.em }]}>Log</Text>
-            </Pressable>
-          </Card>
-        );
-      })}
-
-      {logs.length === 0 && (
-        <EmptyState icon="rotate" title="Start rotating" sub="Log an injection site each time you dose to keep tissue healthy." />
-      )}
-    </ScreenScroll>
+        {shown.map((s) => {
+          const stat = statuses[s.id];
+          const col = SITE_STATE_COLOR[stat.state];
+          const isSelected = selectedId === s.id;
+          const r = isSelected ? 3.4 : 2.5;
+          return (
+            <React.Fragment key={s.id}>
+              {isSelected && (
+                <Circle cx={s.x} cy={s.y} r={6} fill="none" stroke={col} strokeWidth={0.55} opacity={0.6} />
+              )}
+              <Circle cx={s.x} cy={s.y} r={r + 1.8} fill={col} opacity={0.22} />
+              <Circle
+                cx={s.x}
+                cy={s.y}
+                r={r}
+                fill={col}
+                stroke={isSelected ? '#fff' : 'rgba(255,255,255,0.4)'}
+                strokeWidth={isSelected ? 0.55 : 0.3}
+              />
+              {/* Larger transparent hit target */}
+              <Circle cx={s.x} cy={s.y} r={9} fill="transparent" onPress={() => onSelectSite(s.id)} />
+            </React.Fragment>
+          );
+        })}
+      </Svg>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  recoLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1 },
-  recoSite: { fontSize: 20, fontWeight: '800', marginTop: 4, letterSpacing: -0.4 },
-  recoNote: { fontSize: 12, marginTop: 6, lineHeight: 17 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  statusDot: { width: 9, height: 9, borderRadius: 5 },
-  siteName: { fontSize: 13.5, fontWeight: '700' },
-  siteMeta: { fontSize: 11, marginTop: 1 },
-  logBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
-  logBtnText: { fontSize: 11, fontWeight: '800' },
-});
+// ── Summary stat tile ────────────────────────────────────────────────────────
+function SiteSummaryStat({ label, count, color }: { label: string; count: number; color: string }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: colors.card,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 11,
+        paddingVertical: 10,
+        paddingHorizontal: 8,
+        alignItems: 'center',
+        overflow: 'hidden',
+      }}
+    >
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, backgroundColor: color, opacity: 0.7 }} />
+      <Text style={{ fontSize: 18, fontWeight: '800', color, fontFamily: fonts.bold, letterSpacing: -0.45 }}>
+        {count}
+      </Text>
+      <Text
+        style={{
+          fontSize: 9,
+          color: colors.mutedHi,
+          fontWeight: '700',
+          fontFamily: fonts.bold,
+          letterSpacing: 0.54,
+          textTransform: 'uppercase',
+          marginTop: 2,
+        }}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+// ── Selected-site detail card ────────────────────────────────────────────────
+function SelectedSiteCard({
+  site,
+  stat,
+  logs,
+  restDays,
+  onChangeRest,
+  onLog,
+  onClose,
+}: {
+  site: InjectionSite;
+  stat: SiteStatus;
+  logs: SiteLog[];
+  restDays: number;
+  onChangeRest: (delta: number) => void;
+  onLog: () => void;
+  onClose: () => void;
+}) {
+  const { colors } = useTheme();
+  const col = SITE_STATE_COLOR[stat.state];
+  const recent = [...logs]
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    .slice(0, 5);
+  const label = {
+    fontSize: 9,
+    color: colors.mutedHi,
+    fontWeight: '700' as const,
+    fontFamily: fonts.bold,
+    letterSpacing: 0.72,
+    textTransform: 'uppercase' as const,
+  };
+
+  return (
+    <View
+      style={{ backgroundColor: colors.cardHi, borderWidth: 1, borderColor: `${col}55`, borderRadius: 14, paddingVertical: 13, paddingHorizontal: 14 }}
+    >
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 9 }}>
+        <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
+            <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.2 }}>
+              {site.name}
+            </Text>
+            <View
+              style={{
+                backgroundColor: `${routeColor(site.route)}1f`,
+                borderWidth: 1,
+                borderColor: `${routeColor(site.route)}4d`,
+                paddingVertical: 2,
+                paddingHorizontal: 6,
+                borderRadius: 4,
+              }}
+            >
+              <Text style={{ fontSize: 9, color: routeColor(site.route), fontWeight: '800', fontFamily: fonts.bold, letterSpacing: 0.45 }}>
+                {site.route}
+              </Text>
+            </View>
+          </View>
+          <View
+            style={{ backgroundColor: `${col}1a`, borderWidth: 1, borderColor: `${col}55`, paddingVertical: 2.5, paddingHorizontal: 7, borderRadius: 4, alignSelf: 'flex-start' }}
+          >
+            <Text style={{ fontSize: 9.5, color: col, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: 0.57, textTransform: 'uppercase' }}>
+              {SITE_STATE_LABEL[stat.state]}
+            </Text>
+          </View>
+        </View>
+        <Pressable
+          onPress={onClose}
+          style={{ backgroundColor: colors.sub, borderWidth: 1, borderColor: colors.border, borderRadius: 8, width: 26, height: 26, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Icon name="x" size={11} color={colors.muted} />
+        </Pressable>
+      </View>
+
+      {/* Stats */}
+      <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
+        {[
+          {
+            l: 'Last Used',
+            v: stat.last ? (stat.daysAgo === 0 ? 'Today' : stat.daysAgo === 1 ? 'Yesterday' : `${stat.daysAgo}d ago`) : 'Never',
+            c: colors.white,
+          },
+          { l: '30d Uses', v: String(stat.count30), c: stat.count30 >= LIPO_WARN_THRESHOLD ? '#a855f7' : colors.white },
+          { l: 'Total', v: String(logs.length), c: colors.white },
+        ].map((s) => (
+          <View
+            key={s.l}
+            style={{ flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingVertical: 7, paddingHorizontal: 9 }}
+          >
+            <Text style={label}>{s.l}</Text>
+            <Text style={{ fontSize: 11.5, color: s.c, fontFamily: fonts.mono, fontWeight: '700', marginTop: 2 }}>{s.v}</Text>
+          </View>
+        ))}
+      </View>
+
+      {/* Preferred */}
+      {site.preferred.length > 0 && (
+        <View style={{ marginBottom: 10 }}>
+          <Text style={[label, { marginBottom: 5 }]}>Recommended for</Text>
+          <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
+            {site.preferred.slice(0, 4).map((c) => (
+              <View
+                key={c}
+                style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, paddingVertical: 2.5, paddingHorizontal: 7, borderRadius: 4 }}
+              >
+                <Text style={{ fontSize: 9.5, color: colors.text, fontWeight: '600', fontFamily: fonts.regular }}>{c}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
+
+      {/* Recent at site */}
+      {recent.length > 0 && (
+        <View style={{ marginBottom: 10 }}>
+          <Text style={[label, { marginBottom: 5 }]}>Recent at this site</Text>
+          <View style={{ gap: 4 }}>
+            {recent.map((log) => {
+              const da = daysSince(log.date);
+              return (
+                <View
+                  key={log.id}
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 7,
+                    paddingVertical: 6,
+                    paddingHorizontal: 9,
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 11, color: colors.text, fontWeight: '600', fontFamily: fonts.regular }}>
+                    {log.compound} <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono }}>· {log.dose}</Text>
+                  </Text>
+                  <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
+                    {da === 0 ? 'today' : `${da}d`}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      )}
+
+      {/* Rest period */}
+      <View
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: 8,
+          paddingVertical: 8,
+          paddingHorizontal: 11,
+          marginBottom: 10,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+        }}
+      >
+        <View>
+          <Text style={label}>Rest period</Text>
+          <Text style={{ fontSize: 10.5, color: colors.muted, fontFamily: fonts.regular, marginTop: 1 }}>
+            Days until &quot;ready&quot; again
+          </Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Pressable
+            onPress={() => onChangeRest(-1)}
+            style={{ width: 26, height: 26, borderRadius: 7, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Text style={{ color: colors.mutedHi, fontWeight: '800' }}>−</Text>
+          </Pressable>
+          <Text style={{ fontSize: 13, color: colors.em, fontFamily: fonts.mono, fontWeight: '800', minWidth: 34, textAlign: 'center' }}>
+            {restDays}d
+          </Text>
+          <Pressable
+            onPress={() => onChangeRest(1)}
+            style={{ width: 26, height: 26, borderRadius: 7, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Text style={{ color: colors.mutedHi, fontWeight: '800' }}>+</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <Pressable
+        onPress={onLog}
+        style={{ backgroundColor: colors.em, borderRadius: 10, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }}
+      >
+        <Icon name="plus" size={13} color="#000" strokeWidth={2.5} />
+        <Text style={{ fontSize: 12, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.12 }}>
+          Log injection here
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+// ── Log injection bottom sheet ───────────────────────────────────────────────
+function SiteLogModal({
+  preselectSite,
+  onClose,
+  onSave,
+}: {
+  preselectSite: string | null;
+  onClose: () => void;
+  onSave: (log: SiteLog) => void;
+}) {
+  const { colors } = useTheme();
+  const [siteId, setSiteId] = useState(preselectSite || '');
+  const [compound, setCompound] = useState('');
+  const [dose, setDose] = useState('');
+  const [route, setRoute] = useState('auto');
+
+  const selectedSite = siteId ? INJECTION_SITES.find((s) => s.id === siteId) : null;
+  const compoundHint = compound ? COMPOUND_SITE_HINTS[compound] : undefined;
+  const valid = !!siteId && !!compound;
+
+  const submit = () => {
+    if (!valid || !selectedSite) return;
+    haptic('success');
+    onSave({
+      id: `sl${Date.now()}`,
+      siteId,
+      compound,
+      dose: dose || '—',
+      date: new Date().toISOString(),
+      route: route === 'auto' ? selectedSite.route : route,
+    });
+  };
+
+  const IS = {
+    width: '100%' as const,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 11,
+    paddingVertical: 11,
+    paddingHorizontal: 13,
+    color: colors.white,
+    fontSize: 13,
+    fontFamily: fonts.regular,
+    fontWeight: '500' as const,
+    marginBottom: 11,
+  };
+  const LS = {
+    fontSize: 10,
+    color: colors.mutedHi,
+    fontWeight: '700' as const,
+    fontFamily: fonts.bold,
+    letterSpacing: 1,
+    textTransform: 'uppercase' as const,
+    marginBottom: 6,
+  };
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+          <Pressable style={{ flex: 1 }} onPress={onClose} />
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderWidth: 1,
+              borderColor: colors.border,
+              maxHeight: '85%',
+            }}
+          >
+            <ScrollView
+              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 16 }} />
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
+                <View>
+                  <Text style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.475 }}>
+                    Log injection site
+                  </Text>
+                  <Text style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular }}>
+                    Track which site you used
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={onClose}
+                  style={{ backgroundColor: colors.sub, borderWidth: 1, borderColor: colors.border, borderRadius: 9, width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Icon name="x" size={13} color={colors.muted} />
+                </Pressable>
+              </View>
+
+              <Text style={LS}>Compound</Text>
+              <TextInput
+                value={compound}
+                onChangeText={setCompound}
+                placeholder="e.g. Test Cyp, Semaglutide, BPC-157"
+                placeholderTextColor={colors.muted}
+                style={IS}
+              />
+
+              {/* Suggestion chips — the RN stand-in for the web's <datalist>
+                  autocomplete. Surfaces compounds from COMPOUND_SITE_HINTS
+                  that prefix-match what the user is typing, hidden once an
+                  exact match is in the input. */}
+              {(() => {
+                const q = compound.trim().toLowerCase();
+                if (!q || compoundHint) return null;
+                const matches = Object.keys(COMPOUND_SITE_HINTS)
+                  .filter((c) => c.toLowerCase().includes(q))
+                  .slice(0, 6);
+                if (matches.length === 0) return null;
+                return (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 5, paddingBottom: 2 }}
+                    style={{ marginTop: -5, marginBottom: 11 }}
+                    keyboardShouldPersistTaps="handled"
+                  >
+                    {matches.map((m) => (
+                      <Pressable
+                        key={m}
+                        onPress={() => setCompound(m)}
+                        style={{
+                          backgroundColor: colors.card,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          borderRadius: 7,
+                          paddingVertical: 5,
+                          paddingHorizontal: 9,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: '700',
+                            fontFamily: fonts.bold,
+                            color: colors.mutedHi,
+                          }}
+                        >
+                          {m}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                );
+              })()}
+
+              {compoundHint && (
+                <View
+                  style={{
+                    backgroundColor: colors.emDim,
+                    borderWidth: 1,
+                    borderColor: colors.emLine,
+                    borderRadius: 10,
+                    paddingVertical: 9,
+                    paddingHorizontal: 11,
+                    marginBottom: 11,
+                    flexDirection: 'row',
+                    alignItems: 'flex-start',
+                    gap: 9,
+                  }}
+                >
+                  <Icon name="info" size={13} color={colors.em} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 11, color: colors.text, fontFamily: fonts.regular, lineHeight: 16 }}>
+                      <Text style={{ fontWeight: '800', color: colors.em }}>{compoundHint.route}</Text> ·{' '}
+                      {compoundHint.note}
+                    </Text>
+                    {compoundHint.sites.length > 0 && (
+                      <Text style={{ fontSize: 10, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular }}>
+                        Suggested: {compoundHint.sites.join(', ')}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+              )}
+
+              <Text style={LS}>
+                Dose{' '}
+                <Text style={{ color: colors.muted, textTransform: 'none', letterSpacing: 0, fontWeight: '500' }}>
+                  (optional)
+                </Text>
+              </Text>
+              <TextInput
+                value={dose}
+                onChangeText={setDose}
+                placeholder="e.g. 100mg, 0.5mg, 250mcg"
+                placeholderTextColor={colors.muted}
+                style={IS}
+              />
+
+              <Text style={LS}>Route</Text>
+              <View style={{ flexDirection: 'row', gap: 5, marginBottom: 13 }}>
+                {[
+                  { id: 'auto', l: 'Auto' },
+                  { id: 'IM', l: 'IM' },
+                  { id: 'SubQ', l: 'SubQ' },
+                  { id: 'Intradermal', l: 'Intradermal' },
+                ].map((r) => {
+                  const active = route === r.id;
+                  return (
+                    <Pressable
+                      key={r.id}
+                      onPress={() => setRoute(r.id)}
+                      style={{
+                        flex: 1,
+                        backgroundColor: active ? colors.emDim : colors.card,
+                        borderWidth: 1,
+                        borderColor: active ? colors.emLine : colors.border,
+                        borderRadius: 8,
+                        paddingVertical: 7,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.mutedHi }}>
+                        {r.l}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Text style={LS}>Site</Text>
+              <View style={{ gap: 5, marginBottom: 13 }}>
+                {INJECTION_SITES.filter(
+                  (s) => route === 'auto' || route === 'Intradermal' || s.route === route,
+                ).map((site) => {
+                  const active = siteId === site.id;
+                  return (
+                    <Pressable
+                      key={site.id}
+                      onPress={() => setSiteId(site.id)}
+                      style={{
+                        backgroundColor: active ? colors.emDim : colors.card,
+                        borderWidth: 1,
+                        borderColor: active ? colors.emLine : colors.border,
+                        borderRadius: 9,
+                        paddingVertical: 8,
+                        paddingHorizontal: 11,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 9,
+                      }}
+                    >
+                      <View
+                        style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: active ? colors.em : colors.muted }}
+                      />
+                      <Text
+                        style={{
+                          flex: 1,
+                          fontSize: 11.5,
+                          fontWeight: active ? '700' : '600',
+                          color: active ? colors.white : colors.text,
+                          fontFamily: active ? fonts.bold : fonts.regular,
+                        }}
+                      >
+                        {site.name}
+                      </Text>
+                      <Text style={{ fontSize: 9, color: routeColor(site.route), fontWeight: '800', fontFamily: fonts.bold, letterSpacing: 0.45 }}>
+                        {site.route}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Pressable
+                onPress={submit}
+                disabled={!valid}
+                style={{ backgroundColor: valid ? colors.em : colors.sub, borderRadius: 11, paddingVertical: 13, alignItems: 'center' }}
+              >
+                <Text
+                  style={{
+                    fontSize: 13.5,
+                    fontWeight: '800',
+                    fontFamily: fonts.bold,
+                    color: valid ? '#000' : colors.muted,
+                    letterSpacing: -0.14,
+                  }}
+                >
+                  Log Injection
+                </Text>
+              </Pressable>
+            </ScrollView>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+// ── Screen ───────────────────────────────────────────────────────────────────
+export default function SiteTrackerScreen() {
+  const { colors } = useTheme();
+  const [siteLogs, setSiteLogs] = usePersistentState<SiteLog[]>('siteLogs', []);
+  const [restPeriods, setRestPeriods] = usePersistentState<Record<string, number>>(
+    'siteRestPeriods',
+    {},
+  );
+  // Body figure follows the user's gender (set in onboarding); default male.
+  const [demographics] = usePersistentState<Demographics | null>('demographics', null);
+  const gender: 'male' | 'female' = demographics?.gender === 'female' ? 'female' : 'male';
+
+  const [view, setView] = useState<'front' | 'back'>('front');
+  const [filter, setFilter] = useState('all');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tab, setTab] = useState<'map' | 'history'>('map');
+  const [showLog, setShowLog] = useState(false);
+
+  const statuses = useMemo(() => {
+    const out: Record<string, SiteStatus> = {};
+    INJECTION_SITES.forEach((site) => {
+      const restDays = restPeriods[site.id] ?? DEFAULT_REST[site.route];
+      out[site.id] = siteStatus(site, siteLogs, restDays);
+    });
+    return out;
+  }, [siteLogs, restPeriods]);
+
+  const visibleSites = INJECTION_SITES.filter((s) => filter === 'all' || s.route === filter);
+  const selected = selectedId ? INJECTION_SITES.find((s) => s.id === selectedId) : null;
+  const selStat = selected ? statuses[selected.id] : null;
+
+  const overusedCount = INJECTION_SITES.filter((s) => statuses[s.id].state === 'overused').length;
+  const restingCount = INJECTION_SITES.filter((s) => statuses[s.id].state === 'resting').length;
+  const readyCount = INJECTION_SITES.filter(
+    (s) => statuses[s.id].state === 'ready' || statuses[s.id].state === 'fresh',
+  ).length;
+
+  const sectionLabel = {
+    fontSize: 9,
+    color: colors.mutedHi,
+    fontWeight: '800' as const,
+    fontFamily: fonts.bold,
+    letterSpacing: 1.1,
+    textTransform: 'uppercase' as const,
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 12 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+          <View>
+            <Text
+              style={{
+                fontSize: 11,
+                color: colors.mutedHi,
+                fontWeight: '600',
+                fontFamily: fonts.bold,
+                letterSpacing: 1.1,
+                textTransform: 'uppercase',
+              }}
+            >
+              Tracker
+            </Text>
+            <Text
+              style={{
+                fontSize: 28,
+                fontWeight: '800',
+                color: colors.white,
+                fontFamily: fonts.bold,
+                lineHeight: 30.8,
+                marginTop: 3,
+                letterSpacing: -0.84,
+              }}
+            >
+              Sites
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => {
+              haptic('light');
+              setSelectedId(null);
+              setShowLog(true);
+            }}
+            style={{
+              backgroundColor: colors.em,
+              borderRadius: 10,
+              paddingVertical: 8,
+              paddingHorizontal: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
+            }}
+          >
+            <Icon name="plus" size={13} color="#000" strokeWidth={2.5} />
+            <Text style={{ fontSize: 11.5, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.115 }}>
+              Log Site
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* Tabs */}
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: 4,
+            backgroundColor: colors.card,
+            padding: 4,
+            borderRadius: 11,
+            borderWidth: 1,
+            borderColor: colors.border,
+          }}
+        >
+          {[
+            { id: 'map', l: 'Body Map' },
+            { id: 'history', l: 'History' },
+          ].map((t) => {
+            const active = tab === t.id;
+            return (
+              <Pressable
+                key={t.id}
+                onPress={() => setTab(t.id as 'map' | 'history')}
+                style={{
+                  flex: 1,
+                  backgroundColor: active ? colors.em : 'transparent',
+                  borderRadius: 8,
+                  paddingVertical: 9,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: active ? '#000' : colors.mutedHi }}>
+                  {t.l}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {/* ── BODY MAP TAB ── */}
+        {tab === 'map' && (
+          <>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <SiteSummaryStat label="Ready" count={readyCount} color="#10b981" />
+              <SiteSummaryStat label="Resting" count={restingCount} color="#f59e0b" />
+              <SiteSummaryStat label="Overused" count={overusedCount} color="#a855f7" />
+            </View>
+
+            {/* Front/Back + route filter */}
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  gap: 3,
+                  backgroundColor: colors.card,
+                  padding: 4,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }}
+              >
+                {[
+                  { id: 'front', l: 'Front' },
+                  { id: 'back', l: 'Back' },
+                ].map((v) => {
+                  const active = view === v.id;
+                  return (
+                    <Pressable
+                      key={v.id}
+                      onPress={() => setView(v.id as 'front' | 'back')}
+                      style={{
+                        flex: 1,
+                        backgroundColor: active ? colors.emDim : 'transparent',
+                        borderWidth: 1,
+                        borderColor: active ? colors.emLine : 'transparent',
+                        borderRadius: 7,
+                        paddingVertical: 6,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.mutedHi }}>
+                        {v.l}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  gap: 3,
+                  backgroundColor: colors.card,
+                  padding: 4,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }}
+              >
+                {['all', 'IM', 'SubQ'].map((f) => {
+                  const active = filter === f;
+                  return (
+                    <Pressable
+                      key={f}
+                      onPress={() => setFilter(f)}
+                      style={{
+                        backgroundColor: active ? colors.emDim : 'transparent',
+                        borderWidth: 1,
+                        borderColor: active ? colors.emLine : 'transparent',
+                        borderRadius: 7,
+                        paddingVertical: 6,
+                        paddingHorizontal: 11,
+                      }}
+                    >
+                      <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.mutedHi }}>
+                        {f === 'all' ? 'All' : f}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Body map canvas */}
+            <View
+              style={{
+                backgroundColor: colors.cardHi,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 16,
+                paddingTop: 14,
+                paddingHorizontal: 8,
+                paddingBottom: 16,
+                overflow: 'hidden',
+              }}
+            >
+              <Text style={[sectionLabel, { position: 'absolute', top: 8, left: 14 }]}>
+                {view === 'front' ? 'Anterior' : 'Posterior'} View
+              </Text>
+              <Text style={[sectionLabel, { position: 'absolute', top: 8, right: 14 }]}>Tap a site</Text>
+              <BodyMap
+                view={view}
+                gender={gender}
+                sites={visibleSites}
+                statuses={statuses}
+                selectedId={selectedId}
+                onSelectSite={setSelectedId}
+              />
+            </View>
+
+            {/* Legend */}
+            <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 11 }}>
+              {[
+                { l: 'Ready', c: '#10b981' },
+                { l: 'Resting', c: '#f59e0b' },
+                { l: 'Used today', c: '#ef4444' },
+                { l: 'Overused', c: '#a855f7' },
+                { l: 'Never used', c: '#22d3ee' },
+              ].map((item) => (
+                <View key={item.l} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <View style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: item.c }} />
+                  <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.regular, fontWeight: '600' }}>
+                    {item.l}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            {/* Selected site */}
+            {selected && selStat && (
+              <SelectedSiteCard
+                site={selected}
+                stat={selStat}
+                logs={siteLogs.filter((l) => l.siteId === selected.id)}
+                restDays={restPeriods[selected.id] ?? DEFAULT_REST[selected.route]}
+                onChangeRest={(delta) => {
+                  const current = restPeriods[selected.id] ?? DEFAULT_REST[selected.route];
+                  setRestPeriods((prev) => ({
+                    ...prev,
+                    [selected.id]: Math.max(1, Math.min(30, current + delta)),
+                  }));
+                }}
+                onLog={() => setShowLog(true)}
+                onClose={() => setSelectedId(null)}
+              />
+            )}
+
+            {/* Lipodystrophy warning */}
+            {overusedCount > 0 && (
+              <View
+                style={{
+                  backgroundColor: 'rgba(168,85,247,0.08)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(168,85,247,0.28)',
+                  borderRadius: 12,
+                  paddingVertical: 11,
+                  paddingHorizontal: 13,
+                  flexDirection: 'row',
+                  alignItems: 'flex-start',
+                  gap: 10,
+                }}
+              >
+                <View
+                  style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: 9,
+                    backgroundColor: 'rgba(168,85,247,0.15)',
+                    borderWidth: 1,
+                    borderColor: 'rgba(168,85,247,0.3)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="warn" size={15} color="#a855f7" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.white, fontFamily: fonts.bold }}>
+                    Lipodystrophy risk
+                  </Text>
+                  <Text style={{ fontSize: 10.5, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular, lineHeight: 15.2 }}>
+                    {overusedCount} site{overusedCount > 1 ? 's have' : ' has'} been used{' '}
+                    {LIPO_WARN_THRESHOLD}+ times in the last 30 days. Rotate to prevent fat tissue
+                    damage and absorption issues.
+                  </Text>
+                </View>
+              </View>
+            )}
+          </>
+        )}
+
+        {/* ── HISTORY TAB ── */}
+        {tab === 'history' && (
+          <View style={{ gap: 8 }}>
+            {siteLogs.length === 0 ? (
+              <View
+                style={{
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderStyle: 'dashed',
+                  borderRadius: 14,
+                  paddingVertical: 32,
+                  paddingHorizontal: 16,
+                  alignItems: 'center',
+                }}
+              >
+                <Icon name="clock" size={24} color={colors.muted} />
+                <Text style={{ fontSize: 13, color: colors.text, fontWeight: '600', fontFamily: fonts.regular, marginTop: 8 }}>
+                  No site logs yet
+                </Text>
+                <Text style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular }}>
+                  Tap &quot;Log Site&quot; to record an injection.
+                </Text>
+              </View>
+            ) : (
+              [...siteLogs]
+                .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+                .map((log) => {
+                  const site = INJECTION_SITES.find((s) => s.id === log.siteId);
+                  if (!site) return null;
+                  const da = daysSince(log.date);
+                  return (
+                    <View
+                      key={log.id}
+                      style={{
+                        backgroundColor: colors.card,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        borderRadius: 11,
+                        paddingVertical: 10,
+                        paddingHorizontal: 12,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 11,
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 34,
+                          height: 34,
+                          borderRadius: 10,
+                          backgroundColor: colors.emDim,
+                          borderWidth: 1,
+                          borderColor: colors.emLine,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Icon name="vial" size={15} color={colors.em} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.13 }}>
+                            {log.compound}
+                          </Text>
+                          <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                            · {log.dose}
+                          </Text>
+                        </View>
+                        <Text style={{ fontSize: 10.5, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular, fontWeight: '500' }}>
+                          {site.name}
+                        </Text>
+                      </View>
+                      <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                        {da === 0 ? 'Today' : da === 1 ? '1d ago' : `${da}d ago`}
+                      </Text>
+                    </View>
+                  );
+                })
+            )}
+          </View>
+        )}
+      </ScrollView>
+
+      {showLog && (
+        <SiteLogModal
+          preselectSite={selectedId}
+          onClose={() => setShowLog(false)}
+          onSave={(log) => {
+            setSiteLogs((prev) => [...prev, log]);
+            setShowLog(false);
+          }}
+        />
+      )}
+    </SafeAreaView>
+  );
+}

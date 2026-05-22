@@ -107,6 +107,14 @@ export function LogModal({
   const selected = f.peptide ? allCompounds.find((c) => c.name === f.peptide) : null;
   const canSave = !!f.peptide && !!f.amount;
 
+  // Category metadata for the selected-compound card's accent stripe + kicker.
+  const selMeta = selected ? CATEGORIES.find((cat) => cat.id === (selected as any).cat) : null;
+  const selColor = selected
+    ? (selected as any).custom
+      ? colors.violet
+      : selMeta?.c || colors.em
+    : colors.em;
+
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
@@ -191,29 +199,43 @@ export function LogModal({
                 </Pressable>
               </View>
 
-              {/* Compound picker trigger */}
-              <Pressable
-                onPress={() => setPickerOpen(true)}
-                style={[
-                  styles.compoundCard,
-                  { backgroundColor: colors.card, borderColor: selected ? colors.emLine : colors.border },
-                ]}
-              >
-                <View style={[styles.compoundIcon, { backgroundColor: colors.emDim, borderColor: colors.emLine }]}>
-                  <Icon name="vial" size={20} color={colors.em} strokeWidth={2} />
+              {/* Compound picker — empty CTA vs. selected card with category accent */}
+              {!selected ? (
+                <Pressable
+                  onPress={() => setPickerOpen(true)}
+                  style={[styles.emptyCompound, { backgroundColor: colors.cardHi, borderColor: colors.emLine }]}
+                >
+                  <View style={[styles.compoundIcon, { backgroundColor: colors.emDim, borderColor: colors.emLine }]}>
+                    <Icon name="vial" size={20} color={colors.em} strokeWidth={2} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.compoundName, { color: colors.white }]}>Pick a compound</Text>
+                    <Text style={[styles.compoundMeta, { color: colors.mutedHi }]}>
+                      200+ compounds — peptides, SARMs, GLP-1s, vitamins
+                    </Text>
+                  </View>
+                  <Icon name="chevR" size={15} color={colors.mutedHi} />
+                </Pressable>
+              ) : (
+                <View style={[styles.selCompound, { backgroundColor: colors.cardHi, borderColor: `${selColor}66` }]}>
+                  <View style={[styles.selStripe, { backgroundColor: selColor }]} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[styles.selKicker, { color: selColor }]}>
+                      {selMeta?.l || (selected as any).cat}
+                    </Text>
+                    <Text style={[styles.selName, { color: colors.white }]}>{selected.name}</Text>
+                    <Text style={[styles.selMeta, { color: colors.mutedHi }]}>
+                      {selected.cls} · {selected.unit}
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => setPickerOpen(true)}
+                    style={[styles.changeBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                  >
+                    <Text style={[styles.changeText, { color: colors.text }]}>Change</Text>
+                  </Pressable>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.compoundName, { color: colors.white }]}>
-                    {selected ? selected.name : 'Pick a compound'}
-                  </Text>
-                  <Text style={[styles.compoundMeta, { color: colors.mutedHi }]}>
-                    {selected
-                      ? `${selected.cls} · ${selected.unit}`
-                      : 'Peptides, SARMs, GLP-1s, vitamins and more'}
-                  </Text>
-                </View>
-                <Icon name="chevR" size={15} color={colors.mutedHi} />
-              </Pressable>
+              )}
 
               {/* Dose amount + unit */}
               <Text style={[styles.label, { color: colors.mutedHi }]}>DOSE</Text>
@@ -247,7 +269,7 @@ export function LogModal({
               {/* Route */}
               <Text style={[styles.label, { color: colors.mutedHi }]}>ROUTE</Text>
               <View style={styles.routeGrid}>
-                {ROUTES.map((r) => {
+                {ROUTES.slice(0, 8).map((r) => {
                   const active = f.route === r;
                   return (
                     <Pressable
@@ -350,10 +372,17 @@ const styles = StyleSheet.create({
   rowName: { fontSize: 12.5, fontWeight: '700' },
   rowMeta: { fontSize: 10, marginTop: 1 },
   empty: { padding: 24, textAlign: 'center', fontSize: 12 },
-  compoundCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 14 },
+  emptyCompound: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: 14, marginBottom: 14 },
   compoundIcon: { width: 42, height: 42, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   compoundName: { fontSize: 13, fontWeight: '800' },
   compoundMeta: { fontSize: 11, marginTop: 2 },
+  selCompound: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 14, paddingVertical: 13, paddingLeft: 17, paddingRight: 14, marginBottom: 14, overflow: 'hidden' },
+  selStripe: { position: 'absolute', left: 0, top: 13, bottom: 13, width: 3, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
+  selKicker: { fontSize: 9.5, fontWeight: '700', letterSpacing: 1.14, textTransform: 'uppercase' },
+  selName: { fontSize: 15.5, fontWeight: '800', letterSpacing: -0.23, marginTop: 2 },
+  selMeta: { fontSize: 10.5, marginTop: 2 },
+  changeBtn: { borderWidth: 1, borderRadius: 9, paddingVertical: 7, paddingHorizontal: 11 },
+  changeText: { fontSize: 11, fontWeight: '700' },
   label: { fontSize: 10, fontWeight: '700', letterSpacing: 1, marginBottom: 6, marginTop: 4 },
   doseRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 11, paddingLeft: 14, paddingRight: 4, paddingVertical: 4, marginBottom: 4 },
   doseInput: { flex: 1, fontSize: 24, fontWeight: '800', paddingVertical: 10 },
@@ -361,7 +390,7 @@ const styles = StyleSheet.create({
   unitPill: { borderRadius: 6, paddingHorizontal: 9, paddingVertical: 6 },
   unitText: { fontSize: 11, fontWeight: '800' },
   routeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginBottom: 4 },
-  routePill: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  routePill: { width: '23.5%', borderWidth: 1, borderRadius: 8, paddingVertical: 8, alignItems: 'center' },
   routeText: { fontSize: 11, fontWeight: '700' },
   dtRow: { flexDirection: 'row', gap: 9 },
   dtBox: { flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderRadius: 11, paddingHorizontal: 11 },

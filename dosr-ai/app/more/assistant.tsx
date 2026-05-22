@@ -1,159 +1,471 @@
-// AI Coach — conversational assistant. Ported from the web build's
-// AssistantScreen (App.jsx.txt:17842).
+// AI Coach — conversational assistant.
+// Phase 1: visual shell. Phase 2: wired send/receive with placeholder replies.
+// Phase 3: grounded reply generator pulling real user data from AppDataContext
+// + persisted stores. Phase 4 will wire suggestion chips to auto-send.
 //
-// TODO: replace generateReply() with a real Claude API call. Per project
-// rules no backend is wired yet — responses below are generated locally from
-// the user's own logged data so the screen is useful offline in the meantime.
-import React, { useMemo, useRef, useState } from 'react';
+// Ported from the web AssistantScreen (App.jsx:17842), with standing
+// RN-port style rules: solid accent (no gradients), no glow boxShadows, Geist
+// font tokens, Reanimated for entry animation.
+//
+// The reply path is a black-box function (`buildCoachReply`) that takes the
+// user-data context and returns a string. Swapping in an Anthropic API call
+// later is a one-spot change.
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, {
+  Easing,
+  FadeIn,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
+import { usePersistentState } from '../../lib/storage';
 import { computeStreak } from '../../lib/streak';
+import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { Mascot } from '../../components/Mascot';
-import { Icon } from '../../components/Icon';
+import { buildCoachReply, coachGreeting, type WeightEntry } from '../../lib/coachReply';
+import type { FoodLog, Goals } from '../../lib/foods';
+import type { LiftSession } from '../../lib/lifts';
+import type { Demographics } from '../../lib/demographics';
+import { Mascot, type MascotPose } from '../../components/Mascot';
+import { Icon, type IconName } from '../../components/Icon';
 
-type Message = { id: number; role: 'user' | 'coach'; text: string };
-
-export default function AssistantScreen() {
+// Header-avatar component — accent-ringed circle hosting the mascot pose.
+function CoachAvatar({ size, pose }: { size: number; pose: MascotPose }) {
   const { colors } = useTheme();
-  const { doses, protocols } = useAppData();
-  const scrollRef = useRef<ScrollView>(null);
-
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: 1,
-      role: 'coach',
-      text: "Hey — I'm your DOSR coach. Ask me about your streak, your stack, or what to log next.",
-    },
-  ]);
-  const [input, setInput] = useState('');
-
-  const streak = useMemo(() => computeStreak(doses), [doses]);
-
-  // Local reply generation grounded in the user's real AppContext data —
-  // current stacks, the compounds inside them, doses and streak.
-  // TODO: replace with a Claude API call once the backend exists.
-  const generateReply = (q: string): string => {
-    const t = q.toLowerCase();
-    const todayStr = new Date().toISOString().split('T')[0];
-    const dosesToday = doses.filter((d) => d.date === todayStr).length;
-
-    // Distinct compounds across every active stack.
-    const compounds = Array.from(
-      new Set(protocols.flatMap((p) => (p.items || []).map((i) => i.compound))),
-    );
-    const stackCount = `${protocols.length} stack${protocols.length === 1 ? '' : 's'}`;
-
-    if (t.includes('streak')) {
-      return streak > 0
-        ? `You're on a ${streak}-day streak. Log at least one dose today to keep it alive.`
-        : 'No active streak yet — log a dose today and it starts at day 1.';
-    }
-    if (t.includes('compound') || t.includes('taking') || t.includes('what am i')) {
-      return compounds.length
-        ? `You're currently tracking ${compounds.length} compound${compounds.length === 1 ? '' : 's'}: ${compounds.join(', ')}.`
-        : "You don't have any compounds in a stack yet — add some from the Library.";
-    }
-    if (t.includes('stack') || t.includes('protocol')) {
-      if (!protocols.length)
-        return "You haven't built a stack yet. Head to the Stacks screen or the Library to create one.";
-      const detail = protocols
-        .map((p) => `${p.name} — ${(p.items || []).map((i) => i.compound).join(', ') || 'empty'}`)
-        .join('; ');
-      return `You have ${stackCount}: ${detail}.`;
-    }
-    if (t.includes('how') && (t.includes('doing') || t.includes('week'))) {
-      return `${doses.length} doses logged across ${stackCount} (${compounds.length} compound${compounds.length === 1 ? '' : 's'}). Streak: ${streak} days. ${dosesToday > 0 ? "Today's covered." : 'Nothing logged today yet.'}`;
-    }
-    if (t.includes('today') || t.includes('next') || t.includes('log')) {
-      return dosesToday > 0
-        ? `You've logged ${dosesToday} dose${dosesToday === 1 ? '' : 's'} today. Nice work.`
-        : 'Nothing logged today — tap the Log Dose button on Home when you administer.';
-    }
-    return `I can answer questions about your streak, your ${stackCount}, the ${compounds.length} compound${compounds.length === 1 ? '' : 's'} you're tracking, and what you've logged. A full AI coach connects once the backend is wired up.`;
-  };
-
-  const send = () => {
-    const text = input.trim();
-    if (!text) return;
-    haptic('light');
-    const userMsg: Message = { id: Date.now(), role: 'user', text };
-    const coachMsg: Message = { id: Date.now() + 1, role: 'coach', text: generateReply(text) };
-    setMessages((prev) => [...prev, userMsg, coachMsg]);
-    setInput('');
-    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
-  };
-
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.bg }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={90}
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: colors.emDim,
+        borderWidth: 1,
+        borderColor: colors.emLine,
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+        flexShrink: 0,
+      }}
     >
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={styles.scroll}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
-      >
-        {messages.map((m) =>
-          m.role === 'coach' ? (
-            <View key={m.id} style={styles.coachRow}>
-              <Mascot pose="happy" size={40} />
-              <View style={[styles.coachBubble, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <Text style={[styles.msgText, { color: colors.text }]}>{m.text}</Text>
-              </View>
-            </View>
-          ) : (
-            <View key={m.id} style={styles.userRow}>
-              <View style={[styles.userBubble, { backgroundColor: colors.emDim, borderColor: colors.emLine }]}>
-                <Text style={[styles.msgText, { color: colors.text }]}>{m.text}</Text>
-              </View>
-            </View>
-          ),
-        )}
-      </ScrollView>
-
-      <View style={[styles.inputBar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
-        <TextInput
-          value={input}
-          onChangeText={setInput}
-          placeholder="Ask your coach…"
-          placeholderTextColor={colors.muted}
-          style={[styles.input, { backgroundColor: colors.bg, borderColor: colors.border, color: colors.white }]}
-          onSubmitEditing={send}
-          returnKeyType="send"
-        />
-        <Pressable
-          onPress={send}
-          style={[styles.sendBtn, { backgroundColor: input.trim() ? colors.em : colors.sub }]}
-        >
-          <Icon name="send" size={16} color={input.trim() ? '#000' : colors.muted} />
-        </Pressable>
-      </View>
-    </KeyboardAvoidingView>
+      <Mascot pose={pose} size={size + 14} />
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  scroll: { padding: 16, gap: 12, paddingBottom: 24 },
-  coachRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, maxWidth: '88%' },
-  coachBubble: { flex: 1, borderWidth: 1, borderRadius: 14, borderBottomLeftRadius: 4, padding: 11 },
-  userRow: { alignItems: 'flex-end' },
-  userBubble: { maxWidth: '85%', borderWidth: 1, borderRadius: 14, borderBottomRightRadius: 4, padding: 11 },
-  msgText: { fontSize: 13, lineHeight: 19 },
-  inputBar: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 12, borderTopWidth: 1 },
-  input: { flex: 1, borderWidth: 1, borderRadius: 11, paddingHorizontal: 13, paddingVertical: 10, fontSize: 14 },
-  sendBtn: { width: 42, height: 42, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-});
+// Curated suggestion chips — verbatim from the web build's SUGGESTIONS list
+// (App.jsx:17884).
+const SUGGESTIONS: { l: string; icon: IconName }[] = [
+  { l: "What's my streak?", icon: 'flame' },
+  { l: 'Summarize my stack', icon: 'vial' },
+  { l: "How's my weight trending?", icon: 'trend' },
+  { l: 'When should I dose Ipamorelin?', icon: 'clock' },
+  { l: 'Am I hitting my calories?', icon: 'check' },
+  { l: 'Help me plan a deload', icon: 'spark' },
+];
+
+type Message = { id: string; role: 'user' | 'assistant'; text: string; ts: number };
+
+// 3-dot pulsing "thinking" indicator. Each dot opacity-cycles 0.3 → 1 → 0.3
+// on a 1.2s loop, staggered 150ms apart — mirrors the web's CSS keyframe.
+function ThinkingDot({ delayMs }: { delayMs: number }) {
+  const { colors } = useTheme();
+  const op = useSharedValue(0.3);
+  useEffect(() => {
+    op.value = withDelay(
+      delayMs,
+      withRepeat(
+        withTiming(1, { duration: 600, easing: Easing.inOut(Easing.ease) }),
+        -1,
+        true,
+      ),
+    );
+  }, [delayMs, op]);
+  const style = useAnimatedStyle(() => ({ opacity: op.value }));
+  return (
+    <Animated.View
+      style={[
+        {
+          width: 5,
+          height: 5,
+          borderRadius: 2.5,
+          backgroundColor: colors.em,
+        },
+        style,
+      ]}
+    />
+  );
+}
+
+export default function AssistantScreen() {
+  const { colors } = useTheme();
+  // ── User context — what the coach knows about you ────────────────────────
+  const { doses, protocols, userName } = useAppData();
+  const [weights] = usePersistentState<WeightEntry[]>('weights_v2', []);
+  const [liftSessions] = usePersistentState<LiftSession[]>('liftSessions_v2', []);
+  const [nutritionLogs] = usePersistentState<FoodLog[]>('nutritionLogs', []);
+  const [nutritionGoals] = usePersistentState<Goals | null>('nutritionGoals', null);
+  const [demographics] = usePersistentState<Demographics | null>('demographics', null);
+  const [unitSystem] = usePersistentState<string>('unitSystem', 'imperial');
+  const streak = useMemo(() => computeStreak(doses), [doses]);
+
+  const greeting = useMemo(() => coachGreeting(userName), [userName]);
+
+  const [draft, setDraft] = useState('');
+  const [messages, setMessages] = useState<Message[]>(() => [
+    { id: 'seed', role: 'assistant', text: greeting, ts: Date.now() - 60000 },
+  ]);
+  const [thinking, setThinking] = useState(false);
+  const [coachPose, setCoachPose] = useState<MascotPose>('happy');
+  const scrollRef = useRef<ScrollView>(null);
+
+  // If the userName lands after first render (hydration), refresh the seed
+  // greeting in place — only as long as the user hasn't started chatting yet.
+  useEffect(() => {
+    setMessages((prev) => {
+      if (prev.length !== 1 || prev[0].id !== 'seed') return prev;
+      if (prev[0].text === greeting) return prev;
+      return [{ ...prev[0], text: greeting }];
+    });
+  }, [greeting]);
+
+  // Keep the latest message in view. Triggers on both new messages and the
+  // thinking-indicator appearing/disappearing.
+  useEffect(() => {
+    const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
+    return () => clearTimeout(t);
+  }, [messages.length, thinking]);
+
+  const send = (textOverride?: string) => {
+    const text = (textOverride ?? draft).trim();
+    if (!text || thinking) return;
+    haptic('light');
+    const userMsg: Message = {
+      id: `u${Date.now()}`,
+      role: 'user',
+      text,
+      ts: Date.now(),
+    };
+    setMessages((prev) => [...prev, userMsg]);
+    setDraft('');
+    setThinking(true);
+    setCoachPose('thinking');
+    // Brief "thinking" delay before the grounded reply lands. The reply
+    // function is synchronous (local keyword + user-data logic). Swapping
+    // in an Anthropic API call later means turning this into an `await`
+    // against `buildCoachReply` — same signature.
+    const delay = 700 + Math.random() * 400;
+    setTimeout(() => {
+      const replyText = buildCoachReply(text, {
+        userName,
+        protocols,
+        doses,
+        weights,
+        liftSessions,
+        nutritionLogs,
+        nutritionGoals,
+        streak,
+        demographics,
+        unitSystem,
+      });
+      const reply: Message = {
+        id: `a${Date.now()}`,
+        role: 'assistant',
+        text: replyText,
+        ts: Date.now(),
+      };
+      setMessages((prev) => [...prev, reply]);
+      setThinking(false);
+      setCoachPose('happy');
+    }, delay);
+  };
+
+  const canSend = !!draft.trim() && !thinking;
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        {/* ── Hero header ───────────────────────────────────────────── */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            paddingHorizontal: 16,
+            paddingTop: 14,
+            paddingBottom: 12,
+          }}
+        >
+          <CoachAvatar size={56} pose={thinking ? 'thinking' : coachPose} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text
+              style={{
+                fontSize: 10.5,
+                color: colors.mutedHi,
+                fontWeight: '700',
+                fontFamily: fonts.bold,
+                letterSpacing: 1.05,
+                textTransform: 'uppercase',
+              }}
+            >
+              Your AI coach
+            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3 }}>
+              <Text
+                style={{
+                  fontSize: 24,
+                  fontWeight: '800',
+                  color: colors.white,
+                  fontFamily: fonts.bold,
+                  lineHeight: 26.4,
+                  letterSpacing: -0.6,
+                }}
+              >
+                DOSR
+              </Text>
+              <View
+                style={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: 3.5,
+                  backgroundColor: colors.em,
+                }}
+              />
+              <Text
+                style={{
+                  fontSize: 10,
+                  color: colors.em,
+                  fontFamily: fonts.mono,
+                  fontWeight: '700',
+                  letterSpacing: 0.4,
+                }}
+              >
+                {thinking ? 'thinking…' : 'online'}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* ── Message thread ───────────────────────────────────────── */}
+        <ScrollView
+          ref={scrollRef}
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            paddingHorizontal: 16,
+            paddingTop: 6,
+            paddingBottom: 8,
+            gap: 8,
+          }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+        >
+          {messages.map((m) => {
+            const isUser = m.role === 'user';
+            return (
+              <Animated.View
+                key={m.id}
+                entering={FadeIn.duration(220)}
+                style={{
+                  flexDirection: isUser ? 'row-reverse' : 'row',
+                  alignItems: 'flex-start',
+                  gap: 7,
+                }}
+              >
+                {!isUser && <CoachAvatar size={32} pose="idle" />}
+                <View
+                  style={{
+                    backgroundColor: isUser ? colors.em : colors.card,
+                    borderWidth: isUser ? 0 : 1,
+                    borderColor: colors.border,
+                    borderTopLeftRadius: 14,
+                    borderTopRightRadius: 14,
+                    borderBottomLeftRadius: isUser ? 14 : 4,
+                    borderBottomRightRadius: isUser ? 4 : 14,
+                    paddingVertical: 9,
+                    paddingHorizontal: 12,
+                    maxWidth: '82%',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      color: isUser ? '#000' : colors.text,
+                      fontFamily: fonts.regular,
+                      lineHeight: 18,
+                      fontWeight: isUser ? '600' : '500',
+                      letterSpacing: -0.06,
+                    }}
+                  >
+                    {m.text}
+                  </Text>
+                </View>
+              </Animated.View>
+            );
+          })}
+          {thinking && (
+            <Animated.View
+              entering={FadeIn.duration(180)}
+              style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 7 }}
+            >
+              <CoachAvatar size={32} pose="thinking" />
+              <View
+                style={{
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderTopLeftRadius: 14,
+                  borderTopRightRadius: 14,
+                  borderBottomLeftRadius: 4,
+                  borderBottomRightRadius: 14,
+                  paddingVertical: 11,
+                  paddingHorizontal: 14,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                <ThinkingDot delayMs={0} />
+                <ThinkingDot delayMs={150} />
+                <ThinkingDot delayMs={300} />
+              </View>
+            </Animated.View>
+          )}
+        </ScrollView>
+
+        {/* ── Suggestion chips — hide once the user has sent anything ── */}
+        {messages.length <= 1 && (
+          <View
+            style={{
+              paddingHorizontal: 16,
+              paddingTop: 4,
+              paddingBottom: 8,
+            }}
+          >
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 5, paddingRight: 4 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              {SUGGESTIONS.map((s, i) => (
+                <Animated.View key={s.l} entering={FadeIn.duration(280).delay(i * 30)}>
+                  <Pressable
+                    onPress={() => {
+                      if (thinking) return;
+                      haptic('tick');
+                      send(s.l);
+                    }}
+                    disabled={thinking}
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      borderRadius: 14,
+                      paddingVertical: 6,
+                      paddingHorizontal: 10,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      opacity: thinking ? 0.5 : 1,
+                    }}
+                  >
+                    <Icon name={s.icon} size={11} color={colors.mutedHi} />
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        color: colors.text,
+                        fontWeight: '600',
+                        fontFamily: fonts.bold,
+                        letterSpacing: -0.055,
+                      }}
+                    >
+                      {s.l}
+                    </Text>
+                  </Pressable>
+                </Animated.View>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
+        {/* ── Input bar ────────────────────────────────────────────── */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'flex-end',
+            gap: 7,
+            paddingHorizontal: 16,
+            paddingTop: 6,
+            paddingBottom: 12,
+            borderTopWidth: 1,
+            borderTopColor: colors.sub,
+            backgroundColor: colors.bg,
+          }}
+        >
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            placeholder="Ask anything…"
+            placeholderTextColor={colors.muted}
+            multiline
+            onSubmitEditing={() => send()}
+            blurOnSubmit={false}
+            style={{
+              flex: 1,
+              backgroundColor: colors.bg,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 14,
+              paddingVertical: 10,
+              paddingHorizontal: 13,
+              color: colors.white,
+              fontSize: 12.5,
+              fontFamily: fonts.regular,
+              fontWeight: '500',
+              maxHeight: 80,
+            }}
+          />
+          <Pressable
+            onPress={() => send()}
+            disabled={!canSend}
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 19,
+              backgroundColor: canSend ? colors.em : colors.card,
+              borderWidth: canSend ? 0 : 1,
+              borderColor: colors.border,
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <Icon
+              name="send"
+              size={15}
+              color={canSend ? '#000' : colors.mutedHi}
+              strokeWidth={2.5}
+            />
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}

@@ -1,11 +1,14 @@
-// Sign In — account login. Auth backend is not wired (project rule: no
-// Supabase/backend yet). TODO: call Supabase auth.signInWithPassword here.
+// Sign In — account login backed by Supabase auth.
+// signInWithPassword authenticates; on success the persisted session lets the
+// startup gate route the user into the app. The four-tab + onboarding flow
+// downstream still keys off the locally-stored username (set during sign-up).
 import React, { useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
+import { supabase } from '../lib/supabase';
 import { DosrLogo } from '../components/Brand';
 import { PrimaryButton, TextField } from '../components/ui';
 
@@ -14,15 +17,28 @@ export default function SignIn() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const submit = () => {
+  const submit = async () => {
+    if (loading) return;
+    setError('');
+    setLoading(true);
+    const { error: authError } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    setLoading(false);
+    if (authError) {
+      haptic('error');
+      setError(authError.message);
+      return;
+    }
     haptic('success');
-    // TODO: const { error } = await supabase.auth.signInWithPassword({ email, password })
-    // For now, accept any input and enter the app.
     router.replace('/');
   };
 
-  const canSubmit = email.trim().length > 3 && password.length >= 6;
+  const canSubmit = !loading && email.trim().length > 3 && password.length >= 6;
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]}>
@@ -49,7 +65,25 @@ export default function SignIn() {
             placeholder="••••••••"
             secureTextEntry
           />
-          <PrimaryButton label="Sign in" icon="arrowR" onPress={submit} disabled={!canSubmit} />
+          {!!error && (
+            <Text
+              style={{
+                color: '#fb7185',
+                fontSize: 12.5,
+                fontWeight: '600',
+                textAlign: 'center',
+                lineHeight: 17,
+              }}
+            >
+              {error}
+            </Text>
+          )}
+          <PrimaryButton
+            label={loading ? 'Signing in…' : 'Sign in'}
+            icon="arrowR"
+            onPress={submit}
+            disabled={!canSubmit}
+          />
         </View>
 
         <Pressable onPress={() => router.replace('/sign-up')}>

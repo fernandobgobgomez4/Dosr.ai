@@ -1,217 +1,638 @@
-// Profile tab — account card, lifetime stats, achievement badges and
-// preferences. Ported from the web build's ProfileScreen (App.jsx.txt:14653).
-import React, { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+// Profile ("Account") — rebuilt 1:1 from the web original ProfileScreen
+// (App.jsx:14653). Profile card, achievement badges, notification toggles,
+// data export, retake tutorial, sign out + confirm sheet, brand footer.
+//
+// Faithful-conversion notes (approved substitutions for web CSS with no 1:1
+// React Native equivalent):
+//   - Gradients (card bg, avatar, badge tints) -> solid colors.
+//   - Glows (box-shadow / radial-gradient blob on the profile card) -> dropped.
+//   - The 42x24 sliding-pill toggle is rebuilt by hand; knob slide animated
+//     with a Reanimated spring.
+//   - Sign-out confirm uses a native Modal (slide); backdrop is a solid dark
+//     scrim (web used backdrop-filter blur).
+//   - Header is left-aligned, per the web original.
+//   - Export buttons are visual only — wired to // TODO (no file APIs added).
+//   - Edit + Retake-tutorial buttons are wired to // TODO (modals built later).
+import React, { useEffect, useState } from 'react';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
+import { fonts, type Palette } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
-import { usePersistentState } from '../../lib/storage';
 import { computeStreak } from '../../lib/streak';
 import { haptic } from '../../lib/haptics';
+import { supabase } from '../../lib/supabase';
 import { Icon, type IconName } from '../../components/Icon';
+import { DosrLogo, DosrWordmark } from '../../components/Brand';
+import { useTutorial } from '../../components/InteractiveTutorial';
 
-type NotePrefs = { dose: boolean; weekly: boolean; safety: boolean };
+// Hand-built 42x24 sliding-pill toggle — matches the web original's `Toggle`
+// (App.jsx:14667). Knob slide + track/knob colors animate via a Reanimated spring.
+function Toggle({ on, onToggle, colors }: { on: boolean; onToggle: () => void; colors: Palette }) {
+  const progress = useSharedValue(on ? 1 : 0);
+
+  useEffect(() => {
+    progress.value = withSpring(on ? 1 : 0, { damping: 15, stiffness: 210, mass: 0.6 });
+  }, [on, progress]);
+
+  const trackStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(progress.value, [0, 1], [colors.sub, colors.em]),
+  }));
+  const knobStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: progress.value * 18 }],
+    backgroundColor: interpolateColor(progress.value, [0, 1], [colors.mutedHi, '#000']),
+  }));
+
+  return (
+    <Pressable onPress={onToggle}>
+      <Animated.View style={[{ width: 42, height: 24, borderRadius: 12 }, trackStyle]}>
+        <Animated.View
+          style={[
+            { position: 'absolute', top: 2, left: 2, width: 20, height: 20, borderRadius: 10 },
+            knobStyle,
+          ]}
+        />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+// Uppercase card-section label with the short accent rule — the web `label()`
+// helper (App.jsx:2749).
+function SectionLabel({ text, colors }: { text: string; colors: Palette }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+      <View style={{ width: 14, height: 1, backgroundColor: colors.em }} />
+      <Text
+        style={{
+          fontSize: 10,
+          fontFamily: fonts.bold,
+          color: colors.mutedHi,
+          fontWeight: '700',
+          letterSpacing: 1.2,
+          textTransform: 'uppercase',
+        }}
+      >
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+const NOTIF: { k: 'dose' | 'weekly' | 'safety'; l: string; s: string }[] = [
+  { k: 'dose', l: 'Dose Reminders', s: 'Alert when doses are due' },
+  { k: 'weekly', l: 'Weekly Report', s: 'Adherence summary each Monday' },
+  { k: 'safety', l: 'Safety Alerts', s: 'Critical warnings & interactions' },
+];
 
 export default function ProfileScreen() {
-  const { colors } = useTheme();
   const router = useRouter();
-  const { userName, setUserName, doses, protocols } = useAppData();
-  const [notes, setNotes] = usePersistentState<NotePrefs>('notifyPrefs', {
-    dose: true,
-    weekly: true,
-    safety: true,
-  });
-  const [editOpen, setEditOpen] = useState(false);
-  const [draftName, setDraftName] = useState('');
+  const tutorial = useTutorial();
+  const { colors } = useTheme();
+  const {
+    userName,
+    nickname,
+    bio,
+    profilePic,
+    username,
+    followersCount,
+    followingCount,
+    doses,
+    setUsername,
+    setNickname,
+    setBio,
+    setProfilePic,
+    setUsernameLastChanged,
+  } = useAppData();
 
-  const streak = useMemo(() => computeStreak(doses), [doses]);
-  const displayName = userName || 'Friend';
+  const [n, setN] = useState({ dose: true, weekly: true, safety: true });
+  const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
+  const [authProvider, setAuthProvider] = useState<string | null>(null);
+
+  // Auth provider drives the confirm-sheet label ("Sign out of Google?").
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setAuthProvider(data.session?.user?.app_metadata?.provider ?? null);
+    });
+  }, []);
+
+  const streak = computeStreak(doses);
+  const logCount = doses.length;
+  const displayName = nickname || userName || 'Friend';
   const initials = displayName
     .split(' ')
     .map((w) => w[0])
     .join('')
     .substring(0, 2)
     .toUpperCase();
+  const handleAt = username ? `@${username}` : '@set_your_handle';
+  const providerLabel =
+    authProvider === 'google'
+      ? 'Google'
+      : authProvider === 'apple'
+        ? 'Apple'
+        : authProvider === 'phone'
+          ? 'Phone'
+          : 'Account';
 
-  const badges: { ic: IconName; label: string; unlocked: boolean }[] = [
-    { ic: 'flame', label: '7-Day Streak', unlocked: streak >= 7 },
-    { ic: 'star', label: '30-Day Champ', unlocked: streak >= 30 },
-    { ic: 'spark', label: '100 Doses', unlocked: doses.length >= 100 },
-    { ic: 'shield', label: 'Year One', unlocked: streak >= 365 },
+  // Achievement badges — outline icon, fills + tints when unlocked.
+  const badges: { ic: IconName; l: string; unlocked: boolean; c: string }[] = [
+    { ic: 'flame', l: '7-Day Streak', unlocked: streak >= 7, c: colors.amber },
+    { ic: 'star', l: '30-Day Champ', unlocked: streak >= 30, c: colors.cyan },
+    { ic: 'spark', l: '100 Doses', unlocked: logCount >= 100, c: colors.violet },
+    { ic: 'shield', l: 'Year One', unlocked: streak >= 365, c: colors.em },
   ];
 
-  const noteRows: { key: keyof NotePrefs; label: string; sub: string }[] = [
-    { key: 'dose', label: 'Dose reminders', sub: 'Nudge when a scheduled dose is due' },
-    { key: 'weekly', label: 'Weekly summary', sub: 'Recap of streak and adherence' },
-    { key: 'safety', label: 'Safety check-ins', sub: 'Prompt to log how you feel' },
-  ];
-
-  const saveName = () => {
-    haptic('success');
-    if (draftName.trim()) setUserName(draftName.trim());
-    setEditOpen(false);
+  const doSignOut = async () => {
+    haptic('medium');
+    setShowSignOutConfirm(false);
+    // Web onSignOut cleared the profile (username/nickname/bio/photo).
+    setUsername('');
+    setNickname('');
+    setBio('');
+    setProfilePic('');
+    setUsernameLastChanged(0);
+    await supabase.auth.signOut();
+    router.replace('/sign-in');
   };
+
+  const card = {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+  } as const;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <View>
-          <Text style={[styles.kicker, { color: colors.mutedHi }]}>ACCOUNT</Text>
-          <Text style={[styles.screenTitle, { color: colors.white }]}>Profile</Text>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 100, gap: 13 }}>
+        {/* Header — left-aligned per the web original */}
+        <View style={{ marginBottom: 2 }}>
+          <Text
+            style={{
+              fontSize: 11,
+              fontFamily: fonts.bold,
+              color: colors.mutedHi,
+              fontWeight: '600',
+              letterSpacing: 1.1,
+              textTransform: 'uppercase',
+            }}
+          >
+            Account
+          </Text>
+          <Text
+            style={{
+              fontSize: 28,
+              fontFamily: fonts.bold,
+              fontWeight: '800',
+              color: colors.white,
+              lineHeight: 31,
+              marginTop: 3,
+              letterSpacing: -0.8,
+            }}
+          >
+            Profile
+          </Text>
         </View>
 
         {/* Profile card */}
-        <View style={[styles.profileCard, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
-          <View style={[styles.avatar, { backgroundColor: colors.em }]}>
-            <Text style={styles.avatarText}>{initials}</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.name, { color: colors.white }]}>{displayName}</Text>
-            <Text style={[styles.handle, { color: colors.em }]}>
-              @{displayName.toLowerCase().replace(/\s+/g, '_')}
-            </Text>
-          </View>
-          <Pressable
-            onPress={() => {
-              setDraftName(userName);
-              setEditOpen(true);
-            }}
-            style={[styles.editBtn, { backgroundColor: colors.emDim, borderColor: colors.emLine }]}
-          >
-            <Icon name="edit" size={12} color={colors.em} strokeWidth={2} />
-            <Text style={[styles.editText, { color: colors.em }]}>Edit</Text>
-          </Pressable>
-        </View>
-
-        {/* Stats */}
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          {[
-            { label: 'DOSES', value: String(doses.length) },
-            { label: 'STREAK', value: `${streak}d` },
-            { label: 'STACKS', value: String(protocols.length) },
-          ].map((s) => (
-            <View key={s.label} style={[styles.statCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Text style={[styles.statValue, { color: colors.white }]}>{s.value}</Text>
-              <Text style={[styles.statLabel, { color: colors.mutedHi }]}>{s.label}</Text>
-            </View>
-          ))}
-        </View>
-
-        {/* Badges */}
-        <Text style={[styles.sectionLabel, { color: colors.mutedHi }]}>ACHIEVEMENTS</Text>
-        <View style={styles.badgeGrid}>
-          {badges.map((b) => (
-            <View
-              key={b.label}
-              style={[
-                styles.badge,
-                {
-                  backgroundColor: colors.card,
-                  borderColor: b.unlocked ? colors.emLine : colors.border,
-                  opacity: b.unlocked ? 1 : 0.45,
-                },
-              ]}
-            >
-              <Icon name={b.ic} size={22} color={b.unlocked ? colors.em : colors.muted} filled={b.unlocked} />
-              <Text style={[styles.badgeLabel, { color: b.unlocked ? colors.white : colors.muted }]}>
-                {b.label}
+        <View
+          style={{
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.emLine,
+            borderRadius: 16,
+            padding: 16,
+            gap: 12,
+            overflow: 'hidden',
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            {profilePic ? (
+              <Image
+                source={{ uri: profilePic }}
+                contentFit="cover"
+                style={{
+                  width: 64,
+                  height: 64,
+                  borderRadius: 32,
+                  borderWidth: 2,
+                  borderColor: colors.emLine,
+                }}
+              />
+            ) : (
+              <View
+                style={{
+                  width: 64,
+                  height: 64,
+                  borderRadius: 32,
+                  backgroundColor: colors.em,
+                  borderWidth: 2,
+                  borderColor: colors.emLine,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 20,
+                    fontFamily: fonts.bold,
+                    fontWeight: '800',
+                    color: '#000',
+                    letterSpacing: -0.4,
+                  }}
+                >
+                  {initials}
+                </Text>
+              </View>
+            )}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text
+                style={{
+                  fontSize: 17,
+                  fontFamily: fonts.bold,
+                  fontWeight: '800',
+                  color: colors.white,
+                  letterSpacing: -0.34,
+                }}
+              >
+                {displayName}
+              </Text>
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontFamily: fonts.mono,
+                  color: colors.em,
+                  marginTop: 1,
+                  fontWeight: '600',
+                }}
+              >
+                {handleAt}
               </Text>
             </View>
-          ))}
+            <Pressable
+              // TODO: open EditProfileModal (modal built in a later pass).
+              onPress={() => {}}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+                backgroundColor: colors.emDim,
+                borderWidth: 1,
+                borderColor: colors.emLine,
+                borderRadius: 9,
+                paddingVertical: 7,
+                paddingHorizontal: 11,
+              }}
+            >
+              <Icon name="edit" size={12} color={colors.em} strokeWidth={2} />
+              <Text style={{ fontSize: 11, fontFamily: fonts.bold, fontWeight: '700', color: colors.em }}>
+                Edit
+              </Text>
+            </Pressable>
+          </View>
+
+          {bio ? (
+            <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.text, lineHeight: 19 }}>
+              {bio}
+            </Text>
+          ) : null}
+
+          {/* Followers / Following */}
+          <View
+            style={{
+              flexDirection: 'row',
+              gap: 18,
+              paddingTop: 6,
+              borderTopWidth: 1,
+              borderTopColor: colors.sub,
+            }}
+          >
+            {[
+              { v: followersCount, l: 'Followers' },
+              { v: followingCount, l: 'Following' },
+            ].map((s) => (
+              <View key={s.l} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5 }}>
+                <Text
+                  style={{
+                    fontSize: 15,
+                    fontFamily: fonts.bold,
+                    color: colors.white,
+                    fontWeight: '800',
+                    letterSpacing: -0.3,
+                  }}
+                >
+                  {s.v}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 10.5,
+                    fontFamily: fonts.bold,
+                    color: colors.mutedHi,
+                    fontWeight: '600',
+                    letterSpacing: 0.6,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {s.l}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {/* Achievements */}
+        <View style={card}>
+          <SectionLabel text="Achievements" colors={colors} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {badges.map((b) => (
+              <View
+                key={b.l}
+                style={{
+                  flex: 1,
+                  backgroundColor: b.unlocked ? b.c + '1a' : colors.surface,
+                  borderWidth: 1,
+                  borderColor: b.unlocked ? b.c + '55' : colors.border,
+                  borderRadius: 11,
+                  paddingTop: 12,
+                  paddingBottom: 10,
+                  paddingHorizontal: 4,
+                  alignItems: 'center',
+                  gap: 6,
+                  opacity: b.unlocked ? 1 : 0.45,
+                }}
+              >
+                <Icon
+                  name={b.ic}
+                  size={22}
+                  color={b.unlocked ? b.c : colors.muted}
+                  strokeWidth={1.8}
+                  filled={b.unlocked}
+                />
+                <Text
+                  style={{
+                    fontSize: 8.5,
+                    fontFamily: fonts.bold,
+                    color: b.unlocked ? b.c : colors.muted,
+                    fontWeight: '700',
+                    letterSpacing: 0.25,
+                    lineHeight: 10,
+                    textAlign: 'center',
+                  }}
+                >
+                  {b.l}
+                </Text>
+              </View>
+            ))}
+          </View>
         </View>
 
         {/* Notifications */}
-        <Text style={[styles.sectionLabel, { color: colors.mutedHi }]}>NOTIFICATIONS</Text>
-        <View style={{ gap: 8 }}>
-          {noteRows.map((r) => (
-            <View key={r.key} style={[styles.noteRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.noteTitle, { color: colors.white }]}>{r.label}</Text>
-                <Text style={[styles.noteSub, { color: colors.mutedHi }]}>{r.sub}</Text>
+        <View style={card}>
+          <SectionLabel text="Notifications" colors={colors} />
+          {NOTIF.map((x, i) => (
+            <View
+              key={x.k}
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                paddingBottom: i < 2 ? 12 : 0,
+                marginBottom: i < 2 ? 12 : 0,
+                borderBottomWidth: i < 2 ? 1 : 0,
+                borderBottomColor: colors.sub,
+              }}
+            >
+              <View>
+                <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '600', color: colors.text }}>
+                  {x.l}
+                </Text>
+                <Text
+                  style={{ fontSize: 11, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 1 }}
+                >
+                  {x.s}
+                </Text>
               </View>
-              <Switch
-                value={notes[r.key]}
-                onValueChange={(v) => setNotes({ ...notes, [r.key]: v })}
-                trackColor={{ true: colors.em, false: colors.border }}
-                thumbColor="#fff"
-              />
+              <Toggle on={n[x.k]} colors={colors} onToggle={() => setN((p) => ({ ...p, [x.k]: !p[x.k] }))} />
             </View>
           ))}
         </View>
-        {/* TODO: schedule real local notifications via expo-notifications. */}
 
-        {/* Actions */}
+        {/* Data */}
+        <View style={card}>
+          <SectionLabel text="Data" colors={colors} />
+          <View style={{ gap: 8 }}>
+            {[
+              { icon: 'file' as IconName, label: 'Export Protocols (CSV)' },
+              { icon: 'upload' as IconName, label: 'Export Logs (JSON)' },
+            ].map((b) => (
+              <Pressable
+                key={b.label}
+                // TODO: web build wrote a Blob + anchor download — needs
+                // expo-file-system + expo-sharing; deferred per launch scope.
+                onPress={() => {}}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 9,
+                  paddingVertical: 11,
+                  paddingHorizontal: 13,
+                }}
+              >
+                <Icon name={b.icon} size={14} color={colors.em} />
+                <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '600', color: colors.em }}>
+                  {b.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        {/* Retake tutorial — launches the InteractiveTutorial overlay. */}
         <Pressable
-          onPress={() => router.push('/more/settings')}
-          style={[styles.actionRow, { backgroundColor: colors.card, borderColor: colors.border }]}
+          onPress={() => tutorial.start()}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 11,
+            paddingVertical: 12,
+            paddingHorizontal: 14,
+          }}
         >
-          <Icon name="edit" size={16} color={colors.text} />
-          <Text style={[styles.actionText, { color: colors.text }]}>Settings</Text>
-          <Icon name="chevR" size={14} color={colors.mutedHi} />
+          <Icon name="rotate" size={14} color={colors.em} strokeWidth={2} />
+          <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
+            Retake tutorial
+          </Text>
         </Pressable>
+
+        {/* Sign out */}
         <Pressable
           onPress={() => {
-            haptic('soft');
-            router.replace('/sign-in');
+            haptic('light');
+            setShowSignOutConfirm(true);
           }}
-          style={[styles.actionRow, { backgroundColor: colors.card, borderColor: colors.border }]}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            backgroundColor: 'transparent',
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 11,
+            paddingVertical: 12,
+            paddingHorizontal: 14,
+          }}
         >
-          <Icon name="arrowR" size={16} color={colors.red} />
-          <Text style={[styles.actionText, { color: colors.red }]}>Sign out</Text>
-          <View style={{ flex: 1 }} />
+          <Icon name="arrowR" size={14} color={colors.red} strokeWidth={2} />
+          <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.red }}>
+            Sign out
+          </Text>
         </Pressable>
+
+        {/* Brand footer */}
+        <View style={{ alignItems: 'center', paddingBottom: 4, gap: 6 }}>
+          <DosrLogo size={28} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <DosrWordmark size={11} color={colors.muted} accent={colors.em} />
+            <Text
+              style={{
+                fontSize: 9.5,
+                fontFamily: fonts.bold,
+                color: colors.muted,
+                letterSpacing: 1.33,
+                fontWeight: '700',
+              }}
+            >
+              · v2.0 · PEPTIDE EDITION
+            </Text>
+          </View>
+        </View>
       </ScrollView>
 
-      <Modal visible={editOpen} transparent animationType="fade" onRequestClose={() => setEditOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setEditOpen(false)}>
-          <View style={[styles.editCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[styles.editTitle, { color: colors.white }]}>Edit name</Text>
-            <TextInput
-              value={draftName}
-              onChangeText={setDraftName}
-              placeholder="Your name"
-              placeholderTextColor={colors.muted}
-              autoFocus
-              style={[styles.editInput, { backgroundColor: colors.bg, borderColor: colors.border, color: colors.white }]}
+      {/* Sign-out confirm sheet */}
+      <Modal
+        visible={showSignOutConfirm}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowSignOutConfirm(false)}
+      >
+        <Pressable
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}
+          onPress={() => setShowSignOutConfirm(false)}
+        >
+          <Pressable
+            onPress={() => {}}
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderWidth: 1,
+              borderColor: colors.border,
+              paddingHorizontal: 20,
+              paddingTop: 22,
+              paddingBottom: 26,
+            }}
+          >
+            <View
+              style={{
+                width: 40,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: colors.border,
+                alignSelf: 'center',
+                marginBottom: 18,
+              }}
             />
-            <Pressable onPress={saveName} style={[styles.saveBtn, { backgroundColor: colors.em }]}>
-              <Text style={styles.saveBtnText}>Save</Text>
-            </Pressable>
-          </View>
+            <View style={{ alignItems: 'center', gap: 10, marginBottom: 18 }}>
+              <View
+                style={{
+                  width: 54,
+                  height: 54,
+                  borderRadius: 27,
+                  backgroundColor: colors.redDim,
+                  borderWidth: 1,
+                  borderColor: colors.redLine,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="warn" size={26} color={colors.red} strokeWidth={2.2} />
+              </View>
+              <Text
+                style={{
+                  fontSize: 19,
+                  fontFamily: fonts.bold,
+                  fontWeight: '800',
+                  color: colors.white,
+                  letterSpacing: -0.5,
+                  textAlign: 'center',
+                }}
+              >
+                Sign out of {providerLabel}?
+              </Text>
+              <Text
+                style={{
+                  fontSize: 12.5,
+                  fontFamily: fonts.regular,
+                  color: colors.mutedHi,
+                  lineHeight: 19,
+                  textAlign: 'center',
+                  maxWidth: 300,
+                }}
+              >
+                Your stack, logs, and protocols stay on this device. Your profile (username,
+                nickname, bio, photo) will be cleared and you&apos;ll pick a fresh handle when you
+                sign back in.
+              </Text>
+            </View>
+            <View style={{ gap: 8 }}>
+              <Pressable
+                onPress={doSignOut}
+                style={{ backgroundColor: colors.red, borderRadius: 11, paddingVertical: 13, alignItems: 'center' }}
+              >
+                <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '800', color: '#fff' }}>
+                  Sign out
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setShowSignOutConfirm(false)}
+                style={{
+                  backgroundColor: 'transparent',
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 11,
+                  paddingVertical: 12,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
+                  Cancel
+                </Text>
+              </Pressable>
+            </View>
+          </Pressable>
         </Pressable>
       </Modal>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  scroll: { padding: 16, gap: 14, paddingBottom: 120 },
-  kicker: { fontSize: 11, fontWeight: '600', letterSpacing: 1.2 },
-  screenTitle: { fontSize: 28, fontWeight: '800', letterSpacing: -0.8, marginTop: 3 },
-  profileCard: { flexDirection: 'row', alignItems: 'center', gap: 14, borderWidth: 1, borderRadius: 16, padding: 16 },
-  avatar: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#000', fontSize: 20, fontWeight: '800' },
-  name: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
-  handle: { fontSize: 12, fontWeight: '600', marginTop: 1 },
-  editBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderRadius: 9, paddingHorizontal: 11, paddingVertical: 7 },
-  editText: { fontSize: 11, fontWeight: '700' },
-  statCard: { flex: 1, borderWidth: 1, borderRadius: 12, padding: 12, alignItems: 'center' },
-  statValue: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4 },
-  statLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 1, marginTop: 3 },
-  sectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1.2 },
-  badgeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  badge: { width: '48%', borderWidth: 1, borderRadius: 12, padding: 14, alignItems: 'center', gap: 8 },
-  badgeLabel: { fontSize: 12, fontWeight: '700' },
-  noteRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 12, padding: 13 },
-  noteTitle: { fontSize: 13.5, fontWeight: '700' },
-  noteSub: { fontSize: 11.5, marginTop: 1 },
-  actionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 14 },
-  actionText: { fontSize: 14, fontWeight: '700' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 28 },
-  editCard: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 12 },
-  editTitle: { fontSize: 16, fontWeight: '800' },
-  editInput: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 14 },
-  saveBtn: { borderRadius: 11, paddingVertical: 13, alignItems: 'center' },
-  saveBtnText: { color: '#000', fontSize: 14, fontWeight: '800' },
-});

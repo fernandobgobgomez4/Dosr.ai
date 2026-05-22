@@ -1,312 +1,2570 @@
-// Progress — body-weight trend and lift PRs. Ported from the web build's
-// ProgressScreen (App.jsx.txt:16782).
-import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+// Progress — body-weight trend with drag-to-scrub chart, progress photos,
+// and a Lifts tab (1RM tracking, plateau detection, rep-max calculator).
+// Ported fresh from the web build's ProgressScreen (App.jsx.txt:16782) plus
+// its RepMaxCalc, LogLiftModal and CustomExerciseModal.
+import React, { useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, { FadeIn, runOnJS } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Svg, {
+  Circle,
+  Defs,
+  Line,
+  LinearGradient,
+  Polygon,
+  Polyline,
+  Stop,
+  Text as SvgText,
+} from 'react-native-svg';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../../lib/ThemeContext';
 import { usePersistentState } from '../../lib/storage';
 import { haptic } from '../../lib/haptics';
+import { fonts } from '../../lib/theme';
+import { useMascot } from '../../components/Mascot';
+import { Icon, type IconName } from '../../components/Icon';
 import {
-  Card,
-  EmptyState,
-  PrimaryButton,
-  ScreenScroll,
-  Segmented,
-  SectionLabel,
-  StatTile,
-  TextField,
-} from '../../components/ui';
-import { ListSkeleton } from '../../components/Skeleton';
+  LIFT_EXERCISES,
+  LIFT_EQUIP_LABEL,
+  estimate1RM,
+  sessionVolume,
+  sessionBest1RM,
+  type CustomExercise,
+  type LiftSession,
+  type LiftSet,
+} from '../../lib/lifts';
 
-type Weight = { id: number; date: string; value: number };
-type Lift = { id: number; date: string; exercise: string; weight: number; reps: number };
+type WeightEntry = { date: string; kg: number };
+type ProgressPhoto = { id: string; dataUrl: string; date: string; weightKg: number | null };
 
-const num = (s: string) => {
-  const n = parseFloat(s);
-  return isNaN(n) ? 0 : n;
-};
+const kgToLb = (kg: number) => kg * 2.20462;
+const lbToKg = (lb: number) => lb / 2.20462;
+const todayStr = () => new Date().toISOString().split('T')[0];
 
-function WeightTab({ unit }: { unit: string }) {
+// ── Weight chart — draggable line+area graph ─────────────────────────────────
+function WeightChart({
+  weights,
+  probeIdx,
+  onProbe,
+  fmtW,
+  weightUnit,
+}: {
+  weights: WeightEntry[];
+  probeIdx: number | null;
+  onProbe: (i: number | null) => void;
+  fmtW: (kg: number, d?: number) => string;
+  weightUnit: string;
+}) {
   const { colors } = useTheme();
-  const [weights, setWeights, hydrated] = usePersistentState<Weight[]>('weights', []);
-  const [value, setValue] = useState('');
+  const W = 320;
+  const H = 130;
+  const padL = 4;
+  const padR = 4;
+  const padT = 8;
+  const padB = 22;
+  const innerW = W - padL - padR;
+  const innerH = H - padT - padB;
+  const minW = Math.min(...weights.map((w) => w.kg)) - 0.5;
+  const maxW = Math.max(...weights.map((w) => w.kg)) + 0.5;
+  const xFor = (i: number) =>
+    weights.length <= 1 ? padL + innerW / 2 : padL + (i / (weights.length - 1)) * innerW;
+  const yFor = (kg: number) =>
+    maxW === minW ? padT + innerH / 2 : padT + innerH - ((kg - minW) / (maxW - minW)) * innerH;
 
-  const sorted = useMemo(() => [...weights].sort((a, b) => b.id - a.id), [weights]);
-  const latest = sorted[0]?.value;
-  const first = sorted[sorted.length - 1]?.value;
-  const change = latest != null && first != null ? latest - first : 0;
+  const [cw, setCw] = useState(0);
+  const probed =
+    probeIdx != null && probeIdx >= 0 && probeIdx < weights.length ? weights[probeIdx] : null;
 
-  const add = () => {
-    if (num(value) <= 0) return;
-    haptic('medium');
-    setWeights((prev) => [
-      ...prev,
-      { id: Date.now(), date: new Date().toISOString().split('T')[0], value: num(value) },
-    ]);
-    setValue('');
+  // Map a local touch x into the nearest weight-log index — the web's
+  // onChartProbe, which converts clientX into a data-point index.
+  const probe = (px: number) => {
+    if (cw <= 0) return;
+    const ratio = Math.max(0, Math.min(1, px / cw));
+    const idx = Math.round(
+      (((ratio * W) - padL) / Math.max(1, innerW)) * Math.max(1, weights.length - 1),
+    );
+    onProbe(Math.max(0, Math.min(weights.length - 1, idx)));
   };
+  const pan = Gesture.Pan()
+    .onBegin((e) => runOnJS(probe)(e.x))
+    .onUpdate((e) => runOnJS(probe)(e.x))
+    .onFinalize(() => runOnJS(onProbe)(null));
 
-  if (!hydrated) return <ListSkeleton rows={4} />;
+  const linePts = weights.map((w, i) => `${xFor(i).toFixed(1)},${yFor(w.kg).toFixed(1)}`).join(' ');
+  const polyPts = `${xFor(0).toFixed(1)},${(padT + innerH).toFixed(1)} ${linePts} ${xFor(
+    weights.length - 1,
+  ).toFixed(1)},${(padT + innerH).toFixed(1)}`;
 
   return (
-    <View style={{ gap: 12 }}>
-      {latest != null && (
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <StatTile label="Current" value={`${latest} ${unit}`} accent />
-          <StatTile label="Change" value={`${change >= 0 ? '+' : ''}${change.toFixed(1)} ${unit}`} />
-          <StatTile label="Entries" value={`${weights.length}`} />
-        </View>
-      )}
-      <Card>
-        <View style={{ gap: 12 }}>
-          <TextField
-            label={`BODY WEIGHT (${unit})`}
-            value={value}
-            onChangeText={setValue}
-            keyboardType="decimal-pad"
-            placeholder="0"
-          />
-          <PrimaryButton label="Log weight" icon="plus" onPress={add} />
-        </View>
-      </Card>
-      <SectionLabel>History</SectionLabel>
-      {sorted.length === 0 ? (
-        <EmptyState icon="trend" title="No weigh-ins" sub="Log a weight every few days to see a real trend." />
-      ) : (
-        sorted.map((w) => (
-          <Card key={w.id} style={styles.row}>
-            <Text style={[styles.rowDate, { color: colors.mutedHi }]}>
-              {new Date(w.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-            </Text>
-            <Text style={[styles.rowVal, { color: colors.white }]}>
-              {w.value} {unit}
-            </Text>
-          </Card>
-        ))
-      )}
-    </View>
-  );
-}
-
-function LiftsTab({ unit }: { unit: string }) {
-  const { colors } = useTheme();
-  const [lifts, setLifts, hydrated] = usePersistentState<Lift[]>('lifts', []);
-  const [exercise, setExercise] = useState('');
-  const [weight, setWeight] = useState('');
-  const [reps, setReps] = useState('');
-
-  const prs = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const l of lifts) {
-      const prev = map.get(l.exercise) ?? 0;
-      if (l.weight > prev) map.set(l.exercise, l.weight);
-    }
-    return [...map.entries()];
-  }, [lifts]);
-
-  const add = () => {
-    if (!exercise.trim() || num(weight) <= 0) return;
-    haptic('medium');
-    setLifts((prev) => [
-      ...prev,
-      {
-        id: Date.now(),
-        date: new Date().toISOString().split('T')[0],
-        exercise: exercise.trim(),
-        weight: num(weight),
-        reps: Math.round(num(reps)) || 1,
-      },
-    ]);
-    setExercise('');
-    setWeight('');
-    setReps('');
-  };
-
-  const sorted = [...lifts].sort((a, b) => b.id - a.id);
-
-  if (!hydrated) return <ListSkeleton rows={4} />;
-
-  return (
-    <View style={{ gap: 12 }}>
-      {prs.length > 0 && (
-        <View style={{ gap: 6 }}>
-          <SectionLabel>Personal records</SectionLabel>
-          {prs.map(([ex, w]) => (
-            <Card key={ex} style={styles.row}>
-              <Text style={[styles.rowVal, { color: colors.white, flex: 1 }]}>{ex}</Text>
-              <Text style={[styles.prVal, { color: colors.em }]}>
-                {w} {unit}
-              </Text>
-            </Card>
+    <GestureDetector gesture={pan}>
+      <View
+        style={{ width: '100%', aspectRatio: W / H }}
+        onLayout={(e) => setCw(e.nativeEvent.layout.width)}
+      >
+        <Svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%">
+          <Defs>
+            <LinearGradient id="weightFill" x1="0%" y1="0%" x2="0%" y2="100%">
+              <Stop offset="0%" stopColor={colors.em} stopOpacity={0.4} />
+              <Stop offset="100%" stopColor={colors.em} stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
+          {weights.length > 1 && (
+            <>
+              <Polygon points={polyPts} fill="url(#weightFill)" />
+              <Polyline
+                points={linePts}
+                fill="none"
+                stroke={colors.em}
+                strokeWidth={1.8}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            </>
+          )}
+          {weights.map((w, i) => (
+            <Circle
+              key={w.date}
+              cx={xFor(i)}
+              cy={yFor(w.kg)}
+              r={probeIdx === i ? 4.5 : 2.5}
+              fill={colors.em}
+              opacity={probeIdx == null || probeIdx === i ? 1 : 0.45}
+            />
           ))}
-        </View>
-      )}
-      <Card>
-        <View style={{ gap: 12 }}>
-          <TextField label="EXERCISE" value={exercise} onChangeText={setExercise} placeholder="Bench press" />
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <TextField label={`WEIGHT (${unit})`} value={weight} onChangeText={setWeight} keyboardType="decimal-pad" placeholder="0" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <TextField label="REPS" value={reps} onChangeText={setReps} keyboardType="number-pad" placeholder="0" />
-            </View>
+          {probed && probeIdx != null && (
+            <>
+              <Line
+                x1={xFor(probeIdx)}
+                y1={padT}
+                x2={xFor(probeIdx)}
+                y2={padT + innerH}
+                stroke={colors.em}
+                strokeWidth={1}
+                strokeDasharray="3,3"
+                opacity={0.6}
+              />
+              <SvgText
+                x={xFor(probeIdx)}
+                y={H - 6}
+                fontSize={9}
+                fill={colors.em}
+                fontFamily={fonts.mono}
+                fontWeight="700"
+                textAnchor="middle"
+              >
+                {`${fmtW(probed.kg)}${weightUnit}`}
+              </SvgText>
+            </>
+          )}
+        </Svg>
+      </View>
+    </GestureDetector>
+  );
+}
+
+// ── Lift 1RM chart — static line+area graph ──────────────────────────────────
+function LiftChart({ rms }: { rms: number[] }) {
+  const { colors } = useTheme();
+  const W = 320;
+  const H = 110;
+  const padL = 6;
+  const padR = 6;
+  const padT = 8;
+  const padB = 8;
+  const innerW = W - padL - padR;
+  const innerH = H - padT - padB;
+  const minR = Math.max(0, Math.min(...rms) - 5);
+  const maxR = Math.max(...rms) + 5;
+  const xFor = (i: number) => (rms.length <= 1 ? padL + innerW / 2 : padL + (i / (rms.length - 1)) * innerW);
+  const yFor = (r: number) =>
+    maxR === minR ? padT + innerH / 2 : padT + innerH - ((r - minR) / (maxR - minR)) * innerH;
+  const linePts = rms.map((r, i) => `${xFor(i).toFixed(1)},${yFor(r).toFixed(1)}`).join(' ');
+  const polyPts = `${xFor(0).toFixed(1)},${(padT + innerH).toFixed(1)} ${linePts} ${xFor(
+    rms.length - 1,
+  ).toFixed(1)},${(padT + innerH).toFixed(1)}`;
+
+  return (
+    <View style={{ width: '100%', aspectRatio: W / H, marginTop: 6 }}>
+      <Svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%">
+        <Defs>
+          <LinearGradient id="liftFill" x1="0%" y1="0%" x2="0%" y2="100%">
+            <Stop offset="0%" stopColor={colors.em} stopOpacity={0.4} />
+            <Stop offset="100%" stopColor={colors.em} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Polygon points={polyPts} fill="url(#liftFill)" />
+        <Polyline
+          points={linePts}
+          fill="none"
+          stroke={colors.em}
+          strokeWidth={1.8}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+        {rms.map((r, i) => (
+          <Circle
+            key={i}
+            cx={xFor(i)}
+            cy={yFor(r)}
+            r={i === rms.length - 1 ? 3.5 : 2.5}
+            fill={colors.em}
+          />
+        ))}
+      </Svg>
+    </View>
+  );
+}
+
+// ── Rep-max calculator — inline collapsible card ─────────────────────────────
+function RepMaxCalc({ weightUnit }: { weightUnit: string }) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const [weight, setWeight] = useState('100');
+  const [reps, setReps] = useState('5');
+
+  const w = parseFloat(weight) || 0;
+  const r = parseInt(reps, 10) || 0;
+
+  const epley1RM = r >= 1 ? w * (1 + r / 30) : 0;
+  const brzycki1RM = r >= 1 && r < 37 ? (w * 36) / (37 - r) : 0;
+  const lombardi1RM = r >= 1 ? w * Math.pow(r, 0.1) : 0;
+  const avg1RM = r >= 1 ? Math.round((epley1RM + brzycki1RM + lombardi1RM) / 3) : 0;
+
+  const targetRepRanges = [1, 2, 3, 5, 8, 10, 12];
+  const weightForReps = (target: number) =>
+    avg1RM > 0 ? Math.round((avg1RM / (1 + target / 30)) * 2) / 2 : 0;
+
+  const valid = w > 0 && r > 0 && r < 37;
+
+  return (
+    <View
+      style={{
+        backgroundColor: colors.card,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 13,
+        overflow: 'hidden',
+      }}
+    >
+      <Pressable
+        onPress={() => {
+          haptic('tick');
+          setOpen((o) => !o);
+        }}
+        style={{
+          paddingVertical: 12,
+          paddingHorizontal: 14,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+          <View
+            style={{
+              width: 30,
+              height: 30,
+              borderRadius: 8,
+              backgroundColor: colors.emDim,
+              borderWidth: 1,
+              borderColor: colors.emLine,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon name="calc" size={15} color={colors.em} strokeWidth={2} />
           </View>
-          <PrimaryButton label="Log lift" icon="plus" onPress={add} />
-        </View>
-      </Card>
-      <SectionLabel>Recent lifts</SectionLabel>
-      {sorted.length === 0 ? (
-        <EmptyState icon="activity" title="No lifts logged" sub="Track lifts to watch strength climb alongside your protocol." />
-      ) : (
-        sorted.map((l) => (
-          <Card key={l.id} style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.rowVal, { color: colors.white }]}>{l.exercise}</Text>
-              <Text style={[styles.rowDate, { color: colors.mutedHi }]}>
-                {new Date(l.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-              </Text>
-            </View>
-            <Text style={[styles.prVal, { color: colors.text }]}>
-              {l.weight} {unit} × {l.reps}
+          <View>
+            <Text
+              style={{
+                fontSize: 12.5,
+                color: colors.white,
+                fontWeight: '700',
+                fontFamily: fonts.bold,
+                letterSpacing: -0.125,
+              }}
+            >
+              Rep max calculator
             </Text>
-          </Card>
-        ))
+            <Text
+              style={{
+                fontSize: 10.5,
+                color: colors.mutedHi,
+                fontFamily: fonts.mono,
+                marginTop: 1,
+                fontWeight: '500',
+              }}
+            >
+              Estimate 1RM and target weights
+            </Text>
+          </View>
+        </View>
+        <Icon name="chevR" size={13} color={colors.mutedHi} />
+      </Pressable>
+
+      {open && (
+        <Animated.View
+          entering={FadeIn.duration(240)}
+          style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 10 }}
+        >
+          {/* Inputs */}
+          <View style={{ flexDirection: 'row', gap: 7 }}>
+            {[
+              { l: `Weight (${weightUnit})`, v: weight, set: setWeight, kb: 'decimal-pad' as const },
+              { l: 'Reps', v: reps, set: setReps, kb: 'number-pad' as const },
+            ].map((f) => (
+              <View key={f.l} style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    fontSize: 9.5,
+                    color: colors.mutedHi,
+                    fontWeight: '700',
+                    fontFamily: fonts.bold,
+                    letterSpacing: 0.95,
+                    textTransform: 'uppercase',
+                    marginBottom: 5,
+                  }}
+                >
+                  {f.l}
+                </Text>
+                <TextInput
+                  value={f.v}
+                  onChangeText={f.set}
+                  keyboardType={f.kb}
+                  style={{
+                    backgroundColor: colors.bg,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 9,
+                    paddingVertical: 9,
+                    paddingHorizontal: 11,
+                    color: colors.white,
+                    fontSize: 15,
+                    fontWeight: '700',
+                    fontFamily: fonts.mono,
+                    textAlign: 'center',
+                  }}
+                />
+              </View>
+            ))}
+          </View>
+
+          {valid ? (
+            <>
+              {/* Headline 1RM */}
+              <View
+                style={{
+                  backgroundColor: colors.emDim,
+                  borderWidth: 1,
+                  borderColor: colors.emLine,
+                  borderRadius: 11,
+                  paddingVertical: 11,
+                  paddingHorizontal: 13,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 9.5,
+                    color: colors.em,
+                    fontWeight: '700',
+                    fontFamily: fonts.bold,
+                    letterSpacing: 0.95,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  Estimated 1RM
+                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5, marginTop: 3 }}>
+                  <Text
+                    style={{
+                      fontSize: 30,
+                      color: colors.em,
+                      fontWeight: '800',
+                      fontFamily: fonts.mono,
+                      letterSpacing: -0.9,
+                    }}
+                  >
+                    {avg1RM}
+                  </Text>
+                  <Text style={{ fontSize: 12, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
+                    {weightUnit} avg
+                  </Text>
+                </View>
+                <View style={{ flexDirection: 'row', gap: 11, marginTop: 7, flexWrap: 'wrap' }}>
+                  <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                    Epley {Math.round(epley1RM)}
+                  </Text>
+                  <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                    · Brzycki {Math.round(brzycki1RM)}
+                  </Text>
+                  <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                    · Lombardi {Math.round(lombardi1RM)}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Estimated max at rep ranges */}
+              <View>
+                <Text
+                  style={{
+                    fontSize: 9.5,
+                    color: colors.mutedHi,
+                    fontWeight: '700',
+                    fontFamily: fonts.bold,
+                    letterSpacing: 0.95,
+                    textTransform: 'uppercase',
+                    marginBottom: 6,
+                  }}
+                >
+                  Estimated max at
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 4 }}>
+                  {targetRepRanges.map((t) => (
+                    <View
+                      key={t}
+                      style={{
+                        flex: 1,
+                        backgroundColor: colors.surface,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        borderRadius: 7,
+                        paddingVertical: 7,
+                        paddingHorizontal: 2,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text style={{ fontSize: 9, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.mono }}>
+                        {t}RM
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          color: colors.white,
+                          fontWeight: '800',
+                          fontFamily: fonts.mono,
+                          marginTop: 2,
+                          letterSpacing: -0.22,
+                        }}
+                      >
+                        {weightForReps(t)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+
+              <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 14.25, fontWeight: '500' }}>
+                Estimates are most accurate at 2–10 reps. Above 10 reps the formulas diverge
+                significantly.
+              </Text>
+            </>
+          ) : (
+            <Text
+              style={{
+                fontSize: 11,
+                color: colors.mutedHi,
+                textAlign: 'center',
+                paddingVertical: 8,
+                fontFamily: fonts.regular,
+              }}
+            >
+              Enter weight and reps (1–36) to calculate.
+            </Text>
+          )}
+        </Animated.View>
       )}
     </View>
   );
 }
 
-type Measurement = { id: number; date: string; values: Record<string, number> };
-
-const MEASURE_FIELDS = [
-  { key: 'waist', label: 'Waist' },
-  { key: 'chest', label: 'Chest' },
-  { key: 'arms', label: 'Arms' },
-  { key: 'thighs', label: 'Thighs' },
-  { key: 'hips', label: 'Hips' },
-  { key: 'neck', label: 'Neck' },
+// ── Custom exercise bottom sheet ─────────────────────────────────────────────
+const MUSCLES = [
+  'Chest', 'Shoulders', 'Triceps', 'Back', 'Biceps', 'Forearms', 'Quads',
+  'Hamstrings', 'Glutes', 'Calves', 'Core', 'Cardio', 'Other',
+];
+const EQUIPS = [
+  { id: 'barbell', l: 'Barbell' },
+  { id: 'dumbbell', l: 'Dumbbell' },
+  { id: 'machine', l: 'Machine' },
+  { id: 'cable', l: 'Cable' },
+  { id: 'bw', l: 'Bodyweight' },
 ];
 
-function MeasurementsTab({ unit }: { unit: string }) {
+function CustomExerciseSheet({
+  onClose,
+  onSave,
+}: {
+  onClose: () => void;
+  onSave: (ex: CustomExercise) => void;
+}) {
   const { colors } = useTheme();
-  const [entries, setEntries, hydrated] = usePersistentState<Measurement[]>('measurements', []);
-  const [form, setForm] = useState<Record<string, string>>({});
+  const [name, setName] = useState('');
+  const [muscle, setMuscle] = useState('Chest');
+  const [equip, setEquip] = useState('barbell');
+  const valid = name.trim().length >= 2;
 
-  const sorted = useMemo(() => [...entries].sort((a, b) => b.id - a.id), [entries]);
-  const latest = sorted[0];
-  const first = sorted[sorted.length - 1];
+  const muscleToCat = (m: string) =>
+    ['Chest', 'Shoulders', 'Triceps'].includes(m)
+      ? 'push'
+      : ['Back', 'Biceps', 'Forearms'].includes(m)
+        ? 'pull'
+        : ['Quads', 'Hamstrings', 'Glutes', 'Calves'].includes(m)
+          ? 'legs'
+          : 'core';
 
   const save = () => {
-    const values: Record<string, number> = {};
-    for (const f of MEASURE_FIELDS) {
-      const v = num(form[f.key]);
-      if (v > 0) values[f.key] = v;
-    }
-    if (Object.keys(values).length === 0) return;
-    haptic('success');
-    setEntries((prev) => [
-      ...prev,
-      { id: Date.now(), date: new Date().toISOString().split('T')[0], values },
-    ]);
-    setForm({});
+    if (!valid) return;
+    haptic('medium');
+    onSave({
+      id: `cu_${Date.now()}`,
+      l: name.trim(),
+      cat: muscleToCat(muscle),
+      muscle,
+      equip,
+    });
   };
 
-  if (!hydrated) return <ListSkeleton rows={4} />;
+  const labelStyle = {
+    fontSize: 10,
+    color: colors.mutedHi,
+    fontWeight: '700' as const,
+    fontFamily: fonts.bold,
+    letterSpacing: 1,
+    textTransform: 'uppercase' as const,
+    marginBottom: 6,
+  };
 
   return (
-    <View style={{ gap: 12 }}>
-      {latest && (
-        <Card>
-          <Text style={[styles.measHead, { color: colors.white }]}>
-            Latest · {new Date(latest.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-          </Text>
-          {MEASURE_FIELDS.filter((f) => latest.values[f.key] != null).map((f) => {
-            const v = latest.values[f.key];
-            const base = first && first.id !== latest.id ? first.values[f.key] : undefined;
-            const delta = base != null ? v - base : null;
-            return (
-              <View key={f.key} style={styles.measRow}>
-                <Text style={[styles.measLabel, { color: colors.text }]}>{f.label}</Text>
-                <Text style={[styles.measVal, { color: colors.white }]}>
-                  {v} {unit}
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+          <Pressable style={{ flex: 1 }} onPress={onClose} />
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderWidth: 1,
+              borderColor: colors.border,
+              maxHeight: '85%',
+            }}
+          >
+            <ScrollView
+              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View
+                style={{
+                  width: 40,
+                  height: 4,
+                  borderRadius: 2,
+                  backgroundColor: colors.border,
+                  alignSelf: 'center',
+                  marginBottom: 16,
+                }}
+              />
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  marginBottom: 18,
+                }}
+              >
+                <View>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      color: colors.mutedHi,
+                      fontWeight: '600',
+                      fontFamily: fonts.bold,
+                      letterSpacing: 1.1,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    Custom
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 22,
+                      fontWeight: '800',
+                      color: colors.white,
+                      fontFamily: fonts.bold,
+                      letterSpacing: -0.55,
+                      marginTop: 2,
+                    }}
+                  >
+                    Add exercise
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={onClose}
+                  style={{
+                    backgroundColor: colors.sub,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 9,
+                    width: 32,
+                    height: 32,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="x" size={14} color={colors.muted} />
+                </Pressable>
+              </View>
+
+              <View style={{ marginBottom: 14 }}>
+                <Text style={labelStyle}>Exercise name</Text>
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="e.g. Cable Pullover, Trap Bar Carry"
+                  placeholderTextColor={colors.muted}
+                  autoFocus
+                  style={{
+                    backgroundColor: colors.bg,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 10,
+                    paddingVertical: 11,
+                    paddingHorizontal: 13,
+                    color: colors.white,
+                    fontSize: 13.5,
+                    fontFamily: fonts.regular,
+                    fontWeight: '500',
+                  }}
+                />
+              </View>
+
+              <View style={{ marginBottom: 14 }}>
+                <Text style={labelStyle}>Muscle group</Text>
+                <View style={{ flexDirection: 'row', gap: 5, flexWrap: 'wrap' }}>
+                  {MUSCLES.map((m) => {
+                    const sel = muscle === m;
+                    return (
+                      <Pressable
+                        key={m}
+                        onPress={() => setMuscle(m)}
+                        style={{
+                          backgroundColor: sel ? colors.emDim : colors.card,
+                          borderWidth: 1,
+                          borderColor: sel ? colors.emLine : colors.border,
+                          borderRadius: 8,
+                          paddingVertical: 7,
+                          paddingHorizontal: 10,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 11.5,
+                            fontWeight: '700',
+                            fontFamily: fonts.bold,
+                            color: sel ? colors.em : colors.text,
+                          }}
+                        >
+                          {m}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={{ marginBottom: 18 }}>
+                <Text style={labelStyle}>Equipment</Text>
+                <View style={{ flexDirection: 'row', gap: 5 }}>
+                  {EQUIPS.map((eq) => {
+                    const sel = equip === eq.id;
+                    return (
+                      <Pressable
+                        key={eq.id}
+                        onPress={() => setEquip(eq.id)}
+                        style={{
+                          flex: 1,
+                          backgroundColor: sel ? colors.emDim : colors.card,
+                          borderWidth: 1,
+                          borderColor: sel ? colors.emLine : colors.border,
+                          borderRadius: 8,
+                          paddingVertical: 8,
+                          paddingHorizontal: 2,
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: '700',
+                            fontFamily: fonts.bold,
+                            color: sel ? colors.em : colors.text,
+                          }}
+                        >
+                          {eq.l}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <Pressable
+                onPress={save}
+                disabled={!valid}
+                style={{
+                  backgroundColor: valid ? colors.em : colors.sub,
+                  paddingVertical: 13,
+                  borderRadius: 11,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 7,
+                }}
+              >
+                {valid && <Icon name="check" size={14} color="#000" strokeWidth={3} />}
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: '800',
+                    fontFamily: fonts.bold,
+                    color: valid ? '#000' : colors.muted,
+                    letterSpacing: -0.13,
+                  }}
+                >
+                  Save exercise
                 </Text>
-                {delta != null && (
-                  <Text style={[styles.measDelta, { color: delta >= 0 ? colors.em : colors.amber }]}>
-                    {delta >= 0 ? '+' : ''}
-                    {delta.toFixed(1)}
+              </Pressable>
+            </ScrollView>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+// ── Log lift bottom sheet ────────────────────────────────────────────────────
+const EQUIP_FILTERS = [
+  { id: 'all', l: 'All' },
+  { id: 'barbell', l: 'Barbell' },
+  { id: 'dumbbell', l: 'Dumbbell' },
+  { id: 'machine', l: 'Machine' },
+  { id: 'cable', l: 'Cable' },
+  { id: 'bw', l: 'Bodyweight' },
+];
+
+function LogLiftSheet({
+  unitSystem,
+  customExercises,
+  addCustomExercise,
+  onClose,
+  onSave,
+}: {
+  unitSystem: string;
+  customExercises: CustomExercise[];
+  addCustomExercise: (ex: CustomExercise) => void;
+  onClose: () => void;
+  onSave: (session: Omit<LiftSession, 'id'>) => void;
+}) {
+  const { colors } = useTheme();
+  const [exerciseId, setExerciseId] = useState('bench');
+  const [date, setDate] = useState(todayStr());
+  const [sets, setSets] = useState<{ weight: string; reps: string }[]>([
+    { weight: '', reps: '' },
+    { weight: '', reps: '' },
+    { weight: '', reps: '' },
+  ]);
+  const [notes, setNotes] = useState('');
+  const [search, setSearch] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [equipFilter, setEquipFilter] = useState('all');
+  const [showCustom, setShowCustom] = useState(false);
+
+  const isImperial = unitSystem === 'imperial';
+  const weightUnit = isImperial ? 'lb' : 'kg';
+
+  const allExercises = [
+    ...LIFT_EXERCISES,
+    ...customExercises.map((e) => ({ ...e, custom: true })),
+  ];
+  const exercise = allExercises.find((e) => e.id === exerciseId);
+  const filteredExercises = allExercises.filter((e) => {
+    if (equipFilter !== 'all' && e.equip !== equipFilter) return false;
+    if (!search) return true;
+    const q = search.toLowerCase();
+    return (
+      e.l.toLowerCase().includes(q) ||
+      e.muscle.toLowerCase().includes(q) ||
+      (LIFT_EQUIP_LABEL[e.equip] || '').toLowerCase().includes(q)
+    );
+  });
+
+  const updateSet = (i: number, field: 'weight' | 'reps', value: string) =>
+    setSets((prev) => prev.map((s, idx) => (idx === i ? { ...s, [field]: value } : s)));
+  const addSet = () => {
+    const last = sets[sets.length - 1];
+    setSets((prev) => [...prev, { weight: last?.weight || '', reps: last?.reps || '' }]);
+  };
+  const removeSet = (i: number) => {
+    if (sets.length <= 1) return;
+    setSets((prev) => prev.filter((_, idx) => idx !== i));
+  };
+
+  const isBodyweight = exercise?.equip === 'bw';
+
+  // Validation reads inputs in display units, converts to kg for storage.
+  // Bodyweight exercises let users leave the weight field blank — that saves
+  // as 0 added load (just bodyweight × reps). Non-bodyweight needs weight > 0.
+  const validSets: LiftSet[] = sets
+    .map((s) => ({
+      rawWeight: s.weight,
+      weightDisplay: parseFloat(s.weight),
+      reps: parseInt(s.reps, 10),
+    }))
+    .filter((s) => {
+      if (isNaN(s.reps) || s.reps <= 0) return false;
+      if (isBodyweight) return s.rawWeight.trim() === '' || !isNaN(s.weightDisplay);
+      return !isNaN(s.weightDisplay) && s.weightDisplay > 0;
+    })
+    .map((s) => {
+      const blank = isBodyweight && s.rawWeight.trim() === '';
+      const displayKg = blank
+        ? 0
+        : isImperial
+          ? lbToKg(s.weightDisplay)
+          : s.weightDisplay;
+      return { weight: parseFloat(displayKg.toFixed(2)), reps: s.reps };
+    });
+  const canSave = validSets.length > 0;
+
+  const toDisplay = (kg: number) => (isImperial ? kgToLb(kg) : kg);
+  const previewBest = sessionBest1RM(validSets);
+  const previewVol = sessionVolume(validSets);
+
+  const save = () => {
+    if (!canSave) return;
+    haptic('success');
+    onSave({ date, exerciseId, sets: validSets, notes });
+  };
+
+  const IS = {
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 9,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    color: colors.white,
+    fontSize: 13,
+    fontFamily: fonts.regular,
+    fontWeight: '500' as const,
+  };
+  const LS = {
+    fontSize: 10,
+    color: colors.mutedHi,
+    fontWeight: '700' as const,
+    fontFamily: fonts.bold,
+    letterSpacing: 1,
+    textTransform: 'uppercase' as const,
+    marginBottom: 5,
+  };
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+          <Pressable style={{ flex: 1 }} onPress={onClose} />
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderWidth: 1,
+              borderColor: colors.border,
+              maxHeight: '92%',
+            }}
+          >
+            <ScrollView
+              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View
+                style={{
+                  width: 40,
+                  height: 4,
+                  borderRadius: 2,
+                  backgroundColor: colors.border,
+                  alignSelf: 'center',
+                  marginBottom: 16,
+                }}
+              />
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  marginBottom: 14,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      color: colors.mutedHi,
+                      fontWeight: '600',
+                      fontFamily: fonts.bold,
+                      letterSpacing: 1.1,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    Log lift
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 19,
+                      fontWeight: '800',
+                      color: colors.white,
+                      fontFamily: fonts.bold,
+                      letterSpacing: -0.475,
+                      marginTop: 2,
+                    }}
+                  >
+                    {exercise?.l || 'Pick an exercise'}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={onClose}
+                  style={{
+                    backgroundColor: colors.sub,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 9,
+                    width: 30,
+                    height: 30,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="x" size={13} color={colors.muted} />
+                </Pressable>
+              </View>
+
+              {pickerOpen ? (
+                <>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 9 }}>
+                    <Pressable
+                      onPress={() => {
+                        setPickerOpen(false);
+                        setSearch('');
+                      }}
+                      style={{
+                        backgroundColor: colors.card,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        borderRadius: 8,
+                        paddingVertical: 7,
+                        paddingHorizontal: 9,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      <Icon name="chevL" size={11} color={colors.mutedHi} />
+                      <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.mutedHi }}>
+                        Back
+                      </Text>
+                    </Pressable>
+                    <TextInput
+                      value={search}
+                      onChangeText={setSearch}
+                      placeholder="Search exercises, muscle, equipment…"
+                      placeholderTextColor={colors.muted}
+                      autoFocus
+                      style={[IS, { flex: 1, paddingVertical: 9 }]}
+                    />
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap', marginBottom: 9 }}>
+                    {EQUIP_FILTERS.map((f) => {
+                      const sel = equipFilter === f.id;
+                      return (
+                        <Pressable
+                          key={f.id}
+                          onPress={() => setEquipFilter(f.id)}
+                          style={{
+                            backgroundColor: sel ? colors.emDim : 'transparent',
+                            borderWidth: 1,
+                            borderColor: sel ? colors.emLine : colors.border,
+                            borderRadius: 7,
+                            paddingVertical: 4,
+                            paddingHorizontal: 9,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 10,
+                              fontWeight: '700',
+                              fontFamily: fonts.bold,
+                              color: sel ? colors.em : colors.mutedHi,
+                            }}
+                          >
+                            {f.l}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <View style={{ gap: 5 }}>
+                    <Pressable
+                      onPress={() => setShowCustom(true)}
+                      style={{
+                        backgroundColor: colors.emDim,
+                        borderWidth: 1,
+                        borderColor: colors.emLine,
+                        borderStyle: 'dashed',
+                        borderRadius: 9,
+                        paddingVertical: 10,
+                        paddingHorizontal: 11,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <Icon name="plus" size={13} color={colors.em} strokeWidth={2.5} />
+                      <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                        Add custom exercise
+                      </Text>
+                    </Pressable>
+                    {filteredExercises.map((e) => {
+                      const isSel = e.id === exerciseId;
+                      return (
+                        <Pressable
+                          key={e.id}
+                          onPress={() => {
+                            setExerciseId(e.id);
+                            setPickerOpen(false);
+                            setSearch('');
+                          }}
+                          style={{
+                            backgroundColor: colors.card,
+                            borderWidth: 1,
+                            borderColor: isSel ? colors.emLine : colors.border,
+                            borderRadius: 9,
+                            paddingVertical: 9,
+                            paddingHorizontal: 11,
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                              <Text
+                                style={{
+                                  fontSize: 12,
+                                  color: colors.white,
+                                  fontWeight: '700',
+                                  fontFamily: fonts.bold,
+                                  letterSpacing: -0.06,
+                                }}
+                              >
+                                {e.l}
+                              </Text>
+                              {e.custom && (
+                                <View
+                                  style={{
+                                    backgroundColor: 'rgba(167,139,250,0.15)',
+                                    borderWidth: 1,
+                                    borderColor: 'rgba(167,139,250,0.35)',
+                                    paddingVertical: 1,
+                                    paddingHorizontal: 5,
+                                    borderRadius: 3,
+                                  }}
+                                >
+                                  <Text
+                                    style={{
+                                      fontSize: 8,
+                                      color: colors.violet,
+                                      fontWeight: '700',
+                                      fontFamily: fonts.bold,
+                                      letterSpacing: 0.48,
+                                    }}
+                                  >
+                                    CUSTOM
+                                  </Text>
+                                </View>
+                              )}
+                            </View>
+                            <Text
+                              style={{
+                                fontSize: 10,
+                                color: colors.mutedHi,
+                                fontFamily: fonts.mono,
+                                marginTop: 1,
+                                fontWeight: '500',
+                              }}
+                            >
+                              {e.muscle} · {LIFT_EQUIP_LABEL[e.equip] || e.equip}
+                            </Text>
+                          </View>
+                          {isSel && <Icon name="check" size={13} color={colors.em} strokeWidth={2.5} />}
+                        </Pressable>
+                      );
+                    })}
+                    {filteredExercises.length === 0 && (
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          color: colors.mutedHi,
+                          textAlign: 'center',
+                          paddingVertical: 24,
+                          fontFamily: fonts.regular,
+                        }}
+                      >
+                        No exercises match &quot;{search}&quot;
+                      </Text>
+                    )}
+                  </View>
+                </>
+              ) : (
+                <View style={{ gap: 11 }}>
+                  <Pressable
+                    onPress={() => setPickerOpen(true)}
+                    style={[
+                      IS,
+                      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+                    ]}
+                  >
+                    <View style={{ gap: 1 }}>
+                      <Text style={{ fontWeight: '700', color: colors.white, fontSize: 13, fontFamily: fonts.bold }}>
+                        {exercise?.l || 'Pick exercise'}
+                      </Text>
+                      {exercise && (
+                        <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
+                          {exercise.muscle} · {LIFT_EQUIP_LABEL[exercise.equip] || exercise.equip}
+                        </Text>
+                      )}
+                    </View>
+                    <Icon name="chevR" size={13} color={colors.mutedHi} />
+                  </Pressable>
+
+                  <View>
+                    <Text style={LS}>Date</Text>
+                    <TextInput
+                      value={date}
+                      onChangeText={setDate}
+                      placeholder="YYYY-MM-DD"
+                      placeholderTextColor={colors.muted}
+                      style={IS}
+                    />
+                  </View>
+
+                  <View>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'baseline',
+                        marginBottom: 6,
+                      }}
+                    >
+                      <Text style={LS}>Sets</Text>
+                      <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                        weight × reps
+                      </Text>
+                    </View>
+                    <View style={{ gap: 5 }}>
+                      {sets.map((s, i) => (
+                        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                          <Text
+                            style={{
+                              fontSize: 10,
+                              color: colors.mutedHi,
+                              fontFamily: fonts.mono,
+                              fontWeight: '700',
+                              width: 24,
+                              textAlign: 'right',
+                            }}
+                          >
+                            {i + 1}.
+                          </Text>
+                          <TextInput
+                            value={s.weight}
+                            onChangeText={(v) => updateSet(i, 'weight', v)}
+                            keyboardType="decimal-pad"
+                            placeholder={isBodyweight ? 'bw +' : weightUnit}
+                            placeholderTextColor={colors.muted}
+                            style={[
+                              IS,
+                              { flex: 1, paddingVertical: 9, textAlign: 'center', fontFamily: fonts.mono, fontWeight: '700' },
+                            ]}
+                          />
+                          <Text style={{ color: colors.muted, fontFamily: fonts.regular, fontSize: 13, fontWeight: '600' }}>
+                            ×
+                          </Text>
+                          <TextInput
+                            value={s.reps}
+                            onChangeText={(v) => updateSet(i, 'reps', v)}
+                            keyboardType="number-pad"
+                            placeholder="reps"
+                            placeholderTextColor={colors.muted}
+                            style={[
+                              IS,
+                              { flex: 1, paddingVertical: 9, textAlign: 'center', fontFamily: fonts.mono, fontWeight: '700' },
+                            ]}
+                          />
+                          <Pressable
+                            onPress={() => removeSet(i)}
+                            style={{
+                              backgroundColor: colors.card,
+                              borderWidth: 1,
+                              borderColor: colors.border,
+                              borderRadius: 7,
+                              paddingVertical: 7,
+                              paddingHorizontal: 8,
+                            }}
+                          >
+                            <Icon name="x" size={11} color={colors.muted} />
+                          </Pressable>
+                        </View>
+                      ))}
+                    </View>
+                    <Pressable
+                      onPress={addSet}
+                      style={{
+                        marginTop: 7,
+                        backgroundColor: colors.emDim,
+                        borderWidth: 1,
+                        borderColor: colors.emLine,
+                        borderStyle: 'dashed',
+                        borderRadius: 9,
+                        paddingVertical: 8,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 5,
+                      }}
+                    >
+                      <Icon name="plus" size={11} color={colors.em} strokeWidth={2.4} />
+                      <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                        Add set
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  {validSets.length > 0 && (
+                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                      {[
+                        { l: '1RM est.', v: `${Math.round(toDisplay(previewBest))}${weightUnit}`, c: colors.em },
+                        { l: 'Volume', v: `${Math.round(toDisplay(previewVol))}${weightUnit}`, c: colors.white },
+                        { l: 'Sets', v: String(validSets.length), c: colors.white },
+                      ].map((t) => (
+                        <View
+                          key={t.l}
+                          style={{
+                            flex: 1,
+                            backgroundColor: colors.card,
+                            borderWidth: 1,
+                            borderColor: colors.border,
+                            borderRadius: 9,
+                            paddingVertical: 9,
+                            paddingHorizontal: 10,
+                            alignItems: 'center',
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 9,
+                              color: colors.mutedHi,
+                              fontWeight: '700',
+                              fontFamily: fonts.bold,
+                              letterSpacing: 0.72,
+                              textTransform: 'uppercase',
+                            }}
+                          >
+                            {t.l}
+                          </Text>
+                          <Text style={{ fontSize: 14, color: t.c, fontWeight: '800', fontFamily: fonts.mono, marginTop: 3 }}>
+                            {t.v}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+
+                  <View>
+                    <Text style={LS}>Notes (optional)</Text>
+                    <TextInput
+                      value={notes}
+                      onChangeText={setNotes}
+                      placeholder="How did it feel? RPE, form notes…"
+                      placeholderTextColor={colors.muted}
+                      multiline
+                      style={[IS, { minHeight: 56, textAlignVertical: 'top' }]}
+                    />
+                  </View>
+
+                  <Pressable
+                    onPress={save}
+                    disabled={!canSave}
+                    style={{
+                      backgroundColor: canSave ? colors.em : colors.card,
+                      borderWidth: canSave ? 0 : 1,
+                      borderColor: colors.border,
+                      paddingVertical: 13,
+                      borderRadius: 11,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '800',
+                        fontFamily: fonts.bold,
+                        color: canSave ? '#000' : colors.mutedHi,
+                        letterSpacing: -0.13,
+                      }}
+                    >
+                      {canSave ? 'Save session' : 'Add at least one set'}
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+
+      {showCustom && (
+        <CustomExerciseSheet
+          onClose={() => setShowCustom(false)}
+          onSave={(ex) => {
+            addCustomExercise(ex);
+            setExerciseId(ex.id);
+            setShowCustom(false);
+            setPickerOpen(false);
+            setSearch('');
+          }}
+        />
+      )}
+    </Modal>
+  );
+}
+
+// ── Log weight bottom sheet ──────────────────────────────────────────────────
+function WeightSheet({
+  initial,
+  weightUnit,
+  onClose,
+  onSubmit,
+}: {
+  initial: string;
+  weightUnit: string;
+  onClose: () => void;
+  onSubmit: (v: string, date: string) => void;
+}) {
+  const { colors } = useTheme();
+  const [draft, setDraft] = useState(initial);
+  // Defaults to today, but the user can edit it to log a past day.
+  const [date, setDate] = useState(todayStr());
+
+  const parsed = parseFloat(draft);
+  const valid = !isNaN(parsed) && parsed > 0;
+  const submit = () => {
+    if (!valid) return;
+    haptic('success');
+    onSubmit(draft, date);
+  };
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+          <Pressable style={{ flex: 1 }} onPress={onClose} />
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderWidth: 1,
+              borderColor: colors.border,
+              paddingTop: 22,
+              paddingHorizontal: 20,
+              paddingBottom: 28,
+            }}
+          >
+            <View
+              style={{
+                width: 40,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: colors.border,
+                alignSelf: 'center',
+                marginBottom: 16,
+              }}
+            />
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                marginBottom: 14,
+                gap: 10,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    fontSize: 11,
+                    color: colors.mutedHi,
+                    fontWeight: '600',
+                    fontFamily: fonts.bold,
+                    letterSpacing: 1.1,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  Body
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 19,
+                    fontWeight: '800',
+                    color: colors.white,
+                    fontFamily: fonts.bold,
+                    letterSpacing: -0.475,
+                    marginTop: 2,
+                  }}
+                >
+                  Log weight
+                </Text>
+              </View>
+              <Pressable
+                onPress={onClose}
+                style={{
+                  backgroundColor: colors.sub,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 9,
+                  width: 30,
+                  height: 30,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="x" size={13} color={colors.muted} />
+              </Pressable>
+            </View>
+            <Text
+              style={{
+                fontSize: 10,
+                color: colors.mutedHi,
+                fontWeight: '700',
+                fontFamily: fonts.bold,
+                letterSpacing: 1,
+                textTransform: 'uppercase',
+                marginBottom: 6,
+              }}
+            >
+              Date
+            </Text>
+            <TextInput
+              value={date}
+              onChangeText={setDate}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={colors.muted}
+              style={{
+                backgroundColor: colors.bg,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 10,
+                paddingVertical: 11,
+                paddingHorizontal: 13,
+                color: colors.white,
+                fontSize: 14,
+                fontFamily: fonts.mono,
+                fontWeight: '600',
+                marginBottom: 10,
+              }}
+            />
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              keyboardType="decimal-pad"
+              autoFocus
+              placeholder={weightUnit}
+              placeholderTextColor={colors.muted}
+              onSubmitEditing={submit}
+              style={{
+                backgroundColor: colors.bg,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 11,
+                paddingVertical: 14,
+                paddingHorizontal: 14,
+                color: colors.white,
+                fontSize: 24,
+                fontFamily: fonts.mono,
+                fontWeight: '800',
+                textAlign: 'center',
+              }}
+            />
+            <Pressable
+              onPress={submit}
+              disabled={!valid}
+              style={{
+                marginTop: 12,
+                backgroundColor: valid ? colors.em : colors.card,
+                borderWidth: valid ? 0 : 1,
+                borderColor: colors.border,
+                paddingVertical: 13,
+                borderRadius: 11,
+                alignItems: 'center',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontWeight: '800',
+                  fontFamily: fonts.bold,
+                  color: valid ? '#000' : colors.mutedHi,
+                  letterSpacing: -0.13,
+                }}
+              >
+                {valid ? 'Save' : `Enter a ${weightUnit} value`}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+// ── Screen ───────────────────────────────────────────────────────────────────
+export default function ProgressScreen() {
+  const { colors } = useTheme();
+  const { say } = useMascot();
+
+  const [unitSystem] = usePersistentState<string>('unitSystem', 'imperial');
+  const [weights, setWeights] = usePersistentState<WeightEntry[]>('weights_v2', []);
+  const [progressPhotos, setProgressPhotos] = usePersistentState<ProgressPhoto[]>(
+    'progressPhotos',
+    [],
+  );
+  const [customExercises, setCustomExercises] = usePersistentState<CustomExercise[]>(
+    'customExercises',
+    [],
+  );
+  const [liftSessions, setLiftSessions] = usePersistentState<LiftSession[]>('liftSessions_v2', []);
+
+  const [tab, setTab] = useState<'body' | 'lifts'>('body');
+  const [probeIdx, setProbeIdx] = useState<number | null>(null);
+  const [showWeightModal, setShowWeightModal] = useState(false);
+  const [showLiftLog, setShowLiftLog] = useState(false);
+  const [focusedExercise, setFocusedExercise] = useState('bench');
+
+  const isImperial = unitSystem === 'imperial';
+  const toDisplay = (kg: number) => (isImperial ? kgToLb(kg) : kg);
+  const fmtW = (kg: number, decimals = 1) => toDisplay(kg).toFixed(decimals);
+  const weightUnit = isImperial ? 'lb' : 'kg';
+  const today = todayStr();
+
+  const hasWeights = weights.length > 0;
+  const trend = hasWeights ? weights[weights.length - 1].kg - weights[0].kg : 0;
+  const latestKg = hasWeights ? weights[weights.length - 1].kg : null;
+  const probed =
+    probeIdx != null && probeIdx >= 0 && probeIdx < weights.length ? weights[probeIdx] : null;
+
+  // Insert a weight at a given date (replacing any same-date entry), then fire
+  // a trend-aware mascot line — the web's App-level logWeight (App.jsx:18875).
+  const logWeight = (kg: number, dateStr: string) => {
+    const priorEntries = weights.filter((w) => w.date !== dateStr);
+    const prior = priorEntries.length > 0 ? priorEntries[priorEntries.length - 1] : null;
+    setWeights((prev) => {
+      const filtered = prev.filter((w) => w.date !== dateStr);
+      return [...filtered, { date: dateStr, kg }].sort((a, b) => a.date.localeCompare(b.date));
+    });
+    const unit = isImperial ? 'lb' : 'kg';
+    const fmt = (v: number) => (isImperial ? v * 2.20462 : v).toFixed(1);
+    if (!prior) {
+      say(`Logged ${fmt(kg)} ${unit}. Few more days and I'll show you the trend.`, {
+        duration: 5000,
+        pose: 'happy',
+        urgent: true,
+      });
+    } else {
+      const delta = kg - prior.kg;
+      const absDelta = Math.abs(delta);
+      if (absDelta < 0.2) {
+        say(`Holding steady at ${fmt(kg)} ${unit}.`, { duration: 4500, pose: 'thinking', urgent: true });
+      } else if (delta < 0) {
+        say(`${fmt(kg)} ${unit} — down ${fmt(absDelta)} since last check-in.`, {
+          duration: 5000,
+          pose: 'proud',
+          urgent: true,
+        });
+      } else {
+        say(`${fmt(kg)} ${unit} — up ${fmt(absDelta)} since last check-in.`, {
+          duration: 5000,
+          pose: 'thinking',
+          urgent: true,
+        });
+      }
+    }
+  };
+
+  const submitWeight = (raw: string, dateStr: string) => {
+    const v = parseFloat(raw);
+    if (!isNaN(v) && v > 0) {
+      const kg = isImperial ? lbToKg(v) : v;
+      logWeight(parseFloat(kg.toFixed(2)), dateStr || today);
+      setShowWeightModal(false);
+    }
+  };
+
+  const addCustomExercise = (ex: CustomExercise) =>
+    setCustomExercises((prev) => [...prev, ex]);
+
+  // Pick an image from the library, copy it into the app's document directory
+  // so the URI survives reloads (the web stored a base64 dataURL instead).
+  const onAddPhoto = async () => {
+    haptic('light');
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return;
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.8,
+    });
+    if (res.canceled || !res.assets?.[0]) return;
+    const asset = res.assets[0];
+    let uri = asset.uri;
+    try {
+      const ext = (asset.uri.split('.').pop() || 'jpg').split('?')[0];
+      const dest = `${FileSystem.documentDirectory}progress_${Date.now()}.${ext}`;
+      await FileSystem.copyAsync({ from: asset.uri, to: dest });
+      uri = dest;
+    } catch {
+      // Copy failed — fall back to the picker URI.
+    }
+    setProgressPhotos((prev) => [
+      ...prev,
+      { id: `p_${Date.now()}`, dataUrl: uri, date: today, weightKg: latestKg },
+    ]);
+  };
+
+  const removeProgressPhoto = (id: string) => {
+    const photo = progressPhotos.find((p) => p.id === id);
+    if (photo && photo.dataUrl.startsWith('file://')) {
+      FileSystem.deleteAsync(photo.dataUrl, { idempotent: true }).catch(() => {});
+    }
+    setProgressPhotos((prev) => prev.filter((p) => p.id !== id));
+  };
+
+  // Per-exercise summaries for the Lifts tab.
+  const exerciseSummary = LIFT_EXERCISES.map((ex) => {
+    const exSessions = liftSessions.filter((s) => s.exerciseId === ex.id);
+    if (exSessions.length === 0)
+      return {
+        ex,
+        sessions: [] as LiftSession[],
+        best1RM: 0,
+        lastDate: null as string | null,
+        totalVolume: 0,
+      };
+    const all1RMs = exSessions.flatMap((s) => s.sets.map((set) => estimate1RM(set.weight, set.reps)));
+    const best1RM = Math.max(0, ...all1RMs);
+    const lastDate = exSessions[exSessions.length - 1].date;
+    const totalVolume = exSessions.reduce((sum, s) => sum + sessionVolume(s.sets), 0);
+    return { ex, sessions: exSessions, best1RM, lastDate, totalVolume };
+  });
+  const tracked = exerciseSummary.filter((s) => s.sessions.length > 0);
+  const focused = exerciseSummary.find((s) => s.ex.id === focusedExercise) || tracked[0];
+
+  const detectPlateau = (sessions: LiftSession[]) => {
+    if (sessions.length < 4) return false;
+    const recent = sessions.slice(-4).map((s) => sessionBest1RM(s.sets));
+    const best = Math.max(...recent.slice(0, -1));
+    return recent[recent.length - 1] <= best;
+  };
+
+  const focusedRMs = focused?.sessions.map((s) => sessionBest1RM(s.sets)) || [];
+
+  const kicker = {
+    fontSize: 10,
+    color: colors.mutedHi,
+    fontWeight: '700' as const,
+    fontFamily: fonts.bold,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase' as const,
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 12 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Screen header — centered per user request (web is left-aligned). */}
+        <View style={{ marginBottom: 2 }}>
+          <Text
+            style={{
+              fontSize: 11,
+              color: colors.mutedHi,
+              fontWeight: '600',
+              fontFamily: fonts.bold,
+              letterSpacing: 1.1,
+              textTransform: 'uppercase',
+              textAlign: 'center',
+            }}
+          >
+            How you&apos;re doing
+          </Text>
+          <Text
+            style={{
+              fontSize: 28,
+              fontWeight: '800',
+              color: colors.white,
+              fontFamily: fonts.bold,
+              lineHeight: 30.8,
+              marginTop: 3,
+              letterSpacing: -0.84,
+              textAlign: 'center',
+            }}
+          >
+            Progress
+          </Text>
+        </View>
+
+        {/* Tab strip */}
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: 4,
+            backgroundColor: colors.card,
+            padding: 4,
+            borderRadius: 11,
+            borderWidth: 1,
+            borderColor: colors.border,
+          }}
+        >
+          {[
+            { id: 'body', l: 'Body', ic: 'body' as IconName },
+            { id: 'lifts', l: 'Lifts', ic: 'vial' as IconName },
+          ].map((t) => {
+            const active = tab === t.id;
+            return (
+              <Pressable
+                key={t.id}
+                onPress={() => setTab(t.id as 'body' | 'lifts')}
+                style={{
+                  flex: 1,
+                  backgroundColor: active ? colors.em : 'transparent',
+                  borderRadius: 8,
+                  paddingVertical: 7,
+                  paddingHorizontal: 4,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 5,
+                }}
+              >
+                <Icon
+                  name={t.ic}
+                  size={11}
+                  color={active ? '#000' : colors.mutedHi}
+                  strokeWidth={active ? 2.2 : 1.8}
+                />
+                <Text
+                  style={{
+                    fontSize: 10.5,
+                    fontWeight: '700',
+                    fontFamily: fonts.bold,
+                    color: active ? '#000' : colors.mutedHi,
+                  }}
+                >
+                  {t.l}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Animated.View key={tab} entering={FadeIn.duration(280)} style={{ gap: 12 }}>
+          {tab === 'body' && (
+            <>
+              {/* Weight hero card */}
+              <View
+                style={{
+                  backgroundColor: colors.cardHi,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 14,
+                  paddingTop: 14,
+                  paddingHorizontal: 14,
+                  paddingBottom: 10,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start',
+                    marginBottom: 9,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        color: colors.mutedHi,
+                        fontWeight: '700',
+                        fontFamily: fonts.bold,
+                        letterSpacing: 1,
+                        textTransform: 'uppercase',
+                      }}
+                    >
+                      {probed
+                        ? new Date(probed.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                        : 'Latest weight'}
+                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5, marginTop: 3 }}>
+                      <Text
+                        style={{
+                          fontSize: 30,
+                          color: colors.white,
+                          fontWeight: '800',
+                          fontFamily: fonts.bold,
+                          letterSpacing: -0.9,
+                        }}
+                      >
+                        {hasWeights ? fmtW(probed ? probed.kg : (latestKg as number)) : '—'}
+                      </Text>
+                      <Text style={{ fontSize: 13, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
+                        {weightUnit}
+                      </Text>
+                    </View>
+                    {hasWeights && weights.length > 1 ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 5 }}>
+                        <Icon
+                          name="trend"
+                          size={11}
+                          color={trend < 0 ? '#10b981' : trend > 0 ? '#fb7185' : colors.mutedHi}
+                        />
+                        <Text
+                          style={{
+                            fontSize: 11,
+                            color: trend < 0 ? '#10b981' : trend > 0 ? '#fb7185' : colors.mutedHi,
+                            fontWeight: '700',
+                            fontFamily: fonts.mono,
+                          }}
+                        >
+                          {trend > 0 ? '+' : ''}
+                          {(isImperial ? kgToLb(trend) : trend).toFixed(1)} {weightUnit} · {weights.length}d log
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          color: colors.mutedHi,
+                          marginTop: 5,
+                          fontFamily: fonts.regular,
+                          fontWeight: '500',
+                        }}
+                      >
+                        {hasWeights
+                          ? 'Log another day to see your trend.'
+                          : 'Log your first weight to start tracking.'}
+                      </Text>
+                    )}
+                  </View>
+                  <Pressable
+                    onPress={() => {
+                      haptic('light');
+                      setShowWeightModal(true);
+                    }}
+                    style={{
+                      backgroundColor: colors.em,
+                      borderRadius: 9,
+                      paddingVertical: 7,
+                      paddingHorizontal: 11,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                    }}
+                  >
+                    <Icon name="plus" size={11} color="#000" strokeWidth={2.5} />
+                    <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.11 }}>
+                      Log
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {hasWeights ? (
+                  <WeightChart
+                    weights={weights}
+                    probeIdx={probeIdx}
+                    onProbe={setProbeIdx}
+                    fmtW={fmtW}
+                    weightUnit={weightUnit}
+                  />
+                ) : (
+                  <View style={{ height: 130, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: colors.mutedHi, fontSize: 11, fontFamily: fonts.regular }}>
+                      No data yet — your graph appears after the first log.
+                    </Text>
+                  </View>
+                )}
+                {hasWeights && (
+                  <Text
+                    style={{
+                      fontSize: 9.5,
+                      color: colors.muted,
+                      fontFamily: fonts.regular,
+                      textAlign: 'center',
+                      marginTop: 4,
+                      letterSpacing: 0.38,
+                    }}
+                  >
+                    Drag across the line to scrub day-to-day
                   </Text>
                 )}
               </View>
-            );
-          })}
-        </Card>
-      )}
-      <Card>
-        <View style={{ gap: 10 }}>
-          <Text style={[styles.measHead, { color: colors.white }]}>Log measurements ({unit})</Text>
-          {MEASURE_FIELDS.map((f) => (
-            <TextField
-              key={f.key}
-              label={f.label.toUpperCase()}
-              value={form[f.key] ?? ''}
-              onChangeText={(v) => setForm((p) => ({ ...p, [f.key]: v }))}
-              keyboardType="decimal-pad"
-              placeholder="0"
-            />
-          ))}
-          <PrimaryButton label="Save measurements" icon="save" onPress={save} />
-        </View>
-      </Card>
-      {entries.length === 0 && (
-        <EmptyState
-          icon="body"
-          title="No measurements yet"
-          sub="Log waist, chest, arms and more to track body composition over time."
+
+              {/* Progress photos */}
+              <View>
+                {/* Centered per user request (web is a left/right row). */}
+                <View style={{ alignItems: 'center', marginBottom: 7 }}>
+                  <Text
+                    style={{
+                      fontSize: 10,
+                      color: colors.mutedHi,
+                      fontWeight: '700',
+                      fontFamily: fonts.bold,
+                      letterSpacing: 1.2,
+                      textTransform: 'uppercase',
+                      textAlign: 'center',
+                    }}
+                  >
+                    Progress photos
+                  </Text>
+                  {progressPhotos.length > 0 && (
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        color: colors.mutedHi,
+                        fontFamily: fonts.mono,
+                        fontWeight: '500',
+                        marginTop: 2,
+                        textAlign: 'center',
+                      }}
+                    >
+                      {progressPhotos.length} saved
+                    </Text>
+                  )}
+                </View>
+
+                {progressPhotos.length === 0 ? (
+                  <View
+                    style={{
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      borderStyle: 'dashed',
+                      borderRadius: 13,
+                      paddingVertical: 22,
+                      paddingHorizontal: 16,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 54,
+                        height: 54,
+                        borderRadius: 13,
+                        backgroundColor: colors.emDim,
+                        borderWidth: 1,
+                        borderColor: colors.emLine,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        marginBottom: 9,
+                      }}
+                    >
+                      <Icon name="camera" size={24} color={colors.em} strokeWidth={1.9} />
+                    </View>
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        color: colors.text,
+                        fontWeight: '700',
+                        fontFamily: fonts.bold,
+                        letterSpacing: -0.195,
+                      }}
+                    >
+                      Take a progress photo
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        color: colors.mutedHi,
+                        marginTop: 3,
+                        fontFamily: fonts.regular,
+                        lineHeight: 16.5,
+                        textAlign: 'center',
+                      }}
+                    >
+                      I&apos;ll keep them here side-by-side so you can see the change over time.
+                    </Text>
+                    <Pressable
+                      onPress={onAddPhoto}
+                      style={{
+                        marginTop: 11,
+                        backgroundColor: colors.emDim,
+                        borderWidth: 1,
+                        borderColor: colors.emLine,
+                        borderRadius: 9,
+                        paddingVertical: 7,
+                        paddingHorizontal: 13,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                      }}
+                    >
+                      <Icon name="plus" size={11} color={colors.em} strokeWidth={2.4} />
+                      <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                        Add photo
+                      </Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {[...progressPhotos].reverse().map((p) => (
+                      <View
+                        key={p.id}
+                        style={{
+                          width: '48.5%',
+                          backgroundColor: colors.card,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          borderRadius: 11,
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <Image
+                          source={{ uri: p.dataUrl }}
+                          style={{ width: '100%', aspectRatio: 1 }}
+                          contentFit="cover"
+                        />
+                        <View style={{ paddingVertical: 7, paddingHorizontal: 9 }}>
+                          <Text
+                            style={{
+                              fontSize: 10.5,
+                              color: colors.white,
+                              fontWeight: '700',
+                              fontFamily: fonts.mono,
+                              letterSpacing: -0.05,
+                            }}
+                          >
+                            {new Date(p.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                          </Text>
+                          {p.weightKg != null && (
+                            <Text style={{ fontSize: 9.5, color: colors.em, fontFamily: fonts.mono, fontWeight: '600', marginTop: 1 }}>
+                              {fmtW(p.weightKg)} {weightUnit}
+                            </Text>
+                          )}
+                        </View>
+                        <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.sub }}>
+                          <Pressable
+                            // TODO: wire to the Social PostComposer once screen 4 (Social) is converted.
+                            onPress={() => haptic('light')}
+                            style={{
+                              flex: 1,
+                              paddingVertical: 7,
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: 4,
+                            }}
+                          >
+                            <Icon name="send" size={10} color={colors.em} strokeWidth={2.2} />
+                            <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                              Share
+                            </Text>
+                          </Pressable>
+                          <View style={{ width: 1, backgroundColor: colors.sub }} />
+                          <Pressable
+                            onPress={() => {
+                              haptic('medium');
+                              removeProgressPhoto(p.id);
+                            }}
+                            style={{
+                              flex: 1,
+                              paddingVertical: 7,
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: 4,
+                            }}
+                          >
+                            <Icon name="x" size={10} color={colors.muted} strokeWidth={2.2} />
+                            <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.muted }}>
+                              Remove
+                            </Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    ))}
+                    {/* Add-another tile */}
+                    <Pressable
+                      onPress={onAddPhoto}
+                      style={{
+                        width: '48.5%',
+                        aspectRatio: 1,
+                        backgroundColor: colors.card,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        borderStyle: 'dashed',
+                        borderRadius: 11,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 7,
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: 9,
+                          backgroundColor: colors.emDim,
+                          borderWidth: 1,
+                          borderColor: colors.emLine,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Icon name="plus" size={16} color={colors.em} strokeWidth={2.4} />
+                      </View>
+                      <Text style={{ color: colors.em, fontFamily: fonts.bold, fontWeight: '700', fontSize: 11 }}>
+                        Add photo
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
+              </View>
+            </>
+          )}
+
+          {tab === 'lifts' && (
+            <>
+              {/* Log session CTA */}
+              <Pressable
+                onPress={() => {
+                  haptic('light');
+                  setShowLiftLog(true);
+                }}
+                style={{
+                  backgroundColor: colors.em,
+                  borderRadius: 11,
+                  paddingVertical: 12,
+                  paddingHorizontal: 14,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 7,
+                }}
+              >
+                <Icon name="plus" size={13} color="#000" strokeWidth={2.5} />
+                <Text style={{ fontSize: 12.5, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.125 }}>
+                  Log a lift
+                </Text>
+              </Pressable>
+
+              <RepMaxCalc weightUnit={weightUnit} />
+
+              {/* Focused exercise card */}
+              {focused && focused.sessions.length > 0 && (
+                <View
+                  style={{
+                    backgroundColor: colors.cardHi,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 14,
+                    paddingTop: 14,
+                    paddingHorizontal: 14,
+                    paddingBottom: 10,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      marginBottom: 8,
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={{
+                          fontSize: 10,
+                          color: colors.mutedHi,
+                          fontWeight: '700',
+                          fontFamily: fonts.bold,
+                          letterSpacing: 1,
+                          textTransform: 'uppercase',
+                        }}
+                      >
+                        {focused.ex.muscle} · 1RM est.
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 24,
+                          color: colors.white,
+                          fontWeight: '800',
+                          fontFamily: fonts.bold,
+                          letterSpacing: -0.72,
+                          marginTop: 3,
+                        }}
+                      >
+                        {focused.ex.l}
+                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 5 }}>
+                        <Text
+                          style={{
+                            fontSize: 30,
+                            color: colors.em,
+                            fontWeight: '800',
+                            fontFamily: fonts.mono,
+                            letterSpacing: -0.9,
+                          }}
+                        >
+                          {Math.round(toDisplay(focused.best1RM))}
+                        </Text>
+                        <Text style={{ fontSize: 13, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
+                          {weightUnit}
+                        </Text>
+                      </View>
+                    </View>
+                    {detectPlateau(focused.sessions) && (
+                      <View
+                        style={{
+                          backgroundColor: 'rgba(251,191,36,0.1)',
+                          borderWidth: 1,
+                          borderColor: 'rgba(251,191,36,0.3)',
+                          paddingVertical: 4,
+                          paddingHorizontal: 7,
+                          borderRadius: 5,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 9,
+                            color: '#fbbf24',
+                            fontWeight: '800',
+                            fontFamily: fonts.bold,
+                            letterSpacing: 0.54,
+                            textTransform: 'uppercase',
+                          }}
+                        >
+                          Stalling
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  {focusedRMs.length > 1 && <LiftChart rms={focusedRMs} />}
+                  <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
+                    {[
+                      { l: 'Sessions', v: String(focused.sessions.length) },
+                      {
+                        l: 'Last',
+                        v: focused.lastDate
+                          ? `${Math.round((Date.now() - new Date(focused.lastDate).getTime()) / 86400000)}d`
+                          : '—',
+                      },
+                      {
+                        l: `Volume ${weightUnit}`,
+                        v: Math.round(toDisplay(focused.totalVolume)).toLocaleString(),
+                      },
+                    ].map((s) => (
+                      <View
+                        key={s.l}
+                        style={{
+                          flex: 1,
+                          backgroundColor: colors.surface,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          borderRadius: 8,
+                          paddingVertical: 7,
+                          paddingHorizontal: 6,
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 9,
+                            color: colors.mutedHi,
+                            fontWeight: '700',
+                            fontFamily: fonts.bold,
+                            letterSpacing: 0.72,
+                            textTransform: 'uppercase',
+                          }}
+                        >
+                          {s.l}
+                        </Text>
+                        <Text style={{ fontSize: 13, color: colors.white, fontWeight: '800', fontFamily: fonts.mono, marginTop: 3 }}>
+                          {s.v}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              {/* Exercise selector */}
+              <View>
+                <Text style={[kicker, { marginBottom: 7, textAlign: 'center' }]}>Tracked lifts</Text>
+                {tracked.length === 0 ? (
+                  <View
+                    style={{
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      borderStyle: 'dashed',
+                      borderRadius: 12,
+                      paddingVertical: 18,
+                      paddingHorizontal: 16,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text
+                      style={{ fontSize: 12, color: colors.text, fontWeight: '600', fontFamily: fonts.regular, textAlign: 'center' }}
+                    >
+                      Log a lift and I&apos;ll track your numbers here.
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 10.5,
+                        color: colors.mutedHi,
+                        marginTop: 3,
+                        fontFamily: fonts.regular,
+                        lineHeight: 15.75,
+                        textAlign: 'center',
+                      }}
+                    >
+                      Tap &quot;Log a lift&quot; above whenever you&apos;re done with a set.
+                    </Text>
+                  </View>
+                ) : (
+                  // Centered 3-up tile grid (user request): a single tracked
+                  // lift centers; up to three sit per row, then wrap to a new
+                  // row. justifyContent centers any partial last row too.
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      flexWrap: 'wrap',
+                      justifyContent: 'center',
+                      gap: 5,
+                    }}
+                  >
+                    {tracked.map((s) => {
+                      const sel = s.ex.id === focusedExercise;
+                      return (
+                        <Pressable
+                          key={s.ex.id}
+                          onPress={() => {
+                            haptic('tick');
+                            setFocusedExercise(s.ex.id);
+                          }}
+                          style={{
+                            width: '31.5%',
+                            backgroundColor: sel ? colors.emDim : colors.card,
+                            borderWidth: 1,
+                            borderColor: sel ? colors.emLine : colors.border,
+                            borderRadius: 9,
+                            paddingVertical: 7,
+                            paddingHorizontal: 8,
+                            alignItems: 'center',
+                            gap: 2,
+                          }}
+                        >
+                          <Text
+                            numberOfLines={2}
+                            style={{
+                              fontSize: 11,
+                              fontWeight: '700',
+                              fontFamily: fonts.bold,
+                              color: sel ? colors.em : colors.mutedHi,
+                              textAlign: 'center',
+                            }}
+                          >
+                            {s.ex.l}
+                          </Text>
+                          <Text
+                            style={{
+                              fontSize: 10,
+                              color: sel ? colors.em : colors.muted,
+                              fontFamily: fonts.mono,
+                              fontWeight: '600',
+                              textAlign: 'center',
+                            }}
+                          >
+                            {Math.round(toDisplay(s.best1RM))}
+                            {weightUnit}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+
+              {/* Recent sessions */}
+              {liftSessions.length > 0 && (
+                <View>
+                  <Text style={[kicker, { marginBottom: 7, textAlign: 'center' }]}>Recent sessions</Text>
+                  <View style={{ gap: 5 }}>
+                    {[...liftSessions]
+                      .sort((a, b) => b.date.localeCompare(a.date))
+                      .slice(0, 6)
+                      .map((s) => {
+                        const ex = LIFT_EXERCISES.find((e) => e.id === s.exerciseId);
+                        const best = sessionBest1RM(s.sets);
+                        const vol = sessionVolume(s.sets);
+                        const daysAgo = Math.round((Date.now() - new Date(s.date).getTime()) / 86400000);
+                        const dayLabel = daysAgo === 0 ? 'Today' : daysAgo === 1 ? 'Yesterday' : `${daysAgo}d ago`;
+                        return (
+                          <View
+                            key={s.id}
+                            style={{
+                              backgroundColor: colors.card,
+                              borderWidth: 1,
+                              borderColor: colors.border,
+                              borderRadius: 9,
+                              paddingVertical: 9,
+                              paddingHorizontal: 11,
+                            }}
+                          >
+                            <View
+                              style={{
+                                flexDirection: 'row',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                marginBottom: 4,
+                              }}
+                            >
+                              <Text
+                                style={{
+                                  fontSize: 12,
+                                  color: colors.white,
+                                  fontWeight: '700',
+                                  fontFamily: fonts.bold,
+                                  letterSpacing: -0.06,
+                                }}
+                              >
+                                {ex?.l || s.exerciseId}
+                              </Text>
+                              <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
+                                {dayLabel}
+                              </Text>
+                            </View>
+                            <View style={{ flexDirection: 'row', gap: 5, flexWrap: 'wrap' }}>
+                              {s.sets.map((set, i) => (
+                                <View
+                                  key={i}
+                                  style={{
+                                    backgroundColor: colors.surface,
+                                    borderWidth: 1,
+                                    borderColor: colors.border,
+                                    paddingVertical: 2,
+                                    paddingHorizontal: 6,
+                                    borderRadius: 4,
+                                  }}
+                                >
+                                  <Text style={{ fontSize: 10, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>
+                                    {Math.round(toDisplay(set.weight) * 10) / 10}×{set.reps}
+                                  </Text>
+                                </View>
+                              ))}
+                            </View>
+                            <View style={{ flexDirection: 'row', gap: 11, marginTop: 5 }}>
+                              <Text style={{ fontSize: 9.5, color: colors.em, fontFamily: fonts.mono, fontWeight: '700' }}>
+                                1RM est. {Math.round(toDisplay(best))}
+                                {weightUnit}
+                              </Text>
+                              <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                                vol {Math.round(toDisplay(vol))}
+                                {weightUnit}
+                              </Text>
+                            </View>
+                          </View>
+                        );
+                      })}
+                  </View>
+                </View>
+              )}
+            </>
+          )}
+        </Animated.View>
+      </ScrollView>
+
+      {showWeightModal && (
+        <WeightSheet
+          initial={hasWeights ? fmtW(latestKg as number) : ''}
+          weightUnit={weightUnit}
+          onClose={() => setShowWeightModal(false)}
+          onSubmit={submitWeight}
         />
       )}
-    </View>
+
+      {showLiftLog && (
+        <LogLiftSheet
+          unitSystem={unitSystem}
+          customExercises={customExercises}
+          addCustomExercise={addCustomExercise}
+          onClose={() => setShowLiftLog(false)}
+          onSave={(session) => {
+            // PR detection — compare the new session's best 1RM against the
+            // prior max for the same exercise, then fire the mascot.
+            const prior = liftSessions.filter((s) => s.exerciseId === session.exerciseId);
+            const priorBest =
+              prior.length > 0 ? Math.max(...prior.map((s) => sessionBest1RM(s.sets))) : 0;
+            const newBest = sessionBest1RM(session.sets);
+            setLiftSessions((prev) =>
+              [...prev, { id: `ls_${Date.now()}`, ...session }].sort((a, b) =>
+                a.date.localeCompare(b.date),
+              ),
+            );
+            setShowLiftLog(false);
+            haptic('medium');
+            const allEx = [...LIFT_EXERCISES, ...customExercises];
+            const ex = allEx.find((e) => e.id === session.exerciseId);
+            if (newBest > priorBest && priorBest > 0) {
+              const unit = isImperial ? 'lb' : 'kg';
+              const fmt = (v: number) => (isImperial ? v * 2.20462 : v).toFixed(1);
+              say(`New PR on ${ex?.l || session.exerciseId} — est. 1RM ${fmt(newBest)} ${unit}.`, {
+                duration: 6000,
+                pose: 'celebrating',
+                urgent: true,
+              });
+            } else if (priorBest === 0) {
+              say(
+                `First ${ex?.l || session.exerciseId} session logged. Few more and I'll show your trend.`,
+                { duration: 5000, pose: 'happy', urgent: true },
+              );
+            }
+          }}
+        />
+      )}
+    </SafeAreaView>
   );
 }
-
-export default function ProgressScreen() {
-  const [unitSystem] = usePersistentState<string>('unitSystem', 'metric');
-  const weightUnit = unitSystem === 'imperial' ? 'lb' : 'kg';
-  const lengthUnit = unitSystem === 'imperial' ? 'in' : 'cm';
-  const [tab, setTab] = useState('weight');
-  const [refreshing, setRefreshing] = useState(false);
-
-  // TODO: re-sync progress data from the backend here once it exists.
-  const onRefresh = () => {
-    setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 600);
-  };
-
-  return (
-    <ScreenScroll refreshing={refreshing} onRefresh={onRefresh}>
-      <Segmented
-        options={[
-          { key: 'weight', label: 'Weight' },
-          { key: 'lifts', label: 'Lifts' },
-          { key: 'measure', label: 'Measure' },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
-      {tab === 'weight' && <WeightTab unit={weightUnit} />}
-      {tab === 'lifts' && <LiftsTab unit={weightUnit} />}
-      {tab === 'measure' && <MeasurementsTab unit={lengthUnit} />}
-    </ScreenScroll>
-  );
-}
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  rowDate: { fontSize: 11, marginTop: 1 },
-  rowVal: { fontSize: 13.5, fontWeight: '700' },
-  prVal: { fontSize: 14, fontWeight: '800' },
-  measHead: { fontSize: 14, fontWeight: '800' },
-  measRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
-  measLabel: { flex: 1, fontSize: 13, fontWeight: '600' },
-  measVal: { fontSize: 13.5, fontWeight: '800', width: 80, textAlign: 'right' },
-  measDelta: { fontSize: 12, fontWeight: '700', width: 52, textAlign: 'right' },
-});
