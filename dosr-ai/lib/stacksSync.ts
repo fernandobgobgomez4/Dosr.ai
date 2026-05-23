@@ -1,0 +1,169 @@
+// Stacks / Protocols sync — pull/push between the local `protocols` array
+// (AppDataContext) and the Supabase `stacks` table. Local-first: AppDataContext
+// stays the primary store; these mirror it to/from the cloud.
+//
+// The `stacks` table is row-per-compound, so one local Protocol fans out to N
+// rows (one per item) sharing a stack_local_id / stack_name. Pull groups them
+// back into Protocols. Push is "replace-all" (delete the user's rows, insert
+// the current set) — simple and idempotent for a single-user, local-first app.
+//
+// dose_raw holds the exact dose string the user typed and is the source of
+// truth on read; dose_amount/dose_unit are a parsed, queryable convenience.
+import { supabase } from './supabase';
+import { LIBRARY } from './compounds';
+import type { Protocol, ProtocolItem } from './AppDataContext';
+
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+const optStr = (v: unknown): string | undefined =>
+  typeof v === 'string' && v ? v : undefined;
+const optNum = (v: unknown): number | undefined =>
+  typeof v === 'number' ? v : undefined;
+
+// "250mcg" → { amount: 250, unit: "mcg" }. Best-effort; dose_raw keeps the
+// original so a non-numeric dose ("as directed") survives even when this can't
+// parse it.
+function parseDose(dose?: string): { amount: number | null; unit: string | null } {
+  if (!dose) return { amount: null, unit: null };
+  const m = dose.trim().match(/^([\d.]+)\s*(.*)$/);
+  if (!m) return { amount: null, unit: dose.trim() || null };
+  const amount = parseFloat(m[1]);
+  return { amount: Number.isNaN(amount) ? null : amount, unit: m[2]?.trim() || null };
+}
+
+function compoundMeta(name: string): { id: string | null; cat: string | null } {
+  const found = LIBRARY.find((c) => c.name === name);
+  return found ? { id: String(found.id), cat: found.cat } : { id: null, cat: null };
+}
+
+// freq is `string | { type, ... }` locally. Object freqs are JSON-encoded into
+// the text column and parsed back on read.
+function freqToText(freq: ProtocolItem['freq']): string | null {
+  if (freq == null) return null;
+  return typeof freq === 'string' ? freq : JSON.stringify(freq);
+}
+function freqFromText(v: unknown): ProtocolItem['freq'] {
+  const s = typeof v === 'string' ? v : '';
+  if (s.startsWith('{')) {
+    try {
+      return JSON.parse(s);
+    } catch {
+      /* not valid JSON — treat as a plain label */
+    }
+  }
+  return s;
+}
+
+// A `date` column wants YYYY-MM-DD; the app stores an ISO timestamp. Slice the
+// date part; anything that isn't an ISO-ish date becomes null.
+function toDateOnly(s?: string): string | null {
+  if (typeof s !== 'string') return null;
+  const m = s.match(/^\d{4}-\d{2}-\d{2}/);
+  return m ? m[0] : null;
+}
+
+// Read the user's stack rows and regroup them into local Protocols.
+//
+// Returns null on a genuine error (network / RLS) so the caller can SKIP
+// pushing — a failed read must never lead to wiping the cloud. [] means the
+// read succeeded and there are no rows.
+//
+// Rows predating the 0002 migration (no stack_local_id / stack_name) are still
+// surfaced: they group by name when present, otherwise collapse into a single
+// "Imported Stack" so existing data isn't hidden.
+export async function pullStacks(userId: string): Promise<Protocol[] | null> {
+  const { data, error } = await supabase.from('stacks').select('*').eq('user_id', userId);
+  if (error) {
+    console.warn('[stacksSync] pull failed:', error.message);
+    return null;
+  }
+  const rows = (data ?? []) as Record<string, unknown>[];
+
+  const groups = new Map<string, Record<string, unknown>[]>();
+  for (const row of rows) {
+    const lid = row.stack_local_id;
+    const key =
+      typeof lid === 'number'
+        ? `id:${lid}`
+        : str(row.stack_name)
+          ? `nm:${str(row.stack_name)}`
+          : '__imported__';
+    const arr = groups.get(key) ?? [];
+    arr.push(row);
+    groups.set(key, arr);
+  }
+
+  let synth = 0;
+  const protocols: Protocol[] = [];
+  for (const rs of groups.values()) {
+    rs.sort((a, b) => (optNum(a.item_order) ?? 0) - (optNum(b.item_order) ?? 0));
+    const first = rs[0];
+    const lid = first.stack_local_id;
+    const id = typeof lid === 'number' ? lid : Date.now() * 1000 + synth++;
+    const items: ProtocolItem[] = rs.map((r) => {
+      const rebuilt =
+        typeof r.dose_amount === 'number' ? `${r.dose_amount}${str(r.dose_unit)}` : '';
+      return {
+        compound: str(r.compound_name),
+        dose: optStr(r.dose_raw) ?? rebuilt,
+        freq: freqFromText(r.frequency),
+      };
+    });
+    protocols.push({
+      id,
+      name: str(first.stack_name) || 'Imported Stack',
+      items,
+      weeks: optNum(first.weeks),
+      cycleOnWeeks: optNum(first.cycle_on),
+      cycleOffWeeks: optNum(first.cycle_off),
+      startDate: optStr(first.started_at),
+    });
+  }
+  return protocols;
+}
+
+// Replace the user's stack rows with the current local set. Delete-then-insert;
+// abort before inserting if the delete fails so we never leave the cloud wiped
+// on a half-failed write. Returns true only on a fully confirmed write.
+export async function pushStacks(userId: string, protocols: Protocol[]): Promise<boolean> {
+  const del = await supabase.from('stacks').delete().eq('user_id', userId);
+  if (del.error) {
+    console.warn('[stacksSync] push (delete) failed:', del.error.message);
+    return false;
+  }
+
+  const rows: Record<string, unknown>[] = [];
+  for (const p of protocols) {
+    const items = Array.isArray(p.items) ? p.items : [];
+    items.forEach((item, idx) => {
+      const parsed = parseDose(item.dose);
+      const meta = compoundMeta(item.compound);
+      rows.push({
+        user_id: userId,
+        stack_local_id: p.id,
+        stack_name: p.name || null,
+        weeks: typeof p.weeks === 'number' ? p.weeks : null,
+        cycle_on: typeof p.cycleOnWeeks === 'number' ? p.cycleOnWeeks : null,
+        cycle_off: typeof p.cycleOffWeeks === 'number' ? p.cycleOffWeeks : null,
+        item_order: idx,
+        compound_name: item.compound || null,
+        compound_id: meta.id,
+        category: meta.cat,
+        dose_raw: item.dose || null,
+        dose_amount: parsed.amount,
+        dose_unit: parsed.unit,
+        frequency: freqToText(item.freq),
+        is_active: true,
+        notes: null,
+        started_at: toDateOnly(p.startDate),
+      });
+    });
+  }
+
+  if (rows.length === 0) return true;
+  const ins = await supabase.from('stacks').insert(rows);
+  if (ins.error) {
+    console.warn('[stacksSync] push (insert) failed:', ins.error.message);
+    return false;
+  }
+  return true;
+}

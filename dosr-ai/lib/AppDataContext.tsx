@@ -88,11 +88,13 @@ export const HOME_SECTIONS_DEFAULT: HomeSection[] = [
 
 type AppDataValue = {
   doses: Dose[];
+  setDoses: (d: Dose[]) => void; // whole-array replace, for cloud hydration
   addDose: (d: Omit<Dose, 'id'> & { id?: number }) => void;
   removeDose: (id: number) => void;
   editDose: (id: number, patch: Partial<Dose>) => void;
 
   protocols: Protocol[];
+  setProtocols: (p: Protocol[]) => void; // whole-array replace, for cloud hydration
   addProtocol: (p: Omit<Protocol, 'id'> & { id?: number }) => void;
   removeProtocol: (id: number) => void;
   updateProtocol: (id: number, patch: Partial<Protocol>) => void;
@@ -101,21 +103,26 @@ type AppDataValue = {
   reorderProtocol: (id: number, direction: -1 | 1) => void;
 
   customCompounds: CustomCompound[];
+  setCustomCompounds: (c: CustomCompound[]) => void; // whole-array replace, for cloud hydration
   addCustomCompound: (c: Omit<CustomCompound, 'id'> & { id?: number }) => void;
 
   posts: SocialPost[];
+  setPosts: (p: SocialPost[]) => void; // whole-array replace, for cloud hydration
   addPost: (p: Omit<SocialPost, 'ts'> & { ts?: number }) => void;
   removePost: (id: string) => void;
   postComments: Record<string, PostComment[]>;
+  setPostComments: (c: Record<string, PostComment[]>) => void; // whole-record replace, for cloud hydration
   addComment: (postId: string, body: string) => void;
   toggleCommentLike: (postId: string, commentId: string) => void;
   addCommentReply: (postId: string, commentId: string, body: string) => void;
   toggleReplyLike: (postId: string, commentId: string, replyId: string) => void;
 
   symptomEntries: SymptomEntry[];
+  setSymptomEntries: (e: SymptomEntry[]) => void; // whole-array replace, for cloud hydration
   addSymptomEntry: (e: SymptomEntry) => void;
   clearSymptomEntries: () => void;
   customSymptoms: CustomSymptom[];
+  setCustomSymptoms: (c: CustomSymptom[]) => void; // whole-array replace, for cloud hydration
   addCustomSymptom: (c: CustomSymptom) => void;
 
   userName: string;
@@ -151,23 +158,19 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     'protocols',
     [],
   );
-  const [customCompounds, setCustomCompounds] = usePersistentState<CustomCompound[]>(
-    'customCompounds',
-    [],
-  );
-  const [posts, setPosts] = usePersistentState<SocialPost[]>('posts_v2', []);
-  const [postComments, setPostComments] = usePersistentState<Record<string, PostComment[]>>(
-    'comments_v2',
-    {},
-  );
-  const [symptomEntries, setSymptomEntries] = usePersistentState<SymptomEntry[]>(
-    'symptomEntries',
-    [],
-  );
-  const [customSymptoms, setCustomSymptoms] = usePersistentState<CustomSymptom[]>(
-    'customSymptoms',
-    [],
-  );
+  const [customCompounds, setCustomCompounds, customCompoundsHydrated] = usePersistentState<
+    CustomCompound[]
+  >('customCompounds', []);
+  const [posts, setPosts, postsHydrated] = usePersistentState<SocialPost[]>('posts_v2', []);
+  const [postComments, setPostComments, postCommentsHydrated] = usePersistentState<
+    Record<string, PostComment[]>
+  >('comments_v2', {});
+  const [symptomEntries, setSymptomEntries, symptomEntriesHydrated] = usePersistentState<
+    SymptomEntry[]
+  >('symptomEntries', []);
+  const [customSymptoms, setCustomSymptoms, customSymptomsHydrated] = usePersistentState<
+    CustomSymptom[]
+  >('customSymptoms', []);
   const [userName, setUserName] = usePersistentState<string>('userName', '');
   const [username, setUsername] = usePersistentState<string>('username', '');
   const [usernameLastChanged, setUsernameLastChanged] = usePersistentState<number>(
@@ -356,10 +359,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AppDataValue>(
     () => ({
       doses,
+      setDoses,
       addDose,
       removeDose,
       editDose,
       protocols,
+      setProtocols,
       addProtocol,
       removeProtocol,
       updateProtocol,
@@ -367,19 +372,24 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       duplicateProtocol,
       reorderProtocol,
       customCompounds,
+      setCustomCompounds,
       addCustomCompound,
       posts,
+      setPosts,
       addPost,
       removePost,
       postComments,
+      setPostComments,
       addComment,
       toggleCommentLike,
       addCommentReply,
       toggleReplyLike,
       symptomEntries,
+      setSymptomEntries,
       addSymptomEntry,
       clearSymptomEntries,
       customSymptoms,
+      setCustomSymptoms,
       addCustomSymptom,
       userName,
       setUserName,
@@ -399,14 +409,23 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setFollowingCount,
       homeSections,
       setHomeSections,
-      hydrated: dosesHydrated && protocolsHydrated,
+      hydrated:
+        dosesHydrated &&
+        protocolsHydrated &&
+        customCompoundsHydrated &&
+        symptomEntriesHydrated &&
+        customSymptomsHydrated &&
+        postsHydrated &&
+        postCommentsHydrated,
     }),
     [
       doses,
+      setDoses,
       addDose,
       removeDose,
       editDose,
       protocols,
+      setProtocols,
       addProtocol,
       removeProtocol,
       updateProtocol,
@@ -414,19 +433,24 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       duplicateProtocol,
       reorderProtocol,
       customCompounds,
+      setCustomCompounds,
       addCustomCompound,
       posts,
+      setPosts,
       addPost,
       removePost,
       postComments,
+      setPostComments,
       addComment,
       toggleCommentLike,
       addCommentReply,
       toggleReplyLike,
       symptomEntries,
+      setSymptomEntries,
       addSymptomEntry,
       clearSymptomEntries,
       customSymptoms,
+      setCustomSymptoms,
       addCustomSymptom,
       userName,
       setUserName,
@@ -448,6 +472,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setHomeSections,
       dosesHydrated,
       protocolsHydrated,
+      customCompoundsHydrated,
+      symptomEntriesHydrated,
+      customSymptomsHydrated,
+      postsHydrated,
+      postCommentsHydrated,
     ],
   );
 

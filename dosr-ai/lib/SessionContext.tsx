@@ -24,8 +24,18 @@ import { AppState } from 'react-native';
 import * as Linking from 'expo-linking';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import { useAppData } from './AppDataContext';
+import { useAppData, type PostComment } from './AppDataContext';
 import { pullProfile, pushProfile } from './profileSync';
+import { pullStacks, pushStacks } from './stacksSync';
+import { pullDoseLogs, pushDoseLogs } from './doseLogsSync';
+import { pullCustomCompounds, pushCustomCompounds } from './customCompoundsSync';
+import {
+  pullSymptomEntries,
+  pushSymptomEntries,
+  pullCustomSymptoms,
+  pushCustomSymptoms,
+} from './symptomsSync';
+import { pullPosts, pushPosts, pullPostComments, pushPostComments } from './socialSync';
 import { createSessionFromUrl } from './authDeepLink';
 
 type SessionValue = {
@@ -52,6 +62,30 @@ export const useSession = () => useContext(SessionContext);
 
 const PUSH_DEBOUNCE_MS = 600;
 
+// Merge a cloud collection into the local one by the local numeric id. Cloud
+// wins on overlap (it's authoritative once synced); local-only rows are kept
+// and appended so a row created offline isn't lost when the cloud is read. The
+// local order is preserved to avoid reshuffling lists the UI renders.
+function mergeById<T extends { id: string | number }>(local: T[], cloud: T[]): T[] {
+  const cloudById = new Map(cloud.map((x) => [x.id, x]));
+  const localIds = new Set(local.map((x) => x.id));
+  const merged: T[] = local.map((x) => cloudById.get(x.id) ?? x);
+  for (const c of cloud) if (!localIds.has(c.id)) merged.push(c);
+  return merged;
+}
+
+// postComments is a Record<postId, PostComment[]>, not a flat array — merge each
+// post's comment thread by comment id (same cloud-wins + keep-local-only rule).
+function mergePostComments(
+  local: Record<string, PostComment[]>,
+  cloud: Record<string, PostComment[]>,
+): Record<string, PostComment[]> {
+  const out: Record<string, PostComment[]> = {};
+  const postIds = new Set([...Object.keys(local), ...Object.keys(cloud)]);
+  for (const pid of postIds) out[pid] = mergeById(local[pid] ?? [], cloud[pid] ?? []);
+  return out;
+}
+
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const {
     username,
@@ -67,6 +101,20 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setBio,
     setProfilePic,
     setUsernameLastChanged,
+    doses,
+    setDoses,
+    protocols,
+    setProtocols,
+    customCompounds,
+    setCustomCompounds,
+    symptomEntries,
+    setSymptomEntries,
+    customSymptoms,
+    setCustomSymptoms,
+    posts,
+    setPosts,
+    postComments,
+    setPostComments,
   } = useAppData();
 
   const [session, setSession] = useState<Session | null>(null);
@@ -76,6 +124,25 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // Snapshot of the last synced profile (JSON). The push effect skips when the
   // current values match this, so a pull-then-rerender doesn't echo a push.
   const snapshotRef = useRef('');
+
+  // Per-collection sync state. `*SyncReady` is true only after a SUCCESSFUL
+  // pull — pushing is gated on it so a failed read never triggers a replace-all
+  // that would wipe cloud rows we couldn't see. The snapshot refs are the
+  // echo-guard, same idea as the profile one above.
+  const [dosesSyncReady, setDosesSyncReady] = useState(false);
+  const [protocolsSyncReady, setProtocolsSyncReady] = useState(false);
+  const [customCompoundsSyncReady, setCustomCompoundsSyncReady] = useState(false);
+  const [symptomEntriesSyncReady, setSymptomEntriesSyncReady] = useState(false);
+  const [customSymptomsSyncReady, setCustomSymptomsSyncReady] = useState(false);
+  const [postsSyncReady, setPostsSyncReady] = useState(false);
+  const [postCommentsSyncReady, setPostCommentsSyncReady] = useState(false);
+  const dosesSnapshotRef = useRef('');
+  const protocolsSnapshotRef = useRef('');
+  const customCompoundsSnapshotRef = useRef('');
+  const symptomEntriesSnapshotRef = useRef('');
+  const customSymptomsSnapshotRef = useRef('');
+  const postsSnapshotRef = useRef('');
+  const postCommentsSnapshotRef = useRef('');
 
   // ── Track the auth session ────────────────────────────────────────────────
   useEffect(() => {
@@ -196,6 +263,211 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     profilePic,
     usernameLastChanged,
   ]);
+
+  // ── Pull doses + protocols on login (after local hydration) ───────────────
+  // Waits for AppDataContext to finish hydrating from AsyncStorage so the merge
+  // sees the real local data, not the initial empty arrays. Cloud wins per id;
+  // local-only rows are kept. A failed pull leaves the relevant *SyncReady
+  // false, so the push effects below never run — a collection we couldn't read
+  // is never replaced (which would wipe the cloud rows behind it).
+  useEffect(() => {
+    if (!userId || !hydrated) {
+      setDosesSyncReady(false);
+      setProtocolsSyncReady(false);
+      setCustomCompoundsSyncReady(false);
+      setSymptomEntriesSyncReady(false);
+      setCustomSymptomsSyncReady(false);
+      setPostsSyncReady(false);
+      setPostCommentsSyncReady(false);
+      dosesSnapshotRef.current = '';
+      protocolsSnapshotRef.current = '';
+      customCompoundsSnapshotRef.current = '';
+      symptomEntriesSnapshotRef.current = '';
+      customSymptomsSnapshotRef.current = '';
+      postsSnapshotRef.current = '';
+      postCommentsSnapshotRef.current = '';
+      return;
+    }
+    let active = true;
+    (async () => {
+      const cloud = await pullDoseLogs(userId);
+      if (!active || !cloud) return;
+      const merged = mergeById(doses, cloud);
+      setDoses(merged);
+      // If local has rows the cloud lacks, leave the snapshot stale ('') so the
+      // push effect propagates them up; otherwise seed it to skip an echo push.
+      const localOnly = doses.some((d) => !cloud.some((c) => c.id === d.id));
+      dosesSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      setDosesSyncReady(true);
+    })();
+    (async () => {
+      const cloud = await pullStacks(userId);
+      if (!active || !cloud) return;
+      const merged = mergeById(protocols, cloud);
+      setProtocols(merged);
+      const localOnly = protocols.some((p) => !cloud.some((c) => c.id === p.id));
+      protocolsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      setProtocolsSyncReady(true);
+    })();
+    (async () => {
+      const cloud = await pullCustomCompounds(userId);
+      if (!active || !cloud) return;
+      const merged = mergeById(customCompounds, cloud);
+      setCustomCompounds(merged);
+      const localOnly = customCompounds.some((c) => !cloud.some((x) => x.id === c.id));
+      customCompoundsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      setCustomCompoundsSyncReady(true);
+    })();
+    (async () => {
+      const cloud = await pullSymptomEntries(userId);
+      if (!active || !cloud) return;
+      const merged = mergeById(symptomEntries, cloud);
+      setSymptomEntries(merged);
+      const localOnly = symptomEntries.some((e) => !cloud.some((x) => x.id === e.id));
+      symptomEntriesSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      setSymptomEntriesSyncReady(true);
+    })();
+    (async () => {
+      const cloud = await pullCustomSymptoms(userId);
+      if (!active || !cloud) return;
+      const merged = mergeById(customSymptoms, cloud);
+      setCustomSymptoms(merged);
+      const localOnly = customSymptoms.some((c) => !cloud.some((x) => x.id === c.id));
+      customSymptomsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      setCustomSymptomsSyncReady(true);
+    })();
+    (async () => {
+      const cloud = await pullPosts(userId);
+      if (!active || !cloud) return;
+      const merged = mergeById(posts, cloud);
+      setPosts(merged);
+      const localOnly = posts.some((p) => !cloud.some((x) => x.id === p.id));
+      postsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      setPostsSyncReady(true);
+    })();
+    (async () => {
+      const cloud = await pullPostComments(userId);
+      if (!active || !cloud) return;
+      const merged = mergePostComments(postComments, cloud);
+      setPostComments(merged);
+      const localOnly = Object.entries(postComments).some(([pid, arr]) =>
+        arr.some((c) => !(cloud[pid] ?? []).some((x) => x.id === c.id)),
+      );
+      postCommentsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      setPostCommentsSyncReady(true);
+    })();
+    return () => {
+      active = false;
+    };
+    // Keyed on user + hydration. doses/protocols are read at run time on
+    // purpose — adding them as deps would re-pull on every local edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, hydrated]);
+
+  // ── Mirror dose-log edits up (debounced, echo-guarded, replace-all) ───────
+  useEffect(() => {
+    if (!userId || !hydrated || !dosesSyncReady) return;
+    const current = JSON.stringify(doses);
+    if (current === dosesSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushDoseLogs(userId, doses)
+        .then((ok) => {
+          if (ok) dosesSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, dosesSyncReady, doses]);
+
+  // ── Mirror protocol edits up (debounced, echo-guarded, replace-all) ───────
+  useEffect(() => {
+    if (!userId || !hydrated || !protocolsSyncReady) return;
+    const current = JSON.stringify(protocols);
+    if (current === protocolsSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushStacks(userId, protocols)
+        .then((ok) => {
+          if (ok) protocolsSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, protocolsSyncReady, protocols]);
+
+  // ── Mirror custom-compound edits up (debounced, echo-guarded, replace-all) ─
+  useEffect(() => {
+    if (!userId || !hydrated || !customCompoundsSyncReady) return;
+    const current = JSON.stringify(customCompounds);
+    if (current === customCompoundsSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushCustomCompounds(userId, customCompounds)
+        .then((ok) => {
+          if (ok) customCompoundsSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, customCompoundsSyncReady, customCompounds]);
+
+  // ── Mirror symptom-entry edits up (debounced, echo-guarded, replace-all) ──
+  useEffect(() => {
+    if (!userId || !hydrated || !symptomEntriesSyncReady) return;
+    const current = JSON.stringify(symptomEntries);
+    if (current === symptomEntriesSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushSymptomEntries(userId, symptomEntries)
+        .then((ok) => {
+          if (ok) symptomEntriesSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, symptomEntriesSyncReady, symptomEntries]);
+
+  // ── Mirror custom-symptom edits up (debounced, echo-guarded, replace-all) ─
+  useEffect(() => {
+    if (!userId || !hydrated || !customSymptomsSyncReady) return;
+    const current = JSON.stringify(customSymptoms);
+    if (current === customSymptomsSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushCustomSymptoms(userId, customSymptoms)
+        .then((ok) => {
+          if (ok) customSymptomsSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, customSymptomsSyncReady, customSymptoms]);
+
+  // ── Mirror post edits up (debounced, echo-guarded, replace-all) ───────────
+  useEffect(() => {
+    if (!userId || !hydrated || !postsSyncReady) return;
+    const current = JSON.stringify(posts);
+    if (current === postsSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushPosts(userId, posts)
+        .then((ok) => {
+          if (ok) postsSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, postsSyncReady, posts]);
+
+  // ── Mirror comment edits up (debounced, echo-guarded, replace-all) ────────
+  useEffect(() => {
+    if (!userId || !hydrated || !postCommentsSyncReady) return;
+    const current = JSON.stringify(postComments);
+    if (current === postCommentsSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushPostComments(userId, postComments)
+        .then((ok) => {
+          if (ok) postCommentsSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, postCommentsSyncReady, postComments]);
 
   // Email confirmation state — `email_confirmed_at` is set by Supabase once
   // the user clicks the verification link. Null/absent → unconfirmed.
