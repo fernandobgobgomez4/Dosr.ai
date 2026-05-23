@@ -1,33 +1,8 @@
 import { useState, useEffect, useRef, useCallback, useContext, createContext, Fragment } from "react";
-import { Capacitor } from "@capacitor/core";
-import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
-
-// Native-camera capture (iOS/Android via Capacitor). On plain web this returns
-// null so callers can fall back to a hidden <input type="file"> picker. The
-// helper swallows user-cancel + permission-deny so we don't toast on those.
-async function captureNativePhoto() {
-  if (typeof Capacitor === "undefined" || !Capacitor.isNativePlatform()) return null;
-  try {
-    const photo = await Camera.getPhoto({
-      quality: 80,
-      allowEditing: false,
-      resultType: CameraResultType.DataUrl,
-      // "Prompt" lets the user choose between camera and photo library —
-      // matches the iOS/Android native action sheet users expect.
-      source: CameraSource.Prompt,
-    });
-    return photo.dataUrl || null;
-  } catch (e) {
-    // Cancel / permission-deny lands here. Returning null routes the caller
-    // back to the web file-picker fallback if appropriate.
-    return null;
-  }
-}
 
 // ─── HAPTICS ──────────────────────────────────────────────────────────────────
 // Browser vibration API. Works on Android Chrome/Edge/Firefox. iOS Safari
 // blocks it for privacy reasons — calls are silently no-op there.
-// When porting to native iOS via Capacitor/RN, swap impl for Haptics.impactAsync().
 const haptic = (intensity = "light") => {
   if (typeof navigator === "undefined" || !navigator.vibrate) return;
   const patterns = {
@@ -16887,9 +16862,8 @@ function ProgressScreen({
     }
   };
 
-  // Save a captured/chosen photo into the persistent progress-photos store.
-  // Same shape regardless of whether the dataURL came from Capacitor or the
-  // web file picker — keeps downstream rendering uniform.
+  // Save a chosen photo into the persistent progress-photos store.
+  // dataURL shape keeps downstream rendering uniform.
   const saveProgressPhoto = (dataUrl) => {
     addProgressPhoto({
       id: `p_${Date.now()}`,
@@ -16910,16 +16884,12 @@ function ProgressScreen({
     e.target.value = "";
   };
 
-  // Single entry point for "add a progress photo" — tries the native camera
-  // first (Capacitor iOS/Android), then falls back to the web file input.
-  // Either path ends up calling saveProgressPhoto with a dataURL.
-  const onAddPhoto = async () => {
-    const native = await captureNativePhoto();
-    if (native) {
-      saveProgressPhoto(native);
-    } else {
-      photoInputRef.current?.click();
-    }
+  // Single entry point for "add a progress photo" — triggers the hidden file
+  // input. On mobile browsers `capture="environment"` opens the camera; on
+  // desktop the user picks from the file system. Ends up calling
+  // saveProgressPhoto with a dataURL via onPhotoFile.
+  const onAddPhoto = () => {
+    photoInputRef.current?.click();
   };
 
   return (
