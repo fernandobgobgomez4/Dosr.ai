@@ -36,6 +36,24 @@ import {
   pushCustomSymptoms,
 } from './symptomsSync';
 import { pullPosts, pushPosts, pullPostComments, pushPostComments } from './socialSync';
+import {
+  pullWeights,
+  pushWeights,
+  pullLiftSessions,
+  pushLiftSessions,
+  pullCustomExercises,
+  pushCustomExercises,
+} from './progressSync';
+import { pullBloodworkDraws, pushBloodworkDraws } from './bloodworkSync';
+import { pullSiteLogs, pushSiteLogs, pullRestPeriods, pushRestPeriods } from './sitesSync';
+import {
+  pullNutritionLogs,
+  pushNutritionLogs,
+  pullCustomFoods,
+  pushCustomFoods,
+  pullNutritionPrefs,
+  pushNutritionPrefs,
+} from './nutritionSync';
 import { createSessionFromUrl } from './authDeepLink';
 
 type SessionValue = {
@@ -86,6 +104,16 @@ function mergePostComments(
   return out;
 }
 
+// Like mergeById but for a collection whose identity isn't `id` (e.g. weights,
+// keyed by date). Cloud wins on key overlap; local-only rows are kept.
+function mergeByKey<T>(local: T[], cloud: T[], key: (x: T) => string | number): T[] {
+  const cloudByKey = new Map(cloud.map((x) => [key(x), x] as const));
+  const localKeys = new Set(local.map(key));
+  const merged: T[] = local.map((x) => cloudByKey.get(key(x)) ?? x);
+  for (const c of cloud) if (!localKeys.has(key(c))) merged.push(c);
+  return merged;
+}
+
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const {
     username,
@@ -115,6 +143,28 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setPosts,
     postComments,
     setPostComments,
+    weights,
+    setWeights,
+    liftSessions,
+    setLiftSessions,
+    customExercises,
+    setCustomExercises,
+    bloodworkDraws,
+    setBloodworkDraws,
+    siteLogs,
+    setSiteLogs,
+    restPeriods,
+    setRestPeriods,
+    nutritionLogs,
+    setNutritionLogs,
+    nutritionCustomFoods,
+    setNutritionCustomFoods,
+    nutritionGoals,
+    setNutritionGoals,
+    water,
+    setWater,
+    foodFavorites,
+    setFoodFavorites,
   } = useAppData();
 
   const [session, setSession] = useState<Session | null>(null);
@@ -136,6 +186,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [customSymptomsSyncReady, setCustomSymptomsSyncReady] = useState(false);
   const [postsSyncReady, setPostsSyncReady] = useState(false);
   const [postCommentsSyncReady, setPostCommentsSyncReady] = useState(false);
+  const [weightsSyncReady, setWeightsSyncReady] = useState(false);
+  const [liftSessionsSyncReady, setLiftSessionsSyncReady] = useState(false);
+  const [customExercisesSyncReady, setCustomExercisesSyncReady] = useState(false);
+  const [bloodworkSyncReady, setBloodworkSyncReady] = useState(false);
+  const [siteLogsSyncReady, setSiteLogsSyncReady] = useState(false);
+  const [restPeriodsSyncReady, setRestPeriodsSyncReady] = useState(false);
+  const [nutritionLogsSyncReady, setNutritionLogsSyncReady] = useState(false);
+  const [customFoodsSyncReady, setCustomFoodsSyncReady] = useState(false);
+  const [nutritionPrefsSyncReady, setNutritionPrefsSyncReady] = useState(false);
   const dosesSnapshotRef = useRef('');
   const protocolsSnapshotRef = useRef('');
   const customCompoundsSnapshotRef = useRef('');
@@ -143,6 +202,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const customSymptomsSnapshotRef = useRef('');
   const postsSnapshotRef = useRef('');
   const postCommentsSnapshotRef = useRef('');
+  const weightsSnapshotRef = useRef('');
+  const liftSessionsSnapshotRef = useRef('');
+  const customExercisesSnapshotRef = useRef('');
+  const bloodworkSnapshotRef = useRef('');
+  const siteLogsSnapshotRef = useRef('');
+  const restPeriodsSnapshotRef = useRef('');
+  const nutritionLogsSnapshotRef = useRef('');
+  const customFoodsSnapshotRef = useRef('');
+  const nutritionPrefsSnapshotRef = useRef('');
 
   // ── Track the auth session ────────────────────────────────────────────────
   useEffect(() => {
@@ -279,6 +347,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setCustomSymptomsSyncReady(false);
       setPostsSyncReady(false);
       setPostCommentsSyncReady(false);
+      setWeightsSyncReady(false);
+      setLiftSessionsSyncReady(false);
+      setCustomExercisesSyncReady(false);
+      setBloodworkSyncReady(false);
+      setSiteLogsSyncReady(false);
+      setRestPeriodsSyncReady(false);
+      setNutritionLogsSyncReady(false);
+      setCustomFoodsSyncReady(false);
+      setNutritionPrefsSyncReady(false);
       dosesSnapshotRef.current = '';
       protocolsSnapshotRef.current = '';
       customCompoundsSnapshotRef.current = '';
@@ -286,6 +363,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       customSymptomsSnapshotRef.current = '';
       postsSnapshotRef.current = '';
       postCommentsSnapshotRef.current = '';
+      weightsSnapshotRef.current = '';
+      liftSessionsSnapshotRef.current = '';
+      customExercisesSnapshotRef.current = '';
+      bloodworkSnapshotRef.current = '';
+      siteLogsSnapshotRef.current = '';
+      restPeriodsSnapshotRef.current = '';
+      nutritionLogsSnapshotRef.current = '';
+      customFoodsSnapshotRef.current = '';
+      nutritionPrefsSnapshotRef.current = '';
       return;
     }
     let active = true;
@@ -355,6 +441,96 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       );
       postCommentsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
       setPostCommentsSyncReady(true);
+    })();
+    (async () => {
+      const cloud = await pullWeights(userId);
+      if (!active || !cloud) return;
+      const merged = mergeByKey(weights, cloud, (w) => w.date);
+      setWeights(merged);
+      const localOnly = weights.some((w) => !cloud.some((x) => x.date === w.date));
+      weightsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      setWeightsSyncReady(true);
+    })();
+    (async () => {
+      const cloud = await pullLiftSessions(userId);
+      if (!active || !cloud) return;
+      const merged = mergeById(liftSessions, cloud);
+      setLiftSessions(merged);
+      const localOnly = liftSessions.some((l) => !cloud.some((x) => x.id === l.id));
+      liftSessionsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      setLiftSessionsSyncReady(true);
+    })();
+    (async () => {
+      const cloud = await pullCustomExercises(userId);
+      if (!active || !cloud) return;
+      const merged = mergeById(customExercises, cloud);
+      setCustomExercises(merged);
+      const localOnly = customExercises.some((e) => !cloud.some((x) => x.id === e.id));
+      customExercisesSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      setCustomExercisesSyncReady(true);
+    })();
+    (async () => {
+      const cloud = await pullBloodworkDraws(userId);
+      if (!active || !cloud) return;
+      const merged = mergeById(bloodworkDraws, cloud);
+      setBloodworkDraws(merged);
+      const localOnly = bloodworkDraws.some((d) => !cloud.some((x) => x.id === d.id));
+      bloodworkSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      setBloodworkSyncReady(true);
+    })();
+    (async () => {
+      const cloud = await pullSiteLogs(userId);
+      if (!active || !cloud) return;
+      const merged = mergeById(siteLogs, cloud);
+      setSiteLogs(merged);
+      const localOnly = siteLogs.some((l) => !cloud.some((x) => x.id === l.id));
+      siteLogsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      setSiteLogsSyncReady(true);
+    })();
+    (async () => {
+      const cloud = await pullRestPeriods(userId);
+      if (!active || !cloud) return;
+      const merged = { ...restPeriods, ...cloud };
+      setRestPeriods(merged);
+      const localOnly = Object.keys(restPeriods).some((k) => !(k in cloud));
+      restPeriodsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      setRestPeriodsSyncReady(true);
+    })();
+    (async () => {
+      const cloud = await pullNutritionLogs(userId);
+      if (!active || !cloud) return;
+      const merged = mergeById(nutritionLogs, cloud);
+      setNutritionLogs(merged);
+      const localOnly = nutritionLogs.some((l) => !cloud.some((x) => x.id === l.id));
+      nutritionLogsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      setNutritionLogsSyncReady(true);
+    })();
+    (async () => {
+      const cloud = await pullCustomFoods(userId);
+      if (!active || !cloud) return;
+      const merged = mergeById(nutritionCustomFoods, cloud);
+      setNutritionCustomFoods(merged);
+      const localOnly = nutritionCustomFoods.some((fd) => !cloud.some((x) => x.id === fd.id));
+      customFoodsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      setCustomFoodsSyncReady(true);
+    })();
+    (async () => {
+      const cloud = await pullNutritionPrefs(userId);
+      if (!active || !cloud) return;
+      if (cloud.goals) setNutritionGoals(cloud.goals);
+      if (typeof cloud.water === 'number') setWater(cloud.water);
+      // Favorites are set-like — union local + cloud so neither side loses one.
+      const mergedFavs = Array.from(new Set([...foodFavorites, ...cloud.favorites]));
+      setFoodFavorites(mergedFavs);
+      // Push local up if the cloud row is missing pieces or lacks a local fav.
+      const localOnly =
+        !cloud.goals ||
+        cloud.water == null ||
+        foodFavorites.some((fav) => !cloud.favorites.includes(fav));
+      nutritionPrefsSnapshotRef.current = localOnly
+        ? ''
+        : JSON.stringify({ goals: cloud.goals, water: cloud.water, favorites: mergedFavs });
+      setNutritionPrefsSyncReady(true);
     })();
     return () => {
       active = false;
@@ -468,6 +644,141 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [userId, hydrated, postCommentsSyncReady, postComments]);
+
+  // ── Mirror weight-log edits up (debounced, echo-guarded, replace-all) ─────
+  useEffect(() => {
+    if (!userId || !hydrated || !weightsSyncReady) return;
+    const current = JSON.stringify(weights);
+    if (current === weightsSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushWeights(userId, weights)
+        .then((ok) => {
+          if (ok) weightsSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, weightsSyncReady, weights]);
+
+  // ── Mirror lift-session edits up (debounced, echo-guarded, replace-all) ───
+  useEffect(() => {
+    if (!userId || !hydrated || !liftSessionsSyncReady) return;
+    const current = JSON.stringify(liftSessions);
+    if (current === liftSessionsSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushLiftSessions(userId, liftSessions)
+        .then((ok) => {
+          if (ok) liftSessionsSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, liftSessionsSyncReady, liftSessions]);
+
+  // ── Mirror custom-exercise edits up (debounced, echo-guarded, replace-all) ─
+  useEffect(() => {
+    if (!userId || !hydrated || !customExercisesSyncReady) return;
+    const current = JSON.stringify(customExercises);
+    if (current === customExercisesSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushCustomExercises(userId, customExercises)
+        .then((ok) => {
+          if (ok) customExercisesSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, customExercisesSyncReady, customExercises]);
+
+  // ── Mirror bloodwork-draw edits up (debounced, echo-guarded, replace-all) ──
+  useEffect(() => {
+    if (!userId || !hydrated || !bloodworkSyncReady) return;
+    const current = JSON.stringify(bloodworkDraws);
+    if (current === bloodworkSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushBloodworkDraws(userId, bloodworkDraws)
+        .then((ok) => {
+          if (ok) bloodworkSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, bloodworkSyncReady, bloodworkDraws]);
+
+  // ── Mirror site-log edits up (debounced, echo-guarded, replace-all) ───────
+  useEffect(() => {
+    if (!userId || !hydrated || !siteLogsSyncReady) return;
+    const current = JSON.stringify(siteLogs);
+    if (current === siteLogsSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushSiteLogs(userId, siteLogs)
+        .then((ok) => {
+          if (ok) siteLogsSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, siteLogsSyncReady, siteLogs]);
+
+  // ── Mirror rest-period edits up (debounced, echo-guarded, jsonb upsert) ───
+  useEffect(() => {
+    if (!userId || !hydrated || !restPeriodsSyncReady) return;
+    const current = JSON.stringify(restPeriods);
+    if (current === restPeriodsSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushRestPeriods(userId, restPeriods)
+        .then((ok) => {
+          if (ok) restPeriodsSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, restPeriodsSyncReady, restPeriods]);
+
+  // ── Mirror food-log edits up (debounced, echo-guarded, replace-all) ───────
+  useEffect(() => {
+    if (!userId || !hydrated || !nutritionLogsSyncReady) return;
+    const current = JSON.stringify(nutritionLogs);
+    if (current === nutritionLogsSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushNutritionLogs(userId, nutritionLogs)
+        .then((ok) => {
+          if (ok) nutritionLogsSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, nutritionLogsSyncReady, nutritionLogs]);
+
+  // ── Mirror custom-food edits up (debounced, echo-guarded, replace-all) ────
+  useEffect(() => {
+    if (!userId || !hydrated || !customFoodsSyncReady) return;
+    const current = JSON.stringify(nutritionCustomFoods);
+    if (current === customFoodsSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushCustomFoods(userId, nutritionCustomFoods)
+        .then((ok) => {
+          if (ok) customFoodsSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, customFoodsSyncReady, nutritionCustomFoods]);
+
+  // ── Mirror nutrition prefs (goals + water + favorites) up (jsonb upsert) ──
+  useEffect(() => {
+    if (!userId || !hydrated || !nutritionPrefsSyncReady) return;
+    const current = JSON.stringify({ goals: nutritionGoals, water, favorites: foodFavorites });
+    if (current === nutritionPrefsSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushNutritionPrefs(userId, { goals: nutritionGoals, water, favorites: foodFavorites })
+        .then((ok) => {
+          if (ok) nutritionPrefsSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, nutritionPrefsSyncReady, nutritionGoals, water, foodFavorites]);
 
   // Email confirmation state — `email_confirmed_at` is set by Supabase once
   // the user clicks the verification link. Null/absent → unconfirmed.

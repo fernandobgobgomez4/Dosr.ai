@@ -6,6 +6,10 @@ import React, { createContext, useCallback, useContext, useMemo } from 'react';
 import { usePersistentState } from './storage';
 import type { Dose } from './streak';
 import type { SymptomEntry, CustomSymptom } from './symptoms';
+import type { WeightEntry, LiftSession, CustomExercise } from './lifts';
+import type { BloodworkDraw } from '../components/BloodworkUploadSheet';
+import type { SiteLog } from './sites';
+import { GOALS_DEFAULT, type FoodLog, type Goals, type Food } from './foods';
 
 export type ProtocolItem = {
   compound: string;
@@ -147,6 +151,36 @@ type AppDataValue = {
   homeSections: HomeSection[];
   setHomeSections: (s: HomeSection[]) => void;
 
+  // Progress (lifted from the Progress screen so cloud sync can observe them).
+  weights: WeightEntry[];
+  setWeights: React.Dispatch<React.SetStateAction<WeightEntry[]>>;
+  liftSessions: LiftSession[];
+  setLiftSessions: React.Dispatch<React.SetStateAction<LiftSession[]>>;
+  customExercises: CustomExercise[];
+  setCustomExercises: React.Dispatch<React.SetStateAction<CustomExercise[]>>;
+
+  // Labs / bloodwork (lifted from the Labs screen for cloud sync).
+  bloodworkDraws: BloodworkDraw[];
+  setBloodworkDraws: React.Dispatch<React.SetStateAction<BloodworkDraw[]>>;
+
+  // Injection sites (lifted from the Sites screen for cloud sync).
+  siteLogs: SiteLog[];
+  setSiteLogs: React.Dispatch<React.SetStateAction<SiteLog[]>>;
+  restPeriods: Record<string, number>;
+  setRestPeriods: React.Dispatch<React.SetStateAction<Record<string, number>>>;
+
+  // Nutrition (lifted from the Food screen for cloud sync).
+  nutritionLogs: FoodLog[];
+  setNutritionLogs: React.Dispatch<React.SetStateAction<FoodLog[]>>;
+  nutritionCustomFoods: Food[];
+  setNutritionCustomFoods: React.Dispatch<React.SetStateAction<Food[]>>;
+  nutritionGoals: Goals;
+  setNutritionGoals: React.Dispatch<React.SetStateAction<Goals>>;
+  water: number;
+  setWater: React.Dispatch<React.SetStateAction<number>>;
+  foodFavorites: string[];
+  setFoodFavorites: React.Dispatch<React.SetStateAction<string[]>>;
+
   hydrated: boolean;
 };
 
@@ -185,6 +219,36 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [homeSections, setHomeSections] = usePersistentState<HomeSection[]>(
     'homeSections',
     HOME_SECTIONS_DEFAULT,
+  );
+  const [weights, setWeights, weightsHydrated] = usePersistentState<WeightEntry[]>('weights_v2', []);
+  const [liftSessions, setLiftSessions, liftSessionsHydrated] = usePersistentState<LiftSession[]>(
+    'liftSessions_v2',
+    [],
+  );
+  const [customExercises, setCustomExercises, customExercisesHydrated] = usePersistentState<
+    CustomExercise[]
+  >('customExercises', []);
+  const [bloodworkDraws, setBloodworkDraws, bloodworkDrawsHydrated] = usePersistentState<
+    BloodworkDraw[]
+  >('bloodworkDraws', []);
+  const [siteLogs, setSiteLogs, siteLogsHydrated] = usePersistentState<SiteLog[]>('siteLogs', []);
+  const [restPeriods, setRestPeriods, restPeriodsHydrated] = usePersistentState<
+    Record<string, number>
+  >('siteRestPeriods', {});
+  const [nutritionLogs, setNutritionLogs, nutritionLogsHydrated] = usePersistentState<FoodLog[]>(
+    'nutritionLogs',
+    [],
+  );
+  const [nutritionCustomFoods, setNutritionCustomFoods, nutritionCustomFoodsHydrated] =
+    usePersistentState<Food[]>('nutritionCustomFoods', []);
+  const [nutritionGoals, setNutritionGoals, nutritionGoalsHydrated] = usePersistentState<Goals>(
+    'nutritionGoals',
+    GOALS_DEFAULT,
+  );
+  const [water, setWater, waterHydrated] = usePersistentState<number>('water', 0);
+  const [foodFavorites, setFoodFavorites, foodFavoritesHydrated] = usePersistentState<string[]>(
+    'foodFavorites',
+    [],
   );
 
   // ── Dose actions ───────────────────────────────────────────────────────────
@@ -409,6 +473,28 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setFollowingCount,
       homeSections,
       setHomeSections,
+      weights,
+      setWeights,
+      liftSessions,
+      setLiftSessions,
+      customExercises,
+      setCustomExercises,
+      bloodworkDraws,
+      setBloodworkDraws,
+      siteLogs,
+      setSiteLogs,
+      restPeriods,
+      setRestPeriods,
+      nutritionLogs,
+      setNutritionLogs,
+      nutritionCustomFoods,
+      setNutritionCustomFoods,
+      nutritionGoals,
+      setNutritionGoals,
+      water,
+      setWater,
+      foodFavorites,
+      setFoodFavorites,
       hydrated:
         dosesHydrated &&
         protocolsHydrated &&
@@ -416,7 +502,18 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         symptomEntriesHydrated &&
         customSymptomsHydrated &&
         postsHydrated &&
-        postCommentsHydrated,
+        postCommentsHydrated &&
+        weightsHydrated &&
+        liftSessionsHydrated &&
+        customExercisesHydrated &&
+        bloodworkDrawsHydrated &&
+        siteLogsHydrated &&
+        restPeriodsHydrated &&
+        nutritionLogsHydrated &&
+        nutritionCustomFoodsHydrated &&
+        nutritionGoalsHydrated &&
+        waterHydrated &&
+        foodFavoritesHydrated,
     }),
     [
       doses,
@@ -470,6 +567,28 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setFollowingCount,
       homeSections,
       setHomeSections,
+      weights,
+      setWeights,
+      liftSessions,
+      setLiftSessions,
+      customExercises,
+      setCustomExercises,
+      bloodworkDraws,
+      setBloodworkDraws,
+      siteLogs,
+      setSiteLogs,
+      restPeriods,
+      setRestPeriods,
+      nutritionLogs,
+      setNutritionLogs,
+      nutritionCustomFoods,
+      setNutritionCustomFoods,
+      nutritionGoals,
+      setNutritionGoals,
+      water,
+      setWater,
+      foodFavorites,
+      setFoodFavorites,
       dosesHydrated,
       protocolsHydrated,
       customCompoundsHydrated,
@@ -477,6 +596,17 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       customSymptomsHydrated,
       postsHydrated,
       postCommentsHydrated,
+      weightsHydrated,
+      liftSessionsHydrated,
+      customExercisesHydrated,
+      bloodworkDrawsHydrated,
+      siteLogsHydrated,
+      restPeriodsHydrated,
+      nutritionLogsHydrated,
+      nutritionCustomFoodsHydrated,
+      nutritionGoalsHydrated,
+      waterHydrated,
+      foodFavoritesHydrated,
     ],
   );
 

@@ -25,6 +25,10 @@ export type FoodLog = {
 
 export type Goals = { cal: number; p: number; c: number; f: number; fib: number; water: number };
 
+// Default macro targets — the Nutrition screen's fallback before the user sets
+// their own (also the AppDataContext default so cloud sync has a base shape).
+export const GOALS_DEFAULT: Goals = { cal: 2200, p: 165, c: 220, f: 70, fib: 30, water: 8 };
+
 export type MealType = { id: string; l: string; ic: string };
 
 export const MEAL_TYPES: MealType[] = [

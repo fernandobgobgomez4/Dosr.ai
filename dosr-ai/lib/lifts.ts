@@ -26,6 +26,9 @@ export type LiftSession = {
   notes?: string;
 };
 
+// Body-weight log entry (Progress screen). Keyed by date — one entry per day.
+export type WeightEntry = { date: string; kg: number };
+
 export const LIFT_EXERCISES: LiftExercise[] = [
   // ── Push: Chest ──────────────────────────────────────────────────────────
   { id: 'bench', l: 'Bench Press', cat: 'push', muscle: 'Chest', equip: 'barbell' },

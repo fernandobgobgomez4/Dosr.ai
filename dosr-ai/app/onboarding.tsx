@@ -154,9 +154,8 @@ function AgeSlider({
 export default function Onboarding() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { setUserName, nickname, addProtocol } = useAppData();
+  const { setUserName, nickname, addProtocol, setNutritionGoals } = useAppData();
   const [, setDemographics] = usePersistentState<Demographics | null>('demographics', null);
-  const [, setNutritionGoals] = usePersistentState<NutritionGoals | null>('nutritionGoals', null);
   const [, setOnboarded] = usePersistentState<boolean>('onboarded', false);
 
   const [step, setStep] = useState(0);

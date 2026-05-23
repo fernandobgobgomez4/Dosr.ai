@@ -31,6 +31,7 @@ import {
   type SiteLog,
   type SiteStatus,
 } from '../../lib/sites';
+import { useAppData } from '../../lib/AppDataContext';
 import { Icon } from '../../components/Icon';
 import { MALE_FRONT_PATHS, MALE_BACK_PATHS } from '../../lib/maleBody';
 
@@ -639,11 +640,9 @@ function SiteLogModal({
 // ── Screen ───────────────────────────────────────────────────────────────────
 export default function SiteTrackerScreen() {
   const { colors } = useTheme();
-  const [siteLogs, setSiteLogs] = usePersistentState<SiteLog[]>('siteLogs', []);
-  const [restPeriods, setRestPeriods] = usePersistentState<Record<string, number>>(
-    'siteRestPeriods',
-    {},
-  );
+  // siteLogs + restPeriods live in AppDataContext now so the Supabase mirror
+  // can observe + sync them (same AsyncStorage keys as before).
+  const { siteLogs, setSiteLogs, restPeriods, setRestPeriods } = useAppData();
   // Body figure follows the user's gender (set in onboarding); default male.
   const [demographics] = usePersistentState<Demographics | null>('demographics', null);
   const gender: 'male' | 'female' = demographics?.gender === 'female' ? 'female' : 'male';

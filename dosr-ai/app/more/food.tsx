@@ -19,6 +19,7 @@ import { usePersistentState } from '../../lib/storage';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
 import { FOOD_DB, MEAL_TYPES, type Food, type FoodLog, type Goals } from '../../lib/foods';
+import { useAppData } from '../../lib/AppDataContext';
 import {
   ACTIVITY_FACTORS,
   GOAL_FACTORS,
@@ -29,7 +30,7 @@ import {
 import { Icon } from '../../components/Icon';
 import { DemographicsSheet } from '../../components/DemographicsSheet';
 
-const GOALS_DEFAULT: Goals = { cal: 2200, p: 165, c: 220, f: 70, fib: 30, water: 8 };
+// GOALS_DEFAULT moved to lib/foods (shared with AppDataContext).
 const MACRO_COLORS = { p: '#fb7185', c: '#fbbf24', f: '#22d3ee', fib: '#84cc16' };
 
 // ── Meal icons — small custom SVGs (not in the shared icon set) ──────────────
@@ -1067,11 +1068,20 @@ function GoalsSheet({
 // ── Screen ───────────────────────────────────────────────────────────────────
 export default function NutritionScreen() {
   const { colors } = useTheme();
-  const [logs, setLogs] = usePersistentState<FoodLog[]>('nutritionLogs', []);
-  const [goals, setGoals] = usePersistentState<Goals>('nutritionGoals', GOALS_DEFAULT);
-  const [water, setWater] = usePersistentState<number>('water', 0);
-  const [favorites, setFavorites] = usePersistentState<string[]>('foodFavorites', []);
-  const [customFoods, setCustomFoods] = usePersistentState<Food[]>('nutritionCustomFoods', []);
+  // Nutrition data lives in AppDataContext now so the Supabase mirror can
+  // observe + sync it (same AsyncStorage keys as before).
+  const {
+    nutritionLogs: logs,
+    setNutritionLogs: setLogs,
+    nutritionGoals: goals,
+    setNutritionGoals: setGoals,
+    water,
+    setWater,
+    foodFavorites: favorites,
+    setFoodFavorites: setFavorites,
+    nutritionCustomFoods: customFoods,
+    setNutritionCustomFoods: setCustomFoods,
+  } = useAppData();
   const [demographics, setDemographics] = usePersistentState<Demographics | null>(
     'demographics',
     null,

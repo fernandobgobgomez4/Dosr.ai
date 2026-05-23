@@ -10,7 +10,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
-import { usePersistentState } from '../../lib/storage';
+import { useAppData } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
 import {
@@ -783,7 +783,9 @@ function InsightCard({ marker, value }: { marker: EnrichedMarker; value: number 
 // ── Bloodwork — full screen content
 function BloodworkView() {
   const { colors } = useTheme();
-  const [draws, setDraws] = usePersistentState<BloodworkDraw[]>('bloodworkDraws', []);
+  // bloodworkDraws lives in AppDataContext now so the Supabase mirror can
+  // observe + sync it (same AsyncStorage key as before).
+  const { bloodworkDraws: draws, setBloodworkDraws: setDraws } = useAppData();
   const sortedDraws = useMemo(
     () => [...draws].sort((a, b) => (a.date || '').localeCompare(b.date || '')),
     [draws],

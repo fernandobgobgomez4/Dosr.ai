@@ -1,0 +1,168 @@
+// Nutrition sync — the Food screen's data mirrored to Supabase. Local-first:
+// AppDataContext stays the primary store; these mirror it to/from the cloud.
+//
+//   nutritionLogs        ↔ `nutrition_logs`        (row per food-log entry)
+//   nutritionCustomFoods ↔ `nutrition_custom_foods`(row per custom food)
+//   goals + water + favorites ↔ `nutrition_prefs`  (ONE jsonb doc per user)
+//
+// Logs + custom foods: replace-all push, merge by local id on pull. Prefs are
+// small config/state, so they share a single upserted row; on pull favorites
+// are unioned (set-like) while goals/water take the cloud value. Each pull
+// returns null on a genuine error so the caller SKIPS pushing (never wipes).
+import { supabase } from './supabase';
+import type { FoodLog, Food, Goals } from './foods';
+
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+const opt = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
+const numOr0 = (v: unknown): number => (typeof v === 'number' ? v : Number(v) || 0);
+
+// ── Food log ──────────────────────────────────────────────────────────────────
+export async function pullNutritionLogs(userId: string): Promise<FoodLog[] | null> {
+  const { data, error } = await supabase.from('nutrition_logs').select('*').eq('user_id', userId);
+  if (error) {
+    console.warn('[nutritionSync] logs pull failed:', error.message);
+    return null;
+  }
+  const rows = (data ?? []) as Record<string, unknown>[];
+  return rows.map((row, i) => ({
+    id: str(row.local_id) || `log_${Date.now()}_${i}`,
+    date: str(row.log_date),
+    meal: str(row.meal),
+    foodId: str(row.food_id),
+    servings: numOr0(row.servings),
+  }));
+}
+
+export async function pushNutritionLogs(userId: string, logs: FoodLog[]): Promise<boolean> {
+  const del = await supabase.from('nutrition_logs').delete().eq('user_id', userId);
+  if (del.error) {
+    console.warn('[nutritionSync] logs push (delete) failed:', del.error.message);
+    return false;
+  }
+  if (logs.length === 0) return true;
+  const rows = logs.map((l) => ({
+    user_id: userId,
+    local_id: l.id,
+    log_date: l.date || null,
+    meal: l.meal || null,
+    food_id: l.foodId || null,
+    servings: typeof l.servings === 'number' ? l.servings : null,
+  }));
+  const ins = await supabase.from('nutrition_logs').insert(rows);
+  if (ins.error) {
+    console.warn('[nutritionSync] logs push (insert) failed:', ins.error.message);
+    return false;
+  }
+  return true;
+}
+
+// ── Custom foods ──────────────────────────────────────────────────────────────
+export async function pullCustomFoods(userId: string): Promise<Food[] | null> {
+  const { data, error } = await supabase
+    .from('nutrition_custom_foods')
+    .select('*')
+    .eq('user_id', userId);
+  if (error) {
+    console.warn('[nutritionSync] foods pull failed:', error.message);
+    return null;
+  }
+  const rows = (data ?? []) as Record<string, unknown>[];
+  return rows.map((row, i) => ({
+    id: str(row.local_id) || `food_${Date.now()}_${i}`,
+    name: str(row.name),
+    brand: str(row.brand),
+    serv: str(row.serv),
+    cal: numOr0(row.cal),
+    p: numOr0(row.p),
+    c: numOr0(row.c),
+    f: numOr0(row.f),
+    fib: numOr0(row.fib),
+    cat: str(row.cat),
+    photo: opt(row.photo),
+  }));
+}
+
+export async function pushCustomFoods(userId: string, foods: Food[]): Promise<boolean> {
+  const del = await supabase.from('nutrition_custom_foods').delete().eq('user_id', userId);
+  if (del.error) {
+    console.warn('[nutritionSync] foods push (delete) failed:', del.error.message);
+    return false;
+  }
+  if (foods.length === 0) return true;
+  const rows = foods.map((food) => ({
+    user_id: userId,
+    local_id: food.id,
+    name: food.name || null,
+    brand: food.brand || null,
+    serv: food.serv || null,
+    cal: typeof food.cal === 'number' ? food.cal : null,
+    p: typeof food.p === 'number' ? food.p : null,
+    c: typeof food.c === 'number' ? food.c : null,
+    f: typeof food.f === 'number' ? food.f : null,
+    fib: typeof food.fib === 'number' ? food.fib : null,
+    cat: food.cat || null,
+    photo: food.photo || null,
+  }));
+  const ins = await supabase.from('nutrition_custom_foods').insert(rows);
+  if (ins.error) {
+    console.warn('[nutritionSync] foods push (insert) failed:', ins.error.message);
+    return false;
+  }
+  return true;
+}
+
+// ── Prefs (goals + water + favorites; one jsonb doc per user) ────────────────
+export type NutritionPrefs = { goals: Goals | null; water: number | null; favorites: string[] };
+
+function reviveGoals(v: unknown): Goals | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  return {
+    cal: numOr0(o.cal),
+    p: numOr0(o.p),
+    c: numOr0(o.c),
+    f: numOr0(o.f),
+    fib: numOr0(o.fib),
+    water: numOr0(o.water),
+  };
+}
+
+function reviveStringArray(v: unknown): string[] {
+  return Array.isArray(v) ? (v.filter((x) => typeof x === 'string') as string[]) : [];
+}
+
+export async function pullNutritionPrefs(userId: string): Promise<NutritionPrefs | null> {
+  const { data, error } = await supabase
+    .from('nutrition_prefs')
+    .select('goals, water, favorites')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) {
+    console.warn('[nutritionSync] prefs pull failed:', error.message);
+    return null;
+  }
+  if (!data) return { goals: null, water: null, favorites: [] }; // no row yet
+  return {
+    goals: reviveGoals(data.goals),
+    water: typeof data.water === 'number' ? data.water : null,
+    favorites: reviveStringArray(data.favorites),
+  };
+}
+
+export async function pushNutritionPrefs(
+  userId: string,
+  prefs: { goals: Goals; water: number; favorites: string[] },
+): Promise<boolean> {
+  const { error } = await supabase.from('nutrition_prefs').upsert({
+    user_id: userId,
+    goals: prefs.goals,
+    water: typeof prefs.water === 'number' ? prefs.water : 0,
+    favorites: Array.isArray(prefs.favorites) ? prefs.favorites : [],
+    updated_at: new Date().toISOString(),
+  });
+  if (error) {
+    console.warn('[nutritionSync] prefs push failed:', error.message);
+    return false;
+  }
+  return true;
+}

@@ -44,9 +44,10 @@ import {
   type CustomExercise,
   type LiftSession,
   type LiftSet,
+  type WeightEntry,
 } from '../../lib/lifts';
+import { useAppData } from '../../lib/AppDataContext';
 
-type WeightEntry = { date: string; kg: number };
 type ProgressPhoto = { id: string; dataUrl: string; date: string; weightKg: number | null };
 
 const kgToLb = (kg: number) => kg * 2.20462;
@@ -1557,16 +1558,14 @@ export default function ProgressScreen() {
   const { say } = useMascot();
 
   const [unitSystem] = usePersistentState<string>('unitSystem', 'imperial');
-  const [weights, setWeights] = usePersistentState<WeightEntry[]>('weights_v2', []);
   const [progressPhotos, setProgressPhotos] = usePersistentState<ProgressPhoto[]>(
     'progressPhotos',
     [],
   );
-  const [customExercises, setCustomExercises] = usePersistentState<CustomExercise[]>(
-    'customExercises',
-    [],
-  );
-  const [liftSessions, setLiftSessions] = usePersistentState<LiftSession[]>('liftSessions_v2', []);
+  // weights / liftSessions / customExercises live in AppDataContext now so the
+  // Supabase mirror can observe + sync them (same AsyncStorage keys as before).
+  const { weights, setWeights, liftSessions, setLiftSessions, customExercises, setCustomExercises } =
+    useAppData();
 
   const [tab, setTab] = useState<'body' | 'lifts'>('body');
   const [probeIdx, setProbeIdx] = useState<number | null>(null);
