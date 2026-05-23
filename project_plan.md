@@ -1,0 +1,78 @@
+# DOSR-AI — Project Plan & Session Source of Truth
+
+_Last updated: 2026-05-23. **Future Claude: read this file first.** Paths are relative to the RN app root `dosr-ai/dosr-ai/` unless noted._
+
+## Project Snapshot
+DOSR-AI is a peptide/compound tracking mobile app (~20 screens) being ported from a React **web** build (`dosr-ai/src/App.jsx`, ~19k lines, reference only) to **React Native / Expo** (Expo SDK 54 · expo-router · Reanimated · react-native-svg · gesture-handler · Supabase · AsyncStorage). Target platform: **iOS + Android** (Expo Go for dev). RN app root: `dosr-ai/dosr-ai/`. Current phase: **pre-launch** — wiring the Supabase data layer (local-first: AsyncStorage is primary, mirrored to cloud per domain) and clearing launch-blocking infra. All screens are functionally built.
+
+## Active Work Stream
+**Supabase data-layer wiring ("go further" list) + launch blockers.**
+- **Last completed:** `demographics` sync (migration `0011`).
+- **Next (Group A):** `app settings` (unitSystem, theme/accent, mascotChatter, homeSections) → then `social friends + DM threads` (`socialFriends`, `threads` in `app/(tabs)/social.tsx`).
+- **Pattern:** lift screen state into `lib/AppDataContext.tsx` (keep the same AsyncStorage key) → mirror via a `lib/*Sync.ts` module → orchestrate pull-on-login + debounced (600ms) echo-guarded push in `lib/SessionContext.tsx` → only the *writer* screen needs to switch to `useAppData()`.
+- _Update this section as work shifts._
+
+## Launch Blockers (Priority Order)
+- [ ] **1. Bundle ID not set** — `app.json` has no `ios.bundleIdentifier` / `android.package`. Set to `com.dosrai.app`. ❌
+- [ ] **2. `eas.json` missing** — not present anywhere in the repo; needs iOS + Android build profiles. ❌
+- [ ] **3. RevenueCat not installed** — no `react-native-purchases` in `package.json`, not initialized, no entitlement gates. ❌
+
+## Supabase Schema — Actual State
+- **Client:** `lib/supabase.ts` ✅ — 🟡 URL + anon key are **hardcoded** (L5–6), not read from `.env` or `app.json.extra` (those keys are effectively dead config).
+- **Auth:** email/password ✅ (`app/sign-in.tsx`, `app/sign-up.tsx`); Apple/Google ❌. Deep link `dosrai://` ✅ (`lib/authDeepLink.ts` + `app.json` scheme).
+- **Migrations:** `0001`–`0011` in `supabase/migrations/`. **`0010` and earlier reported applied; `0011_demographics` written but NOT applied.**
+
+| Table (actual name) | Migration | RLS | Sync module | Screen consumer | Mirror |
+|---|---|---|---|---|---|
+| `profiles` | 🟡 `0001` alters (table predates repo) | ❌ not in repo (dashboard?) | `profileSync.ts` | `(tabs)/profile.tsx`, sign-in/up | ✅ |
+| `stacks` | ✅ `0002` (ALTER) | ✅ | `stacksSync.ts` | `more/stacks.tsx` | ✅ |
+| `dose_logs` | ✅ `0003` | ✅ | `doseLogsSync.ts` | `(tabs)/index.tsx`, `more/history.tsx` | ✅ |
+| `custom_compounds` | ✅ `0004` | ✅ | `customCompoundsSync.ts` | `(tabs)/library.tsx` | ✅ |
+| `symptom_entries` + `custom_symptoms` | ✅ `0005` | ✅ | `symptomsSync.ts` | `more/safety.tsx` | ✅ |
+| `social_posts` + `post_comments` | ✅ `0006` | ✅ | `socialSync.ts` | `(tabs)/social.tsx` | ✅ |
+| `weight_entries` + `lift_sessions` + `custom_exercises` | ✅ `0007` | ✅ | `progressSync.ts` | `more/progress.tsx` | ✅ |
+| `bloodwork_draws` | ✅ `0008` | ✅ | `bloodworkSync.ts` | `more/labs.tsx` | ✅ |
+| `site_logs` + `site_rest_periods` | ✅ `0009` | ✅ | `sitesSync.ts` | `more/sites.tsx` | ✅ |
+| `nutrition_logs` + `nutrition_custom_foods` + `nutrition_prefs` | ✅ `0010` | ✅ | `nutritionSync.ts` | `more/food.tsx` | ✅ |
+| `demographics` | 🟡 `0011` written, **not applied** | ✅ (in file) | `demographicsSync.ts` | onboarding + food (writers) | ✅ |
+
+**Missing / not built:**
+- ❌ `ai_coach_messages` — no table, no sync; AI coach chat (`more/assistant.tsx`) isn't persisted locally either.
+- ❌ `cycles` — no table/sync (cycle screen `more/cycle.tsx` exists, stays local-only).
+- **Name note:** the "injection_logs / progress_measurements / side_effects" names from earlier planning map to the *actual* tables above (`dose_logs`/`site_logs`, `weight_entries`&c., `symptom_entries`&c.).
+
+## Open TODOs by File (post-blocker polish — 14 total, no FIXMEs)
+- `app/(tabs)/profile.tsx` — L14 export buttons are visual-only stubs · L15 edit + retake-tutorial stubbed · L284 `EditProfileModal` not built · L441 data export needs an RN file API.
+- `app/onboarding.tsx` — L966 spreadsheet/CSV compound import deferred.
+- `app/more/progress.tsx` — L2088 "share to Social" not wired (needs Social PostComposer).
+- `lib/AppDataContext.tsx` — L263 `addDose` doesn't fire streak-milestone celebration / mascot reaction.
+- `components/Brand.tsx` — L53 use Geist Mono family once fonts load.
+- `components/Celebration.tsx` — L194 gradient button via expo-linear-gradient (solid accent for now).
+- `components/ErrorBoundary.tsx` — L28 report to crash-reporting service once backend exists.
+- `components/Mascot.tsx` — L7 & L155 scan-line animation renders static (web used SVG `<animate>`).
+- `components/StreakFlame.tsx` — L3 365-tier plasma motes render static.
+- `components/LogModal.tsx` — L3 plain TextInputs instead of `@react-native-community/datetimepicker`.
+
+## Confirmed Done (skip in future audits)
+- ✅ Privacy Policy
+- ✅ Terms of Service
+- ✅ Medical Disclaimer
+- ✅ All ~20 screens built (functionally complete)
+- ✅ Screen 8 (More radial menu) rebuilt — 9-sector vibrant wheel + glowing More button
+
+## Deferred Post-Launch (intentional, past v1)
+- Apple / Google social login (email/password only for v1 — `sign-up.tsx`)
+- Female-body SVG for injection sites (`more/sites.tsx` imports `MALE_*` paths only; defaults to male)
+- AI coach message persistence + `ai_coach_messages` sync
+- `cycles` table / cloud sync
+- Mascot scan-line animation (`Mascot.tsx`), StreakFlame plasma motes (`StreakFlame.tsx`), Celebration gradient button
+- Edit Profile modal + data export/download (`profile.tsx`)
+- Spreadsheet/CSV import (`onboarding.tsx`)
+- Crash-reporting service (`ErrorBoundary.tsx`)
+- DateTime picker in log modal (`LogModal.tsx`)
+
+## Session Protocol (future Claude)
+1. **Read this file first** to orient — don't reconstruct state from scratch.
+2. **Don't re-audit "Confirmed Done"** items.
+3. **Don't get pulled off the Active Work Stream** by tangents — note a tangent here, don't chase it.
+4. **Keep this file current:** update *Active Work Stream* and check off *Launch Blockers* as they complete.
