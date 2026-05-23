@@ -36,10 +36,13 @@ function RootStack() {
 // Supabase session has resolved (plus the profile pull, if signed in), route:
 //   disclaimer → sign-up/sign-in → onboarding → app.
 //
-// The session gate is what prevents a signed-in returning user on a fresh
-// device from being bounced to sign-up: when a session exists we wait for the
-// profile to hydrate (which fills `username`) before deciding. Renders
-// nothing.
+// A live Supabase session is the source of truth for authentication: if a
+// session exists the user is let into the app regardless of whether a local
+// @handle is set (the profile pull fills `username` in afterward). The local
+// username is only a *fallback* auth signal for the no-session case — e.g. a
+// sign-up still pending email confirmation, which has no session yet but has
+// already chosen its handle. We still wait for the profile pull before routing
+// a signed-in user so `username` is populated first. Renders nothing.
 function StartupGate() {
   const router = useRouter();
   const { session, loaded, profileReady } = useSession();
@@ -60,16 +63,18 @@ function StartupGate() {
 
     if (!disclaimerAccepted) {
       router.replace('/disclaimer');
-    } else if (!username) {
-      // No @handle. A user who has onboarded before but has no handle is a
-      // signed-out returning user → send to sign-in. Otherwise they're new
-      // (or mid-signup) → send to sign-up. This matches Profile's sign-out
-      // navigation (which keeps `onboarded` true), so the two never fight.
+    } else if (!session && !username) {
+      // Not authenticated: no Supabase session AND no locally-stored @handle.
+      // A session alone is enough to pass this gate — a signed-in user is never
+      // bounced here just for a missing handle (that was the sign-in loop). The
+      // username fallback keeps a sign-up that's pending email confirmation
+      // (no session yet, but handle already set) inside the app.
+      // onboarded ⇒ a returning signed-out user → sign-in; else new → sign-up.
       router.replace(onboarded ? '/sign-in' : '/sign-up');
     } else if (!onboarded) {
       router.replace('/onboarding');
     }
-    // else: username present + onboarded → stay in the app.
+    // else: authenticated (session or stored handle) + onboarded → stay.
   }, [
     disclaimerHydrated,
     usernameHydrated,
