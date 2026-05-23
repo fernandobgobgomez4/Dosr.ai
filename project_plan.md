@@ -13,8 +13,8 @@ DOSR-AI is a peptide/compound tracking mobile app (~20 screens) being ported fro
 - _Update this section as work shifts._
 
 ## Launch Blockers (Priority Order)
-- [ ] **1. Bundle ID not set** — `app.json` has no `ios.bundleIdentifier` / `android.package`. Set to `com.dosrai.app`. ❌
-- [ ] **2. `eas.json` missing** — not present anywhere in the repo; needs iOS + Android build profiles. ❌
+- [x] **1. Bundle ID** — `com.dosrai.app` set in `app.json` (`ios.bundleIdentifier` + `android.package`), commit `a9dbcbf`. ✅
+- [x] **2. `eas.json`** — generated via `eas build:configure` (dev/preview/production profiles); EAS project linked (`projectId` in `app.json`), commit `1fa0bd8`. ✅
 - [ ] **3. RevenueCat not installed** — no `react-native-purchases` in `package.json`, not initialized, no entitlement gates. ❌
 
 ## Supabase Schema — Actual State
