@@ -13,9 +13,11 @@
       "supabaseAnonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpreXFvYXRxbGZkbWZ2aG5lYmZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc5NjQ2MzMsImV4cCI6MjA5MzU0MDYzM30.skecbIhzqw-ZlqGhuCLdhQQJ7M5_EFhE5ABgoudd8NM"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.dosrai.app"
     },
     "android": {
+      "package": "com.dosrai.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
