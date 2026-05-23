@@ -26,7 +26,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { ACCENTS, fonts, type AccentKey, type Palette } from '../../lib/theme';
-import { usePersistentState } from '../../lib/storage';
 import { useAppData } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
 import { Icon } from '../../components/Icon';
@@ -104,9 +103,14 @@ const UNITS = [
 export default function SettingsScreen() {
   const router = useRouter();
   const { colors, accentKey, setAccentKey } = useTheme();
-  const { homeSections, setHomeSections } = useAppData();
-  const [unitSystem, setUnitSystem] = usePersistentState<string>('unitSystem', 'imperial');
-  const [mascotChatter, setMascotChatter] = usePersistentState<boolean>('mascotChatter', true);
+  const {
+    homeSections,
+    setHomeSections,
+    unitSystem,
+    setUnitSystem,
+    mascotChatter,
+    setMascotChatter,
+  } = useAppData();
 
   // Required sections can't be hidden — toggling one keeps it visible.
   const toggleVis = (id: string) =>

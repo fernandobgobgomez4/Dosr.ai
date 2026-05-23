@@ -24,8 +24,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../../lib/ThemeContext';
-import { useAppData } from '../../lib/AppDataContext';
-import { usePersistentState } from '../../lib/storage';
+import { useAppData, type ChatMessage } from '../../lib/AppDataContext';
 import type { SocialPost, PostComment, Protocol } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
@@ -47,15 +46,7 @@ function fmtTime(ts?: number, fallback = 'now'): string {
 
 const formatNum = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`);
 
-type ChatMessage = {
-  id: string;
-  ts: number;
-  fromSelf: boolean;
-  body?: string;
-  image?: string;
-  reactions: string[];
-  replyTo?: { id: string; body: string; fromSelf: boolean };
-};
+// ChatMessage type now lives in AppDataContext (shared + synced).
 
 // ── Post 3-dot menu — small action sheet ─────────────────────────────────────
 function PostMenuSheet({
@@ -2530,16 +2521,17 @@ const TABS: { id: string; l: string; ic: IconName }[] = [
 
 export default function SocialScreen() {
   const { colors } = useTheme();
-  const { addPost } = useAppData();
+  // Friends + DM threads live in AppDataContext now so the Supabase mirror can
+  // observe + sync them (same AsyncStorage keys as before).
+  const {
+    addPost,
+    socialFriends: friends,
+    setSocialFriends: setFriends,
+    socialThreads: threads,
+    setSocialThreads: setThreads,
+  } = useAppData();
   const [tab, setTab] = useState('feed');
   const [showCompose, setShowCompose] = useState(false);
-
-  // Friends + DM threads — persisted to AsyncStorage so they survive restarts.
-  const [friends, setFriends] = usePersistentState<Set<string>>('socialFriends', new Set());
-  const [threads, setThreads] = usePersistentState<Record<string, ChatMessage[]>>(
-    'socialThreads',
-    {},
-  );
   const [openThreadId, setOpenThreadId] = useState<string | null>(null);
   const [openedCreatorId, setOpenedCreatorId] = useState<string | null>(null);
 

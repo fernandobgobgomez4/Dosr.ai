@@ -7,8 +7,8 @@ DOSR-AI is a peptide/compound tracking mobile app (~20 screens) being ported fro
 
 ## Active Work Stream
 **Supabase data-layer wiring ("go further" list) + launch blockers.**
-- **Last completed:** `demographics` sync (migration `0011`).
-- **Next (Group A):** `app settings` (unitSystem, theme/accent, mascotChatter, homeSections) → then `social friends + DM threads` (`socialFriends`, `threads` in `app/(tabs)/social.tsx`).
+- **Last completed:** `social friends + DM threads` — migration `0013` (`social_friends` jsonb doc + `dm_messages` rows). **✅ Group A (finish the data sync) is COMPLETE** — every local domain now mirrors to Supabase.
+- **Next:** Group B (images → Supabase **Storage**: avatars/progress photos/food photos), C (realtime live updates), D (OAuth Google/Apple). These need Supabase **dashboard** work + are bigger lifts — confirm scope before starting. The 3 **launch blockers** are also still open.
 - **Pattern:** lift screen state into `lib/AppDataContext.tsx` (keep the same AsyncStorage key) → mirror via a `lib/*Sync.ts` module → orchestrate pull-on-login + debounced (600ms) echo-guarded push in `lib/SessionContext.tsx` → only the *writer* screen needs to switch to `useAppData()`.
 - _Update this section as work shifts._
 
@@ -20,7 +20,7 @@ DOSR-AI is a peptide/compound tracking mobile app (~20 screens) being ported fro
 ## Supabase Schema — Actual State
 - **Client:** `lib/supabase.ts` ✅ — 🟡 URL + anon key are **hardcoded** (L5–6), not read from `.env` or `app.json.extra` (those keys are effectively dead config).
 - **Auth:** email/password ✅ (`app/sign-in.tsx`, `app/sign-up.tsx`); Apple/Google ❌. Deep link `dosrai://` ✅ (`lib/authDeepLink.ts` + `app.json` scheme).
-- **Migrations:** `0001`–`0011` in `supabase/migrations/`. **`0010` and earlier reported applied; `0011_demographics` written but NOT applied.**
+- **Migrations:** `0001`–`0013` in `supabase/migrations/`. **`0010` and earlier reported applied; `0011`–`0013` written but NOT applied.**
 
 | Table (actual name) | Migration | RLS | Sync module | Screen consumer | Mirror |
 |---|---|---|---|---|---|
@@ -35,6 +35,9 @@ DOSR-AI is a peptide/compound tracking mobile app (~20 screens) being ported fro
 | `site_logs` + `site_rest_periods` | ✅ `0009` | ✅ | `sitesSync.ts` | `more/sites.tsx` | ✅ |
 | `nutrition_logs` + `nutrition_custom_foods` + `nutrition_prefs` | ✅ `0010` | ✅ | `nutritionSync.ts` | `more/food.tsx` | ✅ |
 | `demographics` | 🟡 `0011` written, **not applied** | ✅ (in file) | `demographicsSync.ts` | onboarding + food (writers) | ✅ |
+| `user_settings` | 🟡 `0012` written, **not applied** | ✅ (in file) | `settingsSync.ts` | `more/settings.tsx` + ThemeContext | ✅ |
+| `social_friends` | 🟡 `0013` written, **not applied** | ✅ (in file) | `socialSync.ts` | `(tabs)/social.tsx` | ✅ |
+| `dm_messages` | 🟡 `0013` written, **not applied** | ✅ (in file) | `socialSync.ts` | `(tabs)/social.tsx` | ✅ |
 
 **Missing / not built:**
 - ❌ `ai_coach_messages` — no table, no sync; AI coach chat (`more/assistant.tsx`) isn't persisted locally either.

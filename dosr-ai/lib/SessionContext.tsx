@@ -35,7 +35,16 @@ import {
   pullCustomSymptoms,
   pushCustomSymptoms,
 } from './symptomsSync';
-import { pullPosts, pushPosts, pullPostComments, pushPostComments } from './socialSync';
+import {
+  pullPosts,
+  pushPosts,
+  pullPostComments,
+  pushPostComments,
+  pullSocialFriends,
+  pushSocialFriends,
+  pullThreads,
+  pushThreads,
+} from './socialSync';
 import {
   pullWeights,
   pushWeights,
@@ -54,6 +63,9 @@ import {
   pullNutritionPrefs,
   pushNutritionPrefs,
 } from './nutritionSync';
+import { pullDemographics, pushDemographics } from './demographicsSync';
+import { pullSettings, pushSettings } from './settingsSync';
+import { useTheme } from './ThemeContext';
 import { createSessionFromUrl } from './authDeepLink';
 
 type SessionValue = {
@@ -114,6 +126,17 @@ function mergeByKey<T>(local: T[], cloud: T[], key: (x: T) => string | number): 
   return merged;
 }
 
+// Generic Record<key, T[]> merge (per-key mergeById) — used for DM threads.
+function mergeRecordById<T extends { id: string | number }>(
+  local: Record<string, T[]>,
+  cloud: Record<string, T[]>,
+): Record<string, T[]> {
+  const out: Record<string, T[]> = {};
+  const keys = new Set([...Object.keys(local), ...Object.keys(cloud)]);
+  for (const k of keys) out[k] = mergeById(local[k] ?? [], cloud[k] ?? []);
+  return out;
+}
+
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const {
     username,
@@ -165,7 +188,20 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setWater,
     foodFavorites,
     setFoodFavorites,
+    demographics,
+    setDemographics,
+    unitSystem,
+    setUnitSystem,
+    mascotChatter,
+    setMascotChatter,
+    homeSections,
+    setHomeSections,
+    socialFriends,
+    setSocialFriends,
+    socialThreads,
+    setSocialThreads,
   } = useAppData();
+  const { accentKey, setAccentKey, themeKey, setThemeKey } = useTheme();
 
   const [session, setSession] = useState<Session | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -195,6 +231,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [nutritionLogsSyncReady, setNutritionLogsSyncReady] = useState(false);
   const [customFoodsSyncReady, setCustomFoodsSyncReady] = useState(false);
   const [nutritionPrefsSyncReady, setNutritionPrefsSyncReady] = useState(false);
+  const [demographicsSyncReady, setDemographicsSyncReady] = useState(false);
+  const [settingsSyncReady, setSettingsSyncReady] = useState(false);
+  const [socialFriendsSyncReady, setSocialFriendsSyncReady] = useState(false);
+  const [socialThreadsSyncReady, setSocialThreadsSyncReady] = useState(false);
   const dosesSnapshotRef = useRef('');
   const protocolsSnapshotRef = useRef('');
   const customCompoundsSnapshotRef = useRef('');
@@ -211,6 +251,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const nutritionLogsSnapshotRef = useRef('');
   const customFoodsSnapshotRef = useRef('');
   const nutritionPrefsSnapshotRef = useRef('');
+  const demographicsSnapshotRef = useRef('');
+  const settingsSnapshotRef = useRef('');
+  const socialFriendsSnapshotRef = useRef('');
+  const socialThreadsSnapshotRef = useRef('');
 
   // ── Track the auth session ────────────────────────────────────────────────
   useEffect(() => {
@@ -356,6 +400,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setNutritionLogsSyncReady(false);
       setCustomFoodsSyncReady(false);
       setNutritionPrefsSyncReady(false);
+      setDemographicsSyncReady(false);
+      setSettingsSyncReady(false);
+      setSocialFriendsSyncReady(false);
+      setSocialThreadsSyncReady(false);
       dosesSnapshotRef.current = '';
       protocolsSnapshotRef.current = '';
       customCompoundsSnapshotRef.current = '';
@@ -372,6 +420,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       nutritionLogsSnapshotRef.current = '';
       customFoodsSnapshotRef.current = '';
       nutritionPrefsSnapshotRef.current = '';
+      demographicsSnapshotRef.current = '';
+      settingsSnapshotRef.current = '';
+      socialFriendsSnapshotRef.current = '';
+      socialThreadsSnapshotRef.current = '';
       return;
     }
     let active = true;
@@ -531,6 +583,60 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         ? ''
         : JSON.stringify({ goals: cloud.goals, water: cloud.water, favorites: mergedFavs });
       setNutritionPrefsSyncReady(true);
+    })();
+    (async () => {
+      const res = await pullDemographics(userId);
+      if (!active || !res) return;
+      if (res.demographics) setDemographics(res.demographics); // cloud wins if present
+      const localOnly = !res.demographics && demographics != null;
+      demographicsSnapshotRef.current = localOnly
+        ? ''
+        : JSON.stringify(res.demographics ?? demographics);
+      setDemographicsSyncReady(true);
+    })();
+    (async () => {
+      const res = await pullSettings(userId);
+      if (!active || !res) return;
+      const c = res.settings;
+      if (c) {
+        if (c.unitSystem) setUnitSystem(c.unitSystem);
+        if (typeof c.mascotChatter === 'boolean') setMascotChatter(c.mascotChatter);
+        if (c.homeSections) setHomeSections(c.homeSections);
+        if (c.accent) setAccentKey(c.accent);
+        if (c.theme) setThemeKey(c.theme);
+      }
+      // Snapshot the post-apply local values so an unchanged settings bundle
+      // doesn't echo a push; '' (no cloud row yet) forces local up.
+      settingsSnapshotRef.current = c
+        ? JSON.stringify({
+            unitSystem: c.unitSystem ?? unitSystem,
+            mascotChatter: typeof c.mascotChatter === 'boolean' ? c.mascotChatter : mascotChatter,
+            homeSections: c.homeSections ?? homeSections,
+            accent: c.accent ?? accentKey,
+            theme: c.theme ?? themeKey,
+          })
+        : '';
+      setSettingsSyncReady(true);
+    })();
+    (async () => {
+      const res = await pullSocialFriends(userId);
+      if (!active || !res) return;
+      const merged = new Set<string>([...socialFriends, ...res.friends]);
+      setSocialFriends(merged);
+      const localOnly = [...socialFriends].some((f) => !res.friends.includes(f));
+      socialFriendsSnapshotRef.current = localOnly ? '' : JSON.stringify([...merged].sort());
+      setSocialFriendsSyncReady(true);
+    })();
+    (async () => {
+      const cloud = await pullThreads(userId);
+      if (!active || !cloud) return;
+      const merged = mergeRecordById(socialThreads, cloud);
+      setSocialThreads(merged);
+      const localOnly = Object.entries(socialThreads).some(([tid, msgs]) =>
+        msgs.some((m) => !(cloud[tid] ?? []).some((x) => x.id === m.id)),
+      );
+      socialThreadsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      setSocialThreadsSyncReady(true);
     })();
     return () => {
       active = false;
@@ -779,6 +885,87 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [userId, hydrated, nutritionPrefsSyncReady, nutritionGoals, water, foodFavorites]);
+
+  // ── Mirror demographics up (debounced, echo-guarded, jsonb upsert) ────────
+  useEffect(() => {
+    if (!userId || !hydrated || !demographicsSyncReady) return;
+    const current = JSON.stringify(demographics);
+    if (current === demographicsSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushDemographics(userId, demographics)
+        .then((ok) => {
+          if (ok) demographicsSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, demographicsSyncReady, demographics]);
+
+  // ── Mirror app settings up (debounced, echo-guarded, jsonb upsert) ────────
+  useEffect(() => {
+    if (!userId || !hydrated || !settingsSyncReady) return;
+    const current = JSON.stringify({
+      unitSystem,
+      mascotChatter,
+      homeSections,
+      accent: accentKey,
+      theme: themeKey,
+    });
+    if (current === settingsSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushSettings(userId, {
+        unitSystem,
+        mascotChatter,
+        homeSections,
+        accent: accentKey,
+        theme: themeKey,
+      })
+        .then((ok) => {
+          if (ok) settingsSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [
+    userId,
+    hydrated,
+    settingsSyncReady,
+    unitSystem,
+    mascotChatter,
+    homeSections,
+    accentKey,
+    themeKey,
+  ]);
+
+  // ── Mirror social friends up (debounced, echo-guarded, jsonb upsert) ──────
+  useEffect(() => {
+    if (!userId || !hydrated || !socialFriendsSyncReady) return;
+    const current = JSON.stringify([...socialFriends].sort());
+    if (current === socialFriendsSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushSocialFriends(userId, socialFriends)
+        .then((ok) => {
+          if (ok) socialFriendsSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, socialFriendsSyncReady, socialFriends]);
+
+  // ── Mirror DM threads up (debounced, echo-guarded, replace-all) ───────────
+  useEffect(() => {
+    if (!userId || !hydrated || !socialThreadsSyncReady) return;
+    const current = JSON.stringify(socialThreads);
+    if (current === socialThreadsSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushThreads(userId, socialThreads)
+        .then((ok) => {
+          if (ok) socialThreadsSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, socialThreadsSyncReady, socialThreads]);
 
   // Email confirmation state — `email_confirmed_at` is set by Supabase once
   // the user clicks the verification link. Null/absent → unconfirmed.

@@ -15,7 +15,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
-import { usePersistentState } from '../../lib/storage';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
 import { FOOD_DB, MEAL_TYPES, type Food, type FoodLog, type Goals } from '../../lib/foods';
@@ -1081,11 +1080,9 @@ export default function NutritionScreen() {
     setFoodFavorites: setFavorites,
     nutritionCustomFoods: customFoods,
     setNutritionCustomFoods: setCustomFoods,
+    demographics,
+    setDemographics,
   } = useAppData();
-  const [demographics, setDemographics] = usePersistentState<Demographics | null>(
-    'demographics',
-    null,
-  );
 
   const [showAdd, setShowAdd] = useState(false);
   const [activeMeal, setActiveMeal] = useState('breakfast');

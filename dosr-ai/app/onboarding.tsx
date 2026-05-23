@@ -154,8 +154,7 @@ function AgeSlider({
 export default function Onboarding() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { setUserName, nickname, addProtocol, setNutritionGoals } = useAppData();
-  const [, setDemographics] = usePersistentState<Demographics | null>('demographics', null);
+  const { setUserName, nickname, addProtocol, setNutritionGoals, setDemographics } = useAppData();
   const [, setOnboarded] = usePersistentState<boolean>('onboarded', false);
 
   const [step, setStep] = useState(0);
@@ -208,7 +207,7 @@ export default function Onboarding() {
     const cm = heightUnit === 'ft' ? Math.round((heightFt * 12 + heightIn) * 2.54) : heightCm;
     const kg = weightUnit === 'lb' ? Math.round(weightLb / 2.205) : weightKg;
     setUserName(name.trim());
-    setDemographics({ age, gender, heightCm: cm, weightKg: kg });
+    setDemographics({ age, gender: gender as 'male' | 'female' | null, heightCm: cm, weightKg: kg });
     if (gender) setNutritionGoals(computeNutritionGoals());
     // Seed Stack 1 with whatever the user is already running, or the starter.
     const compounds = current.length ? current : starter ? STARTER_PROTOCOLS[starter].cmpds : [];

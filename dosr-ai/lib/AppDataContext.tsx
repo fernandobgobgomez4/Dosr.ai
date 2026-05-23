@@ -10,6 +10,7 @@ import type { WeightEntry, LiftSession, CustomExercise } from './lifts';
 import type { BloodworkDraw } from '../components/BloodworkUploadSheet';
 import type { SiteLog } from './sites';
 import { GOALS_DEFAULT, type FoodLog, type Goals, type Food } from './foods';
+import type { Demographics } from './demographics';
 
 export type ProtocolItem = {
   compound: string;
@@ -71,6 +72,17 @@ export type PostComment = {
   likes: number;
   liked: boolean;
   replies: CommentReply[];
+};
+
+// A direct-message in a friend thread (Social screen).
+export type ChatMessage = {
+  id: string;
+  ts: number;
+  fromSelf: boolean;
+  body?: string;
+  image?: string;
+  reactions: string[];
+  replyTo?: { id: string; body: string; fromSelf: boolean };
 };
 
 export type HomeSection = {
@@ -181,6 +193,23 @@ type AppDataValue = {
   foodFavorites: string[];
   setFoodFavorites: React.Dispatch<React.SetStateAction<string[]>>;
 
+  // Demographics (body stats; shared across screens — lifted for cloud sync).
+  demographics: Demographics | null;
+  setDemographics: React.Dispatch<React.SetStateAction<Demographics | null>>;
+
+  // App settings (units + mascot toggle; lifted for cloud sync). theme/accent
+  // live in ThemeContext; homeSections is above.
+  unitSystem: string;
+  setUnitSystem: React.Dispatch<React.SetStateAction<string>>;
+  mascotChatter: boolean;
+  setMascotChatter: React.Dispatch<React.SetStateAction<boolean>>;
+
+  // Social friends + DM threads (lifted for cloud sync).
+  socialFriends: Set<string>;
+  setSocialFriends: React.Dispatch<React.SetStateAction<Set<string>>>;
+  socialThreads: Record<string, ChatMessage[]>;
+  setSocialThreads: React.Dispatch<React.SetStateAction<Record<string, ChatMessage[]>>>;
+
   hydrated: boolean;
 };
 
@@ -199,6 +228,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [postComments, setPostComments, postCommentsHydrated] = usePersistentState<
     Record<string, PostComment[]>
   >('comments_v2', {});
+  const [socialFriends, setSocialFriends, socialFriendsHydrated] = usePersistentState<Set<string>>(
+    'socialFriends',
+    new Set(),
+  );
+  const [socialThreads, setSocialThreads, socialThreadsHydrated] = usePersistentState<
+    Record<string, ChatMessage[]>
+  >('socialThreads', {});
   const [symptomEntries, setSymptomEntries, symptomEntriesHydrated] = usePersistentState<
     SymptomEntry[]
   >('symptomEntries', []);
@@ -249,6 +285,17 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [foodFavorites, setFoodFavorites, foodFavoritesHydrated] = usePersistentState<string[]>(
     'foodFavorites',
     [],
+  );
+  const [demographics, setDemographics, demographicsHydrated] = usePersistentState<
+    Demographics | null
+  >('demographics', null);
+  const [unitSystem, setUnitSystem, unitSystemHydrated] = usePersistentState<string>(
+    'unitSystem',
+    'imperial',
+  );
+  const [mascotChatter, setMascotChatter, mascotChatterHydrated] = usePersistentState<boolean>(
+    'mascotChatter',
+    true,
   );
 
   // ── Dose actions ───────────────────────────────────────────────────────────
@@ -495,6 +542,16 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setWater,
       foodFavorites,
       setFoodFavorites,
+      demographics,
+      setDemographics,
+      unitSystem,
+      setUnitSystem,
+      mascotChatter,
+      setMascotChatter,
+      socialFriends,
+      setSocialFriends,
+      socialThreads,
+      setSocialThreads,
       hydrated:
         dosesHydrated &&
         protocolsHydrated &&
@@ -513,7 +570,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         nutritionCustomFoodsHydrated &&
         nutritionGoalsHydrated &&
         waterHydrated &&
-        foodFavoritesHydrated,
+        foodFavoritesHydrated &&
+        demographicsHydrated &&
+        unitSystemHydrated &&
+        mascotChatterHydrated &&
+        socialFriendsHydrated &&
+        socialThreadsHydrated,
     }),
     [
       doses,
@@ -589,6 +651,16 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setWater,
       foodFavorites,
       setFoodFavorites,
+      demographics,
+      setDemographics,
+      unitSystem,
+      setUnitSystem,
+      mascotChatter,
+      setMascotChatter,
+      socialFriends,
+      setSocialFriends,
+      socialThreads,
+      setSocialThreads,
       dosesHydrated,
       protocolsHydrated,
       customCompoundsHydrated,
@@ -607,6 +679,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       nutritionGoalsHydrated,
       waterHydrated,
       foodFavoritesHydrated,
+      demographicsHydrated,
+      unitSystemHydrated,
+      mascotChatterHydrated,
+      socialFriendsHydrated,
+      socialThreadsHydrated,
     ],
   );
 

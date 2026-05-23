@@ -13,7 +13,7 @@
 // can regroup them into the Record. A comment's `replies` (CommentReply[]) ride
 // along as jsonb on the comment row.
 import { supabase } from './supabase';
-import type { SocialPost, PostComment, CommentReply } from './AppDataContext';
+import type { SocialPost, PostComment, CommentReply, ChatMessage } from './AppDataContext';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const opt = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
@@ -141,6 +141,106 @@ export async function pushPostComments(
   const ins = await supabase.from('post_comments').insert(rows);
   if (ins.error) {
     console.warn('[socialSync] comments push (insert) failed:', ins.error.message);
+    return false;
+  }
+  return true;
+}
+
+// ── Friends (Set<string> ↔ jsonb array, one row per user) ────────────────────
+export async function pullSocialFriends(userId: string): Promise<{ friends: string[] } | null> {
+  const { data, error } = await supabase
+    .from('social_friends')
+    .select('friends')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) {
+    console.warn('[socialSync] friends pull failed:', error.message);
+    return null;
+  }
+  const raw = data?.friends;
+  const friends = Array.isArray(raw) ? (raw.filter((x) => typeof x === 'string') as string[]) : [];
+  return { friends };
+}
+
+export async function pushSocialFriends(userId: string, friends: Set<string>): Promise<boolean> {
+  const { error } = await supabase.from('social_friends').upsert({
+    user_id: userId,
+    friends: [...friends],
+    updated_at: new Date().toISOString(),
+  });
+  if (error) {
+    console.warn('[socialSync] friends push failed:', error.message);
+    return false;
+  }
+  return true;
+}
+
+// ── DM threads (Record<threadId, ChatMessage[]>) ─────────────────────────────
+function reviveReactions(v: unknown): string[] {
+  return Array.isArray(v) ? (v.filter((x) => typeof x === 'string') as string[]) : [];
+}
+function reviveReplyTo(v: unknown): ChatMessage['replyTo'] {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  if (typeof o.id !== 'string') return undefined;
+  return { id: o.id, body: str(o.body), fromSelf: o.fromSelf === true };
+}
+
+export async function pullThreads(userId: string): Promise<Record<string, ChatMessage[]> | null> {
+  const { data, error } = await supabase.from('dm_messages').select('*').eq('user_id', userId);
+  if (error) {
+    console.warn('[socialSync] DMs pull failed:', error.message);
+    return null;
+  }
+  const rows = (data ?? []) as Record<string, unknown>[];
+  const out: Record<string, ChatMessage[]> = {};
+  for (const row of rows) {
+    const threadId = str(row.thread_id);
+    if (!threadId) continue;
+    const msg: ChatMessage = {
+      id: str(row.local_id),
+      ts: numOr0(row.ts),
+      fromSelf: row.from_self === true,
+      body: opt(row.body),
+      image: opt(row.image),
+      reactions: reviveReactions(row.reactions),
+      replyTo: reviveReplyTo(row.reply_to),
+    };
+    (out[threadId] ??= []).push(msg);
+  }
+  for (const tid of Object.keys(out)) out[tid].sort((a, b) => a.ts - b.ts);
+  return out;
+}
+
+export async function pushThreads(
+  userId: string,
+  threads: Record<string, ChatMessage[]>,
+): Promise<boolean> {
+  const del = await supabase.from('dm_messages').delete().eq('user_id', userId);
+  if (del.error) {
+    console.warn('[socialSync] DMs push (delete) failed:', del.error.message);
+    return false;
+  }
+  const rows: Record<string, unknown>[] = [];
+  for (const [threadId, msgs] of Object.entries(threads)) {
+    for (const m of msgs) {
+      rows.push({
+        user_id: userId,
+        local_id: m.id,
+        thread_id: threadId,
+        ts: typeof m.ts === 'number' ? m.ts : null,
+        from_self: m.fromSelf === true,
+        body: m.body || null,
+        image: m.image || null,
+        reactions: Array.isArray(m.reactions) ? m.reactions : [],
+        reply_to: m.replyTo ?? null,
+      });
+    }
+  }
+  if (rows.length === 0) return true;
+  const ins = await supabase.from('dm_messages').insert(rows);
+  if (ins.error) {
+    console.warn('[socialSync] DMs push (insert) failed:', ins.error.message);
     return false;
   }
   return true;
