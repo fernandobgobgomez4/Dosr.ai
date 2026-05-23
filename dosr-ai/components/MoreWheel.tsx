@@ -1,18 +1,18 @@
 // More wheel — radial tool launcher rendered as a full-screen overlay.
 //
-// Shape: slim SVG annular wedges (a thin dial) that together form a complete
-// circle around a centre hub, with small gaps between them.
+// Shape: a full circle of 9 colour-coded SVG wedges around a dark centre hub
+// that wears the mascot face inside a glowing green ring. Clockwise from top:
+// Settings · Calc · History · Sites · Safety · Progress · Labs · Food · AI Coach.
 //
 // Interaction (the gesture itself lives on the More tab button — see
 // TabBar.tsx — so the whole thing is ONE fluid motion):
-//   1. Finger touches the More button → the wheel opens instantly (onPressIn,
-//      no tap needed) and the user is already in drag mode.
-//   2. Drag toward a wedge → that wedge highlights + glows under the finger.
+//   1. Finger touches the More button → the wheel opens instantly (onPressIn).
+//   2. Drag toward a wedge → that wedge brightens + glows under the finger.
 //   3. Release on a wedge → navigate. Release on the hub / More button with no
 //      real drag → close without navigating.
 //
 // Standing rules: solid/SVG-gradient fills, Geist fonts, Reanimated. GLOW is an
-// approved exception for THIS component only (it's a core interactive element).
+// approved exception for THIS component only (a core interactive element).
 import React, {
   createContext,
   useCallback,
@@ -29,7 +29,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../lib/ThemeContext';
 import { fonts } from '../lib/theme';
@@ -37,33 +37,36 @@ import { Icon, type IconName } from './Icon';
 
 export type WheelItem = { route: string; l: string; sub: string; c: string; ic: IconName };
 
-// 8 tools, ported verbatim from the web (App.jsx:18194). AI Coach is reached
-// via the corner mascot, not here.
+// 9 tools, clockwise from top. Colours are a muted/earthy palette (kept a touch
+// dark on purpose) so the icon + label read brightly against their own wedge.
+// AI Coach lives here now (also still reachable via the corner mascot).
 export const WHEEL_ITEMS: WheelItem[] = [
-  { route: 'calc', l: 'Calc', sub: 'Recon, blend, convert, cost', c: '#10b981', ic: 'calc' },
-  { route: 'history', l: 'History', sub: 'Doses + calendar heatmap', c: '#f59e0b', ic: 'check' },
-  { route: 'sites', l: 'Sites', sub: 'Body map, rotation, lipo warnings', c: '#a855f7', ic: 'body' },
-  { route: 'safety', l: 'Safety', sub: 'Symptoms + stack interactions', c: '#fb7185', ic: 'warn' },
-  { route: 'progress', l: 'Progress', sub: 'Body comp, weight, lifts', c: '#84cc16', ic: 'trend' },
-  { route: 'labs', l: 'Labs', sub: 'Bloodwork + lab tracking', c: '#ef4444', ic: 'droplet' },
-  { route: 'food', l: 'Food', sub: 'Macros, hydration, food log', c: '#f97316', ic: 'flame' },
-  { route: 'settings', l: 'Settings', sub: 'Units, accent, layout', c: '#a78bfa', ic: 'face' },
+  { route: 'settings',  l: 'Settings', sub: 'Units, accent, layout',             c: '#54c2b2', ic: 'face' },
+  { route: 'calc',      l: 'Calc',     sub: 'Recon, blend, convert, cost',       c: '#3fbf6a', ic: 'calc' },
+  { route: 'history',   l: 'History',  sub: 'Doses + calendar heatmap',          c: '#c2a23f', ic: 'check' },
+  { route: 'sites',     l: 'Sites',    sub: 'Body map, rotation, lipo warnings', c: '#8b8fd6', ic: 'body' },
+  { route: 'safety',    l: 'Safety',   sub: 'Symptoms + stack interactions',     c: '#dc8a6a', ic: 'warn' },
+  { route: 'progress',  l: 'Progress', sub: 'Body comp, weight, lifts',          c: '#8ccc4a', ic: 'trend' },
+  { route: 'labs',      l: 'Labs',     sub: 'Bloodwork + lab tracking',          c: '#d07a44', ic: 'droplet' },
+  { route: 'food',      l: 'Food',     sub: 'Macros, hydration, food log',       c: '#dd9138', ic: 'flame' },
+  { route: 'assistant', l: 'AI Coach', sub: 'Chat with your peptide coach',      c: '#3fc2c2', ic: 'spark' },
 ];
 
 // ── Dial geometry ──────────────────────────────────────────────────────────
-const N = WHEEL_ITEMS.length; // 8
-const SECTOR_DEG = 360 / N; // 45° per wedge
-const GAP_DEG = 6; // gap between adjacent wedges
-const INNER_R = 62; // inner radius of the wedge ring
+const N = WHEEL_ITEMS.length; // 9
+const SECTOR_DEG = 360 / N; // 40° per wedge
+const GAP_DEG = 3; // thin dark separator between wedges
+const INNER_R = 58; // inner radius of the wedge ring
 const OUTER_R = 132; // outer radius
-const MID_R = (INNER_R + OUTER_R) / 2; // where icon + label sit
-const HUB_R = 46; // centre hub circle (cancel zone), sits inside INNER_R
+const HUB_R = 48; // dark centre hub (cancel zone)
+const LABEL_R = 110; // label sits near the outer rim
+const ICON_R = 84; // icon sits between hub and label
 const GLOW_PAD = 24; // extra SVG canvas room for the glow bloom
 const SVG = (OUTER_R + GLOW_PAD) * 2; // square canvas
 const SVG_C = SVG / 2; // canvas centre (== wheel centre in local coords)
 
-// Hit-test band (slightly forgiving) + a movement dead zone so a touch that
-// never really drags resolves to "no sector" (→ close, not navigate).
+// Hit-test band + a movement dead zone so a touch that never really drags
+// resolves to "no sector" (→ close, not navigate).
 const HIT_INNER = INNER_R - 10;
 const HIT_OUTER = OUTER_R + 24;
 export const DRAG_THRESHOLD = 16;
@@ -94,7 +97,7 @@ export function sectorAt(absX: number, absY: number, layout: WheelLayout): numbe
   const r = Math.hypot(dx, dy);
   if (r < HIT_INNER || r > HIT_OUTER) return -1;
   const ang = (Math.atan2(dy, dx) * 180) / Math.PI; // 0° = +x, +90° = down
-  let i = Math.round((ang + 90) / SECTOR_DEG); // wedge centres at -90 + i*45
+  let i = Math.round((ang + 90) / SECTOR_DEG); // wedge centres at -90 + i*40
   i = ((i % N) + N) % N;
   return i;
 }
@@ -122,15 +125,18 @@ const SECTORS = WHEEL_ITEMS.map((it, i) => {
   const center = -90 + i * SECTOR_DEG;
   const a0 = center - SECTOR_DEG / 2 + GAP_DEG / 2;
   const a1 = center + SECTOR_DEG / 2 - GAP_DEG / 2;
-  const mid = polar(SVG_C, SVG_C, MID_R, center);
+  const lab = polar(SVG_C, SVG_C, LABEL_R, center);
+  const ico = polar(SVG_C, SVG_C, ICON_R, center);
   return {
     item: it,
     path: annular(INNER_R, OUTER_R, a0, a1),
     // Two expanding, fading bloom layers behind the hot wedge → soft glow.
     glow1: annular(INNER_R - 8, OUTER_R + 13, a0 - 2, a1 + 2),
     glow2: annular(INNER_R - 14, OUTER_R + 22, a0 - 4, a1 + 4),
-    lx: mid.x,
-    ly: mid.y,
+    labX: lab.x,
+    labY: lab.y,
+    icoX: ico.x,
+    icoY: ico.y,
   };
 });
 
@@ -215,9 +221,9 @@ export function MoreWheelOverlay() {
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {/* Backdrop scrim */}
+      {/* Backdrop scrim — kept dark so the wheel reads vibrant against it. */}
       <Animated.View
-        style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,7,9,0.88)' }, backdropStyle]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5,6,8,0.9)' }, backdropStyle]}
       />
 
       {/* Hot-tool label, screen-top */}
@@ -268,11 +274,7 @@ export function MoreWheelOverlay() {
       >
         <Svg width={SVG} height={SVG}>
           <Defs>
-            <LinearGradient id="wedgeDark" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#23232e" />
-              <Stop offset="1" stopColor="#0d0d12" />
-            </LinearGradient>
-            {/* Glossy white sheen, brightest near the inner edge → premium dial. */}
+            {/* Glossy white sheen on the hot wedge, brightest near the inner edge. */}
             <RadialGradient
               id="hotSheen"
               cx={SVG_C}
@@ -280,113 +282,110 @@ export function MoreWheelOverlay() {
               r={OUTER_R}
               gradientUnits="userSpaceOnUse"
             >
-              <Stop offset="0.45" stopColor="#ffffff" stopOpacity="0.24" />
+              <Stop offset="0.45" stopColor="#ffffff" stopOpacity="0.22" />
               <Stop offset="1" stopColor="#ffffff" stopOpacity="0" />
             </RadialGradient>
           </Defs>
 
-          {/* Glow bloom behind the hot wedge (approved exception). */}
-          {hotItem && (
-            <>
-              <Path d={SECTORS[hot].glow2} fill={hotItem.c} opacity={0.13} />
-              <Path d={SECTORS[hot].glow1} fill={hotItem.c} opacity={0.24} />
-            </>
-          )}
-
-          {/* Inactive wedges — dark but slightly visible. */}
+          {/* Inactive wedges — each filled with its own colour (muted, slightly
+              dark), thin dark separators between them. */}
           {SECTORS.map((s, i) =>
             i === hot ? null : (
               <Path
                 key={s.item.route}
                 d={s.path}
-                fill="url(#wedgeDark)"
-                stroke={colors.border}
-                strokeWidth={1}
+                fill={s.item.c}
+                fillOpacity={0.42}
+                stroke="#0b0d0c"
+                strokeWidth={1.4}
               />
             ),
           )}
 
-          {/* Hot wedge — vibrant fill + glossy sheen, drawn on top. */}
+          {/* Hot wedge — glow bloom behind, then a bright fill + sheen on top. */}
           {hotItem && (
             <>
-              <Path d={SECTORS[hot].path} fill={hotItem.c} />
+              <Path d={SECTORS[hot].glow2} fill={hotItem.c} opacity={0.16} />
+              <Path d={SECTORS[hot].glow1} fill={hotItem.c} opacity={0.28} />
+              <Path d={SECTORS[hot].path} fill={hotItem.c} fillOpacity={0.97} />
               <Path d={SECTORS[hot].path} fill="url(#hotSheen)" />
             </>
           )}
 
-          {/* Centre hub (cancel zone). */}
-          <Circle
-            cx={SVG_C}
-            cy={SVG_C}
-            r={HUB_R}
-            fill={colors.surface}
-            stroke={hotItem ? hotItem.c : colors.em}
-            strokeWidth={1.5}
+          {/* Centre hub — green glow ring, dark disc, mascot face. */}
+          <Circle cx={SVG_C} cy={SVG_C} r={HUB_R + 11} fill={colors.em} opacity={0.07} />
+          <Circle cx={SVG_C} cy={SVG_C} r={HUB_R + 5} fill={colors.em} opacity={0.13} />
+          <Circle cx={SVG_C} cy={SVG_C} r={HUB_R} fill="#0b0d0c" stroke={colors.em} strokeWidth={2} />
+          <Circle cx={SVG_C - 6} cy={SVG_C - 3} r={2.1} fill="#e2e8e0" />
+          <Circle cx={SVG_C + 6} cy={SVG_C - 3} r={2.1} fill="#e2e8e0" />
+          <Path
+            d={`M ${SVG_C - 7} ${SVG_C + 3} Q ${SVG_C} ${SVG_C + 9} ${SVG_C + 7} ${SVG_C + 3}`}
+            stroke="#e2e8e0"
+            strokeWidth={2}
+            strokeLinecap="round"
+            fill="none"
           />
         </Svg>
 
-        {/* Icon + label overlays, one per wedge. */}
+        {/* Icon (inner) + label (outer) overlays, one per wedge. */}
         {SECTORS.map((s, i) => {
           const isHot = i === hot;
+          const tint = isHot ? '#0a0a0e' : s.item.c;
           return (
-            <View
-              key={s.item.route}
-              style={{
-                position: 'absolute',
-                left: s.lx - 31,
-                top: s.ly - 24,
-                width: 62,
-                height: 48,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Icon
-                name={s.item.ic}
-                size={isHot ? 23 : 20}
-                color={isHot ? '#0a0a0e' : s.item.c}
-                strokeWidth={isHot ? 2.4 : 1.9}
-                filled={isHot}
-              />
-              <Text
-                numberOfLines={1}
+            <React.Fragment key={s.item.route}>
+              <View
                 style={{
-                  marginTop: 3,
-                  fontSize: 9.5,
-                  fontWeight: '800',
-                  fontFamily: fonts.bold,
-                  letterSpacing: -0.1,
-                  color: isHot ? '#0a0a0e' : colors.mutedHi,
+                  position: 'absolute',
+                  left: s.icoX - 15,
+                  top: s.icoY - 15,
+                  width: 30,
+                  height: 30,
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
-                {s.item.l}
-              </Text>
-            </View>
+                <Icon
+                  name={s.item.ic}
+                  size={21}
+                  color={tint}
+                  strokeWidth={isHot ? 2.4 : 1.9}
+                  filled={isHot}
+                />
+              </View>
+              <View
+                style={{
+                  position: 'absolute',
+                  left: s.labX - 34,
+                  top: s.labY - 9,
+                  width: 68,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontSize: 10.5,
+                    fontWeight: '800',
+                    fontFamily: fonts.bold,
+                    letterSpacing: -0.1,
+                    color: tint,
+                  }}
+                >
+                  {s.item.l}
+                </Text>
+              </View>
+            </React.Fragment>
           );
         })}
-
-        {/* Hub icon. */}
-        <View
-          style={{
-            position: 'absolute',
-            left: SVG_C - HUB_R,
-            top: SVG_C - HUB_R,
-            width: HUB_R * 2,
-            height: HUB_R * 2,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Icon name="x" size={18} color={hotItem ? hotItem.c : colors.em} strokeWidth={2.4} />
-        </View>
       </Animated.View>
 
-      {/* Bottom prompt when nothing is highlighted. */}
+      {/* Instruction text below the wheel. */}
       {!hotItem && (
         <View
           style={{
             position: 'absolute',
-            bottom: insets.bottom + TAB_BAR_VISIBLE + 14,
+            bottom: insets.bottom + TAB_BAR_VISIBLE + 16,
             left: 0,
             right: 0,
             alignItems: 'center',
@@ -394,15 +393,14 @@ export function MoreWheelOverlay() {
         >
           <Text
             style={{
-              fontSize: 10,
-              color: colors.mutedHi,
-              fontWeight: '700',
-              fontFamily: fonts.mono,
-              letterSpacing: 1.2,
-              textTransform: 'uppercase',
+              fontSize: 11,
+              color: 'rgba(255,255,255,0.92)',
+              fontWeight: '800',
+              fontFamily: fonts.bold,
+              letterSpacing: 2.2,
             }}
           >
-            Drag to a tool · release to open
+            HOLD · DRAG · RELEASE
           </Text>
         </View>
       )}

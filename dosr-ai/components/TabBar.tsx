@@ -189,8 +189,10 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           },
           activeName === 'social',
         )}
-        {/* More — flush, same look as the other four. Touch opens the wheel and
-            puts the user straight into drag mode; release picks or closes. */}
+        {/* More — the signature button: a glowing green circular mascot icon,
+            slightly larger than the flush tabs. Touch opens the wheel straight
+            into drag mode; release picks or closes. (Glow is the approved
+            exception for this core interactive element.) */}
         <GestureDetector gesture={morePan}>
           <View
             style={{
@@ -198,21 +200,43 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
               alignItems: 'center',
               justifyContent: 'flex-start',
               gap: 4,
-              paddingTop: 8,
+              paddingTop: 2,
             }}
           >
-            <Icon
-              name="face"
-              size={23}
-              color={wheel.active ? colors.em : colors.muted}
-              filled={wheel.active}
-            />
+            <View style={{ width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }}>
+              {/* green glow halo (brighter while the wheel is open) */}
+              <View
+                style={{
+                  position: 'absolute',
+                  width: 38,
+                  height: 38,
+                  borderRadius: 19,
+                  backgroundColor: colors.em,
+                  opacity: wheel.active ? 0.34 : 0.18,
+                }}
+              />
+              {/* dark disc + green ring + mascot face */}
+              <View
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 15,
+                  backgroundColor: '#0c1410',
+                  borderWidth: 1.5,
+                  borderColor: colors.em,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="face" size={17} color={colors.em} filled />
+              </View>
+            </View>
             <Text
               style={{
                 fontSize: 10.5,
-                fontWeight: wheel.active ? '700' : '600',
+                fontWeight: '800',
                 fontFamily: fonts.bold,
-                color: wheel.active ? colors.em : colors.muted,
+                color: colors.em,
                 letterSpacing: -0.05,
               }}
             >
