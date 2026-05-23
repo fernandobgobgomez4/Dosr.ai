@@ -1,51 +1,132 @@
 // Custom bottom tab bar — five slots: Home · Social · More · Library · Profile.
-// All five tabs are flush. The More button is visually identical to the
-// outer four (no circle, no raise, same muted face icon) and behaves as a
-// soft-tap toggle: tap to open the wheel, tap again (or tap outside) to
-// dismiss. After opening, the user drags across the wheel to pick a tool —
-// that gesture lives in the overlay (MoreWheel.tsx).
-import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+// All five tabs are flush. The More button is visually identical to the outer
+// four (no circle, no raise, same muted face icon).
+//
+// The radial wheel is driven entirely from the More button as ONE gesture:
+// touching it opens the wheel (onPressIn, no tap), the user drags straight from
+// the button to a wedge, and wherever they release is where it navigates —
+// releasing on the button itself (no real drag) just closes. The visuals live
+// in the overlay (MoreWheel.tsx), which is non-interactive.
+import React, { useCallback, useMemo, useRef } from 'react';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { runOnJS } from 'react-native-reanimated';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { fonts } from '../lib/theme';
 import { Icon, type IconName } from './Icon';
-import { useMoreWheel } from './MoreWheel';
+import {
+  computeWheelLayout,
+  DRAG_THRESHOLD,
+  sectorAt,
+  useMoreWheel,
+  WHEEL_ITEMS,
+  type WheelLayout,
+} from './MoreWheel';
 
 const BAR = 58;
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const router = useRouter();
   const wheel = useMoreWheel();
 
   const activeName = state.routes[state.index]?.name;
 
-  const onTriggerPress = () => {
-    haptic('light');
-    if (wheel.active) wheel.close();
-    else wheel.open();
-  };
+  const layout = useMemo<WheelLayout>(
+    () => computeWheelLayout(width, height, insets.bottom),
+    [width, height, insets.bottom],
+  );
+
+  // Gesture bookkeeping. startRef = where the finger first landed; the wheel
+  // only highlights a wedge once the finger has dragged past DRAG_THRESHOLD, so
+  // a touch-and-release with no real movement resolves to "no sector" → close.
+  const startRef = useRef<{ x: number; y: number } | null>(null);
+  const lastHotRef = useRef(-1);
+
+  const sectorFor = useCallback(
+    (x: number, y: number) => {
+      const start = startRef.current;
+      const moved = start ? Math.hypot(x - start.x, y - start.y) : 0;
+      return moved < DRAG_THRESHOLD ? -1 : sectorAt(x, y, layout);
+    },
+    [layout],
+  );
+
+  const beginWheel = useCallback(
+    (x: number, y: number) => {
+      startRef.current = { x, y };
+      lastHotRef.current = -1;
+      haptic('light');
+      wheel.open();
+    },
+    [wheel],
+  );
+
+  const trackWheel = useCallback(
+    (x: number, y: number) => {
+      const s = sectorFor(x, y);
+      if (s !== lastHotRef.current) {
+        lastHotRef.current = s;
+        if (s >= 0) haptic('tick');
+        wheel.setHot(s);
+      }
+    },
+    [sectorFor, wheel],
+  );
+
+  const endWheel = useCallback(
+    (x: number, y: number) => {
+      const s = sectorFor(x, y);
+      startRef.current = null;
+      lastHotRef.current = -1;
+      wheel.close();
+      if (s >= 0) {
+        haptic('medium');
+        router.push(`/more/${WHEEL_ITEMS[s].route}` as never);
+      } else {
+        haptic('soft');
+      }
+    },
+    [sectorFor, wheel, router],
+  );
+
+  // minDistance(0) so it activates the instant the finger touches the button.
+  const morePan = useMemo(
+    () =>
+      Gesture.Pan()
+        .minDistance(0)
+        .onBegin((e) => {
+          'worklet';
+          runOnJS(beginWheel)(e.absoluteX, e.absoluteY);
+        })
+        .onUpdate((e) => {
+          'worklet';
+          runOnJS(trackWheel)(e.absoluteX, e.absoluteY);
+        })
+        .onFinalize((e) => {
+          'worklet';
+          runOnJS(endWheel)(e.absoluteX, e.absoluteY);
+        }),
+    [beginWheel, trackWheel, endWheel],
+  );
 
   const tabButton = (
-    name: string | null, // null = More (no nav route)
+    name: string,
     label: string,
     icon: IconName,
     onPress: () => void,
     active: boolean,
   ) => (
     <Pressable
-      key={name ?? `__${label}`}
+      key={name}
       onPress={onPress}
-      style={{
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'flex-start',
-        gap: 4,
-        paddingTop: 8,
-      }}
+      style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-start', gap: 4, paddingTop: 8 }}
     >
       <Icon name={icon} size={23} color={active ? colors.em : colors.muted} filled={active} />
       <Text
@@ -108,9 +189,37 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           },
           activeName === 'social',
         )}
-        {/* More — flush, same look as the other four. No coloured background,
-            no border ring, no raise. */}
-        {tabButton(null, 'More', 'face', onTriggerPress, wheel.active)}
+        {/* More — flush, same look as the other four. Touch opens the wheel and
+            puts the user straight into drag mode; release picks or closes. */}
+        <GestureDetector gesture={morePan}>
+          <View
+            style={{
+              flex: 1,
+              alignItems: 'center',
+              justifyContent: 'flex-start',
+              gap: 4,
+              paddingTop: 8,
+            }}
+          >
+            <Icon
+              name="face"
+              size={23}
+              color={wheel.active ? colors.em : colors.muted}
+              filled={wheel.active}
+            />
+            <Text
+              style={{
+                fontSize: 10.5,
+                fontWeight: wheel.active ? '700' : '600',
+                fontFamily: fonts.bold,
+                color: wheel.active ? colors.em : colors.muted,
+                letterSpacing: -0.05,
+              }}
+            >
+              More
+            </Text>
+          </View>
+        </GestureDetector>
         {tabButton(
           'library',
           'Library',
