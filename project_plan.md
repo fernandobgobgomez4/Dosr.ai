@@ -8,7 +8,8 @@ DOSR-AI is a peptide/compound tracking mobile app (~20 screens) being ported fro
 ## Active Work Stream
 **Supabase data-layer wiring ("go further" list) + launch blockers.**
 - **Last completed:** `social friends + DM threads` — migration `0013` (`social_friends` jsonb doc + `dm_messages` rows). **✅ Group A (finish the data sync) is COMPLETE** — every local domain now mirrors to Supabase.
-- **Next:** Group B (images → Supabase **Storage**: avatars/progress photos/food photos), C (realtime live updates), D (OAuth Google/Apple). These need Supabase **dashboard** work + are bigger lifts — confirm scope before starting. The 3 **launch blockers** are also still open.
+- **In progress — launch blocker #3 (RevenueCat):** **step 1 of 3 (install + SDK init) ✅ done** — `react-native-purchases` installed, `lib/RevenueCatContext.tsx` provider configures Purchases from the Test Store key in `app.json` (`extra.revenueCatApiKey`), identifies the Supabase user, and exposes `useRevenueCat()` (isPaid / offerings / customerInfo / purchasePackage / restorePurchases / loading). Wired inside `SessionProvider` in `app/_layout.tsx`. Remaining: **(2) paywall UI**, **(3) gating logic**. Blocker #3 stays UNCHECKED until all three are done.
+- **Also queued:** Group B (images → Supabase Storage), C (realtime live updates), D (OAuth Google/Apple) — bigger lifts needing Supabase dashboard work; confirm scope before starting.
 - **Pattern:** lift screen state into `lib/AppDataContext.tsx` (keep the same AsyncStorage key) → mirror via a `lib/*Sync.ts` module → orchestrate pull-on-login + debounced (600ms) echo-guarded push in `lib/SessionContext.tsx` → only the *writer* screen needs to switch to `useAppData()`.
 - _Update this section as work shifts._
 
