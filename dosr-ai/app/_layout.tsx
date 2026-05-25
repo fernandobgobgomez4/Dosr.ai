@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../lib/ThemeContext';
 import { AppDataProvider } from '../lib/AppDataContext';
 import { SessionProvider, useSession } from '../lib/SessionContext';
+import { RevenueCatProvider } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
 import { MascotProvider, MascotCorner } from '../components/Mascot';
 import { GlossaryProvider } from '../components/Glossary';
@@ -126,6 +127,7 @@ export default function RootLayout() {
           <ThemeProvider>
             <AppDataProvider>
               <SessionProvider>
+                <RevenueCatProvider>
                 <MascotProvider>
                   <GlossaryProvider>
                     <CelebrationProvider>
@@ -142,6 +144,7 @@ export default function RootLayout() {
                     </CelebrationProvider>
                   </GlossaryProvider>
                 </MascotProvider>
+                </RevenueCatProvider>
               </SessionProvider>
             </AppDataProvider>
           </ThemeProvider>
