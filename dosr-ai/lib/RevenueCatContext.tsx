@@ -20,6 +20,7 @@ import React, {
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import Purchases, {
+  PURCHASES_ERROR_CODE,
   type CustomerInfo,
   type PurchasesOfferings,
   type PurchasesPackage,
@@ -35,13 +36,54 @@ const apiKey = Constants.expoConfig?.extra?.revenueCatApiKey as string | undefin
 // Native module absent in Expo Go / web → skip all SDK calls there.
 const purchasesAvailable = Platform.OS !== 'web' && !!apiKey;
 
+// Result of a purchase/restore so the UI can show real failure messages.
+// `cancelled` carries an empty message — the UI stays silent (user backed out).
+export type PurchaseResult =
+  | { ok: true }
+  | {
+      ok: false;
+      reason: 'cancelled' | 'declined' | 'network' | 'not_loaded' | 'unknown';
+      message: string;
+    };
+
+const NOT_LOADED_MSG = 'Subscription options are still loading. Please try again in a moment.';
+
+// Map a react-native-purchases error to a UI-friendly reason + message. User
+// cancellation is detected via `userCancelled` (most reliable) or its error
+// code, and is NOT surfaced as an error.
+function mapPurchaseError(e: unknown): {
+  reason: 'cancelled' | 'declined' | 'network' | 'unknown';
+  message: string;
+} {
+  const err = (e ?? {}) as { code?: unknown; message?: string; userCancelled?: boolean };
+  const code = String(err.code ?? '');
+  const msg = typeof err.message === 'string' ? err.message : '';
+  if (err.userCancelled === true || code === String(PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR)) {
+    return { reason: 'cancelled', message: '' };
+  }
+  if (code === String(PURCHASES_ERROR_CODE.NETWORK_ERROR)) {
+    return { reason: 'network', message: 'Network error — check your connection and try again.' };
+  }
+  if (
+    code === String(PURCHASES_ERROR_CODE.PURCHASE_NOT_ALLOWED_ERROR) ||
+    code === String(PURCHASES_ERROR_CODE.PURCHASE_INVALID_ERROR) ||
+    code === String(PURCHASES_ERROR_CODE.STORE_PROBLEM_ERROR)
+  ) {
+    return {
+      reason: 'declined',
+      message: msg || 'The purchase couldn’t be completed. Please try again.',
+    };
+  }
+  return { reason: 'unknown', message: msg || 'Something went wrong. Please try again.' };
+}
+
 type RevenueCatValue = {
   isPaid: boolean;
   offerings: PurchasesOfferings | null;
   customerInfo: CustomerInfo | null;
   loading: boolean;
-  purchasePackage: (pkg: PurchasesPackage) => Promise<void>;
-  restorePurchases: () => Promise<void>;
+  purchasePackage: (pkg: PurchasesPackage) => Promise<PurchaseResult>;
+  restorePurchases: () => Promise<PurchaseResult>;
 };
 
 const RevenueCatContext = createContext<RevenueCatValue | null>(null);
@@ -129,23 +171,27 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
     };
   }, [userId]);
 
-  const purchasePackage = useCallback(async (pkg: PurchasesPackage) => {
-    if (!purchasesAvailable) return;
+  const purchasePackage = useCallback(async (pkg: PurchasesPackage): Promise<PurchaseResult> => {
+    if (!purchasesAvailable) return { ok: false, reason: 'not_loaded', message: NOT_LOADED_MSG };
     try {
       const { customerInfo: info } = await Purchases.purchasePackage(pkg);
       setCustomerInfo(info);
+      return { ok: true };
     } catch (e) {
       console.warn('[RevenueCat] purchasePackage failed:', e);
+      return { ok: false, ...mapPurchaseError(e) };
     }
   }, []);
 
-  const restorePurchases = useCallback(async () => {
-    if (!purchasesAvailable) return;
+  const restorePurchases = useCallback(async (): Promise<PurchaseResult> => {
+    if (!purchasesAvailable) return { ok: false, reason: 'not_loaded', message: NOT_LOADED_MSG };
     try {
       const info = await Purchases.restorePurchases();
       setCustomerInfo(info);
+      return { ok: true };
     } catch (e) {
       console.warn('[RevenueCat] restorePurchases failed:', e);
+      return { ok: false, ...mapPurchaseError(e) };
     }
   }, []);
 

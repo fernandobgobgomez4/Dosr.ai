@@ -4,13 +4,11 @@
 //
 // NOT wired into any screen yet — this just builds the component.
 //
-// Note on errors: the RevenueCat hook's purchasePackage/restorePurchases
-// currently swallow SDK errors and return void, so this component detects a
-// SUCCESSFUL purchase via the `isPaid` flag flipping (→ onClose) and surfaces
-// the one error it can detect (offerings/packages not loaded). Surfacing a
-// specific purchase-failure message would need the hook to return a result —
-// flagged for the gating step.
-import React, { useEffect, useState } from 'react';
+// The hook's purchasePackage/restorePurchases return a PurchaseResult, so this
+// surfaces real failure messages inline. User cancellation (reason 'cancelled')
+// is a silent no-op. A successful purchase closes the modal; the parent reacts
+// via the hook's isPaid.
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -82,6 +80,20 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
     }
   }, [visible]);
 
+  // Latest isPaid + a mounted flag for the post-restore "no purchase" check
+  // (restore resolves before isPaid propagates, so we read it via a ref).
+  const isPaidRef = useRef(isPaid);
+  useEffect(() => {
+    isPaidRef.current = isPaid;
+  }, [isPaid]);
+  const mountedRef = useRef(true);
+  useEffect(
+    () => () => {
+      mountedRef.current = false;
+    },
+    [],
+  );
+
   const onSelect = (p: Plan) => {
     haptic('light');
     setError(null);
@@ -91,30 +103,37 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
   const onPurchase = async () => {
     setError(null);
     if (!selectedPkg) {
-      setError('Subscriptions aren’t available right now — please try again in a moment.');
+      setError('Subscription options are still loading. Please try again in a moment.');
       return;
     }
     haptic('medium');
     setBusy(true);
-    try {
-      await purchasePackage(selectedPkg);
-      // If it succeeded, the isPaid effect closes the modal. If it was
-      // cancelled/declined, we simply return to the idle state.
-    } finally {
-      setBusy(false);
+    const res = await purchasePackage(selectedPkg);
+    if (mountedRef.current) setBusy(false);
+    if (res.ok) {
+      onClose();
+      return;
     }
+    if (res.reason === 'cancelled') return; // user backed out — stay silent
+    if (mountedRef.current) setError(res.message);
   };
 
   const onRestore = async () => {
     setError(null);
     haptic('light');
     setRestoring(true);
-    try {
-      await restorePurchases();
-      // A restored active entitlement flips isPaid → the effect closes us.
-    } finally {
-      setRestoring(false);
+    const res = await restorePurchases();
+    if (mountedRef.current) setRestoring(false);
+    if (!res.ok) {
+      if (res.reason !== 'cancelled' && mountedRef.current) setError(res.message);
+      return;
     }
+    // ok:true — if it restored an active sub, isPaid flips and the success
+    // effect closes us. Otherwise, once state settles, report none was found.
+    setTimeout(() => {
+      if (!mountedRef.current || isPaidRef.current) return;
+      setError('No previous purchase found.');
+    }, 300);
   };
 
   const disabled = busy || restoring;
