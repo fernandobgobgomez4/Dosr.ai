@@ -14,7 +14,7 @@
 //   - Fonts: Geist (regular/bold) for all text, Geist Mono for the unit
 //     sublabels. Only Regular + Bold Geist files are bundled, so the web's
 //     600/700/800 weights all use Geist-Bold.
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, {
   interpolateColor,
@@ -29,6 +29,7 @@ import { ACCENTS, fonts, type AccentKey, type Palette } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
 import { Icon } from '../../components/Icon';
+import Paywall from '../../components/Paywall';
 
 // Hand-built 38x22 sliding-pill toggle — matches the web original's custom
 // toggle (App.jsx:16445). The knob slide + track/knob colors animate via a
@@ -111,6 +112,8 @@ export default function SettingsScreen() {
     mascotChatter,
     setMascotChatter,
   } = useAppData();
+  // Temporary dev-only QA entry point for the paywall (see __DEV__ row below).
+  const [showPaywall, setShowPaywall] = useState(false);
 
   // Required sections can't be hidden — toggling one keeps it visible.
   const toggleVis = (id: string) =>
@@ -172,6 +175,37 @@ export default function SettingsScreen() {
             Settings
           </Text>
         </View>
+
+        {/* Developer — temporary QA entry point, dev builds only (never ships). */}
+        {__DEV__ && (
+          <View>
+            <SectionTitle text="Developer" colors={colors} />
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                setShowPaywall(true);
+              }}
+              style={{
+                backgroundColor: colors.card,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 14,
+                paddingVertical: 14,
+                paddingHorizontal: 14,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <Text
+                style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}
+              >
+                🧪 Preview Paywall (dev only)
+              </Text>
+              <Icon name="chevR" size={15} color={colors.muted} strokeWidth={2.2} />
+            </Pressable>
+          </View>
+        )}
 
         {/* Units */}
         <View>
@@ -434,6 +468,7 @@ export default function SettingsScreen() {
           </View>
         </View>
       </ScrollView>
+      {__DEV__ && <Paywall visible={showPaywall} onClose={() => setShowPaywall(false)} />}
     </SafeAreaView>
   );
 }
