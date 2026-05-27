@@ -21,7 +21,7 @@ DOSR-AI is a peptide/compound tracking mobile app (~20 screens) being ported fro
 ## Supabase Schema — Actual State
 - **Client:** `lib/supabase.ts` ✅ — 🟡 URL + anon key are **hardcoded** (L5–6), not read from `.env` or `app.json.extra` (those keys are effectively dead config).
 - **Auth:** email/password ✅ (`app/sign-in.tsx`, `app/sign-up.tsx`); Apple/Google ❌. Deep link `dosrai://` ✅ (`lib/authDeepLink.ts` + `app.json` scheme).
-- **Migrations:** `0001`–`0013` in `supabase/migrations/`. **`0010` and earlier reported applied; `0011`–`0013` written but NOT applied.**
+- **Migrations:** `0001`–`0013` in `supabase/migrations/` — **all applied in Supabase** (verified 2026-05-23 via REST probe: demographics, user_settings, social_friends, dm_messages all exist). The data layer is live end-to-end.
 
 | Table (actual name) | Migration | RLS | Sync module | Screen consumer | Mirror |
 |---|---|---|---|---|---|
@@ -35,10 +35,10 @@ DOSR-AI is a peptide/compound tracking mobile app (~20 screens) being ported fro
 | `bloodwork_draws` | ✅ `0008` | ✅ | `bloodworkSync.ts` | `more/labs.tsx` | ✅ |
 | `site_logs` + `site_rest_periods` | ✅ `0009` | ✅ | `sitesSync.ts` | `more/sites.tsx` | ✅ |
 | `nutrition_logs` + `nutrition_custom_foods` + `nutrition_prefs` | ✅ `0010` | ✅ | `nutritionSync.ts` | `more/food.tsx` | ✅ |
-| `demographics` | 🟡 `0011` written, **not applied** | ✅ (in file) | `demographicsSync.ts` | onboarding + food (writers) | ✅ |
-| `user_settings` | 🟡 `0012` written, **not applied** | ✅ (in file) | `settingsSync.ts` | `more/settings.tsx` + ThemeContext | ✅ |
-| `social_friends` | 🟡 `0013` written, **not applied** | ✅ (in file) | `socialSync.ts` | `(tabs)/social.tsx` | ✅ |
-| `dm_messages` | 🟡 `0013` written, **not applied** | ✅ (in file) | `socialSync.ts` | `(tabs)/social.tsx` | ✅ |
+| `demographics` | ✅ `0011` applied | ✅ | `demographicsSync.ts` | onboarding + food (writers) | ✅ |
+| `user_settings` | ✅ `0012` applied | ✅ | `settingsSync.ts` | `more/settings.tsx` + ThemeContext | ✅ |
+| `social_friends` | ✅ `0013` applied | ✅ | `socialSync.ts` | `(tabs)/social.tsx` | ✅ |
+| `dm_messages` | ✅ `0013` applied | ✅ | `socialSync.ts` | `(tabs)/social.tsx` | ✅ |
 
 **Missing / not built:**
 - ❌ `ai_coach_messages` — no table, no sync; AI coach chat (`more/assistant.tsx`) isn't persisted locally either.
