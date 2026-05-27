@@ -1,0 +1,413 @@
+// Paywall — full-screen modal for DOSR Pro. Controlled by the parent via
+// `visible` / `onClose`. Consumes useRevenueCat() only (NO direct
+// react-native-purchases import) so it compiles + runs in Expo Go.
+//
+// NOT wired into any screen yet — this just builds the component.
+//
+// Note on errors: the RevenueCat hook's purchasePackage/restorePurchases
+// currently swallow SDK errors and return void, so this component detects a
+// SUCCESSFUL purchase via the `isPaid` flag flipping (→ onClose) and surfaces
+// the one error it can detect (offerings/packages not loaded). Surfacing a
+// specific purchase-failure message would need the hook to return a result —
+// flagged for the gating step.
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTheme } from '../lib/ThemeContext';
+import { fonts } from '../lib/theme';
+import { haptic } from '../lib/haptics';
+import { Icon } from './Icon';
+import { useRevenueCat } from '../lib/RevenueCatContext';
+
+type Plan = 'annual' | 'monthly';
+
+const SUBHEADLINE =
+  'Unlock the full toolkit — smarter coaching, deeper insights, and your data wherever you go.';
+
+const FEATURES = [
+  'Unlimited AI Coach (Opus model)',
+  'AI insights & bloodwork interpretation',
+  'Advanced multi-metric charts',
+  'Unlimited stacks, compounds, history',
+  'In-app data export (CSV / JSON / PDF)',
+  'Custom themes',
+];
+
+const CTA_LABEL: Record<Plan, string> = {
+  annual: 'Start 7-day trial — then $79.99/year',
+  monthly: 'Start 7-day trial — then $9.99/mo',
+};
+
+const ANNUAL_BADGE = 'Save 33% — just $6.66/month';
+
+type PaywallProps = {
+  visible: boolean;
+  onClose: () => void;
+};
+
+export default function Paywall({ visible, onClose }: PaywallProps) {
+  const { colors } = useTheme();
+  const { offerings, purchasePackage, restorePurchases, isPaid } = useRevenueCat();
+
+  const [plan, setPlan] = useState<Plan>('annual');
+  const [busy, setBusy] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Packages come from the current offering (null in Expo Go / before load).
+  const offering = offerings?.current ?? null;
+  const annualPkg = offering?.annual ?? null;
+  const monthlyPkg = offering?.monthly ?? null;
+  const selectedPkg = plan === 'annual' ? annualPkg : monthlyPkg;
+
+  // Success is signalled by the entitlement going active — close and let the
+  // parent react to isPaid. (Also no-ops the paywall for an already-Pro user.)
+  useEffect(() => {
+    if (visible && isPaid) onClose();
+  }, [visible, isPaid, onClose]);
+
+  // Reset transient UI each time the sheet opens.
+  useEffect(() => {
+    if (visible) {
+      setError(null);
+      setBusy(false);
+      setRestoring(false);
+    }
+  }, [visible]);
+
+  const onSelect = (p: Plan) => {
+    haptic('light');
+    setError(null);
+    setPlan(p);
+  };
+
+  const onPurchase = async () => {
+    setError(null);
+    if (!selectedPkg) {
+      setError('Subscriptions aren’t available right now — please try again in a moment.');
+      return;
+    }
+    haptic('medium');
+    setBusy(true);
+    try {
+      await purchasePackage(selectedPkg);
+      // If it succeeded, the isPaid effect closes the modal. If it was
+      // cancelled/declined, we simply return to the idle state.
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onRestore = async () => {
+    setError(null);
+    haptic('light');
+    setRestoring(true);
+    try {
+      await restorePurchases();
+      // A restored active entitlement flips isPaid → the effect closes us.
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  const disabled = busy || restoring;
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
+        {/* Header — close button */}
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'flex-end',
+            paddingHorizontal: 16,
+            paddingTop: 8,
+          }}
+        >
+          <Pressable
+            onPress={onClose}
+            hitSlop={10}
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 16,
+              backgroundColor: colors.card,
+              borderWidth: 1,
+              borderColor: colors.border,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon name="x" size={15} color={colors.mutedHi} strokeWidth={2.2} />
+          </Pressable>
+        </View>
+
+        <ScrollView
+          contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 8, paddingBottom: 28 }}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Headline */}
+          <Text
+            style={{
+              fontSize: 27,
+              fontWeight: '800',
+              fontFamily: fonts.bold,
+              color: colors.white,
+              letterSpacing: -0.7,
+            }}
+          >
+            Track smarter with Pro
+          </Text>
+          <Text
+            style={{
+              fontSize: 13.5,
+              fontFamily: fonts.regular,
+              color: colors.mutedHi,
+              lineHeight: 20,
+              marginTop: 8,
+            }}
+          >
+            {SUBHEADLINE}
+          </Text>
+
+          {/* Feature list */}
+          <View style={{ marginTop: 22, gap: 13 }}>
+            {FEATURES.map((f) => (
+              <View key={f} style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
+                <View
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: 11,
+                    backgroundColor: colors.emDim,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="check" size={13} color={colors.em} strokeWidth={2.6} />
+                </View>
+                <Text
+                  style={{
+                    flex: 1,
+                    fontSize: 14,
+                    fontFamily: fonts.regular,
+                    fontWeight: '500',
+                    color: colors.text,
+                    letterSpacing: -0.15,
+                  }}
+                >
+                  {f}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          {/* Plan toggle */}
+          <View style={{ marginTop: 26, gap: 10 }}>
+            <PlanOption
+              label="Annual"
+              price="$79.99 / year"
+              badge={ANNUAL_BADGE}
+              selected={plan === 'annual'}
+              onPress={() => onSelect('annual')}
+              colors={colors}
+            />
+            <PlanOption
+              label="Monthly"
+              price="$9.99 / month"
+              selected={plan === 'monthly'}
+              onPress={() => onSelect('monthly')}
+              colors={colors}
+            />
+          </View>
+
+          {/* Inline error */}
+          {!!error && (
+            <Text
+              style={{
+                marginTop: 16,
+                fontSize: 12.5,
+                fontWeight: '600',
+                fontFamily: fonts.regular,
+                color: '#fb7185',
+                textAlign: 'center',
+                lineHeight: 17,
+              }}
+            >
+              {error}
+            </Text>
+          )}
+
+          {/* Primary CTA */}
+          <Pressable
+            onPress={onPurchase}
+            disabled={disabled}
+            style={{
+              marginTop: error ? 12 : 24,
+              width: '100%',
+              backgroundColor: disabled ? colors.sub : colors.em,
+              paddingVertical: 15,
+              borderRadius: 13,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 9,
+            }}
+          >
+            {busy && <ActivityIndicator size="small" color={colors.muted} />}
+            <Text
+              style={{
+                fontSize: 14.5,
+                fontWeight: '800',
+                fontFamily: fonts.bold,
+                letterSpacing: -0.2,
+                color: disabled ? colors.muted : '#04110b',
+              }}
+            >
+              {busy ? 'Processing…' : CTA_LABEL[plan]}
+            </Text>
+          </Pressable>
+
+          {/* Small print */}
+          <Text
+            style={{
+              marginTop: 12,
+              fontSize: 11,
+              fontFamily: fonts.regular,
+              color: colors.muted,
+              textAlign: 'center',
+              lineHeight: 15.5,
+            }}
+          >
+            Cancel anytime in Settings. Auto-renews until canceled.
+          </Text>
+
+          {/* Restore */}
+          <Pressable
+            onPress={onRestore}
+            disabled={disabled}
+            style={{ marginTop: 18, paddingVertical: 8, alignItems: 'center' }}
+          >
+            <Text
+              style={{
+                fontSize: 13,
+                fontWeight: '700',
+                fontFamily: fonts.bold,
+                color: colors.mutedHi,
+              }}
+            >
+              {restoring ? 'Restoring…' : 'Restore Purchases'}
+            </Text>
+          </Pressable>
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+// ── Plan option card ─────────────────────────────────────────────────────────
+function PlanOption({
+  label,
+  price,
+  badge,
+  selected,
+  onPress,
+  colors,
+}: {
+  label: string;
+  price: string;
+  badge?: string;
+  selected: boolean;
+  onPress: () => void;
+  colors: ReturnType<typeof useTheme>['colors'];
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        backgroundColor: selected ? colors.cardHi : colors.card,
+        borderWidth: 1.5,
+        borderColor: selected ? colors.em : colors.border,
+        borderRadius: 14,
+        paddingVertical: 14,
+        paddingHorizontal: 15,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+      }}
+    >
+      {/* Radio */}
+      <View
+        style={{
+          width: 22,
+          height: 22,
+          borderRadius: 11,
+          borderWidth: 2,
+          borderColor: selected ? colors.em : colors.muted,
+          backgroundColor: selected ? colors.em : 'transparent',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {selected && <Icon name="check" size={12} color="#04110b" strokeWidth={3} />}
+      </View>
+
+      <View style={{ flex: 1 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text
+            style={{
+              fontSize: 15,
+              fontWeight: '800',
+              fontFamily: fonts.bold,
+              color: colors.white,
+              letterSpacing: -0.2,
+            }}
+          >
+            {label}
+          </Text>
+          {!!badge && (
+            <View
+              style={{
+                backgroundColor: colors.emDim,
+                borderWidth: 1,
+                borderColor: colors.emLine,
+                borderRadius: 6,
+                paddingVertical: 2,
+                paddingHorizontal: 7,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 9.5,
+                  fontWeight: '800',
+                  fontFamily: fonts.bold,
+                  color: colors.em,
+                  letterSpacing: 0.1,
+                }}
+              >
+                {badge}
+              </Text>
+            </View>
+          )}
+        </View>
+        <Text
+          style={{
+            fontSize: 12,
+            fontFamily: fonts.mono,
+            color: colors.mutedHi,
+            marginTop: 3,
+          }}
+        >
+          {price}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
