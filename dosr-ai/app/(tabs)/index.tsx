@@ -227,59 +227,65 @@ export default function HomeScreen() {
 
   // ── Section renderers ──────────────────────────────────────────────────────
   const renderGreeting = () => (
-    <View key="greeting" style={{ position: 'relative', paddingTop: 10, paddingBottom: 4 }}>
-      <View style={{ position: 'absolute', top: 0, right: 0, zIndex: 2 }}>
-        <StreakFlame count={streak} onPress={() => setShowStreakDetail(true)} />
-      </View>
-      <View style={{ alignItems: 'center', gap: 5 }}>
-        <Text
-          style={{
-            fontSize: 11,
-            color: colors.mutedHi,
-            fontWeight: '700',
-            fontFamily: fonts.bold,
-            letterSpacing: 1.54,
-            textTransform: 'uppercase',
-          }}
-        >
-          {greeting}
-        </Text>
-        <Text
-          style={{
-            fontSize: 32,
-            fontWeight: '800',
-            color: colors.white,
-            fontFamily: fonts.bold,
-            lineHeight: 33.6,
-            letterSpacing: -1.12,
-            textAlign: 'center',
-          }}
-        >
-          {userName || 'Friend'}
-        </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-          {(
-            [
-              [totalDosesLogged, 'doses'],
-              [weeksTracked, 'weeks'],
-              [cyclesCompleted, 'cycles'],
-            ] as [number, string][]
-          ).map(([v, label], i) => (
-            <View key={label} style={{ flexDirection: 'row', alignItems: 'center' }}>
-              {i > 0 && (
-                <Text style={{ fontSize: 10.5, color: colors.muted, fontFamily: fonts.mono }}> · </Text>
-              )}
-              <AnimatedNumber
-                value={v}
-                style={{ fontSize: 10.5, color: colors.muted, fontFamily: fonts.mono, fontWeight: '500' }}
-              />
-              <Text style={{ fontSize: 10.5, color: colors.muted, fontFamily: fonts.mono, fontWeight: '500' }}>
-                {' '}
-                {label}
-              </Text>
-            </View>
-          ))}
+    <View key="greeting" style={{ paddingTop: 10, paddingBottom: 4 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: 12,
+        }}
+      >
+        <View style={{ flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 5 }}>
+          <Text
+            style={{
+              fontSize: 11,
+              color: colors.mutedHi,
+              fontWeight: '700',
+              fontFamily: fonts.bold,
+              letterSpacing: 1.54,
+              textTransform: 'uppercase',
+            }}
+          >
+            {greeting}
+          </Text>
+          <Text
+            style={{
+              fontSize: 32,
+              fontWeight: '800',
+              color: colors.white,
+              fontFamily: fonts.bold,
+              lineHeight: 33.6,
+              letterSpacing: -1.12,
+            }}
+          >
+            {userName || 'Friend'}
+          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+            {(
+              [
+                [totalDosesLogged, 'doses'],
+                [weeksTracked, 'weeks'],
+                [cyclesCompleted, 'cycles'],
+              ] as [number, string][]
+            ).map(([v, label], i) => (
+              <View key={label} style={{ flexDirection: 'row', alignItems: 'center' }}>
+                {i > 0 && (
+                  <Text style={{ fontSize: 10.5, color: colors.muted, fontFamily: fonts.mono }}> · </Text>
+                )}
+                <AnimatedNumber
+                  value={v}
+                  style={{ fontSize: 10.5, color: colors.muted, fontFamily: fonts.mono, fontWeight: '500' }}
+                />
+                <Text style={{ fontSize: 10.5, color: colors.muted, fontFamily: fonts.mono, fontWeight: '500' }}>
+                  {' '}
+                  {label}
+                </Text>
+              </View>
+            ))}
+          </View>
         </View>
+        <StreakFlame count={streak} onPress={() => setShowStreakDetail(true)} />
       </View>
     </View>
   );
