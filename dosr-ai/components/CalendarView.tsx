@@ -93,6 +93,18 @@ export function CalendarView() {
     [dosesByDate, shown.y, shown.m],
   );
 
+  // Total doses logged in the shown month (real count — replaces the old
+  // decorative bar flourish that looked like data but wasn't).
+  const dosesThisMonth = useMemo(
+    () =>
+      cells.reduce<number>(
+        (n, d) => n + (d != null ? dosesByDate[keyFor(d)]?.length || 0 : 0),
+        0,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dosesByDate, shown.y, shown.m],
+  );
+
   const stepMonth = (dir: -1 | 1) => {
     haptic('tick');
     setShown((s) => {
@@ -174,20 +186,30 @@ export function CalendarView() {
             </Text>
           </View>
         </View>
-        {/* Decorative bars */}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
-          {[0.4, 0.6, 0.8, 1].map((o, i) => (
-            <View
-              key={i}
-              style={{
-                width: 6,
-                height: 24 + i * 4,
-                borderRadius: 2,
-                backgroundColor: colors.em,
-                opacity: o,
-              }}
-            />
-          ))}
+        {/* Total doses this month — real count, not decoration. */}
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text
+            style={{
+              fontSize: 24,
+              fontWeight: '800',
+              color: colors.em,
+              fontFamily: fonts.bold,
+              letterSpacing: -0.48,
+            }}
+          >
+            {dosesThisMonth}
+          </Text>
+          <Text
+            style={{
+              fontSize: 11,
+              color: colors.mutedHi,
+              fontWeight: '600',
+              fontFamily: fonts.regular,
+              marginTop: 2,
+            }}
+          >
+            {dosesThisMonth === 1 ? 'dose' : 'doses'}
+          </Text>
         </View>
       </View>
 
