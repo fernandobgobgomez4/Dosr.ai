@@ -618,6 +618,96 @@ const WINDOWS = [
   { id: 'all', l: 'All-time' },
 ];
 
+// Compact dropdown selector — replaces the old visible chip rows so the feed
+// header stays tidy (one tap reveals the options in a centered sheet).
+function FilterDropdown({
+  options,
+  value,
+  onChange,
+}: {
+  options: { id: string; l: string }[];
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const current = options.find((o) => o.id === value) || options[0];
+  return (
+    <View style={{ flex: 1 }}>
+      <Pressable
+        onPress={() => {
+          haptic('tick');
+          setOpen(true);
+        }}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          backgroundColor: colors.card,
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: 9,
+          paddingVertical: 9,
+          paddingHorizontal: 11,
+          gap: 6,
+        }}
+      >
+        <Text
+          numberOfLines={1}
+          style={{ flex: 1, fontSize: 11.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}
+        >
+          {current.l}
+        </Text>
+        <Icon name="chevD" size={12} color={colors.mutedHi} />
+      </Pressable>
+      {open && (
+        <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+          <Pressable
+            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', paddingHorizontal: 44 }}
+            onPress={() => setOpen(false)}
+          >
+            <Pressable
+              onPress={(e) => e.stopPropagation()}
+              style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, overflow: 'hidden' }}
+            >
+              {options.map((o, i) => {
+                const sel = o.id === value;
+                return (
+                  <Pressable
+                    key={o.id}
+                    onPress={() => {
+                      haptic('tick');
+                      onChange(o.id);
+                      setOpen(false);
+                    }}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      paddingVertical: 13,
+                      paddingHorizontal: 16,
+                      backgroundColor: sel ? colors.emDim : 'transparent',
+                      borderTopWidth: i > 0 ? 1 : 0,
+                      borderTopColor: colors.sub,
+                    }}
+                  >
+                    <Text
+                      style={{ fontSize: 13, fontWeight: sel ? '700' : '600', fontFamily: sel ? fonts.bold : fonts.regular, color: sel ? colors.em : colors.text }}
+                    >
+                      {o.l}
+                    </Text>
+                    {sel && <Icon name="check" size={14} color={colors.em} strokeWidth={2.5} />}
+                  </Pressable>
+                );
+              })}
+            </Pressable>
+          </Pressable>
+        </Modal>
+      )}
+    </View>
+  );
+}
+
 function FeedTab() {
   const { colors } = useTheme();
   const {
@@ -664,34 +754,11 @@ function FeedTab() {
       return (b.ts || 0) - (a.ts || 0);
     });
 
-  const chip = (active: boolean, label: string, onPress: () => void) => (
-    <Pressable
-      key={label}
-      onPress={onPress}
-      style={{
-        backgroundColor: active ? colors.emDim : colors.card,
-        borderWidth: 1,
-        borderColor: active ? colors.emLine : colors.border,
-        borderRadius: 8,
-        paddingVertical: 6,
-        paddingHorizontal: 10,
-      }}
-    >
-      <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.mutedHi }}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-
   return (
     <View style={{ gap: 10, marginTop: 10 }}>
-      <View style={{ gap: 5 }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
-          {SORTS.map((s) => chip(sortKey === s.id, s.l, () => setSortKey(s.id)))}
-        </ScrollView>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
-          {WINDOWS.map((w) => chip(windowKey === w.id, w.l, () => setWindowKey(w.id)))}
-        </ScrollView>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <FilterDropdown options={SORTS} value={sortKey} onChange={setSortKey} />
+        <FilterDropdown options={WINDOWS} value={windowKey} onChange={setWindowKey} />
       </View>
 
       {filtered.length === 0 ? (
