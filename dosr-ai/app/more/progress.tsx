@@ -1142,22 +1142,91 @@ function LogLiftSheet({
                 <View style={{ gap: 11 }}>
                   <Pressable
                     onPress={() => setPickerOpen(true)}
-                    style={[
-                      IS,
-                      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-                    ]}
+                    style={{
+                      backgroundColor: colors.cardHi,
+                      borderWidth: 1,
+                      borderColor: colors.emLine,
+                      borderRadius: 14,
+                      paddingVertical: 13,
+                      paddingLeft: 16,
+                      paddingRight: 12,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 11,
+                      overflow: 'hidden',
+                    }}
                   >
-                    <View style={{ gap: 1 }}>
-                      <Text style={{ fontWeight: '700', color: colors.white, fontSize: 13, fontFamily: fonts.bold }}>
+                    <View
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        top: 12,
+                        bottom: 12,
+                        width: 3,
+                        backgroundColor: colors.em,
+                        borderTopRightRadius: 2,
+                        borderBottomRightRadius: 2,
+                      }}
+                    />
+                    <View
+                      style={{
+                        width: 38,
+                        height: 38,
+                        borderRadius: 10,
+                        backgroundColor: colors.emDim,
+                        borderWidth: 1,
+                        borderColor: colors.emLine,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Icon name="trend" size={19} color={colors.em} strokeWidth={2} />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text
+                        style={{
+                          fontSize: 9.5,
+                          fontWeight: '700',
+                          fontFamily: fonts.bold,
+                          color: colors.em,
+                          letterSpacing: 1.05,
+                          textTransform: 'uppercase',
+                        }}
+                      >
+                        Exercise
+                      </Text>
+                      <Text
+                        style={{
+                          fontWeight: '800',
+                          color: colors.white,
+                          fontSize: 15.5,
+                          fontFamily: fonts.bold,
+                          letterSpacing: -0.23,
+                          marginTop: 1,
+                        }}
+                      >
                         {exercise?.l || 'Pick exercise'}
                       </Text>
                       {exercise && (
-                        <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
+                        <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 1 }}>
                           {exercise.muscle} · {LIFT_EQUIP_LABEL[exercise.equip] || exercise.equip}
                         </Text>
                       )}
                     </View>
-                    <Icon name="chevR" size={13} color={colors.mutedHi} />
+                    <View
+                      style={{
+                        backgroundColor: colors.surface,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        borderRadius: 9,
+                        paddingVertical: 7,
+                        paddingHorizontal: 11,
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
+                        Change
+                      </Text>
+                    </View>
                   </Pressable>
 
                   <View>
@@ -1188,18 +1257,22 @@ function LogLiftSheet({
                     <View style={{ gap: 5 }}>
                       {sets.map((s, i) => (
                         <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                          <Text
+                          <View
                             style={{
-                              fontSize: 10,
-                              color: colors.mutedHi,
-                              fontFamily: fonts.mono,
-                              fontWeight: '700',
-                              width: 24,
-                              textAlign: 'right',
+                              width: 22,
+                              height: 22,
+                              borderRadius: 11,
+                              backgroundColor: colors.emDim,
+                              borderWidth: 1,
+                              borderColor: colors.emLine,
+                              alignItems: 'center',
+                              justifyContent: 'center',
                             }}
                           >
-                            {i + 1}.
-                          </Text>
+                            <Text style={{ fontSize: 10, color: colors.em, fontFamily: fonts.mono, fontWeight: '800' }}>
+                              {i + 1}
+                            </Text>
+                          </View>
                           <TextInput
                             value={s.weight}
                             onChangeText={(v) => updateSet(i, 'weight', v)}
