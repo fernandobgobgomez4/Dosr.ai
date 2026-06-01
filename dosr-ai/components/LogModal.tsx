@@ -1,9 +1,11 @@
 // Log Dose modal — bottom sheet for recording an administration. Ported from
-// the web build (App.jsx.txt:4888). The web <input type="date|time"> become
-// plain TextInputs for now (TODO: @react-native-community/datetimepicker).
+// the web build (App.jsx.txt:4888). The web <input type="date"> is now a native
+// date picker (@react-native-community/datetimepicker); time remains a plain
+// TextInput.
 import React, { useMemo, useState } from 'react';
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,6 +13,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import DateTimePicker, {
+  DateTimePickerAndroid,
+  type DateTimePickerEvent,
+} from '@react-native-community/datetimepicker';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { LIBRARY, CATEGORIES, ROUTES, type Compound } from '../lib/compounds';
@@ -19,6 +25,17 @@ import { Icon } from './Icon';
 import { Sparkles } from './Sparkles';
 
 const UNITS = ['mcg', 'mg', 'g', 'IU', 'mL'];
+
+// Date <-> string helpers. The app stores the log date as a 'YYYY-MM-DD' string
+// (written straight into dose_logs.log_date by doseLogsSync). We format/parse
+// using LOCAL date parts — not toISOString() — so the calendar day the user
+// taps is the day that gets stored, with no UTC off-by-one shift.
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const toDateStr = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const parseDateStr = (s: string): Date => {
+  const [y, m, d] = s.split('-').map(Number);
+  return y && m && d ? new Date(y, m - 1, d) : new Date();
+};
 
 export type LogModalPrefill = { compound?: string; dose?: string } | null;
 
@@ -71,6 +88,31 @@ export function LogModal({
   const [search, setSearch] = useState('');
 
   const set = (k: keyof LogForm) => (v: string) => setF((p) => ({ ...p, [k]: v }));
+
+  // Native date picker. iOS renders an inline spinner (toggled via showDatePicker);
+  // Android opens an imperative dialog. maximumDate = now blocks future dates while
+  // still allowing any past date for retroactive logging.
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const maxDate = useMemo(() => new Date(), []);
+
+  const onChangeDate = (event: DateTimePickerEvent, picked?: Date) => {
+    if (Platform.OS !== 'ios') setShowDatePicker(false);
+    if (event.type === 'set' && picked) set('date')(toDateStr(picked));
+  };
+
+  const openDatePicker = () => {
+    haptic('light');
+    if (Platform.OS === 'android') {
+      DateTimePickerAndroid.open({
+        value: parseDateStr(f.date),
+        mode: 'date',
+        maximumDate: maxDate,
+        onChange: onChangeDate,
+      });
+    } else {
+      setShowDatePicker((p) => !p);
+    }
+  };
 
   const allCompounds: (Compound | CustomCompound)[] = useMemo(
     () => [...LIBRARY, ...customCompounds],
@@ -295,16 +337,13 @@ export function LogModal({
               <View style={styles.dtRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.label, { color: colors.mutedHi }]}>DATE</Text>
-                  <View style={[styles.dtBox, { backgroundColor: colors.bg, borderColor: colors.border }]}>
+                  <Pressable
+                    onPress={openDatePicker}
+                    style={[styles.dtBox, { backgroundColor: colors.bg, borderColor: colors.border }]}
+                  >
                     <Icon name="cal" size={14} color={colors.mutedHi} />
-                    <TextInput
-                      value={f.date}
-                      onChangeText={set('date')}
-                      placeholder="YYYY-MM-DD"
-                      placeholderTextColor={colors.muted}
-                      style={[styles.dtInput, { color: colors.white }]}
-                    />
-                  </View>
+                    <Text style={[styles.dtInput, { color: colors.white }]}>{f.date}</Text>
+                  </Pressable>
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.label, { color: colors.mutedHi }]}>TIME</Text>
@@ -320,6 +359,18 @@ export function LogModal({
                   </View>
                 </View>
               </View>
+
+              {/* iOS renders the date picker inline; Android uses the imperative dialog. */}
+              {Platform.OS === 'ios' && showDatePicker && (
+                <DateTimePicker
+                  value={parseDateStr(f.date)}
+                  mode="date"
+                  display="spinner"
+                  maximumDate={maxDate}
+                  onChange={onChangeDate}
+                  themeVariant="dark"
+                />
+              )}
 
               {/* Notes */}
               <Text style={[styles.label, { color: colors.mutedHi }]}>NOTES (OPTIONAL)</Text>
