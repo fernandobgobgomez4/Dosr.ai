@@ -21,6 +21,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Animated, {
   Easing,
   FadeIn,
@@ -32,6 +33,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
+import { useSession } from '../../lib/SessionContext';
 import { usePersistentState } from '../../lib/storage';
 import { computeStreak } from '../../lib/streak';
 import { fonts } from '../../lib/theme';
@@ -114,6 +116,11 @@ export default function AssistantScreen() {
   const { colors } = useTheme();
   // ── User context — what the coach knows about you ────────────────────────
   const { doses, protocols, userName } = useAppData();
+  // useSession() exposes `session` (not a bare userId); derive the id here.
+  // Null when signed out or before the session resolves — the persistence
+  // effects below guard on that.
+  const { session } = useSession();
+  const userId = session?.user?.id ?? null;
   const [weights] = usePersistentState<WeightEntry[]>('weights_v2', []);
   const [liftSessions] = usePersistentState<LiftSession[]>('liftSessions_v2', []);
   const [nutritionLogs] = usePersistentState<FoodLog[]>('nutritionLogs', []);
@@ -131,6 +138,9 @@ export default function AssistantScreen() {
   const [thinking, setThinking] = useState(false);
   const [coachPose, setCoachPose] = useState<MascotPose>('happy');
   const scrollRef = useRef<ScrollView>(null);
+  // Tracks which user's history has finished loading, so the save effect never
+  // writes one account's messages under another's key during an account switch.
+  const loadedForUid = useRef<string | null>(null);
 
   // If the userName lands after first render (hydration), refresh the seed
   // greeting in place — only as long as the user hasn't started chatting yet.
@@ -148,6 +158,48 @@ export default function AssistantScreen() {
     const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
     return () => clearTimeout(t);
   }, [messages.length, thinking]);
+
+  // ── Local chat persistence (per-user, on-device only — no cloud sync) ─────
+  // NOTE: account-deletion flow must also clear the AsyncStorage key
+  // `aiCoach:${userId}` — do not build deletion logic here; that's a separate
+  // blocker.
+  //
+  // Load this user's saved history on mount / account switch.
+  useEffect(() => {
+    if (!userId) return; // wait for the session to resolve
+    let cancelled = false;
+    AsyncStorage.getItem(`aiCoach:${userId}`)
+      .then((raw) => {
+        if (cancelled || raw == null) return;
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setMessages(parsed as Message[]);
+          }
+        } catch {
+          // Corrupt payload — swallow and keep the seed greeting in place.
+        }
+      })
+      .catch(() => {
+        // Read failed — fall back to the in-memory seed greeting.
+      })
+      .finally(() => {
+        if (!cancelled) loadedForUid.current = userId;
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  // Persist on every change — but only once this user's load has finished
+  // (guards against cross-writing during an account switch), and never the
+  // lone seed greeting (so fresh sessions always greet until the user chats).
+  useEffect(() => {
+    if (!userId) return;
+    if (loadedForUid.current !== userId) return;
+    if (messages.length === 1 && messages[0].id === 'seed') return;
+    AsyncStorage.setItem(`aiCoach:${userId}`, JSON.stringify(messages.slice(-100))).catch(() => {});
+  }, [messages, userId]);
 
   const send = (textOverride?: string) => {
     const text = (textOverride ?? draft).trim();
