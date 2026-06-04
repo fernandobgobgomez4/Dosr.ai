@@ -14,7 +14,7 @@
 //   - Export buttons are visual only — wired to // TODO (no file APIs added).
 //   - Edit + Retake-tutorial buttons are wired to // TODO (modals built later).
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import Animated, {
   interpolateColor,
@@ -116,6 +116,13 @@ export default function ProfileScreen() {
   const [n, setN] = useState({ dose: true, weekly: true, safety: true });
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
   const [authProvider, setAuthProvider] = useState<string | null>(null);
+
+  // Edit Profile modal — drafts are seeded on open and kept separate from the
+  // real profile so Cancel discards cleanly. Saving calls the context setters,
+  // which trigger SessionContext's debounced push to the profiles table.
+  const [editProfileVisible, setEditProfileVisible] = useState(false);
+  const [draftNickname, setDraftNickname] = useState('');
+  const [draftBio, setDraftBio] = useState('');
 
   // Auth provider drives the confirm-sheet label ("Sign out of Google?").
   useEffect(() => {
@@ -281,8 +288,11 @@ export default function ProfileScreen() {
               </Text>
             </View>
             <Pressable
-              // TODO: open EditProfileModal (modal built in a later pass).
-              onPress={() => {}}
+              onPress={() => {
+                setDraftNickname(nickname ?? '');
+                setDraftBio(bio ?? '');
+                setEditProfileVisible(true);
+              }}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -528,6 +538,167 @@ export default function ProfileScreen() {
           </View>
         </View>
       </ScrollView>
+
+      {/* Edit Profile sheet — display name (nickname) + bio. Saving calls the
+          context setters; SessionContext mirrors to the profiles table. */}
+      <Modal
+        visible={editProfileVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEditProfileVisible(false)}
+      >
+        <Pressable
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}
+          onPress={() => setEditProfileVisible(false)}
+        >
+          <Pressable
+            onPress={() => {}}
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderWidth: 1,
+              borderColor: colors.border,
+              paddingHorizontal: 20,
+              paddingTop: 18,
+              paddingBottom: 26,
+            }}
+          >
+            <View
+              style={{
+                width: 40,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: colors.border,
+                alignSelf: 'center',
+                marginBottom: 16,
+              }}
+            />
+            <Text
+              style={{
+                fontSize: 19,
+                fontFamily: fonts.bold,
+                fontWeight: '800',
+                color: colors.white,
+                letterSpacing: -0.5,
+                marginBottom: 16,
+              }}
+            >
+              Edit Profile
+            </Text>
+
+            {/* Display name */}
+            <Text
+              style={{
+                fontSize: 10,
+                fontFamily: fonts.bold,
+                color: colors.mutedHi,
+                fontWeight: '700',
+                letterSpacing: 1,
+                textTransform: 'uppercase',
+                marginBottom: 6,
+              }}
+            >
+              Display name
+            </Text>
+            <TextInput
+              value={draftNickname}
+              onChangeText={setDraftNickname}
+              placeholder="Your name"
+              placeholderTextColor={colors.muted}
+              maxLength={40}
+              style={{
+                backgroundColor: colors.bg,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 11,
+                paddingVertical: 12,
+                paddingHorizontal: 13,
+                color: colors.white,
+                fontSize: 13,
+                fontFamily: fonts.regular,
+                fontWeight: '500',
+                marginBottom: 14,
+              }}
+            />
+
+            {/* Bio */}
+            <Text
+              style={{
+                fontSize: 10,
+                fontFamily: fonts.bold,
+                color: colors.mutedHi,
+                fontWeight: '700',
+                letterSpacing: 1,
+                textTransform: 'uppercase',
+                marginBottom: 6,
+              }}
+            >
+              Bio
+            </Text>
+            <TextInput
+              value={draftBio}
+              onChangeText={setDraftBio}
+              placeholder="A short bio…"
+              placeholderTextColor={colors.muted}
+              maxLength={200}
+              multiline
+              style={{
+                backgroundColor: colors.bg,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 11,
+                paddingVertical: 12,
+                paddingHorizontal: 13,
+                color: colors.white,
+                fontSize: 13,
+                fontFamily: fonts.regular,
+                fontWeight: '500',
+                minHeight: 80,
+                textAlignVertical: 'top',
+                marginBottom: 18,
+              }}
+            />
+
+            {/* Actions */}
+            <View style={{ gap: 8 }}>
+              <Pressable
+                onPress={() => {
+                  haptic('light');
+                  setNickname(draftNickname.trim());
+                  setBio(draftBio.trim());
+                  setEditProfileVisible(false);
+                }}
+                style={{
+                  backgroundColor: colors.em,
+                  borderRadius: 11,
+                  paddingVertical: 13,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '800', color: '#000' }}>
+                  Save
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setEditProfileVisible(false)}
+                style={{
+                  backgroundColor: 'transparent',
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 11,
+                  paddingVertical: 12,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
+                  Cancel
+                </Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* Sign-out confirm sheet */}
       <Modal
