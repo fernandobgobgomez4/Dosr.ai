@@ -4,6 +4,7 @@
 // TextInput.
 import React, { useMemo, useState } from 'react';
 import {
+  Alert,
   Modal,
   Platform,
   Pressable,
@@ -149,6 +150,24 @@ export function LogModal({
   const selected = f.peptide ? allCompounds.find((c) => c.name === f.peptide) : null;
   const canSave = !!f.peptide && !!f.amount;
 
+  // Guard accidental dismissal (backdrop tap / hardware back) when the form has
+  // unsaved input. After a successful save (`done`) we close without prompting.
+  const isDirty = !!f.peptide || !!f.amount || !!f.notes.trim();
+  const requestClose = () => {
+    if (done || !isDirty) {
+      onClose();
+      return;
+    }
+    Alert.alert(
+      'Discard this log?',
+      'You have unsaved changes. Closing now will lose what you entered.',
+      [
+        { text: 'Keep editing', style: 'cancel' },
+        { text: 'Discard', style: 'destructive', onPress: onClose },
+      ],
+    );
+  };
+
   // Category metadata for the selected-compound card's accent stripe + kicker.
   const selMeta = selected ? CATEGORIES.find((cat) => cat.id === (selected as any).cat) : null;
   const selColor = selected
@@ -158,8 +177,8 @@ export function LogModal({
     : colors.em;
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+    <Modal visible transparent animationType="slide" onRequestClose={requestClose}>
+      <Pressable style={styles.backdrop} onPress={requestClose}>
         <Pressable
           style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}
           onPress={(e) => e.stopPropagation()}
