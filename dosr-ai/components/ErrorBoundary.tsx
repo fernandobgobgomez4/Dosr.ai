@@ -4,6 +4,7 @@
 // provider itself is what failed.
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import * as Sentry from '@sentry/react-native';
 
 type Props = { children: React.ReactNode };
 type State = { hasError: boolean; message: string };
@@ -25,7 +26,8 @@ export class ErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: Error) {
-    // TODO: report to a crash-reporting service once the backend exists.
+    // Report the crash to Sentry, then keep the local warning for dev logs.
+    Sentry.captureException(error);
     console.warn('ErrorBoundary caught:', error);
   }
 

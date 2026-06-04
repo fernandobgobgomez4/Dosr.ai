@@ -18,6 +18,16 @@ import { MoreWheelProvider, MoreWheelOverlay } from '../components/MoreWheel';
 import { TutorialProvider, TutorialOverlay } from '../components/InteractiveTutorial';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Splash } from '../components/Splash';
+import * as Sentry from '@sentry/react-native';
+
+// Crash + performance reporting. DSN is safe to embed in the client (it is sent
+// with every event); the secret SENTRY_AUTH_TOKEN used for source-map uploads
+// lives only in the build env, never here.
+Sentry.init({
+  dsn: 'https://473d3ee2cddc826f3471d4f6a7f9700c@o4511504708468736.ingest.us.sentry.io/4511504711483392',
+  enabled: true,
+  tracesSampleRate: 0.2,
+});
 
 function RootStack() {
   const { colors } = useTheme();
@@ -108,7 +118,7 @@ function GlobalMascot() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   const [splashDone, setSplashDone] = useState(false);
 
   // Geist / Geist Mono — bundled in assets/fonts. Hold behind the native splash
@@ -154,3 +164,6 @@ export default function RootLayout() {
     </ErrorBoundary>
   );
 }
+
+// Wrap the root so Sentry can capture touch/navigation context with errors.
+export default Sentry.wrap(RootLayout);
