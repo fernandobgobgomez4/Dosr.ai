@@ -14,8 +14,10 @@
 //   - Export buttons are visual only — wired to // TODO (no file APIs added).
 //   - Edit + Retake-tutorial buttons are wired to // TODO (modals built later).
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
+import * as Sharing from 'expo-sharing';
+import * as FileSystem from 'expo-file-system/legacy';
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -27,6 +29,7 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, type Palette } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
+import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { computeStreak } from '../../lib/streak';
 import { haptic } from '../../lib/haptics';
 import { supabase } from '../../lib/supabase';
@@ -106,12 +109,15 @@ export default function ProfileScreen() {
     followersCount,
     followingCount,
     doses,
+    protocols,
     setUsername,
     setNickname,
     setBio,
     setProfilePic,
     setUsernameLastChanged,
   } = useAppData();
+
+  const { isPaid } = useRevenueCat();
 
   const [n, setN] = useState({ dose: true, weekly: true, safety: true });
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
@@ -169,6 +175,74 @@ export default function ProfileScreen() {
     setUsernameLastChanged(0);
     await supabase.auth.signOut();
     router.replace('/sign-in');
+  };
+
+  // ── Data export (Pro-only) ────────────────────────────────────────────────
+  // No paywall component is wired into this screen, so non-Pro users get a
+  // simple upgrade prompt (building/wiring the Paywall is separate work).
+  const promptUpgrade = () => {
+    Alert.alert('Pro feature', 'Data export is available with Dosr.ai Pro.', [{ text: 'OK' }]);
+  };
+
+  // CSV field escaping: stringify non-primitives, then quote+escape any field
+  // containing a comma, double-quote, or newline (per RFC 4180). Peptide names
+  // and notes routinely contain commas/quotes, so this matters.
+  const csvEscape = (val: unknown): string => {
+    const s = val == null ? '' : typeof val === 'object' ? JSON.stringify(val) : String(val);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const toCsv = (rows: Record<string, unknown>[]): string => {
+    const headers = Object.keys(rows[0]);
+    const out = [headers.map(csvEscape).join(',')];
+    for (const row of rows) out.push(headers.map((h) => csvEscape(row[h])).join(','));
+    return out.join('\n');
+  };
+
+  const handleExportProtocols = async () => {
+    if (!isPaid) {
+      promptUpgrade();
+      return;
+    }
+    if (!protocols || protocols.length === 0) {
+      Alert.alert('No protocols to export', 'You have no protocols saved yet.');
+      return;
+    }
+    try {
+      haptic('light');
+      const csv = toCsv(protocols as unknown as Record<string, unknown>[]);
+      const uri = `${FileSystem.documentDirectory}dosr-protocols.csv`;
+      await FileSystem.writeAsStringAsync(uri, csv);
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, {
+          mimeType: 'text/csv',
+          UTI: 'public.comma-separated-values-text',
+        });
+      }
+    } catch {
+      Alert.alert('Export failed', 'Could not export your protocols. Please try again.');
+    }
+  };
+
+  const handleExportLogs = async () => {
+    if (!isPaid) {
+      promptUpgrade();
+      return;
+    }
+    if (!doses || doses.length === 0) {
+      Alert.alert('No logs to export', 'You have no dose logs to export yet.');
+      return;
+    }
+    try {
+      haptic('light');
+      const json = JSON.stringify(doses, null, 2);
+      const uri = `${FileSystem.documentDirectory}dosr-logs.json`;
+      await FileSystem.writeAsStringAsync(uri, json);
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, { mimeType: 'application/json', UTI: 'public.json' });
+      }
+    } catch {
+      Alert.alert('Export failed', 'Could not export your logs. Please try again.');
+    }
   };
 
   const card = {
@@ -443,14 +517,12 @@ export default function ProfileScreen() {
           <SectionLabel text="Data" colors={colors} />
           <View style={{ gap: 8 }}>
             {[
-              { icon: 'file' as IconName, label: 'Export Protocols (CSV)' },
-              { icon: 'upload' as IconName, label: 'Export Logs (JSON)' },
+              { icon: 'file' as IconName, label: 'Export Protocols (CSV)', onPress: handleExportProtocols },
+              { icon: 'upload' as IconName, label: 'Export Logs (JSON)', onPress: handleExportLogs },
             ].map((b) => (
               <Pressable
                 key={b.label}
-                // TODO: web build wrote a Blob + anchor download — needs
-                // expo-file-system + expo-sharing; deferred per launch scope.
-                onPress={() => {}}
+                onPress={b.onPress}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
