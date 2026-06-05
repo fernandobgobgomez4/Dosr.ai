@@ -18,6 +18,7 @@ import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from 'reac
 import { Image } from 'expo-image';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -129,6 +130,13 @@ export default function ProfileScreen() {
   const [editProfileVisible, setEditProfileVisible] = useState(false);
   const [draftNickname, setDraftNickname] = useState('');
   const [draftBio, setDraftBio] = useState('');
+
+  // Account deletion — typed "DELETE" gate + loading state for the irreversible
+  // data wipe. This deletes the user's data rows + local storage and signs out;
+  // the auth.users record itself is purged server-side later (service-role only).
+  const [deleteAccountVisible, setDeleteAccountVisible] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
   // Auth provider drives the confirm-sheet label ("Sign out of Google?").
   useEffect(() => {
@@ -242,6 +250,99 @@ export default function ProfileScreen() {
       }
     } catch {
       Alert.alert('Export failed', 'Could not export your logs. Please try again.');
+    }
+  };
+
+  // ── Account deletion (Option B: data + local wipe + sign out) ─────────────
+  // Deletes the user's rows from every per-user table, clears all local
+  // storage, then signs out. Does NOT delete the auth.users record (requires a
+  // service-role key, which must never be in the client) — that is purged by a
+  // server-side job within the policy's 30-day window. Every table below has an
+  // RLS "delete using (auth.uid() = user_id)" policy. All are scoped by
+  // `user_id` EXCEPT `profiles`, whose primary key is `id`.
+  const handleDeleteAccount = async () => {
+    setDeleting(true);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const userId = data.session?.user?.id;
+      if (!userId) {
+        Alert.alert('Not signed in', 'Could not determine your account. Please try again.');
+        return;
+      }
+
+      // 1) Delete cloud data rows. Stop on the first error so deletion never
+      //    half-completes silently — the user can retry (re-deleting already
+      //    cleared tables is a harmless no-op).
+      const userIdTables = [
+        'dose_logs',
+        'stacks',
+        'custom_compounds',
+        'symptom_entries',
+        'custom_symptoms',
+        'weight_entries',
+        'lift_sessions',
+        'custom_exercises',
+        'bloodwork_draws',
+        'site_logs',
+        'site_rest_periods',
+        'nutrition_logs',
+        'nutrition_custom_foods',
+        'nutrition_prefs',
+        'demographics',
+        'user_settings',
+        'social_posts',
+        'post_comments',
+        'social_friends',
+        'dm_messages',
+      ];
+      for (const table of userIdTables) {
+        const { error } = await supabase.from(table).delete().eq('user_id', userId);
+        if (error) {
+          Alert.alert(
+            'Deletion incomplete',
+            `We couldn't delete all your data (${table}: ${error.message}). You have not been signed out — please check your connection and try again.`,
+          );
+          return; // do NOT proceed to local wipe / sign out
+        }
+      }
+      // profiles is keyed by `id`, not `user_id`.
+      const profileDel = await supabase.from('profiles').delete().eq('id', userId);
+      if (profileDel.error) {
+        Alert.alert(
+          'Deletion incomplete',
+          `We couldn't delete your profile (${profileDel.error.message}). You have not been signed out — please try again.`,
+        );
+        return;
+      }
+
+      // 2) Clear ALL local storage for this user. getAllKeys + filter catches
+      //    every dosr_-prefixed usePersistentState key plus the raw
+      //    aiCoach:${userId} chat-history key (written without the prefix).
+      try {
+        const allKeys = await AsyncStorage.getAllKeys();
+        const toRemove = allKeys.filter(
+          (k) => k.startsWith('dosr_') || k === `aiCoach:${userId}`,
+        );
+        if (toRemove.length) await AsyncStorage.multiRemove(toRemove);
+      } catch {
+        // Best-effort: a failed local wipe shouldn't block sign-out.
+      }
+
+      // 3) Clear identity context + sign out (same pattern as doSignOut).
+      setUsername('');
+      setNickname('');
+      setBio('');
+      setProfilePic('');
+      setUsernameLastChanged(0);
+      await supabase.auth.signOut();
+
+      setDeleteAccountVisible(false);
+      Alert.alert('Account deleted', 'Your account and all associated data have been deleted.');
+      router.replace('/sign-in');
+    } catch {
+      Alert.alert('Deletion failed', 'Something went wrong while deleting your account. Please try again.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -591,6 +692,32 @@ export default function ProfileScreen() {
           </Text>
         </Pressable>
 
+        {/* Delete account — danger zone. Opens the typed-confirmation modal. */}
+        <Pressable
+          onPress={() => {
+            haptic('light');
+            setDeleteConfirmText('');
+            setDeleteAccountVisible(true);
+          }}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            backgroundColor: colors.redDim,
+            borderWidth: 1,
+            borderColor: colors.redLine,
+            borderRadius: 11,
+            paddingVertical: 12,
+            paddingHorizontal: 14,
+          }}
+        >
+          <Icon name="warn" size={14} color={colors.red} strokeWidth={2} />
+          <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.red }}>
+            Delete account
+          </Text>
+        </Pressable>
+
         {/* Brand footer */}
         <View style={{ alignItems: 'center', paddingBottom: 4, gap: 6 }}>
           <DosrLogo size={28} />
@@ -610,6 +737,172 @@ export default function ProfileScreen() {
           </View>
         </View>
       </ScrollView>
+
+      {/* Delete account sheet — irreversible. Requires typing DELETE to enable
+          the destructive button. */}
+      <Modal
+        visible={deleteAccountVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          if (!deleting) setDeleteAccountVisible(false);
+        }}
+      >
+        <Pressable
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}
+          onPress={() => {
+            if (!deleting) setDeleteAccountVisible(false);
+          }}
+        >
+          <Pressable
+            onPress={() => {}}
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderWidth: 1,
+              borderColor: colors.border,
+              paddingHorizontal: 20,
+              paddingTop: 22,
+              paddingBottom: 26,
+            }}
+          >
+            <View
+              style={{
+                width: 40,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: colors.border,
+                alignSelf: 'center',
+                marginBottom: 18,
+              }}
+            />
+            <View style={{ alignItems: 'center', gap: 10, marginBottom: 16 }}>
+              <View
+                style={{
+                  width: 54,
+                  height: 54,
+                  borderRadius: 27,
+                  backgroundColor: colors.redDim,
+                  borderWidth: 1,
+                  borderColor: colors.redLine,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="warn" size={26} color={colors.red} strokeWidth={2.2} />
+              </View>
+              <Text
+                style={{
+                  fontSize: 19,
+                  fontFamily: fonts.bold,
+                  fontWeight: '800',
+                  color: colors.white,
+                  letterSpacing: -0.5,
+                  textAlign: 'center',
+                }}
+              >
+                Delete Account
+              </Text>
+              <Text
+                style={{
+                  fontSize: 12.5,
+                  fontFamily: fonts.regular,
+                  color: colors.mutedHi,
+                  lineHeight: 19,
+                  textAlign: 'center',
+                  maxWidth: 320,
+                }}
+              >
+                This permanently deletes your account and all of your data — logs, stacks,
+                bloodwork, nutrition, progress, social posts, and messages. This cannot be undone,
+                and you will be signed out immediately.
+              </Text>
+            </View>
+
+            <Text
+              style={{
+                fontSize: 11,
+                fontFamily: fonts.bold,
+                color: colors.mutedHi,
+                fontWeight: '700',
+                letterSpacing: 0.4,
+                marginBottom: 6,
+                textAlign: 'center',
+              }}
+            >
+              Type DELETE to confirm
+            </Text>
+            <TextInput
+              value={deleteConfirmText}
+              onChangeText={setDeleteConfirmText}
+              placeholder="DELETE"
+              placeholderTextColor={colors.muted}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              editable={!deleting}
+              style={{
+                backgroundColor: colors.bg,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 11,
+                paddingVertical: 12,
+                paddingHorizontal: 13,
+                color: colors.white,
+                fontSize: 14,
+                fontFamily: fonts.mono,
+                fontWeight: '600',
+                textAlign: 'center',
+                letterSpacing: 2,
+                marginBottom: 18,
+              }}
+            />
+
+            <View style={{ gap: 8 }}>
+              <Pressable
+                onPress={handleDeleteAccount}
+                disabled={deleteConfirmText.trim() !== 'DELETE' || deleting}
+                style={{
+                  backgroundColor:
+                    deleteConfirmText.trim() === 'DELETE' && !deleting ? colors.red : colors.sub,
+                  borderRadius: 11,
+                  paddingVertical: 13,
+                  alignItems: 'center',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontFamily: fonts.bold,
+                    fontWeight: '800',
+                    color:
+                      deleteConfirmText.trim() === 'DELETE' && !deleting ? '#fff' : colors.muted,
+                  }}
+                >
+                  {deleting ? 'Deleting…' : 'Delete My Account'}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setDeleteAccountVisible(false)}
+                disabled={deleting}
+                style={{
+                  backgroundColor: 'transparent',
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 11,
+                  paddingVertical: 12,
+                  alignItems: 'center',
+                  opacity: deleting ? 0.5 : 1,
+                }}
+              >
+                <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
+                  Cancel
+                </Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* Edit Profile sheet — display name (nickname) + bio. Saving calls the
           context setters; SessionContext mirrors to the profiles table. */}
