@@ -903,7 +903,7 @@ function SymptomDetailSheet({
                     {[1, 5, 10].map((v) => (
                       <React.Fragment key={v}>
                         <Line x1={padL} y1={yFor(v)} x2={W - padR} y2={yFor(v)} stroke={colors.border} strokeWidth={0.5} opacity={0.5} />
-                        <SvgText x={padL - 3} y={yFor(v) + 3} fontSize={8} fill={colors.mutedHi} fontFamily="monospace" textAnchor="end">
+                        <SvgText x={padL - 3} y={yFor(v) + 3} fontSize={8} fill={colors.mutedHi} fontFamily="GeistMono-Regular" textAnchor="end">
                           {String(v)}
                         </SvgText>
                       </React.Fragment>

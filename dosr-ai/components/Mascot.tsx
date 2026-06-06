@@ -70,8 +70,8 @@ function renderFace(pose: MascotPose, accent: string, lookAt: { x: number; y: nu
       <G>
         <Path d="M40 50 Q42 48 44 50" stroke={DARK} strokeWidth={1.5} fill="none" strokeLinecap="round" />
         <Path d="M56 50 Q58 48 60 50" stroke={DARK} strokeWidth={1.5} fill="none" strokeLinecap="round" />
-        <SvgText x={68} y={40} fontSize={8} fill={accent} fontFamily="monospace" fontWeight="700" opacity={0.7}>z</SvgText>
-        <SvgText x={74} y={34} fontSize={6} fill={accent} fontFamily="monospace" fontWeight="700" opacity={0.5}>z</SvgText>
+        <SvgText x={68} y={40} fontSize={8} fill={accent} fontFamily="Geist-Bold" fontWeight="700" opacity={0.7}>z</SvgText>
+        <SvgText x={74} y={34} fontSize={6} fill={accent} fontFamily="Geist-Bold" fontWeight="700" opacity={0.5}>z</SvgText>
       </G>
     );
   }

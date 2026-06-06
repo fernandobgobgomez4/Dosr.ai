@@ -59,7 +59,7 @@ export function StreakFlame({
     );
   }, [dim, flicker]);
   const flameStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleY: 1 + 0.06 * flicker.value }, { translateY: -1.5 * flicker.value }],
+    transform: [{ translateY: -1.5 * flicker.value }],
   }));
 
   return (

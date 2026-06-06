@@ -11,7 +11,6 @@ import Animated, {
   FadeIn,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
@@ -43,19 +42,10 @@ function isoWeekKey(dateStr: string): string | null {
 const slotColor = (slot: string) =>
   slot === 'AM' ? '#fbbf24' : slot === 'PM' ? '#a78bfa' : slot === 'AM/PM' ? '#22d3ee' : '#71717a';
 
-// ── Log-dose button — the primary CTA, with a subtle pulse ───────────────────
+// ── Log-dose button — the primary CTA ────────────────────────────────────────
 function LogDoseButton({ onPress }: { onPress: () => void }) {
   const { colors } = useTheme();
-  const pulse = useSharedValue(0);
-  React.useEffect(() => {
-    pulse.value = withRepeat(
-      withTiming(1, { duration: 2400, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true,
-    );
-  }, [pulse]);
   const press = useSharedValue(0);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.018 * pulse.value }] }));
   // Accent glow that blooms when the button is pressed — the click feedback.
   const glowStyle = useAnimatedStyle(() => ({
     opacity: 0.55 * press.value,
@@ -63,7 +53,7 @@ function LogDoseButton({ onPress }: { onPress: () => void }) {
   }));
 
   return (
-    <Animated.View style={style}>
+    <View>
       {/* Glow halo behind the button — extends past the edges, blooms on press. */}
       <Animated.View
         pointerEvents="none"
@@ -107,7 +97,7 @@ function LogDoseButton({ onPress }: { onPress: () => void }) {
           Log dose
         </Text>
       </Pressable>
-    </Animated.View>
+    </View>
   );
 }
 

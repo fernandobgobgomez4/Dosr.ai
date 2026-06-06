@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
+import { fonts } from '../lib/theme';
 import { Icon, type IconName } from './Icon';
 
 export function ScreenScroll({
@@ -200,9 +201,9 @@ export function EmptyState({ icon, title, sub }: { icon: IconName; title: string
 const ui = StyleSheet.create({
   scrollContent: { padding: 16, gap: 14, paddingBottom: 48 },
   card: { borderWidth: 1, borderRadius: 14, padding: 14 },
-  sectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1.2 },
-  fieldLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 14 },
+  sectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1.2, fontFamily: fonts.bold },
+  fieldLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1, fontFamily: fonts.bold },
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 14, fontFamily: fonts.regular },
   primaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -211,7 +212,7 @@ const ui = StyleSheet.create({
     borderRadius: 12,
     paddingVertical: 14,
   },
-  primaryBtnText: { fontSize: 14, fontWeight: '800' },
+  primaryBtnText: { fontSize: 14, fontWeight: '800', fontFamily: fonts.bold },
   ghostBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -221,7 +222,7 @@ const ui = StyleSheet.create({
     borderRadius: 11,
     paddingVertical: 11,
   },
-  ghostBtnText: { fontSize: 13, fontWeight: '700' },
+  ghostBtnText: { fontSize: 13, fontWeight: '700', fontFamily: fonts.bold },
   segGroup: { flexDirection: 'row', gap: 3, borderWidth: 1, borderRadius: 11, padding: 3 },
   segPill: {
     flex: 1,
@@ -231,12 +232,12 @@ const ui = StyleSheet.create({
     borderRadius: 8,
     paddingVertical: 8,
   },
-  segText: { fontSize: 11.5, fontWeight: '700' },
+  segText: { fontSize: 11.5, fontWeight: '700', fontFamily: fonts.bold },
   statTile: { flex: 1, borderWidth: 1, borderRadius: 12, padding: 12 },
-  statLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 1 },
-  statValue: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, marginTop: 4 },
+  statLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 1, fontFamily: fonts.bold },
+  statValue: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, marginTop: 4, fontFamily: fonts.mono },
   empty: { alignItems: 'center', gap: 10, paddingVertical: 40 },
   emptyIcon: { width: 64, height: 64, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { fontSize: 15, fontWeight: '700' },
-  emptySub: { fontSize: 13, textAlign: 'center', maxWidth: 260, lineHeight: 19 },
+  emptyTitle: { fontSize: 15, fontWeight: '700', fontFamily: fonts.bold },
+  emptySub: { fontSize: 13, textAlign: 'center', maxWidth: 260, lineHeight: 19, fontFamily: fonts.regular },
 });

@@ -211,7 +211,7 @@ function SyringeSVG({ mlDraw, mlMax, label }: { mlDraw: number; mlMax: number; l
               />
             );
           })}
-          <SvgText x={barrelX} y={barrelY - 9} fontSize={7} fill={colors.muted} fontFamily="monospace" textAnchor="middle">
+          <SvgText x={barrelX} y={barrelY - 9} fontSize={7} fill={colors.muted} fontFamily="GeistMono-Regular" textAnchor="middle">
             0
           </SvgText>
           <SvgText
@@ -219,7 +219,7 @@ function SyringeSVG({ mlDraw, mlMax, label }: { mlDraw: number; mlMax: number; l
             y={barrelY - 9}
             fontSize={7}
             fill={colors.muted}
-            fontFamily="monospace"
+            fontFamily="GeistMono-Regular"
             textAnchor="middle"
           >
             {(mlMax / 2).toFixed(mlMax < 1 ? 2 : 1)}
@@ -229,7 +229,7 @@ function SyringeSVG({ mlDraw, mlMax, label }: { mlDraw: number; mlMax: number; l
             y={barrelY - 9}
             fontSize={7}
             fill={colors.muted}
-            fontFamily="monospace"
+            fontFamily="GeistMono-Regular"
             textAnchor="middle"
           >
             {String(mlMax)}

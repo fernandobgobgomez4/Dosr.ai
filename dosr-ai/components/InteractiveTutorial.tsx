@@ -160,22 +160,15 @@ const TAB_ORDER: TutorialHighlight[] = ['home', 'social', 'more', 'lib', 'prof']
 
 // Pulsing halo ring used to draw the user's eye to a specific bottom tab.
 function HaloRing({ accent }: { accent: string }) {
-  const scale = useSharedValue(1);
   const opacity = useSharedValue(1);
   useEffect(() => {
-    scale.value = withRepeat(
-      withTiming(1.12, { duration: 800, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true,
-    );
     opacity.value = withRepeat(
       withTiming(0.55, { duration: 800, easing: Easing.inOut(Easing.ease) }),
       -1,
       true,
     );
-  }, [scale, opacity]);
+  }, [opacity]);
   const style = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
     opacity: opacity.value,
   }));
   return (

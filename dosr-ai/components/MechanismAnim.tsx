@@ -86,8 +86,8 @@ const DIAGRAMS: Record<string, (a: string) => React.ReactNode> = {
         <Circle cx={-2} cy={-6} r={1.4} fill={a} opacity={0.6} />
         <Circle cx={14} cy={-12} r={1.8} fill={a} opacity={0.75} />
       </G>
-      <SvgText x={48} y={80} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">RECEPTOR</SvgText>
-      <SvgText x={170} y={80} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">SLOWER EMPTYING</SvgText>
+      <SvgText x={48} y={80} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">RECEPTOR</SvgText>
+      <SvgText x={170} y={80} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">SLOWER EMPTYING</SvgText>
     </>
   ),
 
@@ -96,7 +96,7 @@ const DIAGRAMS: Record<string, (a: string) => React.ReactNode> = {
       {[14, 28, 42, 56, 70].map((y) => (
         <Line key={y} x1={20} y1={y} x2={220} y2={y} stroke="#fb7185" strokeWidth={3} strokeLinecap="round" />
       ))}
-      <SvgText x={120} y={84} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">FIBER GROWTH</SvgText>
+      <SvgText x={120} y={84} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">FIBER GROWTH</SvgText>
     </>
   ),
 
@@ -111,8 +111,8 @@ const DIAGRAMS: Record<string, (a: string) => React.ReactNode> = {
       {[34, 46, 58].map((y) => (
         <Line key={y} x1={20} y1={y} x2={220} y2={y} stroke="#fb7185" strokeWidth={3} strokeLinecap="round" />
       ))}
-      <SvgText x={120} y={76} textAnchor="middle" fontSize={7} fill={a} fontFamily="monospace">TISSUE SELECTIVE</SvgText>
-      <SvgText x={120} y={84} textAnchor="middle" fontSize={6.5} fill={MUTED} fontFamily="monospace">only some receptors bind</SvgText>
+      <SvgText x={120} y={76} textAnchor="middle" fontSize={8} fill={a} fontFamily="Geist-Bold">TISSUE SELECTIVE</SvgText>
+      <SvgText x={120} y={84} textAnchor="middle" fontSize={8.5} fill={MUTED} fontFamily="Geist-Regular">only some receptors bind</SvgText>
     </>
   ),
 
@@ -126,30 +126,30 @@ const DIAGRAMS: Record<string, (a: string) => React.ReactNode> = {
       <Circle cx={84} cy={58} r={9} fill="none" stroke={a} strokeWidth={1.4} opacity={0.5} />
       <Circle cx={84} cy={58} r={14} fill="none" stroke={a} strokeWidth={1.2} opacity={0.3} />
       <G transform="translate(170 50)">
-        <SvgText x={0} y={0} fontSize={11} fontWeight="800" fill={a} fontFamily="monospace">IGF-1</SvgText>
-        <SvgText x={0} y={14} fontSize={14} fontWeight="800" fill="#fff" fontFamily="monospace">120</SvgText>
+        <SvgText x={0} y={0} fontSize={11} fontWeight="800" fill={a} fontFamily="Geist-Bold">IGF-1</SvgText>
+        <SvgText x={0} y={14} fontSize={14} fontWeight="800" fill="#fff" fontFamily="GeistMono-Regular">120</SvgText>
         <Path d="M40 4 L46 -2 L52 4" stroke={a} strokeWidth={2} strokeLinecap="round" fill="none" />
       </G>
-      <SvgText x={84} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">PITUITARY PULSE</SvgText>
+      <SvgText x={84} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">PITUITARY PULSE</SvgText>
     </>
   ),
 
   fivealpha: (a) => (
     <>
       <Circle cx={34} cy={44} r={14} fill="none" stroke={a} strokeWidth={1.2} opacity={0.55} />
-      <SvgText x={34} y={48} textAnchor="middle" fontSize={11} fontWeight="800" fill={a} fontFamily="monospace">T</SvgText>
+      <SvgText x={34} y={48} textAnchor="middle" fontSize={11} fontWeight="800" fill={a} fontFamily="Geist-Bold">T</SvgText>
       <Circle cx={206} cy={44} r={14} fill="none" stroke="#fb7185" strokeWidth={1.2} opacity={0.35} />
-      <SvgText x={206} y={48} textAnchor="middle" fontSize={10} fontWeight="800" fill="#fb7185" fontFamily="monospace" opacity={0.5}>DHT</SvgText>
+      <SvgText x={206} y={48} textAnchor="middle" fontSize={10} fontWeight="800" fill="#fb7185" fontFamily="Geist-Bold" opacity={0.5}>DHT</SvgText>
       <G transform="translate(120 44)">
         <Rect x={-22} y={-12} width={44} height={24} rx={6} fill="rgba(251,113,133,0.15)" stroke="#fb7185" strokeWidth={1.2} />
-        <SvgText x={0} y={3} textAnchor="middle" fontSize={8} fontWeight="800" fill="#fb7185" fontFamily="monospace">5α-R</SvgText>
+        <SvgText x={0} y={3} textAnchor="middle" fontSize={8} fontWeight="800" fill="#fb7185" fontFamily="Geist-Bold">5α-R</SvgText>
         <Line x1={-16} y1={-8} x2={16} y2={8} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
         <Line x1={16} y1={-8} x2={-16} y2={8} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
       </G>
       {[32, 44, 56].map((y) => (
         <Circle key={y} cx={76} cy={y} r={2.5} fill={a} />
       ))}
-      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">DHT CONVERSION BLOCKED</SvgText>
+      <SvgText x={120} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">DHT CONVERSION BLOCKED</SvgText>
     </>
   ),
 
@@ -163,26 +163,26 @@ const DIAGRAMS: Record<string, (a: string) => React.ReactNode> = {
       <Circle cx={116} cy={40} r={2} fill={a} />
       <Circle cx={122} cy={48} r={2} fill={a} />
       <Circle cx={120} cy={53} r={1.6} fill={a} />
-      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">TISSUE REPAIR</SvgText>
+      <SvgText x={120} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">TISSUE REPAIR</SvgText>
     </>
   ),
 
   ai: (a) => (
     <>
       <Circle cx={34} cy={44} r={14} fill="none" stroke={a} strokeWidth={1.2} opacity={0.55} />
-      <SvgText x={34} y={48} textAnchor="middle" fontSize={11} fontWeight="800" fill={a} fontFamily="monospace">T</SvgText>
+      <SvgText x={34} y={48} textAnchor="middle" fontSize={11} fontWeight="800" fill={a} fontFamily="Geist-Bold">T</SvgText>
       <Circle cx={206} cy={44} r={14} fill="none" stroke="#a78bfa" strokeWidth={1.2} opacity={0.3} />
-      <SvgText x={206} y={48} textAnchor="middle" fontSize={11} fontWeight="800" fill="#a78bfa" fontFamily="monospace" opacity={0.45}>E2</SvgText>
+      <SvgText x={206} y={48} textAnchor="middle" fontSize={11} fontWeight="800" fill="#a78bfa" fontFamily="Geist-Bold" opacity={0.45}>E2</SvgText>
       <G transform="translate(120 44)">
         <Rect x={-26} y={-12} width={52} height={24} rx={6} fill="rgba(251,113,133,0.15)" stroke="#fb7185" strokeWidth={1.2} />
-        <SvgText x={0} y={3} textAnchor="middle" fontSize={7.5} fontWeight="800" fill="#fb7185" fontFamily="monospace">AROMATASE</SvgText>
+        <SvgText x={0} y={3} textAnchor="middle" fontSize={8} fontWeight="800" fill="#fb7185" fontFamily="Geist-Bold">AROMATASE</SvgText>
         <Line x1={-18} y1={-8} x2={18} y2={8} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
         <Line x1={18} y1={-8} x2={-18} y2={8} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
       </G>
       {[32, 44, 56].map((y) => (
         <Circle key={y} cx={76} cy={y} r={2.5} fill={a} />
       ))}
-      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">E2 CONVERSION BLOCKED</SvgText>
+      <SvgText x={120} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">E2 CONVERSION BLOCKED</SvgText>
     </>
   ),
 
@@ -192,27 +192,27 @@ const DIAGRAMS: Record<string, (a: string) => React.ReactNode> = {
       <Circle cx={74} cy={44} r={5} fill={a} opacity={0.8} />
       <G transform="translate(64 44)">
         <Rect x={0} y={-6} width={14} height={12} rx={2} fill="rgba(167,139,250,0.18)" stroke="#a78bfa" strokeWidth={1.2} />
-        <SvgText x={7} y={3} textAnchor="middle" fontSize={6} fontWeight="800" fill="#a78bfa" fontFamily="monospace">E</SvgText>
+        <SvgText x={7} y={3} textAnchor="middle" fontSize={8} fontWeight="800" fill="#a78bfa" fontFamily="Geist-Bold">E</SvgText>
         <Line x1={0} y1={-6} x2={14} y2={6} stroke="#fb7185" strokeWidth={2} strokeLinecap="round" />
       </G>
-      <SvgText x={150} y={30} fontSize={10} fontWeight="800" fill={a} fontFamily="monospace">LH ↑</SvgText>
-      <SvgText x={150} y={56} fontSize={10} fontWeight="800" fill={a} fontFamily="monospace">FSH ↑</SvgText>
-      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">ESTROGEN BLOCKED · LH/FSH RISE</SvgText>
+      <SvgText x={150} y={30} fontSize={10} fontWeight="800" fill={a} fontFamily="Geist-Bold">LH ↑</SvgText>
+      <SvgText x={150} y={56} fontSize={10} fontWeight="800" fill={a} fontFamily="Geist-Bold">FSH ↑</SvgText>
+      <SvgText x={120} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">ESTROGEN BLOCKED · LH/FSH RISE</SvgText>
     </>
   ),
 
   dopamine: (a) => (
     <>
       <Ellipse cx={64} cy={32} rx={26} ry={16} fill="none" stroke={a} strokeWidth={1.3} opacity={0.55} />
-      <SvgText x={64} y={35} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">PITUITARY</SvgText>
+      <SvgText x={64} y={35} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">PITUITARY</SvgText>
       {[{ x: 56, y: 52 }, { x: 64, y: 60 }, { x: 72, y: 68 }].map((p) => (
         <Circle key={p.x} cx={p.x} cy={p.y} r={2.4} fill="#fb7185" />
       ))}
       <G transform="translate(120 44)">
         <Circle cx={0} cy={0} r={4} fill={a} />
-        <SvgText x={0} y={3} textAnchor="middle" fontSize={6} fontWeight="800" fill="#0e0e11" fontFamily="monospace">DA</SvgText>
+        <SvgText x={0} y={3} textAnchor="middle" fontSize={8} fontWeight="800" fill="#0e0e11" fontFamily="Geist-Bold">DA</SvgText>
       </G>
-      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">DOPAMINE SUPPRESSES PROLACTIN</SvgText>
+      <SvgText x={120} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">DOPAMINE SUPPRESSES PROLACTIN</SvgText>
     </>
   ),
 
@@ -225,7 +225,7 @@ const DIAGRAMS: Record<string, (a: string) => React.ReactNode> = {
           <Circle cx={0} cy={0} r={6} fill="none" stroke={a} strokeWidth={1.4} opacity={0.6} />
         </G>
       ))}
-      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">AUTOPHAGY · CELLULAR CLEANUP</SvgText>
+      <SvgText x={120} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">AUTOPHAGY · CELLULAR CLEANUP</SvgText>
     </>
   ),
 
@@ -238,9 +238,9 @@ const DIAGRAMS: Record<string, (a: string) => React.ReactNode> = {
       {[{ x: 60, y: 26 }, { x: 120, y: 44 }, { x: 180, y: 62 }].map((p) => (
         <Circle key={p.x} cx={p.x} cy={p.y} r={3} fill={a} />
       ))}
-      <SvgText x={120} y={28} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">OUTSIDE</SvgText>
-      <SvgText x={120} y={68} textAnchor="middle" fontSize={7} fill={a} fontFamily="monospace">INSIDE CELL</SvgText>
-      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">GLUCOSE UPTAKE</SvgText>
+      <SvgText x={120} y={28} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">OUTSIDE</SvgText>
+      <SvgText x={120} y={68} textAnchor="middle" fontSize={8} fill={a} fontFamily="Geist-Bold">INSIDE CELL</SvgText>
+      <SvgText x={120} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">GLUCOSE UPTAKE</SvgText>
     </>
   ),
 

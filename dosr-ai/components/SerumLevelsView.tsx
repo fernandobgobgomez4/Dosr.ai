@@ -381,7 +381,7 @@ export function SerumLevelsView() {
                   y={PAD_T - 4}
                   fontSize={8}
                   fill={colors.em}
-                  fontFamily="monospace"
+                  fontFamily="GeistMono-Regular"
                   textAnchor="middle"
                   fontWeight="700"
                 >
@@ -407,7 +407,7 @@ export function SerumLevelsView() {
                           y={H - 6}
                           fontSize={8}
                           fill={colors.mutedHi}
-                          fontFamily="monospace"
+                          fontFamily="GeistMono-Regular"
                           textAnchor="middle"
                         >
                           {d > 0 ? `+${d}d` : `${d}d`}
