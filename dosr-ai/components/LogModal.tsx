@@ -15,9 +15,11 @@ import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { fonts } from '../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES, type Compound } from '../lib/compounds';
-import type { CustomCompound } from '../lib/AppDataContext';
+import type { CustomCompound, Protocol } from '../lib/AppDataContext';
 import { Icon } from './Icon';
 import { Sparkles } from './Sparkles';
+import { DatePickerField } from './DatePickerField';
+import { TimePickerField, nowHHMM } from './TimePickerField';
 
 const UNITS = ['mcg', 'mg', 'g', 'IU', 'mL'];
 
@@ -37,32 +39,40 @@ export function LogModal({
   onClose,
   onSave,
   customCompounds = [],
+  protocols = [],
   prefill = null,
 }: {
   onClose: () => void;
   onSave: (dose: LogForm & { id: number }) => void;
   customCompounds?: CustomCompound[];
+  protocols?: Protocol[];
   prefill?: LogModalPrefill;
 }) {
   const { colors } = useTheme();
-  const today = new Date().toISOString().split('T')[0];
+  const t0 = new Date();
+  const today = `${t0.getFullYear()}-${String(t0.getMonth() + 1).padStart(2, '0')}-${String(t0.getDate()).padStart(2, '0')}`;
 
   const parsedPrefill = useMemo(() => {
     if (!prefill) return {};
     const m = prefill.dose?.match(/(\d+(?:\.\d+)?)\s*(mcg|mg|g|IU|mL)/i);
+    const all = [...LIBRARY, ...customCompounds];
+    const c = prefill.compound ? all.find((x) => x.name === prefill.compound) : null;
     return {
       peptide: prefill.compound || '',
       amount: m ? m[1] : '',
       unit: m ? m[2] : 'mcg',
+      // Default the route to how the compound is defined (its library/custom
+      // route), not always SubQ.
+      route: (c as any)?.route || 'SubQ',
     };
-  }, [prefill]);
+  }, [prefill, customCompounds]);
 
   const [f, setF] = useState<LogForm>({
     peptide: '',
     amount: '',
     unit: 'mcg',
     date: today,
-    time: '08:00',
+    time: nowHHMM(),
     route: 'SubQ',
     notes: '',
     ...parsedPrefill,
@@ -91,6 +101,32 @@ export function LogModal({
   const pickCompound = (c: any) => {
     haptic('light');
     setF((p) => ({ ...p, peptide: c.name, unit: c.unit || p.unit, route: c.route || p.route }));
+    setPickerOpen(false);
+    setSearch('');
+  };
+
+  // Compounds from the user's saved stacks (each carries the dose they set when
+  // adding it). Picking one auto-fills the dose + the compound's route.
+  const stackPicks = useMemo(
+    () =>
+      (protocols || []).flatMap((pr) =>
+        (pr.items || [])
+          .filter((it) => it && it.compound)
+          .map((it) => ({ compound: it.compound, dose: it.dose || '', stackName: pr.name })),
+      ),
+    [protocols],
+  );
+  const pickStackItem = (compound: string, dose: string) => {
+    haptic('light');
+    const m = dose.match(/(\d+(?:\.\d+)?)\s*(mcg|mg|g|IU|mL)/i);
+    const c = allCompounds.find((x) => x.name === compound);
+    setF((p) => ({
+      ...p,
+      peptide: compound,
+      amount: m ? m[1] : p.amount,
+      unit: m ? m[2] : (c as any)?.unit || p.unit,
+      route: (c as any)?.route || p.route,
+    }));
     setPickerOpen(false);
     setSearch('');
   };
@@ -146,6 +182,26 @@ export function LogModal({
                 </View>
               </View>
               <ScrollView keyboardShouldPersistTaps="handled">
+                {!search && stackPicks.length > 0 && (
+                  <>
+                    <Text style={[styles.sectionLabel, { color: colors.mutedHi }]}>From your stacks</Text>
+                    {stackPicks.map((it, i) => (
+                      <Pressable
+                        key={`${it.stackName}-${it.compound}-${i}`}
+                        onPress={() => pickStackItem(it.compound, it.dose)}
+                        style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
+                      >
+                        <View style={[styles.dot, { backgroundColor: colors.em }]} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.rowName, { color: colors.white }]}>{it.compound}</Text>
+                          <Text style={[styles.rowMeta, { color: colors.mutedHi }]}>{it.stackName}</Text>
+                        </View>
+                        {!!it.dose && <Text style={[styles.rowDose, { color: colors.em }]}>{it.dose}</Text>}
+                      </Pressable>
+                    ))}
+                    <Text style={[styles.sectionLabel, { color: colors.mutedHi }]}>Full library</Text>
+                  </>
+                )}
                 {filtered.map((c: any) => {
                   const meta = CATEGORIES.find((cat) => cat.id === c.cat);
                   const dot = c.custom ? colors.violet : meta?.c || colors.muted;
@@ -292,33 +348,15 @@ export function LogModal({
                 })}
               </View>
 
-              {/* Date + time */}
+              {/* Date + time — tap to pick, no typing. Time defaults to now. */}
               <View style={styles.dtRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.label, { color: colors.mutedHi }]}>DATE</Text>
-                  <View style={[styles.dtBox, { backgroundColor: colors.bg, borderColor: colors.border }]}>
-                    <Icon name="cal" size={14} color={colors.mutedHi} />
-                    <TextInput
-                      value={f.date}
-                      onChangeText={set('date')}
-                      placeholder="YYYY-MM-DD"
-                      placeholderTextColor={colors.muted}
-                      style={[styles.dtInput, { color: colors.white }]}
-                    />
-                  </View>
+                  <DatePickerField value={f.date} onChange={set('date')} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.label, { color: colors.mutedHi }]}>TIME</Text>
-                  <View style={[styles.dtBox, { backgroundColor: colors.bg, borderColor: colors.border }]}>
-                    <Icon name="clock" size={14} color={colors.mutedHi} />
-                    <TextInput
-                      value={f.time}
-                      onChangeText={set('time')}
-                      placeholder="HH:MM"
-                      placeholderTextColor={colors.muted}
-                      style={[styles.dtInput, { color: colors.white }]}
-                    />
-                  </View>
+                  <TimePickerField value={f.time} onChange={set('time')} />
                 </View>
               </View>
 
@@ -372,6 +410,8 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3 },
   rowName: { fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold },
   rowMeta: { fontSize: 10, marginTop: 1, fontFamily: fonts.regular },
+  rowDose: { fontSize: 10.5, fontFamily: fonts.mono, fontWeight: '700' },
+  sectionLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', marginTop: 6, marginBottom: 6, fontFamily: fonts.bold },
   empty: { padding: 24, textAlign: 'center', fontSize: 12, fontFamily: fonts.regular },
   emptyCompound: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: 14, marginBottom: 14 },
   compoundIcon: { width: 42, height: 42, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

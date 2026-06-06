@@ -652,6 +652,7 @@ export default function HomeScreen() {
         <LogModal
           prefill={logPrefill}
           customCompounds={customCompounds}
+          protocols={protocols}
           onClose={() => {
             setShowLog(false);
             setLogPrefill(null);
