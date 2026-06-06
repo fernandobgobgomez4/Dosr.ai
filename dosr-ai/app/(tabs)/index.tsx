@@ -115,7 +115,7 @@ function LogDoseButton({ onPress }: { onPress: () => void }) {
 export default function HomeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { doses, protocols, userName, nickname, username, customCompounds, homeSections, addDose } =
+  const { doses, protocols, userName, nickname, username, customCompounds, homeSections, addDose, setSiteLogs } =
     useAppData();
   const celebrate = useCelebrate();
   const { reactMascot, say } = useMascot();
@@ -178,7 +178,7 @@ export default function HomeScreen() {
   // Persist a logged dose, then fire the mascot reaction + celebration tiers
   // the web build ran inside addDose (App.jsx.txt:18559) — kept here since the
   // RN addDose stays pure. Tiers escalate: inline "+1" → toast → milestone modal.
-  const handleDoseSaved = (dose: Dose) => {
+  const handleDoseSaved = (dose: Dose & { siteId?: string }) => {
     const tStr = new Date().toISOString().split('T')[0];
     const dosesToday = (doses || []).filter((x) => x.date === tStr).length;
     const scheduledToday = scheduled.length;
@@ -188,7 +188,24 @@ export default function HomeScreen() {
     const newStreak = computeStreak([...(doses || []), dose]);
     const isMilestone = willBeFirstToday && [1, 7, 30, 90, 180, 365].includes(newStreak);
 
-    addDose(dose);
+    // Keep the synced dose record clean (no site column), and if a site was
+    // chosen, also record it on the Sites page so it shows as used + lands in
+    // that site's history.
+    const { siteId, ...doseRest } = dose;
+    addDose(doseRest);
+    if (siteId) {
+      setSiteLogs((prev) => [
+        ...prev,
+        {
+          id: `sl${Date.now()}`,
+          siteId,
+          compound: doseRest.peptide,
+          dose: `${doseRest.amount ?? ''}${doseRest.unit ?? ''}`.trim() || '—',
+          date: doseRest.date,
+          route: doseRest.route ?? 'SubQ',
+        },
+      ]);
+    }
 
     // Mascot reaction — milestone wins, else a cheer.
     if (isMilestone) {

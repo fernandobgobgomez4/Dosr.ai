@@ -20,6 +20,7 @@ import { Icon } from './Icon';
 import { Sparkles } from './Sparkles';
 import { DatePickerField } from './DatePickerField';
 import { TimePickerField, nowHHMM } from './TimePickerField';
+import { INJECTION_SITES } from '../lib/sites';
 
 const UNITS = ['mcg', 'mg', 'g', 'IU', 'mL'];
 
@@ -32,6 +33,7 @@ type LogForm = {
   date: string;
   time: string;
   route: string;
+  siteId?: string; // chosen injection site (SubQ/IM only) — also logs to Sites
   notes: string;
 };
 
@@ -331,7 +333,7 @@ export function LogModal({
                   return (
                     <Pressable
                       key={r}
-                      onPress={() => setF((p) => ({ ...p, route: r }))}
+                      onPress={() => setF((p) => ({ ...p, route: r, siteId: undefined }))}
                       style={[
                         styles.routePill,
                         {
@@ -347,6 +349,39 @@ export function LogModal({
                   );
                 })}
               </View>
+
+              {/* Injection site — only for SubQ / IM, optional. Logging with a
+                  site also records it on the Sites page + that site's history. */}
+              {(f.route === 'SubQ' || f.route === 'IM') && (
+                <>
+                  <Text style={[styles.label, { color: colors.mutedHi }]}>INJECTION SITE (OPTIONAL)</Text>
+                  <View style={styles.siteGrid}>
+                    {INJECTION_SITES.filter((s) => s.route === f.route).map((s) => {
+                      const active = f.siteId === s.id;
+                      return (
+                        <Pressable
+                          key={s.id}
+                          onPress={() => setF((p) => ({ ...p, siteId: active ? undefined : s.id }))}
+                          style={[
+                            styles.sitePill,
+                            {
+                              backgroundColor: active ? colors.emDim : colors.bg,
+                              borderColor: active ? colors.emLine : colors.border,
+                            },
+                          ]}
+                        >
+                          <Text
+                            numberOfLines={1}
+                            style={[styles.siteText, { color: active ? colors.em : colors.mutedHi }]}
+                          >
+                            {s.name}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </>
+              )}
 
               {/* Date + time — tap to pick, no typing. Time defaults to now. */}
               <View style={styles.dtRow}>
@@ -433,6 +468,9 @@ const styles = StyleSheet.create({
   routeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginBottom: 4 },
   routePill: { width: '23.5%', borderWidth: 1, borderRadius: 8, paddingVertical: 8, alignItems: 'center' },
   routeText: { fontSize: 11, fontWeight: '700', fontFamily: fonts.bold },
+  siteGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginBottom: 4 },
+  sitePill: { width: '48.5%', borderWidth: 1, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10 },
+  siteText: { fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.05 },
   dtRow: { flexDirection: 'row', gap: 9 },
   dtBox: { flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderRadius: 11, paddingHorizontal: 11 },
   dtInput: { flex: 1, fontSize: 12.5, fontWeight: '600', paddingVertical: 10, fontFamily: fonts.mono },
