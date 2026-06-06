@@ -14,7 +14,17 @@
 //   - Export buttons are visual only — wired to // TODO (no file APIs added).
 //   - Edit + Retake-tutorial buttons are wired to // TODO (modals built later).
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { Image } from 'expo-image';
 import Animated, {
   interpolateColor,
@@ -24,6 +34,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
+import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, type Palette } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
@@ -93,6 +106,423 @@ const NOTIF: { k: 'dose' | 'weekly' | 'safety'; l: string; s: string }[] = [
   { k: 'safety', l: 'Safety Alerts', s: 'Critical warnings & interactions' },
 ];
 
+const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
+
+// ── Edit profile bottom sheet ───────────────────────────────────────────────
+// Tap-to-change photo, free-text nickname / bio, and username with a 14-day
+// cooldown enforced on save. Username was chosen at sign-up; usernameLastChanged
+// is a Unix ms timestamp (0 = never changed).
+function EditProfileModal({
+  visible,
+  onClose,
+  initialUsername,
+  initialNickname,
+  initialBio,
+  initialProfilePic,
+  usernameLastChanged,
+  onSave,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  initialUsername: string;
+  initialNickname: string;
+  initialBio: string;
+  initialProfilePic: string;
+  usernameLastChanged: number;
+  onSave: (data: {
+    username: string;
+    nickname: string;
+    bio: string;
+    profilePic: string;
+    usernameChanged: boolean;
+  }) => void;
+}) {
+  const { colors } = useTheme();
+  const [usernameVal, setUsernameVal] = useState(initialUsername);
+  const [nicknameVal, setNicknameVal] = useState(initialNickname);
+  const [bioVal, setBioVal] = useState(initialBio);
+  const [pic, setPic] = useState(initialProfilePic);
+
+  // Reset draft state every time the modal re-opens so a cancelled edit doesn't
+  // bleed into the next session.
+  useEffect(() => {
+    if (visible) {
+      setUsernameVal(initialUsername);
+      setNicknameVal(initialNickname);
+      setBioVal(initialBio);
+      setPic(initialProfilePic);
+    }
+  }, [visible, initialUsername, initialNickname, initialBio, initialProfilePic]);
+
+  const elapsed = Date.now() - usernameLastChanged;
+  const usernameLocked = usernameLastChanged > 0 && elapsed < FOURTEEN_DAYS_MS;
+  const daysRemaining = Math.max(
+    1,
+    Math.ceil((FOURTEEN_DAYS_MS - elapsed) / (24 * 60 * 60 * 1000)),
+  );
+
+  const pickImage = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert(
+        'Permission needed',
+        'I need photo library access to change your profile picture.',
+      );
+      return;
+    }
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.85,
+      allowsEditing: true,
+      aspect: [1, 1],
+    });
+    if (res.canceled || !res.assets?.[0]) return;
+    const asset = res.assets[0];
+    // Copy into documentDirectory so the URI survives across restarts.
+    let uri = asset.uri;
+    try {
+      const ext = (asset.uri.split('.').pop() || 'jpg').split('?')[0];
+      const dest = `${FileSystem.documentDirectory}avatar_${Date.now()}.${ext}`;
+      await FileSystem.copyAsync({ from: asset.uri, to: dest });
+      uri = dest;
+    } catch {
+      // keep the picker URI
+    }
+    setPic(uri);
+  };
+
+  const trySave = () => {
+    const cleanedUsername = usernameVal.trim().replace(/^@/, '');
+    if (!cleanedUsername) {
+      Alert.alert('Username required', 'Pick a handle that other people will see.');
+      return;
+    }
+    const usernameChanged = cleanedUsername !== initialUsername && !usernameLocked;
+    haptic('success');
+    onSave({
+      username: usernameLocked ? initialUsername : cleanedUsername,
+      nickname: nicknameVal.trim(),
+      bio: bioVal.trim(),
+      profilePic: pic,
+      usernameChanged,
+    });
+  };
+
+  const IS = {
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 11,
+    paddingVertical: 12,
+    paddingHorizontal: 13,
+    color: colors.white,
+    fontSize: 14,
+    fontFamily: fonts.regular,
+    fontWeight: '500' as const,
+  };
+  const labelStyle = {
+    fontSize: 10,
+    color: colors.mutedHi,
+    fontWeight: '700' as const,
+    fontFamily: fonts.bold,
+    letterSpacing: 1.1,
+    textTransform: 'uppercase' as const,
+    marginBottom: 7,
+  };
+  const initials = (nicknameVal || usernameVal || 'A')
+    .split(' ')
+    .map((w) => w[0])
+    .join('')
+    .substring(0, 2)
+    .toUpperCase();
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+          <Pressable style={{ flex: 1 }} onPress={onClose} />
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: 26,
+              borderTopRightRadius: 26,
+              borderWidth: 1,
+              borderColor: colors.border,
+              maxHeight: '92%',
+            }}
+          >
+            <ScrollView
+              contentContainerStyle={{ paddingTop: 24, paddingHorizontal: 22, paddingBottom: 32 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View
+                style={{
+                  width: 44,
+                  height: 4,
+                  borderRadius: 2,
+                  backgroundColor: colors.border,
+                  alignSelf: 'center',
+                  marginBottom: 18,
+                }}
+              />
+
+              {/* Header */}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  marginBottom: 20,
+                  gap: 12,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: 22,
+                      fontWeight: '800',
+                      color: colors.white,
+                      fontFamily: fonts.bold,
+                      letterSpacing: -0.55,
+                    }}
+                  >
+                    Edit profile
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      color: colors.mutedHi,
+                      marginTop: 3,
+                      fontFamily: fonts.regular,
+                      lineHeight: 17,
+                    }}
+                  >
+                    Update your photo, handle, and bio.
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={onClose}
+                  style={{
+                    backgroundColor: colors.sub,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 10,
+                    width: 34,
+                    height: 34,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="x" size={14} color={colors.muted} />
+                </Pressable>
+              </View>
+
+              {/* Avatar */}
+              <View style={{ alignItems: 'center', marginBottom: 24 }}>
+                <Pressable onPress={pickImage} style={{ position: 'relative' }}>
+                  {pic ? (
+                    <Image
+                      source={{ uri: pic }}
+                      contentFit="cover"
+                      style={{
+                        width: 104,
+                        height: 104,
+                        borderRadius: 52,
+                        borderWidth: 2,
+                        borderColor: colors.emLine,
+                      }}
+                    />
+                  ) : (
+                    <View
+                      style={{
+                        width: 104,
+                        height: 104,
+                        borderRadius: 52,
+                        backgroundColor: colors.em,
+                        borderWidth: 2,
+                        borderColor: colors.emLine,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 32,
+                          fontFamily: fonts.bold,
+                          fontWeight: '800',
+                          color: '#000',
+                          letterSpacing: -0.6,
+                        }}
+                      >
+                        {initials}
+                      </Text>
+                    </View>
+                  )}
+                  <View
+                    style={{
+                      position: 'absolute',
+                      bottom: 0,
+                      right: 0,
+                      backgroundColor: colors.em,
+                      borderRadius: 16,
+                      width: 32,
+                      height: 32,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderWidth: 2,
+                      borderColor: colors.surface,
+                    }}
+                  >
+                    <Icon name="camera" size={14} color="#000" strokeWidth={2.4} />
+                  </View>
+                </Pressable>
+                <Text
+                  style={{
+                    fontSize: 11.5,
+                    color: colors.mutedHi,
+                    marginTop: 10,
+                    fontFamily: fonts.regular,
+                  }}
+                >
+                  Tap to change photo
+                </Text>
+              </View>
+
+              {/* Username */}
+              <View style={{ marginBottom: 18 }}>
+                <Text style={labelStyle}>Username</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <View
+                    style={{
+                      backgroundColor: colors.bg,
+                      borderTopLeftRadius: 11,
+                      borderBottomLeftRadius: 11,
+                      borderWidth: 1,
+                      borderRightWidth: 0,
+                      borderColor: colors.border,
+                      paddingHorizontal: 11,
+                      paddingVertical: 12,
+                      opacity: usernameLocked ? 0.5 : 1,
+                    }}
+                  >
+                    <Text
+                      style={{ fontSize: 14, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}
+                    >
+                      @
+                    </Text>
+                  </View>
+                  <TextInput
+                    value={usernameVal}
+                    onChangeText={(v) => setUsernameVal(v.replace(/^@/, ''))}
+                    editable={!usernameLocked}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    placeholder="your_handle"
+                    placeholderTextColor={colors.muted}
+                    style={[
+                      IS,
+                      {
+                        flex: 1,
+                        borderTopLeftRadius: 0,
+                        borderBottomLeftRadius: 0,
+                        opacity: usernameLocked ? 0.5 : 1,
+                      },
+                    ]}
+                  />
+                </View>
+                {usernameLocked ? (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                      marginTop: 7,
+                    }}
+                  >
+                    <Icon name="clock" size={11} color={colors.amber} strokeWidth={2} />
+                    <Text
+                      style={{ fontSize: 11, color: colors.amber, fontFamily: fonts.regular, lineHeight: 15 }}
+                    >
+                      Locked — changeable again in {daysRemaining} day{daysRemaining === 1 ? '' : 's'}.
+                    </Text>
+                  </View>
+                ) : (
+                  <Text
+                    style={{
+                      fontSize: 10.5,
+                      color: colors.mutedHi,
+                      marginTop: 7,
+                      fontFamily: fonts.regular,
+                      lineHeight: 14,
+                    }}
+                  >
+                    Username locks for 14 days after every change — pick carefully.
+                  </Text>
+                )}
+              </View>
+
+              {/* Nickname */}
+              <View style={{ marginBottom: 18 }}>
+                <Text style={labelStyle}>Nickname</Text>
+                <TextInput
+                  value={nicknameVal}
+                  onChangeText={setNicknameVal}
+                  placeholder="What people call you"
+                  placeholderTextColor={colors.muted}
+                  style={IS}
+                />
+              </View>
+
+              {/* Bio */}
+              <View style={{ marginBottom: 24 }}>
+                <Text style={labelStyle}>Bio</Text>
+                <TextInput
+                  value={bioVal}
+                  onChangeText={setBioVal}
+                  placeholder="A short bio — goals, stack focus, whatever you want."
+                  placeholderTextColor={colors.muted}
+                  multiline
+                  style={[IS, { minHeight: 96, textAlignVertical: 'top', lineHeight: 20 }]}
+                  maxLength={280}
+                />
+              </View>
+
+              <Pressable
+                onPress={trySave}
+                style={{
+                  backgroundColor: colors.em,
+                  paddingVertical: 15,
+                  borderRadius: 13,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                }}
+              >
+                <Icon name="check" size={14} color="#000" strokeWidth={2.5} />
+                <Text
+                  style={{
+                    fontSize: 14,
+                    fontWeight: '800',
+                    fontFamily: fonts.bold,
+                    color: '#000',
+                    letterSpacing: -0.14,
+                  }}
+                >
+                  Save changes
+                </Text>
+              </Pressable>
+            </ScrollView>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
 export default function ProfileScreen() {
   const router = useRouter();
   const tutorial = useTutorial();
@@ -103,9 +533,16 @@ export default function ProfileScreen() {
     bio,
     profilePic,
     username,
+    usernameLastChanged,
     followersCount,
     followingCount,
     doses,
+    protocols,
+    symptomEntries,
+    weights,
+    liftSessions,
+    bloodworkDraws,
+    siteLogs,
     setUsername,
     setNickname,
     setBio,
@@ -116,6 +553,95 @@ export default function ProfileScreen() {
   const [n, setN] = useState({ dose: true, weekly: true, safety: true });
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
   const [authProvider, setAuthProvider] = useState<string | null>(null);
+  const [showEdit, setShowEdit] = useState(false);
+  const [exportBusy, setExportBusy] = useState<'csv' | 'json' | null>(null);
+
+  // Quote a CSV field — wrap in quotes when it has commas, quotes, or newlines;
+  // double-up embedded quotes per RFC 4180.
+  const csvCell = (v: unknown): string => {
+    const s = v == null ? '' : String(v);
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+
+  const shareFile = async (filename: string, body: string, mime: string) => {
+    const uri = `${FileSystem.documentDirectory}${filename}`;
+    await FileSystem.writeAsStringAsync(uri, body, {
+      encoding: FileSystem.EncodingType.UTF8,
+    });
+    const available = await Sharing.isAvailableAsync();
+    if (!available) {
+      Alert.alert('Sharing unavailable', `File saved to ${uri} but the share sheet isn't available on this device.`);
+      return;
+    }
+    await Sharing.shareAsync(uri, { mimeType: mime, dialogTitle: filename });
+  };
+
+  const exportProtocolsCsv = async () => {
+    if (exportBusy) return;
+    setExportBusy('csv');
+    try {
+      haptic('medium');
+      const header = [
+        'stack_name', 'stack_weeks', 'compound', 'dose', 'frequency', 'start_date', 'end_date', 'titration',
+      ];
+      const rows: string[] = [header.join(',')];
+      for (const p of protocols || []) {
+        const items = Array.isArray(p.items) ? p.items : [];
+        if (items.length === 0) {
+          rows.push([p.name, p.weeks ?? '', '', '', '', '', '', ''].map(csvCell).join(','));
+          continue;
+        }
+        for (const it of items) {
+          rows.push(
+            [
+              p.name,
+              p.weeks ?? '',
+              it.compound,
+              it.dose,
+              typeof it.freq === 'string' ? it.freq : JSON.stringify(it.freq),
+              it.startDate ?? '',
+              it.endDate ?? '',
+              it.titration ?? '',
+            ].map(csvCell).join(','),
+          );
+        }
+      }
+      const stamp = new Date().toISOString().split('T')[0];
+      await shareFile(`dosrai_protocols_${stamp}.csv`, rows.join('\n'), 'text/csv');
+    } catch (e) {
+      Alert.alert('Export failed', e instanceof Error ? e.message : 'Unknown error');
+    } finally {
+      setExportBusy(null);
+    }
+  };
+
+  const exportLogsJson = async () => {
+    if (exportBusy) return;
+    setExportBusy('json');
+    try {
+      haptic('medium');
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        user: { username, nickname, userName },
+        doses: doses ?? [],
+        symptomEntries: symptomEntries ?? [],
+        weights: weights ?? [],
+        liftSessions: liftSessions ?? [],
+        bloodworkDraws: bloodworkDraws ?? [],
+        siteLogs: siteLogs ?? [],
+      };
+      const stamp = new Date().toISOString().split('T')[0];
+      await shareFile(
+        `dosrai_logs_${stamp}.json`,
+        JSON.stringify(payload, null, 2),
+        'application/json',
+      );
+    } catch (e) {
+      Alert.alert('Export failed', e instanceof Error ? e.message : 'Unknown error');
+    } finally {
+      setExportBusy(null);
+    }
+  };
 
   // Auth provider drives the confirm-sheet label ("Sign out of Google?").
   useEffect(() => {
@@ -125,7 +651,6 @@ export default function ProfileScreen() {
   }, []);
 
   const streak = computeStreak(doses);
-  const logCount = doses.length;
   const displayName = nickname || userName || 'Friend';
   const initials = displayName
     .split(' ')
@@ -143,12 +668,15 @@ export default function ProfileScreen() {
           ? 'Phone'
           : 'Account';
 
-  // Achievement badges — outline icon, fills + tints when unlocked.
+  // Achievement badges — six streak tiers, 3x2 grid. Outline icon, fills +
+  // tints when unlocked.
   const badges: { ic: IconName; l: string; unlocked: boolean; c: string }[] = [
-    { ic: 'flame', l: '7-Day Streak', unlocked: streak >= 7, c: colors.amber },
-    { ic: 'star', l: '30-Day Champ', unlocked: streak >= 30, c: colors.cyan },
-    { ic: 'spark', l: '100 Doses', unlocked: logCount >= 100, c: colors.violet },
-    { ic: 'shield', l: 'Year One', unlocked: streak >= 365, c: colors.em },
+    { ic: 'spark', l: '1 Day', unlocked: streak >= 1, c: colors.em },
+    { ic: 'flame', l: '7 Days', unlocked: streak >= 7, c: colors.amber },
+    { ic: 'star', l: '1 Month', unlocked: streak >= 30, c: colors.cyan },
+    { ic: 'badge', l: '3 Months', unlocked: streak >= 90, c: colors.violet },
+    { ic: 'flame', l: '6 Months', unlocked: streak >= 180, c: '#fb7185' },
+    { ic: 'shield', l: '1 Year', unlocked: streak >= 365, c: colors.em },
   ];
 
   const doSignOut = async () => {
@@ -281,8 +809,10 @@ export default function ProfileScreen() {
               </Text>
             </View>
             <Pressable
-              // TODO: open EditProfileModal (modal built in a later pass).
-              onPress={() => {}}
+              onPress={() => {
+                haptic('light');
+                setShowEdit(true);
+              }}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -351,42 +881,42 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* Achievements */}
+        {/* Achievements — 3x2 streak tier grid */}
         <View style={card}>
           <SectionLabel text="Achievements" colors={colors} />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {badges.map((b) => (
               <View
                 key={b.l}
                 style={{
-                  flex: 1,
+                  width: '31.5%',
                   backgroundColor: b.unlocked ? b.c + '1a' : colors.surface,
                   borderWidth: 1,
                   borderColor: b.unlocked ? b.c + '55' : colors.border,
-                  borderRadius: 11,
-                  paddingTop: 12,
-                  paddingBottom: 10,
-                  paddingHorizontal: 4,
+                  borderRadius: 12,
+                  paddingTop: 14,
+                  paddingBottom: 12,
+                  paddingHorizontal: 6,
                   alignItems: 'center',
-                  gap: 6,
+                  gap: 7,
                   opacity: b.unlocked ? 1 : 0.45,
                 }}
               >
                 <Icon
                   name={b.ic}
-                  size={22}
+                  size={26}
                   color={b.unlocked ? b.c : colors.muted}
                   strokeWidth={1.8}
                   filled={b.unlocked}
                 />
                 <Text
                   style={{
-                    fontSize: 8.5,
+                    fontSize: 10.5,
                     fontFamily: fonts.bold,
                     color: b.unlocked ? b.c : colors.muted,
                     fontWeight: '700',
-                    letterSpacing: 0.25,
-                    lineHeight: 10,
+                    letterSpacing: 0.3,
+                    lineHeight: 13,
                     textAlign: 'center',
                   }}
                 >
@@ -428,37 +958,48 @@ export default function ProfileScreen() {
           ))}
         </View>
 
-        {/* Data */}
+        {/* Data — both export buttons write a file and open the share sheet
+            via expo-sharing. */}
         <View style={card}>
           <SectionLabel text="Data" colors={colors} />
           <View style={{ gap: 8 }}>
-            {[
-              { icon: 'file' as IconName, label: 'Export Protocols (CSV)' },
-              { icon: 'upload' as IconName, label: 'Export Logs (JSON)' },
-            ].map((b) => (
-              <Pressable
-                key={b.label}
-                // TODO: web build wrote a Blob + anchor download — needs
-                // expo-file-system + expo-sharing; deferred per launch scope.
-                onPress={() => {}}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 8,
-                  backgroundColor: colors.surface,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 9,
-                  paddingVertical: 11,
-                  paddingHorizontal: 13,
-                }}
-              >
-                <Icon name={b.icon} size={14} color={colors.em} />
-                <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '600', color: colors.em }}>
-                  {b.label}
-                </Text>
-              </Pressable>
-            ))}
+            {(
+              [
+                { kind: 'csv', icon: 'file', label: 'Export Protocols (CSV)', onPress: exportProtocolsCsv },
+                { kind: 'json', icon: 'upload', label: 'Export Logs (JSON)', onPress: exportLogsJson },
+              ] as { kind: 'csv' | 'json'; icon: IconName; label: string; onPress: () => void }[]
+            ).map((b) => {
+              const busy = exportBusy === b.kind;
+              return (
+                <Pressable
+                  key={b.label}
+                  onPress={b.onPress}
+                  disabled={!!exportBusy}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 9,
+                    paddingVertical: 11,
+                    paddingHorizontal: 13,
+                    opacity: exportBusy && !busy ? 0.5 : 1,
+                  }}
+                >
+                  <Icon name={b.icon} size={14} color={colors.em} />
+                  <Text style={{ flex: 1, fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '600', color: colors.em }}>
+                    {b.label}
+                  </Text>
+                  {busy && (
+                    <Text style={{ fontSize: 10.5, fontFamily: fonts.mono, color: colors.mutedHi }}>
+                      Preparing…
+                    </Text>
+                  )}
+                </Pressable>
+              );
+            })}
           </View>
         </View>
 
@@ -523,11 +1064,32 @@ export default function ProfileScreen() {
                 fontWeight: '700',
               }}
             >
-              · v2.0 · PEPTIDE EDITION
+              · v1.0
             </Text>
           </View>
         </View>
       </ScrollView>
+
+      {/* Edit profile sheet */}
+      <EditProfileModal
+        visible={showEdit}
+        onClose={() => setShowEdit(false)}
+        initialUsername={username}
+        initialNickname={nickname}
+        initialBio={bio}
+        initialProfilePic={profilePic}
+        usernameLastChanged={usernameLastChanged}
+        onSave={(data) => {
+          if (data.usernameChanged) {
+            setUsername(data.username);
+            setUsernameLastChanged(Date.now());
+          }
+          setNickname(data.nickname);
+          setBio(data.bio);
+          setProfilePic(data.profilePic);
+          setShowEdit(false);
+        }}
+      />
 
       {/* Sign-out confirm sheet */}
       <Modal
