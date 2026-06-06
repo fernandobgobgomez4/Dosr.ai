@@ -1,5 +1,5 @@
 // Settings ("Personalize") — rebuilt 1:1 from the web original CustomizeScreen
-// (App.jsx:16357). Sections, in order: Units, Accent Color, Mascot, Home Layout.
+// (App.jsx:16357). Sections, in order: Units, Accent Color, Mascot.
 //
 // Faithful-conversion notes (approved substitutions for web CSS that has no
 // 1:1 React Native equivalent):
@@ -105,8 +105,6 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { colors, accentKey, setAccentKey } = useTheme();
   const {
-    homeSections,
-    setHomeSections,
     unitSystem,
     setUnitSystem,
     mascotChatter,
@@ -114,12 +112,6 @@ export default function SettingsScreen() {
   } = useAppData();
   // Temporary dev-only QA entry point for the paywall (see __DEV__ row below).
   const [showPaywall, setShowPaywall] = useState(false);
-
-  // Required sections can't be hidden — toggling one keeps it visible.
-  const toggleVis = (id: string) =>
-    setHomeSections(
-      homeSections.map((s) => (s.id === id ? { ...s, visible: s.required || !s.visible } : s)),
-    );
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
@@ -395,78 +387,6 @@ export default function SettingsScreen() {
           </Text>
         </View>
 
-        {/* Home Layout */}
-        <View>
-          <SectionTitle text="Home Layout" colors={colors} />
-          <Text
-            style={{
-              fontSize: 11,
-              fontFamily: fonts.regular,
-              color: colors.mutedHi,
-              marginBottom: 10,
-              lineHeight: 16,
-            }}
-          >
-            Toggle which sections show up on Home. Required sections always stay visible.
-          </Text>
-          <View style={{ gap: 6 }}>
-            {homeSections.map((s) => (
-              <View
-                key={s.id}
-                style={{
-                  backgroundColor: colors.card,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 11,
-                  paddingVertical: 10,
-                  paddingHorizontal: 12,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 10,
-                }}
-              >
-                <View style={{ flex: 1, opacity: s.visible ? 1 : 0.45 }}>
-                  <Text
-                    style={{
-                      fontSize: 13,
-                      fontFamily: fonts.bold,
-                      fontWeight: '700',
-                      color: colors.white,
-                      letterSpacing: -0.1,
-                    }}
-                  >
-                    {s.l}
-                    {s.required && (
-                      <Text
-                        style={{
-                          fontSize: 9,
-                          fontFamily: fonts.bold,
-                          color: colors.mutedHi,
-                          fontWeight: '600',
-                          letterSpacing: 0.5,
-                          textTransform: 'uppercase',
-                        }}
-                      >
-                        {'  required'}
-                      </Text>
-                    )}
-                  </Text>
-                  <Text
-                    style={{
-                      fontSize: 11,
-                      fontFamily: fonts.regular,
-                      color: colors.mutedHi,
-                      marginTop: 1,
-                    }}
-                  >
-                    {s.sub}
-                  </Text>
-                </View>
-                <PillToggle on={s.visible} dim={s.required} colors={colors} onToggle={() => toggleVis(s.id)} />
-              </View>
-            ))}
-          </View>
-        </View>
       </ScrollView>
       {__DEV__ && <Paywall visible={showPaywall} onClose={() => setShowPaywall(false)} />}
     </SafeAreaView>
