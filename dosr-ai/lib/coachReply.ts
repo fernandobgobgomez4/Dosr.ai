@@ -33,6 +33,51 @@ export function coachGreeting(userName: string): string {
   return `Hey ${userName || 'there'} — I'm here to help with your stack, training, nutrition, and recovery. Ask me anything, or try one of the suggestions below.`;
 }
 
+export type CoachSuggestion = { l: string; icon: string };
+
+// Suggestion chips above the input bar, personalised to what the user has
+// actually logged. A brand-new user (no stacks, doses, weights, nutrition
+// goals, or lifts) gets a shared default set everyone in that state sees —
+// and those defaults map to the engine's "you don't have X yet, here's how to
+// start" guidance, so they're useful from the very first session.
+export function buildCoachSuggestions(ctx: CoachContext): CoachSuggestion[] {
+  const compounds = Array.from(
+    new Set((ctx.protocols || []).flatMap((s) => (s.items || []).map((i) => i.compound))),
+  ).filter(Boolean);
+  const out: CoachSuggestion[] = [];
+
+  if ((ctx.doses || []).length > 0 || ctx.streak > 0) {
+    out.push({ l: "What's my streak?", icon: 'flame' });
+  }
+  if ((ctx.protocols || []).length > 0) {
+    out.push({ l: 'Summarize my stack', icon: 'vial' });
+    if (compounds[0]) out.push({ l: `When should I take ${compounds[0]}?`, icon: 'clock' });
+  }
+  if ((ctx.weights || []).length > 0) {
+    out.push({ l: "How's my weight trending?", icon: 'trend' });
+  }
+  if (ctx.nutritionGoals?.cal) {
+    out.push({ l: 'Am I hitting my calories?', icon: 'check' });
+  }
+  if ((ctx.liftSessions || []).length > 0) {
+    out.push({ l: 'Help me plan a deload', icon: 'spark' });
+  }
+
+  // Nothing logged yet → the shared default set for empty accounts.
+  if (out.length === 0) {
+    return [
+      { l: 'What can you help me with?', icon: 'spark' },
+      { l: "What's my streak?", icon: 'flame' },
+      { l: 'Summarize my stack', icon: 'vial' },
+      { l: 'Am I hitting my calories?', icon: 'check' },
+    ];
+  }
+
+  // Always keep a generic catch-all in the mix, capped to a tidy row.
+  out.push({ l: 'What can you help me with?', icon: 'spark' });
+  return out.slice(0, 6);
+}
+
 export function buildCoachReply(text: string, ctx: CoachContext): string {
   const lc = text.toLowerCase();
 

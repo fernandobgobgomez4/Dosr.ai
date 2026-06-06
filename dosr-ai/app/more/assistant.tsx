@@ -36,7 +36,7 @@ import { usePersistentState } from '../../lib/storage';
 import { computeStreak } from '../../lib/streak';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { buildCoachReply, coachGreeting, type WeightEntry } from '../../lib/coachReply';
+import { buildCoachReply, buildCoachSuggestions, coachGreeting, type WeightEntry } from '../../lib/coachReply';
 import type { FoodLog, Goals } from '../../lib/foods';
 import type { LiftSession } from '../../lib/lifts';
 import type { Demographics } from '../../lib/demographics';
@@ -66,16 +66,9 @@ function CoachAvatar({ size, pose }: { size: number; pose: MascotPose }) {
   );
 }
 
-// Curated suggestion chips — verbatim from the web build's SUGGESTIONS list
-// (App.jsx:17884).
-const SUGGESTIONS: { l: string; icon: IconName }[] = [
-  { l: "What's my streak?", icon: 'flame' },
-  { l: 'Summarize my stack', icon: 'vial' },
-  { l: "How's my weight trending?", icon: 'trend' },
-  { l: 'When should I dose Ipamorelin?', icon: 'clock' },
-  { l: 'Am I hitting my calories?', icon: 'check' },
-  { l: 'Help me plan a deload', icon: 'spark' },
-];
+// Suggestion chips are generated per-user by buildCoachSuggestions() (see the
+// `suggestions` memo in the screen) — personalised to what's been logged, with
+// a shared default set for brand-new accounts.
 
 type Message = { id: string; role: 'user' | 'assistant'; text: string; ts: number };
 
@@ -123,6 +116,24 @@ export default function AssistantScreen() {
   const streak = useMemo(() => computeStreak(doses), [doses]);
 
   const greeting = useMemo(() => coachGreeting(userName), [userName]);
+
+  // Personalised suggestion chips — recompute as the user's data changes.
+  const suggestions = useMemo(
+    () =>
+      buildCoachSuggestions({
+        userName,
+        protocols,
+        doses,
+        weights,
+        liftSessions,
+        nutritionLogs,
+        nutritionGoals,
+        streak,
+        demographics,
+        unitSystem,
+      }),
+    [userName, protocols, doses, weights, liftSessions, nutritionLogs, nutritionGoals, streak, demographics, unitSystem],
+  );
 
   const [draft, setDraft] = useState('');
   const [messages, setMessages] = useState<Message[]>(() => [
@@ -364,7 +375,7 @@ export default function AssistantScreen() {
               contentContainerStyle={{ gap: 5, paddingRight: 4 }}
               keyboardShouldPersistTaps="handled"
             >
-              {SUGGESTIONS.map((s, i) => (
+              {suggestions.map((s, i) => (
                 <Animated.View key={s.l} entering={FadeIn.duration(280).delay(i * 30)}>
                   <Pressable
                     onPress={() => {
@@ -386,7 +397,7 @@ export default function AssistantScreen() {
                       opacity: thinking ? 0.5 : 1,
                     }}
                   >
-                    <Icon name={s.icon} size={11} color={colors.mutedHi} />
+                    <Icon name={s.icon as IconName} size={11} color={colors.mutedHi} />
                     <Text
                       style={{
                         fontSize: 11,
@@ -404,6 +415,21 @@ export default function AssistantScreen() {
             </ScrollView>
           </View>
         )}
+
+        {/* Persistent disclaimer — visible the whole session, not just at the start */}
+        <Text
+          style={{
+            fontSize: 9.5,
+            color: colors.muted,
+            textAlign: 'center',
+            fontFamily: fonts.regular,
+            paddingHorizontal: 24,
+            paddingTop: 2,
+            paddingBottom: 6,
+          }}
+        >
+          Educational only — not medical advice. Verify anything important with a licensed clinician.
+        </Text>
 
         {/* ── Input bar ────────────────────────────────────────────── */}
         <View
