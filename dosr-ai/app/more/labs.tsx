@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
+import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
 import {
@@ -27,6 +28,10 @@ import { Icon, type IconName } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
 import { SerumLevelsView } from '../../components/SerumLevelsView';
 import { BloodworkUploadSheet, type BloodworkDraw } from '../../components/BloodworkUploadSheet';
+
+// Free-tier bloodwork wall: only the N most-recent draws are fully viewable for free
+// users; older draws are visible-but-locked. Paid users see all. (Locked product spec.)
+const FREE_DRAW_LIMIT = 3;
 
 // ── Small primitive: 1/3-width stat tile used in the Overview summary card.
 function SummaryStat({ label, count, color }: { label: string; count: number; color: string }) {
@@ -446,12 +451,16 @@ function ComparePicker({
   onChange,
   accent,
   draws,
+  lockBefore,
+  onLocked,
 }: {
   label: string;
   value: number;
   onChange: (n: number) => void;
   accent: string;
   draws: BloodworkDraw[];
+  lockBefore: number;
+  onLocked: () => void;
 }) {
   const { colors } = useTheme();
   return (
@@ -482,6 +491,34 @@ function ComparePicker({
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
         {draws.map((d, i) => {
           const sel = value === i;
+          const locked = i < lockBefore;
+          if (locked) {
+            // Visible-but-locked draw: label/date obscured, tap routes to the paywall.
+            return (
+              <Pressable
+                key={d.id}
+                onPress={() => {
+                  haptic('light');
+                  onLocked();
+                }}
+                style={{
+                  backgroundColor: colors.bg,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 8,
+                  paddingVertical: 7,
+                  paddingHorizontal: 10,
+                  opacity: 0.55,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minWidth: 50,
+                }}
+              >
+                <Text style={{ fontSize: 13 }}>🔒</Text>
+                <View style={{ height: 7, width: 26, borderRadius: 4, backgroundColor: colors.sub, marginTop: 4 }} />
+              </Pressable>
+            );
+          }
           return (
             <Pressable
               key={d.id}
@@ -790,6 +827,10 @@ function BloodworkView() {
     () => [...draws].sort((a, b) => (a.date || '').localeCompare(b.date || '')),
     [draws],
   );
+  const { isPaid, presentPaywall } = useRevenueCat();
+  // Index below which draws are locked for free users (= all but the 3 most recent,
+  // since sortedDraws is oldest-first). 0 when paid or when ≤3 draws (nothing locked).
+  const lockBefore = isPaid ? 0 : Math.max(0, sortedDraws.length - FREE_DRAW_LIMIT);
 
   const [tab, setTab] = useState<'overview' | 'panels' | 'compare' | 'insights'>('overview');
   const [drawIdx, setDrawIdx] = useState(0);
@@ -799,25 +840,23 @@ function BloodworkView() {
   const [showUpload, setShowUpload] = useState(false);
   const [showManual, setShowManual] = useState(false);
 
-  // Keep selection valid as draws array shrinks/grows.
+  // Keep selections valid as draws change, and enforce the free wall: drawIdx and
+  // On-cycle default to the latest draw (always unlocked), Pre-cycle to the first
+  // unlocked draw — so the detail panes never render a locked (older) draw by default.
+  // Locked chips can't be tapped (they route to the paywall), so selection stays in
+  // the unlocked range between data/subscription changes.
   useEffect(() => {
-    if (sortedDraws.length === 0) {
+    const len = sortedDraws.length;
+    if (len === 0) {
       setDrawIdx(0);
       setComparePre(0);
       setCompareOn(0);
       return;
     }
-    setDrawIdx((i) => Math.min(i, sortedDraws.length - 1));
-    setComparePre((i) => Math.min(i, sortedDraws.length - 1));
-    setCompareOn((i) => Math.min(i, sortedDraws.length - 1));
-  }, [sortedDraws.length]);
-
-  // When new draws arrive, default On-cycle to latest, Pre-cycle to first.
-  useEffect(() => {
-    if (sortedDraws.length > 1) {
-      setCompareOn(sortedDraws.length - 1);
-    }
-  }, [sortedDraws.length]);
+    setDrawIdx(len - 1);
+    setCompareOn(len - 1);
+    setComparePre(lockBefore);
+  }, [sortedDraws.length, lockBefore]);
 
   const readVal = (idx: number, mid: string): number | null => {
     const d = sortedDraws[idx];
@@ -1035,6 +1074,34 @@ function BloodworkView() {
               >
                 {sortedDraws.map((d, i) => {
                   const active = drawIdx === i;
+                  const locked = i < lockBefore;
+                  if (locked) {
+                    // Visible-but-locked draw: label/date obscured, tap → paywall.
+                    return (
+                      <Pressable
+                        key={d.id}
+                        onPress={() => {
+                          haptic('light');
+                          presentPaywall();
+                        }}
+                        style={{
+                          backgroundColor: colors.card,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          borderRadius: 10,
+                          paddingVertical: 7,
+                          paddingHorizontal: 11,
+                          opacity: 0.55,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          minWidth: 56,
+                        }}
+                      >
+                        <Text style={{ fontSize: 14 }}>🔒</Text>
+                        <View style={{ height: 7, width: 30, borderRadius: 4, backgroundColor: colors.sub, marginTop: 4 }} />
+                      </Pressable>
+                    );
+                  }
                   return (
                     <Pressable
                       key={d.id}
@@ -1077,6 +1144,40 @@ function BloodworkView() {
                   );
                 })}
               </ScrollView>
+
+              {/* Free-tier wall affordance — only when older draws are actually locked. */}
+              {!isPaid && sortedDraws.length > FREE_DRAW_LIMIT && (
+                <Pressable
+                  onPress={() => {
+                    haptic('light');
+                    presentPaywall();
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    backgroundColor: colors.emDim,
+                    borderWidth: 1,
+                    borderColor: colors.emLine,
+                    borderRadius: 10,
+                    paddingVertical: 8,
+                  }}
+                >
+                  <Text style={{ fontSize: 11 }}>🔒</Text>
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      color: colors.em,
+                      fontWeight: '700',
+                      fontFamily: fonts.bold,
+                      letterSpacing: 0.3,
+                    }}
+                  >
+                    Unlock older draws with Pro
+                  </Text>
+                </Pressable>
+              )}
 
               {/* Summary card */}
               <View
@@ -1388,6 +1489,8 @@ function BloodworkView() {
                   onChange={setComparePre}
                   accent={colors.cyan}
                   draws={sortedDraws}
+                  lockBefore={lockBefore}
+                  onLocked={presentPaywall}
                 />
                 <ComparePicker
                   label="On-cycle"
@@ -1395,6 +1498,8 @@ function BloodworkView() {
                   onChange={setCompareOn}
                   accent={colors.em}
                   draws={sortedDraws}
+                  lockBefore={lockBefore}
+                  onLocked={presentPaywall}
                 />
               </View>
 
