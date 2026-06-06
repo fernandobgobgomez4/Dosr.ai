@@ -18,6 +18,8 @@ import type { SocialPost, PostComment, CommentReply, ChatMessage } from './AppDa
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const opt = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
 const numOr0 = (v: unknown): number => (typeof v === 'number' ? v : Number(v) || 0);
+const strArr = (v: unknown): string[] =>
+  Array.isArray(v) ? (v.filter((x) => typeof x === 'string' && x) as string[]) : [];
 
 // ── Posts ───────────────────────────────────────────────────────────────────
 export async function pullPosts(userId: string): Promise<SocialPost[] | null> {
@@ -27,17 +29,25 @@ export async function pullPosts(userId: string): Promise<SocialPost[] | null> {
     return null;
   }
   const rows = (data ?? []) as Record<string, unknown>[];
-  return rows.map((row, i) => ({
-    id: str(row.local_id) || `post_${Date.now()}_${i}`,
-    authorId: str(row.author_id) || 'self',
-    body: opt(row.body),
-    image: opt(row.image),
-    attached: typeof row.attached === 'string' ? row.attached : null,
-    likes: numOr0(row.likes),
-    comments: numOr0(row.comments_count),
-    time: opt(row.time),
-    ts: numOr0(row.ts),
-  }));
+  return rows.map((row, i) => {
+    // Prefer the images[] column; fall back to the legacy single image string
+    // so posts written before migration 0015 still surface their photo.
+    const arr = strArr(row.images);
+    const lead = opt(row.image);
+    const images = arr.length > 0 ? arr : lead ? [lead] : [];
+    return {
+      id: str(row.local_id) || `post_${Date.now()}_${i}`,
+      authorId: str(row.author_id) || 'self',
+      body: opt(row.body),
+      image: lead,
+      images,
+      attached: typeof row.attached === 'string' ? row.attached : null,
+      likes: numOr0(row.likes),
+      comments: numOr0(row.comments_count),
+      time: opt(row.time),
+      ts: numOr0(row.ts),
+    };
+  });
 }
 
 export async function pushPosts(userId: string, posts: SocialPost[]): Promise<boolean> {
@@ -47,18 +57,30 @@ export async function pushPosts(userId: string, posts: SocialPost[]): Promise<bo
     return false;
   }
   if (posts.length === 0) return true;
-  const rows = posts.map((p) => ({
-    user_id: userId,
-    local_id: p.id,
-    author_id: p.authorId || 'self',
-    body: p.body || null,
-    image: p.image || null,
-    attached: p.attached ?? null,
-    likes: typeof p.likes === 'number' ? p.likes : 0,
-    comments_count: typeof p.comments === 'number' ? p.comments : 0,
-    time: p.time || null,
-    ts: typeof p.ts === 'number' ? p.ts : null,
-  }));
+  const rows = posts.map((p) => {
+    // Reconcile new + legacy shape: always emit images[] when present, and
+    // keep `image` populated with the lead photo so any reader still on the
+    // pre-0015 schema sees something.
+    const images = Array.isArray(p.images) && p.images.length > 0
+      ? p.images
+      : p.image
+        ? [p.image]
+        : [];
+    const lead = images[0] || p.image || null;
+    return {
+      user_id: userId,
+      local_id: p.id,
+      author_id: p.authorId || 'self',
+      body: p.body || null,
+      image: lead,
+      images: images.length > 0 ? images : null,
+      attached: p.attached ?? null,
+      likes: typeof p.likes === 'number' ? p.likes : 0,
+      comments_count: typeof p.comments === 'number' ? p.comments : 0,
+      time: p.time || null,
+      ts: typeof p.ts === 'number' ? p.ts : null,
+    };
+  });
   const ins = await supabase.from('social_posts').insert(rows);
   if (ins.error) {
     console.warn('[socialSync] posts push (insert) failed:', ins.error.message);

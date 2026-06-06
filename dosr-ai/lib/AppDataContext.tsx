@@ -47,8 +47,9 @@ export type SocialPost = {
   id: string;
   authorId: string; // "self" — the only author until a friend backend exists
   body?: string;
-  image?: string;
-  attached?: string | null; // attached community-template id
+  image?: string; // legacy — kept for back-compat with rows written pre-0015
+  images?: string[]; // multi-image posts (up to 5). Prefer this over `image`.
+  attached?: string | null; // attached stack id (stringified Protocol.id) — pre-polish posts may still reference COMMUNITY_TEMPLATES ids and silently won't resolve
   likes: number;
   comments: number;
   time?: string;

@@ -7,6 +7,7 @@
 // Feed and Templates carry the real functionality.
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Dimensions,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -48,58 +49,77 @@ const formatNum = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n
 
 // ChatMessage type now lives in AppDataContext (shared + synced).
 
-// ── Post 3-dot menu — small action sheet ─────────────────────────────────────
-function PostMenuSheet({
+// ── Post 3-dot inline popover ───────────────────────────────────────────────
+// Anchored at the dots button via measureInWindow rather than rendered as a
+// bottom sheet — much less visual disruption than dimming the whole screen.
+type AnchorRect = { x: number; y: number; w: number; h: number };
+
+function PostMenuPopover({
+  anchor,
   onCopy,
   onDelete,
   onClose,
 }: {
+  anchor: AnchorRect;
   onCopy: () => void;
   onDelete: () => void;
   onClose: () => void;
 }) {
   const { colors } = useTheme();
-  const row = (label: string, color: string, fn: () => void) => (
+  const POPOVER_W = 168;
+  const screenW = Dimensions.get('window').width;
+  // Right-edge align under the button, then clamp to stay on-screen.
+  let left = anchor.x + anchor.w - POPOVER_W;
+  if (left < 8) left = 8;
+  if (left + POPOVER_W > screenW - 8) left = screenW - 8 - POPOVER_W;
+  const top = anchor.y + anchor.h + 4;
+
+  const row = (label: string, color: string, icon: IconName, fn: () => void, danger?: boolean) => (
     <Pressable
       onPress={fn}
-      style={{ paddingVertical: 13, paddingHorizontal: 6 }}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        paddingVertical: 11,
+        paddingHorizontal: 12,
+        backgroundColor: pressed ? colors.sub : 'transparent',
+      })}
     >
-      <Text style={{ fontSize: 14, fontWeight: '600', fontFamily: fonts.regular, color }}>
+      <Icon name={icon} size={14} color={danger ? '#fb7185' : colors.mutedHi} strokeWidth={2} />
+      <Text style={{ fontSize: 13, fontWeight: '600', fontFamily: fonts.regular, color }}>
         {label}
       </Text>
     </Pressable>
   );
+
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} />
-        <View
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={{ flex: 1 }} onPress={onClose}>
+        <Animated.View
+          entering={FadeIn.duration(120)}
           style={{
+            position: 'absolute',
+            top,
+            left,
+            width: POPOVER_W,
             backgroundColor: colors.surface,
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
             borderWidth: 1,
             borderColor: colors.border,
-            paddingTop: 14,
-            paddingHorizontal: 20,
-            paddingBottom: 28,
+            borderRadius: 12,
+            overflow: 'hidden',
+            elevation: 6,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 6 },
+            shadowOpacity: 0.35,
+            shadowRadius: 12,
           }}
         >
-          <View
-            style={{
-              width: 40,
-              height: 4,
-              borderRadius: 2,
-              backgroundColor: colors.border,
-              alignSelf: 'center',
-              marginBottom: 8,
-            }}
-          />
-          {row('Copy text', colors.text, onCopy)}
+          {row('Copy text', colors.text, 'file', onCopy)}
           <View style={{ height: 1, backgroundColor: colors.sub }} />
-          {row('Delete post', '#fb7185', onDelete)}
-        </View>
-      </View>
+          {row('Delete post', '#fb7185', 'x', onDelete, true)}
+        </Animated.View>
+      </Pressable>
     </Modal>
   );
 }
@@ -127,16 +147,40 @@ function PostCard({
   onToggleReplyLike: (commentId: string, replyId: string) => void;
 }) {
   const { colors } = useTheme();
+  const { protocols } = useAppData();
   const [showComments, setShowComments] = useState(false);
   const [draft, setDraft] = useState('');
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState<AnchorRect | null>(null);
+  const dotsRef = useRef<View>(null);
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState('');
   const [toast, setToast] = useState('');
 
-  const attachedTemplate = post.attached
-    ? COMMUNITY_TEMPLATES.find((t) => t.id === post.attached)
+  // Prefer the multi-image array; fall back to the legacy single `image` for
+  // posts written before MAX_IMAGES support landed.
+  const postImages: string[] =
+    post.images && post.images.length > 0
+      ? post.images
+      : post.image
+        ? [post.image]
+        : [];
+
+  // Attached: new posts reference a user protocol id; legacy posts may still
+  // reference a COMMUNITY_TEMPLATES id. Resolve in that order; render the same
+  // card either way. `null` if neither resolves (silent skip for orphans).
+  const attachedStack = post.attached
+    ? protocols.find((p) => String(p.id) === post.attached) || null
     : null;
+  const attachedTemplate =
+    !attachedStack && post.attached
+      ? COMMUNITY_TEMPLATES.find((t) => t.id === post.attached) || null
+      : null;
+  const attachedName = attachedStack?.name || attachedTemplate?.name || null;
+  const attachedCount = attachedStack
+    ? attachedStack.items.length
+    : attachedTemplate
+      ? attachedTemplate.items.length
+      : 0;
 
   const totalReplies = comments.reduce((s, c) => s + (c.replies || []).length, 0);
   const totalComments = (post.comments || 0) + comments.length + totalReplies;
@@ -204,7 +248,16 @@ function PostCard({
             @you · {fmtTime(post.ts, post.time)}
           </Text>
         </View>
-        <Pressable onPress={() => setMenuOpen(true)} hitSlop={6} style={{ padding: 6 }}>
+        <Pressable
+          ref={dotsRef}
+          onPress={() => {
+            dotsRef.current?.measureInWindow((x, y, w, h) => {
+              setMenuAnchor({ x, y, w, h });
+            });
+          }}
+          hitSlop={6}
+          style={{ padding: 6 }}
+        >
           <Icon name="moreH" size={16} color={colors.mutedHi} />
         </Pressable>
       </View>
@@ -224,8 +277,8 @@ function PostCard({
         </Text>
       )}
 
-      {/* Image */}
-      {!!post.image && (
+      {/* Images — single uses full width, multi scrolls horizontally */}
+      {postImages.length === 1 && (
         <View
           style={{
             borderRadius: 11,
@@ -235,12 +288,35 @@ function PostCard({
             marginBottom: 10,
           }}
         >
-          <Image source={{ uri: post.image }} style={{ width: '100%', height: 240 }} contentFit="cover" />
+          <Image source={{ uri: postImages[0] }} style={{ width: '100%', height: 240 }} contentFit="cover" />
         </View>
       )}
+      {postImages.length > 1 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 6, marginBottom: 10 }}
+        >
+          {postImages.map((uri, i) => (
+            <View
+              key={`${uri}_${i}`}
+              style={{
+                width: 220,
+                height: 240,
+                borderRadius: 11,
+                overflow: 'hidden',
+                borderWidth: 1,
+                borderColor: colors.border,
+              }}
+            >
+              <Image source={{ uri }} style={{ width: 220, height: 240 }} contentFit="cover" />
+            </View>
+          ))}
+        </ScrollView>
+      )}
 
-      {/* Attached protocol */}
-      {attachedTemplate && (
+      {/* Attached stack */}
+      {attachedName && (
         <View
           style={{
             backgroundColor: colors.emDim,
@@ -280,16 +356,16 @@ function PostCard({
                 textTransform: 'uppercase',
               }}
             >
-              Sharing protocol
+              {attachedStack ? 'Sharing stack' : 'Sharing protocol'}
             </Text>
             <Text
               style={{ fontSize: 12.5, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, marginTop: 1 }}
             >
-              {attachedTemplate.name}
+              {attachedName}
             </Text>
           </View>
           <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
-            {attachedTemplate.items.length} items
+            {attachedCount} items
           </Text>
         </View>
       )}
@@ -584,18 +660,19 @@ function PostCard({
         </View>
       )}
 
-      {menuOpen && (
-        <PostMenuSheet
-          onClose={() => setMenuOpen(false)}
+      {menuAnchor && (
+        <PostMenuPopover
+          anchor={menuAnchor}
+          onClose={() => setMenuAnchor(null)}
           onCopy={async () => {
-            setMenuOpen(false);
+            setMenuAnchor(null);
             if (post.body) {
               await Clipboard.setStringAsync(post.body);
               flashToast('Text copied');
             }
           }}
           onDelete={() => {
-            setMenuOpen(false);
+            setMenuAnchor(null);
             haptic('medium');
             onRemove();
           }}
@@ -1255,6 +1332,11 @@ function PublishStackModal({
 }
 
 // ── Post composer bottom sheet ───────────────────────────────────────────────
+// Bigger sheet (92% max), attaches the user's OWN stacks (not community
+// templates) and supports up to MAX_IMAGES per post. Legacy posts saved with a
+// single `image` still render via PostCard's fallback.
+const MAX_IMAGES = 5;
+
 function PostComposer({
   onClose,
   onSave,
@@ -1262,39 +1344,63 @@ function PostComposer({
   prefillBody = '',
 }: {
   onClose: () => void;
-  onSave: (body: string, attached: string | null, image: string | null) => void;
+  onSave: (body: string, attached: string | null, images: string[]) => void;
   prefillImage?: string | null;
   prefillBody?: string;
 }) {
   const { colors } = useTheme();
+  const { protocols } = useAppData();
   const [body, setBody] = useState(prefillBody);
   const [attached, setAttached] = useState<string | null>(null);
-  const [image, setImage] = useState<string | null>(prefillImage);
+  const [images, setImages] = useState<string[]>(prefillImage ? [prefillImage] : []);
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  // An empty body is OK as long as there's an image — "progress pic" shares
-  // are common and explicitly supported by the web build.
-  const valid = body.trim().length > 0 || !!image;
-  const attachedTemplate = attached ? COMMUNITY_TEMPLATES.find((t) => t.id === attached) : null;
+  // An empty body is OK if there's at least one image attached.
+  const valid = body.trim().length > 0 || images.length > 0;
+  const attachedStack = attached
+    ? protocols.find((p) => String(p.id) === attached) || null
+    : null;
 
   const pickImage = async () => {
+    if (images.length >= MAX_IMAGES) return;
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) return;
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
-    if (res.canceled || !res.assets?.[0]) return;
-    const asset = res.assets[0];
-    // Copy into documentDirectory so the URI survives — posts persist
-    // across app restarts the same way DM images do.
-    let uri = asset.uri;
-    try {
-      const ext = (asset.uri.split('.').pop() || 'jpg').split('?')[0];
-      const dest = `${FileSystem.documentDirectory}post_${Date.now()}.${ext}`;
-      await FileSystem.copyAsync({ from: asset.uri, to: dest });
-      uri = dest;
-    } catch {
-      // Copy failed — fall back to the picker URI.
+    const slotsLeft = MAX_IMAGES - images.length;
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.8,
+      allowsMultipleSelection: slotsLeft > 1,
+      selectionLimit: slotsLeft,
+    });
+    if (res.canceled || !res.assets?.length) return;
+    // Copy each picked asset into documentDirectory so URIs survive across
+    // restarts; fall back to the picker URI if the copy fails.
+    const copied: string[] = [];
+    for (const asset of res.assets.slice(0, slotsLeft)) {
+      let uri = asset.uri;
+      try {
+        const ext = (asset.uri.split('.').pop() || 'jpg').split('?')[0];
+        const dest = `${FileSystem.documentDirectory}post_${Date.now()}_${copied.length}.${ext}`;
+        await FileSystem.copyAsync({ from: asset.uri, to: dest });
+        uri = dest;
+      } catch {
+        // ignore — keep the picker URI
+      }
+      copied.push(uri);
     }
-    setImage(uri);
+    setImages((prev) => [...prev, ...copied].slice(0, MAX_IMAGES));
+  };
+  const removeImageAt = (i: number) =>
+    setImages((prev) => prev.filter((_, j) => j !== i));
+
+  const labelStyle = {
+    fontSize: 10,
+    color: colors.mutedHi,
+    fontWeight: '700' as const,
+    fontFamily: fonts.bold,
+    letterSpacing: 1.1,
+    textTransform: 'uppercase' as const,
+    marginBottom: 7,
   };
 
   return (
@@ -1305,73 +1411,123 @@ function PostComposer({
           <View
             style={{
               backgroundColor: colors.surface,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
+              borderTopLeftRadius: 26,
+              borderTopRightRadius: 26,
               borderWidth: 1,
               borderColor: colors.border,
-              maxHeight: '85%',
+              maxHeight: '92%',
             }}
           >
             <ScrollView
-              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              contentContainerStyle={{ paddingTop: 24, paddingHorizontal: 22, paddingBottom: 32 }}
               keyboardShouldPersistTaps="handled"
             >
               <View
-                style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 16 }}
+                style={{ width: 44, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 18 }}
               />
 
               {pickerOpen ? (
                 <>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 14 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 }}>
                     <Pressable onPress={() => setPickerOpen(false)} hitSlop={6} style={{ padding: 4 }}>
-                      <Icon name="chevL" size={16} color={colors.mutedHi} />
+                      <Icon name="chevL" size={17} color={colors.mutedHi} />
                     </Pressable>
-                    <Text style={{ fontSize: 14, fontWeight: '700', color: colors.white, fontFamily: fonts.bold }}>
-                      Attach a protocol
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.32 }}>
+                      Attach a stack
                     </Text>
                   </View>
-                  <View style={{ gap: 6 }}>
-                    {COMMUNITY_TEMPLATES.map((t) => (
-                      <Pressable
-                        key={t.id}
-                        onPress={() => {
-                          setAttached(t.id);
-                          setPickerOpen(false);
-                        }}
-                        style={{
-                          backgroundColor: colors.card,
-                          borderWidth: 1,
-                          borderColor: colors.border,
-                          borderRadius: 10,
-                          paddingVertical: 10,
-                          paddingHorizontal: 12,
-                        }}
+                  {protocols.length === 0 ? (
+                    <View
+                      style={{
+                        backgroundColor: colors.bg,
+                        borderWidth: 1,
+                        borderStyle: 'dashed',
+                        borderColor: colors.border,
+                        borderRadius: 12,
+                        paddingVertical: 24,
+                        paddingHorizontal: 16,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Icon name="vial" size={22} color={colors.muted} />
+                      <Text
+                        style={{ fontSize: 13, color: colors.text, fontWeight: '700', fontFamily: fonts.bold, marginTop: 9, textAlign: 'center' }}
                       >
-                        <Text
-                          style={{ fontSize: 12.5, color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}
+                        No stacks yet
+                      </Text>
+                      <Text
+                        style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 4, fontFamily: fonts.regular, lineHeight: 17, textAlign: 'center' }}
+                      >
+                        Build a stack on the Stacks screen — you can attach it here once it exists.
+                      </Text>
+                    </View>
+                  ) : (
+                    <View style={{ gap: 8 }}>
+                      {protocols.map((p) => (
+                        <Pressable
+                          key={p.id}
+                          onPress={() => {
+                            haptic('tick');
+                            setAttached(String(p.id));
+                            setPickerOpen(false);
+                          }}
+                          style={{
+                            backgroundColor: colors.card,
+                            borderWidth: 1,
+                            borderColor: colors.border,
+                            borderRadius: 12,
+                            paddingVertical: 12,
+                            paddingHorizontal: 13,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 11,
+                          }}
                         >
-                          {t.name}
-                        </Text>
-                        <Text style={{ fontSize: 10.5, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular }}>
-                          {t.cat} · {t.items.length} compounds
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
+                          <View
+                            style={{
+                              width: 32,
+                              height: 32,
+                              borderRadius: 9,
+                              backgroundColor: colors.emDim,
+                              borderWidth: 1,
+                              borderColor: colors.emLine,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Icon name="vial" size={15} color={colors.em} />
+                          </View>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text
+                              style={{ fontSize: 13.5, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.2 }}
+                              numberOfLines={1}
+                            >
+                              {p.name}
+                            </Text>
+                            <Text style={{ fontSize: 11, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.mono, fontWeight: '500' }}>
+                              {p.items.length} compound{p.items.length === 1 ? '' : 's'}
+                              {p.weeks ? ` · ${p.weeks}wk` : ''}
+                            </Text>
+                          </View>
+                          <Icon name="chevR" size={14} color={colors.mutedHi} />
+                        </Pressable>
+                      ))}
+                    </View>
+                  )}
                 </>
               ) : (
                 <>
                   <View
-                    style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}
+                    style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20, gap: 12 }}
                   >
                     <View style={{ flex: 1 }}>
                       <Text
-                        style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.475 }}
+                        style={{ fontSize: 22, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.55 }}
                       >
                         New Post
                       </Text>
-                      <Text style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular }}>
-                        Share with the community
+                      <Text style={{ fontSize: 12, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular, lineHeight: 17 }}>
+                        Share an update, a question, or a progress shot with the community.
                       </Text>
                     </View>
                     <Pressable
@@ -1380,21 +1536,22 @@ function PostComposer({
                         backgroundColor: colors.sub,
                         borderWidth: 1,
                         borderColor: colors.border,
-                        borderRadius: 9,
-                        width: 30,
-                        height: 30,
+                        borderRadius: 10,
+                        width: 34,
+                        height: 34,
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
-                      <Icon name="x" size={13} color={colors.muted} />
+                      <Icon name="x" size={14} color={colors.muted} />
                     </Pressable>
                   </View>
 
+                  <Text style={labelStyle}>Your post</Text>
                   <TextInput
                     value={body}
                     onChangeText={setBody}
-                    placeholder="What are you thinking about? Share an update, ask a question, request feedback…"
+                    placeholder="What are you thinking about?"
                     placeholderTextColor={colors.muted}
                     multiline
                     autoFocus
@@ -1402,57 +1559,24 @@ function PostComposer({
                       backgroundColor: colors.bg,
                       borderWidth: 1,
                       borderColor: colors.border,
-                      borderRadius: 11,
-                      paddingVertical: 12,
-                      paddingHorizontal: 13,
+                      borderRadius: 13,
+                      paddingVertical: 14,
+                      paddingHorizontal: 14,
                       color: colors.white,
-                      fontSize: 13.5,
+                      fontSize: 14,
                       fontFamily: fonts.regular,
                       fontWeight: '500',
-                      lineHeight: 20,
-                      minHeight: image ? 80 : 120,
+                      lineHeight: 21,
+                      minHeight: images.length > 0 ? 90 : 140,
                       textAlignVertical: 'top',
                     }}
                   />
 
-                  {/* Image preview — full-width with overlaid remove button */}
-                  {image && (
-                    <View
-                      style={{
-                        position: 'relative',
-                        marginTop: 10,
-                        borderRadius: 11,
-                        overflow: 'hidden',
-                        borderWidth: 1,
-                        borderColor: colors.border,
-                      }}
-                    >
-                      <Image
-                        source={{ uri: image }}
-                        style={{ width: '100%', height: 220 }}
-                        contentFit="cover"
-                      />
-                      <Pressable
-                        onPress={() => setImage(null)}
-                        style={{
-                          position: 'absolute',
-                          top: 8,
-                          right: 8,
-                          backgroundColor: 'rgba(0,0,0,0.65)',
-                          width: 28,
-                          height: 28,
-                          borderRadius: 14,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <Icon name="x" size={14} color="#fff" />
-                      </Pressable>
-                    </View>
-                  )}
-
-                  {/* Attach photo — only show the CTA if there isn't already one */}
-                  {!image && (
+                  {/* Images section */}
+                  <Text style={[labelStyle, { marginTop: 16 }]}>
+                    Photos ({images.length}/{MAX_IMAGES})
+                  </Text>
+                  {images.length === 0 ? (
                     <Pressable
                       onPress={pickImage}
                       style={{
@@ -1460,49 +1584,108 @@ function PostComposer({
                         borderWidth: 1,
                         borderColor: colors.border,
                         borderStyle: 'dashed',
-                        borderRadius: 10,
-                        paddingVertical: 10,
-                        paddingHorizontal: 12,
-                        marginTop: 10,
+                        borderRadius: 12,
+                        paddingVertical: 18,
+                        paddingHorizontal: 14,
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 8,
+                        justifyContent: 'center',
+                        gap: 9,
                       }}
                     >
-                      <Icon name="camera" size={14} color={colors.mutedHi} strokeWidth={2} />
+                      <Icon name="camera" size={16} color={colors.mutedHi} strokeWidth={2} />
                       <Text
-                        style={{
-                          fontSize: 11.5,
-                          fontWeight: '600',
-                          fontFamily: fonts.bold,
-                          color: colors.mutedHi,
-                        }}
+                        style={{ fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.mutedHi }}
                       >
-                        Attach a photo (optional)
+                        Attach up to {MAX_IMAGES} photos
                       </Text>
                     </Pressable>
+                  ) : (
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{ gap: 8, paddingRight: 4 }}
+                    >
+                      {images.map((uri, i) => (
+                        <View
+                          key={`${uri}_${i}`}
+                          style={{
+                            width: 96,
+                            height: 96,
+                            borderRadius: 11,
+                            overflow: 'hidden',
+                            borderWidth: 1,
+                            borderColor: colors.border,
+                          }}
+                        >
+                          <Image source={{ uri }} style={{ width: 96, height: 96 }} contentFit="cover" />
+                          <Pressable
+                            onPress={() => removeImageAt(i)}
+                            hitSlop={4}
+                            style={{
+                              position: 'absolute',
+                              top: 4,
+                              right: 4,
+                              backgroundColor: 'rgba(0,0,0,0.7)',
+                              width: 22,
+                              height: 22,
+                              borderRadius: 11,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Icon name="x" size={12} color="#fff" />
+                          </Pressable>
+                        </View>
+                      ))}
+                      {images.length < MAX_IMAGES && (
+                        <Pressable
+                          onPress={pickImage}
+                          style={{
+                            width: 96,
+                            height: 96,
+                            borderRadius: 11,
+                            backgroundColor: colors.card,
+                            borderWidth: 1,
+                            borderColor: colors.border,
+                            borderStyle: 'dashed',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 4,
+                          }}
+                        >
+                          <Icon name="plus" size={18} color={colors.mutedHi} strokeWidth={2.2} />
+                          <Text
+                            style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.mutedHi }}
+                          >
+                            Add
+                          </Text>
+                        </Pressable>
+                      )}
+                    </ScrollView>
                   )}
 
-                  {attachedTemplate ? (
+                  {/* Attached stack */}
+                  <Text style={[labelStyle, { marginTop: 16 }]}>Stack</Text>
+                  {attachedStack ? (
                     <View
                       style={{
                         backgroundColor: colors.emDim,
                         borderWidth: 1,
                         borderColor: colors.emLine,
-                        borderRadius: 10,
-                        paddingVertical: 9,
-                        paddingHorizontal: 11,
-                        marginTop: 10,
+                        borderRadius: 12,
+                        paddingVertical: 12,
+                        paddingHorizontal: 13,
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 9,
+                        gap: 11,
                       }}
                     >
                       <View
                         style={{
-                          width: 26,
-                          height: 26,
-                          borderRadius: 7,
+                          width: 32,
+                          height: 32,
+                          borderRadius: 9,
                           backgroundColor: colors.emDim,
                           borderWidth: 1,
                           borderColor: colors.emLine,
@@ -1510,44 +1693,48 @@ function PostComposer({
                           justifyContent: 'center',
                         }}
                       >
-                        <Icon name="vial" size={13} color={colors.em} />
+                        <Icon name="vial" size={15} color={colors.em} />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text
-                          style={{ fontSize: 9, color: colors.em, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.72, textTransform: 'uppercase' }}
+                          style={{ fontSize: 9, color: colors.em, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.81, textTransform: 'uppercase' }}
                         >
-                          Attached
+                          Attached stack
                         </Text>
                         <Text
-                          style={{ fontSize: 12, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, marginTop: 1 }}
+                          style={{ fontSize: 13, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, marginTop: 2, letterSpacing: -0.2 }}
+                          numberOfLines={1}
                         >
-                          {attachedTemplate.name}
+                          {attachedStack.name}
                         </Text>
                       </View>
                       <Pressable onPress={() => setAttached(null)} hitSlop={6} style={{ padding: 4 }}>
-                        <Icon name="x" size={12} color={colors.muted} />
+                        <Icon name="x" size={13} color={colors.muted} />
                       </Pressable>
                     </View>
                   ) : (
                     <Pressable
-                      onPress={() => setPickerOpen(true)}
+                      onPress={() => {
+                        haptic('tick');
+                        setPickerOpen(true);
+                      }}
                       style={{
                         backgroundColor: colors.card,
                         borderWidth: 1,
                         borderColor: colors.border,
                         borderStyle: 'dashed',
-                        borderRadius: 10,
-                        paddingVertical: 10,
-                        paddingHorizontal: 12,
-                        marginTop: 10,
+                        borderRadius: 12,
+                        paddingVertical: 15,
+                        paddingHorizontal: 14,
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 8,
+                        justifyContent: 'center',
+                        gap: 9,
                       }}
                     >
-                      <Icon name="plus" size={13} color={colors.mutedHi} strokeWidth={2} />
-                      <Text style={{ fontSize: 11.5, fontWeight: '600', fontFamily: fonts.bold, color: colors.mutedHi }}>
-                        Attach a protocol (optional)
+                      <Icon name="plus" size={14} color={colors.mutedHi} strokeWidth={2.2} />
+                      <Text style={{ fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.mutedHi }}>
+                        Attach a stack (optional)
                       </Text>
                     </Pressable>
                   )}
@@ -1556,23 +1743,23 @@ function PostComposer({
                     onPress={() => {
                       if (!valid) return;
                       haptic('success');
-                      onSave(body.trim(), attached, image);
+                      onSave(body.trim(), attached, images);
                     }}
                     disabled={!valid}
                     style={{
-                      marginTop: 14,
+                      marginTop: 20,
                       backgroundColor: valid ? colors.em : colors.sub,
-                      paddingVertical: 13,
-                      borderRadius: 11,
+                      paddingVertical: 15,
+                      borderRadius: 13,
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 7,
+                      gap: 8,
                     }}
                   >
-                    <Icon name="send" size={13} color={valid ? '#000' : colors.muted} strokeWidth={2.2} />
+                    <Icon name="send" size={14} color={valid ? '#000' : colors.muted} strokeWidth={2.3} />
                     <Text
-                      style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: valid ? '#000' : colors.muted, letterSpacing: -0.13 }}
+                      style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: valid ? '#000' : colors.muted, letterSpacing: -0.14 }}
                     >
                       Post
                     </Text>
@@ -2077,7 +2264,24 @@ function MessageThread({
                   {creator.handle}
                 </Text>
               </Pressable>
-              <View style={{ width: 30 }} />
+              {/* Explicit profile button — the centered header is also tappable
+                  but isn't discoverable enough on its own. */}
+              <Pressable
+                onPress={onOpenProfile}
+                accessibilityLabel="View profile"
+                style={{
+                  backgroundColor: colors.sub,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 9,
+                  width: 30,
+                  height: 30,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="user" size={14} color={colors.muted} />
+              </Pressable>
             </View>
 
             {/* Messages */}
@@ -2772,13 +2976,17 @@ export default function SocialScreen() {
       {showCompose && (
         <PostComposer
           onClose={() => setShowCompose(false)}
-          onSave={(body, attached, image) => {
+          onSave={(body, attached, images) => {
+            // Persist both shapes: `images[]` for multi-photo readers, and
+            // `image` = first photo so legacy/cloud-back-compat readers still
+            // surface the lead photo without the migration.
             addPost({
               id: `u${Date.now()}`,
               authorId: 'self',
               time: 'now',
               body,
-              image: image || undefined,
+              image: images[0] || undefined,
+              images: images.length > 0 ? images : undefined,
               likes: 0,
               comments: 0,
               attached,
