@@ -22,7 +22,16 @@ import { Splash } from '../components/Splash';
 function RootStack() {
   const { colors } = useTheme();
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.bg },
+        // Consistent slide-from-right for any top-level push (e.g. (tabs) →
+        // more). Falls through to the more Stack's own animation once you're
+        // inside that group.
+        animation: 'slide_from_right',
+      }}
+    >
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="more" />
       <Stack.Screen name="disclaimer" />

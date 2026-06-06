@@ -21,6 +21,9 @@ export default function MoreLayout() {
           headerTitleStyle: { fontWeight: '800' },
           contentStyle: { backgroundColor: colors.bg },
           headerShadowVisible: false,
+          // Pushed tool screens slide in from the right; popping back slides
+          // out to the right (iOS-style stack feel on both platforms).
+          animation: 'slide_from_right',
         }}
       >
         <Stack.Screen name="calc" options={{ headerShown: false }} />

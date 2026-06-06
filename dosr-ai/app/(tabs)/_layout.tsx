@@ -15,7 +15,15 @@ import { MascotCorner } from '../../components/Mascot';
 export default function TabsLayout() {
   return (
     <View style={{ flex: 1 }}>
-      <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <TabBar {...props} />}>
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          // Horizontal shift based on tab order — Home (0) → Social (1)
+          // enters from the right, Social → Home enters from the left, etc.
+          animation: 'shift',
+        }}
+        tabBar={(props) => <TabBar {...props} />}
+      >
         <Tabs.Screen name="index" options={{ title: 'Home' }} />
         <Tabs.Screen name="social" options={{ title: 'Social' }} />
         <Tabs.Screen name="library" options={{ title: 'Library' }} />
