@@ -1,7 +1,7 @@
 // Nutrition — day navigator, calorie ring, macro tracking, water, meal
 // sections. Ported fresh from the web build's NutritionScreen (App.jsx.txt:9905)
 // plus its NutritionWaterCard, AddFoodModal and GoalsModal.
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -281,6 +281,68 @@ function AddFoodSheet({
   const [barcodeInput, setBarcodeInput] = useState('');
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState('');
+  const [offResults, setOffResults] = useState<Food[]>([]);
+  const [offLoading, setOffLoading] = useState(false);
+
+  // Live Open Food Facts search — millions of openly-licensed (ODbL) products.
+  // Runs debounced as the user types (>=2 chars) on the Search tab and is shown
+  // below the bundled common-foods list. A picked result persists as a custom
+  // food on save (saveFood already handles non-bundled ids), so it resolves in
+  // the log + syncs like any other entry.
+  useEffect(() => {
+    if (tab !== 'search') return;
+    const q = search.trim();
+    if (q.length < 2) {
+      setOffResults([]);
+      setOffLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setOffLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(
+            q,
+          )}&search_simple=1&action=process&json=1&page_size=25&fields=code,product_name,brands,nutriments,serving_size`,
+        );
+        const data = await res.json();
+        if (cancelled) return;
+        const mapped: Food[] = (data.products || [])
+          .map((p: any) => {
+            const n = p.nutriments || {};
+            const cal = Math.round(
+              n['energy-kcal_100g'] ??
+                n['energy-kcal'] ??
+                (n['energy_100g'] ? n['energy_100g'] / 4.184 : 0),
+            );
+            return {
+              id: `off_${p.code}`,
+              name: (p.product_name || '').trim(),
+              brand: (p.brands || 'Generic').split(',')[0].trim(),
+              serv: p.serving_size || '100g',
+              cal,
+              p: Math.round((n['proteins_100g'] ?? 0) * 10) / 10,
+              c: Math.round((n['carbohydrates_100g'] ?? 0) * 10) / 10,
+              f: Math.round((n['fat_100g'] ?? 0) * 10) / 10,
+              fib: Math.round((n['fiber_100g'] ?? 0) * 10) / 10,
+              cat: 'search',
+            } as Food;
+          })
+          .filter((f: Food) => f.name && f.cal > 0)
+          .filter((f: Food) => !FOOD_DB.some((b) => b.name.toLowerCase() === f.name.toLowerCase()));
+        setOffResults(mapped);
+      } catch {
+        if (!cancelled) setOffResults([]);
+      } finally {
+        if (!cancelled) setOffLoading(false);
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [search, tab]);
 
   const filtered = search
     ? FOOD_DB.filter(
@@ -459,7 +521,7 @@ function AddFoodSheet({
                       <TextInput
                         value={search}
                         onChangeText={setSearch}
-                        placeholder={`Search ${FOOD_DB.length} foods…`}
+                        placeholder="Search foods & drinks…"
                         placeholderTextColor={colors.muted}
                         style={[IS, { marginBottom: 10 }]}
                       />
@@ -473,7 +535,37 @@ function AddFoodSheet({
                             onToggleFav={() => onToggleFav(food.id)}
                           />
                         ))}
-                        {filtered.length === 0 && (
+
+                        {/* Live Open Food Facts results — the long tail beyond the bundled list */}
+                        {search.trim().length >= 2 && (offLoading || offResults.length > 0) && (
+                          <>
+                            <Text
+                              style={{
+                                fontSize: 9.5,
+                                color: colors.mutedHi,
+                                fontWeight: '700',
+                                fontFamily: fonts.bold,
+                                letterSpacing: 0.6,
+                                textTransform: 'uppercase',
+                                marginTop: 8,
+                                marginBottom: 2,
+                              }}
+                            >
+                              {offLoading ? 'Searching Open Food Facts…' : 'Open Food Facts'}
+                            </Text>
+                            {offResults.map((food) => (
+                              <FoodRow
+                                key={food.id}
+                                food={food}
+                                fav={favorites.includes(food.id)}
+                                onPick={() => setPicked(food)}
+                                onToggleFav={() => onToggleFav(food.id)}
+                              />
+                            ))}
+                          </>
+                        )}
+
+                        {filtered.length === 0 && offResults.length === 0 && !offLoading && !!search && (
                           <Text style={{ fontSize: 12, color: colors.muted, textAlign: 'center', paddingVertical: 20, fontFamily: fonts.regular }}>
                             No foods match &quot;{search}&quot;
                           </Text>
