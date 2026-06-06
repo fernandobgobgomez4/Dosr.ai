@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Stack, useRouter } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
+import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../lib/ThemeContext';
@@ -27,10 +28,9 @@ function RootStack() {
       screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: colors.bg },
-        // Consistent slide-from-right for any top-level push (e.g. (tabs) →
-        // more). Falls through to the more Stack's own animation once you're
-        // inside that group.
-        animation: 'slide_from_right',
+        // animation left at the platform default — an explicit
+        // animation:'slide_from_right' triggered the SDK 54 / RN 0.81
+        // react-native-screens freeze regression (expo/expo #39587).
       }}
     >
       <Stack.Screen name="(tabs)" />
@@ -128,7 +128,13 @@ export default function RootLayout() {
                       <MoreWheelProvider>
                         <TutorialProvider>
                           <StatusBar style="light" />
-                          <RootStack />
+                          {/* RootStack wrapped in flex:1 so the native screen
+                              container always fills the column above the
+                              fixed-height TabBar — prevents a mis-sized/stale
+                              screen from overlapping the tappable area. */}
+                          <View style={{ flex: 1 }}>
+                            <RootStack />
+                          </View>
                           <TabBar />
                           <MoreWheelOverlay />
                           <TutorialOverlay />

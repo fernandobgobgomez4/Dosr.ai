@@ -15,11 +15,14 @@ export default function TabsLayout() {
   return (
     <View style={{ flex: 1 }}>
       <Tabs
+        // NOTE: animation:'shift' was removed. On Expo SDK 54 / RN 0.81 it's a
+        // confirmed react-navigation/react-native-screens regression
+        // (expo/expo #39587, #39514) that leaves tab screens frozen — controls
+        // need a double-tap or stop responding after switching tabs or
+        // returning from a sub-screen. Default (instant) tab switching is
+        // bug-free; revisit directional transitions when upstream patches land.
         screenOptions={{
           headerShown: false,
-          // Horizontal shift based on tab order — Home (0) → Social (1)
-          // enters from the right, Social → Home enters from the left, etc.
-          animation: 'shift',
         }}
         tabBar={() => null}
       >

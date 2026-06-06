@@ -15,15 +15,17 @@ export default function MoreLayout() {
   return (
     <View style={{ flex: 1 }}>
       <Stack
+        // animation left at the platform default. An explicit
+        // animation:'slide_from_right' is part of the same SDK 54 / RN 0.81
+        // react-native-screens regression that froze tab screens
+        // (expo/expo #39587), so we let native-stack use its tested default
+        // transition instead.
         screenOptions={{
           headerStyle: { backgroundColor: colors.surface },
           headerTintColor: colors.text,
           headerTitleStyle: { fontWeight: '800' },
           contentStyle: { backgroundColor: colors.bg },
           headerShadowVisible: false,
-          // Pushed tool screens slide in from the right; popping back slides
-          // out to the right (iOS-style stack feel on both platforms).
-          animation: 'slide_from_right',
         }}
       >
         <Stack.Screen name="calc" options={{ headerShown: false }} />
