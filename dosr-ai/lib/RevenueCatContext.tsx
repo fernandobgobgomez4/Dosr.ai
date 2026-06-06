@@ -84,6 +84,13 @@ type RevenueCatValue = {
   loading: boolean;
   purchasePackage: (pkg: PurchasesPackage) => Promise<PurchaseResult>;
   restorePurchases: () => Promise<PurchaseResult>;
+  // App-wide paywall visibility. A single <Paywall> is rendered at the root and
+  // reads `paywallVisible`; any screen opens it via presentPaywall(). Kept here
+  // (not as an imported component) so this file stays component-free — Paywall
+  // itself calls useRevenueCat(), so importing it would be a circular import.
+  paywallVisible: boolean;
+  presentPaywall: () => void;
+  dismissPaywall: () => void;
 };
 
 const RevenueCatContext = createContext<RevenueCatValue | null>(null);
@@ -99,7 +106,12 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   const [offerings, setOfferings] = useState<PurchasesOfferings | null>(null);
   const [customerInfo, setCustomerInfo] = useState<CustomerInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [paywallVisible, setPaywallVisible] = useState(false);
   const configuredRef = useRef(false);
+
+  // Global paywall controls — the single root <Paywall> instance reacts to these.
+  const presentPaywall = useCallback(() => setPaywallVisible(true), []);
+  const dismissPaywall = useCallback(() => setPaywallVisible(false), []);
 
   // ── Configure the SDK once, then fetch initial state + subscribe to updates.
   useEffect(() => {
@@ -203,8 +215,20 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
       loading,
       purchasePackage,
       restorePurchases,
+      paywallVisible,
+      presentPaywall,
+      dismissPaywall,
     }),
-    [customerInfo, offerings, loading, purchasePackage, restorePurchases],
+    [
+      customerInfo,
+      offerings,
+      loading,
+      purchasePackage,
+      restorePurchases,
+      paywallVisible,
+      presentPaywall,
+      dismissPaywall,
+    ],
   );
 
   return <RevenueCatContext.Provider value={value}>{children}</RevenueCatContext.Provider>;

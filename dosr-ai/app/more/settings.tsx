@@ -14,7 +14,7 @@
 //   - Fonts: Geist (regular/bold) for all text, Geist Mono for the unit
 //     sublabels. Only Regular + Bold Geist files are bundled, so the web's
 //     600/700/800 weights all use Geist-Bold.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, {
   interpolateColor,
@@ -29,7 +29,7 @@ import { ACCENTS, fonts, type AccentKey, type Palette } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
 import { Icon } from '../../components/Icon';
-import Paywall from '../../components/Paywall';
+import { useRevenueCat } from '../../lib/RevenueCatContext';
 
 // Hand-built 38x22 sliding-pill toggle — matches the web original's custom
 // toggle (App.jsx:16445). The knob slide + track/knob colors animate via a
@@ -112,8 +112,9 @@ export default function SettingsScreen() {
     mascotChatter,
     setMascotChatter,
   } = useAppData();
-  // Temporary dev-only QA entry point for the paywall (see __DEV__ row below).
-  const [showPaywall, setShowPaywall] = useState(false);
+  // Dev-only QA entry point for the paywall (see __DEV__ row below). Opens the
+  // single app-wide <Paywall> rendered at the root via the global trigger.
+  const { presentPaywall } = useRevenueCat();
 
   // Required sections can't be hidden — toggling one keeps it visible.
   const toggleVis = (id: string) =>
@@ -183,7 +184,7 @@ export default function SettingsScreen() {
             <Pressable
               onPress={() => {
                 haptic('light');
-                setShowPaywall(true);
+                presentPaywall();
               }}
               style={{
                 backgroundColor: colors.card,
@@ -468,7 +469,6 @@ export default function SettingsScreen() {
           </View>
         </View>
       </ScrollView>
-      {__DEV__ && <Paywall visible={showPaywall} onClose={() => setShowPaywall(false)} />}
     </SafeAreaView>
   );
 }

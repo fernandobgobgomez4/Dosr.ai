@@ -9,7 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../lib/ThemeContext';
 import { AppDataProvider } from '../lib/AppDataContext';
 import { SessionProvider, useSession } from '../lib/SessionContext';
-import { RevenueCatProvider } from '../lib/RevenueCatContext';
+import { RevenueCatProvider, useRevenueCat } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
 import { MascotProvider, MascotCorner } from '../components/Mascot';
 import { GlossaryProvider } from '../components/Glossary';
@@ -18,6 +18,7 @@ import { MoreWheelProvider, MoreWheelOverlay } from '../components/MoreWheel';
 import { TutorialProvider, TutorialOverlay } from '../components/InteractiveTutorial';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Splash } from '../components/Splash';
+import Paywall from '../components/Paywall';
 import * as Sentry from '@sentry/react-native';
 
 // Crash + performance reporting. DSN is safe to embed in the client (it is sent
@@ -118,6 +119,13 @@ function GlobalMascot() {
   );
 }
 
+// The single app-wide paywall. Rendered inside <RevenueCatProvider>'s subtree so
+// it can read visibility from context; any screen opens it via presentPaywall().
+function RootPaywall() {
+  const { paywallVisible, dismissPaywall } = useRevenueCat();
+  return <Paywall visible={paywallVisible} onClose={dismissPaywall} />;
+}
+
 function RootLayout() {
   const [splashDone, setSplashDone] = useState(false);
 
@@ -148,6 +156,7 @@ function RootLayout() {
                           <GlobalMascot />
                           <MoreWheelOverlay />
                           <TutorialOverlay />
+                          <RootPaywall />
                           <StartupGate />
                         </TutorialProvider>
                       </MoreWheelProvider>
