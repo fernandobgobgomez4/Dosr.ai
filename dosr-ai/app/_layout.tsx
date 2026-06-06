@@ -1,7 +1,7 @@
 // Root layout — error boundary, launch splash, providers, the top-level
 // stack, and a first-launch gate (disclaimer → onboarding).
 import React, { useEffect, useState } from 'react';
-import { Stack, useRouter, usePathname } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -11,7 +11,7 @@ import { AppDataProvider } from '../lib/AppDataContext';
 import { SessionProvider, useSession } from '../lib/SessionContext';
 import { RevenueCatProvider } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
-import { MascotProvider, MascotCorner } from '../components/Mascot';
+import { MascotProvider } from '../components/Mascot';
 import { GlossaryProvider } from '../components/Glossary';
 import { CelebrationProvider } from '../components/Celebration';
 import { MoreWheelProvider, MoreWheelOverlay } from '../components/MoreWheel';
@@ -92,22 +92,6 @@ function StartupGate() {
   return null;
 }
 
-// Global floating mascot + speech bubble. Pinned once at the root so any
-// screen's say()/reactMascot() calls surface. Hidden during the startup flow
-// and on the AI Coach screen (which is itself the mascot). Tapping it opens
-// the coach.
-function GlobalMascot() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const hidden = ['/disclaimer', '/onboarding', '/sign-in', '/sign-up', '/more/assistant'];
-  return (
-    <MascotCorner
-      visible={!hidden.includes(pathname)}
-      onNavigateToCoach={() => router.push('/more/assistant')}
-    />
-  );
-}
-
 export default function RootLayout() {
   const [splashDone, setSplashDone] = useState(false);
 
@@ -135,7 +119,6 @@ export default function RootLayout() {
                         <TutorialProvider>
                           <StatusBar style="light" />
                           <RootStack />
-                          <GlobalMascot />
                           <MoreWheelOverlay />
                           <TutorialOverlay />
                           <StartupGate />

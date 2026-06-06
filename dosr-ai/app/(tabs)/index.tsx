@@ -2,10 +2,10 @@
 // (App.jsx.txt:3948): reorderable sections (greeting / today / glance / log
 // button) driven by homeSections, the streak flame, scheduled-dose list, and
 // the dose-logging flow.
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import Animated, {
   Easing,
   FadeIn,
@@ -174,6 +174,17 @@ export default function HomeScreen() {
     setLogPrefill(prefill);
     setShowLog(true);
   };
+
+  // The Mascot's Quick-Action FAB ("Log Dose") routes to / with ?openLog=1 so
+  // the LogModal opens from anywhere. Clear the param after firing so it doesn't
+  // re-open on re-mount (e.g. tab switch + back).
+  const params = useLocalSearchParams<{ openLog?: string }>();
+  useEffect(() => {
+    if (params.openLog === '1' && !showLog) {
+      openLog(null);
+      router.setParams({ openLog: undefined });
+    }
+  }, [params.openLog, showLog, router]);
 
   // Persist a logged dose, then fire the mascot reaction + celebration tiers
   // the web build ran inside addDose (App.jsx.txt:18559) — kept here since the
