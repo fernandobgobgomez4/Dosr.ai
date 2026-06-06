@@ -40,11 +40,49 @@ const UNITS = ['mcg', 'mg', 'g', 'IU', 'mL'];
 const TEMPLATE =
   'date,time,compound,amount,unit,route,notes\n2025-01-15,08:00,BPC-157,250,mcg,SubQ,Morning dose\n2025-01-15,20:00,Ipamorelin,200,mcg,SubQ,Pre-bed';
 
-// Tolerant CSV parse — naive split (no quoted commas), matches the web build.
+// Split one CSV line into fields, honouring RFC-4180 quoting: fields may be
+// wrapped in double quotes, contain commas inside the quotes, and use "" for a
+// literal quote. Without this, any exported "notes" cell with a comma would
+// shift every following column.
+function splitCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') {
+          cur += '"';
+          i++; // consume the escaped quote
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      out.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur);
+  return out.map((c) => c.trim());
+}
+
+// Tolerant CSV parse. Strips a UTF-8 BOM (Excel/Sheets exports prepend one,
+// which otherwise corrupts the first header cell and fails the required-column
+// check) and uses splitCsvLine so quoted commas don't break alignment.
+// Required columns: date + compound; the rest are optional with defaults.
 function parseCSV(text: string): CSVRow[] {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  const clean = text.replace(/^﻿/, '');
+  const lines = clean.split(/\r?\n/).filter((l) => l.trim());
   if (lines.length < 2) throw new Error('CSV needs a header row + at least one data row.');
-  const header = lines[0].split(',').map((h) => h.trim().toLowerCase());
+  const header = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
   for (const r of ['date', 'compound']) {
     if (!header.includes(r)) throw new Error(`Missing required column: ${r}`);
   }
@@ -52,15 +90,16 @@ function parseCSV(text: string): CSVRow[] {
   return lines
     .slice(1)
     .map((line) => {
-      const cols = line.split(',').map((c) => c.trim());
+      const cols = splitCsvLine(line);
+      const at = (col: string) => (idx(col) >= 0 ? cols[idx(col)] : undefined);
       return {
-        date: cols[idx('date')] || new Date().toISOString().split('T')[0],
-        time: idx('time') >= 0 ? cols[idx('time')] || '08:00' : '08:00',
-        peptide: cols[idx('compound')] || '',
-        amount: idx('amount') >= 0 ? cols[idx('amount')] : '',
-        unit: idx('unit') >= 0 ? cols[idx('unit')] : 'mcg',
-        route: idx('route') >= 0 ? cols[idx('route')] || 'SubQ' : 'SubQ',
-        notes: idx('notes') >= 0 ? cols[idx('notes')] || '' : '',
+        date: at('date') || new Date().toISOString().split('T')[0],
+        time: at('time') || '08:00',
+        peptide: at('compound') || '',
+        amount: at('amount') ?? '',
+        unit: at('unit') || 'mcg',
+        route: at('route') || 'SubQ',
+        notes: at('notes') ?? '',
       };
     })
     .filter((r) => r.peptide);
@@ -677,13 +716,13 @@ export default function DoseLogScreen() {
     {
       l: 'This week',
       v: doses.filter((d) => new Date(d.date || 0) > new Date(Date.now() - 7 * 864e5)).length,
-      c: colors.cyan,
+      c: colors.em,
     },
     {
       l: 'Today',
       v: doses.filter((d) => (d.date || '').startsWith(new Date().toISOString().split('T')[0]))
         .length,
-      c: colors.amber,
+      c: colors.em,
     },
   ];
 
