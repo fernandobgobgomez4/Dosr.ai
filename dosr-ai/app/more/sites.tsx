@@ -33,6 +33,7 @@ import {
 } from '../../lib/sites';
 import { useAppData } from '../../lib/AppDataContext';
 import { Icon } from '../../components/Icon';
+import { LIBRARY } from '../../lib/compounds';
 import { MALE_FRONT_PATHS, MALE_BACK_PATHS } from '../../lib/maleBody';
 
 const routeColor = (route: string) => (route === 'IM' ? '#a78bfa' : '#22d3ee');
@@ -353,10 +354,13 @@ function SiteLogModal({
   onSave: (log: SiteLog) => void;
 }) {
   const { colors } = useTheme();
+  const { protocols, customCompounds } = useAppData();
   const [siteId, setSiteId] = useState(preselectSite || '');
   const [compound, setCompound] = useState('');
   const [dose, setDose] = useState('');
-  const [route, setRoute] = useState('auto');
+  const [source, setSource] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [search, setSearch] = useState('');
 
   const selectedSite = siteId ? INJECTION_SITES.find((s) => s.id === siteId) : null;
   const compoundHint = compound ? COMPOUND_SITE_HINTS[compound] : undefined;
@@ -371,7 +375,7 @@ function SiteLogModal({
       compound,
       dose: dose || '—',
       date: new Date().toISOString(),
-      route: route === 'auto' ? selectedSite.route : route,
+      route: selectedSite.route,
     });
   };
 
@@ -399,7 +403,43 @@ function SiteLogModal({
     marginBottom: 6,
   };
 
+  // Compound options: each item from every saved stack (so its dose can be
+  // auto-filled), plus the full library + custom compounds for free choice.
+  const stackPicks = useMemo(
+    () =>
+      (protocols || []).flatMap((p: any) =>
+        (p.items || [])
+          .filter((it: any) => it && it.compound)
+          .map((it: any) => ({
+            compound: it.compound as string,
+            dose: (it.dose as string) || '',
+            stackName: p.name as string,
+          })),
+      ),
+    [protocols],
+  );
+  const allLibrary = useMemo(() => [...LIBRARY, ...(customCompounds || [])], [customCompounds]);
+  const libraryMatches = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return allLibrary.slice(0, 60);
+    return allLibrary
+      .filter(
+        (c) => c.name.toLowerCase().includes(q) || ((c as any).cls || '').toLowerCase().includes(q),
+      )
+      .slice(0, 60);
+  }, [search, allLibrary]);
+
+  const pickCompound = (name: string, d?: string, stackName?: string) => {
+    haptic('light');
+    setCompound(name);
+    if (d) setDose(d);
+    setSource(stackName ? `From ${stackName}` : 'From library');
+    setPickerOpen(false);
+    setSearch('');
+  };
+
   return (
+    <>
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
@@ -437,61 +477,93 @@ function SiteLogModal({
               </View>
 
               <Text style={LS}>Compound</Text>
-              <TextInput
-                value={compound}
-                onChangeText={setCompound}
-                placeholder="e.g. Test Cyp, Semaglutide, BPC-157"
-                placeholderTextColor={colors.muted}
-                style={IS}
-              />
-
-              {/* Suggestion chips — the RN stand-in for the web's <datalist>
-                  autocomplete. Surfaces compounds from COMPOUND_SITE_HINTS
-                  that prefix-match what the user is typing, hidden once an
-                  exact match is in the input. */}
-              {(() => {
-                const q = compound.trim().toLowerCase();
-                if (!q || compoundHint) return null;
-                const matches = Object.keys(COMPOUND_SITE_HINTS)
-                  .filter((c) => c.toLowerCase().includes(q))
-                  .slice(0, 6);
-                if (matches.length === 0) return null;
-                return (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={{ gap: 5, paddingBottom: 2 }}
-                    style={{ marginTop: -5, marginBottom: 11 }}
-                    keyboardShouldPersistTaps="handled"
+              {compound ? (
+                <Pressable
+                  onPress={() => setPickerOpen(true)}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 11,
+                    backgroundColor: colors.cardHi,
+                    borderWidth: 1,
+                    borderColor: colors.emLine,
+                    borderRadius: 12,
+                    paddingVertical: 11,
+                    paddingLeft: 13,
+                    paddingRight: 11,
+                    marginBottom: 11,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 9,
+                      backgroundColor: colors.emDim,
+                      borderWidth: 1,
+                      borderColor: colors.emLine,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
                   >
-                    {matches.map((m) => (
-                      <Pressable
-                        key={m}
-                        onPress={() => setCompound(m)}
-                        style={{
-                          backgroundColor: colors.card,
-                          borderWidth: 1,
-                          borderColor: colors.border,
-                          borderRadius: 7,
-                          paddingVertical: 5,
-                          paddingHorizontal: 9,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 10.5,
-                            fontWeight: '700',
-                            fontFamily: fonts.bold,
-                            color: colors.mutedHi,
-                          }}
-                        >
-                          {m}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </ScrollView>
-                );
-              })()}
+                    <Icon name="vial" size={16} color={colors.em} strokeWidth={2} />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.2 }}>
+                      {compound}
+                    </Text>
+                    {!!source && (
+                      <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 1 }}>
+                        {source}
+                      </Text>
+                    )}
+                  </View>
+                  <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 10 }}>
+                    <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Change</Text>
+                  </View>
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={() => setPickerOpen(true)}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 11,
+                    backgroundColor: colors.cardHi,
+                    borderWidth: 1,
+                    borderColor: colors.emLine,
+                    borderStyle: 'dashed',
+                    borderRadius: 12,
+                    paddingVertical: 13,
+                    paddingHorizontal: 13,
+                    marginBottom: 11,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 9,
+                      backgroundColor: colors.emDim,
+                      borderWidth: 1,
+                      borderColor: colors.emLine,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Icon name="vial" size={16} color={colors.em} strokeWidth={2} />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: colors.white, fontFamily: fonts.bold }}>
+                      Pick a compound
+                    </Text>
+                    <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 1 }}>
+                      From your stacks or the full library
+                    </Text>
+                  </View>
+                  <Icon name="chevR" size={15} color={colors.mutedHi} />
+                </Pressable>
+              )}
 
               {compoundHint && (
                 <View
@@ -537,42 +609,9 @@ function SiteLogModal({
                 style={IS}
               />
 
-              <Text style={LS}>Route</Text>
-              <View style={{ flexDirection: 'row', gap: 5, marginBottom: 13 }}>
-                {[
-                  { id: 'auto', l: 'Auto' },
-                  { id: 'IM', l: 'IM' },
-                  { id: 'SubQ', l: 'SubQ' },
-                  { id: 'Intradermal', l: 'Intradermal' },
-                ].map((r) => {
-                  const active = route === r.id;
-                  return (
-                    <Pressable
-                      key={r.id}
-                      onPress={() => setRoute(r.id)}
-                      style={{
-                        flex: 1,
-                        backgroundColor: active ? colors.emDim : colors.card,
-                        borderWidth: 1,
-                        borderColor: active ? colors.emLine : colors.border,
-                        borderRadius: 8,
-                        paddingVertical: 7,
-                        alignItems: 'center',
-                      }}
-                    >
-                      <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.mutedHi }}>
-                        {r.l}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
               <Text style={LS}>Site</Text>
               <View style={{ gap: 5, marginBottom: 13 }}>
-                {INJECTION_SITES.filter(
-                  (s) => route === 'auto' || route === 'Intradermal' || s.route === route,
-                ).map((site) => {
+                {INJECTION_SITES.map((site) => {
                   const active = siteId === site.id;
                   return (
                     <Pressable
@@ -634,6 +673,105 @@ function SiteLogModal({
         </View>
       </KeyboardAvoidingView>
     </Modal>
+
+    {pickerOpen && (
+      <Modal visible transparent animationType="slide" onRequestClose={() => setPickerOpen(false)}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+            <Pressable style={{ flex: 1 }} onPress={() => setPickerOpen(false)} />
+            <View
+              style={{
+                backgroundColor: colors.surface,
+                borderTopLeftRadius: 24,
+                borderTopRightRadius: 24,
+                borderWidth: 1,
+                borderColor: colors.border,
+                maxHeight: '85%',
+              }}
+            >
+              <ScrollView
+                contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+                keyboardShouldPersistTaps="handled"
+              >
+                <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 16 }} />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 14 }}>
+                  <Pressable onPress={() => setPickerOpen(false)} hitSlop={6} style={{ padding: 4 }}>
+                    <Icon name="chevL" size={16} color={colors.mutedHi} />
+                  </Pressable>
+                  <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 11 }}>
+                    <Icon name="search" size={13} color={colors.mutedHi} />
+                    <TextInput
+                      autoFocus
+                      value={search}
+                      onChangeText={setSearch}
+                      placeholder="Search compounds…"
+                      placeholderTextColor={colors.muted}
+                      style={{ flex: 1, paddingVertical: 10, fontSize: 13, color: colors.white, fontFamily: fonts.regular }}
+                    />
+                  </View>
+                </View>
+
+                {!search && stackPicks.length > 0 && (
+                  <>
+                    <Text style={[LS, { marginBottom: 7 }]}>From your stacks</Text>
+                    <View style={{ gap: 5, marginBottom: 16 }}>
+                      {stackPicks.map((it, i) => (
+                        <Pressable
+                          key={`${it.stackName}-${it.compound}-${i}`}
+                          onPress={() => pickCompound(it.compound, it.dose, it.stackName)}
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 9, paddingVertical: 9, paddingHorizontal: 11 }}
+                        >
+                          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.em }} />
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.white, fontFamily: fonts.bold }}>
+                              {it.compound}
+                            </Text>
+                            <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 1 }}>
+                              {it.stackName}
+                            </Text>
+                          </View>
+                          {!!it.dose && (
+                            <Text style={{ fontSize: 10.5, color: colors.em, fontFamily: fonts.mono, fontWeight: '700' }}>
+                              {it.dose}
+                            </Text>
+                          )}
+                        </Pressable>
+                      ))}
+                    </View>
+                  </>
+                )}
+
+                <Text style={[LS, { marginBottom: 7 }]}>{search ? 'Results' : 'Full library'}</Text>
+                <View style={{ gap: 5 }}>
+                  {libraryMatches.map((c) => (
+                    <Pressable
+                      key={c.id}
+                      onPress={() => pickCompound(c.name)}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 9, paddingVertical: 9, paddingHorizontal: 11 }}
+                    >
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.white, fontFamily: fonts.bold }}>
+                          {c.name}
+                        </Text>
+                        <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 1 }}>
+                          {(c as any).cls || (c as any).cat || ''}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  ))}
+                  {libraryMatches.length === 0 && (
+                    <Text style={{ fontSize: 12, color: colors.muted, textAlign: 'center', paddingVertical: 20, fontFamily: fonts.regular }}>
+                      No compounds match &quot;{search}&quot;
+                    </Text>
+                  )}
+                </View>
+              </ScrollView>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    )}
+    </>
   );
 }
 
