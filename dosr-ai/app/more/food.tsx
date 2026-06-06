@@ -1007,19 +1007,6 @@ function GoalsSheet({
     : null;
   const goalLabel = demographics?.goal ? GOAL_FACTORS[demographics.goal].l : null;
 
-  const IS = {
-    flex: 2,
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 9,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    color: colors.white,
-    fontSize: 13,
-    fontFamily: fonts.mono,
-    fontWeight: '600' as const,
-  };
   const LS = {
     fontSize: 10,
     color: colors.mutedHi,
@@ -1029,13 +1016,13 @@ function GoalsSheet({
     textTransform: 'uppercase' as const,
     marginBottom: 5,
   };
-  const FIELDS: { k: keyof Goals; l: string; u: string }[] = [
-    { k: 'cal', l: 'Calories', u: '' },
-    { k: 'p', l: 'Protein', u: 'g' },
-    { k: 'c', l: 'Carbs', u: 'g' },
-    { k: 'f', l: 'Fat', u: 'g' },
-    { k: 'fib', l: 'Fiber', u: 'g' },
-    { k: 'water', l: 'Water (cups)', u: '' },
+  const FIELDS: { k: keyof Goals; l: string; u: string; c: string }[] = [
+    { k: 'cal', l: 'Calories', u: 'kcal', c: colors.em },
+    { k: 'p', l: 'Protein', u: 'g', c: MACRO_COLORS.p },
+    { k: 'c', l: 'Carbs', u: 'g', c: MACRO_COLORS.c },
+    { k: 'f', l: 'Fat', u: 'g', c: MACRO_COLORS.f },
+    { k: 'fib', l: 'Fiber', u: 'g', c: MACRO_COLORS.fib },
+    { k: 'water', l: 'Water', u: 'cups', c: '#22d3ee' },
   ];
 
   return (
@@ -1206,37 +1193,61 @@ function GoalsSheet({
                 ))}
               </View>
 
-              {/* Manual fields */}
-              <View style={{ gap: 10 }}>
+              {/* Manual fields — colour-coded per macro to match the page's rings/bars */}
+              <View style={{ gap: 7 }}>
                 {FIELDS.map((field) => (
-                  <View key={field.k}>
-                    <Text style={LS}>{field.l}</Text>
-                    <View style={{ flexDirection: 'row', gap: 6 }}>
-                      <TextInput
-                        value={String(g[field.k])}
-                        onChangeText={(v) => setG({ ...g, [field.k]: parseInt(v, 10) || 0 })}
-                        keyboardType="number-pad"
-                        placeholderTextColor={colors.muted}
-                        style={IS}
-                      />
-                      {!!field.u && (
-                        <View
-                          style={{
-                            flex: 1,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            backgroundColor: colors.card,
-                            borderWidth: 1,
-                            borderColor: colors.border,
-                            borderRadius: 9,
-                          }}
-                        >
-                          <Text style={{ color: colors.mutedHi, fontSize: 12, fontFamily: fonts.regular, fontWeight: '600' }}>
-                            {field.u}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
+                  <View
+                    key={field.k}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      borderRadius: 11,
+                      paddingVertical: 10,
+                      paddingLeft: 13,
+                      paddingRight: 12,
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <View
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        top: 9,
+                        bottom: 9,
+                        width: 3,
+                        backgroundColor: field.c,
+                        borderTopRightRadius: 2,
+                        borderBottomRightRadius: 2,
+                      }}
+                    />
+                    <View style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: field.c }} />
+                    <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.white, letterSpacing: -0.1 }}>
+                      {field.l}
+                    </Text>
+                    <TextInput
+                      value={String(g[field.k])}
+                      onChangeText={(v) => setG({ ...g, [field.k]: parseInt(v, 10) || 0 })}
+                      keyboardType="number-pad"
+                      placeholderTextColor={colors.muted}
+                      style={{
+                        minWidth: 52,
+                        textAlign: 'right',
+                        backgroundColor: 'transparent',
+                        color: field.c,
+                        fontSize: 18,
+                        fontFamily: fonts.mono,
+                        fontWeight: '800',
+                        padding: 0,
+                        letterSpacing: -0.4,
+                      }}
+                    />
+                    <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600', minWidth: 28 }}>
+                      {field.u}
+                    </Text>
                   </View>
                 ))}
               </View>
