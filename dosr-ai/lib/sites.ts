@@ -29,24 +29,24 @@ export type SiteState = 'today' | 'resting' | 'ready' | 'fresh' | 'overused';
 // Coordinates are in viewBox 0 0 100 200, positioned against the body
 // silhouettes below. Front/back sets are placed to sit on their muscle group.
 export const INJECTION_SITES: InjectionSite[] = [
-  { id: 'abd-ul', name: 'Upper Left Abdomen', side: 'L', route: 'SubQ', view: 'front', region: 'abdomen', x: 44, y: 76, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
-  { id: 'abd-ur', name: 'Upper Right Abdomen', side: 'R', route: 'SubQ', view: 'front', region: 'abdomen', x: 56, y: 76, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
-  { id: 'abd-ll', name: 'Lower Left Abdomen', side: 'L', route: 'SubQ', view: 'front', region: 'abdomen', x: 45, y: 90, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
-  { id: 'abd-lr', name: 'Lower Right Abdomen', side: 'R', route: 'SubQ', view: 'front', region: 'abdomen', x: 55, y: 90, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
-  { id: 'thigh-l', name: 'Left Thigh (SubQ)', side: 'L', route: 'SubQ', view: 'front', region: 'thigh', x: 44, y: 134, preferred: ['BPC-157', 'TB-500', 'HCG', 'HGH'] },
-  { id: 'thigh-r', name: 'Right Thigh (SubQ)', side: 'R', route: 'SubQ', view: 'front', region: 'thigh', x: 56, y: 134, preferred: ['BPC-157', 'TB-500', 'HCG', 'HGH'] },
-  { id: 'shoulder-l', name: 'Left Shoulder (SubQ)', side: 'L', route: 'SubQ', view: 'front', region: 'shoulder', x: 25, y: 57, preferred: ['Ipamorelin', 'CJC-1295', 'Selank'] },
-  { id: 'shoulder-r', name: 'Right Shoulder (SubQ)', side: 'R', route: 'SubQ', view: 'front', region: 'shoulder', x: 75, y: 57, preferred: ['Ipamorelin', 'CJC-1295', 'Selank'] },
-  { id: 'glutefat-l', name: 'Left Glute Fat (SubQ)', side: 'L', route: 'SubQ', view: 'back', region: 'glute-fat', x: 43, y: 124, preferred: ['Semaglutide', 'Tirzepatide', 'HCG', 'HGH', 'BPC-157'] },
-  { id: 'glutefat-r', name: 'Right Glute Fat (SubQ)', side: 'R', route: 'SubQ', view: 'back', region: 'glute-fat', x: 57, y: 124, preferred: ['Semaglutide', 'Tirzepatide', 'HCG', 'HGH', 'BPC-157'] },
-  { id: 'delt-l', name: 'Left Deltoid (IM)', side: 'L', route: 'IM', view: 'front', region: 'delt', x: 28, y: 50, preferred: ['Testosterone', 'Test Cyp', 'Test Prop', 'Nandrolone'] },
-  { id: 'delt-r', name: 'Right Deltoid (IM)', side: 'R', route: 'IM', view: 'front', region: 'delt', x: 72, y: 50, preferred: ['Testosterone', 'Test Cyp', 'Test Prop', 'Nandrolone'] },
-  { id: 'vl-l', name: 'Left Vastus Lateralis', side: 'L', route: 'IM', view: 'front', region: 'thigh-im', x: 40, y: 130, preferred: ['Testosterone', 'Test Cyp', 'Nandrolone', 'Trenbolone'] },
-  { id: 'vl-r', name: 'Right Vastus Lateralis', side: 'R', route: 'IM', view: 'front', region: 'thigh-im', x: 60, y: 130, preferred: ['Testosterone', 'Test Cyp', 'Nandrolone', 'Trenbolone'] },
-  { id: 'glute-l', name: 'Left Glute (IM)', side: 'L', route: 'IM', view: 'back', region: 'glute', x: 41, y: 117, preferred: ['Testosterone', 'Test Cyp', 'Test E', 'Nandrolone', 'Trenbolone'] },
-  { id: 'glute-r', name: 'Right Glute (IM)', side: 'R', route: 'IM', view: 'back', region: 'glute', x: 59, y: 117, preferred: ['Testosterone', 'Test Cyp', 'Test E', 'Nandrolone', 'Trenbolone'] },
-  { id: 'vg-l', name: 'Left Ventrogluteal (IM)', side: 'L', route: 'IM', view: 'back', region: 'glute', x: 38, y: 108, preferred: ['Testosterone', 'Nandrolone'] },
-  { id: 'vg-r', name: 'Right Ventrogluteal (IM)', side: 'R', route: 'IM', view: 'back', region: 'glute', x: 62, y: 108, preferred: ['Testosterone', 'Nandrolone'] },
+  { id: 'abd-ul', name: 'Upper Left Abdomen', side: 'L', route: 'SubQ', view: 'front', region: 'abdomen', x: 42, y: 78, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
+  { id: 'abd-ur', name: 'Upper Right Abdomen', side: 'R', route: 'SubQ', view: 'front', region: 'abdomen', x: 58, y: 78, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
+  { id: 'abd-ll', name: 'Lower Left Abdomen', side: 'L', route: 'SubQ', view: 'front', region: 'abdomen', x: 43, y: 91, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
+  { id: 'abd-lr', name: 'Lower Right Abdomen', side: 'R', route: 'SubQ', view: 'front', region: 'abdomen', x: 57, y: 91, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
+  { id: 'thigh-l', name: 'Left Thigh (SubQ)', side: 'L', route: 'SubQ', view: 'front', region: 'thigh', x: 45, y: 138, preferred: ['BPC-157', 'TB-500', 'HCG', 'HGH'] },
+  { id: 'thigh-r', name: 'Right Thigh (SubQ)', side: 'R', route: 'SubQ', view: 'front', region: 'thigh', x: 55, y: 138, preferred: ['BPC-157', 'TB-500', 'HCG', 'HGH'] },
+  { id: 'shoulder-l', name: 'Left Shoulder (SubQ)', side: 'L', route: 'SubQ', view: 'front', region: 'shoulder', x: 23, y: 63, preferred: ['Ipamorelin', 'CJC-1295', 'Selank'] },
+  { id: 'shoulder-r', name: 'Right Shoulder (SubQ)', side: 'R', route: 'SubQ', view: 'front', region: 'shoulder', x: 77, y: 63, preferred: ['Ipamorelin', 'CJC-1295', 'Selank'] },
+  { id: 'glutefat-l', name: 'Left Glute Fat (SubQ)', side: 'L', route: 'SubQ', view: 'back', region: 'glute-fat', x: 42, y: 117, preferred: ['Semaglutide', 'Tirzepatide', 'HCG', 'HGH', 'BPC-157'] },
+  { id: 'glutefat-r', name: 'Right Glute Fat (SubQ)', side: 'R', route: 'SubQ', view: 'back', region: 'glute-fat', x: 58, y: 117, preferred: ['Semaglutide', 'Tirzepatide', 'HCG', 'HGH', 'BPC-157'] },
+  { id: 'delt-l', name: 'Left Deltoid (IM)', side: 'L', route: 'IM', view: 'front', region: 'delt', x: 25, y: 54, preferred: ['Testosterone', 'Test Cyp', 'Test Prop', 'Nandrolone'] },
+  { id: 'delt-r', name: 'Right Deltoid (IM)', side: 'R', route: 'IM', view: 'front', region: 'delt', x: 75, y: 54, preferred: ['Testosterone', 'Test Cyp', 'Test Prop', 'Nandrolone'] },
+  { id: 'vl-l', name: 'Left Vastus Lateralis', side: 'L', route: 'IM', view: 'front', region: 'thigh-im', x: 40, y: 141, preferred: ['Testosterone', 'Test Cyp', 'Nandrolone', 'Trenbolone'] },
+  { id: 'vl-r', name: 'Right Vastus Lateralis', side: 'R', route: 'IM', view: 'front', region: 'thigh-im', x: 60, y: 141, preferred: ['Testosterone', 'Test Cyp', 'Nandrolone', 'Trenbolone'] },
+  { id: 'glute-l', name: 'Left Glute (IM)', side: 'L', route: 'IM', view: 'back', region: 'glute', x: 39, y: 110, preferred: ['Testosterone', 'Test Cyp', 'Test E', 'Nandrolone', 'Trenbolone'] },
+  { id: 'glute-r', name: 'Right Glute (IM)', side: 'R', route: 'IM', view: 'back', region: 'glute', x: 61, y: 110, preferred: ['Testosterone', 'Test Cyp', 'Test E', 'Nandrolone', 'Trenbolone'] },
+  { id: 'vg-l', name: 'Left Ventrogluteal (IM)', side: 'L', route: 'IM', view: 'back', region: 'glute', x: 36, y: 103, preferred: ['Testosterone', 'Nandrolone'] },
+  { id: 'vg-r', name: 'Right Ventrogluteal (IM)', side: 'R', route: 'IM', view: 'back', region: 'glute', x: 64, y: 103, preferred: ['Testosterone', 'Nandrolone'] },
 ];
 
 export const COMPOUND_SITE_HINTS: Record<string, { sites: string[]; route: string; note: string }> = {
@@ -85,7 +85,18 @@ export const SITE_STATE_LABEL: Record<SiteState, string> = {
 };
 
 export function daysSince(iso: string): number {
-  return Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  // Difference in LOCAL calendar days (0 = same day = "today", 1 = yesterday,
+  // …). Computed from local midnights — not raw elapsed ms against a
+  // UTC-parsed timestamp — so "Used today" / "Resting" colour-code by the
+  // actual calendar day and don't drift by timezone or time-of-day.
+  // Math.round absorbs the ≤1h skew a DST boundary can put between two local
+  // midnights.
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return 0;
+  const logDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return Math.round((today - logDay) / 86400000);
 }
 
 export type SiteStatus = {
