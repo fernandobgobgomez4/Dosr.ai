@@ -1,7 +1,7 @@
 // Nutrition — day navigator, calorie ring, macro tracking, water, meal
 // sections. Ported fresh from the web build's NutritionScreen (App.jsx.txt:9905)
 // plus its NutritionWaterCard, AddFoodModal and GoalsModal.
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -14,10 +14,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useTheme } from '../../lib/ThemeContext';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
-import { FOOD_DB, MEAL_TYPES, type Food, type FoodLog, type Goals } from '../../lib/foods';
+import { FOOD_DB, MEAL_TYPES, type Food, type Goals } from '../../lib/foods';
 import { useAppData } from '../../lib/AppDataContext';
 import {
   ACTIVITY_FACTORS,
@@ -283,6 +284,9 @@ function AddFoodSheet({
   const [scanError, setScanError] = useState('');
   const [offResults, setOffResults] = useState<Food[]>([]);
   const [offLoading, setOffLoading] = useState(false);
+  const [camPermission, requestCamPermission] = useCameraPermissions();
+  const [scanActive, setScanActive] = useState(false);
+  const scanLockRef = useRef(false);
 
   // Live Open Food Facts search — millions of openly-licensed (ODbL) products.
   // Runs debounced as the user types (>=2 chars) on the Search tab and is shown
@@ -397,6 +401,34 @@ function AddFoodSheet({
       return;
     }
     lookupBarcode(code);
+  };
+
+  // Called by the live camera scanner. onBarcodeScanned fires repeatedly, so a
+  // ref locks it after the first read until we've handled the lookup.
+  const handleBarcodeScan = (data: string) => {
+    if (scanLockRef.current) return;
+    scanLockRef.current = true;
+    haptic('success');
+    setScanActive(false);
+    const code = (data || '').replace(/\D/g, '');
+    setBarcodeInput(code);
+    if (code.length >= 8 && code.length <= 14) lookupBarcode(code);
+    else setScanError("That didn't read as a valid barcode — try again or type it in.");
+    setTimeout(() => {
+      scanLockRef.current = false;
+    }, 1500);
+  };
+
+  const startScan = async () => {
+    haptic('light');
+    setScanError('');
+    scanLockRef.current = false;
+    if (camPermission?.granted) {
+      setScanActive(true);
+      return;
+    }
+    const res = await requestCamPermission();
+    if (res?.granted) setScanActive(true);
   };
 
   const IS = {
@@ -607,10 +639,83 @@ function AddFoodSheet({
                             Barcode lookup
                           </Text>
                           <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 1 }}>
-                            OpenFoodFacts · 3M+ products
+                            Scan or type a UPC · OpenFoodFacts (3M+ products)
                           </Text>
                         </View>
                       </View>
+
+                      {/* Live camera scanner */}
+                      {scanActive ? (
+                        <View
+                          style={{
+                            height: 220,
+                            borderRadius: 14,
+                            overflow: 'hidden',
+                            borderWidth: 1,
+                            borderColor: colors.emLine,
+                            backgroundColor: '#000',
+                          }}
+                        >
+                          <CameraView
+                            style={{ flex: 1 }}
+                            barcodeScannerSettings={{
+                              barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39'],
+                            }}
+                            onBarcodeScanned={(r) => handleBarcodeScan(r.data)}
+                          />
+                          <View
+                            pointerEvents="none"
+                            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}
+                          >
+                            <View style={{ width: '72%', height: 88, borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)', borderRadius: 10 }} />
+                          </View>
+                          <Pressable
+                            onPress={() => setScanActive(false)}
+                            style={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 8, paddingVertical: 6, paddingHorizontal: 11 }}
+                          >
+                            <Text style={{ color: '#fff', fontSize: 11, fontWeight: '700', fontFamily: fonts.bold }}>Cancel</Text>
+                          </Pressable>
+                        </View>
+                      ) : (
+                        <Pressable
+                          onPress={startScan}
+                          style={{
+                            backgroundColor: colors.em,
+                            borderRadius: 11,
+                            paddingVertical: 13,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 7,
+                          }}
+                        >
+                          <Icon name="camera" size={15} color="#000" strokeWidth={2.2} />
+                          <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+                            Scan barcode
+                          </Text>
+                        </Pressable>
+                      )}
+
+                      {camPermission && !camPermission.granted && camPermission.canAskAgain === false && (
+                        <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center', lineHeight: 15 }}>
+                          Camera access is off. Enable it for DOSR in your device Settings to scan barcodes.
+                        </Text>
+                      )}
+
+                      {/* Manual entry — the side option */}
+                      <Text
+                        style={{
+                          fontSize: 9.5,
+                          color: colors.mutedHi,
+                          fontWeight: '700',
+                          fontFamily: fonts.bold,
+                          letterSpacing: 0.6,
+                          textTransform: 'uppercase',
+                          marginTop: 2,
+                        }}
+                      >
+                        Or enter the number
+                      </Text>
                       <View style={{ flexDirection: 'row', gap: 6 }}>
                         <TextInput
                           value={barcodeInput}

@@ -49,6 +49,12 @@
             "backgroundColor": "#000000"
           }
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "DOSR uses the camera to scan food barcodes."
+        }
       ]
     ],
     "experiments": {
