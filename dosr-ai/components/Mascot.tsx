@@ -10,6 +10,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -232,6 +233,11 @@ type MascotProps = {
 export function Mascot({ pose = 'idle', size = 96, accent, lookAt = { x: 0, y: 0 } }: MascotProps) {
   const { colors } = useTheme();
   const tint = accent ?? colors.em;
+  // Unique gradient id per Mascot instance — react-native-svg resolves <Defs>
+  // refs by id globally, so two Mascots sharing id="mascotBody" caused one
+  // to render with a black fill (notable when the corner mascot + the
+  // tutorial mascot mounted at the same time).
+  const gradientId = useId();
 
   // Gentle float loop — replaces the web build's CSS keyframes. translateY only:
   // continuous scale on an SVG triggers bitmap-cache rasterization on some
@@ -252,7 +258,7 @@ export function Mascot({ pose = 'idle', size = 96, accent, lookAt = { x: 0, y: 0
     <Animated.View style={[{ width: size, height: size * 1.05 }, floatStyle]}>
       <Svg width={size} height={size * 1.05} viewBox="0 0 100 100">
         <Defs>
-          <LinearGradient id="mascotBody" x1="0" y1="0" x2="0" y2="1">
+          <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0%" stopColor="#1a1a22" />
             <Stop offset="100%" stopColor="#101015" />
           </LinearGradient>
@@ -262,7 +268,7 @@ export function Mascot({ pose = 'idle', size = 96, accent, lookAt = { x: 0, y: 0
           <Circle cx={50} cy={60} r={30} fill={tint} opacity={0.12} />
           <Path
             d="M30 32 Q30 22 40 22 L60 22 Q70 22 70 32 L70 78 Q70 90 50 90 Q30 90 30 78 Z"
-            fill="url(#mascotBody)"
+            fill={`url(#${gradientId})`}
             stroke={tint}
             strokeWidth={1.2}
             opacity={0.95}
