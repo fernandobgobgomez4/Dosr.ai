@@ -9,8 +9,14 @@ import { C } from '../lib/theme';
 type Builder = (c: string) => React.ReactNode;
 
 const OUTLINE = {
+  // Closed paths (z-terminated) need an explicit fill="none" — react-native-svg
+  // doesn't reliably inherit fill="none" from the wrapping <G> on Android, so
+  // without this the home shape silhouettes as a black house.
   home: () => (
-    <Path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 01-1.5 1.5h-4V14h-7v7.5h-4A1.5 1.5 0 013 20v-9.5z" />
+    <Path
+      d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 01-1.5 1.5h-4V14h-7v7.5h-4A1.5 1.5 0 013 20v-9.5z"
+      fill="none"
+    />
   ),
   cal: () => (
     <>
@@ -34,14 +40,14 @@ const OUTLINE = {
   ),
   lib: () => (
     <>
-      <Path d="M4 19.5A2.5 2.5 0 016.5 17H20" />
-      <Path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z" />
+      <Path d="M4 19.5A2.5 2.5 0 016.5 17H20" fill="none" />
+      <Path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z" fill="none" />
     </>
   ),
   user: () => (
     <>
-      <Path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
-      <Circle cx={12} cy={7} r={4} />
+      <Path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" fill="none" />
+      <Circle cx={12} cy={7} r={4} fill="none" />
     </>
   ),
   warn: () => (
@@ -170,10 +176,10 @@ const OUTLINE = {
   ),
   users: () => (
     <>
-      <Path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
-      <Circle cx={9} cy={7} r={4} />
-      <Path d="M23 21v-2a4 4 0 00-3-3.87" />
-      <Path d="M16 3.13a4 4 0 010 7.75" />
+      <Path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" fill="none" />
+      <Circle cx={9} cy={7} r={4} fill="none" />
+      <Path d="M23 21v-2a4 4 0 00-3-3.87" fill="none" />
+      <Path d="M16 3.13a4 4 0 010 7.75" fill="none" />
     </>
   ),
   feed: () => <Path d="M4 6h16M4 12h16M4 18h10" />,
