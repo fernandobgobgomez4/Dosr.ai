@@ -1723,7 +1723,7 @@ export default function CalcScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120 }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 138 }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >

@@ -1556,7 +1556,7 @@ export default function LabsScreen() {
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingTop: 16,
-          paddingBottom: 120,
+          paddingBottom: 138,
           gap: 12,
         }}
         showsVerticalScrollIndicator={false}

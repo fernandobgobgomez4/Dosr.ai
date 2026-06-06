@@ -135,7 +135,7 @@ export default function SettingsScreen() {
           <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 40, gap: 13 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 138, gap: 13 }}>
         {/* Header — centered per request (the web original is left-aligned) */}
         <View style={{ marginBottom: 2, alignItems: 'center' }}>
           <Text

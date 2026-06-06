@@ -459,7 +459,7 @@ export default function AssistantScreen() {
             gap: 7,
             paddingHorizontal: 16,
             paddingTop: 6,
-            paddingBottom: 12,
+            paddingBottom: 138,
             borderTopWidth: 1,
             borderTopColor: colors.sub,
             backgroundColor: colors.bg,

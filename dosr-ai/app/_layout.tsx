@@ -18,6 +18,7 @@ import { MoreWheelProvider, MoreWheelOverlay } from '../components/MoreWheel';
 import { TutorialProvider, TutorialOverlay } from '../components/InteractiveTutorial';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Splash } from '../components/Splash';
+import { TabBar } from '../components/TabBar';
 
 function RootStack() {
   const { colors } = useTheme();
@@ -128,6 +129,7 @@ export default function RootLayout() {
                         <TutorialProvider>
                           <StatusBar style="light" />
                           <RootStack />
+                          <TabBar />
                           <MoreWheelOverlay />
                           <TutorialOverlay />
                           <StartupGate />

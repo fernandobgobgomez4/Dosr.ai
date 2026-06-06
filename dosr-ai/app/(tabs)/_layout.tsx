@@ -9,7 +9,6 @@
 import React from 'react';
 import { View } from 'react-native';
 import { Tabs } from 'expo-router';
-import { TabBar } from '../../components/TabBar';
 import { MascotCorner } from '../../components/Mascot';
 
 export default function TabsLayout() {
@@ -22,7 +21,7 @@ export default function TabsLayout() {
           // enters from the right, Social → Home enters from the left, etc.
           animation: 'shift',
         }}
-        tabBar={(props) => <TabBar {...props} />}
+        tabBar={() => null}
       >
         <Tabs.Screen name="index" options={{ title: 'Home' }} />
         <Tabs.Screen name="social" options={{ title: 'Social' }} />

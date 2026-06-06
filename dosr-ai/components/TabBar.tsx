@@ -10,10 +10,9 @@
 import React, { useCallback, useMemo, useRef } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, usePathname } from 'expo-router';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
-import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { fonts } from '../lib/theme';
@@ -27,16 +26,32 @@ import {
   type WheelLayout,
 } from './MoreWheel';
 
-const BAR = 58;
+export const TAB_BAR_VISUAL_HEIGHT = 58;
 
-export function TabBar({ state, navigation }: BottomTabBarProps) {
+// Routes that suppress the bar — startup / auth flow (mirrors MascotCorner).
+const HIDDEN_ROUTES = ['/disclaimer', '/onboarding', '/sign-in', '/sign-up'];
+
+export function TabBar() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const router = useRouter();
+  const pathname = usePathname();
   const wheel = useMoreWheel();
 
-  const activeName = state.routes[state.index]?.name;
+  // Map pathname → which bottom tab to highlight. Anything inside /more/* (or
+  // any other off-tab route) leaves no tab highlighted; the More button is
+  // always emphasized in green regardless.
+  const activeName =
+    pathname === '/'
+      ? 'index'
+      : pathname === '/social'
+        ? 'social'
+        : pathname === '/library'
+          ? 'library'
+          : pathname === '/profile'
+            ? 'profile'
+            : null;
 
   const layout = useMemo<WheelLayout>(
     () => computeWheelLayout(width, height, insets.bottom),
@@ -143,8 +158,12 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
     </Pressable>
   );
 
+  // Hide the bar during the startup / auth flow. Placed AFTER all hooks so
+  // rules-of-hooks isn't violated when the pathname changes.
+  if (HIDDEN_ROUTES.includes(pathname)) return null;
+
   return (
-    <View style={{ height: BAR + insets.bottom }}>
+    <View style={{ height: TAB_BAR_VISUAL_HEIGHT + insets.bottom }}>
       <View
         style={{
           position: 'absolute',
@@ -163,7 +182,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           left: 0,
           right: 0,
           bottom: 0,
-          height: BAR + insets.bottom,
+          height: TAB_BAR_VISUAL_HEIGHT + insets.bottom,
           paddingBottom: insets.bottom,
           flexDirection: 'row',
           alignItems: 'flex-start',
@@ -175,7 +194,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           'home',
           () => {
             haptic('light');
-            if (activeName !== 'index') navigation.navigate('index' as never);
+            if (activeName !== 'index') router.replace('/');
           },
           activeName === 'index',
         )}
@@ -185,7 +204,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           'users',
           () => {
             haptic('light');
-            if (activeName !== 'social') navigation.navigate('social' as never);
+            if (activeName !== 'social') router.replace('/social');
           },
           activeName === 'social',
         )}
@@ -250,7 +269,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           'lib',
           () => {
             haptic('light');
-            if (activeName !== 'library') navigation.navigate('library' as never);
+            if (activeName !== 'library') router.replace('/library');
           },
           activeName === 'library',
         )}
@@ -260,7 +279,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           'user',
           () => {
             haptic('light');
-            if (activeName !== 'profile') navigation.navigate('profile' as never);
+            if (activeName !== 'profile') router.replace('/profile');
           },
           activeName === 'profile',
         )}

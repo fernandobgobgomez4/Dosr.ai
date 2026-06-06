@@ -173,7 +173,7 @@ export default function CycleScreen() {
   }
 
   return (
-    <ScreenScroll>
+    <ScreenScroll contentStyle={{ paddingBottom: 138 }}>
       {active.length > 0 && <SectionLabel>Active cycles</SectionLabel>}
       {protocols.length === 0 ? (
         <EmptyState
