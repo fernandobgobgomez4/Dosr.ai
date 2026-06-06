@@ -29,6 +29,7 @@ import Svg, {
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { usePersistentState } from '../../lib/storage';
 import { haptic } from '../../lib/haptics';
@@ -1614,6 +1615,7 @@ function WeightSheet({
 export default function ProgressScreen() {
   const { colors } = useTheme();
   const { say } = useMascot();
+  const router = useRouter();
 
   const [unitSystem] = usePersistentState<string>('unitSystem', 'imperial');
   const [progressPhotos, setProgressPhotos] = usePersistentState<ProgressPhoto[]>(
@@ -1773,7 +1775,28 @@ export default function ProgressScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Screen header — centered per user request (web is left-aligned). */}
-        <View style={{ marginBottom: 2 }}>
+        <View style={{ position: 'relative', marginBottom: 2 }}>
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              backgroundColor: colors.sub,
+              borderWidth: 1,
+              borderColor: colors.border,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
+          </Pressable>
           <Text
             style={{
               fontSize: 11,

@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import Animated, {
   FadeIn,
   runOnJS,
@@ -1098,6 +1099,7 @@ function ClearConfirmSheet({
 // ── Screen ───────────────────────────────────────────────────────────────────
 export default function SymptomsScreen() {
   const { colors } = useTheme();
+  const router = useRouter();
   const { symptomEntries, addSymptomEntry, clearSymptomEntries, customSymptoms, doses } =
     useAppData();
   const entries = symptomEntries;
@@ -1200,32 +1202,52 @@ export default function SymptomsScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Screen header */}
-        <View>
-          <Text
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
             style={{
-              fontSize: 11,
-              color: colors.mutedHi,
-              fontWeight: '600',
-              fontFamily: fonts.bold,
-              letterSpacing: 1.1,
-              textTransform: 'uppercase',
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              backgroundColor: colors.sub,
+              borderWidth: 1,
+              borderColor: colors.border,
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
-            Health
-          </Text>
-          <Text
-            style={{
-              fontSize: 28,
-              fontWeight: '800',
-              color: colors.white,
-              fontFamily: fonts.bold,
-              lineHeight: 30.8,
-              marginTop: 3,
-              letterSpacing: -0.84,
-            }}
-          >
-            Safety
-          </Text>
+            <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
+          </Pressable>
+          <View>
+            <Text
+              style={{
+                fontSize: 11,
+                color: colors.mutedHi,
+                fontWeight: '600',
+                fontFamily: fonts.bold,
+                letterSpacing: 1.1,
+                textTransform: 'uppercase',
+              }}
+            >
+              Health
+            </Text>
+            <Text
+              style={{
+                fontSize: 28,
+                fontWeight: '800',
+                color: colors.white,
+                fontFamily: fonts.bold,
+                lineHeight: 30.8,
+                marginTop: 3,
+                letterSpacing: -0.84,
+              }}
+            >
+              Safety
+            </Text>
+          </View>
         </View>
 
         {/* Symptoms / Interactions tab strip */}

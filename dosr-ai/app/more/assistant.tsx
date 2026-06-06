@@ -21,6 +21,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import Animated, {
   Easing,
   FadeIn,
@@ -105,6 +106,7 @@ function ThinkingDot({ delayMs }: { delayMs: number }) {
 
 export default function AssistantScreen() {
   const { colors } = useTheme();
+  const router = useRouter();
   // ── User context — what the coach knows about you ────────────────────────
   const { doses, protocols, userName } = useAppData();
   const [weights] = usePersistentState<WeightEntry[]>('weights_v2', []);
@@ -223,6 +225,24 @@ export default function AssistantScreen() {
             paddingBottom: 12,
           }}
         >
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              backgroundColor: colors.sub,
+              borderWidth: 1,
+              borderColor: colors.border,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
+          </Pressable>
           <CoachAvatar size={56} pose={thinking ? 'thinking' : coachPose} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text

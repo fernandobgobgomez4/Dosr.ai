@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
@@ -1275,6 +1276,7 @@ function GoalsSheet({
 // ── Screen ───────────────────────────────────────────────────────────────────
 export default function NutritionScreen() {
   const { colors } = useTheme();
+  const router = useRouter();
   // Nutrition data lives in AppDataContext now so the Supabase mirror can
   // observe + sync it (same AsyncStorage keys as before).
   const {
@@ -1367,6 +1369,26 @@ export default function NutritionScreen() {
       >
         {/* Header — centered title, Goals pinned right */}
         <View style={{ minHeight: 50, justifyContent: 'center', alignItems: 'center' }}>
+          <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, justifyContent: 'center' }}>
+            <Pressable
+              onPress={() => router.back()}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                backgroundColor: colors.sub,
+                borderWidth: 1,
+                borderColor: colors.border,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
+            </Pressable>
+          </View>
           <Text
             style={{
               fontSize: 11,

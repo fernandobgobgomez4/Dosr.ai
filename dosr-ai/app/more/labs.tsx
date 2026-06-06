@@ -9,6 +9,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
@@ -1546,6 +1547,7 @@ function BloodworkView() {
 // ── Screen ───────────────────────────────────────────────────────────────────
 export default function LabsScreen() {
   const { colors } = useTheme();
+  const router = useRouter();
   const [tab, setTab] = useState<'bloodwork' | 'serum'>('bloodwork');
 
   return (
@@ -1561,32 +1563,52 @@ export default function LabsScreen() {
         keyboardShouldPersistTaps="handled"
       >
         {/* Screen header */}
-        <View>
-          <Text
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
             style={{
-              fontSize: 11,
-              color: colors.mutedHi,
-              fontWeight: '600',
-              fontFamily: fonts.bold,
-              letterSpacing: 1.1,
-              textTransform: 'uppercase',
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              backgroundColor: colors.sub,
+              borderWidth: 1,
+              borderColor: colors.border,
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
-            Health
-          </Text>
-          <Text
-            style={{
-              fontSize: 28,
-              fontWeight: '800',
-              color: colors.white,
-              fontFamily: fonts.bold,
-              lineHeight: 30.8,
-              marginTop: 3,
-              letterSpacing: -0.84,
-            }}
-          >
-            Labs
-          </Text>
+            <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
+          </Pressable>
+          <View>
+            <Text
+              style={{
+                fontSize: 11,
+                color: colors.mutedHi,
+                fontWeight: '600',
+                fontFamily: fonts.bold,
+                letterSpacing: 1.1,
+                textTransform: 'uppercase',
+              }}
+            >
+              Health
+            </Text>
+            <Text
+              style={{
+                fontSize: 28,
+                fontWeight: '800',
+                color: colors.white,
+                fontFamily: fonts.bold,
+                lineHeight: 30.8,
+                marginTop: 3,
+                letterSpacing: -0.84,
+              }}
+            >
+              Labs
+            </Text>
+          </View>
         </View>
 
         {/* Bloodwork | Serum top-level tab strip */}

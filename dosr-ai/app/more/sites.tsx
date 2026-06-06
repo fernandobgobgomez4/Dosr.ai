@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { usePersistentState } from '../../lib/storage';
 import { haptic } from '../../lib/haptics';
@@ -778,6 +779,7 @@ function SiteLogModal({
 // ── Screen ───────────────────────────────────────────────────────────────────
 export default function SiteTrackerScreen() {
   const { colors } = useTheme();
+  const router = useRouter();
   // siteLogs + restPeriods live in AppDataContext now so the Supabase mirror
   // can observe + sync them (same AsyncStorage keys as before).
   const { siteLogs, setSiteLogs, restPeriods, setRestPeriods } = useAppData();
@@ -827,32 +829,52 @@ export default function SiteTrackerScreen() {
       >
         {/* Header */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-          <View>
-            <Text
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
+            <Pressable
+              onPress={() => router.back()}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
               style={{
-                fontSize: 11,
-                color: colors.mutedHi,
-                fontWeight: '600',
-                fontFamily: fonts.bold,
-                letterSpacing: 1.1,
-                textTransform: 'uppercase',
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                backgroundColor: colors.sub,
+                borderWidth: 1,
+                borderColor: colors.border,
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
-              Tracker
-            </Text>
-            <Text
-              style={{
-                fontSize: 28,
-                fontWeight: '800',
-                color: colors.white,
-                fontFamily: fonts.bold,
-                lineHeight: 30.8,
-                marginTop: 3,
-                letterSpacing: -0.84,
-              }}
-            >
-              Sites
-            </Text>
+              <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
+            </Pressable>
+            <View>
+              <Text
+                style={{
+                  fontSize: 11,
+                  color: colors.mutedHi,
+                  fontWeight: '600',
+                  fontFamily: fonts.bold,
+                  letterSpacing: 1.1,
+                  textTransform: 'uppercase',
+                }}
+              >
+                Tracker
+              </Text>
+              <Text
+                style={{
+                  fontSize: 28,
+                  fontWeight: '800',
+                  color: colors.white,
+                  fontFamily: fonts.bold,
+                  lineHeight: 30.8,
+                  marginTop: 3,
+                  letterSpacing: -0.84,
+                }}
+              >
+                Sites
+              </Text>
+            </View>
           </View>
           <Pressable
             onPress={() => {

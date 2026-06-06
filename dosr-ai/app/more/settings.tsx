@@ -115,30 +115,27 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 40, gap: 13 }}>
-        {/* Back button — app's standard back pattern (CompoundDetailView) */}
+      <View style={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 4 }}>
         <Pressable
           onPress={() => router.back()}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
           style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 5,
-            alignSelf: 'flex-start',
-            backgroundColor: colors.card,
+            width: 36,
+            height: 36,
+            borderRadius: 10,
+            backgroundColor: colors.sub,
             borderWidth: 1,
             borderColor: colors.border,
-            borderRadius: 10,
-            paddingVertical: 7,
-            paddingLeft: 8,
-            paddingRight: 12,
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
         >
-          <Icon name="chevL" size={14} color={colors.em} strokeWidth={2.4} />
-          <Text style={{ fontSize: 12, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
-            Back
-          </Text>
+          <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
         </Pressable>
-
+      </View>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 40, gap: 13 }}>
         {/* Header — centered per request (the web original is left-aligned) */}
         <View style={{ marginBottom: 2, alignItems: 'center' }}>
           <Text
