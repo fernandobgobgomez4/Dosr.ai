@@ -17,6 +17,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
+import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES } from '../../lib/compounds';
@@ -39,6 +40,29 @@ const UNITS = ['mcg', 'mg', 'g', 'IU', 'mL'];
 
 const TEMPLATE =
   'date,time,compound,amount,unit,route,notes\n2025-01-15,08:00,BPC-157,250,mcg,SubQ,Morning dose\n2025-01-15,20:00,Ipamorelin,200,mcg,SubQ,Pre-bed';
+
+// ── Free-tier history wall ────────────────────────────────────────────────────
+// Entries OLDER than this many days are locked for free users (visible but grayed
+// + content obscured). Paid users see everything. (Locked product spec — the same
+// 30-day rule is mirrored in components/CalendarView.tsx for the calendar tab.)
+const FREE_HISTORY_DAYS = 30;
+
+// Local 'YYYY-MM-DD' for a Date (device-local, NOT UTC) so the wall lines up with
+// the user's own calendar. Dose dates are stored in this format, so a lexical
+// `date >= cutoff` comparison is correct.
+function localDateStr(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+// Oldest date a FREE user can view in full: local today minus 30 days.
+function freeHistoryCutoff(): string {
+  const d = new Date();
+  d.setDate(d.getDate() - FREE_HISTORY_DAYS);
+  return localDateStr(d);
+}
 
 // Tolerant CSV parse — naive split (no quoted commas), matches the web build.
 function parseCSV(text: string): CSVRow[] {
@@ -658,6 +682,9 @@ function CSVImportSheet({
 export default function DoseLogScreen() {
   const { colors } = useTheme();
   const { doses, removeDose, editDose, addDose } = useAppData();
+  const { isPaid, presentPaywall } = useRevenueCat();
+  // Free-tier history wall cutoff (local today − 30 days). Stable for the session.
+  const historyCutoff = useMemo(() => freeHistoryCutoff(), []);
   const [editing, setEditing] = useState<Dose | null>(null);
   const [showImport, setShowImport] = useState(false);
   const [tab, setTab] = useState<'history' | 'calendar'>('history');
@@ -858,7 +885,95 @@ export default function DoseLogScreen() {
             </Text>
           </View>
         ) : (
-          sortedDates.map((date) => (
+          sortedDates.map((date) => {
+            const locked = !isPaid && date < historyCutoff;
+            const dayCount = grouped[date].length;
+            // Locked day: header + count stay (you see THAT entries exist), but the
+            // content is obscured, Edit/Delete are removed, and the whole group taps
+            // through to the paywall.
+            if (locked) {
+              return (
+                <Pressable
+                  key={date}
+                  onPress={() => {
+                    haptic('light');
+                    presentPaywall();
+                  }}
+                  style={{ gap: 7 }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 10,
+                      color: colors.muted,
+                      fontWeight: '700',
+                      fontFamily: fonts.bold,
+                      letterSpacing: 1.2,
+                      textTransform: 'uppercase',
+                      paddingLeft: 2,
+                    }}
+                  >
+                    {new Date(date).toLocaleDateString('en-US', {
+                      weekday: 'long',
+                      month: 'short',
+                      day: 'numeric',
+                    })}{' '}
+                    · {dayCount} dose{dayCount > 1 ? 's' : ''}
+                  </Text>
+                  <View style={{ gap: 6 }}>
+                    {grouped[date].map((d) => (
+                      <View
+                        key={d.id}
+                        style={{
+                          backgroundColor: colors.card,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          borderRadius: 11,
+                          paddingVertical: 11,
+                          paddingHorizontal: 12,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 10,
+                          opacity: 0.5,
+                        }}
+                      >
+                        <Text style={{ fontSize: 13 }}>🔒</Text>
+                        <View style={{ flex: 1, gap: 6 }}>
+                          <View style={{ height: 9, width: '55%', borderRadius: 4, backgroundColor: colors.sub }} />
+                          <View style={{ height: 8, width: '35%', borderRadius: 4, backgroundColor: colors.sub }} />
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      backgroundColor: colors.emDim,
+                      borderWidth: 1,
+                      borderColor: colors.emLine,
+                      borderRadius: 10,
+                      paddingVertical: 8,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11 }}>🔒</Text>
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        color: colors.em,
+                        fontWeight: '700',
+                        fontFamily: fonts.bold,
+                        letterSpacing: 0.3,
+                      }}
+                    >
+                      Unlock with Pro
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            }
+            return (
             <View key={date} style={{ gap: 7 }}>
               <Text
                 style={{
@@ -977,7 +1092,8 @@ export default function DoseLogScreen() {
                 })}
               </View>
             </View>
-          ))
+            );
+          })
         )}
           </View>
         )}
