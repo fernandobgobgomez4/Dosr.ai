@@ -35,6 +35,7 @@ import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
 import { useMascot } from '../../components/Mascot';
 import { Icon, type IconName } from '../../components/Icon';
+import { DatePickerField } from '../../components/DatePickerField';
 import {
   LIFT_EXERCISES,
   LIFT_EQUIP_LABEL,
@@ -1552,25 +1553,9 @@ function WeightSheet({
             >
               Date
             </Text>
-            <TextInput
-              value={date}
-              onChangeText={setDate}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor={colors.muted}
-              style={{
-                backgroundColor: colors.bg,
-                borderWidth: 1,
-                borderColor: colors.border,
-                borderRadius: 10,
-                paddingVertical: 11,
-                paddingHorizontal: 13,
-                color: colors.white,
-                fontSize: 14,
-                fontFamily: fonts.mono,
-                fontWeight: '600',
-                marginBottom: 10,
-              }}
-            />
+            <View style={{ marginBottom: 10 }}>
+              <DatePickerField value={date} onChange={setDate} />
+            </View>
             <TextInput
               value={draft}
               onChangeText={setDraft}

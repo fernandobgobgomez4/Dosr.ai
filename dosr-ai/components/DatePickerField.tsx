@@ -1,0 +1,259 @@
+// Reusable date selector — a tappable field that opens a compact month-grid
+// calendar popover, so users pick a date instead of typing "YYYY-MM-DD".
+//
+// - Defaults are driven by the caller; "Today" is the obvious default in the UI.
+// - Dates after `maxDate` (default: today) are disabled — you can't log for the
+//   future.
+// - Fully custom (no native datetimepicker dependency, so it works in any build
+//   including Expo Go), styled to match the app's CalendarView.
+// - Uses LOCAL date formatting (not toISOString) so picking a day never shifts
+//   by one in positive-UTC timezones.
+import React, { useState } from 'react';
+import { Modal, Pressable, Text, View } from 'react-native';
+import { useTheme } from '../lib/ThemeContext';
+import { haptic } from '../lib/haptics';
+import { fonts } from '../lib/theme';
+import { Icon } from './Icon';
+
+const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const pad = (n: number) => String(n).padStart(2, '0');
+const ymd = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
+
+const todayLocal = () => {
+  const t = new Date();
+  return ymd(t.getFullYear(), t.getMonth(), t.getDate());
+};
+const yesterdayLocal = () => {
+  const t = new Date();
+  t.setDate(t.getDate() - 1);
+  return ymd(t.getFullYear(), t.getMonth(), t.getDate());
+};
+
+function parseYmd(s: string): { y: number; m: number; d: number } {
+  const parts = (s || '').split('-').map((x) => parseInt(x, 10));
+  if (parts.length !== 3 || parts.some((n) => isNaN(n))) {
+    const t = new Date();
+    return { y: t.getFullYear(), m: t.getMonth(), d: t.getDate() };
+  }
+  return { y: parts[0], m: parts[1] - 1, d: parts[2] };
+}
+
+// Friendly label for the field: Today / Yesterday / "Mon, Jan 6, 2026".
+function friendlyLabel(value: string): string {
+  if (value === todayLocal()) return 'Today';
+  if (value === yesterdayLocal()) return 'Yesterday';
+  const { y, m, d } = parseYmd(value);
+  return new Date(y, m, d).toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+export function DatePickerField({
+  value,
+  onChange,
+  maxDate = todayLocal(),
+}: {
+  value: string;
+  onChange: (date: string) => void;
+  maxDate?: string;
+}) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const sel = parseYmd(value);
+  const [shown, setShown] = useState<{ y: number; m: number }>({ y: sel.y, m: sel.m });
+
+  const openPicker = () => {
+    const s = parseYmd(value);
+    setShown({ y: s.y, m: s.m }); // re-center on the current value each open
+    haptic('tick');
+    setOpen(true);
+  };
+
+  const first = new Date(shown.y, shown.m, 1).getDay();
+  const dmax = new Date(shown.y, shown.m + 1, 0).getDate();
+  const cells: (number | null)[] = [
+    ...Array(first).fill(null),
+    ...Array.from({ length: dmax }, (_, i) => i + 1),
+  ];
+  const monthLabel = new Date(shown.y, shown.m, 1).toLocaleDateString(undefined, {
+    month: 'long',
+    year: 'numeric',
+  });
+
+  const step = (dir: -1 | 1) => {
+    haptic('tick');
+    setShown((s) => {
+      let y = s.y;
+      let m = s.m + dir;
+      if (m < 0) {
+        m = 11;
+        y -= 1;
+      } else if (m > 11) {
+        m = 0;
+        y += 1;
+      }
+      return { y, m };
+    });
+  };
+
+  const commit = (k: string) => {
+    if (k > maxDate) return; // future disabled
+    haptic('tick');
+    onChange(k);
+    setOpen(false);
+  };
+
+  const today = todayLocal();
+  const yesterday = yesterdayLocal();
+  const quick = [
+    { l: 'Today', k: today },
+    { l: 'Yesterday', k: yesterday },
+  ];
+
+  return (
+    <>
+      <Pressable
+        onPress={openPicker}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 9,
+          backgroundColor: colors.bg,
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: 10,
+          paddingVertical: 12,
+          paddingHorizontal: 13,
+        }}
+      >
+        <Icon name="cal" size={15} color={colors.mutedHi} />
+        <Text style={{ flex: 1, fontSize: 14, color: colors.white, fontFamily: fonts.bold, fontWeight: '700' }}>
+          {friendlyLabel(value)}
+        </Text>
+        <Icon name="chevD" size={13} color={colors.mutedHi} />
+      </Pressable>
+
+      {open && (
+        <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+          <Pressable
+            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', paddingHorizontal: 28 }}
+            onPress={() => setOpen(false)}
+          >
+            <Pressable
+              onPress={(e) => e.stopPropagation()}
+              style={{
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 18,
+                padding: 16,
+              }}
+            >
+              {/* Quick chips */}
+              <View style={{ flexDirection: 'row', gap: 7, marginBottom: 14 }}>
+                {quick.map((q) => {
+                  const active = value === q.k;
+                  const disabled = q.k > maxDate;
+                  return (
+                    <Pressable
+                      key={q.l}
+                      onPress={() => commit(q.k)}
+                      disabled={disabled}
+                      style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        paddingVertical: 9,
+                        borderRadius: 9,
+                        backgroundColor: active ? colors.emDim : colors.card,
+                        borderWidth: 1,
+                        borderColor: active ? colors.emLine : colors.border,
+                        opacity: disabled ? 0.4 : 1,
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.text }}>
+                        {q.l}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {/* Month nav */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                <Pressable
+                  onPress={() => step(-1)}
+                  hitSlop={6}
+                  style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Icon name="chevL" size={13} color={colors.mutedHi} />
+                </Pressable>
+                <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: colors.white, letterSpacing: -0.2 }}>
+                  {monthLabel}
+                </Text>
+                <Pressable
+                  onPress={() => step(1)}
+                  hitSlop={6}
+                  style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Icon name="chevR" size={13} color={colors.mutedHi} />
+                </Pressable>
+              </View>
+
+              {/* Day grid (7 columns) */}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                {DOW.map((d, i) => (
+                  <View key={`h${i}`} style={{ width: `${100 / 7}%`, alignItems: 'center', paddingBottom: 6 }}>
+                    <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
+                      {d}
+                    </Text>
+                  </View>
+                ))}
+                {cells.map((d, i) => {
+                  if (d == null) {
+                    return <View key={`e${i}`} style={{ width: `${100 / 7}%`, aspectRatio: 1 }} />;
+                  }
+                  const k = ymd(shown.y, shown.m, d);
+                  const isSel = k === value;
+                  const isToday = k === today;
+                  const disabled = k > maxDate;
+                  return (
+                    <View key={k} style={{ width: `${100 / 7}%`, aspectRatio: 1, padding: 2 }}>
+                      <Pressable
+                        onPress={() => commit(k)}
+                        disabled={disabled}
+                        style={{
+                          flex: 1,
+                          borderRadius: 9,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: isSel ? colors.em : 'transparent',
+                          borderWidth: isToday && !isSel ? 1 : 0,
+                          borderColor: colors.emLine,
+                          opacity: disabled ? 0.25 : 1,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 12.5,
+                            fontWeight: isSel || isToday ? '800' : '600',
+                            fontFamily: fonts.bold,
+                            color: isSel ? '#000' : isToday ? colors.em : colors.text,
+                          }}
+                        >
+                          {d}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  );
+                })}
+              </View>
+            </Pressable>
+          </Pressable>
+        </Modal>
+      )}
+    </>
+  );
+}
