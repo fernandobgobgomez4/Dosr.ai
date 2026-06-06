@@ -20,6 +20,7 @@ import { useAppData } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES } from '../../lib/compounds';
+import { INJECTION_SITES } from '../../lib/sites';
 import type { Dose } from '../../lib/streak';
 import { Icon } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
@@ -923,6 +924,9 @@ export default function DoseLogScreen() {
                   const barColor = compound
                     ? CATEGORIES.find((c) => c.id === compound.cat)?.c ?? colors.muted
                     : colors.muted;
+                  const siteName = d.site
+                    ? INJECTION_SITES.find((s) => s.id === d.site)?.name
+                    : null;
                   return (
                     <View
                       key={d.id}
@@ -980,6 +984,7 @@ export default function DoseLogScreen() {
                           >
                             {d.amount}
                             {d.unit} · {d.route || 'SubQ'} · {d.time}
+                            {siteName ? ` · ${siteName}` : ''}
                           </Text>
                           {!!d.notes && (
                             <Text

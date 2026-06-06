@@ -12,6 +12,7 @@ export type Dose = {
   time?: string;
   route?: string;
   notes?: string;
+  site?: string; // injection-site id (when logged with a site); synced via 0014
 };
 
 export type StreakTier = {

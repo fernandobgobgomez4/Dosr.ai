@@ -24,6 +24,7 @@ DOSR-AI is a peptide/compound tracking mobile app (~20 screens) being ported fro
 - **Client:** `lib/supabase.ts` ✅ — 🟡 URL + anon key are **hardcoded** (L5–6), not read from `.env` or `app.json.extra` (those keys are effectively dead config).
 - **Auth:** email/password ✅ (`app/sign-in.tsx`, `app/sign-up.tsx`); Apple/Google ❌. Deep link `dosrai://` ✅ (`lib/authDeepLink.ts` + `app.json` scheme).
 - **Migrations:** `0001`–`0013` in `supabase/migrations/` — **all applied in Supabase** (verified 2026-05-23 via REST probe: demographics, user_settings, social_friends, dm_messages all exist). The data layer is live end-to-end.
+  - ⚠️ **`0014_dose_logs_site` is NEW (branch `feature/ui-polish`) and NOT yet applied.** It adds `dose_logs.site` (nullable) so a dose logged with an injection site carries it in History. **Apply it in Supabase before running that branch**, or dose-log inserts will reject the unknown `site` column. (Pull tolerates it — uses `select('*')`.)
 
 | Table (actual name) | Migration | RLS | Sync module | Screen consumer | Mirror |
 |---|---|---|---|---|---|

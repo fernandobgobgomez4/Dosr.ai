@@ -192,7 +192,9 @@ export default function HomeScreen() {
     // chosen, also record it on the Sites page so it shows as used + lands in
     // that site's history.
     const { siteId, ...doseRest } = dose;
-    addDose(doseRest);
+    // Store the site on the dose (synced via migration 0014) so it shows in the
+    // dose's own History row, and also log it to the Sites page below.
+    addDose({ ...doseRest, site: siteId });
     if (siteId) {
       setSiteLogs((prev) => [
         ...prev,
