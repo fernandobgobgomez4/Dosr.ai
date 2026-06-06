@@ -63,7 +63,11 @@ export function StreakFlame({
   }));
 
   return (
-    <Pressable onPress={onPress} accessibilityLabel={`${count}-day streak — ${tier.label}`}>
+    <Pressable
+      onPress={onPress}
+      accessibilityLabel={`${count}-day streak — ${tier.label}`}
+      style={{ alignItems: 'center' }}
+    >
       <Animated.View style={[{ width: size, height: size }, flameStyle]}>
         <Svg width={size} height={size} viewBox="0 0 56 56">
           <Defs>

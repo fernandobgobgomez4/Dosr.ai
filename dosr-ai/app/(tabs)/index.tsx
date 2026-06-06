@@ -54,11 +54,39 @@ function LogDoseButton({ onPress }: { onPress: () => void }) {
       true,
     );
   }, [pulse]);
+  const press = useSharedValue(0);
   const style = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.018 * pulse.value }] }));
+  // Accent glow that blooms when the button is pressed — the click feedback.
+  const glowStyle = useAnimatedStyle(() => ({
+    opacity: 0.55 * press.value,
+    transform: [{ scale: 1 + 0.06 * press.value }],
+  }));
 
   return (
     <Animated.View style={style}>
+      {/* Glow halo behind the button — extends past the edges, blooms on press. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          {
+            position: 'absolute',
+            left: -10,
+            right: -10,
+            top: -6,
+            bottom: -6,
+            borderRadius: 26,
+            backgroundColor: colors.em,
+          },
+          glowStyle,
+        ]}
+      />
       <Pressable
+        onPressIn={() => {
+          press.value = withTiming(1, { duration: 110, easing: Easing.out(Easing.quad) });
+        }}
+        onPressOut={() => {
+          press.value = withTiming(0, { duration: 360, easing: Easing.out(Easing.quad) });
+        }}
         onPress={() => {
           haptic('medium');
           onPress();
@@ -87,7 +115,8 @@ function LogDoseButton({ onPress }: { onPress: () => void }) {
 export default function HomeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { doses, protocols, userName, customCompounds, homeSections, addDose } = useAppData();
+  const { doses, protocols, userName, nickname, username, customCompounds, homeSections, addDose } =
+    useAppData();
   const celebrate = useCelebrate();
   const { reactMascot, say } = useMascot();
 
@@ -259,7 +288,7 @@ export default function HomeScreen() {
               letterSpacing: -1.12,
             }}
           >
-            {userName || 'Friend'}
+            {userName || nickname || username || 'Friend'}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
             {(
@@ -410,15 +439,6 @@ export default function HomeScreen() {
                 gap: 10,
               }}
             >
-              <View
-                style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 11,
-                  borderWidth: 1.5,
-                  borderColor: colors.border,
-                }}
-              />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text
                   style={{
@@ -504,18 +524,6 @@ export default function HomeScreen() {
                 opacity: 0.55,
               }}
             >
-              <View
-                style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 11,
-                  backgroundColor: colors.em,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="check" size={11} color="#000" strokeWidth={3} />
-              </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text
                   style={{
