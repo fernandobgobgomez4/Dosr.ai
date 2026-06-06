@@ -34,6 +34,7 @@ import Animated, {
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
 import { useSession } from '../../lib/SessionContext';
+import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { usePersistentState } from '../../lib/storage';
 import { computeStreak } from '../../lib/streak';
 import { fonts } from '../../lib/theme';
@@ -44,6 +45,19 @@ import type { LiftSession } from '../../lib/lifts';
 import type { Demographics } from '../../lib/demographics';
 import { Mascot, type MascotPose } from '../../components/Mascot';
 import { Icon, type IconName } from '../../components/Icon';
+
+// Free-tier AI Coach allowance: messages per local calendar day. Paid users are
+// unlimited and are never counted. (Locked product spec — do not change.)
+const FREE_DAILY_LIMIT = 2;
+
+// Local calendar day as 'YYYY-MM-DD'. Uses the device's LOCAL date (not UTC) so
+// the daily cap resets at the user's own midnight, not UTC midnight.
+function todayStr(d = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
 // Header-avatar component — accent-ringed circle hosting the mascot pose.
 function CoachAvatar({ size, pose }: { size: number; pose: MascotPose }) {
@@ -121,6 +135,8 @@ export default function AssistantScreen() {
   // effects below guard on that.
   const { session } = useSession();
   const userId = session?.user?.id ?? null;
+  // Pro status + global paywall trigger for the free-tier daily message cap.
+  const { isPaid, presentPaywall } = useRevenueCat();
   const [weights] = usePersistentState<WeightEntry[]>('weights_v2', []);
   const [liftSessions] = usePersistentState<LiftSession[]>('liftSessions_v2', []);
   const [nutritionLogs] = usePersistentState<FoodLog[]>('nutritionLogs', []);
@@ -137,6 +153,13 @@ export default function AssistantScreen() {
   ]);
   const [thinking, setThinking] = useState(false);
   const [coachPose, setCoachPose] = useState<MascotPose>('happy');
+  // Free-tier daily message count for this user, date-stamped so it resets at
+  // local midnight. Loaded from AsyncStorage on mount (see effect below); only
+  // consulted/written for free users.
+  const [dailyCount, setDailyCount] = useState<{ date: string; count: number }>(() => ({
+    date: todayStr(),
+    count: 0,
+  }));
   const scrollRef = useRef<ScrollView>(null);
   // Tracks which user's history has finished loading, so the save effect never
   // writes one account's messages under another's key during an account switch.
@@ -201,9 +224,50 @@ export default function AssistantScreen() {
     AsyncStorage.setItem(`aiCoach:${userId}`, JSON.stringify(messages.slice(-100))).catch(() => {});
   }, [messages, userId]);
 
+  // ── Free-tier daily message count (per-user, on-device) ───────────────────
+  // Load this user's saved count on mount / account switch. A stored date that
+  // isn't today (stale day) is treated as 0 so the cap resets at local midnight.
+  useEffect(() => {
+    if (!userId) return; // wait for the session to resolve
+    let cancelled = false;
+    AsyncStorage.getItem(`aiCoachCount:${userId}`)
+      .then((raw) => {
+        if (cancelled || raw == null) return;
+        try {
+          const parsed = JSON.parse(raw) as { date?: string; count?: number };
+          const today = todayStr();
+          if (parsed?.date === today && typeof parsed.count === 'number') {
+            setDailyCount({ date: today, count: parsed.count });
+          } else {
+            // Stale day → reset to today / 0.
+            setDailyCount({ date: today, count: 0 });
+          }
+        } catch {
+          // Corrupt payload — keep the default (today / 0); never false-lock a user.
+        }
+      })
+      .catch(() => {
+        // Read failed — fall back to the in-memory default (today / 0).
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
   const send = (textOverride?: string) => {
     const text = (textOverride ?? draft).trim();
     if (!text || thinking) return;
+
+    // ── Free-tier daily cap: 2 messages per local day. Paid users are unlimited
+    // and never touch the counter. A stored date that isn't today counts as 0. ──
+    const today = todayStr();
+    const usedToday = !isPaid && dailyCount.date === today ? dailyCount.count : 0;
+    if (!isPaid && usedToday >= FREE_DAILY_LIMIT) {
+      // Out of free messages for today → open the paywall instead of sending.
+      presentPaywall();
+      return;
+    }
+
     haptic('light');
     const userMsg: Message = {
       id: `u${Date.now()}`,
@@ -215,6 +279,17 @@ export default function AssistantScreen() {
     setDraft('');
     setThinking(true);
     setCoachPose('thinking');
+
+    // Count this message now that it's actually being sent — after the
+    // empty/in-flight guards AND the cap check (a blocked send never burns one).
+    // Free users only; paid users are never counted or persisted.
+    if (!isPaid) {
+      const next = { date: today, count: usedToday + 1 };
+      setDailyCount(next);
+      if (userId) {
+        AsyncStorage.setItem(`aiCoachCount:${userId}`, JSON.stringify(next)).catch(() => {});
+      }
+    }
     // Brief "thinking" delay before the grounded reply lands. The reply
     // function is synchronous (local keyword + user-data logic). Swapping
     // in an Anthropic API call later means turning this into an `await`
