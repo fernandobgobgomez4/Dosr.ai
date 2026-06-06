@@ -1474,7 +1474,15 @@ export default function NutritionScreen() {
           setGoals={setGoals}
           demographics={demographics}
           onClose={() => setShowGoals(false)}
-          onEditDemographics={() => setShowDemographics(true)}
+          onEditDemographics={() => {
+            // Close Goals BEFORE opening Demographics. Two RN <Modal>s visible
+            // at once don't present reliably on iOS and can wedge the screen's
+            // touch handling afterwards (the "personalize does nothing" +
+            // "buttons stop working after Goals" bugs). The short delay lets the
+            // Goals sheet finish its slide-out before Demographics presents.
+            setShowGoals(false);
+            setTimeout(() => setShowDemographics(true), 320);
+          }}
         />
       )}
       {showDemographics && (
