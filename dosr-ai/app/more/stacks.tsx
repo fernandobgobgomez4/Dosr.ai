@@ -22,6 +22,7 @@ import { fonts } from '../../lib/theme';
 import { LIBRARY, CATEGORIES, type Compound } from '../../lib/compounds';
 import { Icon } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
+import { DatePickerField } from '../../components/DatePickerField';
 import { PROTOCOL_TEMPLATES, type ProtocolTemplate } from '../../lib/protocolTemplates';
 
 const FREQ_OPTIONS = [
@@ -36,6 +37,195 @@ const FREQ_OPTIONS = [
   'Monthly',
   'As needed',
 ];
+
+const UNIT_OPTIONS = ['mcg', 'mg', 'IU', 'g'] as const;
+type Unit = (typeof UNIT_OPTIONS)[number];
+
+const WEEK_PRESETS: { weeks: number | undefined; label: string }[] = [
+  { weeks: 4, label: '4 wk' },
+  { weeks: 8, label: '8 wk' },
+  { weeks: 12, label: '12 wk' },
+  { weeks: 16, label: '16 wk' },
+  { weeks: undefined, label: 'Ongoing' },
+];
+
+const TITRATION_PRESETS: { id: string; label: string; value: string | null }[] = [
+  { id: 'none', label: 'None', value: null },
+  { id: '2wk', label: '2 wk ramp', value: 'Ramp over 2 weeks' },
+  { id: '4wk', label: '4 wk ramp', value: 'Ramp over 4 weeks' },
+  { id: '6wk', label: '6 wk ramp', value: 'Ramp over 6 weeks' },
+  { id: '8wk', label: '8 wk ramp', value: 'Ramp over 8 weeks' },
+];
+
+function parseDose(s: string): { num: string; unit: Unit } {
+  const trimmed = (s || '').trim();
+  const m = trimmed.match(/^([0-9]*\.?[0-9]*)\s*([a-zA-Z]+)?$/);
+  if (!m) return { num: trimmed, unit: 'mcg' };
+  const num = m[1] || '';
+  const raw = (m[2] || '').toLowerCase();
+  const unit: Unit =
+    raw === 'iu' ? 'IU' : raw === 'mg' ? 'mg' : raw === 'g' ? 'g' : 'mcg';
+  return { num, unit };
+}
+
+function combineDose(num: string, unit: Unit): string {
+  return `${num}${unit}`;
+}
+
+function titrationKeyFor(s: string | null | undefined): string {
+  if (!s) return 'none';
+  const match = TITRATION_PRESETS.find((p) => p.value === s);
+  return match?.id || 'custom';
+}
+
+// Furthest end-date a stack can run. ~10 years out keeps the calendar honest
+// without letting users pick "year 9999". Used as DatePickerField maxDate.
+function futureMaxDate(): string {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() + 10);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function UnitPills({ value, onChange }: { value: string; onChange: (u: Unit) => void }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', gap: 4 }}>
+      {UNIT_OPTIONS.map((u) => {
+        const sel = value === u;
+        return (
+          <Pressable
+            key={u}
+            onPress={() => onChange(u)}
+            hitSlop={4}
+            style={{
+              backgroundColor: sel ? colors.emDim : colors.bg,
+              borderWidth: 1,
+              borderColor: sel ? colors.emLine : colors.border,
+              borderRadius: 7,
+              paddingVertical: 6,
+              paddingHorizontal: 9,
+              minWidth: 34,
+              alignItems: 'center',
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: '700',
+                fontFamily: fonts.bold,
+                color: sel ? colors.em : colors.mutedHi,
+                letterSpacing: -0.05,
+              }}
+            >
+              {u}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function WeeksChips({
+  value,
+  onChange,
+}: {
+  value: number | undefined;
+  onChange: (weeks: number | undefined) => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
+      {WEEK_PRESETS.map((p) => {
+        const sel = value === p.weeks;
+        return (
+          <Pressable
+            key={p.label}
+            onPress={() => onChange(p.weeks)}
+            style={{
+              backgroundColor: sel ? colors.emDim : colors.card,
+              borderWidth: 1,
+              borderColor: sel ? colors.emLine : colors.border,
+              borderRadius: 7,
+              paddingVertical: 6,
+              paddingHorizontal: 11,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: '700',
+                fontFamily: fonts.bold,
+                color: sel ? colors.em : colors.mutedHi,
+                letterSpacing: -0.05,
+              }}
+            >
+              {p.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+function TitrationChips({
+  value,
+  onChange,
+  customMode,
+  onCustomMode,
+}: {
+  value: string | null | undefined;
+  onChange: (v: string | null) => void;
+  customMode: boolean;
+  onCustomMode: (on: boolean) => void;
+}) {
+  const { colors } = useTheme();
+  const activeKey = customMode ? 'custom' : titrationKeyFor(value);
+
+  const chip = (key: string, label: string, onPress: () => void) => {
+    const sel = activeKey === key;
+    return (
+      <Pressable
+        key={key}
+        onPress={onPress}
+        style={{
+          backgroundColor: sel ? colors.emDim : colors.card,
+          borderWidth: 1,
+          borderColor: sel ? colors.emLine : colors.border,
+          borderRadius: 7,
+          paddingVertical: 5,
+          paddingHorizontal: 9,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 10.5,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            color: sel ? colors.em : colors.mutedHi,
+            letterSpacing: -0.05,
+          }}
+        >
+          {label}
+        </Text>
+      </Pressable>
+    );
+  };
+
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
+      {TITRATION_PRESETS.map((p) =>
+        chip(p.id, p.label, () => {
+          onCustomMode(false);
+          onChange(p.value);
+        }),
+      )}
+      {chip('custom', 'Custom', () => onCustomMode(true))}
+    </ScrollView>
+  );
+}
 
 // Stack-card accent rotates so adjacent cards read as separate.
 function accentFor(i: number, colors: ReturnType<typeof useTheme>['colors']): string {
@@ -572,6 +762,178 @@ function CreateProtocolSheet({
   );
 }
 
+// ── Per-compound editor row (Edit sheet) ─────────────────────────────────────
+// Pulls dose into a number input + unit-pill selector, dates into the shared
+// DatePickerField, and titration into a preset chip row with a Custom escape
+// hatch. customMode is local so the input stays open while the user is
+// composing, even before they've typed.
+function CompoundEditRow({
+  item,
+  onRemove,
+  onUpdate,
+}: {
+  item: ProtocolItem;
+  onRemove: () => void;
+  onUpdate: (k: 'dose' | 'freq' | 'startDate' | 'endDate' | 'titration', v: string | null) => void;
+}) {
+  const { colors } = useTheme();
+  const dose = parseDose(item.dose);
+  const titrationStr = typeof item.titration === 'string' ? item.titration : '';
+  const presetKey = titrationKeyFor(item.titration);
+  const [forceCustom, setForceCustom] = useState(false);
+  const customMode = forceCustom || presetKey === 'custom';
+  const futureMax = useMemo(() => futureMaxDate(), []);
+
+  const IS = {
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 9,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    color: colors.white,
+    fontSize: 13,
+    fontFamily: fonts.regular,
+    fontWeight: '500' as const,
+  };
+  const subLabel = {
+    fontSize: 9,
+    color: colors.mutedHi,
+    fontWeight: '700' as const,
+    letterSpacing: 0.54,
+    textTransform: 'uppercase' as const,
+    fontFamily: fonts.bold,
+    marginBottom: 5,
+  };
+
+  return (
+    <View
+      style={{
+        backgroundColor: colors.card,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 12,
+        paddingVertical: 12,
+        paddingHorizontal: 12,
+        gap: 10,
+      }}
+    >
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text
+          style={{
+            fontSize: 13,
+            color: colors.white,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            letterSpacing: -0.13,
+            flex: 1,
+          }}
+        >
+          {item.compound}
+        </Text>
+        <Pressable onPress={onRemove} hitSlop={6} style={{ padding: 4 }}>
+          <Icon name="x" size={13} color={colors.muted} />
+        </Pressable>
+      </View>
+
+      <View>
+        <Text style={subLabel}>Dose</Text>
+        <View style={{ flexDirection: 'row', gap: 7, alignItems: 'center' }}>
+          <TextInput
+            value={dose.num}
+            onChangeText={(v) => onUpdate('dose', combineDose(v, dose.unit))}
+            placeholder="250"
+            placeholderTextColor={colors.muted}
+            keyboardType="decimal-pad"
+            style={[
+              IS,
+              {
+                flex: 1,
+                paddingVertical: 8,
+                fontSize: 14,
+                fontFamily: fonts.mono,
+                fontWeight: '700',
+                textAlign: 'center',
+              },
+            ]}
+          />
+          <UnitPills value={dose.unit} onChange={(u) => onUpdate('dose', combineDose(dose.num, u))} />
+        </View>
+      </View>
+
+      <View>
+        <Text style={subLabel}>Frequency</Text>
+        <FreqChips
+          value={typeof item.freq === 'string' ? item.freq : 'Daily'}
+          onChange={(v) => onUpdate('freq', v)}
+        />
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: 7 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={subLabel}>Start</Text>
+          <DatePickerField
+            value={item.startDate ? item.startDate.substring(0, 10) : ''}
+            onChange={(v) => onUpdate('startDate', v)}
+            onClear={() => onUpdate('startDate', null)}
+            placeholder="Set start"
+            maxDate={futureMax}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={subLabel}>End</Text>
+          <DatePickerField
+            value={item.endDate ? item.endDate.substring(0, 10) : ''}
+            onChange={(v) => onUpdate('endDate', v)}
+            onClear={() => onUpdate('endDate', null)}
+            placeholder="Set end"
+            maxDate={futureMax}
+          />
+        </View>
+      </View>
+
+      <View>
+        <Text style={subLabel}>Titration</Text>
+        <TitrationChips
+          value={item.titration}
+          onChange={(v) => onUpdate('titration', v)}
+          customMode={customMode}
+          onCustomMode={(on) => {
+            setForceCustom(on);
+            if (on) {
+              const isPreset = TITRATION_PRESETS.some((p) => p.value === item.titration);
+              if (item.titration == null || isPreset) {
+                onUpdate('titration', '');
+              }
+            }
+          }}
+        />
+        {customMode && (
+          <TextInput
+            value={titrationStr}
+            onChangeText={(v) => onUpdate('titration', v)}
+            placeholder="e.g. 0.25 → 1.0 mg over 4 weeks"
+            placeholderTextColor={colors.muted}
+            style={[
+              IS,
+              {
+                marginTop: 6,
+                paddingVertical: 8,
+                paddingHorizontal: 10,
+                fontSize: 11.5,
+                fontFamily: fonts.mono,
+                fontWeight: '600',
+                color: colors.cyan,
+                borderColor: 'rgba(34,211,238,0.3)',
+              },
+            ]}
+          />
+        )}
+      </View>
+    </View>
+  );
+}
+
 // ── Edit-stack sheet ─────────────────────────────────────────────────────────
 function EditStackSheet({
   stack,
@@ -636,17 +998,12 @@ function EditStackSheet({
               keyboardShouldPersistTaps="handled"
             >
               <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 16 }} />
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14, gap: 10 }}>
                 <View style={{ flex: 1 }}>
                   <Text
                     style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.bold, letterSpacing: 1.1, textTransform: 'uppercase' }}
                   >
                     Edit stack
-                  </Text>
-                  <Text
-                    style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.475, marginTop: 2 }}
-                  >
-                    {stack.name}
                   </Text>
                 </View>
                 <Pressable
@@ -674,6 +1031,60 @@ function EditStackSheet({
                 />
               ) : (
                 <View style={{ gap: 11 }}>
+                  {/* Stack name (editable) */}
+                  <View>
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        color: colors.mutedHi,
+                        fontWeight: '700',
+                        fontFamily: fonts.bold,
+                        letterSpacing: 1,
+                        textTransform: 'uppercase',
+                        marginBottom: 5,
+                      }}
+                    >
+                      Stack name
+                    </Text>
+                    <TextInput
+                      value={stack.name}
+                      onChangeText={(v) => updateProtocol(stack.id, { name: v })}
+                      placeholder="e.g. Wolverine"
+                      placeholderTextColor={colors.muted}
+                      style={[
+                        IS,
+                        {
+                          fontSize: 17,
+                          fontWeight: '800',
+                          fontFamily: fonts.bold,
+                          letterSpacing: -0.34,
+                          color: colors.white,
+                        },
+                      ]}
+                    />
+                  </View>
+
+                  {/* Total length (weeks chips) */}
+                  <View>
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        color: colors.mutedHi,
+                        fontWeight: '700',
+                        fontFamily: fonts.bold,
+                        letterSpacing: 1,
+                        textTransform: 'uppercase',
+                        marginBottom: 5,
+                      }}
+                    >
+                      Total length
+                    </Text>
+                    <WeeksChips
+                      value={stack.weeks}
+                      onChange={(w) => updateProtocol(stack.id, { weeks: w })}
+                    />
+                  </View>
+
                   {/* Cycle on/off */}
                   <View
                     style={{
@@ -766,184 +1177,14 @@ function EditStackSheet({
                       </Text>
                     </View>
                   ) : (
-                    stack.items.map((it, i) => {
-                      const titrationOn = !!it.titration;
-                      const titrationText =
-                        typeof it.titration === 'string' ? it.titration : '';
-                      return (
-                        <View
-                          key={i}
-                          style={{
-                            backgroundColor: colors.card,
-                            borderWidth: 1,
-                            borderColor: colors.border,
-                            borderRadius: 11,
-                            paddingVertical: 10,
-                            paddingHorizontal: 11,
-                            gap: 8,
-                          }}
-                        >
-                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <Text
-                              style={{ fontSize: 12.5, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13, flex: 1 }}
-                            >
-                              {it.compound}
-                            </Text>
-                            <Pressable onPress={() => removeItem(i)} hitSlop={6} style={{ padding: 4 }}>
-                              <Icon name="x" size={12} color={colors.muted} />
-                            </Pressable>
-                          </View>
-                          <TextInput
-                            value={it.dose}
-                            onChangeText={(v) => updateItemField(i, 'dose', v)}
-                            placeholder="250mcg"
-                            placeholderTextColor={colors.muted}
-                            style={[IS, { paddingVertical: 7, fontSize: 12, fontFamily: fonts.mono }]}
-                          />
-                          <FreqChips
-                            value={typeof it.freq === 'string' ? it.freq : 'Daily'}
-                            onChange={(v) => updateItemField(i, 'freq', v)}
-                          />
-
-                          {/* Per-compound Start / End dates */}
-                          <View style={{ flexDirection: 'row', gap: 6 }}>
-                            <View style={{ flex: 1 }}>
-                              <Text
-                                style={{
-                                  fontSize: 8.5,
-                                  color: colors.mutedHi,
-                                  fontWeight: '700',
-                                  letterSpacing: 0.51,
-                                  textTransform: 'uppercase',
-                                  marginBottom: 3,
-                                  fontFamily: fonts.bold,
-                                }}
-                              >
-                                Start
-                              </Text>
-                              <TextInput
-                                value={it.startDate ? it.startDate.substring(0, 10) : ''}
-                                onChangeText={(v) =>
-                                  updateItemField(i, 'startDate', v ? v : null)
-                                }
-                                placeholder="YYYY-MM-DD"
-                                placeholderTextColor={colors.muted}
-                                style={[
-                                  IS,
-                                  {
-                                    paddingVertical: 6,
-                                    paddingHorizontal: 8,
-                                    fontSize: 10.5,
-                                    fontFamily: fonts.mono,
-                                    fontWeight: '600',
-                                  },
-                                ]}
-                              />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                              <Text
-                                style={{
-                                  fontSize: 8.5,
-                                  color: colors.mutedHi,
-                                  fontWeight: '700',
-                                  letterSpacing: 0.51,
-                                  textTransform: 'uppercase',
-                                  marginBottom: 3,
-                                  fontFamily: fonts.bold,
-                                }}
-                              >
-                                End
-                              </Text>
-                              <TextInput
-                                value={it.endDate ? it.endDate.substring(0, 10) : ''}
-                                onChangeText={(v) =>
-                                  updateItemField(i, 'endDate', v ? v : null)
-                                }
-                                placeholder="YYYY-MM-DD"
-                                placeholderTextColor={colors.muted}
-                                style={[
-                                  IS,
-                                  {
-                                    paddingVertical: 6,
-                                    paddingHorizontal: 8,
-                                    fontSize: 10.5,
-                                    fontFamily: fonts.mono,
-                                    fontWeight: '600',
-                                  },
-                                ]}
-                              />
-                            </View>
-                          </View>
-
-                          {/* Titration toggle + freeform schedule text */}
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                            <Pressable
-                              onPress={() =>
-                                updateItemField(
-                                  i,
-                                  'titration',
-                                  titrationOn
-                                    ? null
-                                    : titrationText || 'Ramp 0.25 → target over 4 wk',
-                                )
-                              }
-                              hitSlop={4}
-                              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
-                            >
-                              <View
-                                style={{
-                                  width: 16,
-                                  height: 16,
-                                  borderRadius: 4,
-                                  borderWidth: 1.5,
-                                  borderColor: titrationOn ? colors.em : colors.border,
-                                  backgroundColor: titrationOn ? colors.em : 'transparent',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                }}
-                              >
-                                {titrationOn && (
-                                  <Icon name="check" size={10} color="#000" strokeWidth={3} />
-                                )}
-                              </View>
-                              <Text
-                                style={{
-                                  fontSize: 10,
-                                  color: colors.mutedHi,
-                                  fontWeight: '700',
-                                  letterSpacing: 0.6,
-                                  textTransform: 'uppercase',
-                                  fontFamily: fonts.bold,
-                                }}
-                              >
-                                Titration
-                              </Text>
-                            </Pressable>
-                            {titrationOn && (
-                              <TextInput
-                                value={titrationText}
-                                onChangeText={(v) => updateItemField(i, 'titration', v)}
-                                placeholder="e.g. 0.25 → 1.0 mg over 4 weeks"
-                                placeholderTextColor={colors.muted}
-                                style={[
-                                  IS,
-                                  {
-                                    flex: 1,
-                                    paddingVertical: 6,
-                                    paddingHorizontal: 8,
-                                    fontSize: 10.5,
-                                    fontFamily: fonts.mono,
-                                    fontWeight: '600',
-                                    color: colors.cyan,
-                                    borderColor: 'rgba(34,211,238,0.3)',
-                                  },
-                                ]}
-                              />
-                            )}
-                          </View>
-                        </View>
-                      );
-                    })
+                    stack.items.map((it, i) => (
+                      <CompoundEditRow
+                        key={i}
+                        item={it}
+                        onRemove={() => removeItem(i)}
+                        onUpdate={(k, v) => updateItemField(i, k, v)}
+                      />
+                    ))
                   )}
 
                   {/* Done button — changes auto-save, so this just dismisses. */}
@@ -1210,18 +1451,19 @@ export default function StacksScreen() {
               haptic('light');
               setShowCreate(true);
             }}
+            hitSlop={6}
             style={{
               backgroundColor: colors.em,
-              borderRadius: 10,
-              paddingVertical: 8,
-              paddingHorizontal: 12,
+              borderRadius: 12,
+              paddingVertical: 13,
+              paddingHorizontal: 18,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 5,
+              gap: 7,
             }}
           >
-            <Icon name="plus" size={13} color="#000" strokeWidth={2.5} />
-            <Text style={{ fontSize: 11.5, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.11 }}>
+            <Icon name="plus" size={16} color="#000" strokeWidth={2.6} />
+            <Text style={{ fontSize: 13.5, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
               New Stack
             </Text>
           </Pressable>

@@ -55,15 +55,20 @@ export function DatePickerField({
   value,
   onChange,
   maxDate = todayLocal(),
+  placeholder,
+  onClear,
 }: {
   value: string;
   onChange: (date: string) => void;
   maxDate?: string;
+  placeholder?: string;
+  onClear?: () => void;
 }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const sel = parseYmd(value);
   const [shown, setShown] = useState<{ y: number; m: number }>({ y: sel.y, m: sel.m });
+  const isEmpty = !value;
 
   const openPicker = () => {
     const s = parseYmd(value);
@@ -130,10 +135,32 @@ export function DatePickerField({
         }}
       >
         <Icon name="cal" size={15} color={colors.mutedHi} />
-        <Text style={{ flex: 1, fontSize: 14, color: colors.white, fontFamily: fonts.bold, fontWeight: '700' }}>
-          {friendlyLabel(value)}
+        <Text
+          style={{
+            flex: 1,
+            fontSize: 14,
+            color: isEmpty ? colors.muted : colors.white,
+            fontFamily: fonts.bold,
+            fontWeight: '700',
+          }}
+        >
+          {isEmpty ? placeholder ?? 'Pick a date' : friendlyLabel(value)}
         </Text>
-        <Icon name="chevD" size={13} color={colors.mutedHi} />
+        {!isEmpty && onClear ? (
+          <Pressable
+            onPress={(e) => {
+              e.stopPropagation();
+              haptic('tick');
+              onClear();
+            }}
+            hitSlop={8}
+            style={{ padding: 2 }}
+          >
+            <Icon name="x" size={12} color={colors.muted} />
+          </Pressable>
+        ) : (
+          <Icon name="chevD" size={13} color={colors.mutedHi} />
+        )}
       </Pressable>
 
       {open && (
