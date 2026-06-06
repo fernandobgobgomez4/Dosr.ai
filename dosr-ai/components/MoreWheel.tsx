@@ -57,20 +57,19 @@ export const WHEEL_ITEMS: WheelItem[] = [
 // ── Dial geometry ──────────────────────────────────────────────────────────
 const N = WHEEL_ITEMS.length; // 8
 const SECTOR_DEG = 360 / N; // 45° per wedge
-const INNER_R = 58; // inner radius of the wedge ring
-const OUTER_R = 132; // outer radius
-const HUB_R = 48; // dark centre hub (cancel zone)
-const LABEL_R = 110; // label sits near the outer rim
-const ICON_R = 84; // icon sits between hub and label
-const GLOW_PAD = 24; // extra SVG canvas room for the glow bloom
+const INNER_R = 74; // inner radius of the wedge ring
+const OUTER_R = 168; // outer radius (much larger dial)
+const HUB_R = 60; // dark centre hub (cancel zone) — hosts the mascot face
+const CONTENT_R = 121; // radius where each tile's icon+label stack is centred
+const GLOW_PAD = 26; // extra SVG canvas room for the glow bloom
 const SVG = (OUTER_R + GLOW_PAD) * 2; // square canvas
 const SVG_C = SVG / 2; // canvas centre (== wheel centre in local coords)
 
 // Bouncy "pop" applied to the hot wedge — it lifts outward along its own
-// mid-angle and scales up, springing into place.
-const POP = 10; // outward travel in px
-const POP_SCALE = 0.07; // extra scale at full pop
-const POP_SPRING = { damping: 11, stiffness: 210, mass: 0.55 } as const;
+// mid-angle and scales up, springing into place. Tight + snappy for response.
+const POP = 14; // outward travel in px
+const POP_SCALE = 0.08; // extra scale at full pop
+const POP_SPRING = { damping: 12, stiffness: 260, mass: 0.5 } as const;
 
 // Hit-test band + a movement dead zone so a touch that never really drags
 // resolves to "no sector" (→ close, not navigate).
@@ -134,8 +133,7 @@ const SECTORS = WHEEL_ITEMS.map((it, i) => {
   const center = -90 + i * SECTOR_DEG;
   const a0 = center - SECTOR_DEG / 2;
   const a1 = center + SECTOR_DEG / 2;
-  const lab = polar(SVG_C, SVG_C, LABEL_R, center);
-  const ico = polar(SVG_C, SVG_C, ICON_R, center);
+  const cp = polar(SVG_C, SVG_C, CONTENT_R, center); // single icon+label anchor
   const rad = (center * Math.PI) / 180;
   return {
     item: it,
@@ -143,11 +141,9 @@ const SECTORS = WHEEL_ITEMS.map((it, i) => {
     // Two expanding bloom layers behind the hot wedge → soft neon glow.
     glow1: annular(INNER_R - 8, OUTER_R + 13, a0, a1),
     glow2: annular(INNER_R - 14, OUTER_R + 22, a0, a1),
-    labX: lab.x,
-    labY: lab.y,
-    icoX: ico.x,
-    icoY: ico.y,
-    dirX: Math.cos(rad), // outward unit direction (for the pop)
+    cpx: cp.x,
+    cpy: cp.y,
+    dirX: Math.cos(rad), // outward unit direction (pop + eye tracking)
     dirY: Math.sin(rad),
   };
 });
@@ -207,11 +203,11 @@ export function MoreWheelOverlay() {
   useEffect(() => {
     if (active) {
       setMounted(true);
-      openness.value = withTiming(1, { duration: 140, easing: Easing.out(Easing.quad) });
+      openness.value = withTiming(1, { duration: 95, easing: Easing.out(Easing.cubic) });
     } else if (mounted) {
       openness.value = withTiming(
         0,
-        { duration: 100, easing: Easing.in(Easing.quad) },
+        { duration: 85, easing: Easing.in(Easing.quad) },
         (finished) => {
           if (finished) runOnJS(setMounted)(false);
         },
@@ -227,7 +223,7 @@ export function MoreWheelOverlay() {
       dy.value = withSpring(s.dirY, POP_SPRING);
       pop.value = withSpring(1, POP_SPRING);
     } else {
-      pop.value = withTiming(0, { duration: 90 });
+      pop.value = withTiming(0, { duration: 70 });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hot]);
@@ -256,6 +252,9 @@ export function MoreWheelOverlay() {
 
   const hotItem = hot >= 0 ? WHEEL_ITEMS[hot] : null;
   const hubAccent = hotItem ? hotItem.c : colors.em;
+  // Pupil offset — the mascot's eyes look toward the wedge under the finger.
+  const eyePx = hot >= 0 ? SECTORS[hot].dirX * 3.4 : 0;
+  const eyePy = hot >= 0 ? SECTORS[hot].dirY * 3.4 : 0;
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -317,64 +316,67 @@ export function MoreWheelOverlay() {
           ))}
 
           {/* Centre hub — accent glow ring (tints to the hot tool), dark disc,
-              mascot face. */}
-          <Circle cx={SVG_C} cy={SVG_C} r={HUB_R + 11} fill={hubAccent} opacity={0.07} />
-          <Circle cx={SVG_C} cy={SVG_C} r={HUB_R + 5} fill={hubAccent} opacity={0.13} />
+              and the mascot's face. The pupils shift toward whichever wedge is
+              held, so the mascot "looks at" the option under your finger. */}
+          <Circle cx={SVG_C} cy={SVG_C} r={HUB_R + 13} fill={hubAccent} opacity={0.07} />
+          <Circle cx={SVG_C} cy={SVG_C} r={HUB_R + 6} fill={hubAccent} opacity={0.13} />
           <Circle cx={SVG_C} cy={SVG_C} r={HUB_R} fill="#0b0d0c" stroke={hubAccent} strokeWidth={2} />
-          <Circle cx={SVG_C - 6} cy={SVG_C - 3} r={2.1} fill="#e2e8e0" />
-          <Circle cx={SVG_C + 6} cy={SVG_C - 3} r={2.1} fill="#e2e8e0" />
+          {/* blush — tints to the held tool */}
+          <Circle cx={SVG_C - 27} cy={SVG_C + 9} r={5} fill={hubAccent} opacity={hot >= 0 ? 0.5 : 0.26} />
+          <Circle cx={SVG_C + 27} cy={SVG_C + 9} r={5} fill={hubAccent} opacity={hot >= 0 ? 0.5 : 0.26} />
+          {/* eyes (sclera) */}
+          <Circle cx={SVG_C - 15} cy={SVG_C - 8} r={6.4} fill="#e8ece8" />
+          <Circle cx={SVG_C + 15} cy={SVG_C - 8} r={6.4} fill="#e8ece8" />
+          {/* pupils — offset toward the held wedge */}
+          <Circle cx={SVG_C - 15 + eyePx} cy={SVG_C - 8 + eyePy} r={3} fill="#0b0d0c" />
+          <Circle cx={SVG_C + 15 + eyePx} cy={SVG_C - 8 + eyePy} r={3} fill="#0b0d0c" />
+          {/* smile — a touch happier when a tool is held */}
           <Path
-            d={`M ${SVG_C - 7} ${SVG_C + 3} Q ${SVG_C} ${SVG_C + 9} ${SVG_C + 7} ${SVG_C + 3}`}
-            stroke="#e2e8e0"
-            strokeWidth={2}
+            d={
+              hot >= 0
+                ? `M ${SVG_C - 11} ${SVG_C + 12} Q ${SVG_C} ${SVG_C + 21} ${SVG_C + 11} ${SVG_C + 12}`
+                : `M ${SVG_C - 9} ${SVG_C + 13} Q ${SVG_C} ${SVG_C + 18} ${SVG_C + 9} ${SVG_C + 13}`
+            }
+            stroke="#e8ece8"
+            strokeWidth={2.2}
             strokeLinecap="round"
             fill="none"
           />
         </Svg>
 
-        {/* Inactive icon (inner) + label (outer) overlays. The hot one is drawn
-            in the popped layer below so it lifts with the wedge. */}
+        {/* Each tile is one icon-above-label stack, centred on the wedge's
+            mid-angle at CONTENT_R — so every tile has identical icon↔text
+            spacing. The hot one renders in the popped layer so it lifts. */}
         {SECTORS.map((s, i) =>
           i === hot ? null : (
-            <React.Fragment key={s.item.route}>
-              <View
+            <View
+              key={s.item.route}
+              style={{
+                position: 'absolute',
+                left: s.cpx - 38,
+                top: s.cpy - 25,
+                width: 76,
+                height: 50,
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 4,
+              }}
+            >
+              <Icon name={s.item.ic} size={26} color={s.item.c} strokeWidth={1.9} />
+              <Text
+                numberOfLines={1}
                 style={{
-                  position: 'absolute',
-                  left: s.icoX - 15,
-                  top: s.icoY - 15,
-                  width: 30,
-                  height: 30,
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  fontSize: 11.5,
+                  fontWeight: '800',
+                  fontFamily: fonts.bold,
+                  letterSpacing: -0.1,
+                  color: s.item.c,
+                  opacity: 0.85,
                 }}
               >
-                <Icon name={s.item.ic} size={21} color={s.item.c} strokeWidth={1.9} />
-              </View>
-              <View
-                style={{
-                  position: 'absolute',
-                  left: s.labX - 34,
-                  top: s.labY - 9,
-                  width: 68,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    fontSize: 10.5,
-                    fontWeight: '800',
-                    fontFamily: fonts.bold,
-                    letterSpacing: -0.1,
-                    color: s.item.c,
-                    opacity: 0.82,
-                  }}
-                >
-                  {s.item.l}
-                </Text>
-              </View>
-            </React.Fragment>
+                {s.item.l}
+              </Text>
+            </View>
           ),
         )}
 
@@ -397,30 +399,20 @@ export function MoreWheelOverlay() {
             <View
               style={{
                 position: 'absolute',
-                left: SECTORS[hot].icoX - 15,
-                top: SECTORS[hot].icoY - 15,
-                width: 30,
-                height: 30,
+                left: SECTORS[hot].cpx - 38,
+                top: SECTORS[hot].cpy - 25,
+                width: 76,
+                height: 50,
                 alignItems: 'center',
                 justifyContent: 'center',
+                gap: 4,
               }}
             >
-              <Icon name={hotItem.ic} size={22} color={hotItem.c} strokeWidth={2.4} filled />
-            </View>
-            <View
-              style={{
-                position: 'absolute',
-                left: SECTORS[hot].labX - 34,
-                top: SECTORS[hot].labY - 9,
-                width: 68,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
+              <Icon name={hotItem.ic} size={28} color={hotItem.c} strokeWidth={2.4} filled />
               <Text
                 numberOfLines={1}
                 style={{
-                  fontSize: 10.5,
+                  fontSize: 12,
                   fontWeight: '800',
                   fontFamily: fonts.bold,
                   letterSpacing: -0.1,
