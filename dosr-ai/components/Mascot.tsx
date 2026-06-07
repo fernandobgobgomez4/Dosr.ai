@@ -23,6 +23,8 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
+  withSequence,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { useRouter, usePathname } from 'expo-router';
@@ -250,8 +252,36 @@ export function Mascot({ pose = 'idle', size = 96, accent, lookAt = { x: 0, y: 0
       true,
     );
   }, [t]);
+
+  // Idle sway — a subtle continuous tilt so the character feels alive even at
+  // rest (rotation, not scale, so it doesn't pixelate the SVG).
+  const sway = useSharedValue(0);
+  useEffect(() => {
+    sway.value = withRepeat(
+      withTiming(1, { duration: 3200, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      true,
+    );
+  }, [sway]);
+
+  // Reaction pop — a quick spring scale-pop fired whenever the expression
+  // (pose) changes, so reactions read as animated rather than a hard cut. This
+  // is a ONE-SHOT transient pop (settles in ~300ms), not a continuous scale
+  // loop, so the pixelation rule from the earlier fix still holds.
+  const pop = useSharedValue(1);
+  useEffect(() => {
+    pop.value = withSequence(
+      withTiming(1.12, { duration: 110, easing: Easing.out(Easing.quad) }),
+      withSpring(1, { damping: 6, stiffness: 220, mass: 0.5 }),
+    );
+  }, [pose, pop]);
+
   const floatStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: -3 * t.value }],
+    transform: [
+      { translateY: -3 * t.value },
+      { rotate: `${(sway.value - 0.5) * 3}deg` },
+      { scale: pop.value },
+    ],
   }));
 
   return (
