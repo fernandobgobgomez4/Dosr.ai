@@ -25,6 +25,7 @@ import {
   WHEEL_ITEMS,
   type WheelLayout,
 } from './MoreWheel';
+import { sectorDir, setTransitionDir } from '../lib/transition';
 
 export const TAB_BAR_VISUAL_HEIGHT = 58;
 
@@ -103,6 +104,10 @@ export function TabBar() {
       wheel.close();
       if (s >= 0) {
         haptic('medium');
+        // The destination flies in from the direction of the wedge picked
+        // (settings = up, history = right, labs = left, etc.).
+        const d = sectorDir(s);
+        setTransitionDir(d.dx, d.dy);
         router.push(`/more/${WHEEL_ITEMS[s].route}` as never);
       } else {
         haptic('soft');
