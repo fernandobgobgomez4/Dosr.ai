@@ -12,7 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
@@ -20,6 +20,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
+import { MOTION } from '../../lib/motion';
 import { fonts } from '../../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES } from '../../lib/compounds';
 import { INJECTION_SITES } from '../../lib/sites';
@@ -964,8 +965,11 @@ export default function DoseLogScreen() {
                     ? INJECTION_SITES.find((s) => s.id === d.site)?.name
                     : null;
                   return (
-                    <View
+                    <Animated.View
                       key={d.id}
+                      entering={FadeInDown.duration(MOTION.duration.base)}
+                      exiting={FadeOut.duration(MOTION.duration.fast)}
+                      layout={LinearTransition.springify()}
                       style={{
                         backgroundColor: colors.card,
                         borderWidth: 1,
@@ -1053,7 +1057,7 @@ export default function DoseLogScreen() {
                           </Pressable>
                         </View>
                       </View>
-                    </View>
+                    </Animated.View>
                   );
                 })}
               </View>

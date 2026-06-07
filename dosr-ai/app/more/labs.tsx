@@ -6,9 +6,9 @@
 // Serum hosts the pharmacokinetic curves from PharmacokineticsScreen
 // (App.jsx:9281).
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
@@ -30,6 +30,8 @@ import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { SerumLevelsView } from '../../components/SerumLevelsView';
 import { BloodworkUploadSheet, type BloodworkDraw } from '../../components/BloodworkUploadSheet';
 import { useWinFeedback } from '../../components/winFeedback';
+import { useSelectPop } from '../../components/SelectPop';
+import { MOTION } from '../../lib/motion';
 
 // ── Small primitive: 1/3-width stat tile used in the Overview summary card.
 function SummaryStat({ label, count, color }: { label: string; count: number; color: string }) {
@@ -444,6 +446,122 @@ function MarkerRow({
   );
 }
 
+// ── Overview draw chip — own component so useSelectPop is one-per-chip. Also
+// the list-mutation item: its outer Animated.View carries entering/exiting/
+// layout so newly-uploaded draws animate in and reflow their siblings.
+function OverviewDrawChip({
+  draw,
+  selected,
+  onPress,
+}: {
+  draw: BloodworkDraw;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const popStyle = useSelectPop(selected);
+  return (
+    <Animated.View
+      entering={FadeInDown.duration(MOTION.duration.base)}
+      exiting={FadeOut.duration(MOTION.duration.fast)}
+      layout={LinearTransition.springify()}
+    >
+      <Pressable
+        onPress={onPress}
+        hitSlop={6}
+        style={{
+          backgroundColor: selected ? colors.emDim : colors.card,
+          borderWidth: 1,
+          borderColor: selected ? colors.emLine : colors.border,
+          borderRadius: 10,
+          paddingVertical: 9,
+          paddingHorizontal: 11,
+        }}
+      >
+        <Animated.View style={popStyle}>
+          <Text
+            style={{
+              fontSize: 11,
+              fontWeight: '800',
+              fontFamily: fonts.bold,
+              color: selected ? colors.em : colors.mutedHi,
+              letterSpacing: -0.055,
+            }}
+          >
+            {draw.label}
+          </Text>
+          <Text
+            style={{
+              fontSize: 9.5,
+              color: colors.mutedHi,
+              fontFamily: fonts.mono,
+              marginTop: 1,
+              fontWeight: '500',
+            }}
+          >
+            {draw.date}
+          </Text>
+        </Animated.View>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+// ── Compare-tab draw chip — own component so useSelectPop is one-per-chip.
+function CompareDrawChip({
+  draw,
+  selected,
+  accent,
+  onPress,
+}: {
+  draw: BloodworkDraw;
+  selected: boolean;
+  accent: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const popStyle = useSelectPop(selected);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      style={{
+        backgroundColor: selected ? `${accent}22` : colors.bg,
+        borderWidth: 1,
+        borderColor: selected ? `${accent}55` : colors.border,
+        borderRadius: 8,
+        paddingVertical: 9,
+        paddingHorizontal: 10,
+      }}
+    >
+      <Animated.View style={popStyle}>
+        <Text
+          style={{
+            fontSize: 11,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            color: selected ? accent : colors.mutedHi,
+            letterSpacing: -0.055,
+          }}
+        >
+          {draw.label}
+        </Text>
+        <Text
+          style={{
+            fontSize: 9,
+            fontWeight: '500',
+            fontFamily: fonts.mono,
+            color: colors.mutedHi,
+            marginTop: 1,
+          }}
+        >
+          {draw.date}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 // ── Compare-tab picker (draw selector for Pre / On)
 function ComparePicker({
   label,
@@ -485,50 +603,18 @@ function ComparePicker({
         {label}
       </Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
-        {draws.map((d, i) => {
-          const sel = value === i;
-          return (
-            <Pressable
-              key={d.id}
-              onPress={() => {
-                haptic('tick');
-                onChange(i);
-              }}
-              hitSlop={6}
-              style={{
-                backgroundColor: sel ? `${accent}22` : colors.bg,
-                borderWidth: 1,
-                borderColor: sel ? `${accent}55` : colors.border,
-                borderRadius: 8,
-                paddingVertical: 9,
-                paddingHorizontal: 10,
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 11,
-                  fontWeight: '700',
-                  fontFamily: fonts.bold,
-                  color: sel ? accent : colors.mutedHi,
-                  letterSpacing: -0.055,
-                }}
-              >
-                {d.label}
-              </Text>
-              <Text
-                style={{
-                  fontSize: 9,
-                  fontWeight: '500',
-                  fontFamily: fonts.mono,
-                  color: colors.mutedHi,
-                  marginTop: 1,
-                }}
-              >
-                {d.date}
-              </Text>
-            </Pressable>
-          );
-        })}
+        {draws.map((d, i) => (
+          <CompareDrawChip
+            key={d.id}
+            draw={d}
+            selected={value === i}
+            accent={accent}
+            onPress={() => {
+              haptic('tick');
+              onChange(i);
+            }}
+          />
+        ))}
       </ScrollView>
     </View>
   );
@@ -1046,50 +1132,17 @@ function BloodworkView() {
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={{ gap: 6, paddingBottom: 2 }}
               >
-                {sortedDraws.map((d, i) => {
-                  const active = drawIdx === i;
-                  return (
-                    <Pressable
-                      key={d.id}
-                      onPress={() => {
-                        haptic('tick');
-                        setDrawIdx(i);
-                      }}
-                      hitSlop={6}
-                      style={{
-                        backgroundColor: active ? colors.emDim : colors.card,
-                        borderWidth: 1,
-                        borderColor: active ? colors.emLine : colors.border,
-                        borderRadius: 10,
-                        paddingVertical: 9,
-                        paddingHorizontal: 11,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 11,
-                          fontWeight: '800',
-                          fontFamily: fonts.bold,
-                          color: active ? colors.em : colors.mutedHi,
-                          letterSpacing: -0.055,
-                        }}
-                      >
-                        {d.label}
-                      </Text>
-                      <Text
-                        style={{
-                          fontSize: 9.5,
-                          color: colors.mutedHi,
-                          fontFamily: fonts.mono,
-                          marginTop: 1,
-                          fontWeight: '500',
-                        }}
-                      >
-                        {d.date}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                {sortedDraws.map((d, i) => (
+                  <OverviewDrawChip
+                    key={d.id}
+                    draw={d}
+                    selected={drawIdx === i}
+                    onPress={() => {
+                      haptic('tick');
+                      setDrawIdx(i);
+                    }}
+                  />
+                ))}
               </ScrollView>
               </Animated.View>
 

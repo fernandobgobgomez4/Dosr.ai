@@ -25,6 +25,7 @@ import { compoundByName } from '../lib/compounds';
 import { DosrLogo, DosrWordmark } from '../components/Brand';
 import { Icon } from '../components/Icon';
 import { Bounce } from '../components/Bounce';
+import { useSelectPop } from '../components/SelectPop';
 import { useWinFeedback } from '../components/winFeedback';
 
 // ── Data, ported verbatim from App.jsx.txt:14971+ ──────────────────────────
@@ -150,6 +151,95 @@ function AgeSlider({
         />
       </View>
     </GestureDetector>
+  );
+}
+
+// One ft/cm or lb/kg toggle button. Its own component so useSelectPop is called
+// once per button (not inside the unitToggle .map()), giving a scale-pop on the
+// false→true select transition. Outer Pressable + layout stay unchanged.
+function UnitButton({
+  unit,
+  selected,
+  onPick,
+}: {
+  unit: string;
+  selected: boolean;
+  onPick: (u: string) => void;
+}) {
+  const { colors } = useTheme();
+  const popStyle = useSelectPop(selected);
+  return (
+    <Pressable
+      onPress={() => onPick(unit)}
+      hitSlop={6}
+      style={{
+        backgroundColor: selected ? colors.em : 'transparent',
+        borderRadius: 5,
+        paddingVertical: 9,
+        paddingHorizontal: 12,
+      }}
+    >
+      <Animated.View style={popStyle}>
+        <Text
+          style={{
+            color: selected ? '#000' : colors.mutedHi,
+            fontSize: 10,
+            fontWeight: '800',
+            fontFamily: fonts.mono,
+            letterSpacing: 0.4,
+          }}
+        >
+          {unit.toUpperCase()}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+// One goal-selection chip. Its own component so useSelectPop is called once per
+// chip (not inside the goals .map()); the chip content scale-pops on select.
+function GoalChip({
+  goal,
+  selected,
+  onToggle,
+}: {
+  goal: { id: string; l: string; e: string };
+  selected: boolean;
+  onToggle: (id: string) => void;
+}) {
+  const { colors } = useTheme();
+  const popStyle = useSelectPop(selected);
+  return (
+    <Pressable
+      onPress={() => onToggle(goal.id)}
+      style={{
+        flexBasis: '47%',
+        flexGrow: 1,
+        backgroundColor: selected ? colors.emDim : colors.card,
+        borderWidth: 1,
+        borderColor: selected ? colors.em : colors.border,
+        borderRadius: 13,
+        paddingVertical: 14,
+        paddingHorizontal: 12,
+        alignItems: 'center',
+      }}
+    >
+      <Animated.View style={[{ alignItems: 'center' }, popStyle]}>
+        <Text style={{ fontSize: 26 }}>{goal.e}</Text>
+        <Text
+          style={{
+            fontSize: 12,
+            color: selected ? colors.em : colors.text,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            marginTop: 6,
+            letterSpacing: -0.12,
+          }}
+        >
+          {goal.l}
+        </Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -343,34 +433,9 @@ export default function Onboarding() {
         padding: 3,
       }}
     >
-      {units.map((u) => {
-        const sel = selected === u;
-        return (
-          <Pressable
-            key={u}
-            onPress={() => onPick(u)}
-            hitSlop={6}
-            style={{
-              backgroundColor: sel ? colors.em : 'transparent',
-              borderRadius: 5,
-              paddingVertical: 9,
-              paddingHorizontal: 12,
-            }}
-          >
-            <Text
-              style={{
-                color: sel ? '#000' : colors.mutedHi,
-                fontSize: 10,
-                fontWeight: '800',
-                fontFamily: fonts.mono,
-                letterSpacing: 0.4,
-              }}
-            >
-              {u.toUpperCase()}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {units.map((u) => (
+        <UnitButton key={u} unit={u} selected={selected === u} onPick={onPick} />
+      ))}
     </View>
   );
 
@@ -888,40 +953,14 @@ export default function Onboarding() {
                 <Text style={stepTitle}>What are your goals?</Text>
                 <Text style={stepSub}>Select all that apply — we&apos;ll tailor your dashboard.</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
-                  {GOAL_OPTIONS.map((g) => {
-                    const sel = goals.includes(g.id);
-                    return (
-                      <Pressable
-                        key={g.id}
-                        onPress={() => toggleGoal(g.id)}
-                        style={{
-                          flexBasis: '47%',
-                          flexGrow: 1,
-                          backgroundColor: sel ? colors.emDim : colors.card,
-                          borderWidth: 1,
-                          borderColor: sel ? colors.em : colors.border,
-                          borderRadius: 13,
-                          paddingVertical: 14,
-                          paddingHorizontal: 12,
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Text style={{ fontSize: 26 }}>{g.e}</Text>
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            color: sel ? colors.em : colors.text,
-                            fontWeight: '700',
-                            fontFamily: fonts.bold,
-                            marginTop: 6,
-                            letterSpacing: -0.12,
-                          }}
-                        >
-                          {g.l}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                  {GOAL_OPTIONS.map((g) => (
+                    <GoalChip
+                      key={g.id}
+                      goal={g}
+                      selected={goals.includes(g.id)}
+                      onToggle={toggleGoal}
+                    />
+                  ))}
                 </View>
                 <Text
                   style={{

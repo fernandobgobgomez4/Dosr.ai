@@ -3,7 +3,6 @@
 // LibScreen + CompoundDetailView (App.jsx.txt:13354, 13052).
 import React, { useMemo, useState } from 'react';
 import {
-  FlatList,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -14,9 +13,14 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  LinearTransition,
+} from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
+import { useSelectPop } from '../../components/SelectPop';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, type Compound } from '../../lib/compounds';
 import type { CustomCompound } from '../../lib/AppDataContext';
@@ -1048,6 +1052,7 @@ function CustomCompoundSheet({
     accent?: string;
   }) => {
     const tint = accent || colors.em;
+    const popStyle = useSelectPop(active);
     return (
       <Pressable
         onPress={() => {
@@ -1064,17 +1069,19 @@ function CustomCompoundSheet({
           paddingHorizontal: 12,
         }}
       >
-        <Text
-          style={{
-            fontSize: 12.5,
-            fontWeight: '700',
-            fontFamily: fonts.bold,
-            color: active ? tint : colors.text,
-            letterSpacing: -0.06,
-          }}
-        >
-          {label}
-        </Text>
+        <Animated.View style={popStyle}>
+          <Text
+            style={{
+              fontSize: 12.5,
+              fontWeight: '700',
+              fontFamily: fonts.bold,
+              color: active ? tint : colors.text,
+              letterSpacing: -0.06,
+            }}
+          >
+            {label}
+          </Text>
+        </Animated.View>
       </Pressable>
     );
   };
@@ -1737,6 +1744,67 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
+// Category filter chip — extracted so useSelectPop runs once per chip (hook
+// rules: never call it inside the tabs.map() callback). Content scale-pops on
+// the false→true select transition; the outer Pressable layout is unchanged.
+function FilterChip({
+  label,
+  count,
+  active,
+  activeBg,
+  onPress,
+}: {
+  label: string;
+  count: number;
+  active: boolean;
+  activeBg: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const popStyle = useSelectPop(active);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      style={{
+        backgroundColor: active ? activeBg : colors.card,
+        borderWidth: 1,
+        borderColor: active ? 'transparent' : colors.border,
+        borderRadius: 9,
+        paddingVertical: 9,
+        paddingHorizontal: 12,
+      }}
+    >
+      <Animated.View
+        style={[popStyle, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}
+      >
+        <Text
+          style={{
+            fontSize: 11,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            letterSpacing: -0.11,
+            color: active ? '#000' : colors.text,
+          }}
+        >
+          {label}
+        </Text>
+        <Text
+          style={{
+            fontSize: 9.5,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            opacity: 0.7,
+            color: active ? '#000' : colors.text,
+          }}
+        >
+          {count}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 export default function LibraryScreen() {
   const { colors } = useTheme();
   const { customCompounds, addCustomCompound } = useAppData();
@@ -1927,48 +1995,17 @@ export default function LibraryScreen() {
           const active = cat === t.id;
           const activeBg = t.id === 'all' ? colors.em : t.c || colors.em;
           return (
-            <Pressable
+            <FilterChip
               key={t.id}
+              label={t.l}
+              count={catCount(t.id)}
+              active={active}
+              activeBg={activeBg}
               onPress={() => {
                 haptic('light');
                 setCat(t.id);
               }}
-              hitSlop={6}
-              style={{
-                backgroundColor: active ? activeBg : colors.card,
-                borderWidth: 1,
-                borderColor: active ? 'transparent' : colors.border,
-                borderRadius: 9,
-                paddingVertical: 9,
-                paddingHorizontal: 12,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 11,
-                  fontWeight: '700',
-                  fontFamily: fonts.bold,
-                  letterSpacing: -0.11,
-                  color: active ? '#000' : colors.text,
-                }}
-              >
-                {t.l}
-              </Text>
-              <Text
-                style={{
-                  fontSize: 9.5,
-                  fontWeight: '700',
-                  fontFamily: fonts.bold,
-                  opacity: 0.7,
-                  color: active ? '#000' : colors.text,
-                }}
-              >
-                {catCount(t.id)}
-              </Text>
-            </Pressable>
+            />
           );
         })}
         </ScrollView>
@@ -2004,13 +2041,18 @@ export default function LibraryScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <FlatList
+      <Animated.FlatList
         data={list}
         keyExtractor={(item) => String(item.id)}
         ListHeaderComponent={header}
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 11 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        // Smooth reflow when rows are added/removed (e.g. a custom compound is
+        // created or a filter narrows the list). FlatList recycling makes
+        // per-item entering/exiting unreliable, so we use the recycler-safe
+        // layout-animation hook instead.
+        itemLayoutAnimation={LinearTransition.springify()}
         renderItem={({ item }) => {
           const meta = categoryMeta(item.cat);
           const barColor = item.custom ? colors.violet : meta.c;

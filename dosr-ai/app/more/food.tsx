@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
@@ -30,6 +30,8 @@ import {
   type NutritionGoals,
 } from '../../lib/demographics';
 import { Icon } from '../../components/Icon';
+import { useSelectPop } from '../../components/SelectPop';
+import { MOTION } from '../../lib/motion';
 import { DemographicsSheet } from '../../components/DemographicsSheet';
 import { useWinFeedback } from '../../components/winFeedback';
 import { Bounce } from '../../components/Bounce';
@@ -235,6 +237,48 @@ function FoodRow({
         <Icon name="star" size={14} color={fav ? '#fbbf24' : colors.mutedHi} filled={fav} />
       </Pressable>
     </View>
+  );
+}
+
+// ── Add Food tab button — own component so useSelectPop runs once per tab ─────
+function AddFoodTab({
+  tab,
+  active,
+  onPress,
+}: {
+  tab: { id: string; l: string; ic: 'search' | 'calc' | 'heart' };
+  active: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const pop = useSelectPop(active);
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        flex: 1,
+        backgroundColor: active ? colors.em : 'transparent',
+        borderRadius: 8,
+        paddingVertical: 12,
+        minHeight: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: 5 }, pop]}>
+        <Icon name={tab.ic} size={11} color={active ? '#000' : colors.mutedHi} filled={active} />
+        <Text
+          style={{
+            fontSize: 11,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            color: active ? '#000' : colors.mutedHi,
+          }}
+        >
+          {tab.l}
+        </Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -494,38 +538,14 @@ function AddFoodSheet({
                       marginBottom: 12,
                     }}
                   >
-                    {TABS.map((t) => {
-                      const active = tab === t.id;
-                      return (
-                        <Pressable
-                          key={t.id}
-                          onPress={() => setTab(t.id as any)}
-                          style={{
-                            flex: 1,
-                            backgroundColor: active ? colors.em : 'transparent',
-                            borderRadius: 8,
-                            paddingVertical: 12,
-                            minHeight: 44,
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 5,
-                          }}
-                        >
-                          <Icon name={t.ic} size={11} color={active ? '#000' : colors.mutedHi} filled={active} />
-                          <Text
-                            style={{
-                              fontSize: 11,
-                              fontWeight: '700',
-                              fontFamily: fonts.bold,
-                              color: active ? '#000' : colors.mutedHi,
-                            }}
-                          >
-                            {t.l}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
+                    {TABS.map((t) => (
+                      <AddFoodTab
+                        key={t.id}
+                        tab={t}
+                        active={tab === t.id}
+                        onPress={() => setTab(t.id as any)}
+                      />
+                    ))}
                   </View>
 
                   {tab === 'search' && (
@@ -1670,8 +1690,11 @@ export default function NutritionScreen() {
                     const food = findFood(item.foodId);
                     if (!food) return null;
                     return (
-                      <View
+                      <Animated.View
                         key={item.id}
+                        entering={FadeInDown.duration(MOTION.duration.base)}
+                        exiting={FadeOut.duration(MOTION.duration.fast)}
+                        layout={LinearTransition.springify()}
                         style={{
                           flexDirection: 'row',
                           justifyContent: 'space-between',
@@ -1698,7 +1721,7 @@ export default function NutritionScreen() {
                         <Pressable onPress={() => removeLog(item.id)} hitSlop={6} style={{ padding: 5 }}>
                           <Icon name="x" size={11} color={colors.muted} />
                         </Pressable>
-                      </View>
+                      </Animated.View>
                     );
                   })}
                 </View>

@@ -14,10 +14,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
+import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { usePersistentState } from '../../lib/storage';
 import { haptic } from '../../lib/haptics';
+import { useSelectPop } from '../../components/SelectPop';
+import { MOTION } from '../../lib/motion';
 import { fonts } from '../../lib/theme';
 import {
   INJECTION_SITES,
@@ -105,6 +108,40 @@ function BodyMap({
         })}
       </Svg>
     </View>
+  );
+}
+
+// ── Route filter chip — own component so useSelectPop is one-per-chip. ─────────
+function RouteFilterChip({
+  label,
+  active,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const popStyle = useSelectPop(active);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      style={{
+        backgroundColor: active ? colors.emDim : 'transparent',
+        borderWidth: 1,
+        borderColor: active ? colors.emLine : 'transparent',
+        borderRadius: 7,
+        paddingVertical: 9,
+        paddingHorizontal: 12,
+      }}
+    >
+      <Animated.View style={popStyle}>
+        <Text style={{ fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.mutedHi }}>
+          {label}
+        </Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -346,6 +383,51 @@ function SelectedSiteCard({
         </Text>
       </Pressable>
     </View>
+  );
+}
+
+// ── Site option row — own component so useSelectPop is one-per-chip. ──────────
+function SiteOptionRow({
+  site,
+  active,
+  onPress,
+}: {
+  site: InjectionSite;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const popStyle = useSelectPop(active);
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        backgroundColor: active ? colors.emDim : colors.card,
+        borderWidth: 1,
+        borderColor: active ? colors.emLine : colors.border,
+        borderRadius: 9,
+        paddingVertical: 8,
+        paddingHorizontal: 11,
+      }}
+    >
+      <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: 9 }, popStyle]}>
+        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: active ? colors.em : colors.muted }} />
+        <Text
+          style={{
+            flex: 1,
+            fontSize: 11.5,
+            fontWeight: active ? '700' : '600',
+            color: active ? colors.white : colors.text,
+            fontFamily: active ? fonts.bold : fonts.regular,
+          }}
+        >
+          {site.name}
+        </Text>
+        <Text style={{ fontSize: 9, color: routeColor(site.route), fontWeight: '800', fontFamily: fonts.bold, letterSpacing: 0.45 }}>
+          {site.route}
+        </Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -619,44 +701,14 @@ function SiteLogModal({
 
               <Text style={LS}>Site</Text>
               <View style={{ gap: 5, marginBottom: 13 }}>
-                {INJECTION_SITES.map((site) => {
-                  const active = siteId === site.id;
-                  return (
-                    <Pressable
-                      key={site.id}
-                      onPress={() => setSiteId(site.id)}
-                      style={{
-                        backgroundColor: active ? colors.emDim : colors.card,
-                        borderWidth: 1,
-                        borderColor: active ? colors.emLine : colors.border,
-                        borderRadius: 9,
-                        paddingVertical: 8,
-                        paddingHorizontal: 11,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 9,
-                      }}
-                    >
-                      <View
-                        style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: active ? colors.em : colors.muted }}
-                      />
-                      <Text
-                        style={{
-                          flex: 1,
-                          fontSize: 11.5,
-                          fontWeight: active ? '700' : '600',
-                          color: active ? colors.white : colors.text,
-                          fontFamily: active ? fonts.bold : fonts.regular,
-                        }}
-                      >
-                        {site.name}
-                      </Text>
-                      <Text style={{ fontSize: 9, color: routeColor(site.route), fontWeight: '800', fontFamily: fonts.bold, letterSpacing: 0.45 }}>
-                        {site.route}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                {INJECTION_SITES.map((site) => (
+                  <SiteOptionRow
+                    key={site.id}
+                    site={site}
+                    active={siteId === site.id}
+                    onPress={() => setSiteId(site.id)}
+                  />
+                ))}
               </View>
 
               <Bounce
@@ -1009,28 +1061,14 @@ export default function SiteTrackerScreen() {
                   borderColor: colors.border,
                 }}
               >
-                {['all', 'IM', 'SubQ'].map((f) => {
-                  const active = filter === f;
-                  return (
-                    <Pressable
-                      key={f}
-                      onPress={() => setFilter(f)}
-                      hitSlop={6}
-                      style={{
-                        backgroundColor: active ? colors.emDim : 'transparent',
-                        borderWidth: 1,
-                        borderColor: active ? colors.emLine : 'transparent',
-                        borderRadius: 7,
-                        paddingVertical: 9,
-                        paddingHorizontal: 12,
-                      }}
-                    >
-                      <Text style={{ fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.mutedHi }}>
-                        {f === 'all' ? 'All' : f}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                {['all', 'IM', 'SubQ'].map((f) => (
+                  <RouteFilterChip
+                    key={f}
+                    label={f === 'all' ? 'All' : f}
+                    active={filter === f}
+                    onPress={() => setFilter(f)}
+                  />
+                ))}
               </View>
             </View>
 
@@ -1174,8 +1212,11 @@ export default function SiteTrackerScreen() {
                   if (!site) return null;
                   const da = daysSince(log.date);
                   return (
-                    <View
+                    <Animated.View
                       key={log.id}
+                      entering={FadeInDown.duration(MOTION.duration.base)}
+                      exiting={FadeOut.duration(MOTION.duration.fast)}
+                      layout={LinearTransition.springify()}
                       style={{
                         backgroundColor: colors.card,
                         borderWidth: 1,
@@ -1218,7 +1259,7 @@ export default function SiteTrackerScreen() {
                       <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
                         {da === 0 ? 'Today' : da === 1 ? '1d ago' : `${da}d ago`}
                       </Text>
-                    </View>
+                    </Animated.View>
                   );
                 })
             )}

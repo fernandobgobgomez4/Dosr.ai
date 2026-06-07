@@ -16,15 +16,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Animated, {
   FadeIn,
+  FadeInDown,
+  FadeOut,
+  LinearTransition,
   runOnJS,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
+import type { Dose } from '../../lib/streak';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
 import {
@@ -39,6 +40,8 @@ import { Mascot } from '../../components/Mascot';
 import { InteractionsView } from '../../components/InteractionsView';
 import { Bounce } from '../../components/Bounce';
 import { useWinFeedback } from '../../components/winFeedback';
+import { useSelectPop } from '../../components/SelectPop';
+import { MOTION } from '../../lib/motion';
 
 const sevC = (s: number) => (s >= 7 ? '#fb7185' : s >= 4 ? '#fbbf24' : '#10b981');
 const QUICK_LOG_IDS = ['sleep', 'energy', 'mood', 'joint_pain', 'headache', 'libido'];
@@ -112,6 +115,132 @@ function SeveritySlider({ value, onChange }: { value: number; onChange: (v: numb
         />
       </View>
     </GestureDetector>
+  );
+}
+
+// Custom-symptom "System" selector chip — own component so useSelectPop is
+// called once per chip (never inside a .map() callback).
+function SystemChip({
+  sys,
+  selected,
+  onPress,
+}: {
+  sys: { id: string; c: string; l: string };
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const pop = useSelectPop(selected);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      style={{
+        backgroundColor: selected ? `${sys.c}26` : colors.card,
+        borderWidth: 1,
+        borderColor: selected ? sys.c : colors.border,
+        borderRadius: 8,
+        paddingVertical: 9,
+        paddingHorizontal: 12,
+      }}
+    >
+      <Animated.View style={pop}>
+        <Text
+          style={{
+            fontSize: 11.5,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            color: selected ? sys.c : colors.text,
+          }}
+        >
+          {sys.l}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+// Custom-symptom icon-picker chip — own component for the same hook-safety reason.
+function IconChip({
+  name,
+  selected,
+  accent,
+  onPress,
+}: {
+  name: string;
+  selected: boolean;
+  accent: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const pop = useSelectPop(selected);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      style={{
+        width: '15.2%',
+        aspectRatio: 1,
+        backgroundColor: selected ? `${accent}26` : colors.card,
+        borderWidth: 1,
+        borderColor: selected ? accent : colors.border,
+        borderRadius: 9,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Animated.View style={pop}>
+        <Icon
+          name={name as IconName}
+          size={16}
+          color={selected ? accent : colors.mutedHi}
+          strokeWidth={1.9}
+        />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+// "Link to recent dose" selectable row — own component so the select-pop hook is
+// per-row, never inside the .map().
+function DoseLinkChip({
+  dose,
+  selected,
+  onPress,
+}: {
+  dose: Dose;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const pop = useSelectPop(selected);
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        backgroundColor: selected ? colors.emDim : colors.bg,
+        borderWidth: 1,
+        borderColor: selected ? colors.emLine : colors.border,
+        borderRadius: 9,
+        paddingVertical: 9,
+        paddingHorizontal: 11,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+      }}
+    >
+      <Animated.View
+        style={[pop, { flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}
+      >
+        <Text
+          style={{ fontSize: 12, color: selected ? colors.em : colors.text, fontWeight: '600', fontFamily: fonts.regular }}
+        >
+          {dose.peptide} · {dose.amount}
+          {dose.unit} · {dose.date}
+        </Text>
+        {selected && <Icon name="check" size={13} color={colors.em} strokeWidth={2.5} />}
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -461,73 +590,34 @@ function LogSymptomSheet({
                   <View>
                     <Text style={LS}>System</Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                      {SYMPTOM_SYSTEMS.map((s) => {
-                        const sel = customSys === s.id;
-                        return (
-                          <Pressable
-                            key={s.id}
-                            onPress={() => {
-                              haptic('tick');
-                              setCustomSys(s.id);
-                            }}
-                            hitSlop={6}
-                            style={{
-                              backgroundColor: sel ? `${s.c}26` : colors.card,
-                              borderWidth: 1,
-                              borderColor: sel ? s.c : colors.border,
-                              borderRadius: 8,
-                              paddingVertical: 9,
-                              paddingHorizontal: 12,
-                            }}
-                          >
-                            <Text
-                              style={{
-                                fontSize: 11.5,
-                                fontWeight: '700',
-                                fontFamily: fonts.bold,
-                                color: sel ? s.c : colors.text,
-                              }}
-                            >
-                              {s.l}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
+                      {SYMPTOM_SYSTEMS.map((s) => (
+                        <SystemChip
+                          key={s.id}
+                          sys={s}
+                          selected={customSys === s.id}
+                          onPress={() => {
+                            haptic('tick');
+                            setCustomSys(s.id);
+                          }}
+                        />
+                      ))}
                     </View>
                   </View>
                   <View>
                     <Text style={LS}>Icon</Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
-                      {CUSTOM_IC_CHOICES.map((name) => {
-                        const sel = name === customIc;
-                        return (
-                          <Pressable
-                            key={name}
-                            onPress={() => {
-                              haptic('tick');
-                              setCustomIc(name);
-                            }}
-                            hitSlop={6}
-                            style={{
-                              width: '15.2%',
-                              aspectRatio: 1,
-                              backgroundColor: sel ? `${customSysMeta.c}26` : colors.card,
-                              borderWidth: 1,
-                              borderColor: sel ? customSysMeta.c : colors.border,
-                              borderRadius: 9,
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            <Icon
-                              name={name as IconName}
-                              size={16}
-                              color={sel ? customSysMeta.c : colors.mutedHi}
-                              strokeWidth={1.9}
-                            />
-                          </Pressable>
-                        );
-                      })}
+                      {CUSTOM_IC_CHOICES.map((name) => (
+                        <IconChip
+                          key={name}
+                          name={name}
+                          selected={name === customIc}
+                          accent={customSysMeta.c}
+                          onPress={() => {
+                            haptic('tick');
+                            setCustomIc(name);
+                          }}
+                        />
+                      ))}
                     </View>
                   </View>
                   <Pressable
@@ -652,34 +742,14 @@ function LogSymptomSheet({
                     <View>
                       <Text style={LS}>Link to recent dose (optional)</Text>
                       <View style={{ gap: 5 }}>
-                        {recentDoses.map((d) => {
-                          const sel = linkDose === d.id;
-                          return (
-                            <Pressable
-                              key={d.id}
-                              onPress={() => setLinkDose(sel ? null : d.id)}
-                              style={{
-                                backgroundColor: sel ? colors.emDim : colors.bg,
-                                borderWidth: 1,
-                                borderColor: sel ? colors.emLine : colors.border,
-                                borderRadius: 9,
-                                paddingVertical: 9,
-                                paddingHorizontal: 11,
-                                flexDirection: 'row',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                              }}
-                            >
-                              <Text
-                                style={{ fontSize: 12, color: sel ? colors.em : colors.text, fontWeight: '600', fontFamily: fonts.regular }}
-                              >
-                                {d.peptide} · {d.amount}
-                                {d.unit} · {d.date}
-                              </Text>
-                              {sel && <Icon name="check" size={13} color={colors.em} strokeWidth={2.5} />}
-                            </Pressable>
-                          );
-                        })}
+                        {recentDoses.map((d) => (
+                          <DoseLinkChip
+                            key={d.id}
+                            dose={d}
+                            selected={linkDose === d.id}
+                            onPress={() => setLinkDose(linkDose === d.id ? null : d.id)}
+                          />
+                        ))}
                       </View>
                     </View>
                   )}
@@ -1654,8 +1724,13 @@ export default function SymptomsScreen() {
                     const sm = SYMPTOM_SYSTEMS.find((s) => s.id === sym.system) || { c: colors.muted };
                     const c = sevC(e.severity);
                     return (
-                      <Pressable
+                      <Animated.View
                         key={e.id}
+                        entering={FadeInDown.duration(MOTION.duration.base)}
+                        exiting={FadeOut.duration(MOTION.duration.fast)}
+                        layout={LinearTransition.springify()}
+                      >
+                      <Pressable
                         onPress={() => setOpenDetail(sym.id)}
                         style={{
                           backgroundColor: colors.card,
@@ -1723,6 +1798,7 @@ export default function SymptomsScreen() {
                           </View>
                         </View>
                       </Pressable>
+                      </Animated.View>
                     );
                   })
                 )}

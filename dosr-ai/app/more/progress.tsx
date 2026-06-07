@@ -14,7 +14,13 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeInDown, runOnJS } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  LinearTransition,
+  runOnJS,
+} from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, {
   Circle,
@@ -39,6 +45,8 @@ import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { Icon, type IconName } from '../../components/Icon';
 import { DatePickerField } from '../../components/DatePickerField';
 import { Bounce } from '../../components/Bounce';
+import { useSelectPop } from '../../components/SelectPop';
+import { MOTION } from '../../lib/motion';
 import {
   LIFT_EXERCISES,
   LIFT_EQUIP_LABEL,
@@ -1632,6 +1640,71 @@ function WeightSheet({
   );
 }
 
+// ── Tracked-lift selector chip ───────────────────────────────────────────────
+// Extracted so useSelectPop is called once per chip (a hook can't run inside a
+// .map() loop). The outer Pressable + grid layout stay unchanged; only the
+// inner content scale-pops on the false→true select transition.
+function TrackedLiftChip({
+  summary,
+  selected,
+  weightUnit,
+  toDisplay,
+  onPress,
+}: {
+  summary: { ex: { id: string; l: string }; best1RM: number };
+  selected: boolean;
+  weightUnit: string;
+  toDisplay: (kg: number) => number;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const popStyle = useSelectPop(selected);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      style={{
+        width: '31.5%',
+        backgroundColor: selected ? colors.emDim : colors.card,
+        borderWidth: 1,
+        borderColor: selected ? colors.emLine : colors.border,
+        borderRadius: 9,
+        paddingVertical: 9,
+        paddingHorizontal: 8,
+        alignItems: 'center',
+        gap: 2,
+      }}
+    >
+      <Animated.View style={[{ alignItems: 'center', gap: 2 }, popStyle]}>
+        <Text
+          numberOfLines={2}
+          style={{
+            fontSize: 11,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            color: selected ? colors.em : colors.mutedHi,
+            textAlign: 'center',
+          }}
+        >
+          {summary.ex.l}
+        </Text>
+        <Text
+          style={{
+            fontSize: 10,
+            color: selected ? colors.em : colors.muted,
+            fontFamily: fonts.mono,
+            fontWeight: '600',
+            textAlign: 'center',
+          }}
+        >
+          {Math.round(toDisplay(summary.best1RM))}
+          {weightUnit}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 // ── Screen ───────────────────────────────────────────────────────────────────
 export default function ProgressScreen() {
   const { colors } = useTheme();
@@ -2172,8 +2245,11 @@ export default function ProgressScreen() {
                 ) : (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                     {[...progressPhotos].reverse().map((p) => (
-                      <View
+                      <Animated.View
                         key={p.id}
+                        entering={FadeInDown.duration(MOTION.duration.base)}
+                        exiting={FadeOut.duration(MOTION.duration.fast)}
+                        layout={LinearTransition.springify()}
                         style={{
                           width: '48.5%',
                           backgroundColor: colors.card,
@@ -2247,7 +2323,7 @@ export default function ProgressScreen() {
                             </Text>
                           </Pressable>
                         </View>
-                      </View>
+                      </Animated.View>
                     ))}
                     {/* Add-another tile */}
                     <Pressable
@@ -2505,55 +2581,19 @@ export default function ProgressScreen() {
                       gap: 5,
                     }}
                   >
-                    {tracked.map((s) => {
-                      const sel = s.ex.id === focusedExercise;
-                      return (
-                        <Pressable
-                          key={s.ex.id}
-                          onPress={() => {
-                            haptic('tick');
-                            setFocusedExercise(s.ex.id);
-                          }}
-                          hitSlop={6}
-                          style={{
-                            width: '31.5%',
-                            backgroundColor: sel ? colors.emDim : colors.card,
-                            borderWidth: 1,
-                            borderColor: sel ? colors.emLine : colors.border,
-                            borderRadius: 9,
-                            paddingVertical: 9,
-                            paddingHorizontal: 8,
-                            alignItems: 'center',
-                            gap: 2,
-                          }}
-                        >
-                          <Text
-                            numberOfLines={2}
-                            style={{
-                              fontSize: 11,
-                              fontWeight: '700',
-                              fontFamily: fonts.bold,
-                              color: sel ? colors.em : colors.mutedHi,
-                              textAlign: 'center',
-                            }}
-                          >
-                            {s.ex.l}
-                          </Text>
-                          <Text
-                            style={{
-                              fontSize: 10,
-                              color: sel ? colors.em : colors.muted,
-                              fontFamily: fonts.mono,
-                              fontWeight: '600',
-                              textAlign: 'center',
-                            }}
-                          >
-                            {Math.round(toDisplay(s.best1RM))}
-                            {weightUnit}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
+                    {tracked.map((s) => (
+                      <TrackedLiftChip
+                        key={s.ex.id}
+                        summary={s}
+                        selected={s.ex.id === focusedExercise}
+                        weightUnit={weightUnit}
+                        toDisplay={toDisplay}
+                        onPress={() => {
+                          haptic('tick');
+                          setFocusedExercise(s.ex.id);
+                        }}
+                      />
+                    ))}
                   </View>
                 )}
               </Animated.View>
@@ -2573,8 +2613,11 @@ export default function ProgressScreen() {
                         const daysAgo = Math.round((Date.now() - new Date(s.date).getTime()) / 86400000);
                         const dayLabel = daysAgo === 0 ? 'Today' : daysAgo === 1 ? 'Yesterday' : `${daysAgo}d ago`;
                         return (
-                          <View
+                          <Animated.View
                             key={s.id}
+                            entering={FadeInDown.duration(MOTION.duration.base)}
+                            exiting={FadeOut.duration(MOTION.duration.fast)}
+                            layout={LinearTransition.springify()}
                             style={{
                               backgroundColor: colors.card,
                               borderWidth: 1,
@@ -2636,7 +2679,7 @@ export default function ProgressScreen() {
                                 {weightUnit}
                               </Text>
                             </View>
-                          </View>
+                          </Animated.View>
                         );
                       })}
                   </View>

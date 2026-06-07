@@ -13,10 +13,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
+import { useSelectPop } from '../../components/SelectPop';
+import { MOTION } from '../../lib/motion';
 import { useAppData } from '../../lib/AppDataContext';
 import type { Protocol, ProtocolItem, CustomCompound } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
@@ -92,43 +94,81 @@ function futureMaxDate(): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-function UnitPills({ value, onChange }: { value: string; onChange: (u: Unit) => void }) {
+function UnitPill({ unit, sel, onPress }: { unit: Unit; sel: boolean; onPress: () => void }) {
   const { colors } = useTheme();
+  const pop = useSelectPop(sel);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      style={{
+        backgroundColor: sel ? colors.emDim : colors.bg,
+        borderWidth: 1,
+        borderColor: sel ? colors.emLine : colors.border,
+        borderRadius: 7,
+        paddingVertical: 9,
+        paddingHorizontal: 12,
+        minWidth: 34,
+        alignItems: 'center',
+      }}
+    >
+      <Animated.View style={pop}>
+        <Text
+          style={{
+            fontSize: 12.5,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            color: sel ? colors.em : colors.mutedHi,
+            letterSpacing: -0.05,
+          }}
+        >
+          {unit}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function UnitPills({ value, onChange }: { value: string; onChange: (u: Unit) => void }) {
   return (
     <View style={{ flexDirection: 'row', gap: 4 }}>
-      {UNIT_OPTIONS.map((u) => {
-        const sel = value === u;
-        return (
-          <Pressable
-            key={u}
-            onPress={() => onChange(u)}
-            hitSlop={6}
-            style={{
-              backgroundColor: sel ? colors.emDim : colors.bg,
-              borderWidth: 1,
-              borderColor: sel ? colors.emLine : colors.border,
-              borderRadius: 7,
-              paddingVertical: 9,
-              paddingHorizontal: 12,
-              minWidth: 34,
-              alignItems: 'center',
-            }}
-          >
-            <Text
-              style={{
-                fontSize: 12.5,
-                fontWeight: '700',
-                fontFamily: fonts.bold,
-                color: sel ? colors.em : colors.mutedHi,
-                letterSpacing: -0.05,
-              }}
-            >
-              {u}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {UNIT_OPTIONS.map((u) => (
+        <UnitPill key={u} unit={u} sel={value === u} onPress={() => onChange(u)} />
+      ))}
     </View>
+  );
+}
+
+function WeekChip({ label, sel, onPress }: { label: string; sel: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  const pop = useSelectPop(sel);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      style={{
+        backgroundColor: sel ? colors.emDim : colors.card,
+        borderWidth: 1,
+        borderColor: sel ? colors.emLine : colors.border,
+        borderRadius: 7,
+        paddingVertical: 9,
+        paddingHorizontal: 12,
+      }}
+    >
+      <Animated.View style={pop}>
+        <Text
+          style={{
+            fontSize: 12.5,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            color: sel ? colors.em : colors.mutedHi,
+            letterSpacing: -0.05,
+          }}
+        >
+          {label}
+        </Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -139,40 +179,45 @@ function WeeksChips({
   value: number | undefined;
   onChange: (weeks: number | undefined) => void;
 }) {
-  const { colors } = useTheme();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
-      {WEEK_PRESETS.map((p) => {
-        const sel = value === p.weeks;
-        return (
-          <Pressable
-            key={p.label}
-            onPress={() => onChange(p.weeks)}
-            hitSlop={6}
-            style={{
-              backgroundColor: sel ? colors.emDim : colors.card,
-              borderWidth: 1,
-              borderColor: sel ? colors.emLine : colors.border,
-              borderRadius: 7,
-              paddingVertical: 9,
-              paddingHorizontal: 12,
-            }}
-          >
-            <Text
-              style={{
-                fontSize: 12.5,
-                fontWeight: '700',
-                fontFamily: fonts.bold,
-                color: sel ? colors.em : colors.mutedHi,
-                letterSpacing: -0.05,
-              }}
-            >
-              {p.label}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {WEEK_PRESETS.map((p) => (
+        <WeekChip key={p.label} label={p.label} sel={value === p.weeks} onPress={() => onChange(p.weeks)} />
+      ))}
     </ScrollView>
+  );
+}
+
+function TitrationChip({ label, sel, onPress }: { label: string; sel: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  const pop = useSelectPop(sel);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      style={{
+        backgroundColor: sel ? colors.emDim : colors.card,
+        borderWidth: 1,
+        borderColor: sel ? colors.emLine : colors.border,
+        borderRadius: 7,
+        paddingVertical: 9,
+        paddingHorizontal: 12,
+      }}
+    >
+      <Animated.View style={pop}>
+        <Text
+          style={{
+            fontSize: 12.5,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            color: sel ? colors.em : colors.mutedHi,
+            letterSpacing: -0.05,
+          }}
+        >
+          {label}
+        </Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -187,49 +232,27 @@ function TitrationChips({
   customMode: boolean;
   onCustomMode: (on: boolean) => void;
 }) {
-  const { colors } = useTheme();
   const activeKey = customMode ? 'custom' : titrationKeyFor(value);
-
-  const chip = (key: string, label: string, onPress: () => void) => {
-    const sel = activeKey === key;
-    return (
-      <Pressable
-        key={key}
-        onPress={onPress}
-        hitSlop={6}
-        style={{
-          backgroundColor: sel ? colors.emDim : colors.card,
-          borderWidth: 1,
-          borderColor: sel ? colors.emLine : colors.border,
-          borderRadius: 7,
-          paddingVertical: 9,
-          paddingHorizontal: 12,
-        }}
-      >
-        <Text
-          style={{
-            fontSize: 12.5,
-            fontWeight: '700',
-            fontFamily: fonts.bold,
-            color: sel ? colors.em : colors.mutedHi,
-            letterSpacing: -0.05,
-          }}
-        >
-          {label}
-        </Text>
-      </Pressable>
-    );
-  };
 
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
-      {TITRATION_PRESETS.map((p) =>
-        chip(p.id, p.label, () => {
-          onCustomMode(false);
-          onChange(p.value);
-        }),
-      )}
-      {chip('custom', 'Custom', () => onCustomMode(true))}
+      {TITRATION_PRESETS.map((p) => (
+        <TitrationChip
+          key={p.id}
+          label={p.label}
+          sel={activeKey === p.id}
+          onPress={() => {
+            onCustomMode(false);
+            onChange(p.value);
+          }}
+        />
+      ))}
+      <TitrationChip
+        key="custom"
+        label="Custom"
+        sel={activeKey === 'custom'}
+        onPress={() => onCustomMode(true)}
+      />
     </ScrollView>
   );
 }
@@ -341,32 +364,37 @@ function CompoundPicker({
 }
 
 // ── Frequency chips ──────────────────────────────────────────────────────────
-function FreqChips({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function FreqChip({ label, sel, onPress }: { label: string; sel: boolean; onPress: () => void }) {
   const { colors } = useTheme();
+  const pop = useSelectPop(sel);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      style={{
+        backgroundColor: sel ? colors.emDim : colors.card,
+        borderWidth: 1,
+        borderColor: sel ? colors.emLine : colors.border,
+        borderRadius: 7,
+        paddingVertical: 9,
+        paddingHorizontal: 12,
+      }}
+    >
+      <Animated.View style={pop}>
+        <Text style={{ fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: sel ? colors.em : colors.mutedHi }}>
+          {label}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function FreqChips({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
-      {FREQ_OPTIONS.map((f) => {
-        const sel = value === f;
-        return (
-          <Pressable
-            key={f}
-            onPress={() => onChange(f)}
-            hitSlop={6}
-            style={{
-              backgroundColor: sel ? colors.emDim : colors.card,
-              borderWidth: 1,
-              borderColor: sel ? colors.emLine : colors.border,
-              borderRadius: 7,
-              paddingVertical: 9,
-              paddingHorizontal: 12,
-            }}
-          >
-            <Text style={{ fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: sel ? colors.em : colors.mutedHi }}>
-              {f}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {FREQ_OPTIONS.map((f) => (
+        <FreqChip key={f} label={f} sel={value === f} onPress={() => onChange(f)} />
+      ))}
     </ScrollView>
   );
 }
@@ -1559,7 +1587,12 @@ export default function StacksScreen() {
           </View>
         ) : (
           protocols.map((p, i) => (
-            <Animated.View key={p.id} entering={FadeInDown.duration(360).delay(i * 55)}>
+            <Animated.View
+              key={p.id}
+              entering={FadeInDown.duration(MOTION.duration.base).delay(i * MOTION.stagger)}
+              exiting={FadeOut.duration(MOTION.duration.fast)}
+              layout={LinearTransition.springify()}
+            >
               <StackCard
                 protocol={p}
                 index={i}
@@ -1598,7 +1631,12 @@ export default function StacksScreen() {
         </Text>
 
         {PROTOCOL_TEMPLATES.map((t, i) => (
-          <Animated.View key={t.id} entering={FadeInDown.duration(360).delay(i * 45)}>
+          <Animated.View
+            key={t.id}
+            entering={FadeInDown.duration(MOTION.duration.base).delay(i * 45)}
+            exiting={FadeOut.duration(MOTION.duration.fast)}
+            layout={LinearTransition.springify()}
+          >
           <Pressable
             onPress={() => {
               haptic('light');

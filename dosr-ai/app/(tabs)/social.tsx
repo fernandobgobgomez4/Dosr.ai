@@ -19,7 +19,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
@@ -29,6 +29,7 @@ import { useAppData, type ChatMessage } from '../../lib/AppDataContext';
 import type { SocialPost, PostComment, Protocol } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
+import { MOTION } from '../../lib/motion';
 import { Icon, type IconName } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
 import { useWinFeedback } from '../../components/winFeedback';
@@ -449,7 +450,13 @@ function PostCard({
           ) : (
             <View style={{ gap: 10, marginBottom: 10 }}>
               {comments.map((cm) => (
-                <View key={cm.id} style={{ flexDirection: 'row', gap: 9 }}>
+                <Animated.View
+                  key={cm.id}
+                  entering={FadeInDown.duration(MOTION.duration.base)}
+                  exiting={FadeOut.duration(MOTION.duration.fast)}
+                  layout={LinearTransition.springify()}
+                  style={{ flexDirection: 'row', gap: 9 }}
+                >
                   <View
                     style={{
                       width: 28,
@@ -618,7 +625,7 @@ function PostCard({
                       </View>
                     )}
                   </View>
-                </View>
+                </Animated.View>
               ))}
             </View>
           )}
@@ -881,6 +888,8 @@ function FeedTab() {
           <Animated.View
             key={p.id}
             entering={FadeInDown.duration(360).delay(Math.min(i, 6) * 55)}
+            exiting={FadeOut.duration(180)}
+            layout={LinearTransition.springify()}
           >
             <PostCard
               post={p}
