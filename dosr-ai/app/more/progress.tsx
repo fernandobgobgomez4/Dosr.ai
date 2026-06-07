@@ -37,6 +37,7 @@ import { fonts } from '../../lib/theme';
 import { useMascot } from '../../components/Mascot';
 import { Icon, type IconName } from '../../components/Icon';
 import { DatePickerField } from '../../components/DatePickerField';
+import { Bounce } from '../../components/Bounce';
 import {
   LIFT_EXERCISES,
   LIFT_EQUIP_LABEL,
@@ -726,9 +727,10 @@ function CustomExerciseSheet({
                 </View>
               </View>
 
-              <Pressable
+              <Bounce
                 onPress={save}
                 disabled={!valid}
+                haptic={null}
                 style={{
                   backgroundColor: valid ? colors.em : colors.sub,
                   paddingVertical: 16,
@@ -752,7 +754,7 @@ function CustomExerciseSheet({
                 >
                   Save exercise
                 </Text>
-              </Pressable>
+              </Bounce>
             </ScrollView>
           </View>
         </View>
@@ -1402,9 +1404,10 @@ function LogLiftSheet({
                     />
                   </View>
 
-                  <Pressable
+                  <Bounce
                     onPress={save}
                     disabled={!canSave}
+                    haptic={null}
                     style={{
                       backgroundColor: canSave ? colors.em : colors.card,
                       borderWidth: canSave ? 0 : 1,
@@ -1427,7 +1430,7 @@ function LogLiftSheet({
                     >
                       {canSave ? 'Save session' : 'Add at least one set'}
                     </Text>
-                  </Pressable>
+                  </Bounce>
                 </View>
               )}
             </ScrollView>
@@ -1593,9 +1596,10 @@ function WeightSheet({
                 textAlign: 'center',
               }}
             />
-            <Pressable
+            <Bounce
               onPress={submit}
               disabled={!valid}
+              haptic={null}
               style={{
                 marginTop: 12,
                 backgroundColor: valid ? colors.em : colors.card,
@@ -1619,7 +1623,7 @@ function WeightSheet({
               >
                 {valid ? 'Save' : `Enter a ${weightUnit} value`}
               </Text>
-            </Pressable>
+            </Bounce>
           </View>
         </View>
       </KeyboardAvoidingView>

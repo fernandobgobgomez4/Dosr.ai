@@ -26,6 +26,8 @@ import type { Protocol } from '../../lib/AppDataContext';
 import { Icon, type IconName } from '../../components/Icon';
 import { GlossaryText } from '../../components/Glossary';
 import { MechanismAnim, compoundMechType } from '../../components/MechanismAnim';
+import { Bounce } from '../../components/Bounce';
+import { useWinFeedback } from '../../components/winFeedback';
 import { SYMPTOMS, symIcon, type Symptom } from '../../lib/symptoms';
 
 // FormSubmit endpoint — POSTs forward straight to the support inbox without
@@ -279,6 +281,7 @@ function StackPickerSheet({
 
 function DetailView({ compound, onBack }: { compound: Compound; onBack: () => void }) {
   const { colors } = useTheme();
+  const win = useWinFeedback();
   const {
     protocols,
     addProtocol,
@@ -341,7 +344,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
       }
       stackName = target?.name ?? 'stack';
     }
-    haptic('medium');
+    win.small({ title: 'Added to stack', emoji: '➕' });
     setPickerOpen(false);
     setJustAdded(stackName);
     setTimeout(() => setJustAdded(null), 2400);
@@ -572,7 +575,8 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         </View>
 
         {/* Add to stack */}
-        <Pressable
+        <Bounce
+          haptic={null}
           onPress={() => setPickerOpen(true)}
           style={{
             backgroundColor: colors.em,
@@ -597,7 +601,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
           >
             Add to stack
           </Text>
-        </Pressable>
+        </Bounce>
 
         {/* Mechanism */}
         <Animated.View entering={FadeIn.duration(360).delay(60)}>
@@ -979,6 +983,7 @@ function CustomCompoundSheet({
   onSave: (c: Omit<CustomCompound, 'id'> & { id?: number }) => void;
 }) {
   const { colors } = useTheme();
+  const win = useWinFeedback();
   const [name, setName] = useState('');
   const [cat, setCat] = useState('peptide');
   const [risk, setRisk] = useState<'Low' | 'Medium' | 'High'>('Low');
@@ -992,7 +997,7 @@ function CustomCompoundSheet({
 
   const save = () => {
     if (!valid) return;
-    haptic('success');
+    win.small({ title: 'Compound added', emoji: '🧪' });
     onSave({
       id: 1000 + Date.now(),
       name: name.trim(),
@@ -1267,7 +1272,8 @@ function CustomCompoundSheet({
                   />
                 </View>
 
-                <Pressable
+                <Bounce
+                  haptic={null}
                   onPress={save}
                   disabled={!valid}
                   style={{
@@ -1293,7 +1299,7 @@ function CustomCompoundSheet({
                   >
                     {valid ? 'Save Compound' : 'Name and class required'}
                   </Text>
-                </Pressable>
+                </Bounce>
               </View>
             </ScrollView>
           </View>

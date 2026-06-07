@@ -34,6 +34,8 @@ import {
 } from '../../lib/sites';
 import { useAppData } from '../../lib/AppDataContext';
 import { Icon } from '../../components/Icon';
+import { useWinFeedback } from '../../components/winFeedback';
+import { Bounce } from '../../components/Bounce';
 import { LIBRARY } from '../../lib/compounds';
 import { MALE_FRONT_PATHS, MALE_BACK_PATHS } from '../../lib/maleBody';
 
@@ -358,6 +360,7 @@ function SiteLogModal({
   onSave: (log: SiteLog) => void;
 }) {
   const { colors } = useTheme();
+  const win = useWinFeedback();
   const { protocols, customCompounds } = useAppData();
   const [siteId, setSiteId] = useState(preselectSite || '');
   const [compound, setCompound] = useState('');
@@ -372,7 +375,7 @@ function SiteLogModal({
 
   const submit = () => {
     if (!valid || !selectedSite) return;
-    haptic('success');
+    win.small({ title: 'Site logged', emoji: '📍' });
     onSave({
       id: `sl${Date.now()}`,
       siteId,
@@ -656,9 +659,10 @@ function SiteLogModal({
                 })}
               </View>
 
-              <Pressable
+              <Bounce
                 onPress={submit}
                 disabled={!valid}
+                haptic={null}
                 style={{ backgroundColor: valid ? colors.em : colors.sub, borderRadius: 11, paddingVertical: 16, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
               >
                 <Text
@@ -672,7 +676,7 @@ function SiteLogModal({
                 >
                   Log Injection
                 </Text>
-              </Pressable>
+              </Bounce>
             </ScrollView>
           </View>
         </View>

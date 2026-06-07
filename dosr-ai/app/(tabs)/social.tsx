@@ -31,6 +31,8 @@ import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
 import { Icon, type IconName } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
+import { useWinFeedback } from '../../components/winFeedback';
+import { Bounce } from '../../components/Bounce';
 import { COMMUNITY_TEMPLATES, type CommunityTemplate } from '../../lib/communityTemplates';
 import { SAMPLE_CREATORS, type Creator } from '../../lib/creators';
 
@@ -790,6 +792,7 @@ function FilterDropdown({
 
 function FeedTab() {
   const { colors } = useTheme();
+  const win = useWinFeedback();
   const {
     posts,
     postComments,
@@ -807,8 +810,14 @@ function FeedTab() {
   const toggleLike = (id: string) =>
     setLikedPosts((s) => {
       const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
+      if (n.has(id)) {
+        n.delete(id);
+      } else {
+        n.add(id);
+        // High-frequency micro-win on LIKE only (not unlike): light haptic +
+        // tiny badge, NO mascot. win.tap owns the haptic.
+        win.tap({ emoji: '❤️' });
+      }
       return n;
     });
 
@@ -1754,12 +1763,13 @@ function PostComposer({
                     </Pressable>
                   )}
 
-                  <Pressable
+                  <Bounce
                     onPress={() => {
                       if (!valid) return;
-                      haptic('success');
+                      // Haptic owned by win.milestone fired in the parent's onSave.
                       onSave(body.trim(), attached, images);
                     }}
+                    haptic={null}
                     disabled={!valid}
                     style={{
                       marginTop: 20,
@@ -1779,7 +1789,7 @@ function PostComposer({
                     >
                       Post
                     </Text>
-                  </Pressable>
+                  </Bounce>
                 </>
               )}
             </ScrollView>
@@ -2825,6 +2835,7 @@ const TABS: { id: string; l: string; ic: IconName }[] = [
 
 export default function SocialScreen() {
   const { colors } = useTheme();
+  const win = useWinFeedback();
   // Friends + DM threads live in AppDataContext now so the Supabase mirror can
   // observe + sync them (same AsyncStorage keys as before).
   const {
@@ -2842,8 +2853,13 @@ export default function SocialScreen() {
   const toggleFriend = (id: string) =>
     setFriends((s) => {
       const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
+      if (n.has(id)) {
+        n.delete(id);
+      } else {
+        n.add(id);
+        // Routine win on ADD only (not remove). win.small owns the haptic.
+        win.small({ title: 'Friend added', emoji: '🤝' });
+      }
       return n;
     });
   const addMessage = (
@@ -3025,6 +3041,14 @@ export default function SocialScreen() {
               likes: 0,
               comments: 0,
               attached,
+            });
+            // Earned win: post shared with the community. win.milestone owns
+            // the haptic (composer CTA is haptic={null}).
+            win.milestone({
+              title: 'Posted!',
+              emoji: '📣',
+              pose: 'cheering',
+              line: 'Shared with the community.',
             });
             setShowCompose(false);
           }}

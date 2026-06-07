@@ -37,6 +37,8 @@ import {
 import { Icon, type IconName } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
 import { InteractionsView } from '../../components/InteractionsView';
+import { Bounce } from '../../components/Bounce';
+import { useWinFeedback } from '../../components/winFeedback';
 
 const sevC = (s: number) => (s >= 7 ? '#fb7185' : s >= 4 ? '#fbbf24' : '#10b981');
 const QUICK_LOG_IDS = ['sleep', 'energy', 'mood', 'joint_pain', 'headache', 'libido'];
@@ -125,6 +127,7 @@ function LogSymptomSheet({
 }) {
   const { colors } = useTheme();
   const { customSymptoms, addCustomSymptom, doses } = useAppData();
+  const win = useWinFeedback();
 
   const [step, setStep] = useState<'pick' | 'detail' | 'custom'>(prefill ? 'detail' : 'pick');
   const [picked, setPicked] = useState<Symptom | null>(prefill);
@@ -172,7 +175,7 @@ function LogSymptomSheet({
 
   const save = () => {
     if (!picked) return;
-    haptic('success');
+    win.small({ title: 'Check-in saved', emoji: '📝' });
     onSave({
       id: `s${Date.now()}`,
       date,
@@ -693,14 +696,15 @@ function LogSymptomSheet({
                     />
                   </View>
 
-                  <Pressable
+                  <Bounce
+                    haptic={null}
                     onPress={save}
                     style={{ backgroundColor: colors.em, paddingVertical: 16, minHeight: 52, justifyContent: 'center', borderRadius: 11, alignItems: 'center', marginTop: 4 }}
                   >
                     <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
                       Save Entry
                     </Text>
-                  </Pressable>
+                  </Bounce>
                 </View>
               )}
             </ScrollView>

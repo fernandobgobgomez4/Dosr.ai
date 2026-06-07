@@ -28,6 +28,7 @@ import { Icon, type IconName } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
 import { SerumLevelsView } from '../../components/SerumLevelsView';
 import { BloodworkUploadSheet, type BloodworkDraw } from '../../components/BloodworkUploadSheet';
+import { useWinFeedback } from '../../components/winFeedback';
 
 // ── Small primitive: 1/3-width stat tile used in the Overview summary card.
 function SummaryStat({ label, count, color }: { label: string; count: number; color: string }) {
@@ -789,6 +790,7 @@ function BloodworkView() {
   // bloodworkDraws lives in AppDataContext now so the Supabase mirror can
   // observe + sync it (same AsyncStorage key as before).
   const { bloodworkDraws: draws, setBloodworkDraws: setDraws } = useAppData();
+  const win = useWinFeedback();
   const sortedDraws = useMemo(
     () => [...draws].sort((a, b) => (a.date || '').localeCompare(b.date || '')),
     [draws],
@@ -1537,6 +1539,7 @@ function BloodworkView() {
           onSave={(draw) => {
             setDraws((prev) => [...prev, { ...draw, id: Date.now() }]);
             setShowUpload(false);
+            win.small({ title: 'Draw logged', emoji: '🩸' });
           }}
         />
       )}
@@ -1547,6 +1550,7 @@ function BloodworkView() {
           onSave={(draw) => {
             setDraws((prev) => [...prev, { ...draw, id: Date.now() }]);
             setShowManual(false);
+            win.small({ title: 'Draw logged', emoji: '🩸' });
           }}
         />
       )}

@@ -24,6 +24,8 @@ import { LIBRARY, CATEGORIES, type Compound } from '../../lib/compounds';
 import { Icon } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
 import { DatePickerField } from '../../components/DatePickerField';
+import { useWinFeedback } from '../../components/winFeedback';
+import { Bounce } from '../../components/Bounce';
 import { PROTOCOL_TEMPLATES, type ProtocolTemplate } from '../../lib/protocolTemplates';
 
 const FREQ_OPTIONS = [
@@ -490,14 +492,15 @@ function TemplatePreviewSheet({
                 </View>
               ))}
             </View>
-            <Pressable
+            <Bounce
               onPress={onAdopt}
+              haptic={null}
               style={{ backgroundColor: colors.em, paddingVertical: 16, minHeight: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}
             >
               <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
                 Adopt this template
               </Text>
-            </Pressable>
+            </Bounce>
           </ScrollView>
         </View>
       </View>
@@ -537,7 +540,7 @@ function CreateProtocolSheet({
   const valid = !!name.trim() && items.length > 0;
   const finish = () => {
     if (!valid) return;
-    haptic('medium');
+    // Haptic is owned by win.milestone in the parent onSave — don't double-buzz.
     onSave({
       name: name.trim(),
       items,
@@ -749,9 +752,10 @@ function CreateProtocolSheet({
                     ))
                   )}
 
-                  <Pressable
+                  <Bounce
                     onPress={finish}
                     disabled={!valid}
+                    haptic={null}
                     style={{
                       backgroundColor: valid ? colors.em : colors.sub,
                       paddingVertical: 16,
@@ -765,7 +769,7 @@ function CreateProtocolSheet({
                     <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: valid ? '#000' : colors.muted, letterSpacing: -0.13 }}>
                       Save Protocol
                     </Text>
-                  </Pressable>
+                  </Bounce>
                 </View>
               )}
             </ScrollView>
@@ -1427,6 +1431,7 @@ export default function StacksScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const { protocols, addProtocol, removeProtocol, duplicateProtocol, reorderProtocol } = useAppData();
+  const win = useWinFeedback();
 
   const [showCreate, setShowCreate] = useState(false);
   const [showTemplate, setShowTemplate] = useState<ProtocolTemplate | null>(null);
@@ -1489,11 +1494,8 @@ export default function StacksScreen() {
               </Text>
             </View>
           </View>
-          <Pressable
-            onPress={() => {
-              haptic('light');
-              setShowCreate(true);
-            }}
+          <Bounce
+            onPress={() => setShowCreate(true)}
             hitSlop={6}
             style={{
               backgroundColor: colors.em,
@@ -1511,7 +1513,7 @@ export default function StacksScreen() {
             <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
               New Stack
             </Text>
-          </Pressable>
+          </Bounce>
         </View>
 
         {/* Active label */}
@@ -1682,6 +1684,12 @@ export default function StacksScreen() {
           onClose={() => setShowCreate(false)}
           onSave={(p) => {
             addProtocol(p);
+            win.milestone({
+              title: 'Stack created!',
+              emoji: '🧬',
+              pose: 'cheering',
+              line: 'Your protocol is live.',
+            });
             setShowCreate(false);
           }}
         />
@@ -1691,13 +1699,13 @@ export default function StacksScreen() {
           template={showTemplate}
           onClose={() => setShowTemplate(null)}
           onAdopt={() => {
-            haptic('medium');
             addProtocol({
               name: showTemplate.name,
               items: showTemplate.items,
               weeks: showTemplate.weeks ?? undefined,
               startDate: new Date().toISOString(),
             } as Omit<Protocol, 'id'>);
+            win.milestone({ title: 'Template added!', emoji: '🧬', pose: 'cheering' });
             setShowTemplate(null);
           }}
         />

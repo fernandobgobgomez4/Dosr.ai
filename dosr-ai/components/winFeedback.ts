@@ -37,6 +37,18 @@ export function useWinFeedback() {
 
   return useMemo(
     () => ({
+      // High-frequency micro-win (a like, a small toggle) — light haptic + a
+      // tiny floating badge, NO mascot reaction so rapid repeats don't spam.
+      tap(opts: WinOpts = {}) {
+        haptic('light');
+        celebrate({
+          level: 'inline',
+          title: opts.title ?? '+1',
+          emoji: opts.emoji,
+          anchor: opts.anchor,
+        });
+      },
+
       // Routine win — instant, light.
       small(opts: WinOpts = {}) {
         haptic('success');

@@ -24,6 +24,8 @@ import { fonts } from '../lib/theme';
 import { compoundByName } from '../lib/compounds';
 import { DosrLogo, DosrWordmark } from '../components/Brand';
 import { Icon } from '../components/Icon';
+import { Bounce } from '../components/Bounce';
+import { useWinFeedback } from '../components/winFeedback';
 
 // ── Data, ported verbatim from App.jsx.txt:14971+ ──────────────────────────
 const STARTER_PROTOCOLS: Record<string, { l: string; sub: string; cmpds: string[] }> = {
@@ -156,6 +158,7 @@ export default function Onboarding() {
   const router = useRouter();
   const { setUserName, nickname, addProtocol, setNutritionGoals, setDemographics } = useAppData();
   const [, setOnboarded] = usePersistentState<boolean>('onboarded', false);
+  const win = useWinFeedback();
 
   const [step, setStep] = useState(0);
   const [name, setName] = useState(nickname || '');
@@ -227,6 +230,12 @@ export default function Onboarding() {
       addProtocol({ name: 'Stack 1', items, startDate: new Date().toISOString() });
     }
     setOnboarded(true);
+    win.big({
+      title: 'Welcome to DOSR.AI!',
+      emoji: '🎉',
+      confetti: true,
+      line: "You're all set — let's get started.",
+    });
     router.replace('/');
   };
 
@@ -289,7 +298,7 @@ export default function Onboarding() {
 
   // Accent-fill CTA — the web's gradient button reduced to a solid accent fill.
   const primaryBtn = (label: string, onPress: () => void, disabled = false, withArrow = false) => (
-    <Pressable
+    <Bounce
       onPress={onPress}
       disabled={disabled}
       style={{
@@ -318,7 +327,7 @@ export default function Onboarding() {
       {withArrow && (
         <Icon name="arrowR" size={16} color={disabled ? colors.muted : '#000'} strokeWidth={2.5} />
       )}
-    </Pressable>
+    </Bounce>
   );
 
   // Unit toggle (ft/cm, lb/kg).

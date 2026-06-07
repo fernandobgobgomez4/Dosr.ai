@@ -35,6 +35,7 @@ import {
 } from '../lib/bloodworkPanels';
 import { Icon } from './Icon';
 import { Mascot } from './Mascot';
+import { Bounce } from './Bounce';
 
 export type BloodworkDraw = {
   id: number;
@@ -250,7 +251,8 @@ export function BloodworkUploadSheet({
       if (!isNaN(n)) numValues[k] = n;
     });
     if (Object.keys(numValues).length === 0) return;
-    haptic('success');
+    // Success haptic is owned by the parent's win.small('Draw logged') fired in
+    // onSave — firing it here too would double-buzz.
     onSave({
       date: drawDate,
       label: drawLabel.trim() || 'Lab Upload',
@@ -719,8 +721,9 @@ export function BloodworkUploadSheet({
                     })}
                   </View>
 
-                  <Pressable
+                  <Bounce
                     onPress={save}
+                    haptic={null}
                     style={{
                       backgroundColor: colors.em,
                       paddingVertical: 16,
@@ -741,7 +744,7 @@ export function BloodworkUploadSheet({
                     >
                       Save to history
                     </Text>
-                  </Pressable>
+                  </Bounce>
                 </>
               )}
 
@@ -926,8 +929,9 @@ export function BloodworkUploadSheet({
                     })}
                   </View>
 
-                  <Pressable
+                  <Bounce
                     onPress={save}
+                    haptic={null}
                     disabled={Object.keys(extracted).length === 0}
                     style={{
                       backgroundColor: Object.keys(extracted).length === 0 ? colors.card : colors.em,
@@ -953,7 +957,7 @@ export function BloodworkUploadSheet({
                         ? 'Enter at least one value'
                         : `Save ${Object.keys(extracted).length} marker${Object.keys(extracted).length === 1 ? '' : 's'}`}
                     </Text>
-                  </Pressable>
+                  </Bounce>
                 </>
               )}
             </ScrollView>
