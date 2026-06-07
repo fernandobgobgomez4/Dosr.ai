@@ -17,11 +17,13 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { haptic, type HapticIntensity } from '../lib/haptics';
+import { MOTION } from '../lib/motion';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-// Snappy, premium spring — settles fast, minimal overshoot.
-export const BOUNCE_SPRING = { damping: 15, stiffness: 400, mass: 0.5 } as const;
+// Snappy, premium spring — shared app-wide motion token (settles fast, minimal
+// overshoot).
+export const BOUNCE_SPRING = MOTION.spring.snappy;
 const DEFAULT_SCALE = 0.94;
 
 type BounceProps = Omit<PressableProps, 'style'> & {

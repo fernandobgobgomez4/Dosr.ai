@@ -27,6 +27,7 @@ import Animated, {
 import { useTheme } from '../lib/ThemeContext';
 import { Mascot } from './Mascot';
 import { Sparkles } from './Sparkles';
+import { SuccessCheck } from './SuccessCheck';
 
 export type CelebrationLevel = 'inline' | 'toast' | 'modal';
 
@@ -113,10 +114,15 @@ function InlineBadge({ event }: { event: QueuedEvent }) {
           top: event.anchor?.y ?? '50%',
           backgroundColor: colors.emDim,
           borderColor: colors.emLine,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 5,
         },
         animatedStyle,
       ]}
     >
+      {/* A satisfying drawn check leads every inline win. */}
+      <SuccessCheck size={13} color={colors.em} strokeWidth={3} />
       <Text style={[styles.inlineText, { color: colors.em }]}>
         {event.emoji ? `${event.emoji} ` : ''}
         {event.title || '+1'}
