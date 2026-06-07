@@ -747,30 +747,40 @@ function SiteLogModal({
                 borderTopRightRadius: 24,
                 borderWidth: 1,
                 borderColor: colors.border,
-                maxHeight: '85%',
+                height: '88%',
+                paddingTop: 16,
+                paddingBottom: 8,
               }}
             >
+              {/* Grabber + search pinned at the top; the long compound list
+                  scrolls below and lifts clear of the keyboard. */}
+              <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 16 }} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14, paddingHorizontal: 20 }}>
+                <Pressable onPress={() => setPickerOpen(false)} hitSlop={6} style={{ width: 40, height: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.sub, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="chevL" size={18} color={colors.mutedHi} />
+                </Pressable>
+                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 11, paddingHorizontal: 13, minHeight: 44 }}>
+                  <Icon name="search" size={16} color={colors.mutedHi} />
+                  <TextInput
+                    autoFocus
+                    value={search}
+                    onChangeText={setSearch}
+                    placeholder="Search compounds…"
+                    placeholderTextColor={colors.muted}
+                    style={{ flex: 1, paddingVertical: 12, fontSize: 15, color: colors.white, fontFamily: fonts.regular }}
+                  />
+                  {!!search && (
+                    <Pressable onPress={() => setSearch('')} hitSlop={8}>
+                      <Icon name="x" size={14} color={colors.muted} />
+                    </Pressable>
+                  )}
+                </View>
+              </View>
               <ScrollView
-                contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+                style={{ flex: 1 }}
+                contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
                 keyboardShouldPersistTaps="handled"
               >
-                <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 16 }} />
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 14 }}>
-                  <Pressable onPress={() => setPickerOpen(false)} hitSlop={6} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
-                    <Icon name="chevL" size={16} color={colors.mutedHi} />
-                  </Pressable>
-                  <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 11 }}>
-                    <Icon name="search" size={13} color={colors.mutedHi} />
-                    <TextInput
-                      autoFocus
-                      value={search}
-                      onChangeText={setSearch}
-                      placeholder="Search compounds…"
-                      placeholderTextColor={colors.muted}
-                      style={{ flex: 1, paddingVertical: 10, fontSize: 13, color: colors.white, fontFamily: fonts.regular }}
-                    />
-                  </View>
-                </View>
 
                 {!search && stackPicks.length > 0 && (
                   <>

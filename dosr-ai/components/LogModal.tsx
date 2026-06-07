@@ -3,7 +3,9 @@
 // plain TextInputs for now (TODO: @react-native-community/datetimepicker).
 import React, { useMemo, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -156,34 +158,51 @@ export function LogModal({
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable
-          style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}
-          onPress={(e) => e.stopPropagation()}
-        >
-          <View style={[styles.grabber, { backgroundColor: colors.border }]} />
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <Pressable style={styles.backdrop} onPress={onClose}>
+          <Pressable
+            style={[
+              styles.sheet,
+              pickerOpen && styles.sheetTall,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={[styles.grabber, { backgroundColor: colors.border }]} />
 
-          {pickerOpen ? (
-            <View style={{ maxHeight: 460 }}>
-              <View style={styles.pickerHeader}>
-                <Pressable onPress={() => setPickerOpen(false)} hitSlop={8}>
-                  <Icon name="chevL" size={18} color={colors.mutedHi} />
-                </Pressable>
-                <View
-                  style={[styles.searchBox, { backgroundColor: colors.bg, borderColor: colors.border }]}
-                >
-                  <Icon name="search" size={13} color={colors.mutedHi} />
-                  <TextInput
-                    autoFocus
-                    value={search}
-                    onChangeText={setSearch}
-                    placeholder="Search compounds…"
-                    placeholderTextColor={colors.muted}
-                    style={[styles.searchInput, { color: colors.white }]}
-                  />
+            {pickerOpen ? (
+              <View style={{ flex: 1 }}>
+                <View style={styles.pickerHeader}>
+                  <Pressable
+                    onPress={() => setPickerOpen(false)}
+                    hitSlop={8}
+                    style={[styles.pickerBack, { backgroundColor: colors.sub, borderColor: colors.border }]}
+                  >
+                    <Icon name="chevL" size={18} color={colors.mutedHi} />
+                  </Pressable>
+                  <View
+                    style={[styles.searchBox, { backgroundColor: colors.bg, borderColor: colors.border }]}
+                  >
+                    <Icon name="search" size={16} color={colors.mutedHi} />
+                    <TextInput
+                      autoFocus
+                      value={search}
+                      onChangeText={setSearch}
+                      placeholder="Search compounds…"
+                      placeholderTextColor={colors.muted}
+                      style={[styles.searchInput, { color: colors.white }]}
+                    />
+                    {!!search && (
+                      <Pressable onPress={() => setSearch('')} hitSlop={8}>
+                        <Icon name="x" size={14} color={colors.muted} />
+                      </Pressable>
+                    )}
+                  </View>
                 </View>
-              </View>
-              <ScrollView keyboardShouldPersistTaps="handled">
+                <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 12 }}>
                 {!search && stackPicks.length > 0 && (
                   <>
                     <Text style={[styles.sectionLabel, { color: colors.mutedHi }]}>From your stacks</Text>
@@ -429,8 +448,9 @@ export function LogModal({
               </Pressable>
             </ScrollView>
           )}
+          </Pressable>
         </Pressable>
-      </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -438,20 +458,25 @@ export function LogModal({
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' },
   sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 32 },
+  // Picker mode: a tall sheet so the search stays pinned at the top and a long
+  // list of compounds is visible above the keyboard (KeyboardAvoidingView lifts
+  // it clear).
+  sheetTall: { height: '88%', paddingBottom: 12 },
   grabber: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 16 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
   title: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, fontFamily: fonts.bold },
   subtitle: { fontSize: 12, marginTop: 2, fontFamily: fonts.regular },
   closeX: { width: 40, height: 40, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  pickerHeader: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 14 },
-  searchBox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 9, paddingHorizontal: 11 },
-  searchInput: { flex: 1, paddingVertical: 10, fontSize: 13, fontFamily: fonts.regular },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 9, marginBottom: 5 },
-  dot: { width: 6, height: 6, borderRadius: 3 },
-  rowName: { fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold },
-  rowMeta: { fontSize: 10, marginTop: 1, fontFamily: fonts.regular },
-  rowDose: { fontSize: 10.5, fontFamily: fonts.mono, fontWeight: '700' },
-  sectionLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', marginTop: 6, marginBottom: 6, fontFamily: fonts.bold },
+  pickerHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
+  pickerBack: { width: 40, height: 44, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  searchBox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderRadius: 11, paddingHorizontal: 13, minHeight: 44 },
+  searchInput: { flex: 1, paddingVertical: 12, fontSize: 15, fontFamily: fonts.regular },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 13, marginBottom: 7 },
+  dot: { width: 7, height: 7, borderRadius: 3.5 },
+  rowName: { fontSize: 14, fontWeight: '700', fontFamily: fonts.bold },
+  rowMeta: { fontSize: 11, marginTop: 2, fontFamily: fonts.regular },
+  rowDose: { fontSize: 11.5, fontFamily: fonts.mono, fontWeight: '700' },
+  sectionLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', marginTop: 8, marginBottom: 8, fontFamily: fonts.bold },
   empty: { padding: 24, textAlign: 'center', fontSize: 12, fontFamily: fonts.regular },
   emptyCompound: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: 14, marginBottom: 14 },
   compoundIcon: { width: 42, height: 42, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

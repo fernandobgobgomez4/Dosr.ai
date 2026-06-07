@@ -288,34 +288,59 @@ function CompoundPicker({
 
   return (
     <View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 13 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 13 }}>
         <Pressable
           onPress={onBack}
           hitSlop={6}
-          style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
+          style={{
+            width: 40,
+            height: 44,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.sub,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
-          <Icon name="chevL" size={16} color={colors.mutedHi} />
+          <Icon name="chevL" size={18} color={colors.mutedHi} />
         </Pressable>
-        <TextInput
-          autoFocus
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search compounds…"
-          placeholderTextColor={colors.muted}
+        <View
           style={{
             flex: 1,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 9,
             backgroundColor: colors.bg,
             borderWidth: 1,
             borderColor: colors.border,
-            borderRadius: 9,
-            paddingVertical: 10,
-            paddingHorizontal: 12,
-            color: colors.white,
-            fontSize: 13,
-            fontFamily: fonts.regular,
-            fontWeight: '500',
+            borderRadius: 11,
+            paddingHorizontal: 13,
+            minHeight: 44,
           }}
-        />
+        >
+          <Icon name="search" size={16} color={colors.mutedHi} />
+          <TextInput
+            autoFocus
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search compounds…"
+            placeholderTextColor={colors.muted}
+            style={{
+              flex: 1,
+              paddingVertical: 12,
+              color: colors.white,
+              fontSize: 15,
+              fontFamily: fonts.regular,
+              fontWeight: '500',
+            }}
+          />
+          {!!search && (
+            <Pressable onPress={() => setSearch('')} hitSlop={8}>
+              <Icon name="x" size={14} color={colors.muted} />
+            </Pressable>
+          )}
+        </View>
       </View>
       <View style={{ gap: 5 }}>
         {filtered.map((c) => {
