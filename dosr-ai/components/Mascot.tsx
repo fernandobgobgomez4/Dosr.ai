@@ -43,8 +43,6 @@ import Svg, {
 import { useTheme } from '../lib/ThemeContext';
 import { usePersistentState } from '../lib/storage';
 import { haptic } from '../lib/haptics';
-import { fonts } from '../lib/theme';
-import { Icon, type IconName } from './Icon';
 
 export type MascotPose =
   | 'idle'
@@ -397,54 +395,17 @@ export function MascotProvider({ children }: { children: React.ReactNode }) {
 }
 
 // ─── CORNER FIXTURE ──────────────────────────────────────────────────────────
-// Pinned bottom-left. Reads the global pose + bubble from context.
+// Pinned in the bottom-LEFT corner, just above the tab bar. Reads the global
+// pose + bubble from context.
 //
-// Tap behaviour:
-//   1. If a bubble is showing → dismiss it.
-//   2. Otherwise → toggle a small quick-action menu (Log Dose / Log Food /
-//      Log Weight / Ask Coach). Each action navigates to its screen.
+// Tap behaviour: if a bubble is showing, dismiss it; otherwise open the AI
+// Coach. (No quick-action menu — tapping the mascot is simply "talk to Doc".)
 //
-// Bubble enters with Reanimated FadeIn and exits with FadeOut.
-// The corner is rendered inside each route group's _layout (tabs + more) so it
-// composites above pushed Stack screens, not behind them.
-
-type QuickAction = {
-  key: string;
-  label: string;
-  icon: IconName;
-  go: (router: ReturnType<typeof useRouter>) => void;
-};
-
-const QUICK_ACTIONS: QuickAction[] = [
-  {
-    key: 'dose',
-    label: 'Log Dose',
-    icon: 'droplet',
-    // Route to Home with a flag; Home's effect opens the LogModal.
-    go: (router) => router.push({ pathname: '/', params: { openLog: '1' } }),
-  },
-  {
-    key: 'food',
-    label: 'Log Food',
-    icon: 'flame',
-    go: (router) => router.push('/more/food'),
-  },
-  {
-    key: 'weight',
-    label: 'Log Weight',
-    icon: 'trend',
-    go: (router) => router.push('/more/progress'),
-  },
-  {
-    key: 'coach',
-    label: 'Ask Coach',
-    icon: 'spark',
-    go: (router) => router.push('/more/assistant'),
-  },
-];
+// Bubble enters with Reanimated FadeIn and exits with FadeOut. Rendered inside
+// each route group's _layout so it composites above pushed Stack screens.
 
 // Routes that suppress the corner — startup flow + the AI Coach screen (which
-// IS the mascot, so the corner button would be redundant).
+// IS the mascot, so the corner button would be redundant there).
 const HIDDEN_ROUTES = [
   '/disclaimer',
   '/onboarding',
@@ -458,7 +419,6 @@ export function MascotCorner() {
   const { pose, bubble, dismissBubble } = useMascot();
   const router = useRouter();
   const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
 
   if (HIDDEN_ROUTES.includes(pathname)) return null;
 
@@ -468,23 +428,11 @@ export function MascotCorner() {
       dismissBubble();
       return;
     }
-    setMenuOpen((v) => !v);
-  };
-
-  const runAction = (action: QuickAction) => {
-    haptic('light');
-    setMenuOpen(false);
-    action.go(router);
+    router.push('/more/assistant');
   };
 
   return (
     <View style={styles.cornerWrap} pointerEvents="box-none">
-      {menuOpen && !bubble && (
-        <Pressable
-          style={styles.backdrop}
-          onPress={() => setMenuOpen(false)}
-        />
-      )}
       <View style={styles.cornerInner}>
         {bubble && (
           <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(160)}>
@@ -497,48 +445,8 @@ export function MascotCorner() {
             </Pressable>
           </Animated.View>
         )}
-        {menuOpen && !bubble && (
-          <Animated.View
-            entering={FadeIn.duration(140)}
-            exiting={FadeOut.duration(100)}
-            style={{ gap: 6, marginBottom: 2 }}
-          >
-            {QUICK_ACTIONS.map((a) => (
-              <Pressable
-                key={a.key}
-                onPress={() => runAction(a)}
-                accessibilityLabel={a.label}
-                hitSlop={6}
-                style={({ pressed }) => [
-                  styles.actionChip,
-                  {
-                    borderColor: colors.emLine,
-                    opacity: pressed ? 0.75 : 1,
-                  },
-                ]}
-              >
-                <Icon name={a.icon} size={14} color={colors.em} strokeWidth={2} />
-                <Text
-                  style={{
-                    fontSize: 12.5,
-                    fontWeight: '700',
-                    fontFamily: fonts.bold,
-                    color: colors.text,
-                    letterSpacing: -0.06,
-                  }}
-                >
-                  {a.label}
-                </Text>
-              </Pressable>
-            ))}
-          </Animated.View>
-        )}
-        <Pressable
-          onPress={onTap}
-          accessibilityLabel="DOSR-AI Quick Actions"
-          style={styles.mascotBtn}
-        >
-          <Mascot pose={pose} size={60} />
+        <Pressable onPress={onTap} accessibilityLabel="Open AI Coach" style={styles.mascotBtn}>
+          <Mascot pose={pose} size={76} />
         </Pressable>
       </View>
     </View>
@@ -546,9 +454,9 @@ export function MascotCorner() {
 }
 
 const styles = StyleSheet.create({
-  // Outer wrapper spans the full screen so the backdrop can catch taps anywhere.
-  // pointerEvents=box-none means the empty area passes through to the screen
-  // underneath; only painted children intercept.
+  // Outer wrapper spans the full screen; pointerEvents=box-none lets the empty
+  // area pass touches through to the screen underneath — only the mascot button
+  // and any bubble intercept.
   cornerWrap: {
     position: 'absolute',
     top: 0,
@@ -557,19 +465,13 @@ const styles = StyleSheet.create({
     bottom: 0,
     zIndex: 20,
   },
+  // Down in the bottom-left corner, just clearing the tab bar.
   cornerInner: {
     position: 'absolute',
-    left: 14,
-    bottom: 90,
+    left: 10,
+    bottom: 16,
     alignItems: 'flex-start',
     gap: 8,
-  },
-  backdrop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
   },
   bubble: {
     maxWidth: 240,
@@ -596,19 +498,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     transform: [{ rotate: '45deg' }],
   },
-  actionChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#15151a',
-    borderWidth: 1,
-    borderRadius: 11,
-    paddingVertical: 9,
-    paddingHorizontal: 12,
-  },
   mascotBtn: {
-    width: 60,
-    height: 60,
+    width: 76,
+    height: 76,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -57,11 +57,12 @@ export const WHEEL_ITEMS: WheelItem[] = [
 // ── Dial geometry ──────────────────────────────────────────────────────────
 const N = WHEEL_ITEMS.length; // 8
 const SECTOR_DEG = 360 / N; // 45° per wedge
-const INNER_R = 74; // inner radius of the wedge ring
-const OUTER_R = 168; // outer radius (much larger dial)
-const HUB_R = 60; // dark centre hub (cancel zone) — hosts the mascot face
-const CONTENT_R = 121; // radius where each tile's icon+label stack is centred
-const GLOW_PAD = 26; // extra SVG canvas room for the glow bloom
+// Dial sized for comfortable one-handed reach (≈15% smaller than the original).
+const INNER_R = 63; // inner radius of the wedge ring
+const OUTER_R = 143; // outer radius
+const HUB_R = 51; // dark centre hub (cancel zone) — hosts the mascot face
+const CONTENT_R = 103; // radius where each tile's icon+label stack is centred
+const GLOW_PAD = 22; // extra SVG canvas room for the glow bloom
 const SVG = (OUTER_R + GLOW_PAD) * 2; // square canvas
 const SVG_C = SVG / 2; // canvas centre (== wheel centre in local coords)
 
@@ -203,11 +204,12 @@ export function MoreWheelOverlay() {
   useEffect(() => {
     if (active) {
       setMounted(true);
-      openness.value = withTiming(1, { duration: 95, easing: Easing.out(Easing.cubic) });
+      // Spring open — smooth + snappy (organic pop rather than a hard cut).
+      openness.value = withSpring(1, { damping: 16, stiffness: 340, mass: 0.6 });
     } else if (mounted) {
       openness.value = withTiming(
         0,
-        { duration: 85, easing: Easing.in(Easing.quad) },
+        { duration: 80, easing: Easing.in(Easing.quad) },
         (finished) => {
           if (finished) runOnJS(setMounted)(false);
         },
@@ -321,9 +323,6 @@ export function MoreWheelOverlay() {
           <Circle cx={SVG_C} cy={SVG_C} r={HUB_R + 13} fill={hubAccent} opacity={0.07} />
           <Circle cx={SVG_C} cy={SVG_C} r={HUB_R + 6} fill={hubAccent} opacity={0.13} />
           <Circle cx={SVG_C} cy={SVG_C} r={HUB_R} fill="#0b0d0c" stroke={hubAccent} strokeWidth={2} />
-          {/* blush — tints to the held tool */}
-          <Circle cx={SVG_C - 27} cy={SVG_C + 9} r={5} fill={hubAccent} opacity={hot >= 0 ? 0.5 : 0.26} />
-          <Circle cx={SVG_C + 27} cy={SVG_C + 9} r={5} fill={hubAccent} opacity={hot >= 0 ? 0.5 : 0.26} />
           {/* eyes (sclera) */}
           <Circle cx={SVG_C - 15} cy={SVG_C - 8} r={6.4} fill="#e8ece8" />
           <Circle cx={SVG_C + 15} cy={SVG_C - 8} r={6.4} fill="#e8ece8" />
