@@ -27,6 +27,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import Animated, {
+  FadeInDown,
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
@@ -46,6 +47,7 @@ import { supabase } from '../../lib/supabase';
 import { Icon, type IconName } from '../../components/Icon';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { useTutorial } from '../../components/InteractiveTutorial';
+import { AnimatedNumber } from '../../components/AnimatedNumber';
 
 // Hand-built 42x24 sliding-pill toggle — matches the web original's `Toggle`
 // (App.jsx:14667). Knob slide + track/knob colors animate via a Reanimated spring.
@@ -736,7 +738,8 @@ export default function ProfileScreen() {
         </View>
 
         {/* Profile card */}
-        <View
+        <Animated.View
+          entering={FadeInDown.duration(360).delay(0)}
           style={{
             backgroundColor: colors.card,
             borderWidth: 1,
@@ -857,7 +860,8 @@ export default function ProfileScreen() {
               { v: followingCount, l: 'Following' },
             ].map((s) => (
               <View key={s.l} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5 }}>
-                <Text
+                <AnimatedNumber
+                  value={s.v}
                   style={{
                     fontSize: 15,
                     fontFamily: fonts.bold,
@@ -865,9 +869,7 @@ export default function ProfileScreen() {
                     fontWeight: '800',
                     letterSpacing: -0.3,
                   }}
-                >
-                  {s.v}
-                </Text>
+                />
                 <Text
                   style={{
                     fontSize: 10.5,
@@ -883,10 +885,10 @@ export default function ProfileScreen() {
               </View>
             ))}
           </View>
-        </View>
+        </Animated.View>
 
         {/* Achievements — 3x2 streak tier grid */}
-        <View style={card}>
+        <Animated.View entering={FadeInDown.duration(360).delay(55)} style={card}>
           <SectionLabel text="Achievements" colors={colors} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {badges.map((b) => (
@@ -929,10 +931,10 @@ export default function ProfileScreen() {
               </View>
             ))}
           </View>
-        </View>
+        </Animated.View>
 
         {/* Notifications */}
-        <View style={card}>
+        <Animated.View entering={FadeInDown.duration(360).delay(110)} style={card}>
           <SectionLabel text="Notifications" colors={colors} />
           {NOTIF.map((x, i) => (
             <View
@@ -960,11 +962,11 @@ export default function ProfileScreen() {
               <Toggle on={n[x.k]} colors={colors} onToggle={() => setN((p) => ({ ...p, [x.k]: !p[x.k] }))} />
             </View>
           ))}
-        </View>
+        </Animated.View>
 
         {/* Data — both export buttons write a file and open the share sheet
             via expo-sharing. */}
-        <View style={card}>
+        <Animated.View entering={FadeInDown.duration(360).delay(165)} style={card}>
           <SectionLabel text="Data" colors={colors} />
           <View style={{ gap: 8 }}>
             {(
@@ -1006,56 +1008,60 @@ export default function ProfileScreen() {
               );
             })}
           </View>
-        </View>
+        </Animated.View>
 
         {/* Retake tutorial — launches the InteractiveTutorial overlay. */}
-        <Pressable
-          onPress={() => tutorial.start()}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            backgroundColor: colors.card,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 11,
-            paddingVertical: 12,
-            paddingHorizontal: 16,
-            minHeight: 44,
-          }}
-        >
-          <Icon name="rotate" size={14} color={colors.em} strokeWidth={2} />
-          <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
-            Retake tutorial
-          </Text>
-        </Pressable>
+        <Animated.View entering={FadeInDown.duration(360).delay(220)}>
+          <Pressable
+            onPress={() => tutorial.start()}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              backgroundColor: colors.card,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 11,
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              minHeight: 44,
+            }}
+          >
+            <Icon name="rotate" size={14} color={colors.em} strokeWidth={2} />
+            <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
+              Retake tutorial
+            </Text>
+          </Pressable>
+        </Animated.View>
 
         {/* Sign out */}
-        <Pressable
-          onPress={() => {
-            haptic('light');
-            setShowSignOutConfirm(true);
-          }}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            backgroundColor: 'transparent',
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 11,
-            paddingVertical: 12,
-            paddingHorizontal: 16,
-            minHeight: 44,
-          }}
-        >
-          <Icon name="arrowR" size={14} color={colors.red} strokeWidth={2} />
-          <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.red }}>
-            Sign out
-          </Text>
-        </Pressable>
+        <Animated.View entering={FadeInDown.duration(360).delay(275)}>
+          <Pressable
+            onPress={() => {
+              haptic('light');
+              setShowSignOutConfirm(true);
+            }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              backgroundColor: 'transparent',
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 11,
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              minHeight: 44,
+            }}
+          >
+            <Icon name="arrowR" size={14} color={colors.red} strokeWidth={2} />
+            <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.red }}>
+              Sign out
+            </Text>
+          </Pressable>
+        </Animated.View>
 
         {/* Brand footer */}
         <View style={{ alignItems: 'center', paddingBottom: 4, gap: 6 }}>

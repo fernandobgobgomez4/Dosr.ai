@@ -8,7 +8,9 @@ import { Text, type StyleProp, type TextStyle } from 'react-native';
 type AnimatedNumberProps = {
   value: number;
   duration?: number;
-  format?: (n: number) => number;
+  // Return a string to control exact formatting (e.g. fixed decimals / trailing
+  // zeros); return a number for plain integer/decimal output. Defaults to round.
+  format?: (n: number) => number | string;
   style?: StyleProp<TextStyle>;
 };
 
@@ -18,7 +20,7 @@ export function AnimatedNumber({
   format = Math.round,
   style,
 }: AnimatedNumberProps) {
-  const [display, setDisplay] = useState(value);
+  const [display, setDisplay] = useState<number | string>(value);
   const fromRef = useRef(value);
 
   useEffect(() => {

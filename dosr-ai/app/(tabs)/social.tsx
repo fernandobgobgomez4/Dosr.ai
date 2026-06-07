@@ -19,7 +19,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
@@ -877,19 +877,23 @@ function FeedTab() {
           </Text>
         </View>
       ) : (
-        filtered.map((p) => (
-          <PostCard
+        filtered.map((p, i) => (
+          <Animated.View
             key={p.id}
-            post={p}
-            liked={likedPosts.has(p.id)}
-            onToggleLike={() => toggleLike(p.id)}
-            comments={postComments[p.id] || []}
-            onAddComment={(text) => addComment(p.id, text)}
-            onRemove={() => removePost(p.id)}
-            onToggleCommentLike={(cid) => toggleCommentLike(p.id, cid)}
-            onAddReply={(cid, body) => addCommentReply(p.id, cid, body)}
-            onToggleReplyLike={(cid, rid) => toggleReplyLike(p.id, cid, rid)}
-          />
+            entering={FadeInDown.duration(360).delay(Math.min(i, 6) * 55)}
+          >
+            <PostCard
+              post={p}
+              liked={likedPosts.has(p.id)}
+              onToggleLike={() => toggleLike(p.id)}
+              comments={postComments[p.id] || []}
+              onAddComment={(text) => addComment(p.id, text)}
+              onRemove={() => removePost(p.id)}
+              onToggleCommentLike={(cid) => toggleCommentLike(p.id, cid)}
+              onAddReply={(cid, body) => addCommentReply(p.id, cid, body)}
+              onToggleReplyLike={(cid, rid) => toggleReplyLike(p.id, cid, rid)}
+            />
+          </Animated.View>
         ))
       )}
     </View>

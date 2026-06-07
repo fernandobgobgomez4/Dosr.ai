@@ -8,7 +8,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
@@ -26,6 +26,7 @@ import {
 } from '../../lib/bloodworkPanels';
 import { Icon, type IconName } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
+import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { SerumLevelsView } from '../../components/SerumLevelsView';
 import { BloodworkUploadSheet, type BloodworkDraw } from '../../components/BloodworkUploadSheet';
 import { useWinFeedback } from '../../components/winFeedback';
@@ -46,9 +47,10 @@ function SummaryStat({ label, count, color }: { label: string; count: number; co
         alignItems: 'center',
       }}
     >
-      <Text style={{ fontSize: 18, fontWeight: '800', color, fontFamily: fonts.bold, letterSpacing: -0.45 }}>
-        {count}
-      </Text>
+      <AnimatedNumber
+        value={count}
+        style={{ fontSize: 18, fontWeight: '800', color, fontFamily: fonts.bold, letterSpacing: -0.45 }}
+      />
       <Text
         style={{
           fontSize: 9,
@@ -1038,6 +1040,7 @@ function BloodworkView() {
           {tab === 'overview' && (
             <>
               {/* Draw selector — horizontal scroll of draw chips */}
+              <Animated.View entering={FadeInDown.duration(360).delay(0)}>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -1088,9 +1091,11 @@ function BloodworkView() {
                   );
                 })}
               </ScrollView>
+              </Animated.View>
 
               {/* Summary card */}
-              <View
+              <Animated.View
+                entering={FadeInDown.duration(360).delay(55)}
                 style={{
                   backgroundColor: colors.cardHi,
                   borderWidth: 1,
@@ -1133,7 +1138,8 @@ function BloodworkView() {
                       {sortedDraws[drawIdx]?.date}
                     </Text>
                   </View>
-                  <Text
+                  <AnimatedNumber
+                    value={flagged.length}
                     style={{
                       fontSize: 30,
                       fontWeight: '800',
@@ -1141,19 +1147,20 @@ function BloodworkView() {
                       fontFamily: fonts.bold,
                       letterSpacing: -1.2,
                     }}
-                  >
-                    {flagged.length}
-                  </Text>
+                  />
                 </View>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   <SummaryStat label="In range" count={inRange} color="#10b981" />
                   <SummaryStat label="Borderline" count={borderline.length} color="#fbbf24" />
                   <SummaryStat label="Heads up" count={flagged.length} color="#fb7185" />
                 </View>
-              </View>
+              </Animated.View>
 
               {/* Quick actions */}
-              <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Animated.View
+                entering={FadeInDown.duration(360).delay(110)}
+                style={{ flexDirection: 'row', gap: 8 }}
+              >
                 <ActionTile
                   icon="save"
                   label="Upload Lab"
@@ -1172,22 +1179,23 @@ function BloodworkView() {
                     setShowManual(true);
                   }}
                 />
-              </View>
+              </Animated.View>
 
               {/* Flagged markers preview */}
               {flagged.length > 0 && (
-                <View>
+                <Animated.View entering={FadeInDown.duration(360).delay(165)}>
                   <Text style={[kicker, { marginBottom: 8 }]}>Out of range</Text>
                   <View style={{ gap: 8 }}>
                     {flagged.slice(0, 4).map(({ marker, value }) => (
                       <FlaggedMarkerCard key={marker.id} marker={marker} value={value} />
                     ))}
                   </View>
-                </View>
+                </Animated.View>
               )}
 
               {/* AI insights teaser */}
-              <View
+              <Animated.View
+                entering={FadeInDown.duration(360).delay(220)}
                 style={{
                   backgroundColor: colors.emDim,
                   borderWidth: 1,
@@ -1263,7 +1271,7 @@ function BloodworkView() {
                     View {flagged.length + borderline.length} insights
                   </Text>
                 </Pressable>
-              </View>
+              </Animated.View>
             </>
           )}
 

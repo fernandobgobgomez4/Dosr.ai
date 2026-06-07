@@ -13,11 +13,17 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Line, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { Icon, type IconName } from '../../components/Icon';
+import { AnimatedNumber } from '../../components/AnimatedNumber';
+
+// Stagger helper for top-level calculator sections. Small delays so the whole
+// reveal lands in well under ~400ms.
+const stagger = (i: number) => FadeInDown.duration(360).delay(i * 55);
 
 // Shared label / input styles — the web build's calcLS / calcIS.
 function useCalcStyles() {
@@ -323,7 +329,8 @@ function ReconCalc({
   return (
     <View style={{ gap: 12 }}>
       {/* Result card */}
-      <View
+      <Animated.View
+        entering={stagger(0)}
         style={{
           backgroundColor: colors.cardHi,
           borderWidth: 1,
@@ -348,17 +355,31 @@ function ReconCalc({
         >
           Draw Volume
         </Text>
-        <Text
-          style={{
-            fontSize: 50,
-            fontWeight: '800',
-            color: colors.white,
-            fontFamily: fonts.bold,
-            letterSpacing: -2,
-          }}
-        >
-          {valid ? mlDraw.toFixed(3) : '—'}
-        </Text>
+        {valid ? (
+          <AnimatedNumber
+            value={mlDraw}
+            format={(n) => n.toFixed(3)}
+            style={{
+              fontSize: 50,
+              fontWeight: '800',
+              color: colors.white,
+              fontFamily: fonts.bold,
+              letterSpacing: -2,
+            }}
+          />
+        ) : (
+          <Text
+            style={{
+              fontSize: 50,
+              fontWeight: '800',
+              color: colors.white,
+              fontFamily: fonts.bold,
+              letterSpacing: -2,
+            }}
+          >
+            —
+          </Text>
+        )}
         <Text
           style={{ fontSize: 11, color: colors.mutedHi, marginTop: 4, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: 0.66 }}
         >
@@ -380,18 +401,18 @@ function ReconCalc({
             }}
           >
             <Text style={{ fontSize: 11, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>
-              {(concPerMl / 1000).toFixed(2)} mg/mL
+              <AnimatedNumber value={concPerMl / 1000} format={(n) => n.toFixed(2)} /> mg/mL
             </Text>
             <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: colors.em }} />
             <Text style={{ fontSize: 11, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>
-              {Math.round(concPerMl)} mcg/mL
+              <AnimatedNumber value={concPerMl} /> mcg/mL
             </Text>
           </View>
         )}
-      </View>
+      </Animated.View>
 
       {/* Syringe selector */}
-      <View>
+      <Animated.View entering={stagger(1)}>
         <Text style={LS}>Choose syringe</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {allSyr.map((s) => {
@@ -455,10 +476,11 @@ function ReconCalc({
             );
           })}
         </View>
-      </View>
+      </Animated.View>
 
       {/* Visual syringe */}
-      <View
+      <Animated.View
+        entering={stagger(2)}
         style={{
           backgroundColor: colors.card,
           borderWidth: 1,
@@ -469,7 +491,7 @@ function ReconCalc({
         }}
       >
         <SyringeSVG mlDraw={mlDraw} mlMax={activeS.mLMax} label={activeS.l} />
-      </View>
+      </Animated.View>
 
       {/* Inputs */}
       <View>
@@ -748,7 +770,7 @@ function BlendCalc() {
   return (
     <View style={{ gap: 12 }}>
       {/* Quick load */}
-      <View>
+      <Animated.View entering={stagger(0)}>
         <Text style={LS}>Quick load</Text>
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
           {Object.keys(BLEND_PRESETS).map((name) => (
@@ -779,7 +801,7 @@ function BlendCalc() {
             </Pressable>
           ))}
         </View>
-      </View>
+      </Animated.View>
 
       {/* Vial config */}
       <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -910,7 +932,8 @@ function BlendCalc() {
       </View>
 
       {filled.length > 0 && valid && (
-        <View
+        <Animated.View
+          entering={stagger(1)}
           style={{
             backgroundColor: colors.cardHi,
             borderWidth: 1,
@@ -937,6 +960,7 @@ function BlendCalc() {
             {filled.map((c, i) => {
               const mgN = parseFloat(c.mg);
               const mcg = ((mgN * 1000) / bacN) * drawN;
+              const inMg = mcg >= 1000;
               return (
                 <View
                   key={i}
@@ -946,13 +970,17 @@ function BlendCalc() {
                     {c.n}
                   </Text>
                   <Text style={{ fontSize: 13, color: colors.white, fontWeight: '700', fontFamily: fonts.mono }}>
-                    {mcg >= 1000 ? `${(mcg / 1000).toFixed(2)} mg` : `${Math.round(mcg)} mcg`}
+                    <AnimatedNumber
+                      value={inMg ? mcg / 1000 : mcg}
+                      format={(n) => (inMg ? n.toFixed(2) : Math.round(n))}
+                    />
+                    {inMg ? ' mg' : ' mcg'}
                   </Text>
                 </View>
               );
             })}
           </View>
-        </View>
+        </Animated.View>
       )}
     </View>
   );
@@ -1017,7 +1045,8 @@ function ConvertCalc() {
   return (
     <View style={{ gap: 12 }}>
       {/* Mode tabs */}
-      <View
+      <Animated.View
+        entering={stagger(0)}
         style={{
           flexDirection: 'row',
           gap: 5,
@@ -1056,10 +1085,11 @@ function ConvertCalc() {
             </Pressable>
           );
         })}
-      </View>
+      </Animated.View>
 
       {/* Result hero */}
-      <View
+      <Animated.View
+        entering={stagger(1)}
         style={{
           backgroundColor: colors.cardHi,
           borderWidth: 1,
@@ -1073,11 +1103,15 @@ function ConvertCalc() {
         {mode === 'mass' && (
           <>
             <Text style={heroLabel}>Result</Text>
-            <Text style={bigNum(42)}>
-              {massResult !== null
-                ? massResult.toLocaleString(undefined, { maximumFractionDigits: 6 })
-                : '—'}
-            </Text>
+            {massResult !== null ? (
+              <AnimatedNumber
+                value={massResult}
+                format={(n) => n.toLocaleString(undefined, { maximumFractionDigits: 6 })}
+                style={bigNum(42)}
+              />
+            ) : (
+              <Text style={bigNum(42)}>—</Text>
+            )}
             <Text style={heroSub}>{m.to}</Text>
           </>
         )}
@@ -1085,7 +1119,11 @@ function ConvertCalc() {
           <>
             <Text style={heroLabel}>HGH Equivalent</Text>
             <Text style={bigNum(38)}>
-              {isFinite(hghMg) ? hghMg.toFixed(2) : '—'}
+              {isFinite(hghMg) ? (
+                <AnimatedNumber value={hghMg} format={(n) => n.toFixed(2)} />
+              ) : (
+                '—'
+              )}
               <Text style={{ fontSize: 18, color: colors.mutedHi }}>
                 {' '}
                 {hgh.from === 'iu' ? 'mg' : 'IU'}
@@ -1099,11 +1137,16 @@ function ConvertCalc() {
         {mode === 'hcg' && (
           <>
             <Text style={heroLabel}>Draw for {hcg.dose} IU</Text>
-            <Text style={bigNum(42)}>{isFinite(hcgMl) ? hcgMl.toFixed(3) : '—'}</Text>
+            {isFinite(hcgMl) ? (
+              <AnimatedNumber value={hcgMl} format={(n) => n.toFixed(3)} style={bigNum(42)} />
+            ) : (
+              <Text style={bigNum(42)}>—</Text>
+            )}
             <Text style={heroSub}>mL</Text>
             {isFinite(hcgConcPerMl) && (
               <Text style={{ fontSize: 11, color: colors.em, marginTop: 8, fontWeight: '600', fontFamily: fonts.regular }}>
-                {Math.round(hcgConcPerMl)} IU/mL · {Math.round(hcgMl * 100)} units on U-100
+                <AnimatedNumber value={hcgConcPerMl} /> IU/mL ·{' '}
+                <AnimatedNumber value={hcgMl * 100} /> units on U-100
               </Text>
             )}
           </>
@@ -1111,13 +1154,19 @@ function ConvertCalc() {
         {mode === 'insulin' && (
           <>
             <Text style={heroLabel}>Syringe Reading</Text>
-            <Text style={bigNum(50)}>
-              {isFinite(insUnits) ? insUnits.toFixed(insUnits < 10 ? 2 : 1) : '—'}
-            </Text>
+            {isFinite(insUnits) ? (
+              <AnimatedNumber
+                value={insUnits}
+                format={(n) => n.toFixed(insUnits < 10 ? 2 : 1)}
+                style={bigNum(50)}
+              />
+            ) : (
+              <Text style={bigNum(50)}>—</Text>
+            )}
             <Text style={heroSub}>units</Text>
           </>
         )}
-      </View>
+      </Animated.View>
 
       {/* Inputs */}
       {mode === 'mass' && (
@@ -1308,7 +1357,7 @@ function PremixCalc() {
   return (
     <View style={{ gap: 12 }}>
       {/* Quick presets */}
-      <View>
+      <Animated.View entering={stagger(0)}>
         <Text style={LS}>Common Premixed</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
           {PREMIX_QUICK.map((q) => (
@@ -1333,10 +1382,11 @@ function PremixCalc() {
             </Pressable>
           ))}
         </ScrollView>
-      </View>
+      </Animated.View>
 
       {/* Hero */}
-      <View
+      <Animated.View
+        entering={stagger(1)}
         style={{
           backgroundColor: colors.cardHi,
           borderWidth: 1,
@@ -1361,11 +1411,19 @@ function PremixCalc() {
         >
           Draw Volume
         </Text>
-        <Text
-          style={{ fontSize: 50, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -2 }}
-        >
-          {valid ? mlDraw.toFixed(3) : '—'}
-        </Text>
+        {valid ? (
+          <AnimatedNumber
+            value={mlDraw}
+            format={(n) => n.toFixed(3)}
+            style={{ fontSize: 50, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -2 }}
+          />
+        ) : (
+          <Text
+            style={{ fontSize: 50, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -2 }}
+          >
+            —
+          </Text>
+        )}
         <Text style={{ fontSize: 11, color: colors.mutedHi, marginTop: 4, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: 0.66 }}>
           mL per dose
         </Text>
@@ -1382,7 +1440,7 @@ function PremixCalc() {
               }}
             >
               <Text style={{ fontSize: 10.5, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>
-                {(mlDraw * 100).toFixed(1)} u on U-100
+                <AnimatedNumber value={mlDraw * 100} format={(n) => n.toFixed(1)} /> u on U-100
               </Text>
             </View>
             {dosesPerVial > 0 && (
@@ -1397,13 +1455,13 @@ function PremixCalc() {
                 }}
               >
                 <Text style={{ fontSize: 10.5, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>
-                  {dosesPerVial} doses/vial
+                  <AnimatedNumber value={dosesPerVial} /> doses/vial
                 </Text>
               </View>
             )}
           </View>
         )}
-      </View>
+      </Animated.View>
 
       <View>
         <Text style={LS}>Concentration</Text>
@@ -1496,7 +1554,8 @@ function CostCalc() {
   return (
     <View style={{ gap: 12 }}>
       {/* Hero */}
-      <View
+      <Animated.View
+        entering={stagger(0)}
         style={{
           backgroundColor: colors.cardHi,
           borderWidth: 1,
@@ -1525,7 +1584,14 @@ function CostCalc() {
           <Text
             style={{ fontSize: 30, fontWeight: '800', color: colors.white, marginTop: 4, fontFamily: fonts.bold, letterSpacing: -0.9 }}
           >
-            {valid ? `$${costPerDose.toFixed(2)}` : '—'}
+            {valid ? (
+              <>
+                {'$'}
+                <AnimatedNumber value={costPerDose} format={(n) => n.toFixed(2)} />
+              </>
+            ) : (
+              '—'
+            )}
           </Text>
         </View>
         <View
@@ -1546,13 +1612,20 @@ function CostCalc() {
           <Text
             style={{ fontSize: 30, fontWeight: '800', color: colors.em, marginTop: 4, fontFamily: fonts.bold, letterSpacing: -0.9 }}
           >
-            {valid ? `$${costPerMonth.toFixed(0)}` : '—'}
+            {valid ? (
+              <>
+                {'$'}
+                <AnimatedNumber value={costPerMonth} />
+              </>
+            ) : (
+              '—'
+            )}
           </Text>
         </View>
-      </View>
+      </Animated.View>
 
       {/* Detail row */}
-      <View style={{ flexDirection: 'row', gap: 7 }}>
+      <Animated.View entering={stagger(1)} style={{ flexDirection: 'row', gap: 7 }}>
         {[
           { l: 'Per Week', v: valid ? `$${costPerWeek.toFixed(2)}` : '—', c: colors.cyan },
           { l: 'Per Cycle', v: valid ? `$${costPerCycle.toFixed(0)}` : '—', c: colors.violet },
@@ -1588,10 +1661,11 @@ function CostCalc() {
             </Text>
           </View>
         ))}
-      </View>
+      </Animated.View>
 
       {valid && (
-        <View
+        <Animated.View
+          entering={stagger(2)}
           style={{
             backgroundColor: colors.card,
             borderWidth: 1,
@@ -1617,9 +1691,9 @@ function CostCalc() {
             Doses per vial
           </Text>
           <Text style={{ fontSize: 14, color: colors.white, fontWeight: '800', fontFamily: fonts.mono }}>
-            {dosesPerVial}
+            <AnimatedNumber value={dosesPerVial} />
           </Text>
-        </View>
+        </Animated.View>
       )}
 
       <View>

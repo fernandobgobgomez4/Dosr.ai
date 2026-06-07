@@ -9,6 +9,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import Animated, {
   Easing,
   FadeIn,
+  FadeInDown,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -661,7 +662,11 @@ export default function HomeScreen() {
             unverified email; auto-clears once verified. */}
         <VerifyEmailBanner />
 
-        {orderedSections.map((id) => renderSection(id))}
+        {orderedSections.map((id, i) => (
+          <Animated.View key={id} entering={FadeInDown.duration(360).delay(i * 55)}>
+            {renderSection(id)}
+          </Animated.View>
+        ))}
       </ScrollView>
 
       {showStreakDetail && (

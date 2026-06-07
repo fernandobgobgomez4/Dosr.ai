@@ -13,6 +13,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
@@ -26,6 +27,7 @@ import { Mascot } from '../../components/Mascot';
 import { DatePickerField } from '../../components/DatePickerField';
 import { useWinFeedback } from '../../components/winFeedback';
 import { Bounce } from '../../components/Bounce';
+import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { PROTOCOL_TEMPLATES, type ProtocolTemplate } from '../../lib/protocolTemplates';
 
 const FREQ_OPTIONS = [
@@ -1528,7 +1530,7 @@ export default function StacksScreen() {
             marginTop: 4,
           }}
         >
-          Active ({protocols.length})
+          Active (<AnimatedNumber value={protocols.length} />)
         </Text>
 
         {protocols.length === 0 ? (
@@ -1557,25 +1559,26 @@ export default function StacksScreen() {
           </View>
         ) : (
           protocols.map((p, i) => (
-            <StackCard
-              key={p.id}
-              protocol={p}
-              index={i}
-              total={protocols.length}
-              onEdit={() => {
-                haptic('light');
-                setEditingId(p.id);
-              }}
-              onDuplicate={() => duplicateProtocol(p.id)}
-              onRemove={() => {
-                haptic('medium');
-                removeProtocol(p.id);
-              }}
-              onReorder={(dir) => {
-                haptic('light');
-                reorderProtocol(p.id, dir);
-              }}
-            />
+            <Animated.View key={p.id} entering={FadeInDown.duration(360).delay(i * 55)}>
+              <StackCard
+                protocol={p}
+                index={i}
+                total={protocols.length}
+                onEdit={() => {
+                  haptic('light');
+                  setEditingId(p.id);
+                }}
+                onDuplicate={() => duplicateProtocol(p.id)}
+                onRemove={() => {
+                  haptic('medium');
+                  removeProtocol(p.id);
+                }}
+                onReorder={(dir) => {
+                  haptic('light');
+                  reorderProtocol(p.id, dir);
+                }}
+              />
+            </Animated.View>
           ))
         )}
 
@@ -1594,9 +1597,9 @@ export default function StacksScreen() {
           Pre-built Templates
         </Text>
 
-        {PROTOCOL_TEMPLATES.map((t) => (
+        {PROTOCOL_TEMPLATES.map((t, i) => (
+          <Animated.View key={t.id} entering={FadeInDown.duration(360).delay(i * 45)}>
           <Pressable
-            key={t.id}
             onPress={() => {
               haptic('light');
               setShowTemplate(t);
@@ -1676,6 +1679,7 @@ export default function StacksScreen() {
             </View>
             <Icon name="chevR" size={14} color={colors.mutedHi} />
           </Pressable>
+          </Animated.View>
         ))}
       </ScrollView>
 

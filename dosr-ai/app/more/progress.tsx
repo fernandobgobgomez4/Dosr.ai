@@ -14,7 +14,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn, runOnJS } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, runOnJS } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, {
   Circle,
@@ -35,6 +35,7 @@ import { usePersistentState } from '../../lib/storage';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
 import { useMascot } from '../../components/Mascot';
+import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { Icon, type IconName } from '../../components/Icon';
 import { DatePickerField } from '../../components/DatePickerField';
 import { Bounce } from '../../components/Bounce';
@@ -1906,7 +1907,8 @@ export default function ProgressScreen() {
           {tab === 'body' && (
             <>
               {/* Weight hero card */}
-              <View
+              <Animated.View
+                entering={FadeInDown.duration(360).delay(0)}
                 style={{
                   backgroundColor: colors.cardHi,
                   borderWidth: 1,
@@ -1941,17 +1943,31 @@ export default function ProgressScreen() {
                         : 'Latest weight'}
                     </Text>
                     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5, marginTop: 3 }}>
-                      <Text
-                        style={{
-                          fontSize: 30,
-                          color: colors.white,
-                          fontWeight: '800',
-                          fontFamily: fonts.bold,
-                          letterSpacing: -0.9,
-                        }}
-                      >
-                        {hasWeights ? fmtW(probed ? probed.kg : (latestKg as number)) : '—'}
-                      </Text>
+                      {hasWeights ? (
+                        <AnimatedNumber
+                          value={toDisplay(probed ? probed.kg : (latestKg as number))}
+                          format={(n) => Math.round(n * 10) / 10}
+                          style={{
+                            fontSize: 30,
+                            color: colors.white,
+                            fontWeight: '800',
+                            fontFamily: fonts.bold,
+                            letterSpacing: -0.9,
+                          }}
+                        />
+                      ) : (
+                        <Text
+                          style={{
+                            fontSize: 30,
+                            color: colors.white,
+                            fontWeight: '800',
+                            fontFamily: fonts.bold,
+                            letterSpacing: -0.9,
+                          }}
+                        >
+                          —
+                        </Text>
+                      )}
                       <Text style={{ fontSize: 13, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
                         {weightUnit}
                       </Text>
@@ -2044,10 +2060,10 @@ export default function ProgressScreen() {
                     Drag across the line to scrub day-to-day
                   </Text>
                 )}
-              </View>
+              </Animated.View>
 
               {/* Progress photos */}
-              <View>
+              <Animated.View entering={FadeInDown.duration(360).delay(55)}>
                 {/* Centered per user request (web is a left/right row). */}
                 <View style={{ alignItems: 'center', marginBottom: 7 }}>
                   <Text
@@ -2269,41 +2285,46 @@ export default function ProgressScreen() {
                     </Pressable>
                   </View>
                 )}
-              </View>
+              </Animated.View>
             </>
           )}
 
           {tab === 'lifts' && (
             <>
               {/* Log session CTA */}
-              <Pressable
-                onPress={() => {
-                  haptic('light');
-                  setShowLiftLog(true);
-                }}
-                style={{
-                  backgroundColor: colors.em,
-                  borderRadius: 11,
-                  paddingVertical: 16,
-                  paddingHorizontal: 14,
-                  minHeight: 52,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 7,
-                }}
-              >
-                <Icon name="plus" size={15} color="#000" strokeWidth={2.5} />
-                <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.125 }}>
-                  Log a lift
-                </Text>
-              </Pressable>
+              <Animated.View entering={FadeInDown.duration(360).delay(0)}>
+                <Pressable
+                  onPress={() => {
+                    haptic('light');
+                    setShowLiftLog(true);
+                  }}
+                  style={{
+                    backgroundColor: colors.em,
+                    borderRadius: 11,
+                    paddingVertical: 16,
+                    paddingHorizontal: 14,
+                    minHeight: 52,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 7,
+                  }}
+                >
+                  <Icon name="plus" size={15} color="#000" strokeWidth={2.5} />
+                  <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.125 }}>
+                    Log a lift
+                  </Text>
+                </Pressable>
+              </Animated.View>
 
-              <RepMaxCalc weightUnit={weightUnit} />
+              <Animated.View entering={FadeInDown.duration(360).delay(55)}>
+                <RepMaxCalc weightUnit={weightUnit} />
+              </Animated.View>
 
               {/* Focused exercise card */}
               {focused && focused.sessions.length > 0 && (
-                <View
+                <Animated.View
+                  entering={FadeInDown.duration(360).delay(110)}
                   style={{
                     backgroundColor: colors.cardHi,
                     borderWidth: 1,
@@ -2348,7 +2369,8 @@ export default function ProgressScreen() {
                         {focused.ex.l}
                       </Text>
                       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 5 }}>
-                        <Text
+                        <AnimatedNumber
+                          value={toDisplay(focused.best1RM)}
                           style={{
                             fontSize: 30,
                             color: colors.em,
@@ -2356,9 +2378,7 @@ export default function ProgressScreen() {
                             fontFamily: fonts.mono,
                             letterSpacing: -0.9,
                           }}
-                        >
-                          {Math.round(toDisplay(focused.best1RM))}
-                        </Text>
+                        />
                         <Text style={{ fontSize: 13, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
                           {weightUnit}
                         </Text>
@@ -2436,11 +2456,11 @@ export default function ProgressScreen() {
                       </View>
                     ))}
                   </View>
-                </View>
+                </Animated.View>
               )}
 
               {/* Exercise selector */}
-              <View>
+              <Animated.View entering={FadeInDown.duration(360).delay(165)}>
                 <Text style={[kicker, { marginBottom: 7, textAlign: 'center' }]}>Tracked lifts</Text>
                 {tracked.length === 0 ? (
                   <View
@@ -2536,11 +2556,11 @@ export default function ProgressScreen() {
                     })}
                   </View>
                 )}
-              </View>
+              </Animated.View>
 
               {/* Recent sessions */}
               {liftSessions.length > 0 && (
-                <View>
+                <Animated.View entering={FadeInDown.duration(360).delay(220)}>
                   <Text style={[kicker, { marginBottom: 7, textAlign: 'center' }]}>Recent sessions</Text>
                   <View style={{ gap: 5 }}>
                     {[...liftSessions]
@@ -2620,7 +2640,7 @@ export default function ProgressScreen() {
                         );
                       })}
                   </View>
-                </View>
+                </Animated.View>
               )}
             </>
           )}

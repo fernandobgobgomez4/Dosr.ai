@@ -13,7 +13,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
@@ -32,6 +33,9 @@ import { Icon } from '../../components/Icon';
 import { DemographicsSheet } from '../../components/DemographicsSheet';
 import { useWinFeedback } from '../../components/winFeedback';
 import { Bounce } from '../../components/Bounce';
+import { AnimatedNumber } from '../../components/AnimatedNumber';
+import { AnimatedBar } from '../../components/AnimatedBar';
+import { AnimatedRing } from '../../components/AnimatedRing';
 
 // GOALS_DEFAULT moved to lib/foods (shared with AppDataContext).
 const MACRO_COLORS = { p: '#fb7185', c: '#fbbf24', f: '#22d3ee', fib: '#84cc16' };
@@ -78,7 +82,6 @@ function MealIcon({ name, size, color }: { name: string; size: number; color: st
 // ── Calorie progress ring ────────────────────────────────────────────────────
 function CalorieRing({ pct, value, goal }: { pct: number; value: number; goal: number }) {
   const { colors, accent } = useTheme();
-  const circ = 2 * Math.PI * 44;
   return (
     <View
       style={{
@@ -88,59 +91,30 @@ function CalorieRing({ pct, value, goal }: { pct: number; value: number; goal: n
         boxShadow: `0px 0px 20px rgba(${accent.rgb}, 0.6)`,
       }}
     >
-      <Svg width={104} height={104} viewBox="0 0 104 104">
-        <Defs>
-          <LinearGradient id="nutriRing" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={colors.em} />
-            <Stop offset="1" stopColor={colors.emHi} />
-          </LinearGradient>
-        </Defs>
-        <Circle cx={52} cy={52} r={44} fill="none" stroke={colors.sub} strokeWidth={6} />
-        <Circle
-          cx={52}
-          cy={52}
-          r={44}
-          fill="none"
-          stroke="url(#nutriRing)"
-          strokeWidth={6}
-          strokeLinecap="round"
-          strokeDasharray={`${(pct / 100) * circ} ${circ}`}
-          rotation={-90}
-          originX={52}
-          originY={52}
-        />
-      </Svg>
-      <View
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          top: 0,
-          bottom: 0,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Text style={{ fontSize: 24, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.72 }}>
-          {value}
-        </Text>
-        <Text
-          style={{
-            fontSize: 8.5,
-            color: colors.mutedHi,
-            fontWeight: '700',
-            fontFamily: fonts.bold,
-            letterSpacing: 1,
-            textTransform: 'uppercase',
-            marginTop: 2,
-          }}
-        >
-          of {goal}
-        </Text>
-        <Text style={{ fontSize: 8, color: colors.em, fontWeight: '700', fontFamily: fonts.mono, marginTop: 1 }}>
-          cal
-        </Text>
-      </View>
+      <AnimatedRing pct={pct} size={104} stroke={6} color={colors.em} trackColor={colors.sub}>
+        <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+          <AnimatedNumber
+            value={value}
+            style={{ fontSize: 24, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.72 }}
+          />
+          <Text
+            style={{
+              fontSize: 8.5,
+              color: colors.mutedHi,
+              fontWeight: '700',
+              fontFamily: fonts.bold,
+              letterSpacing: 1,
+              textTransform: 'uppercase',
+              marginTop: 2,
+            }}
+          >
+            of {goal}
+          </Text>
+          <Text style={{ fontSize: 8, color: colors.em, fontWeight: '700', fontFamily: fonts.mono, marginTop: 1 }}>
+            cal
+          </Text>
+        </View>
+      </AnimatedRing>
     </View>
   );
 }
@@ -1474,7 +1448,8 @@ export default function NutritionScreen() {
         </View>
 
         {/* Day navigator */}
-        <View
+        <Animated.View
+          entering={FadeInDown.duration(360).delay(0)}
           style={{
             backgroundColor: colors.card,
             borderWidth: 1,
@@ -1542,10 +1517,11 @@ export default function NutritionScreen() {
               </Text>
             </Pressable>
           )}
-        </View>
+        </Animated.View>
 
         {/* Hero ring + macros */}
-        <View
+        <Animated.View
+          entering={FadeInDown.duration(360).delay(55)}
           style={{
             backgroundColor: colors.cardHi,
             borderWidth: 1,
@@ -1578,40 +1554,44 @@ export default function NutritionScreen() {
                       {m.l}
                     </Text>
                     <Text style={{ fontSize: 10.5, color: colors.white, fontWeight: '700', fontFamily: fonts.mono }}>
-                      {Math.round(m.v)}
+                      <AnimatedNumber
+                        value={m.v}
+                        style={{ fontSize: 10.5, color: colors.white, fontWeight: '700', fontFamily: fonts.mono }}
+                      />
                       <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>
                         /{m.gv}g
                       </Text>
                     </Text>
                   </View>
-                  <View style={{ height: 5, borderRadius: 3, backgroundColor: colors.sub, overflow: 'hidden' }}>
-                    <View style={{ height: '100%', width: `${pct}%`, backgroundColor: m.c, borderRadius: 3 }} />
-                  </View>
+                  <AnimatedBar pct={pct} color={m.c} trackColor={colors.sub} height={5} radius={3} />
                 </View>
               );
             })}
           </View>
-        </View>
+        </Animated.View>
 
         {/* Water */}
-        <WaterCard water={water} addWater={addWater} goal={goals.water || 8} />
+        <Animated.View entering={FadeInDown.duration(360).delay(110)}>
+          <WaterCard water={water} addWater={addWater} goal={goals.water || 8} />
+        </Animated.View>
 
         {/* Meals */}
-        <Text
-          style={{
-            fontSize: 10,
-            color: colors.mutedHi,
-            fontWeight: '700',
-            fontFamily: fonts.bold,
-            letterSpacing: 1.2,
-            textTransform: 'uppercase',
-            marginTop: 2,
-            textAlign: 'center',
-          }}
-        >
-          {isToday ? "Today's Meals" : 'Meals'}
-        </Text>
-        {MEAL_TYPES.map((meal) => {
+        <Animated.View entering={FadeInDown.duration(360).delay(165)} style={{ gap: 12 }}>
+          <Text
+            style={{
+              fontSize: 10,
+              color: colors.mutedHi,
+              fontWeight: '700',
+              fontFamily: fonts.bold,
+              letterSpacing: 1.2,
+              textTransform: 'uppercase',
+              marginTop: 2,
+              textAlign: 'center',
+            }}
+          >
+            {isToday ? "Today's Meals" : 'Meals'}
+          </Text>
+          {MEAL_TYPES.map((meal) => {
           const items = dayLogs.filter((l) => l.meal === meal.id);
           const mealCal = items.reduce((s, l) => s + (findFood(l.foodId)?.cal || 0) * l.servings, 0);
           return (
@@ -1723,9 +1703,10 @@ export default function NutritionScreen() {
                   })}
                 </View>
               )}
-            </View>
-          );
-        })}
+              </View>
+            );
+          })}
+        </Animated.View>
       </ScrollView>
 
       {showAdd && (

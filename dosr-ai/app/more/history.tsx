@@ -12,6 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
@@ -26,6 +27,7 @@ import type { Dose } from '../../lib/streak';
 import { Icon } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
 import { CalendarView } from '../../components/CalendarView';
+import { AnimatedNumber } from '../../components/AnimatedNumber';
 
 type CSVRow = {
   date: string;
@@ -867,7 +869,7 @@ export default function DoseLogScreen() {
         {tab === 'history' && (
           <View style={{ gap: 13 }}>
             {/* Summary stats */}
-        <View style={{ flexDirection: 'row', gap: 7 }}>
+        <Animated.View entering={FadeInDown.duration(360).delay(0)} style={{ flexDirection: 'row', gap: 7 }}>
           {stats.map((s) => (
             <View
               key={s.l}
@@ -894,15 +896,15 @@ export default function DoseLogScreen() {
               >
                 {s.l}
               </Text>
-              <Text
+              <AnimatedNumber
+                value={s.v}
                 style={{ fontSize: 18, fontWeight: '800', color: s.c, marginTop: 4, fontFamily: fonts.bold, letterSpacing: -0.45 }}
-              >
-                {s.v}
-              </Text>
+              />
             </View>
           ))}
-        </View>
+        </Animated.View>
 
+        <Animated.View entering={FadeInDown.duration(360).delay(55)} style={{ gap: 13 }}>
         {sortedDates.length === 0 ? (
           <View
             style={{
@@ -1058,10 +1060,15 @@ export default function DoseLogScreen() {
             </View>
           ))
         )}
+        </Animated.View>
           </View>
         )}
 
-        {tab === 'calendar' && <CalendarView />}
+        {tab === 'calendar' && (
+          <Animated.View entering={FadeInDown.duration(360).delay(0)}>
+            <CalendarView />
+          </Animated.View>
+        )}
       </ScrollView>
 
       {editing && (

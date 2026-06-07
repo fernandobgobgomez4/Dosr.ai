@@ -14,8 +14,9 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
+import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, type Compound } from '../../lib/compounds';
 import type { CustomCompound } from '../../lib/AppDataContext';
@@ -1779,7 +1780,8 @@ export default function LibraryScreen() {
   const header = (
     <View style={{ gap: 11 }}>
       {/* Title + actions */}
-      <View
+      <Animated.View
+        entering={FadeInDown.duration(360).delay(0)}
         style={{
           flexDirection: 'row',
           justifyContent: 'space-between',
@@ -1876,10 +1878,10 @@ export default function LibraryScreen() {
             </Text>
           </Pressable>
         </View>
-      </View>
+      </Animated.View>
 
       {/* Search */}
-      <View style={{ position: 'relative' }}>
+      <Animated.View entering={FadeInDown.duration(360).delay(55)} style={{ position: 'relative' }}>
         <View
           style={{
             position: 'absolute',
@@ -1911,16 +1913,16 @@ export default function LibraryScreen() {
             fontWeight: '500',
           }}
         />
-      </View>
+      </Animated.View>
 
       {/* Category filter strip */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -16 }}
-        contentContainerStyle={{ gap: 5, paddingHorizontal: 16 }}
-        keyboardShouldPersistTaps="handled"
-      >
+      <Animated.View entering={FadeInDown.duration(360).delay(110)} style={{ marginHorizontal: -16 }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 5, paddingHorizontal: 16 }}
+          keyboardShouldPersistTaps="handled"
+        >
         {tabs.map((t) => {
           const active = cat === t.id;
           const activeBg = t.id === 'all' ? colors.em : t.c || colors.em;
@@ -1969,21 +1971,34 @@ export default function LibraryScreen() {
             </Pressable>
           );
         })}
-      </ScrollView>
+        </ScrollView>
+      </Animated.View>
 
       {/* Result count */}
-      <Text
-        style={{
-          fontSize: 10,
-          color: colors.mutedHi,
-          fontWeight: '600',
-          fontFamily: fonts.regular,
-          letterSpacing: 0.5,
-          paddingHorizontal: 2,
-        }}
-      >
-        {list.length} {list.length === 1 ? 'compound' : 'compounds'}
-      </Text>
+      <Animated.View entering={FadeInDown.duration(360).delay(165)}>
+        <Text
+          style={{
+            fontSize: 10,
+            color: colors.mutedHi,
+            fontWeight: '600',
+            fontFamily: fonts.regular,
+            letterSpacing: 0.5,
+            paddingHorizontal: 2,
+          }}
+        >
+          <AnimatedNumber
+            value={list.length}
+            style={{
+              fontSize: 10,
+              color: colors.mutedHi,
+              fontWeight: '600',
+              fontFamily: fonts.regular,
+              letterSpacing: 0.5,
+            }}
+          />{' '}
+          {list.length === 1 ? 'compound' : 'compounds'}
+        </Text>
+      </Animated.View>
     </View>
   );
 
