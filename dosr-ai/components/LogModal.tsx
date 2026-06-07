@@ -252,6 +252,7 @@ export function LogModal({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={[styles.closeX, { backgroundColor: colors.sub, borderColor: colors.border }]}
                 >
                   <Icon name="x" size={14} color={colors.muted} />
@@ -289,6 +290,7 @@ export function LogModal({
                   </View>
                   <Pressable
                     onPress={() => setPickerOpen(true)}
+                    hitSlop={6}
                     style={[styles.changeBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
                   >
                     <Text style={[styles.changeText, { color: colors.text }]}>Change</Text>
@@ -314,6 +316,7 @@ export function LogModal({
                       <Pressable
                         key={u}
                         onPress={() => setF((p) => ({ ...p, unit: u }))}
+                        hitSlop={6}
                         style={[styles.unitPill, active && { backgroundColor: colors.em }]}
                       >
                         <Text style={[styles.unitText, { color: active ? '#000' : colors.mutedHi }]}>
@@ -334,6 +337,7 @@ export function LogModal({
                     <Pressable
                       key={r}
                       onPress={() => setF((p) => ({ ...p, route: r, siteId: undefined }))}
+                      hitSlop={6}
                       style={[
                         styles.routePill,
                         {
@@ -362,6 +366,7 @@ export function LogModal({
                         <Pressable
                           key={s.id}
                           onPress={() => setF((p) => ({ ...p, siteId: active ? undefined : s.id }))}
+                          hitSlop={6}
                           style={[
                             styles.sitePill,
                             {
@@ -437,7 +442,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
   title: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, fontFamily: fonts.bold },
   subtitle: { fontSize: 12, marginTop: 2, fontFamily: fonts.regular },
-  closeX: { width: 32, height: 32, borderRadius: 9, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  closeX: { width: 40, height: 40, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pickerHeader: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 14 },
   searchBox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 9, paddingHorizontal: 11 },
   searchInput: { flex: 1, paddingVertical: 10, fontSize: 13, fontFamily: fonts.regular },
@@ -457,26 +462,26 @@ const styles = StyleSheet.create({
   selKicker: { fontSize: 9.5, fontWeight: '700', letterSpacing: 1.14, textTransform: 'uppercase', fontFamily: fonts.bold },
   selName: { fontSize: 15.5, fontWeight: '800', letterSpacing: -0.23, marginTop: 2, fontFamily: fonts.bold },
   selMeta: { fontSize: 10.5, marginTop: 2, fontFamily: fonts.regular },
-  changeBtn: { borderWidth: 1, borderRadius: 9, paddingVertical: 7, paddingHorizontal: 11 },
-  changeText: { fontSize: 11, fontWeight: '700', fontFamily: fonts.bold },
+  changeBtn: { borderWidth: 1, borderRadius: 9, paddingVertical: 12, paddingHorizontal: 16, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  changeText: { fontSize: 14, fontWeight: '700', fontFamily: fonts.bold },
   label: { fontSize: 10, fontWeight: '700', letterSpacing: 1, marginBottom: 6, marginTop: 4, fontFamily: fonts.bold },
   doseRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 11, paddingLeft: 14, paddingRight: 4, paddingVertical: 4, marginBottom: 4 },
   doseInput: { flex: 1, fontSize: 24, fontWeight: '800', paddingVertical: 10, fontFamily: fonts.bold },
   unitGroup: { flexDirection: 'row', gap: 3, borderRadius: 8, padding: 3 },
-  unitPill: { borderRadius: 6, paddingHorizontal: 9, paddingVertical: 6 },
+  unitPill: { borderRadius: 6, paddingHorizontal: 12, paddingVertical: 9 },
   unitText: { fontSize: 11, fontWeight: '800', fontFamily: fonts.bold },
   routeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginBottom: 4 },
-  routePill: { width: '23.5%', borderWidth: 1, borderRadius: 8, paddingVertical: 8, alignItems: 'center' },
+  routePill: { width: '23.5%', borderWidth: 1, borderRadius: 8, paddingVertical: 9, alignItems: 'center' },
   routeText: { fontSize: 11, fontWeight: '700', fontFamily: fonts.bold },
   siteGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginBottom: 4 },
-  sitePill: { width: '48.5%', borderWidth: 1, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10 },
+  sitePill: { width: '48.5%', borderWidth: 1, borderRadius: 8, paddingVertical: 9, paddingHorizontal: 12 },
   siteText: { fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.05 },
   dtRow: { flexDirection: 'row', gap: 9 },
   dtBox: { flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderRadius: 11, paddingHorizontal: 11 },
   dtInput: { flex: 1, fontSize: 12.5, fontWeight: '600', paddingVertical: 10, fontFamily: fonts.mono },
   notes: { borderWidth: 1, borderRadius: 9, padding: 11, fontSize: 13, minHeight: 56, textAlignVertical: 'top', fontFamily: fonts.regular },
-  saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 13, paddingVertical: 15, marginTop: 14 },
-  saveText: { fontSize: 14, fontWeight: '800', fontFamily: fonts.bold },
+  saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 13, paddingVertical: 16, minHeight: 52, marginTop: 14 },
+  saveText: { fontSize: 15, fontWeight: '800', fontFamily: fonts.bold },
   doneWrap: { alignItems: 'center', paddingVertical: 32, gap: 14 },
   confetti: { position: 'absolute', top: 60, left: '50%', width: 0, height: 0 },
   checkCircle: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },

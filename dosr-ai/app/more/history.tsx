@@ -157,18 +157,19 @@ function EditDoseSheet({
         haptic('tick');
         onPress();
       }}
+      hitSlop={6}
       style={{
         backgroundColor: selected ? colors.emDim : colors.bg,
         borderWidth: 1,
         borderColor: selected ? colors.em : colors.border,
         borderRadius: 8,
-        paddingVertical: 8,
+        paddingVertical: 9,
         paddingHorizontal: 12,
       }}
     >
       <Text
         style={{
-          fontSize: 12,
+          fontSize: 12.5,
           fontWeight: '700',
           fontFamily: fonts.bold,
           color: selected ? colors.em : colors.text,
@@ -239,13 +240,14 @@ function EditDoseSheet({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: 9,
-                    width: 30,
-                    height: 30,
+                    width: 36,
+                    height: 36,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -317,14 +319,16 @@ function EditDoseSheet({
                   }}
                   style={{
                     backgroundColor: colors.em,
-                    paddingVertical: 13,
+                    paddingVertical: 16,
+                    minHeight: 52,
                     borderRadius: 11,
                     alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                 >
                   <Text
                     style={{
-                      fontSize: 13,
+                      fontSize: 15,
                       fontWeight: '800',
                       fontFamily: fonts.bold,
                       color: '#000',
@@ -446,13 +450,14 @@ function CSVImportSheet({
               </View>
               <Pressable
                 onPress={onClose}
+                hitSlop={6}
                 style={{
                   backgroundColor: colors.sub,
                   borderWidth: 1,
                   borderColor: colors.border,
                   borderRadius: 9,
-                  width: 30,
-                  height: 30,
+                  width: 36,
+                  height: 36,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -503,11 +508,11 @@ function CSVImportSheet({
 
                 <Pressable
                   onPress={pickFile}
-                  style={{ backgroundColor: colors.em, borderRadius: 11, paddingVertical: 14, alignItems: 'center' }}
+                  style={{ backgroundColor: colors.em, borderRadius: 11, paddingVertical: 16, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Text
                     style={{
-                      fontSize: 13,
+                      fontSize: 15,
                       fontWeight: '800',
                       fontFamily: fonts.bold,
                       color: '#000',
@@ -553,11 +558,13 @@ function CSVImportSheet({
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: 9,
-                    paddingVertical: 9,
-                    paddingHorizontal: 11,
+                    paddingVertical: 12,
+                    paddingHorizontal: 16,
+                    minHeight: 44,
+                    justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
+                  <Text style={{ fontSize: 14, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
                     {showTemplate ? 'Hide example template' : 'Show example template'}
                   </Text>
                   {showTemplate && (
@@ -658,11 +665,13 @@ function CSVImportSheet({
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 11,
-                      paddingVertical: 12,
+                      paddingVertical: 16,
+                      minHeight: 52,
                       alignItems: 'center',
+                      justifyContent: 'center',
                     }}
                   >
-                    <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
+                    <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
                       Back
                     </Text>
                   </Pressable>
@@ -671,11 +680,11 @@ function CSVImportSheet({
                       haptic('success');
                       onImport(rows);
                     }}
-                    style={{ flex: 2, backgroundColor: colors.em, borderRadius: 11, paddingVertical: 12, alignItems: 'center' }}
+                    style={{ flex: 2, backgroundColor: colors.em, borderRadius: 11, paddingVertical: 16, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
                   >
                     <Text
                       style={{
-                        fontSize: 12.5,
+                        fontSize: 15,
                         fontWeight: '800',
                         fontFamily: fonts.bold,
                         color: '#000',
@@ -794,15 +803,16 @@ export default function DoseLogScreen() {
               borderWidth: 1,
               borderColor: colors.border,
               borderRadius: 9,
-              paddingVertical: 7,
-              paddingHorizontal: 11,
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              minHeight: 44,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 5,
+              gap: 6,
             }}
           >
-            <Icon name="plus" size={11} color={colors.text} strokeWidth={2.2} />
-            <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.text, letterSpacing: -0.06 }}>
+            <Icon name="plus" size={13} color={colors.text} strokeWidth={2.2} />
+            <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.text, letterSpacing: -0.06 }}>
               Import CSV
             </Text>
           </Pressable>
@@ -833,13 +843,15 @@ export default function DoseLogScreen() {
                   flex: 1,
                   backgroundColor: active ? colors.em : 'transparent',
                   borderRadius: 8,
-                  paddingVertical: 9,
+                  paddingVertical: 12,
+                  minHeight: 44,
                   alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <Text
                   style={{
-                    fontSize: 11,
+                    fontSize: 14,
                     fontWeight: '700',
                     fontFamily: fonts.bold,
                     color: active ? '#000' : colors.mutedHi,
@@ -1024,7 +1036,7 @@ export default function DoseLogScreen() {
                           )}
                         </View>
                         <View style={{ flexDirection: 'row', gap: 4 }}>
-                          <Pressable onPress={() => setEditing(d)} style={{ padding: 5 }}>
+                          <Pressable onPress={() => setEditing(d)} hitSlop={12} style={{ padding: 5 }}>
                             <Icon name="edit" size={13} color={colors.mutedHi} strokeWidth={2} />
                           </Pressable>
                           <Pressable
@@ -1032,6 +1044,7 @@ export default function DoseLogScreen() {
                               haptic('light');
                               removeDose(d.id);
                             }}
+                            hitSlop={12}
                             style={{ padding: 5 }}
                           >
                             <Icon name="x" size={13} color={colors.muted} />

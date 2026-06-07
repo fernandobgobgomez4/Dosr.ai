@@ -376,7 +376,7 @@ export default function HomeScreen() {
               router.push('/more/stacks' as never);
             }}
             hitSlop={6}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 9, minHeight: 40 }}
           >
             <Text
               style={{
@@ -513,13 +513,17 @@ export default function HomeScreen() {
                   haptic('light');
                   openLog({ compound: s.compound, dose: s.dose });
                 }}
+                hitSlop={6}
                 style={{
                   backgroundColor: colors.emDim,
                   borderWidth: 1,
                   borderColor: colors.emLine,
                   borderRadius: 8,
-                  paddingVertical: 6,
-                  paddingHorizontal: 10,
+                  paddingVertical: 9,
+                  paddingHorizontal: 14,
+                  minHeight: 40,
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.bold, color: colors.em }}>

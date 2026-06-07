@@ -197,6 +197,7 @@ function WaterCard({ water, addWater, goal }: { water: number; addWater: (d: num
                 haptic('light');
                 addWater(i < water ? -1 : 1);
               }}
+              hitSlop={6}
               style={{ flex: 1, height: 30 }}
             >
               <Svg viewBox="0 0 24 30" width="100%" height="100%">
@@ -254,7 +255,7 @@ function FoodRow({
           {food.brand} · {food.serv} · {food.cal}cal · {food.p}p {food.c}c {food.f}f
         </Text>
       </Pressable>
-      <Pressable onPress={onToggleFav} style={{ padding: 5 }}>
+      <Pressable onPress={onToggleFav} hitSlop={6} style={{ padding: 5 }}>
         <Icon name="star" size={14} color={fav ? '#fbbf24' : colors.mutedHi} filled={fav} />
       </Pressable>
     </View>
@@ -486,13 +487,14 @@ function AddFoodSheet({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: 9,
-                    width: 30,
-                    height: 30,
+                    width: 36,
+                    height: 36,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -526,7 +528,8 @@ function AddFoodSheet({
                             flex: 1,
                             backgroundColor: active ? colors.em : 'transparent',
                             borderRadius: 8,
-                            paddingVertical: 8,
+                            paddingVertical: 12,
+                            minHeight: 44,
                             flexDirection: 'row',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -672,7 +675,8 @@ function AddFoodSheet({
                           </View>
                           <Pressable
                             onPress={() => setScanActive(false)}
-                            style={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 8, paddingVertical: 6, paddingHorizontal: 11 }}
+                            hitSlop={6}
+                            style={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 8, paddingVertical: 12, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' }}
                           >
                             <Text style={{ color: '#fff', fontSize: 11, fontWeight: '700', fontFamily: fonts.bold }}>Cancel</Text>
                           </Pressable>
@@ -683,7 +687,8 @@ function AddFoodSheet({
                           style={{
                             backgroundColor: colors.em,
                             borderRadius: 11,
-                            paddingVertical: 13,
+                            paddingVertical: 16,
+                            minHeight: 52,
                             flexDirection: 'row',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -737,7 +742,9 @@ function AddFoodSheet({
                             borderWidth: 1,
                             borderColor: barcodeInput.trim() ? colors.emLine : colors.border,
                             borderRadius: 9,
-                            paddingHorizontal: 14,
+                            paddingVertical: 12,
+                            paddingHorizontal: 16,
+                            minHeight: 44,
                             justifyContent: 'center',
                           }}
                         >
@@ -886,6 +893,7 @@ function AddFoodSheet({
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                       <Pressable
                         onPress={() => setServings((s) => Math.max(0.25, Math.round((s - 0.25) * 100) / 100))}
+                        hitSlop={6}
                         style={{
                           width: 38,
                           height: 38,
@@ -916,6 +924,7 @@ function AddFoodSheet({
                       </View>
                       <Pressable
                         onPress={() => setServings((s) => Math.round((s + 0.25) * 100) / 100)}
+                        hitSlop={6}
                         style={{
                           width: 38,
                           height: 38,
@@ -933,13 +942,13 @@ function AddFoodSheet({
                   </View>
                   <Pressable
                     onPress={() => onSave(picked, servings)}
-                    style={{ backgroundColor: colors.em, paddingVertical: 13, borderRadius: 11, alignItems: 'center' }}
+                    style={{ backgroundColor: colors.em, paddingVertical: 16, minHeight: 52, borderRadius: 11, alignItems: 'center', justifyContent: 'center' }}
                   >
                     <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
                       Add to {mealLabel}
                     </Text>
                   </Pressable>
-                  <Pressable onPress={() => setPicked(null)} style={{ alignItems: 'center', padding: 6 }}>
+                  <Pressable onPress={() => setPicked(null)} hitSlop={6} style={{ alignItems: 'center', justifyContent: 'center', minHeight: 44, padding: 6 }}>
                     <Text style={{ fontSize: 11, fontWeight: '600', fontFamily: fonts.bold, color: colors.mutedHi }}>
                       ← Pick a different food
                     </Text>
@@ -1061,13 +1070,14 @@ function GoalsSheet({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: 9,
-                    width: 30,
-                    height: 30,
+                    width: 36,
+                    height: 36,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -1147,6 +1157,7 @@ function GoalsSheet({
                   <Pressable
                     key={p.l}
                     onPress={() => setG({ ...g, cal: p.cal, p: p.p, c: p.c, f: p.f, fib: p.fib })}
+                    hitSlop={6}
                     style={{
                       flex: 1,
                       backgroundColor: colors.card,
@@ -1259,7 +1270,7 @@ function GoalsSheet({
                   setGoals(g);
                   onClose();
                 }}
-                style={{ backgroundColor: colors.em, paddingVertical: 13, borderRadius: 11, alignItems: 'center', marginTop: 14 }}
+                style={{ backgroundColor: colors.em, paddingVertical: 16, minHeight: 52, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginTop: 14 }}
               >
                 <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
                   Save Goals
@@ -1419,13 +1430,15 @@ export default function NutritionScreen() {
           <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, justifyContent: 'center' }}>
             <Pressable
               onPress={() => setShowGoals(true)}
+              hitSlop={6}
               style={{
                 backgroundColor: colors.card,
                 borderWidth: 1,
                 borderColor: colors.border,
                 borderRadius: 10,
-                paddingVertical: 8,
-                paddingHorizontal: 12,
+                paddingVertical: 12,
+                paddingHorizontal: 16,
+                minHeight: 44,
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 5,
@@ -1454,6 +1467,7 @@ export default function NutritionScreen() {
         >
           <Pressable
             onPress={() => goDay(-1)}
+            hitSlop={6}
             style={{
               backgroundColor: colors.surface,
               borderWidth: 1,
@@ -1476,6 +1490,7 @@ export default function NutritionScreen() {
           <Pressable
             onPress={() => !isToday && goDay(1)}
             disabled={isToday}
+            hitSlop={6}
             style={{
               backgroundColor: isToday ? 'transparent' : colors.surface,
               borderWidth: 1,
@@ -1491,13 +1506,14 @@ export default function NutritionScreen() {
           {!isToday && (
             <Pressable
               onPress={() => setViewDate(todayStr)}
+              hitSlop={6}
               style={{
                 backgroundColor: colors.emDim,
                 borderWidth: 1,
                 borderColor: colors.emLine,
                 borderRadius: 8,
-                paddingVertical: 7,
-                paddingHorizontal: 10,
+                paddingVertical: 9,
+                paddingHorizontal: 12,
               }}
             >
               <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
@@ -1629,13 +1645,15 @@ export default function NutritionScreen() {
                     setActiveMeal(meal.id);
                     setShowAdd(true);
                   }}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.emDim,
                     borderWidth: 1,
                     borderColor: colors.emLine,
                     borderRadius: 8,
-                    paddingVertical: 6,
-                    paddingHorizontal: 10,
+                    paddingVertical: 12,
+                    paddingHorizontal: 16,
+                    minHeight: 44,
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 4,
@@ -1676,7 +1694,7 @@ export default function NutritionScreen() {
                             {Math.round(food.f * item.servings)}f
                           </Text>
                         </View>
-                        <Pressable onPress={() => removeLog(item.id)} style={{ padding: 5 }}>
+                        <Pressable onPress={() => removeLog(item.id)} hitSlop={6} style={{ padding: 5 }}>
                           <Icon name="x" size={11} color={colors.muted} />
                         </Pressable>
                       </View>

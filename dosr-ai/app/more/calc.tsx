@@ -79,11 +79,12 @@ function Seg({
           <Pressable
             key={o.v}
             onPress={() => onChange(o.v)}
+            hitSlop={6}
             style={{
               flex: 1,
               backgroundColor: sel ? colors.em : 'transparent',
               borderRadius: 6,
-              paddingVertical: 9,
+              paddingVertical: 11,
               alignItems: 'center',
               justifyContent: 'center',
             }}
@@ -551,7 +552,8 @@ function ReconCalc({
           backgroundColor: colors.card,
           borderWidth: 1,
           borderColor: colors.border,
-          paddingVertical: 11,
+          paddingVertical: 12,
+          minHeight: 44,
           borderRadius: 10,
           flexDirection: 'row',
           alignItems: 'center',
@@ -604,15 +606,17 @@ function ReconCalc({
             }}
             style={{
               backgroundColor: r.name && valid ? colors.em : colors.sub,
-              paddingVertical: 10,
+              paddingVertical: 16,
+              minHeight: 52,
               borderRadius: 9,
               alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
             <Text
               style={{
                 color: r.name && valid ? '#000' : colors.muted,
-                fontSize: 12,
+                fontSize: 15,
                 fontWeight: '800',
                 fontFamily: fonts.bold,
                 letterSpacing: -0.12,
@@ -676,7 +680,11 @@ function ReconCalc({
                     {p.doseUnit}
                   </Text>
                 </Pressable>
-                <Pressable onPress={() => deletePreset(i)} style={{ padding: 6 }}>
+                <Pressable
+                  onPress={() => deletePreset(i)}
+                  hitSlop={6}
+                  style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
+                >
                   <Icon name="x" size={13} color={colors.muted} />
                 </Pressable>
               </View>
@@ -747,11 +755,12 @@ function BlendCalc() {
             <Pressable
               key={name}
               onPress={() => loadPreset(name)}
+              hitSlop={6}
               style={{
                 backgroundColor: 'rgba(167,139,250,0.1)',
                 borderWidth: 1,
                 borderColor: 'rgba(167,139,250,0.35)',
-                paddingVertical: 7,
+                paddingVertical: 9,
                 paddingHorizontal: 12,
                 borderRadius: 8,
               }}
@@ -1025,11 +1034,12 @@ function ConvertCalc() {
             <Pressable
               key={x.id}
               onPress={() => setMode(x.id)}
+              hitSlop={6}
               style={{
                 flex: 1,
                 backgroundColor: sel ? colors.em : 'transparent',
                 borderRadius: 8,
-                paddingVertical: 7,
+                paddingVertical: 9,
                 alignItems: 'center',
               }}
             >
@@ -1305,11 +1315,12 @@ function PremixCalc() {
             <Pressable
               key={q.l}
               onPress={() => setP({ conc: q.conc, concUnit: q.concUnit, dose: q.dose, doseUnit: q.doseUnit, vialSize: q.vialSize })}
+              hitSlop={6}
               style={{
                 backgroundColor: 'rgba(34,211,238,0.08)',
                 borderWidth: 1,
                 borderColor: 'rgba(34,211,238,0.3)',
-                paddingVertical: 7,
+                paddingVertical: 9,
                 paddingHorizontal: 12,
                 borderRadius: 8,
               }}
@@ -1792,12 +1803,14 @@ export default function CalcScreen() {
                     haptic('light');
                     setTab(t.id);
                   }}
+                  hitSlop={6}
                   style={{
                     backgroundColor: active ? colors.em : colors.card,
                     borderWidth: 1,
                     borderColor: active ? 'transparent' : colors.border,
                     borderRadius: 11,
-                    paddingVertical: 9,
+                    paddingVertical: 12,
+                    minHeight: 44,
                     paddingLeft: 11,
                     paddingRight: 14,
                     flexDirection: 'row',

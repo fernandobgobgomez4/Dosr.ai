@@ -211,7 +211,8 @@ function SelectedSiteCard({
         </View>
         <Pressable
           onPress={onClose}
-          style={{ backgroundColor: colors.sub, borderWidth: 1, borderColor: colors.border, borderRadius: 8, width: 26, height: 26, alignItems: 'center', justifyContent: 'center' }}
+          hitSlop={6}
+          style={{ backgroundColor: colors.sub, borderWidth: 1, borderColor: colors.border, borderRadius: 8, width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
         >
           <Icon name="x" size={11} color={colors.muted} />
         </Pressable>
@@ -315,7 +316,8 @@ function SelectedSiteCard({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Pressable
             onPress={() => onChangeRest(-1)}
-            style={{ width: 26, height: 26, borderRadius: 7, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+            hitSlop={6}
+            style={{ width: 36, height: 36, borderRadius: 7, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
           >
             <Text style={{ color: colors.mutedHi, fontWeight: '800' }}>−</Text>
           </Pressable>
@@ -324,7 +326,8 @@ function SelectedSiteCard({
           </Text>
           <Pressable
             onPress={() => onChangeRest(1)}
-            style={{ width: 26, height: 26, borderRadius: 7, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+            hitSlop={6}
+            style={{ width: 36, height: 36, borderRadius: 7, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
           >
             <Text style={{ color: colors.mutedHi, fontWeight: '800' }}>+</Text>
           </Pressable>
@@ -333,10 +336,10 @@ function SelectedSiteCard({
 
       <Pressable
         onPress={onLog}
-        style={{ backgroundColor: colors.em, borderRadius: 10, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }}
+        style={{ backgroundColor: colors.em, borderRadius: 10, paddingVertical: 16, minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }}
       >
-        <Icon name="plus" size={13} color="#000" strokeWidth={2.5} />
-        <Text style={{ fontSize: 12, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.12 }}>
+        <Icon name="plus" size={15} color="#000" strokeWidth={2.5} />
+        <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.12 }}>
           Log injection here
         </Text>
       </Pressable>
@@ -471,7 +474,8 @@ function SiteLogModal({
                 </View>
                 <Pressable
                   onPress={onClose}
-                  style={{ backgroundColor: colors.sub, borderWidth: 1, borderColor: colors.border, borderRadius: 9, width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}
+                  hitSlop={6}
+                  style={{ backgroundColor: colors.sub, borderWidth: 1, borderColor: colors.border, borderRadius: 9, width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Icon name="x" size={13} color={colors.muted} />
                 </Pressable>
@@ -655,11 +659,11 @@ function SiteLogModal({
               <Pressable
                 onPress={submit}
                 disabled={!valid}
-                style={{ backgroundColor: valid ? colors.em : colors.sub, borderRadius: 11, paddingVertical: 13, alignItems: 'center' }}
+                style={{ backgroundColor: valid ? colors.em : colors.sub, borderRadius: 11, paddingVertical: 16, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
               >
                 <Text
                   style={{
-                    fontSize: 13.5,
+                    fontSize: 15,
                     fontWeight: '800',
                     fontFamily: fonts.bold,
                     color: valid ? '#000' : colors.muted,
@@ -696,7 +700,7 @@ function SiteLogModal({
               >
                 <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 16 }} />
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 14 }}>
-                  <Pressable onPress={() => setPickerOpen(false)} hitSlop={6} style={{ padding: 4 }}>
+                  <Pressable onPress={() => setPickerOpen(false)} hitSlop={6} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
                     <Icon name="chevL" size={16} color={colors.mutedHi} />
                   </Pressable>
                   <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 11 }}>
@@ -885,15 +889,16 @@ export default function SiteTrackerScreen() {
             style={{
               backgroundColor: colors.em,
               borderRadius: 10,
-              paddingVertical: 8,
-              paddingHorizontal: 12,
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              minHeight: 44,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 5,
+              gap: 6,
             }}
           >
-            <Icon name="plus" size={13} color="#000" strokeWidth={2.5} />
-            <Text style={{ fontSize: 11.5, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.115 }}>
+            <Icon name="plus" size={14} color="#000" strokeWidth={2.5} />
+            <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.115 }}>
               Log Site
             </Text>
           </Pressable>
@@ -924,11 +929,13 @@ export default function SiteTrackerScreen() {
                   flex: 1,
                   backgroundColor: active ? colors.em : 'transparent',
                   borderRadius: 8,
-                  paddingVertical: 9,
+                  paddingVertical: 12,
+                  minHeight: 44,
                   alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
-                <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: active ? '#000' : colors.mutedHi }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: active ? '#000' : colors.mutedHi }}>
                   {t.l}
                 </Text>
               </Pressable>
@@ -974,11 +981,13 @@ export default function SiteTrackerScreen() {
                         borderWidth: 1,
                         borderColor: active ? colors.emLine : 'transparent',
                         borderRadius: 7,
-                        paddingVertical: 6,
+                        paddingVertical: 11,
+                        minHeight: 44,
                         alignItems: 'center',
+                        justifyContent: 'center',
                       }}
                     >
-                      <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.mutedHi }}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.mutedHi }}>
                         {v.l}
                       </Text>
                     </Pressable>
@@ -1002,16 +1011,17 @@ export default function SiteTrackerScreen() {
                     <Pressable
                       key={f}
                       onPress={() => setFilter(f)}
+                      hitSlop={6}
                       style={{
                         backgroundColor: active ? colors.emDim : 'transparent',
                         borderWidth: 1,
                         borderColor: active ? colors.emLine : 'transparent',
                         borderRadius: 7,
-                        paddingVertical: 6,
-                        paddingHorizontal: 11,
+                        paddingVertical: 9,
+                        paddingHorizontal: 12,
                       }}
                     >
-                      <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.mutedHi }}>
+                      <Text style={{ fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.mutedHi }}>
                         {f === 'all' ? 'All' : f}
                       </Text>
                     </Pressable>

@@ -230,13 +230,14 @@ export function CalendarView() {
           {!isCurMonth && (
             <Pressable
               onPress={jumpToToday}
+              hitSlop={6}
               style={{
                 backgroundColor: colors.emDim,
                 borderWidth: 1,
                 borderColor: colors.emLine,
                 borderRadius: 7,
-                paddingVertical: 3,
-                paddingHorizontal: 8,
+                paddingVertical: 9,
+                paddingHorizontal: 12,
               }}
             >
               <Text style={{ fontSize: 10, fontWeight: '700', fontFamily: fonts.bold, color: colors.em, letterSpacing: 0.4, textTransform: 'uppercase' }}>
@@ -250,13 +251,14 @@ export function CalendarView() {
             <Pressable
               key={n}
               onPress={() => stepMonth(n === 'chevL' ? -1 : 1)}
+              hitSlop={6}
               style={{
                 backgroundColor: colors.card,
                 borderWidth: 1,
                 borderColor: colors.border,
                 borderRadius: 8,
-                width: 30,
-                height: 30,
+                width: 36,
+                height: 36,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}

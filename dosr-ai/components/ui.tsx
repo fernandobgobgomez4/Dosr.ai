@@ -165,6 +165,7 @@ export function Segmented({
               haptic('light');
               onChange(o.key);
             }}
+            hitSlop={6}
             style={[ui.segPill, active && { backgroundColor: colors.emDim, borderColor: colors.emLine }]}
           >
             <Text style={[ui.segText, { color: active ? colors.em : colors.mutedHi }]}>{o.label}</Text>
@@ -210,9 +211,10 @@ const ui = StyleSheet.create({
     justifyContent: 'center',
     gap: 7,
     borderRadius: 12,
-    paddingVertical: 14,
+    paddingVertical: 16,
+    minHeight: 52,
   },
-  primaryBtnText: { fontSize: 14, fontWeight: '800', fontFamily: fonts.bold },
+  primaryBtnText: { fontSize: 15, fontWeight: '800', fontFamily: fonts.bold },
   ghostBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -220,19 +222,23 @@ const ui = StyleSheet.create({
     gap: 6,
     borderWidth: 1,
     borderRadius: 11,
-    paddingVertical: 11,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    minHeight: 44,
   },
-  ghostBtnText: { fontSize: 13, fontWeight: '700', fontFamily: fonts.bold },
+  ghostBtnText: { fontSize: 14, fontWeight: '700', fontFamily: fonts.bold },
   segGroup: { flexDirection: 'row', gap: 3, borderWidth: 1, borderRadius: 11, padding: 3 },
   segPill: {
     flex: 1,
     alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: 'transparent',
     borderRadius: 8,
-    paddingVertical: 8,
+    paddingVertical: 12,
+    minHeight: 44,
   },
-  segText: { fontSize: 11.5, fontWeight: '700', fontFamily: fonts.bold },
+  segText: { fontSize: 14, fontWeight: '700', fontFamily: fonts.bold },
   statTile: { flex: 1, borderWidth: 1, borderRadius: 12, padding: 12 },
   statLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 1, fontFamily: fonts.bold },
   statValue: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, marginTop: 4, fontFamily: fonts.mono },

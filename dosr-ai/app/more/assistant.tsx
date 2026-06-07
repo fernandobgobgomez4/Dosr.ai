@@ -404,13 +404,14 @@ export default function AssistantScreen() {
                       send(s.l);
                     }}
                     disabled={thinking}
+                    hitSlop={6}
                     style={{
                       backgroundColor: colors.surface,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 14,
-                      paddingVertical: 6,
-                      paddingHorizontal: 10,
+                      paddingVertical: 9,
+                      paddingHorizontal: 12,
                       flexDirection: 'row',
                       alignItems: 'center',
                       gap: 5,
@@ -420,7 +421,7 @@ export default function AssistantScreen() {
                     <Icon name={s.icon as IconName} size={11} color={colors.mutedHi} />
                     <Text
                       style={{
-                        fontSize: 11,
+                        fontSize: 12.5,
                         color: colors.text,
                         fontWeight: '600',
                         fontFamily: fonts.bold,
@@ -491,6 +492,7 @@ export default function AssistantScreen() {
           <Pressable
             onPress={() => send()}
             disabled={!canSend}
+            hitSlop={6}
             style={{
               width: 38,
               height: 38,

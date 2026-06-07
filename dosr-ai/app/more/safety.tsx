@@ -244,8 +244,8 @@ function LogSymptomSheet({
                   {step !== 'pick' && (
                     <Pressable
                       onPress={() => setStep('pick')}
-                      hitSlop={10}
-                      style={{ padding: 4 }}
+                      hitSlop={6}
+                      style={{ width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }}
                     >
                       <Icon name="chevL" size={16} color={colors.mutedHi} />
                     </Pressable>
@@ -277,13 +277,14 @@ function LogSymptomSheet({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: 9,
-                    width: 30,
-                    height: 30,
+                    width: 36,
+                    height: 36,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -424,8 +425,9 @@ function LogSymptomSheet({
                       borderColor: colors.border,
                       borderStyle: 'dashed',
                       borderRadius: 11,
-                      paddingVertical: 10,
-                      paddingHorizontal: 12,
+                      paddingVertical: 12,
+                      paddingHorizontal: 16,
+                      minHeight: 44,
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -465,13 +467,14 @@ function LogSymptomSheet({
                               haptic('tick');
                               setCustomSys(s.id);
                             }}
+                            hitSlop={6}
                             style={{
                               backgroundColor: sel ? `${s.c}26` : colors.card,
                               borderWidth: 1,
                               borderColor: sel ? s.c : colors.border,
                               borderRadius: 8,
-                              paddingVertical: 7,
-                              paddingHorizontal: 11,
+                              paddingVertical: 9,
+                              paddingHorizontal: 12,
                             }}
                           >
                             <Text
@@ -501,6 +504,7 @@ function LogSymptomSheet({
                               haptic('tick');
                               setCustomIc(name);
                             }}
+                            hitSlop={6}
                             style={{
                               width: '15.2%',
                               aspectRatio: 1,
@@ -528,7 +532,9 @@ function LogSymptomSheet({
                     disabled={!customName.trim()}
                     style={{
                       backgroundColor: customName.trim() ? colors.em : colors.sub,
-                      paddingVertical: 13,
+                      paddingVertical: 16,
+                      minHeight: 52,
+                      justifyContent: 'center',
                       borderRadius: 11,
                       alignItems: 'center',
                       marginTop: 4,
@@ -536,7 +542,7 @@ function LogSymptomSheet({
                   >
                     <Text
                       style={{
-                        fontSize: 13,
+                        fontSize: 15,
                         fontWeight: '800',
                         fontFamily: fonts.bold,
                         color: customName.trim() ? '#000' : colors.muted,
@@ -689,9 +695,9 @@ function LogSymptomSheet({
 
                   <Pressable
                     onPress={save}
-                    style={{ backgroundColor: colors.em, paddingVertical: 13, borderRadius: 11, alignItems: 'center', marginTop: 4 }}
+                    style={{ backgroundColor: colors.em, paddingVertical: 16, minHeight: 52, justifyContent: 'center', borderRadius: 11, alignItems: 'center', marginTop: 4 }}
                   >
-                    <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+                    <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
                       Save Entry
                     </Text>
                   </Pressable>
@@ -816,13 +822,14 @@ function SymptomDetailSheet({
               </View>
               <Pressable
                 onPress={onClose}
+                hitSlop={6}
                 style={{
                   backgroundColor: colors.sub,
                   borderWidth: 1,
                   borderColor: colors.border,
                   borderRadius: 9,
-                  width: 30,
-                  height: 30,
+                  width: 36,
+                  height: 36,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -1073,19 +1080,21 @@ function ClearConfirmSheet({
                 borderWidth: 1,
                 borderColor: colors.border,
                 paddingVertical: 12,
+                minHeight: 44,
+                justifyContent: 'center',
                 borderRadius: 11,
                 alignItems: 'center',
               }}
             >
-              <Text style={{ fontSize: 13, fontWeight: '700', fontFamily: fonts.bold, color: colors.text, letterSpacing: -0.13 }}>
+              <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.text, letterSpacing: -0.13 }}>
                 Cancel
               </Text>
             </Pressable>
             <Pressable
               onPress={onConfirm}
-              style={{ flex: 1, backgroundColor: '#fb7185', paddingVertical: 12, borderRadius: 11, alignItems: 'center' }}
+              style={{ flex: 1, backgroundColor: '#fb7185', paddingVertical: 16, minHeight: 52, justifyContent: 'center', borderRadius: 11, alignItems: 'center' }}
             >
-              <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: '#0e0e11', letterSpacing: -0.13 }}>
+              <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#0e0e11', letterSpacing: -0.13 }}>
                 Clear all
               </Text>
             </Pressable>
@@ -1275,7 +1284,9 @@ export default function SymptomsScreen() {
                   flex: 1,
                   backgroundColor: active ? colors.em : 'transparent',
                   borderRadius: 8,
-                  paddingVertical: 9,
+                  paddingVertical: 12,
+                  minHeight: 44,
+                  justifyContent: 'center',
                   alignItems: 'center',
                 }}
               >
@@ -1309,15 +1320,16 @@ export default function SymptomsScreen() {
             style={{
               backgroundColor: colors.em,
               borderRadius: 10,
-              paddingVertical: 8,
-              paddingHorizontal: 13,
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              minHeight: 44,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 5,
+              gap: 6,
             }}
           >
-            <Icon name="plus" size={13} color="#000" strokeWidth={2.5} />
-            <Text style={{ fontSize: 11.5, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.115 }}>
+            <Icon name="plus" size={15} color="#000" strokeWidth={2.5} />
+            <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.115 }}>
               Log symptom
             </Text>
           </Pressable>

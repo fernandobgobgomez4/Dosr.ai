@@ -184,29 +184,33 @@ export function SerumLevelsView() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Pressable
               onPress={() => adjustWeight(-1)}
-              style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+              hitSlop={6}
+              style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
             >
               <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>−</Text>
             </Pressable>
             <Pressable
               onPress={() => adjustWeight(1)}
-              style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+              hitSlop={6}
+              style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
             >
               <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>+</Text>
             </Pressable>
             <Pressable
               onPress={() => setEditingWeight(false)}
-              style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 10 }}
+              hitSlop={6}
+              style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: 8, paddingVertical: 12, paddingHorizontal: 16, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Done</Text>
+              <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Done</Text>
             </Pressable>
           </View>
         ) : (
           <Pressable
             onPress={() => setEditingWeight(true)}
-            style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 12 }}
+            hitSlop={6}
+            style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingVertical: 12, paddingHorizontal: 16, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Edit</Text>
+            <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Edit</Text>
           </Pressable>
         )}
       </View>
@@ -295,18 +299,19 @@ export function SerumLevelsView() {
                     <Pressable
                       key={d}
                       onPress={() => setWindowDays(d)}
+                      hitSlop={6}
                       style={{
                         backgroundColor: active ? colors.em : colors.surface,
                         borderWidth: 1,
                         borderColor: active ? 'transparent' : colors.border,
                         borderRadius: 7,
-                        paddingVertical: 4,
-                        paddingHorizontal: 8,
+                        paddingVertical: 9,
+                        paddingHorizontal: 12,
                       }}
                     >
                       <Text
                         style={{
-                          fontSize: 10,
+                          fontSize: 12.5,
                           fontWeight: '700',
                           fontFamily: fonts.mono,
                           color: active ? '#000' : colors.mutedHi,

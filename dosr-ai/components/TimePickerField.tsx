@@ -73,7 +73,8 @@ export function TimePickerField({
   const stepperBtn = (label: string, onPress: () => void) => (
     <Pressable
       onPress={onPress}
-      style={{ width: 34, height: 34, borderRadius: 9, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+      hitSlop={6}
+      style={{ width: 36, height: 36, borderRadius: 9, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
     >
       <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>{label}</Text>
     </Pressable>
@@ -94,12 +95,13 @@ export function TimePickerField({
           borderWidth: 1,
           borderColor: colors.border,
           borderRadius: 11,
-          paddingVertical: 11,
-          paddingHorizontal: 11,
+          paddingVertical: 12,
+          paddingHorizontal: 13,
+          minHeight: 44,
         }}
       >
-        <Icon name="clock" size={14} color={colors.mutedHi} />
-        <Text style={{ flex: 1, fontSize: 13, color: colors.white, fontFamily: fonts.bold, fontWeight: '700' }}>
+        <Icon name="clock" size={15} color={colors.mutedHi} />
+        <Text style={{ flex: 1, fontSize: 14, color: colors.white, fontFamily: fonts.bold, fontWeight: '700' }}>
           {fmt12(h, m)}
         </Text>
         <Icon name="chevD" size={12} color={colors.mutedHi} />
@@ -121,7 +123,8 @@ export function TimePickerField({
                 </Text>
                 <Pressable
                   onPress={setNow}
-                  style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 11 }}
+                  hitSlop={6}
+                  style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: 8, paddingVertical: 9, paddingHorizontal: 12 }}
                 >
                   <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Now</Text>
                 </Pressable>
@@ -131,7 +134,7 @@ export function TimePickerField({
                 {/* Hour */}
                 <View style={{ alignItems: 'center', gap: 6 }}>
                   {stepperBtn('+', () => stepH(1))}
-                  <Text style={{ fontSize: 22, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, minWidth: 34, textAlign: 'center' }}>
+                  <Text style={{ fontSize: 22, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, minWidth: 36, textAlign: 'center' }}>
                     {h % 12 || 12}
                   </Text>
                   {stepperBtn('−', () => stepH(-1))}
@@ -140,7 +143,7 @@ export function TimePickerField({
                 {/* Minute (5-min steps) */}
                 <View style={{ alignItems: 'center', gap: 6 }}>
                   {stepperBtn('+', () => stepM(5))}
-                  <Text style={{ fontSize: 22, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, minWidth: 34, textAlign: 'center' }}>
+                  <Text style={{ fontSize: 22, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, minWidth: 36, textAlign: 'center' }}>
                     {pad(m)}
                   </Text>
                   {stepperBtn('−', () => stepM(-5))}
@@ -148,6 +151,7 @@ export function TimePickerField({
                 {/* AM/PM */}
                 <Pressable
                   onPress={toggleAmPm}
+                  hitSlop={6}
                   style={{ marginLeft: 4, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 9, paddingVertical: 9, paddingHorizontal: 12 }}
                 >
                   <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: colors.white }}>
@@ -158,9 +162,9 @@ export function TimePickerField({
 
               <Pressable
                 onPress={() => setOpen(false)}
-                style={{ marginTop: 16, backgroundColor: colors.em, borderRadius: 11, paddingVertical: 12, alignItems: 'center' }}
+                style={{ marginTop: 16, backgroundColor: colors.em, borderRadius: 11, paddingVertical: 16, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+                <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
                   Done
                 </Text>
               </Pressable>

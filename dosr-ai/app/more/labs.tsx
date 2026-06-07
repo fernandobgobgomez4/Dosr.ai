@@ -89,6 +89,7 @@ function ActionTile({
         borderRadius: 12,
         paddingVertical: 13,
         paddingHorizontal: 11,
+        minHeight: 44,
         gap: 6,
       }}
     >
@@ -490,12 +491,13 @@ function ComparePicker({
                 haptic('tick');
                 onChange(i);
               }}
+              hitSlop={6}
               style={{
                 backgroundColor: sel ? `${accent}22` : colors.bg,
                 borderWidth: 1,
                 borderColor: sel ? `${accent}55` : colors.border,
                 borderRadius: 8,
-                paddingVertical: 7,
+                paddingVertical: 9,
                 paddingHorizontal: 10,
               }}
             >
@@ -884,8 +886,9 @@ function BloodworkView() {
           style={{
             backgroundColor: colors.em,
             borderRadius: 10,
-            paddingVertical: 8,
-            paddingHorizontal: 12,
+            paddingVertical: 12,
+            paddingHorizontal: 16,
+            minHeight: 44,
             flexDirection: 'row',
             alignItems: 'center',
             gap: 5,
@@ -931,8 +934,10 @@ function BloodworkView() {
                 flex: 1,
                 backgroundColor: active ? colors.em : 'transparent',
                 borderRadius: 8,
-                paddingVertical: 9,
+                paddingVertical: 11,
+                minHeight: 44,
                 alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
               <Text
@@ -1002,17 +1007,19 @@ function BloodworkView() {
               marginTop: 18,
               backgroundColor: colors.em,
               borderRadius: 11,
-              paddingVertical: 11,
-              paddingHorizontal: 18,
+              paddingVertical: 16,
+              paddingHorizontal: 22,
+              minHeight: 52,
               flexDirection: 'row',
               alignItems: 'center',
+              justifyContent: 'center',
               gap: 7,
             }}
           >
-            <Icon name="save" size={14} color="#000" strokeWidth={2.5} />
+            <Icon name="save" size={15} color="#000" strokeWidth={2.5} />
             <Text
               style={{
-                fontSize: 12.5,
+                fontSize: 15,
                 fontWeight: '800',
                 fontFamily: fonts.bold,
                 color: '#000',
@@ -1043,12 +1050,13 @@ function BloodworkView() {
                         haptic('tick');
                         setDrawIdx(i);
                       }}
+                      hitSlop={6}
                       style={{
                         backgroundColor: active ? colors.emDim : colors.card,
                         borderWidth: 1,
                         borderColor: active ? colors.emLine : colors.border,
                         borderRadius: 10,
-                        paddingVertical: 7,
+                        paddingVertical: 9,
                         paddingHorizontal: 11,
                       }}
                     >
@@ -1235,8 +1243,10 @@ function BloodworkView() {
                     borderWidth: 1,
                     borderColor: colors.emLine,
                     borderRadius: 9,
-                    paddingVertical: 9,
+                    paddingVertical: 12,
+                    minHeight: 44,
                     alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                 >
                   <Text
@@ -1636,8 +1646,10 @@ export default function LabsScreen() {
                   flex: 1,
                   backgroundColor: active ? colors.em : 'transparent',
                   borderRadius: 8,
-                  paddingVertical: 9,
+                  paddingVertical: 11,
+                  minHeight: 44,
                   alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <Text

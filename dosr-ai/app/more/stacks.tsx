@@ -98,21 +98,21 @@ function UnitPills({ value, onChange }: { value: string; onChange: (u: Unit) => 
           <Pressable
             key={u}
             onPress={() => onChange(u)}
-            hitSlop={4}
+            hitSlop={6}
             style={{
               backgroundColor: sel ? colors.emDim : colors.bg,
               borderWidth: 1,
               borderColor: sel ? colors.emLine : colors.border,
               borderRadius: 7,
-              paddingVertical: 6,
-              paddingHorizontal: 9,
+              paddingVertical: 9,
+              paddingHorizontal: 12,
               minWidth: 34,
               alignItems: 'center',
             }}
           >
             <Text
               style={{
-                fontSize: 11,
+                fontSize: 12.5,
                 fontWeight: '700',
                 fontFamily: fonts.bold,
                 color: sel ? colors.em : colors.mutedHi,
@@ -144,18 +144,19 @@ function WeeksChips({
           <Pressable
             key={p.label}
             onPress={() => onChange(p.weeks)}
+            hitSlop={6}
             style={{
               backgroundColor: sel ? colors.emDim : colors.card,
               borderWidth: 1,
               borderColor: sel ? colors.emLine : colors.border,
               borderRadius: 7,
-              paddingVertical: 6,
-              paddingHorizontal: 11,
+              paddingVertical: 9,
+              paddingHorizontal: 12,
             }}
           >
             <Text
               style={{
-                fontSize: 11,
+                fontSize: 12.5,
                 fontWeight: '700',
                 fontFamily: fonts.bold,
                 color: sel ? colors.em : colors.mutedHi,
@@ -191,18 +192,19 @@ function TitrationChips({
       <Pressable
         key={key}
         onPress={onPress}
+        hitSlop={6}
         style={{
           backgroundColor: sel ? colors.emDim : colors.card,
           borderWidth: 1,
           borderColor: sel ? colors.emLine : colors.border,
           borderRadius: 7,
-          paddingVertical: 5,
-          paddingHorizontal: 9,
+          paddingVertical: 9,
+          paddingHorizontal: 12,
         }}
       >
         <Text
           style={{
-            fontSize: 10.5,
+            fontSize: 12.5,
             fontWeight: '700',
             fontFamily: fonts.bold,
             color: sel ? colors.em : colors.mutedHi,
@@ -260,7 +262,11 @@ function CompoundPicker({
   return (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 13 }}>
-        <Pressable onPress={onBack} hitSlop={6} style={{ padding: 4 }}>
+        <Pressable
+          onPress={onBack}
+          hitSlop={6}
+          style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
+        >
           <Icon name="chevL" size={16} color={colors.mutedHi} />
         </Pressable>
         <TextInput
@@ -341,16 +347,17 @@ function FreqChips({ value, onChange }: { value: string; onChange: (v: string) =
           <Pressable
             key={f}
             onPress={() => onChange(f)}
+            hitSlop={6}
             style={{
               backgroundColor: sel ? colors.emDim : colors.card,
               borderWidth: 1,
               borderColor: sel ? colors.emLine : colors.border,
               borderRadius: 7,
-              paddingVertical: 5,
-              paddingHorizontal: 9,
+              paddingVertical: 9,
+              paddingHorizontal: 12,
             }}
           >
-            <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: sel ? colors.em : colors.mutedHi }}>
+            <Text style={{ fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: sel ? colors.em : colors.mutedHi }}>
               {f}
             </Text>
           </Pressable>
@@ -398,13 +405,14 @@ function TemplatePreviewSheet({
               </View>
               <Pressable
                 onPress={onClose}
+                hitSlop={6}
                 style={{
                   backgroundColor: colors.sub,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 9,
-                  width: 30,
-                  height: 30,
+                  borderRadius: 10,
+                  width: 36,
+                  height: 36,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -484,9 +492,9 @@ function TemplatePreviewSheet({
             </View>
             <Pressable
               onPress={onAdopt}
-              style={{ backgroundColor: colors.em, paddingVertical: 14, borderRadius: 12, alignItems: 'center' }}
+              style={{ backgroundColor: colors.em, paddingVertical: 16, minHeight: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={{ fontSize: 13.5, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+              <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
                 Adopt this template
               </Text>
             </Pressable>
@@ -595,13 +603,14 @@ function CreateProtocolSheet({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 9,
-                    width: 30,
-                    height: 30,
+                    borderRadius: 10,
+                    width: 36,
+                    height: 36,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -669,20 +678,22 @@ function CreateProtocolSheet({
                     <Text style={LS}>Compounds ({items.length})</Text>
                     <Pressable
                       onPress={() => setPicker(true)}
+                      hitSlop={6}
                       style={{
                         backgroundColor: colors.emDim,
                         borderWidth: 1,
                         borderColor: colors.emLine,
                         borderRadius: 8,
-                        paddingVertical: 6,
-                        paddingHorizontal: 11,
+                        paddingVertical: 12,
+                        paddingHorizontal: 16,
+                        minHeight: 44,
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 4,
+                        gap: 6,
                       }}
                     >
                       <Icon name="plus" size={11} color={colors.em} strokeWidth={2.5} />
-                      <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Add</Text>
+                      <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Add</Text>
                     </Pressable>
                   </View>
 
@@ -722,7 +733,7 @@ function CreateProtocolSheet({
                           >
                             {it.compound}
                           </Text>
-                          <Pressable onPress={() => removeItem(i)} hitSlop={6} style={{ padding: 4 }}>
+                          <Pressable onPress={() => removeItem(i)} hitSlop={12} style={{ padding: 4 }}>
                             <Icon name="x" size={12} color={colors.muted} />
                           </Pressable>
                         </View>
@@ -743,13 +754,15 @@ function CreateProtocolSheet({
                     disabled={!valid}
                     style={{
                       backgroundColor: valid ? colors.em : colors.sub,
-                      paddingVertical: 13,
+                      paddingVertical: 16,
+                      minHeight: 52,
                       borderRadius: 11,
                       alignItems: 'center',
+                      justifyContent: 'center',
                       marginTop: 6,
                     }}
                   >
-                    <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: valid ? '#000' : colors.muted, letterSpacing: -0.13 }}>
+                    <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: valid ? '#000' : colors.muted, letterSpacing: -0.13 }}>
                       Save Protocol
                     </Text>
                   </Pressable>
@@ -832,7 +845,7 @@ function CompoundEditRow({
         >
           {item.compound}
         </Text>
-        <Pressable onPress={onRemove} hitSlop={6} style={{ padding: 4 }}>
+        <Pressable onPress={onRemove} hitSlop={12} style={{ padding: 4 }}>
           <Icon name="x" size={13} color={colors.muted} />
         </Pressable>
       </View>
@@ -1009,13 +1022,14 @@ function EditStackSheet({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 9,
-                    width: 30,
-                    height: 30,
+                    borderRadius: 10,
+                    width: 36,
+                    height: 36,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -1144,20 +1158,22 @@ function EditStackSheet({
                     </Text>
                     <Pressable
                       onPress={() => setPicker(true)}
+                      hitSlop={6}
                       style={{
                         backgroundColor: colors.emDim,
                         borderWidth: 1,
                         borderColor: colors.emLine,
                         borderRadius: 8,
-                        paddingVertical: 6,
-                        paddingHorizontal: 11,
+                        paddingVertical: 12,
+                        paddingHorizontal: 16,
+                        minHeight: 44,
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 4,
+                        gap: 6,
                       }}
                     >
                       <Icon name="plus" size={11} color={colors.em} strokeWidth={2.5} />
-                      <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Add</Text>
+                      <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Add</Text>
                     </Pressable>
                   </View>
 
@@ -1191,11 +1207,12 @@ function EditStackSheet({
                   {/* Done button — changes auto-save, so this just dismisses. */}
                   <Pressable
                     onPress={onClose}
-                    style={{ alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 18 }}
+                    hitSlop={6}
+                    style={{ alignSelf: 'center', paddingVertical: 12, paddingHorizontal: 18, minHeight: 44, justifyContent: 'center' }}
                   >
                     <Text
                       style={{
-                        fontSize: 11.5,
+                        fontSize: 14,
                         fontWeight: '700',
                         fontFamily: fonts.bold,
                         color: colors.mutedHi,
@@ -1248,9 +1265,12 @@ function StackCard({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 7,
-    paddingVertical: 5,
-    paddingHorizontal: 7,
+    paddingVertical: 8,
+    paddingHorizontal: 9,
   };
+  // Grow the tap target vertically (no sibling overlap) and modestly
+  // horizontally (gap:3 row, so keep side slop small) to clear ~44pt.
+  const iconBtnSlop = { top: 10, bottom: 10, left: 8, right: 8 };
 
   return (
     <View
@@ -1331,8 +1351,8 @@ function StackCard({
               <Pressable
                 onPress={() => index !== 0 && onReorder(-1)}
                 disabled={index === 0}
-                hitSlop={4}
-                style={{ padding: 2, opacity: index === 0 ? 0.25 : 0.7 }}
+                hitSlop={{ top: 14, left: 14, right: 14, bottom: 6 }}
+                style={{ padding: 4, opacity: index === 0 ? 0.25 : 0.7 }}
               >
                 <View style={{ transform: [{ rotate: '180deg' }] }}>
                   <Icon name="chevD" size={11} color={colors.mutedHi} />
@@ -1341,14 +1361,14 @@ function StackCard({
               <Pressable
                 onPress={() => index !== total - 1 && onReorder(1)}
                 disabled={index === total - 1}
-                hitSlop={4}
-                style={{ padding: 2, opacity: index === total - 1 ? 0.25 : 0.7 }}
+                hitSlop={{ top: 6, left: 14, right: 14, bottom: 14 }}
+                style={{ padding: 4, opacity: index === total - 1 ? 0.25 : 0.7 }}
               >
                 <Icon name="chevD" size={11} color={colors.mutedHi} />
               </Pressable>
             </View>
           )}
-          <Pressable onPress={onEdit} style={iconBtn}>
+          <Pressable onPress={onEdit} hitSlop={iconBtnSlop} style={iconBtn}>
             <Icon name="edit" size={11} color={colors.mutedHi} />
           </Pressable>
           <Pressable
@@ -1356,11 +1376,12 @@ function StackCard({
               haptic('medium');
               onDuplicate();
             }}
+            hitSlop={iconBtnSlop}
             style={iconBtn}
           >
             <Icon name="file" size={11} color={colors.mutedHi} />
           </Pressable>
-          <Pressable onPress={onRemove} style={iconBtn}>
+          <Pressable onPress={onRemove} hitSlop={iconBtnSlop} style={iconBtn}>
             <Icon name="x" size={11} color={colors.muted} />
           </Pressable>
         </View>
@@ -1479,13 +1500,15 @@ export default function StacksScreen() {
               borderRadius: 12,
               paddingVertical: 13,
               paddingHorizontal: 18,
+              minHeight: 44,
               flexDirection: 'row',
               alignItems: 'center',
+              justifyContent: 'center',
               gap: 7,
             }}
           >
             <Icon name="plus" size={16} color="#000" strokeWidth={2.6} />
-            <Text style={{ fontSize: 13.5, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+            <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
               New Stack
             </Text>
           </Pressable>

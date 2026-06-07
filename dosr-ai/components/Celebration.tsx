@@ -264,6 +264,13 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   modalBody: { fontSize: 13, lineHeight: 18, textAlign: 'center', marginBottom: 16 },
-  modalButton: { borderRadius: 11, paddingHorizontal: 22, paddingVertical: 11 },
-  modalButtonText: { color: '#000', fontSize: 13, fontWeight: '800', letterSpacing: -0.1 },
+  modalButton: {
+    borderRadius: 11,
+    paddingHorizontal: 28,
+    paddingVertical: 16,
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalButtonText: { color: '#000', fontSize: 15, fontWeight: '800', letterSpacing: -0.1 },
 });

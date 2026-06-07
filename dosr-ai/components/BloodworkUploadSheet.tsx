@@ -378,13 +378,14 @@ export function BloodworkUploadSheet({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 9,
-                    width: 32,
-                    height: 32,
+                    borderRadius: 10,
+                    width: 40,
+                    height: 40,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -462,6 +463,7 @@ export function BloodworkUploadSheet({
                       borderRadius: 12,
                       paddingVertical: 12,
                       paddingHorizontal: 16,
+                      minHeight: 44,
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -472,11 +474,11 @@ export function BloodworkUploadSheet({
                     <Icon name="edit" size={14} color={colors.mutedHi} />
                     <Text
                       style={{
-                        fontSize: 12.5,
+                        fontSize: 14,
                         color: colors.text,
                         fontWeight: '700',
                         fontFamily: fonts.bold,
-                        letterSpacing: -0.125,
+                        letterSpacing: -0.14,
                       }}
                     >
                       Or enter values manually
@@ -721,14 +723,16 @@ export function BloodworkUploadSheet({
                     onPress={save}
                     style={{
                       backgroundColor: colors.em,
-                      paddingVertical: 13,
+                      paddingVertical: 16,
+                      minHeight: 52,
                       borderRadius: 12,
                       alignItems: 'center',
+                      justifyContent: 'center',
                     }}
                   >
                     <Text
                       style={{
-                        fontSize: 13.5,
+                        fontSize: 15,
                         fontWeight: '800',
                         fontFamily: fonts.bold,
                         color: '#000',
@@ -783,18 +787,19 @@ export function BloodworkUploadSheet({
                             haptic('tick');
                             setPanelTab(p.id);
                           }}
+                          hitSlop={6}
                           style={{
                             backgroundColor: active ? `${p.color}22` : colors.card,
                             borderWidth: 1,
                             borderColor: active ? `${p.color}55` : colors.border,
                             borderRadius: 8,
-                            paddingVertical: 6,
-                            paddingHorizontal: 10,
+                            paddingVertical: 9,
+                            paddingHorizontal: 12,
                           }}
                         >
                           <Text
                             style={{
-                              fontSize: 11,
+                              fontSize: 12.5,
                               fontWeight: '700',
                               fontFamily: fonts.bold,
                               color: active ? p.color : colors.mutedHi,
@@ -928,14 +933,16 @@ export function BloodworkUploadSheet({
                       backgroundColor: Object.keys(extracted).length === 0 ? colors.card : colors.em,
                       borderWidth: Object.keys(extracted).length === 0 ? 1 : 0,
                       borderColor: colors.border,
-                      paddingVertical: 13,
+                      paddingVertical: 16,
+                      minHeight: 52,
                       borderRadius: 12,
                       alignItems: 'center',
+                      justifyContent: 'center',
                     }}
                   >
                     <Text
                       style={{
-                        fontSize: 13.5,
+                        fontSize: 15,
                         fontWeight: '800',
                         fontFamily: fonts.bold,
                         color: Object.keys(extracted).length === 0 ? colors.mutedHi : '#000',

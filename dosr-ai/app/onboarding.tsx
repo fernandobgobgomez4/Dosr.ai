@@ -295,7 +295,8 @@ export default function Onboarding() {
       style={{
         width: '100%',
         backgroundColor: disabled ? colors.sub : colors.em,
-        paddingVertical: 15,
+        paddingVertical: 16,
+        minHeight: 52,
         borderRadius: 13,
         flexDirection: 'row',
         alignItems: 'center',
@@ -305,7 +306,7 @@ export default function Onboarding() {
     >
       <Text
         style={{
-          fontSize: 14,
+          fontSize: 15,
           fontWeight: '800',
           fontFamily: fonts.bold,
           letterSpacing: -0.14,
@@ -339,11 +340,12 @@ export default function Onboarding() {
           <Pressable
             key={u}
             onPress={() => onPick(u)}
+            hitSlop={6}
             style={{
               backgroundColor: sel ? colors.em : 'transparent',
               borderRadius: 5,
-              paddingVertical: 4,
-              paddingHorizontal: 9,
+              paddingVertical: 9,
+              paddingHorizontal: 12,
             }}
           >
             <Text
@@ -385,7 +387,15 @@ export default function Onboarding() {
           <Pressable
             onPress={back}
             disabled={step === 0}
-            style={{ padding: 6, opacity: step === 0 ? 0 : 1 }}
+            hitSlop={6}
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 10,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: step === 0 ? 0 : 1,
+            }}
           >
             <Icon name="chevL" size={18} color={colors.mutedHi} />
           </Pressable>
@@ -394,7 +404,16 @@ export default function Onboarding() {
               <StepDot key={i} index={i} step={step} />
             ))}
           </View>
-          <Pressable onPress={onSkip} style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
+          <Pressable
+            onPress={onSkip}
+            hitSlop={6}
+            style={{
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              minHeight: 44,
+              justifyContent: 'center',
+            }}
+          >
             <Text
               style={{
                 color: colors.mutedHi,
@@ -702,6 +721,7 @@ export default function Onboarding() {
                         <Pressable
                           key={g.id}
                           onPress={() => setGender(g.id)}
+                          hitSlop={6}
                           style={{
                             flex: 1,
                             backgroundColor: sel ? colors.em : colors.card,
@@ -925,6 +945,7 @@ export default function Onboarding() {
                       <Pressable
                         key={n}
                         onPress={() => toggleCmp(n)}
+                        hitSlop={6}
                         style={{
                           backgroundColor: sel ? colors.emDim : colors.card,
                           borderWidth: 1,

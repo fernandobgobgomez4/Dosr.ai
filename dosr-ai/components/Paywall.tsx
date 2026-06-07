@@ -154,9 +154,9 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
             onPress={onClose}
             hitSlop={10}
             style={{
-              width: 32,
-              height: 32,
-              borderRadius: 16,
+              width: 36,
+              height: 36,
+              borderRadius: 18,
               backgroundColor: colors.card,
               borderWidth: 1,
               borderColor: colors.border,
@@ -272,7 +272,8 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
               marginTop: error ? 12 : 24,
               width: '100%',
               backgroundColor: disabled ? colors.sub : colors.em,
-              paddingVertical: 15,
+              paddingVertical: 16,
+              minHeight: 52,
               borderRadius: 13,
               flexDirection: 'row',
               alignItems: 'center',
@@ -283,7 +284,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
             {busy && <ActivityIndicator size="small" color={colors.muted} />}
             <Text
               style={{
-                fontSize: 14.5,
+                fontSize: 15,
                 fontWeight: '800',
                 fontFamily: fonts.bold,
                 letterSpacing: -0.2,
@@ -312,11 +313,18 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
           <Pressable
             onPress={onRestore}
             disabled={disabled}
-            style={{ marginTop: 18, paddingVertical: 8, alignItems: 'center' }}
+            hitSlop={6}
+            style={{
+              marginTop: 18,
+              paddingVertical: 12,
+              minHeight: 44,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
           >
             <Text
               style={{
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: '700',
                 fontFamily: fonts.bold,
                 color: colors.mutedHi,

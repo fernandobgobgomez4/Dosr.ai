@@ -191,7 +191,8 @@ export default function SignUp() {
         style={{
           width: '100%',
           backgroundColor: off ? colors.sub : colors.em,
-          paddingVertical: 14,
+          paddingVertical: 16,
+          minHeight: 52,
           borderRadius: 13,
           flexDirection: 'row',
           alignItems: 'center',
@@ -202,7 +203,7 @@ export default function SignUp() {
         {busy && <Spinner size={14} color={colors.muted} />}
         <Text
           style={{
-            fontSize: 14,
+            fontSize: 15,
             fontWeight: '800',
             fontFamily: fonts.bold,
             letterSpacing: -0.14,
@@ -235,7 +236,14 @@ export default function SignUp() {
           <Pressable
             onPress={onBack}
             disabled={step === 0}
-            style={{ padding: 6, opacity: step === 0 ? 0 : 1 }}
+            hitSlop={6}
+            style={{
+              width: 36,
+              height: 36,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: step === 0 ? 0 : 1,
+            }}
           >
             <Icon name="chevL" size={18} color={colors.mutedHi} />
           </Pressable>
@@ -345,7 +353,8 @@ export default function SignUp() {
 
                 <Pressable
                   onPress={() => router.replace('/sign-in')}
-                  style={{ marginTop: 16 }}
+                  hitSlop={6}
+                  style={{ marginTop: 16, paddingVertical: 12, minHeight: 44, justifyContent: 'center' }}
                 >
                   <Text
                     style={{

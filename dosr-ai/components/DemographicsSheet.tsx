@@ -257,13 +257,14 @@ export function DemographicsSheet({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 9,
-                    width: 32,
-                    height: 32,
+                    borderRadius: 10,
+                    width: 40,
+                    height: 40,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -362,8 +363,9 @@ export function DemographicsSheet({
                           borderWidth: 1,
                           borderColor: sel ? 'transparent' : colors.border,
                           borderRadius: 11,
-                          paddingVertical: 11,
+                          paddingVertical: 12,
                           paddingHorizontal: 6,
+                          minHeight: 44,
                           flexDirection: 'row',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -416,6 +418,7 @@ export function DemographicsSheet({
                         <Pressable
                           key={u}
                           onPress={() => setHeightUnit(u)}
+                          hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
                           style={{
                             backgroundColor: sel ? colors.em : 'transparent',
                             borderRadius: 5,
@@ -508,6 +511,7 @@ export function DemographicsSheet({
                         <Pressable
                           key={u}
                           onPress={() => setWeightUnit(u)}
+                          hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
                           style={{
                             backgroundColor: sel ? colors.em : 'transparent',
                             borderRadius: 5,
@@ -671,14 +675,16 @@ export function DemographicsSheet({
                 disabled={!valid}
                 style={{
                   backgroundColor: valid ? colors.em : colors.sub,
-                  paddingVertical: 13,
+                  paddingVertical: 16,
+                  minHeight: 52,
                   borderRadius: 11,
                   alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <Text
                   style={{
-                    fontSize: 13.5,
+                    fontSize: 15,
                     fontWeight: '800',
                     fontFamily: fonts.bold,
                     color: valid ? '#000' : colors.muted,

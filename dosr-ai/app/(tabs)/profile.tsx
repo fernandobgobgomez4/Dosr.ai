@@ -305,13 +305,14 @@ function EditProfileModal({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: 10,
-                    width: 34,
-                    height: 34,
+                    width: 40,
+                    height: 40,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -494,7 +495,8 @@ function EditProfileModal({
                 onPress={trySave}
                 style={{
                   backgroundColor: colors.em,
-                  paddingVertical: 15,
+                  paddingVertical: 16,
+                  minHeight: 52,
                   borderRadius: 13,
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -502,10 +504,10 @@ function EditProfileModal({
                   gap: 8,
                 }}
               >
-                <Icon name="check" size={14} color="#000" strokeWidth={2.5} />
+                <Icon name="check" size={15} color="#000" strokeWidth={2.5} />
                 <Text
                   style={{
-                    fontSize: 14,
+                    fontSize: 15,
                     fontWeight: '800',
                     fontFamily: fonts.bold,
                     color: '#000',
@@ -813,6 +815,7 @@ export default function ProfileScreen() {
                 haptic('light');
                 setShowEdit(true);
               }}
+              hitSlop={6}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -821,8 +824,9 @@ export default function ProfileScreen() {
                 borderWidth: 1,
                 borderColor: colors.emLine,
                 borderRadius: 9,
-                paddingVertical: 7,
-                paddingHorizontal: 11,
+                paddingVertical: 12,
+                paddingHorizontal: 14,
+                minHeight: 44,
               }}
             >
               <Icon name="edit" size={12} color={colors.em} strokeWidth={2} />
@@ -983,8 +987,9 @@ export default function ProfileScreen() {
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: 9,
-                    paddingVertical: 11,
-                    paddingHorizontal: 13,
+                    paddingVertical: 12,
+                    paddingHorizontal: 16,
+                    minHeight: 44,
                     opacity: exportBusy && !busy ? 0.5 : 1,
                   }}
                 >
@@ -1016,7 +1021,8 @@ export default function ProfileScreen() {
             borderColor: colors.border,
             borderRadius: 11,
             paddingVertical: 12,
-            paddingHorizontal: 14,
+            paddingHorizontal: 16,
+            minHeight: 44,
           }}
         >
           <Icon name="rotate" size={14} color={colors.em} strokeWidth={2} />
@@ -1041,7 +1047,8 @@ export default function ProfileScreen() {
             borderColor: colors.border,
             borderRadius: 11,
             paddingVertical: 12,
-            paddingHorizontal: 14,
+            paddingHorizontal: 16,
+            minHeight: 44,
           }}
         >
           <Icon name="arrowR" size={14} color={colors.red} strokeWidth={2} />
@@ -1170,9 +1177,16 @@ export default function ProfileScreen() {
             <View style={{ gap: 8 }}>
               <Pressable
                 onPress={doSignOut}
-                style={{ backgroundColor: colors.red, borderRadius: 11, paddingVertical: 13, alignItems: 'center' }}
+                style={{
+                  backgroundColor: colors.red,
+                  borderRadius: 11,
+                  paddingVertical: 16,
+                  minHeight: 52,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
               >
-                <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '800', color: '#fff' }}>
+                <Text style={{ fontSize: 15, fontFamily: fonts.bold, fontWeight: '800', color: '#fff' }}>
                   Sign out
                 </Text>
               </Pressable>
@@ -1184,10 +1198,12 @@ export default function ProfileScreen() {
                   borderColor: colors.border,
                   borderRadius: 11,
                   paddingVertical: 12,
+                  minHeight: 44,
                   alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
-                <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
+                <Text style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
                   Cancel
                 </Text>
               </Pressable>

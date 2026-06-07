@@ -478,6 +478,7 @@ export function MascotCorner() {
                 key={a.key}
                 onPress={() => runAction(a)}
                 accessibilityLabel={a.label}
+                hitSlop={6}
                 style={({ pressed }) => [
                   styles.actionChip,
                   {
@@ -489,7 +490,7 @@ export function MascotCorner() {
                 <Icon name={a.icon} size={14} color={colors.em} strokeWidth={2} />
                 <Text
                   style={{
-                    fontSize: 12,
+                    fontSize: 12.5,
                     fontWeight: '700',
                     fontFamily: fonts.bold,
                     color: colors.text,

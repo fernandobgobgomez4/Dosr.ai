@@ -256,7 +256,7 @@ function PostCard({
             });
           }}
           hitSlop={6}
-          style={{ padding: 6 }}
+          style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
         >
           <Icon name="moreH" size={16} color={colors.mutedHi} />
         </Pressable>
@@ -601,6 +601,7 @@ function PostCard({
                         <Pressable
                           onPress={() => submitReply(cm.id)}
                           disabled={!replyDraft.trim()}
+                          hitSlop={6}
                           style={{
                             backgroundColor: replyDraft.trim() ? colors.em : colors.sub,
                             borderRadius: 9,
@@ -645,6 +646,7 @@ function PostCard({
             <Pressable
               onPress={submitComment}
               disabled={!draft.trim()}
+              hitSlop={6}
               style={{
                 backgroundColor: draft.trim() ? colors.em : colors.sub,
                 borderRadius: 10,
@@ -724,8 +726,9 @@ function FilterDropdown({
           borderWidth: 1,
           borderColor: colors.border,
           borderRadius: 9,
-          paddingVertical: 9,
-          paddingHorizontal: 11,
+          paddingVertical: 12,
+          paddingHorizontal: 12,
+          minHeight: 44,
           gap: 6,
         }}
       >
@@ -971,17 +974,18 @@ function TemplatesTab() {
           borderColor: colors.border,
           borderStyle: hasProtocols ? 'solid' : 'dashed',
           borderRadius: 12,
-          paddingVertical: 12,
+          paddingVertical: 16,
           paddingHorizontal: 14,
+          minHeight: 52,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
           gap: 7,
         }}
       >
-        <Icon name="share" size={14} color={hasProtocols ? '#000' : colors.mutedHi} strokeWidth={2.4} />
+        <Icon name="share" size={15} color={hasProtocols ? '#000' : colors.mutedHi} strokeWidth={2.4} />
         <Text
-          style={{ fontSize: 12.5, fontWeight: '800', fontFamily: fonts.bold, color: hasProtocols ? '#000' : colors.mutedHi }}
+          style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: hasProtocols ? '#000' : colors.mutedHi }}
         >
           {hasProtocols ? 'Publish your own stack' : 'Create a stack to publish'}
         </Text>
@@ -1094,13 +1098,15 @@ function TemplatesTab() {
             <Pressable
               onPress={() => !just && adopt(t)}
               disabled={just}
+              hitSlop={6}
               style={{
                 backgroundColor: just ? colors.emDim : colors.em,
                 borderWidth: just ? 1 : 0,
                 borderColor: colors.emLine,
                 borderRadius: 9,
-                paddingVertical: 7,
-                paddingHorizontal: 11,
+                paddingVertical: 12,
+                paddingHorizontal: 16,
+                minHeight: 44,
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 4,
@@ -1109,13 +1115,13 @@ function TemplatesTab() {
               {just ? (
                 <>
                   <Icon name="check" size={11} color={colors.em} strokeWidth={3} />
-                  <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.bold, color: colors.em }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: colors.em }}>
                     Added
                   </Text>
                 </>
               ) : (
                 <>
-                  <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.bold, color: '#000' }}>Copy</Text>
+                  <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: '#000' }}>Copy</Text>
                   <Icon name="arrowR" size={11} color="#000" strokeWidth={2.5} />
                 </>
               )}
@@ -1199,13 +1205,14 @@ function PublishStackModal({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 9,
-                    width: 30,
-                    height: 30,
+                    borderRadius: 10,
+                    width: 40,
+                    height: 40,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -1263,17 +1270,18 @@ function PublishStackModal({
                     <Pressable
                       key={c}
                       onPress={() => setCat(c)}
+                      hitSlop={6}
                       style={{
                         backgroundColor: sel ? colors.emDim : colors.card,
                         borderWidth: 1,
                         borderColor: sel ? colors.emLine : colors.border,
                         borderRadius: 8,
-                        paddingVertical: 6,
-                        paddingHorizontal: 11,
+                        paddingVertical: 9,
+                        paddingHorizontal: 12,
                       }}
                     >
                       <Text
-                        style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: sel ? colors.em : colors.mutedHi, letterSpacing: 0.42, textTransform: 'uppercase' }}
+                        style={{ fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: sel ? colors.em : colors.mutedHi, letterSpacing: 0.42, textTransform: 'uppercase' }}
                       >
                         {c}
                       </Text>
@@ -1312,13 +1320,15 @@ function PublishStackModal({
                   backgroundColor: picked ? colors.em : colors.card,
                   borderWidth: picked ? 0 : 1,
                   borderColor: colors.border,
-                  paddingVertical: 13,
+                  paddingVertical: 16,
+                  minHeight: 52,
                   borderRadius: 11,
                   alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <Text
-                  style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: picked ? '#000' : colors.mutedHi, letterSpacing: -0.13 }}
+                  style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: picked ? '#000' : colors.mutedHi, letterSpacing: -0.13 }}
                 >
                   {picked ? 'Publish to community' : 'Pick a stack first'}
                 </Text>
@@ -1429,7 +1439,11 @@ function PostComposer({
               {pickerOpen ? (
                 <>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-                    <Pressable onPress={() => setPickerOpen(false)} hitSlop={6} style={{ padding: 4 }}>
+                    <Pressable
+                      onPress={() => setPickerOpen(false)}
+                      hitSlop={6}
+                      style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
+                    >
                       <Icon name="chevL" size={17} color={colors.mutedHi} />
                     </Pressable>
                     <Text style={{ fontSize: 16, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.32 }}>
@@ -1532,13 +1546,14 @@ function PostComposer({
                     </View>
                     <Pressable
                       onPress={onClose}
+                      hitSlop={6}
                       style={{
                         backgroundColor: colors.sub,
                         borderWidth: 1,
                         borderColor: colors.border,
                         borderRadius: 10,
-                        width: 34,
-                        height: 34,
+                        width: 40,
+                        height: 40,
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
@@ -1621,7 +1636,7 @@ function PostComposer({
                           <Image source={{ uri }} style={{ width: 96, height: 96 }} contentFit="cover" />
                           <Pressable
                             onPress={() => removeImageAt(i)}
-                            hitSlop={4}
+                            hitSlop={8}
                             style={{
                               position: 'absolute',
                               top: 4,
@@ -1708,7 +1723,7 @@ function PostComposer({
                           {attachedStack.name}
                         </Text>
                       </View>
-                      <Pressable onPress={() => setAttached(null)} hitSlop={6} style={{ padding: 4 }}>
+                      <Pressable onPress={() => setAttached(null)} hitSlop={10} style={{ padding: 4 }}>
                         <Icon name="x" size={13} color={colors.muted} />
                       </Pressable>
                     </View>
@@ -1749,7 +1764,8 @@ function PostComposer({
                     style={{
                       marginTop: 20,
                       backgroundColor: valid ? colors.em : colors.sub,
-                      paddingVertical: 15,
+                      paddingVertical: 16,
+                      minHeight: 52,
                       borderRadius: 13,
                       flexDirection: 'row',
                       alignItems: 'center',
@@ -1757,9 +1773,9 @@ function PostComposer({
                       gap: 8,
                     }}
                   >
-                    <Icon name="send" size={14} color={valid ? '#000' : colors.muted} strokeWidth={2.3} />
+                    <Icon name="send" size={15} color={valid ? '#000' : colors.muted} strokeWidth={2.3} />
                     <Text
-                      style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: valid ? '#000' : colors.muted, letterSpacing: -0.14 }}
+                      style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: valid ? '#000' : colors.muted, letterSpacing: -0.14 }}
                     >
                       Post
                     </Text>
@@ -1855,6 +1871,7 @@ function DiscoverTab({
         {!!q && (
           <Pressable
             onPress={() => setQ('')}
+            hitSlop={10}
             style={{
               position: 'absolute',
               right: 10,
@@ -1879,16 +1896,17 @@ function DiscoverTab({
             <Pressable
               key={f.id}
               onPress={() => setFilter(f.id)}
+              hitSlop={6}
               style={{
                 backgroundColor: active ? colors.emDim : colors.card,
                 borderWidth: 1,
                 borderColor: active ? colors.emLine : colors.border,
                 borderRadius: 8,
-                paddingVertical: 6,
-                paddingHorizontal: 11,
+                paddingVertical: 9,
+                paddingHorizontal: 12,
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.mutedHi }}>
+              <Text style={{ fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.mutedHi }}>
                 {f.l}
               </Text>
             </Pressable>
@@ -1992,13 +2010,15 @@ function DiscoverTab({
               <View style={{ gap: 5 }}>
                 <Pressable
                   onPress={() => onToggleFriend(c.id)}
+                  hitSlop={6}
                   style={{
                     backgroundColor: isFriend ? 'transparent' : colors.em,
                     borderWidth: isFriend ? 1 : 0,
                     borderColor: colors.border,
                     borderRadius: 9,
-                    paddingVertical: 6,
-                    paddingHorizontal: 10,
+                    paddingVertical: 12,
+                    paddingHorizontal: 12,
+                    minHeight: 44,
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -2007,7 +2027,7 @@ function DiscoverTab({
                 >
                   {!isFriend && <Icon name="userPlus" size={11} color="#000" strokeWidth={2.2} />}
                   <Text
-                    style={{ fontSize: 10.5, fontWeight: '800', fontFamily: fonts.bold, color: isFriend ? colors.text : '#000' }}
+                    style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: isFriend ? colors.text : '#000' }}
                   >
                     {isFriend ? 'Friends' : 'Add'}
                   </Text>
@@ -2015,13 +2035,15 @@ function DiscoverTab({
                 {isFriend && (
                   <Pressable
                     onPress={() => onOpenThread(c.id)}
+                    hitSlop={6}
                     style={{
                       backgroundColor: colors.surface,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 9,
-                      paddingVertical: 6,
-                      paddingHorizontal: 10,
+                      paddingVertical: 12,
+                      paddingHorizontal: 12,
+                      minHeight: 44,
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -2029,7 +2051,7 @@ function DiscoverTab({
                     }}
                   >
                     <Icon name="msg" size={11} color={colors.text} strokeWidth={2} />
-                    <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
                       Message
                     </Text>
                   </Pressable>
@@ -2240,13 +2262,14 @@ function MessageThread({
             >
               <Pressable
                 onPress={onClose}
+                hitSlop={6}
                 style={{
                   backgroundColor: colors.sub,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 9,
-                  width: 30,
-                  height: 30,
+                  borderRadius: 10,
+                  width: 40,
+                  height: 40,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -2269,13 +2292,14 @@ function MessageThread({
               <Pressable
                 onPress={onOpenProfile}
                 accessibilityLabel="View profile"
+                hitSlop={6}
                 style={{
                   backgroundColor: colors.sub,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 9,
-                  width: 30,
-                  height: 30,
+                  borderRadius: 10,
+                  width: 40,
+                  height: 40,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -2350,6 +2374,7 @@ function MessageThread({
                                   onToggleReaction(m.id, emoji);
                                   setReactionFor(null);
                                 }}
+                                hitSlop={6}
                                 style={{
                                   width: 30,
                                   height: 30,
@@ -2369,6 +2394,7 @@ function MessageThread({
                               setReplyTo(m);
                               setReactionFor(null);
                             }}
+                            hitSlop={6}
                             style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}
                           >
                             <Icon name="reply" size={14} color={colors.mutedHi} strokeWidth={2} />
@@ -2430,6 +2456,7 @@ function MessageThread({
                           <Pressable
                             key={emoji}
                             onPress={() => onToggleReaction(m.id, emoji)}
+                            hitSlop={6}
                             style={{
                               backgroundColor: colors.bg,
                               borderWidth: 1,
@@ -2483,7 +2510,7 @@ function MessageThread({
                     {replyTo.body || (replyTo.image ? '[image]' : '')}
                   </Text>
                 </View>
-                <Pressable onPress={() => setReplyTo(null)} hitSlop={6}>
+                <Pressable onPress={() => setReplyTo(null)} hitSlop={12}>
                   <Icon name="x" size={12} color={colors.muted} />
                 </Pressable>
               </View>
@@ -2499,6 +2526,7 @@ function MessageThread({
                 />
                 <Pressable
                   onPress={() => setPendingImage(null)}
+                  hitSlop={8}
                   style={{
                     position: 'absolute',
                     top: 4,
@@ -2630,13 +2658,14 @@ function CreatorSheet({ creator, onClose }: { creator: Creator; onClose: () => v
             <View style={{ alignItems: 'flex-end', marginBottom: 6 }}>
               <Pressable
                 onPress={onClose}
+                hitSlop={6}
                 style={{
                   backgroundColor: colors.sub,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 9,
-                  width: 30,
-                  height: 30,
+                  borderRadius: 10,
+                  width: 40,
+                  height: 40,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -2698,12 +2727,14 @@ function CreatorSheet({ creator, onClose }: { creator: Creator; onClose: () => v
                   borderWidth: following ? 1 : 0,
                   borderColor: colors.border,
                   borderRadius: 11,
-                  paddingVertical: 12,
+                  paddingVertical: 16,
+                  minHeight: 52,
                   alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <Text
-                  style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: following ? colors.text : '#000', letterSpacing: -0.13 }}
+                  style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: following ? colors.text : '#000', letterSpacing: -0.13 }}
                 >
                   {following ? 'Following' : 'Follow'}
                 </Text>
@@ -2754,20 +2785,22 @@ function CreatorSheet({ creator, onClose }: { creator: Creator; onClose: () => v
                     <Pressable
                       onPress={() => !just && adopt(t)}
                       disabled={just}
+                      hitSlop={6}
                       style={{
                         backgroundColor: just ? colors.emDim : colors.em,
                         borderWidth: just ? 1 : 0,
                         borderColor: colors.emLine,
                         borderRadius: 8,
-                        paddingVertical: 6,
-                        paddingHorizontal: 10,
+                        paddingVertical: 12,
+                        paddingHorizontal: 16,
+                        minHeight: 44,
                         flexDirection: 'row',
                         alignItems: 'center',
                         gap: 4,
                       }}
                     >
                       {just && <Icon name="check" size={10} color={colors.em} strokeWidth={3} />}
-                      <Text style={{ fontSize: 10.5, fontWeight: '800', fontFamily: fonts.bold, color: just ? colors.em : '#000' }}>
+                      <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: just ? colors.em : '#000' }}>
                         {just ? 'Added' : 'Adopt'}
                       </Text>
                     </Pressable>
@@ -2894,15 +2927,16 @@ export default function SocialScreen() {
               style={{
                 backgroundColor: colors.em,
                 borderRadius: 10,
-                paddingVertical: 8,
-                paddingHorizontal: 12,
+                paddingVertical: 12,
+                paddingHorizontal: 16,
+                minHeight: 44,
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 5,
+                gap: 6,
               }}
             >
-              <Icon name="plus" size={13} color="#000" strokeWidth={2.5} />
-              <Text style={{ fontSize: 11.5, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.11 }}>
+              <Icon name="plus" size={14} color="#000" strokeWidth={2.5} />
+              <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.11 }}>
                 Post
               </Text>
             </Pressable>
@@ -2931,8 +2965,9 @@ export default function SocialScreen() {
                   flex: 1,
                   backgroundColor: active ? colors.em : 'transparent',
                   borderRadius: 8,
-                  paddingVertical: 9,
+                  paddingVertical: 12,
                   paddingHorizontal: 4,
+                  minHeight: 44,
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -2947,7 +2982,7 @@ export default function SocialScreen() {
                   filled={active}
                 />
                 <Text
-                  style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: active ? '#000' : colors.mutedHi }}
+                  style={{ fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: active ? '#000' : colors.mutedHi }}
                 >
                   {t.l}
                 </Text>

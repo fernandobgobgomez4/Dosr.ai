@@ -334,13 +334,15 @@ export function TutorialOverlay() {
             borderWidth: 1,
             borderColor: 'rgba(255,255,255,0.18)',
             borderRadius: 10,
-            paddingVertical: 7,
-            paddingHorizontal: 13,
+            paddingVertical: 12,
+            paddingHorizontal: 16,
+            minHeight: 44,
+            justifyContent: 'center',
           }}
         >
           <Text
             style={{
-              fontSize: 11.5,
+              fontSize: 14,
               color: colors.text,
               fontWeight: '700',
               fontFamily: fonts.bold,
@@ -457,6 +459,7 @@ export function TutorialOverlay() {
           {step > 1 ? (
             <Pressable
               onPress={prev}
+              hitSlop={6}
               style={{
                 backgroundColor: 'rgba(255,255,255,0.1)',
                 borderWidth: 1,
@@ -464,6 +467,7 @@ export function TutorialOverlay() {
                 borderRadius: 12,
                 paddingVertical: 12,
                 paddingHorizontal: 18,
+                minHeight: 44,
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 5,
@@ -472,7 +476,7 @@ export function TutorialOverlay() {
               <Icon name="chevL" size={13} color={colors.text} strokeWidth={2.4} />
               <Text
                 style={{
-                  fontSize: 13,
+                  fontSize: 14,
                   color: colors.text,
                   fontWeight: '700',
                   fontFamily: fonts.bold,
@@ -491,7 +495,8 @@ export function TutorialOverlay() {
               flex: 1,
               backgroundColor: colors.em,
               borderRadius: 12,
-              paddingVertical: 12,
+              paddingVertical: 16,
+              minHeight: 52,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
@@ -500,7 +505,7 @@ export function TutorialOverlay() {
           >
             <Text
               style={{
-                fontSize: 14,
+                fontSize: 15,
                 color: '#000',
                 fontWeight: '800',
                 fontFamily: fonts.bold,

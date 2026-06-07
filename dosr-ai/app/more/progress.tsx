@@ -615,13 +615,14 @@ function CustomExerciseSheet({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: 9,
-                    width: 32,
-                    height: 32,
+                    width: 36,
+                    height: 36,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -662,13 +663,14 @@ function CustomExerciseSheet({
                       <Pressable
                         key={m}
                         onPress={() => setMuscle(m)}
+                        hitSlop={6}
                         style={{
                           backgroundColor: sel ? colors.emDim : colors.card,
                           borderWidth: 1,
                           borderColor: sel ? colors.emLine : colors.border,
                           borderRadius: 8,
-                          paddingVertical: 7,
-                          paddingHorizontal: 10,
+                          paddingVertical: 9,
+                          paddingHorizontal: 12,
                         }}
                       >
                         <Text
@@ -696,13 +698,14 @@ function CustomExerciseSheet({
                       <Pressable
                         key={eq.id}
                         onPress={() => setEquip(eq.id)}
+                        hitSlop={6}
                         style={{
                           flex: 1,
                           backgroundColor: sel ? colors.emDim : colors.card,
                           borderWidth: 1,
                           borderColor: sel ? colors.emLine : colors.border,
                           borderRadius: 8,
-                          paddingVertical: 8,
+                          paddingVertical: 10,
                           paddingHorizontal: 2,
                           alignItems: 'center',
                         }}
@@ -728,7 +731,8 @@ function CustomExerciseSheet({
                 disabled={!valid}
                 style={{
                   backgroundColor: valid ? colors.em : colors.sub,
-                  paddingVertical: 13,
+                  paddingVertical: 16,
+                  minHeight: 52,
                   borderRadius: 11,
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -736,10 +740,10 @@ function CustomExerciseSheet({
                   gap: 7,
                 }}
               >
-                {valid && <Icon name="check" size={14} color="#000" strokeWidth={3} />}
+                {valid && <Icon name="check" size={15} color="#000" strokeWidth={3} />}
                 <Text
                   style={{
-                    fontSize: 13,
+                    fontSize: 15,
                     fontWeight: '800',
                     fontFamily: fonts.bold,
                     color: valid ? '#000' : colors.muted,
@@ -948,13 +952,14 @@ function LogLiftSheet({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: 9,
-                    width: 30,
-                    height: 30,
+                    width: 36,
+                    height: 36,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -971,20 +976,22 @@ function LogLiftSheet({
                         setPickerOpen(false);
                         setSearch('');
                       }}
+                      hitSlop={6}
                       style={{
                         backgroundColor: colors.card,
                         borderWidth: 1,
                         borderColor: colors.border,
                         borderRadius: 8,
-                        paddingVertical: 7,
-                        paddingHorizontal: 9,
+                        paddingVertical: 12,
+                        paddingHorizontal: 16,
+                        minHeight: 44,
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 4,
+                        gap: 6,
                       }}
                     >
                       <Icon name="chevL" size={11} color={colors.mutedHi} />
-                      <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.mutedHi }}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.mutedHi }}>
                         Back
                       </Text>
                     </Pressable>
@@ -1004,18 +1011,19 @@ function LogLiftSheet({
                         <Pressable
                           key={f.id}
                           onPress={() => setEquipFilter(f.id)}
+                          hitSlop={6}
                           style={{
                             backgroundColor: sel ? colors.emDim : 'transparent',
                             borderWidth: 1,
                             borderColor: sel ? colors.emLine : colors.border,
                             borderRadius: 7,
-                            paddingVertical: 4,
-                            paddingHorizontal: 9,
+                            paddingVertical: 9,
+                            paddingHorizontal: 12,
                           }}
                         >
                           <Text
                             style={{
-                              fontSize: 10,
+                              fontSize: 12.5,
                               fontWeight: '700',
                               fontFamily: fonts.bold,
                               color: sel ? colors.em : colors.mutedHi,
@@ -1036,8 +1044,9 @@ function LogLiftSheet({
                         borderColor: colors.emLine,
                         borderStyle: 'dashed',
                         borderRadius: 9,
-                        paddingVertical: 10,
-                        paddingHorizontal: 11,
+                        paddingVertical: 12,
+                        paddingHorizontal: 16,
+                        minHeight: 44,
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -1045,7 +1054,7 @@ function LogLiftSheet({
                       }}
                     >
                       <Icon name="plus" size={13} color={colors.em} strokeWidth={2.5} />
-                      <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
                         Add custom exercise
                       </Text>
                     </Pressable>
@@ -1302,13 +1311,14 @@ function LogLiftSheet({
                           />
                           <Pressable
                             onPress={() => removeSet(i)}
+                            hitSlop={8}
                             style={{
                               backgroundColor: colors.card,
                               borderWidth: 1,
                               borderColor: colors.border,
                               borderRadius: 7,
-                              paddingVertical: 7,
-                              paddingHorizontal: 8,
+                              paddingVertical: 9,
+                              paddingHorizontal: 9,
                             }}
                           >
                             <Icon name="x" size={11} color={colors.muted} />
@@ -1325,7 +1335,8 @@ function LogLiftSheet({
                         borderColor: colors.emLine,
                         borderStyle: 'dashed',
                         borderRadius: 9,
-                        paddingVertical: 8,
+                        paddingVertical: 12,
+                        minHeight: 44,
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -1333,7 +1344,7 @@ function LogLiftSheet({
                       }}
                     >
                       <Icon name="plus" size={11} color={colors.em} strokeWidth={2.4} />
-                      <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
                         Add set
                       </Text>
                     </Pressable>
@@ -1398,14 +1409,16 @@ function LogLiftSheet({
                       backgroundColor: canSave ? colors.em : colors.card,
                       borderWidth: canSave ? 0 : 1,
                       borderColor: colors.border,
-                      paddingVertical: 13,
+                      paddingVertical: 16,
+                      minHeight: 52,
                       borderRadius: 11,
                       alignItems: 'center',
+                      justifyContent: 'center',
                     }}
                   >
                     <Text
                       style={{
-                        fontSize: 13,
+                        fontSize: 15,
                         fontWeight: '800',
                         fontFamily: fonts.bold,
                         color: canSave ? '#000' : colors.mutedHi,
@@ -1527,13 +1540,14 @@ function WeightSheet({
               </View>
               <Pressable
                 onPress={onClose}
+                hitSlop={6}
                 style={{
                   backgroundColor: colors.sub,
                   borderWidth: 1,
                   borderColor: colors.border,
                   borderRadius: 9,
-                  width: 30,
-                  height: 30,
+                  width: 36,
+                  height: 36,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -1587,14 +1601,16 @@ function WeightSheet({
                 backgroundColor: valid ? colors.em : colors.card,
                 borderWidth: valid ? 0 : 1,
                 borderColor: colors.border,
-                paddingVertical: 13,
+                paddingVertical: 16,
+                minHeight: 52,
                 borderRadius: 11,
                 alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
               <Text
                 style={{
-                  fontSize: 13,
+                  fontSize: 15,
                   fontWeight: '800',
                   fontFamily: fonts.bold,
                   color: valid ? '#000' : colors.mutedHi,
@@ -1847,12 +1863,14 @@ export default function ProgressScreen() {
               <Pressable
                 key={t.id}
                 onPress={() => setTab(t.id as 'body' | 'lifts')}
+                hitSlop={6}
                 style={{
                   flex: 1,
                   backgroundColor: active ? colors.em : 'transparent',
                   borderRadius: 8,
-                  paddingVertical: 7,
+                  paddingVertical: 12,
                   paddingHorizontal: 4,
+                  minHeight: 44,
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1974,18 +1992,20 @@ export default function ProgressScreen() {
                       haptic('light');
                       setShowWeightModal(true);
                     }}
+                    hitSlop={6}
                     style={{
                       backgroundColor: colors.em,
                       borderRadius: 9,
-                      paddingVertical: 7,
-                      paddingHorizontal: 11,
+                      paddingVertical: 12,
+                      paddingHorizontal: 16,
+                      minHeight: 44,
                       flexDirection: 'row',
                       alignItems: 'center',
-                      gap: 4,
+                      gap: 6,
                     }}
                   >
                     <Icon name="plus" size={11} color="#000" strokeWidth={2.5} />
-                    <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.11 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.11 }}>
                       Log
                     </Text>
                   </Pressable>
@@ -2108,21 +2128,23 @@ export default function ProgressScreen() {
                     </Text>
                     <Pressable
                       onPress={onAddPhoto}
+                      hitSlop={6}
                       style={{
                         marginTop: 11,
                         backgroundColor: colors.emDim,
                         borderWidth: 1,
                         borderColor: colors.emLine,
                         borderRadius: 9,
-                        paddingVertical: 7,
-                        paddingHorizontal: 13,
+                        paddingVertical: 12,
+                        paddingHorizontal: 16,
+                        minHeight: 44,
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 5,
+                        gap: 6,
                       }}
                     >
                       <Icon name="plus" size={11} color={colors.em} strokeWidth={2.4} />
-                      <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
                         Add photo
                       </Text>
                     </Pressable>
@@ -2170,7 +2192,8 @@ export default function ProgressScreen() {
                             onPress={() => haptic('light')}
                             style={{
                               flex: 1,
-                              paddingVertical: 7,
+                              paddingVertical: 12,
+                              minHeight: 44,
                               flexDirection: 'row',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -2190,7 +2213,8 @@ export default function ProgressScreen() {
                             }}
                             style={{
                               flex: 1,
-                              paddingVertical: 7,
+                              paddingVertical: 12,
+                              minHeight: 44,
                               flexDirection: 'row',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -2256,16 +2280,17 @@ export default function ProgressScreen() {
                 style={{
                   backgroundColor: colors.em,
                   borderRadius: 11,
-                  paddingVertical: 12,
+                  paddingVertical: 16,
                   paddingHorizontal: 14,
+                  minHeight: 52,
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 7,
                 }}
               >
-                <Icon name="plus" size={13} color="#000" strokeWidth={2.5} />
-                <Text style={{ fontSize: 12.5, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.125 }}>
+                <Icon name="plus" size={15} color="#000" strokeWidth={2.5} />
+                <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.125 }}>
                   Log a lift
                 </Text>
               </Pressable>
@@ -2465,13 +2490,14 @@ export default function ProgressScreen() {
                             haptic('tick');
                             setFocusedExercise(s.ex.id);
                           }}
+                          hitSlop={6}
                           style={{
                             width: '31.5%',
                             backgroundColor: sel ? colors.emDim : colors.card,
                             borderWidth: 1,
                             borderColor: sel ? colors.emLine : colors.border,
                             borderRadius: 9,
-                            paddingVertical: 7,
+                            paddingVertical: 9,
                             paddingHorizontal: 8,
                             alignItems: 'center',
                             gap: 2,

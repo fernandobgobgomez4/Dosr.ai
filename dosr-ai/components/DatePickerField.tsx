@@ -132,6 +132,7 @@ export function DatePickerField({
           borderRadius: 10,
           paddingVertical: 12,
           paddingHorizontal: 13,
+          minHeight: 44,
         }}
       >
         <Icon name="cal" size={15} color={colors.mutedHi} />
@@ -153,8 +154,8 @@ export function DatePickerField({
               haptic('tick');
               onClear();
             }}
-            hitSlop={8}
-            style={{ padding: 2 }}
+            hitSlop={14}
+            style={{ padding: 4 }}
           >
             <Icon name="x" size={12} color={colors.muted} />
           </Pressable>
@@ -189,6 +190,7 @@ export function DatePickerField({
                       key={q.l}
                       onPress={() => commit(q.k)}
                       disabled={disabled}
+                      hitSlop={6}
                       style={{
                         flex: 1,
                         alignItems: 'center',
@@ -200,7 +202,7 @@ export function DatePickerField({
                         opacity: disabled ? 0.4 : 1,
                       }}
                     >
-                      <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.text }}>
+                      <Text style={{ fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.text }}>
                         {q.l}
                       </Text>
                     </Pressable>
@@ -213,7 +215,7 @@ export function DatePickerField({
                 <Pressable
                   onPress={() => step(-1)}
                   hitSlop={6}
-                  style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+                  style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Icon name="chevL" size={13} color={colors.mutedHi} />
                 </Pressable>
@@ -223,7 +225,7 @@ export function DatePickerField({
                 <Pressable
                   onPress={() => step(1)}
                   hitSlop={6}
-                  style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+                  style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Icon name="chevR" size={13} color={colors.mutedHi} />
                 </Pressable>

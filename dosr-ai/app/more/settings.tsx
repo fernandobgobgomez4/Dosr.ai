@@ -60,7 +60,7 @@ function PillToggle({
   }));
 
   return (
-    <Pressable onPress={onToggle}>
+    <Pressable onPress={onToggle} hitSlop={11}>
       <Animated.View
         style={[{ width: 38, height: 22, borderRadius: 11, opacity: dim ? 0.6 : 1 }, trackStyle]}
       >
@@ -223,9 +223,11 @@ export default function SettingsScreen() {
                     flex: 1,
                     backgroundColor: sel ? colors.em : 'transparent',
                     borderRadius: 11,
-                    paddingVertical: 11,
+                    paddingVertical: 12,
                     paddingHorizontal: 6,
+                    minHeight: 44,
                     alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                 >
                   <Text
@@ -290,6 +292,7 @@ export default function SettingsScreen() {
                   <Pressable
                     key={k}
                     onPress={() => setAccentKey(k)}
+                    hitSlop={6}
                     style={{ flex: 1, alignItems: 'center', gap: 6 }}
                   >
                     <View
