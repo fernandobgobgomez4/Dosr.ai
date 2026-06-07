@@ -30,6 +30,8 @@ import {
 } from '../../lib/demographics';
 import { Icon } from '../../components/Icon';
 import { DemographicsSheet } from '../../components/DemographicsSheet';
+import { useWinFeedback } from '../../components/winFeedback';
+import { Bounce } from '../../components/Bounce';
 
 // GOALS_DEFAULT moved to lib/foods (shared with AppDataContext).
 const MACRO_COLORS = { p: '#fb7185', c: '#fbbf24', f: '#22d3ee', fib: '#84cc16' };
@@ -940,14 +942,15 @@ function AddFoodSheet({
                       </Pressable>
                     </View>
                   </View>
-                  <Pressable
+                  <Bounce
                     onPress={() => onSave(picked, servings)}
+                    haptic={null}
                     style={{ backgroundColor: colors.em, paddingVertical: 16, minHeight: 52, borderRadius: 11, alignItems: 'center', justifyContent: 'center' }}
                   >
-                    <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
                       Add to {mealLabel}
                     </Text>
-                  </Pressable>
+                  </Bounce>
                   <Pressable onPress={() => setPicked(null)} hitSlop={6} style={{ alignItems: 'center', justifyContent: 'center', minHeight: 44, padding: 6 }}>
                     <Text style={{ fontSize: 11, fontWeight: '600', fontFamily: fonts.bold, color: colors.mutedHi }}>
                       ← Pick a different food
@@ -1288,6 +1291,7 @@ function GoalsSheet({
 export default function NutritionScreen() {
   const { colors } = useTheme();
   const router = useRouter();
+  const win = useWinFeedback();
   // Nutrition data lives in AppDataContext now so the Supabase mirror can
   // observe + sync it (same AsyncStorage keys as before).
   const {
@@ -1353,7 +1357,6 @@ export default function NutritionScreen() {
     setFavorites((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   const saveFood = (food: Food, servings: number) => {
-    haptic('success');
     // Barcode-scanned foods aren't in FOOD_DB — persist them so they resolve.
     if (!FOOD_DB.find((f) => f.id === food.id) && !customFoods.find((f) => f.id === food.id)) {
       setCustomFoods((prev) => [...prev, food]);
@@ -1363,6 +1366,24 @@ export default function NutritionScreen() {
       { id: `n${Date.now()}`, date: viewDate, meal: activeMeal, foodId: food.id, servings },
     ]);
     setShowAdd(false);
+
+    // Emotional feedback: routine "logged" win, upgraded to a milestone the
+    // moment this entry pushes the day across the calorie goal for the first
+    // time. (haptic is fired inside win.* — don't double-buzz.)
+    const goalCal = goals.cal || 0;
+    const justHitGoal =
+      goalCal > 0 && totals.cal < goalCal && totals.cal + food.cal * servings >= goalCal;
+    if (justHitGoal) {
+      win.milestone({
+        title: 'Daily goal hit!',
+        body: `You reached your ${Math.round(goalCal)} kcal target.`,
+        emoji: '🎯',
+        pose: 'cheering',
+        line: "Nailed your calories today — that's how it's done.",
+      });
+    } else {
+      win.small({ title: 'Logged', emoji: '🍽️' });
+    }
   };
 
   const macros = [
