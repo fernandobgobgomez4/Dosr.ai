@@ -57,12 +57,13 @@ export const WHEEL_ITEMS: WheelItem[] = [
 // ── Dial geometry ──────────────────────────────────────────────────────────
 const N = WHEEL_ITEMS.length; // 8
 const SECTOR_DEG = 360 / N; // 45° per wedge
-// Dial sized for comfortable one-handed reach (≈15% smaller than the original).
-const INNER_R = 63; // inner radius of the wedge ring
-const OUTER_R = 143; // outer radius
-const HUB_R = 51; // dark centre hub (cancel zone) — hosts the mascot face
-const CONTENT_R = 103; // radius where each tile's icon+label stack is centred
-const GLOW_PAD = 22; // extra SVG canvas room for the glow bloom
+// Full-size dial with big, easy-to-press tiles; pulled low (small bottom gap,
+// below) so it sits near the thumb for one-handed use.
+const INNER_R = 74; // inner radius of the wedge ring
+const OUTER_R = 168; // outer radius
+const HUB_R = 58; // dark centre hub (cancel zone) — hosts the mascot face
+const CONTENT_R = 121; // radius where each tile's icon+label stack is centred
+const GLOW_PAD = 26; // extra SVG canvas room for the glow bloom
 const SVG = (OUTER_R + GLOW_PAD) * 2; // square canvas
 const SVG_C = SVG / 2; // canvas centre (== wheel centre in local coords)
 
@@ -79,7 +80,7 @@ const HIT_OUTER = OUTER_R + 24;
 export const DRAG_THRESHOLD = 16;
 
 const TAB_BAR_VISIBLE = 58;
-const WHEEL_BOTTOM_GAP = 30; // gap between the dial's bottom and the tab bar top
+const WHEEL_BOTTOM_GAP = 8; // dial sits low, just above the tab bar, near the thumb
 
 export type WheelLayout = { cx: number; cy: number };
 
@@ -255,8 +256,8 @@ export function MoreWheelOverlay() {
   const hotItem = hot >= 0 ? WHEEL_ITEMS[hot] : null;
   const hubAccent = hotItem ? hotItem.c : colors.em;
   // Pupil offset — the mascot's eyes look toward the wedge under the finger.
-  const eyePx = hot >= 0 ? SECTORS[hot].dirX * 3.4 : 0;
-  const eyePy = hot >= 0 ? SECTORS[hot].dirY * 3.4 : 0;
+  const eyePx = hot >= 0 ? SECTORS[hot].dirX * 2.6 : 0;
+  const eyePy = hot >= 0 ? SECTORS[hot].dirY * 2.6 : 0;
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -323,21 +324,21 @@ export function MoreWheelOverlay() {
           <Circle cx={SVG_C} cy={SVG_C} r={HUB_R + 13} fill={hubAccent} opacity={0.07} />
           <Circle cx={SVG_C} cy={SVG_C} r={HUB_R + 6} fill={hubAccent} opacity={0.13} />
           <Circle cx={SVG_C} cy={SVG_C} r={HUB_R} fill="#0b0d0c" stroke={hubAccent} strokeWidth={2} />
-          {/* eyes (sclera) */}
-          <Circle cx={SVG_C - 15} cy={SVG_C - 8} r={6.4} fill="#e8ece8" />
-          <Circle cx={SVG_C + 15} cy={SVG_C - 8} r={6.4} fill="#e8ece8" />
+          {/* eyes (sclera) — smaller, tighter face (dial + tiles stay full size) */}
+          <Circle cx={SVG_C - 11} cy={SVG_C - 6} r={4.8} fill="#e8ece8" />
+          <Circle cx={SVG_C + 11} cy={SVG_C - 6} r={4.8} fill="#e8ece8" />
           {/* pupils — offset toward the held wedge */}
-          <Circle cx={SVG_C - 15 + eyePx} cy={SVG_C - 8 + eyePy} r={3} fill="#0b0d0c" />
-          <Circle cx={SVG_C + 15 + eyePx} cy={SVG_C - 8 + eyePy} r={3} fill="#0b0d0c" />
+          <Circle cx={SVG_C - 11 + eyePx} cy={SVG_C - 6 + eyePy} r={2.3} fill="#0b0d0c" />
+          <Circle cx={SVG_C + 11 + eyePx} cy={SVG_C - 6 + eyePy} r={2.3} fill="#0b0d0c" />
           {/* smile — a touch happier when a tool is held */}
           <Path
             d={
               hot >= 0
-                ? `M ${SVG_C - 11} ${SVG_C + 12} Q ${SVG_C} ${SVG_C + 21} ${SVG_C + 11} ${SVG_C + 12}`
-                : `M ${SVG_C - 9} ${SVG_C + 13} Q ${SVG_C} ${SVG_C + 18} ${SVG_C + 9} ${SVG_C + 13}`
+                ? `M ${SVG_C - 8} ${SVG_C + 9} Q ${SVG_C} ${SVG_C + 16} ${SVG_C + 8} ${SVG_C + 9}`
+                : `M ${SVG_C - 7} ${SVG_C + 10} Q ${SVG_C} ${SVG_C + 14} ${SVG_C + 7} ${SVG_C + 10}`
             }
             stroke="#e8ece8"
-            strokeWidth={2.2}
+            strokeWidth={2}
             strokeLinecap="round"
             fill="none"
           />

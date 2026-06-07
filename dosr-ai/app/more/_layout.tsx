@@ -11,7 +11,7 @@
 //
 // MascotCorner is a sibling of the animated wrapper (not inside it) so the
 // mascot stays put while the screen content slides.
-import React, { useEffect } from 'react';
+import React, { useRef } from 'react';
 import { View } from 'react-native';
 import { Stack, usePathname } from 'expo-router';
 import Animated, {
@@ -37,11 +37,14 @@ export default function MoreLayout() {
   const p = useSharedValue(1);
   const dx = useSharedValue(DEFAULT_DIR.dx);
   const dy = useSharedValue(DEFAULT_DIR.dy);
+  const prevPath = useRef('');
 
-  // Replay the slide whenever the active /more route changes. Consume the
-  // direction set by the MoreWheel (falls back to DEFAULT_DIR for non-wheel
-  // entries — mascot quick-actions, the tutorial, back-navigation).
-  useEffect(() => {
+  // Arm the slide the moment the active /more route changes — during render,
+  // before paint, so the screen never flashes at rest then snaps to the offset.
+  // Consumes the direction set by the MoreWheel (falls back to DEFAULT_DIR for
+  // non-wheel entries — mascot tap, tutorial, back-navigation).
+  if (pathname !== prevPath.current) {
+    prevPath.current = pathname;
     const d = consumeTransitionDir();
     dx.value = d.dx;
     dy.value = d.dy;
@@ -50,7 +53,7 @@ export default function MoreLayout() {
       duration: MOTION.duration.base,
       easing: Easing.out(Easing.cubic),
     });
-  }, [pathname, p, dx, dy]);
+  }
 
   // Starts offset opposite the travel direction, moves +dir to rest, so the
   // motion vector points the way the wedge pointed.

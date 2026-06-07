@@ -2,20 +2,17 @@
 // rendered by the custom root TabBar. The centre "More" button pops the radial
 // tool wheel; see components/TabBar.tsx.
 //
-// Tab transitions: the native bottom-tabs `animation` is a confirmed SDK 54 /
-// RN 0.81 freeze regression (expo/expo #39587, #39514) — turning it on brings
-// back the "dead buttons after switching tabs" bug. So the transition is done
-// in the JS layer (Reanimated, which doesn't touch the broken native path).
+// Directional tab transitions, JS-layer (Reanimated) — native bottom-tabs
+// `animation` is the SDK 54 freeze regression (expo/expo #39587), so we animate
+// the viewport ourselves: a tab further right slides the new screen in from the
+// right, further left from the left, with a gentle fade.
 //
-// We use a smooth FADE + subtle rise rather than a horizontal slide: tab screens
-// stay mounted, so sliding the persistent viewport snapped sideways before
-// settling (the "glitch back and forth"), and a left/right slide has no sensible
-// direction when you can jump between any tabs (food→home shouldn't "swipe
-// right"). A crossfade is smooth, glitch-free, and direction-agnostic.
-//
-// MascotCorner is a sibling of the animated wrapper so it stays put while the
-// screen content fades.
-import React, { useEffect, useRef } from 'react';
+// Key smoothness trick: the slide is armed DURING RENDER (not in an effect) so
+// the offset is applied before the new screen paints. Doing it in an effect let
+// the screen paint at rest for one frame, then snap to the offset and slide back
+// — that was the "glitch back and forth". MascotCorner is a sibling of the
+// animated wrapper so it stays put while the content slides.
+import React, { useRef } from 'react';
 import { View } from 'react-native';
 import { Tabs, usePathname } from 'expo-router';
 import Animated, {
@@ -27,8 +24,7 @@ import Animated, {
 import { MascotCorner } from '../../components/Mascot';
 import { MOTION } from '../../lib/motion';
 
-// Which routes are tabs (so we only animate on real tab changes, not on
-// navigations into /more).
+const TRAVEL = 30;
 const TAB_INDEX: Record<string, number> = {
   '/': 0,
   '/social': 1,
@@ -39,30 +35,35 @@ const TAB_INDEX: Record<string, number> = {
 export default function TabsLayout() {
   const pathname = usePathname();
   const p = useSharedValue(1);
+  const sign = useSharedValue(0); // +1 → enter from right (forward), -1 → from left
   const prevIdx = useRef(0);
+  const prevPath = useRef(pathname);
 
-  useEffect(() => {
+  // Arm the slide the moment the active tab changes — in render, before paint.
+  if (pathname !== prevPath.current) {
+    prevPath.current = pathname;
     const idx = TAB_INDEX[pathname];
-    if (idx === undefined) return; // off-tab route (e.g. inside /more) — ignore
-    if (idx === prevIdx.current) return; // same tab — no transition
-    prevIdx.current = idx;
-    p.value = 0;
-    p.value = withTiming(1, {
-      duration: MOTION.duration.base,
-      easing: Easing.out(Easing.cubic),
-    });
-  }, [pathname, p]);
+    if (idx !== undefined && idx !== prevIdx.current) {
+      sign.value = idx > prevIdx.current ? 1 : -1;
+      prevIdx.current = idx;
+      p.value = 0;
+      p.value = withTiming(1, {
+        duration: MOTION.duration.base,
+        easing: Easing.out(Easing.cubic),
+      });
+    }
+  }
 
-  // Fade in with a subtle upward settle — no sideways motion, so nothing can
-  // snap or point the "wrong way".
-  const fadeStyle = useAnimatedStyle(() => ({
-    opacity: p.value,
-    transform: [{ translateY: (1 - p.value) * 8 }],
+  // Slide from the offset to rest; opacity never fully drops, so even a dropped
+  // frame on a heavy screen shows content rather than a blank flash.
+  const slideStyle = useAnimatedStyle(() => ({
+    opacity: 0.55 + 0.45 * p.value,
+    transform: [{ translateX: sign.value * TRAVEL * (1 - p.value) }],
   }));
 
   return (
     <View style={{ flex: 1 }}>
-      <Animated.View style={[{ flex: 1 }, fadeStyle]}>
+      <Animated.View style={[{ flex: 1 }, slideStyle]}>
         <Tabs screenOptions={{ headerShown: false }} tabBar={() => null}>
           <Tabs.Screen name="index" options={{ title: 'Home' }} />
           <Tabs.Screen name="social" options={{ title: 'Social' }} />
