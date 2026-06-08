@@ -82,7 +82,6 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     items: [
       { compound: 'Ostarine (MK-2866)', dose: '15mg', freq: 'Daily' },
       { compound: 'MK-677', dose: '10mg', freq: 'Daily' },
-      { compound: 'Cardarine (GW-501516)', dose: '10mg', freq: 'Daily' },
     ],
   },
 ];
