@@ -31,6 +31,17 @@ export const INTERACTIONS: Interaction[] = [
     related: ['Trenbolone', 'Nandrolone', 'Cabergoline'],
   },
   {
+    id: 'pde5_nitrates',
+    severity: 'high',
+    match: (names) => names.some((n) => /Sildenafil|Tadalafil|Vardenafil|Avanafil/i.test(n)),
+    title: 'PDE5 inhibitor + nitrates — ABSOLUTE contraindication',
+    detail:
+      'Combining a PDE5 inhibitor (sildenafil/tadalafil) with ANY nitrate or nitrite — prescription nitroglycerin, isosorbide mono-/dinitrate, OR recreational poppers/amyl nitrite — can cause life-threatening hypotension (FDA absolute contraindication). No nitrate is tracked in this app, so this is a standing warning whenever a PDE5 inhibitor is in your stack.',
+    counter:
+      'Wait ≥24 hours after sildenafil (≥48 hours after tadalafil) before any nitrate or popper exposure. If you have chest pain or take prescribed nitrates, do not use a PDE5 inhibitor.',
+    related: ['Sildenafil', 'Tadalafil'],
+  },
+  {
     id: 'aas_lipids',
     severity: 'high',
     match: (names, ctx) => {

@@ -449,6 +449,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Useful during AAS cycles for blood flow',
     ],
     sideEffects: [
+      'ABSOLUTE CONTRAINDICATION: do not combine with any nitrate or nitrite — nitroglycerin, isosorbide mono-/dinitrate, OR recreational poppers/amyl nitrite. Both act on the NO/cGMP pathway and the combination can cause life-threatening hypotension (FDA boxed). Tadalafil is long-acting — wait ≥48 hours after the last dose before any nitrate exposure.',
       'Headache (most common)',
       'Facial flushing',
       'Back pain (specific to tadalafil)',
@@ -1902,10 +1903,10 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Predictable short PK',
     ],
     sideEffects: [
+      'ABSOLUTE CONTRAINDICATION: do not combine with any nitrate or nitrite — nitroglycerin, isosorbide mono-/dinitrate, OR recreational poppers/amyl nitrite. The combination can cause life-threatening hypotension (FDA absolute contraindication). Wait ≥24 hours after sildenafil before any nitrate exposure.',
       'Facial flushing',
       'Blue-tinged or hazy vision (PDE6 cross-reactivity)',
       'Headache from vasodilation',
-      'Cannot combine with nitrates — dangerous hypotension',
     ],
     studies: [],
   },
