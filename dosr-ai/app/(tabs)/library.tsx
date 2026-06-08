@@ -101,11 +101,11 @@ function StackPickerSheet({
         <View
           style={{
             backgroundColor: colors.surface,
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
+            borderTopLeftRadius: 26,
+            borderTopRightRadius: 26,
             borderWidth: 1,
             borderColor: colors.border,
-            maxHeight: '85%',
+            maxHeight: '92%',
           }}
         >
           <ScrollView contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}>
@@ -142,12 +142,12 @@ function StackPickerSheet({
                 </Text>
                 <Text
                   style={{
-                    fontSize: 19,
+                    fontSize: 22,
                     fontWeight: '800',
                     color: colors.white,
                     fontFamily: fonts.bold,
-                    letterSpacing: -0.475,
-                    marginTop: 2,
+                    letterSpacing: -0.66,
+                    marginTop: 3,
                   }}
                 >
                   {compoundName}
@@ -176,7 +176,7 @@ function StackPickerSheet({
               </Pressable>
             </View>
 
-            <View style={{ gap: 6, marginBottom: 11 }}>
+            <View style={{ gap: 8, marginBottom: 12 }}>
               {protocols.map((s) => {
                 const items = Array.isArray(s.items) ? s.items : [];
                 const has = items.some((it) => it.compound === compoundName);
@@ -189,53 +189,79 @@ function StackPickerSheet({
                       backgroundColor: has ? colors.emDim : colors.card,
                       borderWidth: 1,
                       borderColor: has ? colors.emLine : colors.border,
-                      borderRadius: 11,
-                      paddingVertical: 12,
+                      borderRadius: 12,
+                      paddingVertical: 14,
                       paddingHorizontal: 13,
                       flexDirection: 'row',
-                      justifyContent: 'space-between',
                       alignItems: 'center',
+                      gap: 11,
                     }}
                   >
-                    <View style={{ flex: 1 }}>
+                    <View
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 9,
+                        backgroundColor: colors.emDim,
+                        borderWidth: 1,
+                        borderColor: colors.emLine,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Icon name="vial" size={15} color={colors.em} />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <Text
+                        numberOfLines={1}
                         style={{
-                          fontSize: 13.5,
+                          fontSize: 14.5,
                           color: colors.white,
                           fontWeight: '700',
                           fontFamily: fonts.bold,
-                          letterSpacing: -0.135,
+                          letterSpacing: -0.2,
                         }}
                       >
                         {s.name}
                       </Text>
                       <Text
                         style={{
-                          fontSize: 10.5,
+                          fontSize: 11,
                           color: colors.mutedHi,
                           fontFamily: fonts.mono,
                           fontWeight: '500',
                           marginTop: 2,
                         }}
                       >
-                        {items.length} compounds
+                        {items.length} compound{items.length === 1 ? '' : 's'}
                       </Text>
                     </View>
                     {has ? (
-                      <Text
+                      <View
                         style={{
-                          fontSize: 10,
-                          color: colors.em,
-                          fontWeight: '800',
-                          fontFamily: fonts.bold,
-                          letterSpacing: 0.6,
-                          textTransform: 'uppercase',
+                          backgroundColor: colors.emDim,
+                          borderWidth: 1,
+                          borderColor: colors.emLine,
+                          borderRadius: 6,
+                          paddingVertical: 3,
+                          paddingHorizontal: 8,
                         }}
                       >
-                        Already in
-                      </Text>
+                        <Text
+                          style={{
+                            fontSize: 9.5,
+                            color: colors.em,
+                            fontWeight: '800',
+                            fontFamily: fonts.bold,
+                            letterSpacing: 0.6,
+                            textTransform: 'uppercase',
+                          }}
+                        >
+                          Added
+                        </Text>
+                      </View>
                     ) : (
-                      <Icon name="chevR" size={14} color={colors.mutedHi} />
+                      <Icon name="chevR" size={15} color={colors.mutedHi} />
                     )}
                   </Pressable>
                 );
@@ -1754,35 +1780,34 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   </Pressable>
 
                   {/* Always-available direct-email fallback (works even if the
-                      FormSubmit endpoint isn't activated or there's no network). */}
-                  {status !== 'sent' && (
-                    <Pressable
-                      onPress={emailFallback}
+                      FormSubmit endpoint isn't activated or there's no network).
+                      Rendered in the non-sent branch, so it always shows here. */}
+                  <Pressable
+                    onPress={emailFallback}
+                    style={{
+                      marginTop: 10,
+                      paddingVertical: 12,
+                      minHeight: 44,
+                      borderRadius: 11,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 7,
+                    }}
+                  >
+                    <Icon name="send" size={13} color={colors.mutedHi} strokeWidth={2} />
+                    <Text
                       style={{
-                        marginTop: 10,
-                        paddingVertical: 12,
-                        minHeight: 44,
-                        borderRadius: 11,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 7,
+                        fontSize: 13,
+                        fontWeight: '700',
+                        fontFamily: fonts.bold,
+                        color: colors.mutedHi,
+                        letterSpacing: -0.1,
                       }}
                     >
-                      <Icon name="send" size={13} color={colors.mutedHi} strokeWidth={2} />
-                      <Text
-                        style={{
-                          fontSize: 13,
-                          fontWeight: '700',
-                          fontFamily: fonts.bold,
-                          color: colors.mutedHi,
-                          letterSpacing: -0.1,
-                        }}
-                      >
-                        Or email us directly
-                      </Text>
-                    </Pressable>
-                  )}
+                      Or email us directly
+                    </Text>
+                  </Pressable>
                 </View>
               )}
             </ScrollView>
