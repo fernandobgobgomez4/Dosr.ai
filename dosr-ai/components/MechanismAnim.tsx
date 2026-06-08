@@ -8,9 +8,12 @@ import { View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../lib/ThemeContext';
 
-// Maps a compound to its mechanism-diagram type. Ported verbatim from
-// App.jsx.txt:12950 (compoundMechType).
-export function compoundMechType(p: { cls: string; cat: string }): string {
+// Maps a compound to its mechanism-diagram type. Ported from App.jsx.txt:12950
+// (compoundMechType). Catalogued compounds always resolve to a diagram; for a
+// user's CUSTOM compound whose free-text class matches nothing, we return null
+// instead of the generic fallback so the Library doesn't invent a mechanism the
+// user never described.
+export function compoundMechType(p: { cls: string; cat: string; custom?: boolean }): string | null {
   if (
     p.cls === 'GHRP' || p.cls === 'GHRH analogue' || p.cls === 'GH secretagogue' ||
     p.cls === 'Growth hormone' || p.cls === 'GH fragment' || p.cls === 'Growth factor' ||
@@ -58,7 +61,9 @@ export function compoundMechType(p: { cls: string; cat: string }): string {
   if (p.cls === 'Adaptogen' || p.cls === 'Flavonoid') return 'adaptogen';
   if (p.cls === 'Essential fatty acid') return 'omega';
   if (p.cls === 'Botanical' || p.cls === 'Ecdysteroid') return 'botanical';
-  return 'mitochondria';
+  // Catch-all: catalogued compounds get the generic energy diagram; custom ones
+  // with an unrecognised class get nothing (no fabricated mechanism).
+  return p.custom ? null : 'mitochondria';
 }
 
 const MUTED = '#52525b';
@@ -395,9 +400,9 @@ const DIAGRAMS: Record<string, (a: string) => React.ReactNode> = {
   ),
 };
 
-export function MechanismAnim({ type, accent }: { type: string; accent: string }) {
+export function MechanismAnim({ type, accent }: { type: string | null; accent: string }) {
   const { colors } = useTheme();
-  const draw = DIAGRAMS[type];
+  const draw = type ? DIAGRAMS[type] : undefined;
   if (!draw) return null;
   return (
     <View

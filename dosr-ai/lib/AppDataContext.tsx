@@ -122,6 +122,7 @@ type AppDataValue = {
   customCompounds: CustomCompound[];
   setCustomCompounds: (c: CustomCompound[]) => void; // whole-array replace, for cloud hydration
   addCustomCompound: (c: Omit<CustomCompound, 'id'> & { id?: number }) => void;
+  removeCustomCompound: (id: number) => void;
 
   posts: SocialPost[];
   setPosts: (p: SocialPost[]) => void; // whole-array replace, for cloud hydration
@@ -376,6 +377,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     },
     [setCustomCompounds],
   );
+  const removeCustomCompound = useCallback(
+    (id: number) => setCustomCompounds((prev) => prev.filter((x) => x.id !== id)),
+    [setCustomCompounds],
+  );
 
   // ── Social actions ─────────────────────────────────────────────────────────
   const rid = (prefix: string) =>
@@ -492,6 +497,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       customCompounds,
       setCustomCompounds,
       addCustomCompound,
+      removeCustomCompound,
       posts,
       setPosts,
       addPost,
@@ -601,6 +607,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       customCompounds,
       setCustomCompounds,
       addCustomCompound,
+      removeCustomCompound,
       posts,
       setPosts,
       addPost,

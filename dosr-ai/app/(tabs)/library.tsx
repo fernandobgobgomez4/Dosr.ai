@@ -3,6 +3,7 @@
 // LibScreen + CompoundDetailView (App.jsx.txt:13354, 13052).
 import React, { useMemo, useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -56,25 +57,37 @@ function riskColors(risk: string, colors: any) {
 // CLASS_MECHANISMS isn't in the project, so the chain is det → compound.mech →
 // generic.
 function resolveDetail(c: Compound) {
-  const det = getCompoundDetail(c.name);
+  // Custom compounds deliberately skip the catalogue lookup so we never surface
+  // a mechanism / dosing / benefits / side-effects the user never entered. Empty
+  // fields here are hidden by DetailView (no invented "fake" content). Their own
+  // free-text mechanism (if any) is the only thing we carry over.
+  const det = c.custom ? undefined : getCompoundDetail(c.name);
   return {
-    mechanism:
-      det?.mechanism ||
-      c.mech ||
-      `${c.cls} — detailed mechanism not yet catalogued. Class indicates general action.`,
-    dosing:
-      det?.dosing ||
-      `Compound-specific dosing protocol not yet catalogued. ${c.cls} compounds vary widely — refer to clinical literature or a qualified clinician.`,
-    benefits: det?.benefits || [
-      'Effects depend on individual response, dose, and stack context',
-      'See description above for primary research uses',
-      'Class-specific behaviour: see Mechanism section',
-    ],
-    sideEffects: det?.sideEffects || [
-      'Side-effect profile varies by dose and duration',
-      'Refer to primary literature for compound-specific adverse events',
-      'Discontinue and consult a clinician if unexpected symptoms appear',
-    ],
+    mechanism: c.custom
+      ? typeof c.mech === 'string'
+        ? c.mech.trim()
+        : ''
+      : det?.mechanism ||
+        c.mech ||
+        `${c.cls} — detailed mechanism not yet catalogued. Class indicates general action.`,
+    dosing: c.custom
+      ? ''
+      : det?.dosing ||
+        `Compound-specific dosing protocol not yet catalogued. ${c.cls} compounds vary widely — refer to clinical literature or a qualified clinician.`,
+    benefits: c.custom
+      ? ([] as string[])
+      : det?.benefits || [
+          'Effects depend on individual response, dose, and stack context',
+          'See description above for primary research uses',
+          'Class-specific behaviour: see Mechanism section',
+        ],
+    sideEffects: c.custom
+      ? ([] as string[])
+      : det?.sideEffects || [
+          'Side-effect profile varies by dose and duration',
+          'Refer to primary literature for compound-specific adverse events',
+          'Discontinue and consult a clinician if unexpected symptoms appear',
+        ],
     studies: det?.studies || [],
   };
 }
@@ -318,6 +331,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
     protocols,
     addProtocol,
     updateProtocol,
+    removeCustomCompound,
     doses,
     symptomEntries,
     customSymptoms,
@@ -330,6 +344,33 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
   const detail = resolveDetail(compound);
   const mechType = compoundMechType(compound);
   const risk = riskColors(compound.risk, colors);
+
+  // Section visibility — custom compounds only render sections the user actually
+  // filled in (resolveDetail returns empty for the rest), so we never show
+  // placeholder/"fake" catalogue copy on a user-created compound.
+  const showMech = !!mechType || detail.mechanism.trim().length > 0;
+  const showDosing = detail.dosing.trim().length > 0;
+  const showBenefits = detail.benefits.length > 0;
+  const showSideEffects = detail.sideEffects.length > 0;
+
+  const confirmDelete = () => {
+    Alert.alert(
+      'Delete compound',
+      `Remove "${compound.name}" from your custom compounds? This can't be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            removeCustomCompound(compound.id);
+            win.small({ title: 'Compound deleted', emoji: '🗑️' });
+            onBack();
+          },
+        },
+      ],
+    );
+  };
 
   // Personal side-effect history — aggregates symptoms the user has linked to
   // doses of this compound (App.jsx:13067). Sorted by avg severity, desc.
@@ -635,17 +676,25 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
           </Text>
         </Bounce>
 
-        {/* Mechanism */}
-        <Animated.View entering={FadeIn.duration(360).delay(60)}>
-          {sectionHeader('Mechanism', cmcol, 'spark')}
-          <MechanismAnim type={mechType} accent={cmcol} />
-          <Text style={{ fontSize: 12, color: colors.text, lineHeight: 19.2, fontFamily: fonts.regular }}>
-            <GlossaryText>{detail.mechanism}</GlossaryText>
-          </Text>
-        </Animated.View>
+        {/* Mechanism — hidden for custom compounds with no recognised mechanism
+            type and no user-entered mechanism text. */}
+        {showMech && (
+          <Animated.View entering={FadeIn.duration(360).delay(60)}>
+            {sectionHeader('Mechanism', cmcol, 'spark')}
+            {mechType && <MechanismAnim type={mechType} accent={cmcol} />}
+            {detail.mechanism.trim().length > 0 && (
+              <Text
+                style={{ fontSize: 12, color: colors.text, lineHeight: 19.2, fontFamily: fonts.regular }}
+              >
+                <GlossaryText>{detail.mechanism}</GlossaryText>
+              </Text>
+            )}
+          </Animated.View>
+        )}
 
-        {/* Typical Dosing */}
-        <Animated.View entering={FadeIn.duration(360).delay(130)}>
+        {/* Typical Dosing — hidden for custom compounds (no catalogued dose). */}
+        {showDosing && (
+          <Animated.View entering={FadeIn.duration(360).delay(130)}>
           {sectionHeader('Typical Dosing', cmcol, 'vial')}
           <View
             style={{
@@ -699,10 +748,12 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
               use, not a prescription. Talk to a qualified clinician before starting anything.
             </Text>
           </View>
-        </Animated.View>
+          </Animated.View>
+        )}
 
-        {/* Benefits */}
-        <Animated.View entering={FadeIn.duration(360).delay(200)}>
+        {/* Benefits — hidden when a custom compound supplies none. */}
+        {showBenefits && (
+          <Animated.View entering={FadeIn.duration(360).delay(200)}>
           {sectionHeader('Benefits', '#10b981', 'check')}
           <View style={{ gap: 5 }}>
             {detail.benefits.map((b, i) => (
@@ -744,10 +795,12 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
               </View>
             ))}
           </View>
-        </Animated.View>
+          </Animated.View>
+        )}
 
-        {/* Side Effects */}
-        <Animated.View entering={FadeIn.duration(360).delay(270)}>
+        {/* Side Effects — hidden when a custom compound supplies none. */}
+        {showSideEffects && (
+          <Animated.View entering={FadeIn.duration(360).delay(270)}>
           {sectionHeader('Side Effects', '#fb7185', 'warn')}
           <View style={{ gap: 5 }}>
             {detail.sideEffects.map((s, i) => (
@@ -789,7 +842,8 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
               </View>
             ))}
           </View>
-        </Animated.View>
+          </Animated.View>
+        )}
 
         {/* Research — only when present */}
         {detail.studies.length > 0 && (
@@ -953,6 +1007,70 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
             >
               Aggregated from symptoms you&apos;ve linked to {compound.name} doses.
             </Text>
+          </Animated.View>
+        )}
+
+        {/* Custom compound footer — gentle "this is yours" note + delete. Only
+            renders for user-created compounds. */}
+        {compound.custom && (
+          <Animated.View entering={FadeIn.duration(360).delay(120)} style={{ gap: 11, marginTop: 4 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                gap: 8,
+                paddingVertical: 10,
+                paddingHorizontal: 11,
+                backgroundColor: 'rgba(167,139,250,0.07)',
+                borderWidth: 1,
+                borderColor: 'rgba(167,139,250,0.22)',
+                borderRadius: 10,
+              }}
+            >
+              <Icon name="info" size={13} color={colors.violet} strokeWidth={2} />
+              <Text
+                style={{
+                  flex: 1,
+                  fontSize: 11,
+                  color: colors.text,
+                  fontFamily: fonts.regular,
+                  lineHeight: 16,
+                  letterSpacing: -0.05,
+                }}
+              >
+                This is your custom compound. Only the details you entered are shown — DOSR has no
+                catalogue data for it, so mechanism, dosing and effects stay blank unless you add
+                them.
+              </Text>
+            </View>
+            <Pressable
+              onPress={confirmDelete}
+              style={{
+                backgroundColor: colors.redDim,
+                borderWidth: 1,
+                borderColor: colors.redLine,
+                borderRadius: 11,
+                paddingVertical: 14,
+                minHeight: 48,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 7,
+              }}
+            >
+              <Icon name="x" size={15} color={colors.red} strokeWidth={2.6} />
+              <Text
+                style={{
+                  fontSize: 14,
+                  fontWeight: '800',
+                  fontFamily: fonts.bold,
+                  color: colors.red,
+                  letterSpacing: -0.12,
+                }}
+              >
+                Delete compound
+              </Text>
+            </Pressable>
           </Animated.View>
         )}
       </ScrollView>
