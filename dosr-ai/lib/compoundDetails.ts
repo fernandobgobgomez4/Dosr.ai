@@ -1598,7 +1598,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Cleaner mood profile than tamoxifen for some',
     ],
     sideEffects: [
-      'Higher DVT/PE risk than tamoxifen',
+      'Significant DVT/PE risk (FDA boxed warning); lower than tamoxifen but still contraindicated with any clotting history',
       'Hot flashes',
       'Leg cramps in some users',
       'Less effective than tamoxifen as PCT (minimal HPTA effect)',
