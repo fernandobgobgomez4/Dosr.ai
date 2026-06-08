@@ -42,6 +42,7 @@ export const CATEGORIES: Category[] = [
   { id: 'medication', l: 'Medications', c: '#3b82f6' },
   { id: 'vitamin', l: 'Vitamins', c: '#84cc16' },
   { id: 'supplement', l: 'Supplements', c: '#06b6d4' },
+  { id: 'other', l: 'Other', c: '#71717a' },
 ];
 
 export const LIBRARY: Compound[] = [

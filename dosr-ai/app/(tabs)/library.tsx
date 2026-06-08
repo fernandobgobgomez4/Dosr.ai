@@ -998,7 +998,8 @@ function CustomCompoundSheet({
   const [route, setRoute] = useState('SubQ');
   const [desc, setDesc] = useState('');
 
-  const valid = name.trim().length > 0 && cls.trim().length > 0;
+  // Only the name is required now — class/description is optional.
+  const valid = name.trim().length > 0;
 
   const save = () => {
     if (!valid) return;
@@ -1101,7 +1102,7 @@ function CustomCompoundSheet({
               borderTopRightRadius: 24,
               borderWidth: 1,
               borderColor: colors.border,
-              maxHeight: '88%',
+              maxHeight: '92%',
             }}
           >
             <ScrollView
@@ -1220,11 +1221,11 @@ function CustomCompoundSheet({
 
                 {/* Class */}
                 <View>
-                  <Text style={LS}>Class / Description *</Text>
+                  <Text style={LS}>Class / Description</Text>
                   <TextInput
                     value={cls}
                     onChangeText={setCls}
-                    placeholder="e.g. GHRP, SARM"
+                    placeholder="Optional — e.g. GHRP, SARM"
                     placeholderTextColor={colors.muted}
                     style={IS}
                   />
