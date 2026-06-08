@@ -4,6 +4,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -1363,6 +1364,22 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
     }
   };
 
+  // Fallback: open the user's mail app pre-addressed to support, prefilled with
+  // whatever they've typed. FormSubmit requires a one-time activation click on
+  // its very first POST per inbox; until that's done (or if the network is
+  // down) the in-app send can silently no-op — emailing direct always works.
+  const emailFallback = () => {
+    haptic('light');
+    const subject = `Compound request: ${name.trim() || '(unnamed)'}`;
+    const body =
+      `Compound: ${name.trim() || '—'}\n` +
+      `Category: ${category || '—'}\n` +
+      `Notes: ${notes.trim() || '(none)'}\n\n` +
+      `Sent from the DOSR.AI app.`;
+    const url = `mailto:dosr.support@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    Linking.openURL(url).catch(() => {});
+  };
+
   const IS = {
     backgroundColor: colors.bg,
     borderWidth: 1,
@@ -1735,6 +1752,37 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                       </>
                     )}
                   </Pressable>
+
+                  {/* Always-available direct-email fallback (works even if the
+                      FormSubmit endpoint isn't activated or there's no network). */}
+                  {status !== 'sent' && (
+                    <Pressable
+                      onPress={emailFallback}
+                      style={{
+                        marginTop: 10,
+                        paddingVertical: 12,
+                        minHeight: 44,
+                        borderRadius: 11,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 7,
+                      }}
+                    >
+                      <Icon name="send" size={13} color={colors.mutedHi} strokeWidth={2} />
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          fontWeight: '700',
+                          fontFamily: fonts.bold,
+                          color: colors.mutedHi,
+                          letterSpacing: -0.1,
+                        }}
+                      >
+                        Or email us directly
+                      </Text>
+                    </Pressable>
+                  )}
                 </View>
               )}
             </ScrollView>
