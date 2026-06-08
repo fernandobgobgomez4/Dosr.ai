@@ -322,7 +322,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   // ── Protocol actions ───────────────────────────────────────────────────────
   const addProtocol = useCallback(
     (p: Omit<Protocol, 'id'> & { id?: number }) => {
-      setProtocols((prev) => [...prev, { ...p, id: p.id ?? Date.now() }]);
+      // `p` is a full Protocol minus id; the index signature on Protocol makes
+      // Omit drop the required props from inference, so assert the known shape.
+      setProtocols((prev) => [...prev, { ...p, id: p.id ?? Date.now() } as Protocol]);
     },
     [setProtocols],
   );
@@ -366,7 +368,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const addCustomCompound = useCallback(
     (c: Omit<CustomCompound, 'id'> & { id?: number }) => {
-      setCustomCompounds((prev) => [...prev, { ...c, id: c.id ?? Date.now(), custom: true }]);
+      // Same index-signature caveat as addProtocol — assert the resolved shape.
+      setCustomCompounds((prev) => [
+        ...prev,
+        { ...c, id: c.id ?? Date.now(), custom: true } as CustomCompound,
+      ]);
     },
     [setCustomCompounds],
   );
