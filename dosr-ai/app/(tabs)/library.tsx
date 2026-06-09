@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
+import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, type Compound } from '../../lib/compounds';
 import type { CustomCompound } from '../../lib/AppDataContext';
 import { getCompoundDetail } from '../../lib/compoundDetails';
@@ -27,6 +28,11 @@ import { Icon, type IconName } from '../../components/Icon';
 import { GlossaryText } from '../../components/Glossary';
 import { MechanismAnim, compoundMechType } from '../../components/MechanismAnim';
 import { SYMPTOMS, symIcon, type Symptom } from '../../lib/symptoms';
+
+// Free-tier cap: max custom compounds a free user can create (paid = unlimited).
+// (Locked product spec.) Enforced at the single add call site below — if a CSV/import
+// add-path is ever added (V1.1), the same cap must be applied there too.
+const FREE_CUSTOM_COMPOUND_LIMIT = 5;
 
 // FormSubmit endpoint — POSTs forward straight to the support inbox without
 // exposing the recipient address. First POST from a new endpoint requires
@@ -1720,6 +1726,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
 export default function LibraryScreen() {
   const { colors } = useTheme();
   const { customCompounds, addCustomCompound } = useAppData();
+  const { isPaid, presentPaywall } = useRevenueCat();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('all');
   const [selected, setSelected] = useState<Compound | null>(null);
@@ -1828,6 +1835,12 @@ export default function LibraryScreen() {
           </Pressable>
           <Pressable
             onPress={() => {
+              // Free-tier cap: block at 5 and upsell instead of opening the add sheet.
+              if (!isPaid && customCompounds.length >= FREE_CUSTOM_COMPOUND_LIMIT) {
+                haptic('light');
+                presentPaywall();
+                return;
+              }
               haptic('light');
               setShowAdd(true);
             }}

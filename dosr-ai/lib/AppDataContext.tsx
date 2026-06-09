@@ -365,7 +365,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const addCustomCompound = useCallback(
     (c: Omit<CustomCompound, 'id'> & { id?: number }) => {
-      setCustomCompounds((prev) => [...prev, { ...c, id: c.id ?? Date.now(), custom: true }]);
+      const next = { ...c, id: c.id ?? Date.now(), custom: true } as CustomCompound;
+      setCustomCompounds((prev) => [...prev, next]);
     },
     [setCustomCompounds],
   );
