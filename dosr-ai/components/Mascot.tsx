@@ -438,10 +438,12 @@ export function MascotCorner() {
           <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(160)}>
             <Pressable
               onPress={dismissBubble}
-              style={[styles.bubble, { borderColor: colors.emLine }]}
+              style={[styles.bubble, { backgroundColor: colors.card, borderColor: colors.emLine }]}
             >
               <Text style={[styles.bubbleText, { color: colors.text }]}>{bubble.text}</Text>
-              <View style={[styles.bubbleTail, { borderColor: colors.emLine }]} />
+              <View
+                style={[styles.bubbleTail, { backgroundColor: colors.card, borderColor: colors.emLine }]}
+              />
             </Pressable>
           </Animated.View>
         )}
@@ -473,9 +475,10 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 8,
   },
+  // Bubble + tail colors come from the theme at render time (colors.card), so
+  // the chat bubble follows accent/theme changes instead of a baked-in hex.
   bubble: {
     maxWidth: 240,
-    backgroundColor: '#15151a',
     borderWidth: 1,
     borderRadius: 13,
     paddingHorizontal: 12,
@@ -493,7 +496,6 @@ const styles = StyleSheet.create({
     left: 24,
     width: 10,
     height: 10,
-    backgroundColor: '#15151a',
     borderRightWidth: 1,
     borderBottomWidth: 1,
     transform: [{ rotate: '45deg' }],

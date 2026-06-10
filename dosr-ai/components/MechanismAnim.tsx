@@ -619,17 +619,19 @@ export function MechanismAnim({ type, accent }: { type: string | null; accent: s
   const Draw = type ? DIAGRAMS[type] : undefined;
   if (!Draw) return null;
   return (
+    // Full-width hero treatment — now that the diagrams animate they're the
+    // centerpiece of the detail page, not a thumbnail. aspectRatio keeps the
+    // SVG box exactly matched to the 240×88 viewBox at any screen width (no
+    // letterboxing, no stretching).
     <View
       style={{
-        alignSelf: 'center',
         width: '100%',
-        maxWidth: 280,
-        height: 88,
+        aspectRatio: 240 / 88,
         marginBottom: 10,
         backgroundColor: 'rgba(0,0,0,0.18)',
         borderWidth: 1,
         borderColor: colors.sub,
-        borderRadius: 11,
+        borderRadius: 13,
         overflow: 'hidden',
       }}
     >

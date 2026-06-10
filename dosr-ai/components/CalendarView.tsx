@@ -285,7 +285,7 @@ export function CalendarView() {
               style={{
                 width: '13.3%',
                 aspectRatio: 1,
-                borderRadius: 8,
+                borderRadius: 9,
                 backgroundColor: bg,
                 borderWidth: 1.5,
                 borderColor: isSel ? colors.em : isToday ? colors.emHi : 'transparent',

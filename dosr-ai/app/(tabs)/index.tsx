@@ -537,12 +537,15 @@ export default function HomeScreen() {
               }}
             >
               <View style={{ flex: 1, minWidth: 0 }}>
+                {/* Same type as pending rows — the strikethrough + dimmed
+                    opacity already say "done"; weakening the weight too made
+                    the row read as broken rather than completed. */}
                 <Text
                   style={{
-                    fontSize: 12.5,
+                    fontSize: 13,
                     color: colors.text,
-                    fontWeight: '600',
-                    fontFamily: fonts.regular,
+                    fontWeight: '700',
+                    fontFamily: fonts.bold,
                     letterSpacing: -0.13,
                     textDecorationLine: 'line-through',
                   }}
