@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
   resetBtn: { borderWidth: 1, borderRadius: 9, paddingVertical: 12, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
   resetText: { fontSize: 14, fontWeight: '700' },
   notStarted: { fontSize: 12, lineHeight: 17 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', padding: 28 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 28 },
   editCard: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 8 },
   editTitle: { fontSize: 16, fontWeight: '800', marginBottom: 2 },
   fieldLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1 },

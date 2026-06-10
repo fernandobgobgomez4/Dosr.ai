@@ -25,11 +25,11 @@ import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { useSelectPop } from '../../components/SelectPop';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, type Compound } from '../../lib/compounds';
-import type { CustomCompound } from '../../lib/AppDataContext';
+import type { CustomCompound , Protocol } from '../../lib/AppDataContext';
 import { getCompoundDetail } from '../../lib/compoundDetails';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
-import type { Protocol } from '../../lib/AppDataContext';
+
 import { Icon, type IconName } from '../../components/Icon';
 import { GlossaryText } from '../../components/Glossary';
 import { MechanismAnim, compoundMechType } from '../../components/MechanismAnim';
@@ -114,8 +114,8 @@ function StackPickerSheet({
         <View
           style={{
             backgroundColor: colors.surface,
-            borderTopLeftRadius: 26,
-            borderTopRightRadius: 26,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
             borderWidth: 1,
             borderColor: colors.border,
             maxHeight: '92%',
@@ -1050,8 +1050,8 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                 borderWidth: 1,
                 borderColor: colors.redLine,
                 borderRadius: 11,
-                paddingVertical: 14,
-                minHeight: 48,
+                paddingVertical: 16,
+                minHeight: 52,
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -1061,11 +1061,11 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
               <Icon name="x" size={15} color={colors.red} strokeWidth={2.6} />
               <Text
                 style={{
-                  fontSize: 14,
+                  fontSize: 15,
                   fontWeight: '800',
                   fontFamily: fonts.bold,
                   color: colors.red,
-                  letterSpacing: -0.12,
+                  letterSpacing: -0.13,
                 }}
               >
                 Delete compound

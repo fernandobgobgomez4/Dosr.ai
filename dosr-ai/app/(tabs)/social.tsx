@@ -25,8 +25,8 @@ import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../../lib/ThemeContext';
-import { useAppData, type ChatMessage } from '../../lib/AppDataContext';
-import type { SocialPost, PostComment, Protocol } from '../../lib/AppDataContext';
+import { useAppData, type ChatMessage , SocialPost, PostComment, Protocol } from '../../lib/AppDataContext';
+
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
 import { MOTION } from '../../lib/motion';
@@ -752,7 +752,7 @@ function FilterDropdown({
       {open && (
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
           <Pressable
-            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', paddingHorizontal: 44 }}
+            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', paddingHorizontal: 44 }}
             onPress={() => setOpen(false)}
           >
             <Pressable
@@ -1443,8 +1443,8 @@ function PostComposer({
           <View
             style={{
               backgroundColor: colors.surface,
-              borderTopLeftRadius: 26,
-              borderTopRightRadius: 26,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
               borderWidth: 1,
               borderColor: colors.border,
               maxHeight: '92%',
@@ -2554,7 +2554,7 @@ function MessageThread({
                     position: 'absolute',
                     top: 4,
                     right: 4,
-                    backgroundColor: 'rgba(0,0,0,0.65)',
+                    backgroundColor: 'rgba(0,0,0,0.7)',
                     width: 22,
                     height: 22,
                     borderRadius: 11,

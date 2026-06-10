@@ -97,7 +97,7 @@ function extractFromText(text: string): Record<string, number> {
 // Base64 → latin-1 string. Avoids polyfilling Buffer just for this.
 function base64ToLatin1(b64: string): string {
   // Standard atob is available in Hermes / Expo.
-  // eslint-disable-next-line no-restricted-globals
+   
   if (typeof atob === 'function') return atob(b64);
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
   const cleaned = b64.replace(/[^A-Za-z0-9+/=]/g, '');

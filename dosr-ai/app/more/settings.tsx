@@ -29,48 +29,54 @@ import { ACCENTS, fonts, type AccentKey, type Palette } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
 import { Icon } from '../../components/Icon';
+import { Toggle } from '../../components/Toggle';
 import Paywall from '../../components/Paywall';
 
-// Hand-built 38x22 sliding-pill toggle — matches the web original's custom
-// toggle (App.jsx:16445). The knob slide + track/knob colors animate via a
-// Reanimated spring. `dim` mirrors the web's 0.6 opacity for required rows.
-function PillToggle({
-  on,
-  onToggle,
-  colors,
-  dim,
+// One accent swatch — selection ring + scale spring in, label brightens. The
+// spring's natural overshoot gives the pick a little pop; the app-wide color
+// wash itself is driven by ThemeContext when setAccentKey runs.
+function AccentSwatch({
+  base,
+  name,
+  sel,
+  onPress,
 }: {
-  on: boolean;
-  onToggle: () => void;
-  colors: Palette;
-  dim?: boolean;
+  base: string;
+  name: string;
+  sel: boolean;
+  onPress: () => void;
 }) {
-  const progress = useSharedValue(on ? 1 : 0);
+  const { colors } = useTheme();
+  const progress = useSharedValue(sel ? 1 : 0);
 
   useEffect(() => {
-    progress.value = withSpring(on ? 1 : 0, { damping: 15, stiffness: 210, mass: 0.6 });
-  }, [on, progress]);
+    progress.value = withSpring(sel ? 1 : 0, { damping: 13, stiffness: 240, mass: 0.6 });
+  }, [sel, progress]);
 
-  const trackStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(progress.value, [0, 1], [colors.sub, colors.em]),
-  }));
-  const knobStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: progress.value * 16 }],
-    backgroundColor: interpolateColor(progress.value, [0, 1], [colors.mutedHi, '#000']),
+  const circleStyle = useAnimatedStyle(() => ({
+    borderColor: interpolateColor(progress.value, [0, 1], ['rgba(255,255,255,0)', '#ffffff']),
+    transform: [{ scale: 1 + progress.value * 0.08 }],
   }));
 
   return (
-    <Pressable onPress={onToggle} hitSlop={11}>
+    <Pressable onPress={onPress} hitSlop={6} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
       <Animated.View
-        style={[{ width: 38, height: 22, borderRadius: 11, opacity: dim ? 0.6 : 1 }, trackStyle]}
+        style={[
+          { width: 38, height: 38, borderRadius: 19, backgroundColor: base, borderWidth: 2 },
+          circleStyle,
+        ]}
+      />
+      <Text
+        style={{
+          fontSize: 9.5,
+          fontFamily: fonts.bold,
+          color: sel ? colors.white : colors.mutedHi,
+          fontWeight: '700',
+          letterSpacing: 0.2,
+        }}
       >
-        <Animated.View
-          style={[
-            { position: 'absolute', top: 2, left: 2, width: 18, height: 18, borderRadius: 9 },
-            knobStyle,
-          ]}
-        />
-      </Animated.View>
+        {name}
+      </Text>
     </Pressable>
   );
 }
@@ -287,37 +293,17 @@ export default function SettingsScreen() {
             <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'space-between' }}>
               {(Object.keys(ACCENTS) as AccentKey[]).map((k) => {
                 const a = ACCENTS[k];
-                const sel = accentKey === k;
                 return (
-                  <Pressable
+                  <AccentSwatch
                     key={k}
-                    onPress={() => setAccentKey(k)}
-                    hitSlop={6}
-                    style={{ flex: 1, alignItems: 'center', gap: 6 }}
-                  >
-                    <View
-                      style={{
-                        width: 38,
-                        height: 38,
-                        borderRadius: 19,
-                        backgroundColor: a.base,
-                        borderWidth: 2,
-                        borderColor: sel ? '#fff' : 'transparent',
-                        transform: [{ scale: sel ? 1.05 : 1 }],
-                      }}
-                    />
-                    <Text
-                      style={{
-                        fontSize: 9.5,
-                        fontFamily: fonts.bold,
-                        color: sel ? colors.white : colors.mutedHi,
-                        fontWeight: '700',
-                        letterSpacing: 0.2,
-                      }}
-                    >
-                      {a.name}
-                    </Text>
-                  </Pressable>
+                    base={a.base}
+                    name={a.name}
+                    sel={accentKey === k}
+                    onPress={() => {
+                      haptic('light');
+                      setAccentKey(k);
+                    }}
+                  />
                 );
               })}
             </View>
@@ -365,14 +351,7 @@ export default function SettingsScreen() {
                 callouts always show.
               </Text>
             </View>
-            <PillToggle
-              on={mascotChatter}
-              colors={colors}
-              onToggle={() => {
-                haptic('light');
-                setMascotChatter(!mascotChatter);
-              }}
-            />
+            <Toggle on={mascotChatter} onToggle={() => setMascotChatter(!mascotChatter)} />
           </View>
           <Text
             style={{

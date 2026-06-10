@@ -63,7 +63,6 @@ const EXP_OPTIONS = [
 
 const TOTAL = 7;
 
-type Demographics = { age: number; gender: string | null; heightCm: number; weightKg: number };
 type NutritionGoals = { cal: number; p: number; c: number; f: number; fib: number; water: number };
 
 // One progress pill in the header — the active step's pill widens to 18px.

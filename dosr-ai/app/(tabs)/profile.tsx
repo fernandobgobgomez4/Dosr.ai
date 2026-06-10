@@ -6,8 +6,8 @@
 // React Native equivalent):
 //   - Gradients (card bg, avatar, badge tints) -> solid colors.
 //   - Glows (box-shadow / radial-gradient blob on the profile card) -> dropped.
-//   - The 42x24 sliding-pill toggle is rebuilt by hand; knob slide animated
-//     with a Reanimated spring.
+//   - Toggles use the shared 38x22 sliding-pill (components/Toggle) so they
+//     match Settings exactly; knob slide animated with a Reanimated spring.
 //   - Sign-out confirm uses a native Modal (slide); backdrop is a solid dark
 //     scrim (web used backdrop-filter blur).
 //   - Header is left-aligned, per the web original.
@@ -26,13 +26,7 @@ import {
   View,
 } from 'react-native';
 import { Image } from 'expo-image';
-import Animated, {
-  FadeInDown,
-  interpolateColor,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -48,37 +42,7 @@ import { Icon, type IconName } from '../../components/Icon';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { useTutorial } from '../../components/InteractiveTutorial';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
-
-// Hand-built 42x24 sliding-pill toggle — matches the web original's `Toggle`
-// (App.jsx:14667). Knob slide + track/knob colors animate via a Reanimated spring.
-function Toggle({ on, onToggle, colors }: { on: boolean; onToggle: () => void; colors: Palette }) {
-  const progress = useSharedValue(on ? 1 : 0);
-
-  useEffect(() => {
-    progress.value = withSpring(on ? 1 : 0, { damping: 15, stiffness: 210, mass: 0.6 });
-  }, [on, progress]);
-
-  const trackStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(progress.value, [0, 1], [colors.sub, colors.em]),
-  }));
-  const knobStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: progress.value * 18 }],
-    backgroundColor: interpolateColor(progress.value, [0, 1], [colors.mutedHi, '#000']),
-  }));
-
-  return (
-    <Pressable onPress={onToggle}>
-      <Animated.View style={[{ width: 42, height: 24, borderRadius: 12 }, trackStyle]}>
-        <Animated.View
-          style={[
-            { position: 'absolute', top: 2, left: 2, width: 20, height: 20, borderRadius: 10 },
-            knobStyle,
-          ]}
-        />
-      </Animated.View>
-    </Pressable>
-  );
-}
+import { Toggle } from '../../components/Toggle';
 
 // Uppercase card-section label with the short accent rule — the web `label()`
 // helper (App.jsx:2749).
@@ -249,8 +213,8 @@ function EditProfileModal({
           <View
             style={{
               backgroundColor: colors.surface,
-              borderTopLeftRadius: 26,
-              borderTopRightRadius: 26,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
               borderWidth: 1,
               borderColor: colors.border,
               maxHeight: '92%',
@@ -959,7 +923,7 @@ export default function ProfileScreen() {
                   {x.s}
                 </Text>
               </View>
-              <Toggle on={n[x.k]} colors={colors} onToggle={() => setN((p) => ({ ...p, [x.k]: !p[x.k] }))} />
+              <Toggle on={n[x.k]} onToggle={() => setN((p) => ({ ...p, [x.k]: !p[x.k] }))} />
             </View>
           ))}
         </Animated.View>

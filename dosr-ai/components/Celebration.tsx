@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
   toastSub: { fontSize: 11, marginTop: 2 },
   modalBackdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.82)',
+    backgroundColor: 'rgba(0,0,0,0.85)',
     alignItems: 'center',
     justifyContent: 'center',
   },
