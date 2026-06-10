@@ -436,11 +436,11 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
           <Icon name="chevL" size={14} color={colors.em} strokeWidth={2.4} />
           <Text
             style={{
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: '700',
               fontFamily: fonts.bold,
               color: colors.text,
-              letterSpacing: -0.06,
+              letterSpacing: -0.065,
             }}
           >
             Back

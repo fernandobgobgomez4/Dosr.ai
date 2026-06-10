@@ -166,8 +166,9 @@ function FlaggedMarkerCard({
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
+        {/* 3pt status stripe — the app-wide card accent signature width. */}
         <View
-          style={{ width: 6, height: 36, borderRadius: 3, backgroundColor: color, flexShrink: 0 }}
+          style={{ width: 3, height: 36, borderRadius: 2, backgroundColor: color, flexShrink: 0 }}
         />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text

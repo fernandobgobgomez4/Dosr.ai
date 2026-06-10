@@ -137,12 +137,15 @@ function CycleCard({ stack }: { stack: Protocol }) {
         </View>
       )}
 
-      <Modal visible={editOpen} transparent animationType="fade" onRequestClose={() => setEditOpen(false)}>
+      {/* Edit cycle — a bottom sheet like every other edit flow in the app
+          (this was the one remaining centered form dialog). */}
+      <Modal visible={editOpen} transparent animationType="slide" onRequestClose={() => setEditOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setEditOpen(false)}>
           <Pressable
-            style={[styles.editCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            style={[styles.editSheet, { backgroundColor: colors.surface, borderColor: colors.border }]}
             onPress={(e) => e.stopPropagation()}
           >
+            <View style={[styles.grabber, { backgroundColor: colors.border }]} />
             <Text style={[styles.editTitle, { color: colors.white }]}>Edit cycle</Text>
             <Text style={[styles.fieldLabel, { color: colors.mutedHi }]}>START DATE</Text>
             <View>
@@ -206,8 +209,17 @@ const styles = StyleSheet.create({
   resetBtn: { borderWidth: 1, borderRadius: 9, paddingVertical: 12, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
   resetText: { fontSize: 14, fontWeight: '700' },
   notStarted: { fontSize: 12, lineHeight: 17 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 28 },
-  editCard: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 8 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' },
+  editSheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 32,
+    gap: 8,
+  },
+  grabber: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 10 },
   editTitle: { fontSize: 16, fontWeight: '800', marginBottom: 2 },
   fieldLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1 },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 14, fontSize: 14 },

@@ -19,6 +19,7 @@ import { useAppData } from '../../lib/AppDataContext';
 import { computeStreak, getScheduledToday, type Dose } from '../../lib/streak';
 import { haptic } from '../../lib/haptics';
 import { fonts, TYPE } from '../../lib/theme';
+import { MOTION } from '../../lib/motion';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { VerifyEmailBanner } from '../../components/VerifyEmailBanner';
 import { Icon } from '../../components/Icon';
@@ -431,7 +432,7 @@ export default function HomeScreen() {
           {pendingScheduled.map((s, i) => (
             <Animated.View
               key={s.compound}
-              entering={FadeIn.duration(320).delay(i * 35)}
+              entering={FadeIn.duration(MOTION.duration.base).delay(i * MOTION.stagger)}
               style={{
                 backgroundColor: colors.card,
                 borderWidth: 1,
@@ -520,7 +521,9 @@ export default function HomeScreen() {
           {completedScheduled.map((s, i) => (
             <Animated.View
               key={s.compound}
-              entering={FadeIn.duration(320).delay((pendingScheduled.length + i) * 35)}
+              entering={FadeIn.duration(MOTION.duration.base).delay(
+                (Math.min(pendingScheduled.length, MOTION.staggerCap) + i) * MOTION.stagger,
+              )}
               style={{
                 borderWidth: 1,
                 borderColor: colors.border,
@@ -636,7 +639,7 @@ export default function HomeScreen() {
         <VerifyEmailBanner />
 
         {orderedSections.map((id, i) => (
-          <Animated.View key={id} entering={FadeInDown.duration(360).delay(i * 55)}>
+          <Animated.View key={id} entering={FadeInDown.duration(360).delay(i * MOTION.stagger)}>
             {renderSection(id)}
           </Animated.View>
         ))}

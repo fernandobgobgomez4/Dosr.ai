@@ -54,9 +54,10 @@ const CUSTOM_IC_CHOICES = [
 
 // 14-bar severity sparkline.
 function Sparkline({ values, color }: { values: number[]; color: string }) {
+  // Tall enough that the bars read as a severity chart, not background texture.
   const W = 130;
-  const H = 30;
-  const padX = 2;
+  const H = 40;
+  const padX = 3;
   const innerW = W - padX * 2;
   const step = innerW / Math.max(1, values.length - 1);
   return (
