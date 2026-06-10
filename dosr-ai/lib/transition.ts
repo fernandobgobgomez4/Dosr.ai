@@ -33,6 +33,23 @@ export function consumeTransitionDir(): TransitionDir {
   return d;
 }
 
+// ── Tab-switch direction ─────────────────────────────────────────────────────
+// Set by the tabs layout when the active tab index changes; consumed by the
+// NEWLY-FOCUSED screen's enter wrapper. Per-screen animation means the
+// outgoing screen never moves — only the incoming one slides in.
+let pendingTab: -1 | 0 | 1 | null = null;
+
+export function setTabDir(sign: -1 | 0 | 1) {
+  pendingTab = sign;
+}
+
+// Read + clear. 0 = no direction known (fade only).
+export function consumeTabDir(): -1 | 0 | 1 {
+  const d = pendingTab ?? 0;
+  pendingTab = null;
+  return d;
+}
+
 // MoreWheel sector index → travel direction. The wheel is 8 wedges clockwise
 // from the top (Settings, Calc, History, Sites, Safety, Progress, Labs, Food),
 // so wedge i sits at angle (-90 + i*45)°; its outward unit vector is the

@@ -4,17 +4,17 @@
 //
 // Directional tab transitions, JS-layer (Reanimated) — native bottom-tabs
 // `animation` is the SDK 54 freeze regression (expo/expo #39587), so we animate
-// the viewport ourselves: a tab further right slides the new screen in from the
-// right, further left from the left, with a gentle fade.
-//
-// Key smoothness trick: the slide is armed DURING RENDER (not in an effect) so
-// the offset is applied before the new screen paints. Doing it in an effect let
-// the screen paint at rest for one frame, then snap to the offset and slide back
-// — that was the "glitch back and forth". MascotCorner is a sibling of the
-// animated wrapper so it stays put while the content slides.
+// ourselves. CRUCIALLY this is PER-SCREEN, not a wrapper around the navigator:
+// earlier versions slid the whole viewport, which dragged the OUTGOING screen
+// sideways for the frames before the navigator swapped scenes — the "violent
+// jerk to the side". Here the outgoing screen never moves (the navigator hides
+// it instantly); only the INCOMING screen slides in from the tap direction,
+// armed during its own render the moment it gains focus. No shared position
+// state between screens → nothing to interrupt → spam-proof by construction.
 import React, { useRef } from 'react';
 import { View } from 'react-native';
 import { Tabs, usePathname } from 'expo-router';
+import { useIsFocused } from '@react-navigation/native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -23,8 +23,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import { MascotCorner } from '../../components/Mascot';
 import { MOTION } from '../../lib/motion';
+import { consumeTabDir, setTabDir } from '../../lib/transition';
 
-const TRAVEL = 26;
+// How far the incoming screen slides (px).
+const TRAVEL = 32;
 const TAB_INDEX: Record<string, number> = {
   '/': 0,
   '/social': 1,
@@ -32,50 +34,55 @@ const TAB_INDEX: Record<string, number> = {
   '/profile': 3,
 };
 
-export default function TabsLayout() {
-  const pathname = usePathname();
-  // Offset (px) and opacity progress are SEPARATE values. Earlier versions
-  // derived the offset from a 0→1 progress + a direction sign — interrupting a
-  // slide mid-flight then snapped the viewport from (say) +14px to -26px in one
-  // frame, which is exactly the "hits the edge / swipes twice" stutter when
-  // tab-hopping fast. Driving the offset in px means an interrupted slide just
-  // glides to rest from wherever it currently is — no discontinuity, ever.
+// Wraps every tab screen (via the navigator's screenLayout). Runs the enter
+// slide+fade when THIS screen flips unfocused → focused, armed during render
+// so the offset is applied before first paint of the newly-shown screen.
+function TabScreenEnter({ children }: { children: React.ReactNode }) {
+  const focused = useIsFocused();
+  const prev = useRef(focused); // init to current so cold-start doesn't animate
   const x = useSharedValue(0);
   const o = useSharedValue(1);
+
+  if (focused && !prev.current) {
+    const dir = consumeTabDir();
+    const cfg = { duration: MOTION.duration.nav, easing: Easing.out(Easing.cubic) };
+    x.value = dir * TRAVEL;
+    x.value = withTiming(0, cfg);
+    o.value = 0.3;
+    o.value = withTiming(1, cfg);
+  }
+  prev.current = focused;
+
+  const style = useAnimatedStyle(() => ({
+    opacity: o.value,
+    transform: [{ translateX: x.value }],
+  }));
+  return <Animated.View style={[{ flex: 1 }, style]}>{children}</Animated.View>;
+}
+
+export default function TabsLayout() {
+  const pathname = usePathname();
   const prevIdx = useRef(0);
   const prevPath = useRef(pathname);
+  // Opacity-only settle for returns from outside the tabs (e.g. backing out of
+  // a /more tool — the root stack pops with animation:'none'). Opacity can't
+  // "jerk"; tab-to-tab motion is handled per-screen above.
+  const returnFade = useSharedValue(1);
 
-  // Arm the slide the moment the active tab changes — in render, before paint.
   if (pathname !== prevPath.current) {
     const wasTab = TAB_INDEX[prevPath.current] !== undefined;
     prevPath.current = pathname;
     const idx = TAB_INDEX[pathname];
     if (idx !== undefined) {
-      const settled = o.value >= 1 && x.value === 0;
       if (wasTab && idx !== prevIdx.current) {
-        const sign = idx > prevIdx.current ? 1 : -1;
+        // Stash the direction for the screen about to gain focus (children
+        // render after this layout, so it's always set in time).
+        setTabDir(idx > prevIdx.current ? 1 : -1);
         prevIdx.current = idx;
-        // Settled: full directional slide. Mid-flight (rapid hopping): keep the
-        // current offset — the swapped-in screen continues the glide to rest,
-        // masked by the fade, instead of teleporting to the opposite edge.
-        if (settled) x.value = sign * TRAVEL;
-        x.value = withTiming(0, {
-          duration: MOTION.duration.nav,
-          easing: Easing.out(Easing.cubic),
-        });
-        o.value = settled ? 0 : Math.min(o.value, 0.5);
-        o.value = withTiming(1, {
-          duration: MOTION.duration.nav,
-          easing: Easing.out(Easing.cubic),
-        });
       } else if (!wasTab) {
-        // Returning from /more (or any non-tab route): no horizontal direction
-        // is implied, and the root stack pops with animation:'none' — settle
-        // with a quick fade so the screen doesn't just teleport in.
         prevIdx.current = idx;
-        x.value = 0;
-        o.value = 0.25;
-        o.value = withTiming(1, {
+        returnFade.value = 0.4;
+        returnFade.value = withTiming(1, {
           duration: MOTION.duration.nav,
           easing: Easing.out(Easing.cubic),
         });
@@ -83,17 +90,16 @@ export default function TabsLayout() {
     }
   }
 
-  // Slide from the offset to rest; opacity never fully drops, so even a dropped
-  // frame on a heavy screen shows content rather than a blank flash.
-  const slideStyle = useAnimatedStyle(() => ({
-    opacity: 0.55 + 0.45 * o.value,
-    transform: [{ translateX: x.value }],
-  }));
+  const fadeStyle = useAnimatedStyle(() => ({ opacity: returnFade.value }));
 
   return (
     <View style={{ flex: 1 }}>
-      <Animated.View style={[{ flex: 1 }, slideStyle]}>
-        <Tabs screenOptions={{ headerShown: false }} tabBar={() => null}>
+      <Animated.View style={[{ flex: 1 }, fadeStyle]}>
+        <Tabs
+          screenOptions={{ headerShown: false }}
+          screenLayout={({ children }) => <TabScreenEnter>{children}</TabScreenEnter>}
+          tabBar={() => null}
+        >
           <Tabs.Screen name="index" options={{ title: 'Home' }} />
           <Tabs.Screen name="social" options={{ title: 'Social' }} />
           <Tabs.Screen name="library" options={{ title: 'Library' }} />

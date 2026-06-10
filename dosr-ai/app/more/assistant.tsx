@@ -12,6 +12,7 @@
 // later is a one-spot change.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -207,6 +208,22 @@ export default function AssistantScreen() {
   };
 
   const canSend = !!draft.trim() && !thinking;
+
+  // The input bar's big bottom padding is only there to clear the floating
+  // TabBar. With the keyboard up, the keyboard covers the TabBar zone — keep
+  // the reserve and the bar floats 130px above the keys. Collapse it while
+  // the keyboard is visible so the input sits flush on the keyboard.
+  const [kbVisible, setKbVisible] = useState(false);
+  useEffect(() => {
+    const showEv = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEv = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const s = Keyboard.addListener(showEv, () => setKbVisible(true));
+    const h = Keyboard.addListener(hideEv, () => setKbVisible(false));
+    return () => {
+      s.remove();
+      h.remove();
+    };
+  }, []);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
@@ -460,7 +477,7 @@ export default function AssistantScreen() {
             gap: 7,
             paddingHorizontal: 16,
             paddingTop: 6,
-            paddingBottom: 138,
+            paddingBottom: kbVisible ? 10 : 138,
             borderTopWidth: 1,
             borderTopColor: colors.sub,
             backgroundColor: colors.bg,
