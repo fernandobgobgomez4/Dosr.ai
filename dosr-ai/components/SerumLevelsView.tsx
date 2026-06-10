@@ -2,7 +2,15 @@
 // SafeAreaView/header/scroll wrapper (the parent screen owns those). Ported
 // from the web build's PharmacokineticsScreen (App.jsx:9281).
 import React, { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import Svg, {
   Defs,
   Line,
@@ -47,26 +55,47 @@ const SAMPLES = 80;
 
 export function SerumLevelsView() {
   const { colors } = useTheme();
-  const { doses, protocols } = useAppData();
+  const { doses, protocols, weights } = useAppData();
 
-  // Weight is the only PK-specific user preference. Persisted in kg; converted
-  // to lb for display when the user's units are imperial.
-  const [weightKg, setWeightKg] = usePersistentState<number>('pkWeightKg', 82);
+  // Body weight that scales the PK model. null = no manual override — follow
+  // the user's latest LOGGED weight from the Progress screen automatically
+  // (that disconnect was why the old chip "made no sense": it showed a number
+  // unrelated to the weight you actually track). Manual override persists in kg.
+  const [weightOverrideKg, setWeightOverrideKg] = usePersistentState<number | null>(
+    'pkWeightKg',
+    null,
+  );
   const [unitSystem] = usePersistentState<string>('unitSystem', 'imperial');
   const [editingWeight, setEditingWeight] = useState(false);
+  const [draftWeight, setDraftWeight] = useState('');
   const [windowDays, setWindowDays] = useState<3 | 7 | 14>(7);
   const [activeCompound, setActiveCompound] = useState<string | null>(null);
 
+  const latestLoggedKg = useMemo(() => {
+    if (!weights || weights.length === 0) return null;
+    return [...weights].sort((a, b) => a.date.localeCompare(b.date))[weights.length - 1].kg;
+  }, [weights]);
+  const weightKg = weightOverrideKg ?? latestLoggedKg ?? 82;
+  const synced = weightOverrideKg == null && latestLoggedKg != null;
+
   const isImperial = unitSystem === 'imperial';
   const wUnit = isImperial ? 'lb' : 'kg';
-  const wDisplay = isImperial ? Math.round(weightKg * 2.20462) : weightKg;
-  // Adjust the body weight that drives the serum-level model, in display units.
-  const adjustWeight = (deltaDisplay: number) => {
+  const toDisplay = (kg: number) => (isImperial ? Math.round(kg * 2.20462) : Math.round(kg));
+  const wDisplay = toDisplay(weightKg);
+
+  const openWeightEditor = () => {
     haptic('tick');
-    const nextKg = isImperial
-      ? (Math.round(weightKg * 2.20462) + deltaDisplay) / 2.20462
-      : weightKg + deltaDisplay;
-    setWeightKg(Math.max(30, Math.min(300, Math.round(nextKg))));
+    setDraftWeight(String(wDisplay));
+    setEditingWeight(true);
+  };
+  const saveWeight = () => {
+    const n = parseFloat(draftWeight.replace(',', '.'));
+    if (!isNaN(n) && n > 0) {
+      const kg = isImperial ? n / 2.20462 : n;
+      setWeightOverrideKg(Math.max(30, Math.min(300, Math.round(kg * 10) / 10)));
+      haptic('light');
+    }
+    setEditingWeight(false);
   };
 
   // Build events + sample concentration curves whenever inputs change.
@@ -177,43 +206,133 @@ export function SerumLevelsView() {
             Body weight · {wDisplay} {wUnit}
           </Text>
           <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 1 }}>
-            Used to model your serum levels
+            {synced ? 'Synced from your logged weight' : 'Used to model your serum levels'}
           </Text>
         </View>
-        {editingWeight ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Pressable
-              onPress={() => adjustWeight(-1)}
-              hitSlop={6}
-              style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>−</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => adjustWeight(1)}
-              hitSlop={6}
-              style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>+</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setEditingWeight(false)}
-              hitSlop={6}
-              style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: 8, paddingVertical: 12, paddingHorizontal: 16, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Done</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <Pressable
-            onPress={() => setEditingWeight(true)}
-            hitSlop={6}
-            style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingVertical: 12, paddingHorizontal: 16, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Edit</Text>
-          </Pressable>
-        )}
+        <Pressable
+          onPress={openWeightEditor}
+          hitSlop={6}
+          style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingVertical: 12, paddingHorizontal: 16, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Edit</Text>
+        </Pressable>
       </View>
+
+      {/* Body-weight editor — direct entry + a sync-back chip, instead of the
+          old one-pound-per-tap stepper. */}
+      {editingWeight && (
+        <Modal visible transparent animationType="slide" onRequestClose={() => setEditingWeight(false)}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+              <Pressable style={{ flex: 1 }} onPress={() => setEditingWeight(false)} />
+              <View
+                style={{
+                  backgroundColor: colors.surface,
+                  borderTopLeftRadius: 24,
+                  borderTopRightRadius: 24,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  paddingHorizontal: 20,
+                  paddingTop: 14,
+                  paddingBottom: 32,
+                  gap: 12,
+                }}
+              >
+                <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center' }} />
+                <View>
+                  <Text style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.45 }}>
+                    Body weight
+                  </Text>
+                  <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 2 }}>
+                    Scales the serum-level model. Heavier body, lower modelled concentration.
+                  </Text>
+                </View>
+
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    backgroundColor: colors.bg,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 11,
+                    paddingHorizontal: 14,
+                  }}
+                >
+                  <TextInput
+                    value={draftWeight}
+                    onChangeText={setDraftWeight}
+                    keyboardType="decimal-pad"
+                    autoFocus
+                    placeholder={String(wDisplay)}
+                    placeholderTextColor={colors.muted}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 14,
+                      fontSize: 22,
+                      fontWeight: '800',
+                      fontFamily: fonts.mono,
+                      color: colors.white,
+                      letterSpacing: -0.4,
+                    }}
+                  />
+                  <Text style={{ fontSize: 13, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>
+                    {wUnit}
+                  </Text>
+                </View>
+
+                {latestLoggedKg != null && (
+                  <Pressable
+                    onPress={() => {
+                      haptic('light');
+                      setWeightOverrideKg(null);
+                      setEditingWeight(false);
+                    }}
+                    hitSlop={6}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 7,
+                      backgroundColor: colors.emDim,
+                      borderWidth: 1,
+                      borderColor: colors.emLine,
+                      borderRadius: 11,
+                      paddingVertical: 12,
+                      minHeight: 44,
+                    }}
+                  >
+                    <Icon name="trend" size={14} color={colors.em} />
+                    <Text style={{ fontSize: 13, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                      Use my logged weight ({toDisplay(latestLoggedKg)} {wUnit})
+                    </Text>
+                  </Pressable>
+                )}
+
+                <Pressable
+                  onPress={saveWeight}
+                  style={{
+                    backgroundColor: colors.em,
+                    borderRadius: 12,
+                    paddingVertical: 16,
+                    minHeight: 52,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+                    Save
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
+      )}
 
       {events.length === 0 ? (
         <View
