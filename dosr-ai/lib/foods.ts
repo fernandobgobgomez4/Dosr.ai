@@ -752,3 +752,142 @@ export const FOOD_DB: Food[] = [
   { id: 'f971', name: 'Ensure Nutrition Shake', brand: 'Ensure', serv: '1 bottle (237ml)', cal: 220, p: 9, c: 33, f: 6, fib: 1, cat: 'drink' },
   { id: 'f972', name: 'Premier Protein Shake', brand: 'Premier Protein', serv: '1 bottle (325ml)', cal: 160, p: 30, c: 5, f: 3, fib: 1, cat: 'drink' },
 ];
+
+// ── Serving-size intelligence ────────────────────────────────────────────────
+// The macro rows above are verbatim per their `serv` (a lot of them per-100g —
+// lab convention, not how anyone eats). Rather than hand-rescale 75 rows of
+// macro data (drift risk), each per-100g food gets a curated NATURAL portion
+// here and the UI scales by grams at runtime. label = what one portion is,
+// grams = its weight. Weights are common USDA/package portions.
+export type Portion = { label: string; grams: number };
+
+export const PORTIONS: Record<string, Portion> = {
+  // Proteins — meats / poultry
+  f1: { label: '1 breast', grams: 172 },
+  f2: { label: '4 oz', grams: 113 },
+  f3: { label: '6 oz', grams: 170 },
+  f12: { label: '4 oz', grams: 113 },
+  f14: { label: '4 oz', grams: 113 },
+  f15: { label: '1 thigh', grams: 95 },
+  f16: { label: '6 oz', grams: 170 },
+  f17: { label: '6 oz', grams: 170 },
+  f109: { label: '1 chop', grams: 90 },
+  f110: { label: '4 oz', grams: 113 },
+  f111: { label: '4 oz', grams: 113 },
+  f112: { label: '3 oz', grams: 85 },
+  f128: { label: '2 tenders', grams: 90 },
+  f411: { label: '1 chop', grams: 110 },
+  f412: { label: '4 oz', grams: 113 },
+  // Proteins — fish / seafood
+  f4: { label: '1 fillet', grams: 154 },
+  f18: { label: '1 fillet', grams: 140 },
+  f19: { label: '1 fillet', grams: 115 },
+  f100: { label: '6 oz', grams: 170 },
+  f101: { label: '3 oz', grams: 85 },
+  f114: { label: '1 fillet', grams: 110 },
+  f115: { label: '1 fillet', grams: 140 },
+  f116: { label: '1 fillet', grams: 130 },
+  f117: { label: '1 fillet', grams: 140 },
+  f118: { label: '3 oz', grams: 85 },
+  f119: { label: '3 oz', grams: 85 },
+  // Proteins — dairy / eggs / plant
+  f7: { label: '3 whites', grams: 99 },
+  f9: { label: '1/2 cup', grams: 113 },
+  f11: { label: '1/2 cup', grams: 126 },
+  f125: { label: '1/2 cup', grams: 83 },
+  f127: { label: '3 oz', grams: 85 },
+  f403: { label: '1/2 cup', grams: 113 },
+  // Produce
+  f442: { label: '1 cup', grams: 92 },
+  f443: { label: '1 cup', grams: 152 },
+  f444: { label: '1 cup', grams: 148 },
+  f445: { label: '1 cup', grams: 123 },
+  f447: { label: '1/2 cup', grams: 52 },
+  f450: { label: '1 medium', grams: 61 },
+  f451: { label: '2 cups', grams: 60 },
+  f452: { label: '2 cups', grams: 42 },
+  f453: { label: '1 cup', grams: 156 },
+  f454: { label: '1 cup', grams: 107 },
+  f455: { label: '6 spears', grams: 90 },
+  f456: { label: '1 cup', grams: 156 },
+  f457: { label: '1 cup', grams: 70 },
+  f458: { label: '1/2 medium', grams: 55 },
+  // Cooked / restaurant proteins
+  f600: { label: '1 breast', grams: 172 },
+  f601: { label: '1 thigh', grams: 95 },
+  f604: { label: '1 cup', grams: 140 },
+  f605: { label: '4 oz', grams: 113 },
+  f606: { label: '4 oz', grams: 113 },
+  f607: { label: '4 oz', grams: 113 },
+  f608: { label: '6 oz', grams: 170 },
+  f609: { label: '6 oz', grams: 170 },
+  f610: { label: '6 oz', grams: 170 },
+  f611: { label: '4 oz', grams: 113 },
+  f612: { label: '4 oz', grams: 113 },
+  f613: { label: '4 oz', grams: 113 },
+  f615: { label: '1 chop', grams: 110 },
+  f616: { label: '4 oz', grams: 113 },
+  f617: { label: '4 oz', grams: 113 },
+  f624: { label: '1 chop', grams: 90 },
+  f625: { label: '4 oz', grams: 113 },
+  f626: { label: '1 fillet', grams: 154 },
+  f627: { label: '1 fillet', grams: 140 },
+  f629: { label: '1 steak', grams: 140 },
+  f630: { label: '6 oz', grams: 170 },
+  f631: { label: '1 fillet', grams: 115 },
+  f632: { label: '2 oz', grams: 57 },
+  f634: { label: '3 oz', grams: 85 },
+  f635: { label: '3 oz', grams: 85 },
+  f636: { label: '1 cup', grams: 150 },
+  f637: { label: '3 oz', grams: 85 },
+  f638: { label: '6 oysters', grams: 84 },
+  f639: { label: '3 oz', grams: 85 },
+  f640: { label: '1 fillet', grams: 140 },
+  f641: { label: '1 fillet', grams: 140 },
+  f642: { label: '1 fillet', grams: 143 },
+  f643: { label: '1 fillet', grams: 110 },
+  f644: { label: '1 fillet', grams: 150 },
+  f645: { label: '1 fillet', grams: 143 },
+  f646: { label: '6 sticks', grams: 102 },
+  f647: { label: '1 steak', grams: 140 },
+  f648: { label: '3 oz', grams: 85 },
+  f649: { label: '3 oz', grams: 85 },
+  f650: { label: '1 fillet', grams: 130 },
+  f651: { label: '3 oz', grams: 85 },
+  f652: { label: '2 oz', grams: 57 },
+  f653: { label: '3 oz', grams: 85 },
+  f663: { label: '1/2 cup', grams: 126 },
+  f664: { label: '1/2 cup', grams: 126 },
+  f665: { label: '1/2 cup', grams: 124 },
+  f666: { label: '1/2 cup', grams: 126 },
+  f675: { label: '3 oz', grams: 85 },
+  f676: { label: '4 oz', grams: 113 },
+  f678: { label: '2 oz', grams: 57 },
+};
+
+export const OZ_G = 28.3495;
+
+// Gram weight of one base `serv`, when determinable ("100g", "170g", "40g"…).
+export function servGrams(f: Food): number | null {
+  const m = f.serv.match(/^(\d+(?:\.\d+)?)\s*g$/i);
+  return m ? parseFloat(m[1]) : null;
+}
+
+// The food's natural portion — curated override for per-100g rows, null when
+// the base serving already reads naturally ("1 cup", "2 sli", "1 lg"…).
+export function portionOf(f: Food): Portion | null {
+  return PORTIONS[f.id] ?? null;
+}
+
+// Multiplier converting base-serv macros to ONE natural portion.
+export function portionMult(f: Food): number {
+  const p = portionOf(f);
+  const g = servGrams(f);
+  return p && g ? p.grams / g : 1;
+}
+
+// What to show as "a serving" in pickers/lists: "1 breast (172g)" or the raw serv.
+export function displayServ(f: Food): string {
+  const p = portionOf(f);
+  return p ? `${p.label} (${Math.round(p.grams)}g)` : f.serv;
+}

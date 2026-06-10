@@ -20,7 +20,16 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
-import { FOOD_DB, MEAL_TYPES, type Food, type Goals } from '../../lib/foods';
+import {
+  FOOD_DB,
+  MEAL_TYPES,
+  OZ_G,
+  displayServ,
+  portionMult,
+  servGrams,
+  type Food,
+  type Goals,
+} from '../../lib/foods';
 import { useAppData } from '../../lib/AppDataContext';
 import {
   ACTIVITY_FACTORS,
@@ -229,8 +238,11 @@ function FoodRow({
         <Text style={{ fontSize: 11.5, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.115 }}>
           {food.name}
         </Text>
+        {/* Per natural portion (e.g. "1 breast (172g)"), not per lab-100g. */}
         <Text style={{ fontSize: 10, color: colors.mutedHi, marginTop: 1, fontFamily: fonts.mono, fontWeight: '500' }}>
-          {food.brand} · {food.serv} · {food.cal}cal · {food.p}p {food.c}c {food.f}f
+          {food.brand} · {displayServ(food)} · {Math.round(food.cal * portionMult(food))}cal ·{' '}
+          {Math.round(food.p * portionMult(food))}p {Math.round(food.c * portionMult(food))}c{' '}
+          {Math.round(food.f * portionMult(food))}f
         </Text>
       </Pressable>
       <Pressable onPress={onToggleFav} hitSlop={6} style={{ padding: 5 }}>
@@ -300,7 +312,10 @@ function AddFoodSheet({
   const [tab, setTab] = useState<'search' | 'barcode' | 'favs'>('search');
   const [search, setSearch] = useState('');
   const [picked, setPicked] = useState<Food | null>(null);
-  const [servings, setServings] = useState(1);
+  // Amount + unit — "1.5 servings", "150 g" or "6 oz". Stored as text so the
+  // user can type decimals freely; converted to a base-serv multiplier on save.
+  const [amount, setAmount] = useState('1');
+  const [unit, setUnit] = useState<'serv' | 'g' | 'oz'>('serv');
   const [barcodeInput, setBarcodeInput] = useState('');
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState('');
@@ -309,6 +324,35 @@ function AddFoodSheet({
   const [camPermission, requestCamPermission] = useCameraPermissions();
   const [scanActive, setScanActive] = useState(false);
   const scanLockRef = useRef(false);
+
+  // Fresh amount each time a food is picked.
+  useEffect(() => {
+    setAmount('1');
+    setUnit('serv');
+  }, [picked?.id]);
+
+  // Base-serv gram weight (null = unknown → only "serving" entry available).
+  const baseG = picked ? servGrams(picked) : null;
+  // Multiplier applied to the picked food's base-serv macros.
+  const amountNum = parseFloat(amount.replace(',', '.'));
+  const mult =
+    !picked || isNaN(amountNum) || amountNum <= 0
+      ? 0
+      : unit === 'serv'
+        ? amountNum * portionMult(picked)
+        : baseG
+          ? (unit === 'g' ? amountNum : amountNum * OZ_G) / baseG
+          : amountNum;
+  // Step sizes / quick chips per unit.
+  const step = unit === 'serv' ? 0.5 : unit === 'g' ? 25 : 1;
+  const minAmt = unit === 'serv' ? 0.5 : unit === 'g' ? 5 : 0.5;
+  const quick = unit === 'serv' ? [0.5, 1, 1.5, 2] : unit === 'g' ? [50, 100, 150, 200] : [3, 4, 6, 8];
+  const bump = (d: number) => {
+    haptic('tick');
+    const cur = isNaN(amountNum) ? 0 : amountNum;
+    const next = Math.max(minAmt, Math.round((cur + d) * 100) / 100);
+    setAmount(String(next));
+  };
 
   // Live Open Food Facts search — millions of openly-licensed (ODbL) products.
   // Runs debounced as the user types (>=2 chars) on the Search tab and is shown
@@ -832,14 +876,14 @@ function AddFoodSheet({
                       {picked.name}
                     </Text>
                     <Text style={{ fontSize: 11, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular }}>
-                      {picked.brand} · {picked.serv}
+                      {picked.brand} · 1 serving = {displayServ(picked)}
                     </Text>
                     <View style={{ flexDirection: 'row', gap: 6, marginTop: 11 }}>
                       {[
-                        { l: 'Cal', v: String(Math.round(picked.cal * servings)), c: colors.em },
-                        { l: 'P', v: `${Math.round(picked.p * servings)}g`, c: MACRO_COLORS.p },
-                        { l: 'C', v: `${Math.round(picked.c * servings)}g`, c: MACRO_COLORS.c },
-                        { l: 'F', v: `${Math.round(picked.f * servings)}g`, c: MACRO_COLORS.f },
+                        { l: 'Cal', v: String(Math.round(picked.cal * mult)), c: colors.em },
+                        { l: 'P', v: `${Math.round(picked.p * mult)}g`, c: MACRO_COLORS.p },
+                        { l: 'C', v: `${Math.round(picked.c * mult)}g`, c: MACRO_COLORS.c },
+                        { l: 'F', v: `${Math.round(picked.f * mult)}g`, c: MACRO_COLORS.f },
                       ].map((s) => (
                         <View
                           key={s.l}
@@ -884,15 +928,89 @@ function AddFoodSheet({
                         marginBottom: 8,
                       }}
                     >
-                      Servings
+                      How much
                     </Text>
+
+                    {/* Unit selector — servings always; g/oz when the base
+                        serving has a known gram weight. */}
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        gap: 4,
+                        backgroundColor: colors.bg,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        borderRadius: 11,
+                        padding: 4,
+                        marginBottom: 10,
+                      }}
+                    >
+                      {([
+                        { id: 'serv' as const, l: 'servings' },
+                        ...(baseG ? [{ id: 'g' as const, l: 'grams' }, { id: 'oz' as const, l: 'oz' }] : []),
+                      ]).map((u) => {
+                        const active = unit === u.id;
+                        return (
+                          <Pressable
+                            key={u.id}
+                            onPress={() => {
+                              if (unit === u.id) return;
+                              haptic('tick');
+                              // Convert the current amount into the new unit so
+                              // switching units never changes what you logged.
+                              if (picked && baseG && !isNaN(amountNum) && amountNum > 0) {
+                                const grams =
+                                  unit === 'serv'
+                                    ? amountNum * portionMult(picked) * baseG
+                                    : unit === 'g'
+                                      ? amountNum
+                                      : amountNum * OZ_G;
+                                const next =
+                                  u.id === 'serv'
+                                    ? grams / (portionMult(picked) * baseG)
+                                    : u.id === 'g'
+                                      ? grams
+                                      : grams / OZ_G;
+                                setAmount(String(Math.round(next * 10) / 10));
+                              }
+                              setUnit(u.id);
+                            }}
+                            hitSlop={6}
+                            style={{
+                              flex: 1,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              paddingVertical: 9,
+                              minHeight: 38,
+                              borderRadius: 8,
+                              backgroundColor: active ? colors.emDim : 'transparent',
+                              borderWidth: 1,
+                              borderColor: active ? colors.emLine : 'transparent',
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 12.5,
+                                fontWeight: '700',
+                                fontFamily: fonts.bold,
+                                color: active ? colors.em : colors.mutedHi,
+                              }}
+                            >
+                              {u.l}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+
+                    {/* Amount: − / direct entry / + */}
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                       <Pressable
-                        onPress={() => setServings((s) => Math.max(0.25, Math.round((s - 0.25) * 100) / 100))}
+                        onPress={() => bump(-step)}
                         hitSlop={6}
                         style={{
-                          width: 38,
-                          height: 38,
+                          width: 40,
+                          height: 40,
                           borderRadius: 10,
                           backgroundColor: colors.card,
                           borderWidth: 1,
@@ -906,24 +1024,41 @@ function AddFoodSheet({
                       <View
                         style={{
                           flex: 1,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 6,
                           backgroundColor: colors.bg,
                           borderWidth: 1,
                           borderColor: colors.border,
                           borderRadius: 10,
-                          paddingVertical: 10,
-                          alignItems: 'center',
                         }}
                       >
-                        <Text style={{ color: colors.white, fontSize: 14, fontFamily: fonts.mono, fontWeight: '700' }}>
-                          {servings}
+                        <TextInput
+                          value={amount}
+                          onChangeText={setAmount}
+                          keyboardType="decimal-pad"
+                          selectTextOnFocus
+                          style={{
+                            paddingVertical: 10,
+                            fontSize: 16,
+                            fontFamily: fonts.mono,
+                            fontWeight: '700',
+                            color: colors.white,
+                            textAlign: 'center',
+                            minWidth: 64,
+                          }}
+                        />
+                        <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                          {unit === 'serv' ? (amountNum === 1 ? 'serving' : 'servings') : unit}
                         </Text>
                       </View>
                       <Pressable
-                        onPress={() => setServings((s) => Math.round((s + 0.25) * 100) / 100)}
+                        onPress={() => bump(step)}
                         hitSlop={6}
                         style={{
-                          width: 38,
-                          height: 38,
+                          width: 40,
+                          height: 40,
                           borderRadius: 10,
                           backgroundColor: colors.card,
                           borderWidth: 1,
@@ -935,13 +1070,68 @@ function AddFoodSheet({
                         <Text style={{ color: colors.text, fontSize: 18, fontWeight: '600' }}>+</Text>
                       </Pressable>
                     </View>
+
+                    {/* Quick amounts for the active unit */}
+                    <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
+                      {quick.map((q) => {
+                        const active = !isNaN(amountNum) && Math.abs(amountNum - q) < 0.001;
+                        return (
+                          <Pressable
+                            key={q}
+                            onPress={() => {
+                              haptic('tick');
+                              setAmount(String(q));
+                            }}
+                            hitSlop={6}
+                            style={{
+                              flex: 1,
+                              alignItems: 'center',
+                              paddingVertical: 9,
+                              borderRadius: 8,
+                              backgroundColor: active ? colors.emDim : colors.card,
+                              borderWidth: 1,
+                              borderColor: active ? colors.emLine : colors.border,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 12,
+                                fontWeight: '700',
+                                fontFamily: fonts.mono,
+                                color: active ? colors.em : colors.text,
+                              }}
+                            >
+                              {q}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
                   </View>
                   <Bounce
-                    onPress={() => onSave(picked, servings)}
+                    onPress={() => {
+                      if (mult <= 0) return;
+                      onSave(picked, Math.round(mult * 100) / 100);
+                    }}
                     haptic={null}
-                    style={{ backgroundColor: colors.em, paddingVertical: 16, minHeight: 52, borderRadius: 11, alignItems: 'center', justifyContent: 'center' }}
+                    style={{
+                      backgroundColor: mult > 0 ? colors.em : colors.sub,
+                      paddingVertical: 16,
+                      minHeight: 52,
+                      borderRadius: 11,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
                   >
-                    <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+                    <Text
+                      style={{
+                        fontSize: 14,
+                        fontWeight: '800',
+                        fontFamily: fonts.bold,
+                        color: mult > 0 ? '#000' : colors.muted,
+                        letterSpacing: -0.13,
+                      }}
+                    >
                       Add to {mealLabel}
                     </Text>
                   </Bounce>
@@ -1711,9 +1901,16 @@ export default function NutritionScreen() {
                           <Text style={{ fontSize: 11.5, color: colors.text, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: -0.115 }}>
                             {food.name}
                           </Text>
+                          {/* Show the logged amount in grams when the base
+                              serving has a known weight (handles fractional
+                              multipliers from the g/oz picker cleanly);
+                              otherwise fall back to N× the serving label. */}
                           <Text style={{ fontSize: 9.5, color: colors.mutedHi, marginTop: 1, fontFamily: fonts.mono, fontWeight: '500' }}>
-                            {item.servings > 1 ? `${item.servings}× ` : ''}
-                            {food.serv} · {Math.round(food.cal * item.servings)}cal ·{' '}
+                            {servGrams(food)
+                              ? `${Math.round((servGrams(food) as number) * item.servings)}g`
+                              : `${item.servings === 1 ? '' : `${Math.round(item.servings * 100) / 100}× `}${food.serv}`}
+                            {' · '}
+                            {Math.round(food.cal * item.servings)}cal ·{' '}
                             {Math.round(food.p * item.servings)}p {Math.round(food.c * item.servings)}c{' '}
                             {Math.round(food.f * item.servings)}f
                           </Text>
