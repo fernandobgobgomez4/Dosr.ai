@@ -18,7 +18,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
 import { computeStreak, getScheduledToday, type Dose } from '../../lib/streak';
 import { haptic } from '../../lib/haptics';
-import { fonts } from '../../lib/theme';
+import { fonts, TYPE } from '../../lib/theme';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { VerifyEmailBanner } from '../../components/VerifyEmailBanner';
 import { Icon } from '../../components/Icon';
@@ -266,14 +266,7 @@ export default function HomeScreen() {
     }
   };
 
-  const kicker = {
-    fontSize: 11,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1.32,
-    textTransform: 'uppercase' as const,
-  };
+  const kicker = { ...TYPE.kicker, color: colors.mutedHi };
 
   // ── Section renderers ──────────────────────────────────────────────────────
   const renderGreeting = () => (
@@ -287,18 +280,7 @@ export default function HomeScreen() {
         }}
       >
         <View style={{ flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 5 }}>
-          <Text
-            style={{
-              fontSize: 11,
-              color: colors.mutedHi,
-              fontWeight: '700',
-              fontFamily: fonts.bold,
-              letterSpacing: 1.54,
-              textTransform: 'uppercase',
-            }}
-          >
-            {greeting}
-          </Text>
+          <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>{greeting}</Text>
           <Text
             style={{
               fontSize: 32,
@@ -593,18 +575,7 @@ export default function HomeScreen() {
         paddingHorizontal: 12,
       }}
     >
-      <Text
-        style={{
-          fontSize: 9.5,
-          color: colors.mutedHi,
-          fontWeight: '700',
-          fontFamily: fonts.bold,
-          letterSpacing: 0.95,
-          textTransform: 'uppercase',
-        }}
-      >
-        Pending
-      </Text>
+      <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>Pending</Text>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 5 }}>
         <AnimatedNumber
           value={pendingScheduled.length}

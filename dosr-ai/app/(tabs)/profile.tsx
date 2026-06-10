@@ -33,7 +33,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, type Palette } from '../../lib/theme';
+import { fonts, TYPE, type Palette } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
 import { computeStreak } from '../../lib/streak';
 import { haptic } from '../../lib/haptics';
@@ -50,16 +50,7 @@ function SectionLabel({ text, colors }: { text: string; colors: Palette }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
       <View style={{ width: 14, height: 1, backgroundColor: colors.em }} />
-      <Text
-        style={{
-          fontSize: 10,
-          fontFamily: fonts.bold,
-          color: colors.mutedHi,
-          fontWeight: '700',
-          letterSpacing: 1.2,
-          textTransform: 'uppercase',
-        }}
-      >
+      <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>
         {text}
       </Text>
     </View>

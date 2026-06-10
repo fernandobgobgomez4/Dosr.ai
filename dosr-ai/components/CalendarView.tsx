@@ -9,7 +9,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { useAppData } from '../lib/AppDataContext';
 import { usePersistentState } from '../lib/storage';
 import { haptic } from '../lib/haptics';
-import { fonts } from '../lib/theme';
+import { fonts, TYPE } from '../lib/theme';
 import { LIBRARY, CATEGORIES } from '../lib/compounds';
 import { Icon } from './Icon';
 
@@ -157,18 +157,7 @@ export function CalendarView() {
         }}
       >
         <View>
-          <Text
-            style={{
-              fontSize: 11,
-              color: colors.mutedHi,
-              fontWeight: '700',
-              fontFamily: fonts.bold,
-              letterSpacing: 1.1,
-              textTransform: 'uppercase',
-            }}
-          >
-            This month
-          </Text>
+          <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>This month</Text>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 2 }}>
             <Text
               style={{

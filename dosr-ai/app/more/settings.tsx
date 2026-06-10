@@ -25,7 +25,7 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
-import { ACCENTS, fonts, type AccentKey, type Palette } from '../../lib/theme';
+import { ACCENTS, fonts, TYPE, type AccentKey, type Palette } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
 import { Icon } from '../../components/Icon';
@@ -86,18 +86,7 @@ function SectionTitle({ text, colors }: { text: string; colors: Palette }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, marginBottom: 10 }}>
       <View style={{ width: 14, height: 1, backgroundColor: colors.em }} />
-      <Text
-        style={{
-          fontSize: 10,
-          fontFamily: fonts.bold,
-          color: colors.mutedHi,
-          fontWeight: '700',
-          letterSpacing: 1.2,
-          textTransform: 'uppercase',
-        }}
-      >
-        {text}
-      </Text>
+      <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>{text}</Text>
     </View>
   );
 }

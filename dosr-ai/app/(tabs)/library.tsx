@@ -28,7 +28,7 @@ import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, type Compound } from '../../
 import type { CustomCompound , Protocol } from '../../lib/AppDataContext';
 import { getCompoundDetail } from '../../lib/compoundDetails';
 import { haptic } from '../../lib/haptics';
-import { fonts } from '../../lib/theme';
+import { fonts, TYPE } from '../../lib/theme';
 
 import { Icon, type IconName } from '../../components/Icon';
 import { GlossaryText } from '../../components/Glossary';
@@ -141,18 +141,7 @@ function StackPickerSheet({
               }}
             >
               <View style={{ flex: 1 }}>
-                <Text
-                  style={{
-                    fontSize: 11,
-                    color: colors.mutedHi,
-                    fontWeight: '600',
-                    fontFamily: fonts.bold,
-                    letterSpacing: 1.1,
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  Add to stack
-                </Text>
+                <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>Add to stack</Text>
                 <Text
                   style={{
                     fontSize: 22,
@@ -225,16 +214,7 @@ function StackPickerSheet({
                       <Icon name="vial" size={15} color={colors.em} />
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text
-                        numberOfLines={1}
-                        style={{
-                          fontSize: 14.5,
-                          color: colors.white,
-                          fontWeight: '700',
-                          fontFamily: fonts.bold,
-                          letterSpacing: -0.2,
-                        }}
-                      >
+                      <Text numberOfLines={1} style={{ ...TYPE.rowTitle, color: colors.white }}>
                         {s.name}
                       </Text>
                       <Text
@@ -427,18 +407,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
   const sectionHeader = (label: string, color: string, icon: IconName) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14, marginBottom: 7 }}>
       <Icon name={icon} size={11} color={color} strokeWidth={2.2} />
-      <Text
-        style={{
-          fontSize: 9.5,
-          color,
-          fontWeight: '700',
-          fontFamily: fonts.bold,
-          letterSpacing: 1.14,
-          textTransform: 'uppercase',
-        }}
-      >
-        {label}
-      </Text>
+      <Text style={{ ...TYPE.kicker, color, marginTop: 1 }}>{label}</Text>
     </View>
   );
 

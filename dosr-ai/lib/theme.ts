@@ -37,6 +37,56 @@ export const fonts = {
   mono: 'GeistMono-Regular',
 };
 
+// Type scale — one definition per text ROLE, so the same kind of label never
+// drifts between screens (kickers were 9.5/10/11 with three letter-spacings
+// before this existed). Spread into an inline style and add `color`:
+//   <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>
+export const TYPE = {
+  // Small uppercase section/kicker label ("TODAY", "MECHANISM", "ADD TO STACK").
+  kicker: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    fontFamily: 'Geist-Bold',
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+  },
+  // Primary name on a list row / card item (stack rows, posts, compounds).
+  rowTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    fontFamily: 'Geist-Bold',
+    letterSpacing: -0.2,
+  },
+  // Supporting line under a row title (counts, timestamps, meta).
+  rowSub: {
+    fontSize: 11,
+    fontWeight: '500',
+    fontFamily: 'GeistMono-Regular',
+  },
+  // Body copy / prose.
+  body: {
+    fontSize: 12.5,
+    lineHeight: 19.5,
+    fontFamily: 'Geist-Regular',
+  },
+  // Caption / fine print under controls.
+  caption: {
+    fontSize: 10.5,
+    lineHeight: 16,
+    fontFamily: 'Geist-Regular',
+  },
+  // Bottom-sheet header title.
+  sheetTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    fontFamily: 'Geist-Bold',
+    letterSpacing: -0.5,
+  },
+} as const;
+
+// Spacing scale — pick from these instead of inventing one-off gaps.
+export const SPACE = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const;
+
 // Category color tags — used by the compound library and protocol cards.
 export const CAT_COLOR: Record<string, string> = {
   healing: C.em, gut: C.em, tendon: C.em,

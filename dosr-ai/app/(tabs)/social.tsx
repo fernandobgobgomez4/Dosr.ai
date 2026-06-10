@@ -28,7 +28,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { useAppData, type ChatMessage , SocialPost, PostComment, Protocol } from '../../lib/AppDataContext';
 
 import { haptic } from '../../lib/haptics';
-import { fonts } from '../../lib/theme';
+import { fonts, TYPE } from '../../lib/theme';
 import { MOTION } from '../../lib/motion';
 import { Icon, type IconName } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
@@ -242,12 +242,8 @@ function PostCard({
           </Text>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text
-            style={{ fontSize: 13, fontWeight: '700', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.2 }}
-          >
-            You
-          </Text>
-          <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 1, fontWeight: '500' }}>
+          <Text style={{ ...TYPE.rowTitle, color: colors.white }}>You</Text>
+          <Text style={{ ...TYPE.rowSub, color: colors.mutedHi, fontSize: 10.5, marginTop: 1 }}>
             @you · {fmtTime(post.ts, post.time)}
           </Text>
         </View>
