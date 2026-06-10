@@ -11,7 +11,7 @@
 // it instantly); only the INCOMING screen slides in from the tap direction,
 // armed during its own render the moment it gains focus. No shared position
 // state between screens → nothing to interrupt → spam-proof by construction.
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import { Tabs, usePathname } from 'expo-router';
 import { useIsFocused } from '@react-navigation/native';
@@ -50,16 +50,30 @@ function TabScreenEnter({ children }: { children: React.ReactNode }) {
   const o = useSharedValue(1);
 
   if (focused && !prev.current) {
+    // Arm the START pose during render so the first painted frame is already
+    // offset — but DON'T start the clock yet. Heavy screens take a few frames
+    // to commit; a timing started now would mostly elapse before anything was
+    // on glass, leaving 2-3 janky residual frames (the stutter in the screen
+    // recording). The effect below starts the motion after first paint, so
+    // all ~10 frames of the slide actually render.
     const dir = consumeTabDir();
-    const cfg = { duration: MOTION.duration.fast, easing: Easing.out(Easing.cubic) };
     x.value = dir * TRAVEL;
-    x.value = withTiming(0, cfg);
-    // Near-full opacity from frame one — content is immediately readable, the
-    // slide does the directional storytelling.
     o.value = 0.7;
-    o.value = withTiming(1, cfg);
   }
+  const justFocused = focused && !prev.current;
   prev.current = focused;
+
+  useEffect(() => {
+    if (!justFocused) return;
+    // Post-paint (passive effects run after the frame commits) + one rAF to be
+    // safe on slower commits.
+    const raf = requestAnimationFrame(() => {
+      const cfg = { duration: MOTION.duration.fast, easing: Easing.out(Easing.cubic) };
+      x.value = withTiming(0, cfg);
+      o.value = withTiming(1, cfg);
+    });
+    return () => cancelAnimationFrame(raf);
+  });
 
   const style = useAnimatedStyle(() => ({
     opacity: o.value,
@@ -109,6 +123,11 @@ export default function TabsLayout() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Animated.View style={[{ flex: 1 }, fadeStyle]}>
         <Tabs
+          // Keep all four tab screens ATTACHED natively. The default detaches
+          // inactive screens, so every revisit paid a full native re-attach +
+          // layout of the whole tree — the blank beat + eaten animation frames
+          // in the stutter recording. Four screens attached is cheap.
+          detachInactiveScreens={false}
           // sceneStyle kills the nav-theme's WHITE scene container — the
           // source of the white flash between screens.
           screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
