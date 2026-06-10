@@ -32,11 +32,13 @@ export default function MoreLayout() {
   const { colors } = useTheme();
   const pathname = usePathname();
 
-  // p: 0 → 1 progress of the current transition. dx/dy: travel direction
-  // (shared values so the worklet reads them reactively).
-  const p = useSharedValue(1);
-  const dx = useSharedValue(DEFAULT_DIR.dx);
-  const dy = useSharedValue(DEFAULT_DIR.dy);
+  // Offset (px) and opacity are driven directly — not derived from a progress
+  // + direction pair — so interrupting a slide mid-flight (rapid tool→tool
+  // hops) just glides to rest from the current position instead of snapping to
+  // a fresh full-TRAVEL offset (the "lurch" / double-swipe artifact).
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const o = useSharedValue(1);
   const prevPath = useRef('');
 
   // Arm the slide the moment the active /more route changes — during render,
@@ -46,26 +48,23 @@ export default function MoreLayout() {
   if (pathname !== prevPath.current) {
     prevPath.current = pathname;
     const d = consumeTransitionDir();
-    dx.value = d.dx;
-    dy.value = d.dy;
-    // Same interrupt damping as the tab viewport: if the user hops tool→tool
-    // before the last slide settles, restart from 45% so screens don't lurch a
-    // full TRAVEL on every rapid hop.
-    p.value = p.value < 1 ? 0.45 : 0;
-    p.value = withTiming(1, {
-      duration: MOTION.duration.base,
-      easing: Easing.out(Easing.cubic),
-    });
+    const settled = o.value >= 1 && x.value === 0 && y.value === 0;
+    if (settled) {
+      // Start offset opposite the travel direction, settle to rest, so the
+      // motion vector points the way the wedge pointed.
+      x.value = -d.dx * TRAVEL;
+      y.value = -d.dy * TRAVEL;
+    }
+    const cfg = { duration: MOTION.duration.base, easing: Easing.out(Easing.cubic) };
+    x.value = withTiming(0, cfg);
+    y.value = withTiming(0, cfg);
+    o.value = settled ? 0 : Math.min(o.value, 0.5);
+    o.value = withTiming(1, cfg);
   }
 
-  // Starts offset opposite the travel direction, moves +dir to rest, so the
-  // motion vector points the way the wedge pointed.
   const slideStyle = useAnimatedStyle(() => ({
-    opacity: p.value,
-    transform: [
-      { translateX: -dx.value * TRAVEL * (1 - p.value) },
-      { translateY: -dy.value * TRAVEL * (1 - p.value) },
-    ],
+    opacity: o.value,
+    transform: [{ translateX: x.value }, { translateY: y.value }],
   }));
 
   return (

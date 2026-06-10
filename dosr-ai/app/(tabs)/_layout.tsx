@@ -34,8 +34,14 @@ const TAB_INDEX: Record<string, number> = {
 
 export default function TabsLayout() {
   const pathname = usePathname();
-  const p = useSharedValue(1);
-  const sign = useSharedValue(0); // +1 → enter from right (forward), -1 → from left
+  // Offset (px) and opacity progress are SEPARATE values. Earlier versions
+  // derived the offset from a 0→1 progress + a direction sign — interrupting a
+  // slide mid-flight then snapped the viewport from (say) +14px to -26px in one
+  // frame, which is exactly the "hits the edge / swipes twice" stutter when
+  // tab-hopping fast. Driving the offset in px means an interrupted slide just
+  // glides to rest from wherever it currently is — no discontinuity, ever.
+  const x = useSharedValue(0);
+  const o = useSharedValue(1);
   const prevIdx = useRef(0);
   const prevPath = useRef(pathname);
 
@@ -45,15 +51,20 @@ export default function TabsLayout() {
     prevPath.current = pathname;
     const idx = TAB_INDEX[pathname];
     if (idx !== undefined) {
+      const settled = o.value >= 1 && x.value === 0;
       if (wasTab && idx !== prevIdx.current) {
-        sign.value = idx > prevIdx.current ? 1 : -1;
+        const sign = idx > prevIdx.current ? 1 : -1;
         prevIdx.current = idx;
-        // Damp the restart when the previous slide is still in flight (rapid
-        // tab hopping): starting from 45% progress keeps the offset small, so
-        // fast back-and-forth reads as quick nudges instead of the viewport
-        // seesawing a full TRAVEL left and right on every tap.
-        p.value = p.value < 1 ? 0.45 : 0;
-        p.value = withTiming(1, {
+        // Settled: full directional slide. Mid-flight (rapid hopping): keep the
+        // current offset — the swapped-in screen continues the glide to rest,
+        // masked by the fade, instead of teleporting to the opposite edge.
+        if (settled) x.value = sign * TRAVEL;
+        x.value = withTiming(0, {
+          duration: MOTION.duration.nav,
+          easing: Easing.out(Easing.cubic),
+        });
+        o.value = settled ? 0 : Math.min(o.value, 0.5);
+        o.value = withTiming(1, {
           duration: MOTION.duration.nav,
           easing: Easing.out(Easing.cubic),
         });
@@ -62,9 +73,9 @@ export default function TabsLayout() {
         // is implied, and the root stack pops with animation:'none' — settle
         // with a quick fade so the screen doesn't just teleport in.
         prevIdx.current = idx;
-        sign.value = 0;
-        p.value = 0.25;
-        p.value = withTiming(1, {
+        x.value = 0;
+        o.value = 0.25;
+        o.value = withTiming(1, {
           duration: MOTION.duration.nav,
           easing: Easing.out(Easing.cubic),
         });
@@ -75,8 +86,8 @@ export default function TabsLayout() {
   // Slide from the offset to rest; opacity never fully drops, so even a dropped
   // frame on a heavy screen shows content rather than a blank flash.
   const slideStyle = useAnimatedStyle(() => ({
-    opacity: 0.55 + 0.45 * p.value,
-    transform: [{ translateX: sign.value * TRAVEL * (1 - p.value) }],
+    opacity: 0.55 + 0.45 * o.value,
+    transform: [{ translateX: x.value }],
   }));
 
   return (
