@@ -1720,6 +1720,9 @@ export default function ProgressScreen() {
   const [showWeightModal, setShowWeightModal] = useState(false);
   const [showLiftLog, setShowLiftLog] = useState(false);
   const [focusedExercise, setFocusedExercise] = useState('bench');
+  // Full-screen photo viewer — index into photosNewest, null = closed.
+  const [viewerIdx, setViewerIdx] = useState<number | null>(null);
+  const photosNewest = [...progressPhotos].reverse();
 
   const isImperial = unitSystem === 'imperial';
   const toDisplay = (kg: number) => (isImperial ? kgToLb(kg) : kg);
@@ -1859,7 +1862,7 @@ export default function ProgressScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 138, gap: 12 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 172, gap: 12 }}
         showsVerticalScrollIndicator={false}
       >
         {/* Screen header — centered per user request (web is left-aligned). */}
@@ -2238,7 +2241,7 @@ export default function ProgressScreen() {
                   </View>
                 ) : (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                    {[...progressPhotos].reverse().map((p) => (
+                    {photosNewest.map((p, pi) => (
                       <Animated.View
                         key={p.id}
                         entering={FadeInDown.duration(MOTION.duration.base)}
@@ -2253,11 +2256,19 @@ export default function ProgressScreen() {
                           overflow: 'hidden',
                         }}
                       >
-                        <Image
-                          source={{ uri: p.dataUrl }}
-                          style={{ width: '100%', aspectRatio: 1 }}
-                          contentFit="cover"
-                        />
+                        {/* Tap to open the full-screen viewer */}
+                        <Pressable
+                          onPress={() => {
+                            haptic('tick');
+                            setViewerIdx(pi);
+                          }}
+                        >
+                          <Image
+                            source={{ uri: p.dataUrl }}
+                            style={{ width: '100%', aspectRatio: 1 }}
+                            contentFit="cover"
+                          />
+                        </Pressable>
                         <View style={{ paddingVertical: 7, paddingHorizontal: 9 }}>
                           <Text
                             style={{
@@ -2731,6 +2742,107 @@ export default function ProgressScreen() {
             }
           }}
         />
+      )}
+
+      {/* Full-screen progress-photo viewer — tap a grid photo to open; flip
+          through with the edge chevrons. */}
+      {viewerIdx != null && photosNewest[viewerIdx] && (
+        <Modal visible transparent animationType="fade" onRequestClose={() => setViewerIdx(null)}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.97)' }}>
+            <Image
+              source={{ uri: photosNewest[viewerIdx].dataUrl }}
+              style={{ flex: 1 }}
+              contentFit="contain"
+            />
+
+            {/* Close */}
+            <Pressable
+              onPress={() => {
+                haptic('tick');
+                setViewerIdx(null);
+              }}
+              hitSlop={8}
+              style={{
+                position: 'absolute',
+                top: 54,
+                right: 18,
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                backgroundColor: 'rgba(255,255,255,0.1)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Icon name="x" size={16} color="#fff" strokeWidth={2.4} />
+            </Pressable>
+
+            {/* Prev / next — newest-first list, so "left" goes to the newer photo */}
+            {viewerIdx > 0 && (
+              <Pressable
+                onPress={() => {
+                  haptic('tick');
+                  setViewerIdx(viewerIdx - 1);
+                }}
+                hitSlop={10}
+                style={{
+                  position: 'absolute',
+                  left: 12,
+                  top: '50%',
+                  marginTop: -22,
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  backgroundColor: 'rgba(255,255,255,0.1)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="chevL" size={18} color="#fff" strokeWidth={2.4} />
+              </Pressable>
+            )}
+            {viewerIdx < photosNewest.length - 1 && (
+              <Pressable
+                onPress={() => {
+                  haptic('tick');
+                  setViewerIdx(viewerIdx + 1);
+                }}
+                hitSlop={10}
+                style={{
+                  position: 'absolute',
+                  right: 12,
+                  top: '50%',
+                  marginTop: -22,
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  backgroundColor: 'rgba(255,255,255,0.1)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="chevR" size={18} color="#fff" strokeWidth={2.4} />
+              </Pressable>
+            )}
+
+            {/* Caption — date, weight, position */}
+            <View style={{ position: 'absolute', left: 0, right: 0, bottom: 46, alignItems: 'center', gap: 3 }}>
+              <Text style={{ fontSize: 14, color: '#fff', fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.2 }}>
+                {new Date(photosNewest[viewerIdx].date).toLocaleDateString('en-US', {
+                  month: 'long',
+                  day: 'numeric',
+                  year: 'numeric',
+                })}
+              </Text>
+              <Text style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.7)', fontFamily: fonts.mono, fontWeight: '600' }}>
+                {photosNewest[viewerIdx].weightKg != null
+                  ? `${fmtW(photosNewest[viewerIdx].weightKg as number)} ${weightUnit} · `
+                  : ''}
+                {viewerIdx + 1} / {photosNewest.length}
+              </Text>
+            </View>
+          </View>
+        </Modal>
       )}
     </SafeAreaView>
   );
