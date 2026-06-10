@@ -48,7 +48,10 @@ export default function MoreLayout() {
     const d = consumeTransitionDir();
     dx.value = d.dx;
     dy.value = d.dy;
-    p.value = 0;
+    // Same interrupt damping as the tab viewport: if the user hops tool→tool
+    // before the last slide settles, restart from 45% so screens don't lurch a
+    // full TRAVEL on every rapid hop.
+    p.value = p.value < 1 ? 0.45 : 0;
     p.value = withTiming(1, {
       duration: MOTION.duration.base,
       easing: Easing.out(Easing.cubic),

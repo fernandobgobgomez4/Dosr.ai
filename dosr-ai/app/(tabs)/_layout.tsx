@@ -24,7 +24,7 @@ import Animated, {
 import { MascotCorner } from '../../components/Mascot';
 import { MOTION } from '../../lib/motion';
 
-const TRAVEL = 30;
+const TRAVEL = 26;
 const TAB_INDEX: Record<string, number> = {
   '/': 0,
   '/social': 1,
@@ -41,16 +41,34 @@ export default function TabsLayout() {
 
   // Arm the slide the moment the active tab changes — in render, before paint.
   if (pathname !== prevPath.current) {
+    const wasTab = TAB_INDEX[prevPath.current] !== undefined;
     prevPath.current = pathname;
     const idx = TAB_INDEX[pathname];
-    if (idx !== undefined && idx !== prevIdx.current) {
-      sign.value = idx > prevIdx.current ? 1 : -1;
-      prevIdx.current = idx;
-      p.value = 0;
-      p.value = withTiming(1, {
-        duration: MOTION.duration.base,
-        easing: Easing.out(Easing.cubic),
-      });
+    if (idx !== undefined) {
+      if (wasTab && idx !== prevIdx.current) {
+        sign.value = idx > prevIdx.current ? 1 : -1;
+        prevIdx.current = idx;
+        // Damp the restart when the previous slide is still in flight (rapid
+        // tab hopping): starting from 45% progress keeps the offset small, so
+        // fast back-and-forth reads as quick nudges instead of the viewport
+        // seesawing a full TRAVEL left and right on every tap.
+        p.value = p.value < 1 ? 0.45 : 0;
+        p.value = withTiming(1, {
+          duration: MOTION.duration.nav,
+          easing: Easing.out(Easing.cubic),
+        });
+      } else if (!wasTab) {
+        // Returning from /more (or any non-tab route): no horizontal direction
+        // is implied, and the root stack pops with animation:'none' — settle
+        // with a quick fade so the screen doesn't just teleport in.
+        prevIdx.current = idx;
+        sign.value = 0;
+        p.value = 0.25;
+        p.value = withTiming(1, {
+          duration: MOTION.duration.nav,
+          easing: Easing.out(Easing.cubic),
+        });
+      }
     }
   }
 

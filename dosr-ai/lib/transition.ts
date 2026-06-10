@@ -13,8 +13,10 @@
 export type TransitionDir = { dx: number; dy: number };
 
 // Default when no direction was set (non-wheel pushes — e.g. the mascot
-// quick-actions, the tutorial). A gentle rise from below.
-export const DEFAULT_DIR: TransitionDir = { dx: 0, dy: 1 };
+// quick-actions, the tutorial). A gentle rise from below: travel is UP, so the
+// incoming screen starts below rest and settles upward ({0,1} had it dropping
+// in from above — backwards from the intent).
+export const DEFAULT_DIR: TransitionDir = { dx: 0, dy: -1 };
 
 let pending: TransitionDir | null = null;
 
