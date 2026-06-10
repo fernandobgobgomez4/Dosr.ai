@@ -39,6 +39,7 @@ import { scanBloodworkPhoto } from '../lib/scanBloodwork';
 import { Icon } from './Icon';
 import { Mascot } from './Mascot';
 import { Bounce } from './Bounce';
+import { DatePickerField } from './DatePickerField';
 
 export type BloodworkDraw = {
   id: number;
@@ -166,7 +167,11 @@ export function BloodworkUploadSheet({
   const [stage, setStage] = useState<Stage>(initialStage);
   const [filename, setFilename] = useState('');
   const [extracted, setExtracted] = useState<Record<string, number | string>>({});
-  const [drawDate, setDrawDate] = useState(new Date().toISOString().split('T')[0]);
+  // Local (not UTC) today, so the default never shows the wrong day near midnight.
+  const [drawDate, setDrawDate] = useState(() => {
+    const t = new Date();
+    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  });
   const [drawLabel, setDrawLabel] = useState('');
   const [scanError, setScanError] = useState('');
   const [panelTab, setPanelTab] = useState<string>('hormones');
@@ -717,18 +722,12 @@ export function BloodworkUploadSheet({
                     </Text>
                   </View>
 
-                  <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
-                    <View style={{ flex: 1 }}>
+                  <View style={{ gap: 10, marginBottom: 12 }}>
+                    <View>
                       <Text style={LS}>Draw date</Text>
-                      <TextInput
-                        value={drawDate}
-                        onChangeText={setDrawDate}
-                        placeholder="YYYY-MM-DD"
-                        placeholderTextColor={colors.muted}
-                        style={IS}
-                      />
+                      <DatePickerField value={drawDate} onChange={setDrawDate} />
                     </View>
-                    <View style={{ flex: 1 }}>
+                    <View>
                       <Text style={LS}>Label (optional)</Text>
                       <TextInput
                         value={drawLabel}
@@ -897,18 +896,12 @@ export function BloodworkUploadSheet({
                       </View>
                     </View>
                   )}
-                  <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
-                    <View style={{ flex: 1 }}>
+                  <View style={{ gap: 10, marginBottom: 12 }}>
+                    <View>
                       <Text style={LS}>Draw date</Text>
-                      <TextInput
-                        value={drawDate}
-                        onChangeText={setDrawDate}
-                        placeholder="YYYY-MM-DD"
-                        placeholderTextColor={colors.muted}
-                        style={IS}
-                      />
+                      <DatePickerField value={drawDate} onChange={setDrawDate} />
                     </View>
-                    <View style={{ flex: 1 }}>
+                    <View>
                       <Text style={LS}>Label</Text>
                       <TextInput
                         value={drawLabel}

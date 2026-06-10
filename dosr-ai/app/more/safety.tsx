@@ -40,6 +40,8 @@ import { Mascot } from '../../components/Mascot';
 import { InteractionsView } from '../../components/InteractionsView';
 import { Bounce } from '../../components/Bounce';
 import { useWinFeedback } from '../../components/winFeedback';
+import { DatePickerField } from '../../components/DatePickerField';
+import { TimePickerField } from '../../components/TimePickerField';
 import { useSelectPop } from '../../components/SelectPop';
 import { MOTION } from '../../lib/motion';
 
@@ -718,23 +720,11 @@ function LogSymptomSheet({
                   <View style={{ flexDirection: 'row', gap: 10 }}>
                     <View style={{ flex: 1 }}>
                       <Text style={LS}>Date</Text>
-                      <TextInput
-                        value={date}
-                        onChangeText={setDate}
-                        placeholder="YYYY-MM-DD"
-                        placeholderTextColor={colors.muted}
-                        style={IS}
-                      />
+                      <DatePickerField value={date} onChange={setDate} />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={LS}>Time</Text>
-                      <TextInput
-                        value={time}
-                        onChangeText={setTime}
-                        placeholder="HH:MM"
-                        placeholderTextColor={colors.muted}
-                        style={IS}
-                      />
+                      <TimePickerField value={time} onChange={setTime} />
                     </View>
                   </View>
 

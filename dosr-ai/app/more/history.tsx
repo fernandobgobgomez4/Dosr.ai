@@ -29,6 +29,8 @@ import { Icon } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
 import { CalendarView } from '../../components/CalendarView';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
+import { DatePickerField } from '../../components/DatePickerField';
+import { TimePickerField } from '../../components/TimePickerField';
 
 type CSVRow = {
   date: string;
@@ -285,23 +287,11 @@ function EditDoseSheet({
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <View style={{ flex: 1 }}>
                     <Text style={LS}>Date</Text>
-                    <TextInput
-                      value={f.date}
-                      onChangeText={(v) => setF({ ...f, date: v })}
-                      placeholder="YYYY-MM-DD"
-                      placeholderTextColor={colors.muted}
-                      style={IS}
-                    />
+                    <DatePickerField value={f.date} onChange={(v) => setF({ ...f, date: v })} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={LS}>Time</Text>
-                    <TextInput
-                      value={f.time}
-                      onChangeText={(v) => setF({ ...f, time: v })}
-                      placeholder="HH:MM"
-                      placeholderTextColor={colors.muted}
-                      style={IS}
-                    />
+                    <TimePickerField value={f.time} onChange={(v) => setF({ ...f, time: v })} />
                   </View>
                 </View>
                 <View>

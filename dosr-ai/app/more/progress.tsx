@@ -1253,13 +1253,7 @@ function LogLiftSheet({
 
                   <View>
                     <Text style={LS}>Date</Text>
-                    <TextInput
-                      value={date}
-                      onChangeText={setDate}
-                      placeholder="YYYY-MM-DD"
-                      placeholderTextColor={colors.muted}
-                      style={IS}
-                    />
+                    <DatePickerField value={date} onChange={setDate} />
                   </View>
 
                   <View>

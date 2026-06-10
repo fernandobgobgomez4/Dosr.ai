@@ -9,6 +9,13 @@ import { haptic } from '../../lib/haptics';
 import { Card, EmptyState, PrimaryButton, ScreenScroll, SectionLabel } from '../../components/ui';
 import { Icon } from '../../components/Icon';
 import { ListSkeleton } from '../../components/Skeleton';
+import { DatePickerField } from '../../components/DatePickerField';
+
+// Cycles can be planned ahead — let the picker reach a year into the future.
+const maxStartDate = () => {
+  const t = new Date();
+  return `${t.getFullYear() + 1}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+};
 
 const DAY = 86400000;
 const todayISO = () => new Date().toISOString().split('T')[0];
@@ -138,13 +145,9 @@ function CycleCard({ stack }: { stack: Protocol }) {
           >
             <Text style={[styles.editTitle, { color: colors.white }]}>Edit cycle</Text>
             <Text style={[styles.fieldLabel, { color: colors.mutedHi }]}>START DATE</Text>
-            <TextInput
-              value={draftStart}
-              onChangeText={setDraftStart}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor={colors.muted}
-              style={[styles.input, { backgroundColor: colors.bg, borderColor: colors.border, color: colors.white }]}
-            />
+            <View>
+              <DatePickerField value={draftStart} onChange={setDraftStart} maxDate={maxStartDate()} />
+            </View>
             <Text style={[styles.fieldLabel, { color: colors.mutedHi }]}>LENGTH (WEEKS)</Text>
             <TextInput
               value={draftWeeks}
