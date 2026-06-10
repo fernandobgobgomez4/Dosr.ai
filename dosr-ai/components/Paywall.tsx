@@ -18,10 +18,13 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
 import { fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { Icon } from './Icon';
+import { Bounce } from './Bounce';
+import { useSelectPop } from './SelectPop';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 
 type Plan = 'annual' | 'monthly';
@@ -264,10 +267,12 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
             </Text>
           )}
 
-          {/* Primary CTA */}
-          <Pressable
+          {/* Primary CTA — Bounce press feedback like every other primary
+              action (onPurchase fires its own medium haptic). */}
+          <Bounce
             onPress={onPurchase}
             disabled={disabled}
+            haptic={null}
             style={{
               marginTop: error ? 12 : 24,
               width: '100%',
@@ -293,7 +298,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
             >
               {busy ? 'Processing…' : CTA_LABEL[plan]}
             </Text>
-          </Pressable>
+          </Bounce>
 
           {/* Small print */}
           <Text
@@ -340,6 +345,8 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
 }
 
 // ── Plan option card ─────────────────────────────────────────────────────────
+// Bounce press dip on the card + a scale-pop on the radio when it becomes the
+// selected plan — same micro-interaction language as chips everywhere else.
 function PlanOption({
   label,
   price,
@@ -355,9 +362,12 @@ function PlanOption({
   onPress: () => void;
   colors: ReturnType<typeof useTheme>['colors'];
 }) {
+  const pop = useSelectPop(selected);
   return (
-    <Pressable
+    <Bounce
       onPress={onPress}
+      haptic={null}
+      scaleTo={0.97}
       style={{
         backgroundColor: selected ? colors.cardHi : colors.card,
         borderWidth: 1.5,
@@ -371,20 +381,23 @@ function PlanOption({
       }}
     >
       {/* Radio */}
-      <View
-        style={{
-          width: 22,
-          height: 22,
-          borderRadius: 11,
-          borderWidth: 2,
-          borderColor: selected ? colors.em : colors.muted,
-          backgroundColor: selected ? colors.em : 'transparent',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
+      <Animated.View
+        style={[
+          {
+            width: 22,
+            height: 22,
+            borderRadius: 11,
+            borderWidth: 2,
+            borderColor: selected ? colors.em : colors.muted,
+            backgroundColor: selected ? colors.em : 'transparent',
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          pop,
+        ]}
       >
         {selected && <Icon name="check" size={12} color="#04110b" strokeWidth={3} />}
-      </View>
+      </Animated.View>
 
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -435,6 +448,6 @@ function PlanOption({
           {price}
         </Text>
       </View>
-    </Pressable>
+    </Bounce>
   );
 }

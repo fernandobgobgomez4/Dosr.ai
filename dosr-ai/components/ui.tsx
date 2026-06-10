@@ -204,7 +204,9 @@ const ui = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 14, padding: 14 },
   sectionLabel: { ...TYPE.kicker },
   fieldLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1, fontFamily: fonts.bold },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 14, fontFamily: fonts.regular },
+  // paddingVertical matches the onboarding form fields (14 ≈ 48pt) so auth
+  // screens don't feel more cramped than the rest of the first-run flow.
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 14, fontSize: 14, fontFamily: fonts.regular },
   primaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',

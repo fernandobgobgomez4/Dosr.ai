@@ -210,5 +210,5 @@ const styles = StyleSheet.create({
   editCard: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 8 },
   editTitle: { fontSize: 16, fontWeight: '800', marginBottom: 2 },
   fieldLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 14 },
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 14, fontSize: 14 },
 });
