@@ -139,10 +139,12 @@ export function LogModal({
     if (!f.peptide || !f.amount) return;
     haptic('double');
     setDone(true);
+    // Let the celebration land — confetti runs 1.8s; close just after it
+    // settles instead of cutting it off mid-air.
     setTimeout(() => {
       onSave({ id: Date.now(), ...f });
       onClose();
-    }, 1400);
+    }, 2000);
   };
 
   const selected = f.peptide ? allCompounds.find((c) => c.name === f.peptide) : null;
@@ -252,7 +254,7 @@ export function LogModal({
           ) : done ? (
             <View style={styles.doneWrap}>
               <View style={styles.confetti} pointerEvents="none">
-                <Sparkles count={20} duration={1300} colors={[colors.em, colors.emHi, '#fbbf24', colors.cyan]} />
+                <Sparkles count={20} duration={1800} colors={[colors.em, colors.emHi, '#fbbf24', colors.cyan]} />
               </View>
               <View style={[styles.checkCircle, { backgroundColor: colors.em }]}>
                 <Icon name="check" size={28} color="#000" strokeWidth={3} />

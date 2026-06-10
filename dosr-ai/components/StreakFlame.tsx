@@ -48,18 +48,20 @@ export function StreakFlame({
   const dim = tier.min === 0;
   const uid = `flame_${tier.min}`;
 
-  // Flicker loop — replaces the web build's CSS keyframes.
+  // Flicker loop — replaces the web build's CSS keyframes. The zero-state
+  // (dim) flame breathes opacity instead of flickering, so it reads as
+  // "waiting to be lit" rather than broken.
   const flicker = useSharedValue(0);
   useEffect(() => {
-    if (dim) return;
     flicker.value = withRepeat(
-      withTiming(1, { duration: 1500, easing: Easing.inOut(Easing.ease) }),
+      withTiming(1, { duration: dim ? 2200 : 1500, easing: Easing.inOut(Easing.ease) }),
       -1,
       true,
     );
   }, [dim, flicker]);
   const flameStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: -1.5 * flicker.value }],
+    transform: [{ translateY: dim ? 0 : -1.5 * flicker.value }],
+    opacity: dim ? 0.45 + 0.4 * flicker.value : 1,
   }));
 
   return (
@@ -89,7 +91,12 @@ export function StreakFlame({
         </Svg>
       </Animated.View>
       {count === 0 ? (
-        <Text style={[styles.zeroLabel, { color: colors.mutedHi }]}>Start your streak</Text>
+        // Inviting zero state — an accent pill CTA instead of a muted whisper.
+        <View
+          style={[styles.zeroPill, { backgroundColor: colors.emDim, borderColor: colors.emLine }]}
+        >
+          <Text style={[styles.zeroLabel, { color: colors.em }]}>Log your first dose</Text>
+        </View>
       ) : (
         <View style={styles.countRow}>
           <AnimatedNumber
@@ -196,7 +203,8 @@ export function StreakDetailModal({
 }
 
 const styles = StyleSheet.create({
-  zeroLabel: { fontSize: 10, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase', marginTop: 2, textAlign: 'center' },
+  zeroPill: { borderWidth: 1, borderRadius: 7, paddingVertical: 4, paddingHorizontal: 10, marginTop: 3 },
+  zeroLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', textAlign: 'center' },
   countRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 3, marginTop: 2 },
   countNum: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4 },
   countUnit: { fontSize: 10, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase' },

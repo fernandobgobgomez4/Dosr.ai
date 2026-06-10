@@ -48,8 +48,10 @@ function LogDoseButton({ onPress }: { onPress: () => void }) {
   const { colors } = useTheme();
   const press = useSharedValue(0);
   // Accent glow that blooms when the button is pressed — the click feedback.
+  // Peak matches the TabBar center-button halo (0.34) so the one glow trick
+  // carries the same weight everywhere it appears.
   const glowStyle = useAnimatedStyle(() => ({
-    opacity: 0.55 * press.value,
+    opacity: 0.34 * press.value,
     transform: [{ scale: 1 + 0.06 * press.value }],
   }));
 
