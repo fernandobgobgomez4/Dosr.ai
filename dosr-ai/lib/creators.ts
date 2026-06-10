@@ -18,3 +18,18 @@ export type Creator = {
 };
 
 export const SAMPLE_CREATORS: Creator[] = [];
+
+// Built-in test contact — always present in Messages so DM UX (send, replies,
+// reactions, images, typing indicator) can be exercised end-to-end before the
+// real friend backend exists. It replies locally after a short typing delay.
+export const DOSR_BOT: Creator = {
+  id: 'dosr-bot',
+  name: 'DOSR Bot',
+  initials: 'DB',
+  color: '#10b981',
+  handle: '@dosrbot',
+  bio: 'Built-in test buddy. Message me anything — I reply in a couple seconds so you can feel out the chat.',
+  followers: 0,
+  protocols: 0,
+  featured: [],
+};

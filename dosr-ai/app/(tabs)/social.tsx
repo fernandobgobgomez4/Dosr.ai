@@ -19,7 +19,18 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  LinearTransition,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
@@ -35,7 +46,7 @@ import { Mascot } from '../../components/Mascot';
 import { useWinFeedback } from '../../components/winFeedback';
 import { Bounce } from '../../components/Bounce';
 import { COMMUNITY_TEMPLATES, type CommunityTemplate } from '../../lib/communityTemplates';
-import { SAMPLE_CREATORS, type Creator } from '../../lib/creators';
+import { DOSR_BOT, SAMPLE_CREATORS, type Creator } from '../../lib/creators';
 
 // Relative-time label from a millisecond timestamp.
 function fmtTime(ts?: number, fallback = 'now'): string {
@@ -913,6 +924,9 @@ function TemplatesTab() {
   const { protocols, addProtocol } = useAppData();
 
   const [adopted, setAdopted] = useState<Set<string>>(() => new Set());
+  // Templates this user has ALREADY been counted as an adopter of — re-copying
+  // the same template adds another stack but never bumps "copied" again.
+  const [copiedOnce, setCopiedOnce] = useState<Set<string>>(() => new Set());
   const [userPublished, setUserPublished] = useState<CommunityTemplate[]>([]);
   const [liked, setLiked] = useState<Set<string>>(() => new Set());
   const [showPublish, setShowPublish] = useState(false);
@@ -935,7 +949,16 @@ function TemplatesTab() {
     haptic('medium');
     addProtocol({ name: t.name, items: t.items, startDate: new Date().toISOString() });
     setAdopted((s) => new Set([...s, t.id]));
-    setCounts((prev) => ({ ...prev, [t.id]: { ...prev[t.id], copies: (prev[t.id]?.copies || 0) + 1 } }));
+    // Copy-count rules: copying your OWN published stack never counts you as
+    // an adopter, and the same user re-copying a template only counts once —
+    // every copy still lands in your stacks either way.
+    if (!t.mine && !copiedOnce.has(t.id)) {
+      setCopiedOnce((s) => new Set([...s, t.id]));
+      setCounts((prev) => ({
+        ...prev,
+        [t.id]: { ...prev[t.id], copies: (prev[t.id]?.copies || 0) + 1 },
+      }));
+    }
     setTimeout(
       () =>
         setAdopted((s) => {
@@ -2095,7 +2118,9 @@ function MessagesTab({
   onOpenThread: (id: string) => void;
 }) {
   const { colors } = useTheme();
-  const friendList = SAMPLE_CREATORS.filter((c) => friends.has(c.id));
+  // DOSR Bot is always reachable so messaging can be tested without a friend
+  // backend; real friends list after it.
+  const friendList = [DOSR_BOT, ...SAMPLE_CREATORS.filter((c) => friends.has(c.id))];
 
   if (friendList.length === 0) {
     return (
@@ -2182,9 +2207,51 @@ function MessagesTab({
 // ── Message thread — DM view ─────────────────────────────────────────────────
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '🔥', '👀', '💪'];
 
+// "…" typing bubble — three dots pulsing in a wave, styled like an incoming
+// message bubble.
+function TypingDots() {
+  const { colors } = useTheme();
+  const d1 = useSharedValue(0.25);
+  const d2 = useSharedValue(0.25);
+  const d3 = useSharedValue(0.25);
+  useEffect(() => {
+    const wave = () =>
+      withRepeat(withSequence(withTiming(1, { duration: 280 }), withTiming(0.25, { duration: 280 })), -1);
+    d1.value = wave();
+    d2.value = withDelay(140, wave());
+    d3.value = withDelay(280, wave());
+  }, [d1, d2, d3]);
+  const s1 = useAnimatedStyle(() => ({ opacity: d1.value }));
+  const s2 = useAnimatedStyle(() => ({ opacity: d2.value }));
+  const s3 = useAnimatedStyle(() => ({ opacity: d3.value }));
+  const dot = { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.mutedHi };
+  return (
+    <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)} style={{ alignItems: 'flex-start' }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: 4,
+          backgroundColor: colors.card,
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: 14,
+          borderBottomLeftRadius: 4,
+          paddingVertical: 12,
+          paddingHorizontal: 14,
+        }}
+      >
+        <Animated.View style={[dot, s1]} />
+        <Animated.View style={[dot, s2]} />
+        <Animated.View style={[dot, s3]} />
+      </View>
+    </Animated.View>
+  );
+}
+
 function MessageThread({
   creator,
   thread,
+  typing,
   onClose,
   onSend,
   onToggleReaction,
@@ -2192,6 +2259,7 @@ function MessageThread({
 }: {
   creator: Creator;
   thread: ChatMessage[];
+  typing?: boolean;
   onClose: () => void;
   onSend: (msg: { body?: string; image?: string; replyTo?: ChatMessage['replyTo'] }) => void;
   onToggleReaction: (msgId: string, emoji: string) => void;
@@ -2208,7 +2276,7 @@ function MessageThread({
   useEffect(() => {
     const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
     return () => clearTimeout(t);
-  }, [thread.length, pendingImage]);
+  }, [thread.length, pendingImage, typing]);
 
   const send = () => {
     if (!draft.trim() && !pendingImage) return;
@@ -2499,6 +2567,7 @@ function MessageThread({
                   </View>
                 ))
               )}
+              {typing && <TypingDots />}
             </ScrollView>
 
             {/* Reply preview */}
@@ -2859,6 +2928,81 @@ export default function SocialScreen() {
   const [openThreadId, setOpenThreadId] = useState<string | null>(null);
   const [openedCreatorId, setOpenedCreatorId] = useState<string | null>(null);
 
+  // ── DOSR Bot — local test partner for the messaging UX ─────────────────────
+  // Replies a couple seconds after you message it (with a typing indicator),
+  // occasionally quote-replies and reacts, so send/reply/reaction/typing UI can
+  // all be exercised without a friend backend.
+  const [botTyping, setBotTyping] = useState(false);
+  const botLineIdx = useRef(0);
+  const botTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => botTimers.current.forEach(clearTimeout), []);
+
+  const BOT_LINES = [
+    'Test received, loud and clear. Send another?',
+    'Copy that 💪 Try long-pressing this bubble to react to it.',
+    'Yep, that came through instantly.',
+    'Try sending a photo next — the picker is wired up.',
+    'Swipe to reply works too — long-press a message and hit reply.',
+    'Still here. Thread scrolls clean, right?',
+    'Roger that. Close me and reopen — messages persist.',
+    'Looks good from here. What else you got?',
+  ];
+
+  const scheduleBotReply = (sent: { body?: string; image?: string }) => {
+    const tType = setTimeout(() => setBotTyping(true), 600);
+    const wait = 1500 + Math.random() * 1400;
+    const tReply = setTimeout(() => {
+      setBotTyping(false);
+      setThreads((prev) => {
+        const cur = prev[DOSR_BOT.id] || [];
+        const lastSelf = [...cur].reverse().find((m) => m.fromSelf);
+        const idx = botLineIdx.current++;
+        const body =
+          sent.image && !sent.body
+            ? 'Nice photo 📸 — image sending works.'
+            : BOT_LINES[idx % BOT_LINES.length];
+        const reply: ChatMessage = {
+          id: `m_bot_${Date.now()}`,
+          ts: Date.now(),
+          fromSelf: false,
+          reactions: [],
+          body,
+          // Every third reply quotes your message so the reply UI gets used.
+          replyTo:
+            idx % 3 === 2 && lastSelf?.body
+              ? { id: lastSelf.id, body: lastSelf.body, fromSelf: true }
+              : undefined,
+        };
+        // ~1 in 3: the bot also drops a reaction on your message.
+        const withReact =
+          lastSelf && Math.random() < 0.35 && !lastSelf.reactions.includes('🔥')
+            ? cur.map((m) => (m.id === lastSelf.id ? { ...m, reactions: [...m.reactions, '🔥'] } : m))
+            : cur;
+        return { ...prev, [DOSR_BOT.id]: [...withReact, reply] };
+      });
+    }, 600 + wait);
+    botTimers.current.push(tType, tReply);
+  };
+
+  // Opening the bot for the first time seeds its greeting.
+  const openThread = (id: string) => {
+    if (id === DOSR_BOT.id && (threads[DOSR_BOT.id] || []).length === 0) {
+      setThreads((prev) => ({
+        ...prev,
+        [DOSR_BOT.id]: [
+          {
+            id: 'm_bot_hello',
+            ts: Date.now(),
+            fromSelf: false,
+            reactions: [],
+            body: "Hey! I'm the DOSR test bot 🤖 Send me anything — text, photos, replies, reactions — and I'll answer in a couple seconds so you can feel out the chat.",
+          },
+        ],
+      }));
+    }
+    setOpenThreadId(id);
+  };
+
   const toggleFriend = (id: string) =>
     setFriends((s) => {
       const n = new Set(s);
@@ -2903,9 +3047,10 @@ export default function SocialScreen() {
       ),
     }));
 
-  const threadCreator = openThreadId ? SAMPLE_CREATORS.find((c) => c.id === openThreadId) : null;
+  const directory = [DOSR_BOT, ...SAMPLE_CREATORS];
+  const threadCreator = openThreadId ? directory.find((c) => c.id === openThreadId) : null;
   const sheetCreator = openedCreatorId
-    ? SAMPLE_CREATORS.find((c) => c.id === openedCreatorId)
+    ? directory.find((c) => c.id === openedCreatorId)
     : null;
 
   return (
@@ -3027,7 +3172,7 @@ export default function SocialScreen() {
             />
           )}
           {tab === 'messages' && (
-            <MessagesTab friends={friends} threads={threads} onOpenThread={setOpenThreadId} />
+            <MessagesTab friends={friends} threads={threads} onOpenThread={openThread} />
           )}
           {tab === 'templates' && <TemplatesTab />}
         </Animated.View>
@@ -3068,8 +3213,12 @@ export default function SocialScreen() {
         <MessageThread
           creator={threadCreator}
           thread={threads[threadCreator.id] || []}
+          typing={threadCreator.id === DOSR_BOT.id && botTyping}
           onClose={() => setOpenThreadId(null)}
-          onSend={(msg) => addMessage(threadCreator.id, msg)}
+          onSend={(msg) => {
+            addMessage(threadCreator.id, msg);
+            if (threadCreator.id === DOSR_BOT.id) scheduleBotReply(msg);
+          }}
           onToggleReaction={(mid, emoji) => toggleMessageReaction(threadCreator.id, mid, emoji)}
           onOpenProfile={() => setOpenedCreatorId(threadCreator.id)}
         />

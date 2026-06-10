@@ -22,7 +22,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
 import { MascotCorner } from '../../components/Mascot';
-import { consumeTransitionDir, DEFAULT_DIR } from '../../lib/transition';
+import { consumeTransitionDir } from '../../lib/transition';
 import { MOTION } from '../../lib/motion';
 
 // How far the incoming screen travels (px) — a slide, not a fling.
