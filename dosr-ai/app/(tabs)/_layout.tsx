@@ -22,11 +22,13 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { MascotCorner } from '../../components/Mascot';
+import { useTheme } from '../../lib/ThemeContext';
 import { MOTION } from '../../lib/motion';
 import { consumeTabDir, setTabDir } from '../../lib/transition';
 
-// How far the incoming screen slides (px).
-const TRAVEL = 32;
+// How far the incoming screen slides (px). Small + fast: the switch should
+// feel INSTANT, with motion as flavor — not a fade-in that reads as loading.
+const TRAVEL = 24;
 const TAB_INDEX: Record<string, number> = {
   '/': 0,
   '/social': 1,
@@ -35,9 +37,13 @@ const TAB_INDEX: Record<string, number> = {
 };
 
 // Wraps every tab screen (via the navigator's screenLayout). Runs the enter
-// slide+fade when THIS screen flips unfocused → focused, armed during render
-// so the offset is applied before first paint of the newly-shown screen.
+// slide when THIS screen flips unfocused → focused, armed during render so
+// the offset is applied before first paint of the newly-shown screen.
+// The wrapper carries the app background — the navigator's scene container
+// defaults to the nav-theme WHITE, which showed through during the fade as a
+// white flash.
 function TabScreenEnter({ children }: { children: React.ReactNode }) {
+  const { colors } = useTheme();
   const focused = useIsFocused();
   const prev = useRef(focused); // init to current so cold-start doesn't animate
   const x = useSharedValue(0);
@@ -45,10 +51,12 @@ function TabScreenEnter({ children }: { children: React.ReactNode }) {
 
   if (focused && !prev.current) {
     const dir = consumeTabDir();
-    const cfg = { duration: MOTION.duration.nav, easing: Easing.out(Easing.cubic) };
+    const cfg = { duration: MOTION.duration.fast, easing: Easing.out(Easing.cubic) };
     x.value = dir * TRAVEL;
     x.value = withTiming(0, cfg);
-    o.value = 0.3;
+    // Near-full opacity from frame one — content is immediately readable, the
+    // slide does the directional storytelling.
+    o.value = 0.7;
     o.value = withTiming(1, cfg);
   }
   prev.current = focused;
@@ -57,10 +65,15 @@ function TabScreenEnter({ children }: { children: React.ReactNode }) {
     opacity: o.value,
     transform: [{ translateX: x.value }],
   }));
-  return <Animated.View style={[{ flex: 1 }, style]}>{children}</Animated.View>;
+  return (
+    <Animated.View style={[{ flex: 1, backgroundColor: colors.bg }, style]}>
+      {children}
+    </Animated.View>
+  );
 }
 
 export default function TabsLayout() {
+  const { colors } = useTheme();
   const pathname = usePathname();
   const prevIdx = useRef(0);
   const prevPath = useRef(pathname);
@@ -93,10 +106,12 @@ export default function TabsLayout() {
   const fadeStyle = useAnimatedStyle(() => ({ opacity: returnFade.value }));
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Animated.View style={[{ flex: 1 }, fadeStyle]}>
         <Tabs
-          screenOptions={{ headerShown: false }}
+          // sceneStyle kills the nav-theme's WHITE scene container — the
+          // source of the white flash between screens.
+          screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
           screenLayout={({ children }) => <TabScreenEnter>{children}</TabScreenEnter>}
           tabBar={() => null}
         >
