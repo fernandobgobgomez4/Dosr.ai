@@ -27,35 +27,31 @@ export type SiteLog = {
 export type SiteState = 'today' | 'resting' | 'ready' | 'fresh' | 'overused';
 
 // Coordinates are in viewBox 0 0 100 200, positioned against the body
-// silhouettes below. Calibrated against device screenshots of the rendered
-// figure (screen px ≈ 245 + 4.3·x, 561 + 4.3·y on the reference capture), so
-// each dot sits ON its anatomical landmark:
-//   - delts on the shoulder cap (y≈48), shoulder SubQ on the lateral arm below
-//   - glute IM in the UPPER-outer cheek quadrant (y≈91) — the old y=110 sat on
-//     the fold, and glute-fat y=117 landed on the hamstring
-//   - ventrogluteal on the side hip above/lateral of the cheek (y≈85)
-//   - glute fat mid-cheek, clearly above the fold (y≈101)
-//   - vastus lateralis at OUTER MID-thigh (y≈120) and thigh SubQ center
-//     mid-thigh (y≈125) — the old 138/141 rendered just above the knee
+// silhouettes below. These defaults are USER-PLACED: the developer dragged the
+// right-side dots into position on-device (Adjust mode), the coords were
+// recovered from screenshots via the untouched left-side dots as calibration
+// anchors (±2px fit), and the left side is the exact mirror (x' = 100 − x).
+// Per-user overrides from Adjust mode are stored under `sitePosOverrides` and
+// win over these.
 export const INJECTION_SITES: InjectionSite[] = [
-  { id: 'abd-ul', name: 'Upper Left Abdomen', side: 'L', route: 'SubQ', view: 'front', region: 'abdomen', x: 42, y: 78, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
-  { id: 'abd-ur', name: 'Upper Right Abdomen', side: 'R', route: 'SubQ', view: 'front', region: 'abdomen', x: 58, y: 78, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
-  { id: 'abd-ll', name: 'Lower Left Abdomen', side: 'L', route: 'SubQ', view: 'front', region: 'abdomen', x: 43, y: 91, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
-  { id: 'abd-lr', name: 'Lower Right Abdomen', side: 'R', route: 'SubQ', view: 'front', region: 'abdomen', x: 57, y: 91, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
-  { id: 'thigh-l', name: 'Left Thigh (SubQ)', side: 'L', route: 'SubQ', view: 'front', region: 'thigh', x: 45, y: 125, preferred: ['BPC-157', 'TB-500', 'HCG', 'HGH'] },
-  { id: 'thigh-r', name: 'Right Thigh (SubQ)', side: 'R', route: 'SubQ', view: 'front', region: 'thigh', x: 55, y: 125, preferred: ['BPC-157', 'TB-500', 'HCG', 'HGH'] },
-  { id: 'shoulder-l', name: 'Left Shoulder (SubQ)', side: 'L', route: 'SubQ', view: 'front', region: 'shoulder', x: 23, y: 63, preferred: ['Ipamorelin', 'CJC-1295', 'Selank'] },
-  { id: 'shoulder-r', name: 'Right Shoulder (SubQ)', side: 'R', route: 'SubQ', view: 'front', region: 'shoulder', x: 77, y: 63, preferred: ['Ipamorelin', 'CJC-1295', 'Selank'] },
-  { id: 'glutefat-l', name: 'Left Glute Fat (SubQ)', side: 'L', route: 'SubQ', view: 'back', region: 'glute-fat', x: 42, y: 101, preferred: ['Semaglutide', 'Tirzepatide', 'HCG', 'HGH', 'BPC-157'] },
-  { id: 'glutefat-r', name: 'Right Glute Fat (SubQ)', side: 'R', route: 'SubQ', view: 'back', region: 'glute-fat', x: 58, y: 101, preferred: ['Semaglutide', 'Tirzepatide', 'HCG', 'HGH', 'BPC-157'] },
-  { id: 'delt-l', name: 'Left Deltoid (IM)', side: 'L', route: 'IM', view: 'front', region: 'delt', x: 23, y: 48, preferred: ['Testosterone', 'Test Cyp', 'Test Prop', 'Nandrolone'] },
-  { id: 'delt-r', name: 'Right Deltoid (IM)', side: 'R', route: 'IM', view: 'front', region: 'delt', x: 77, y: 48, preferred: ['Testosterone', 'Test Cyp', 'Test Prop', 'Nandrolone'] },
-  { id: 'vl-l', name: 'Left Vastus Lateralis', side: 'L', route: 'IM', view: 'front', region: 'thigh-im', x: 38, y: 120, preferred: ['Testosterone', 'Test Cyp', 'Nandrolone', 'Trenbolone'] },
-  { id: 'vl-r', name: 'Right Vastus Lateralis', side: 'R', route: 'IM', view: 'front', region: 'thigh-im', x: 62, y: 120, preferred: ['Testosterone', 'Test Cyp', 'Nandrolone', 'Trenbolone'] },
-  { id: 'glute-l', name: 'Left Glute (IM)', side: 'L', route: 'IM', view: 'back', region: 'glute', x: 37, y: 91, preferred: ['Testosterone', 'Test Cyp', 'Test E', 'Nandrolone', 'Trenbolone'] },
-  { id: 'glute-r', name: 'Right Glute (IM)', side: 'R', route: 'IM', view: 'back', region: 'glute', x: 63, y: 91, preferred: ['Testosterone', 'Test Cyp', 'Test E', 'Nandrolone', 'Trenbolone'] },
-  { id: 'vg-l', name: 'Left Ventrogluteal (IM)', side: 'L', route: 'IM', view: 'back', region: 'glute', x: 32, y: 85, preferred: ['Testosterone', 'Nandrolone'] },
-  { id: 'vg-r', name: 'Right Ventrogluteal (IM)', side: 'R', route: 'IM', view: 'back', region: 'glute', x: 68, y: 85, preferred: ['Testosterone', 'Nandrolone'] },
+  { id: 'abd-ul', name: 'Upper Left Abdomen', side: 'L', route: 'SubQ', view: 'front', region: 'abdomen', x: 42.8, y: 78.3, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
+  { id: 'abd-ur', name: 'Upper Right Abdomen', side: 'R', route: 'SubQ', view: 'front', region: 'abdomen', x: 57.2, y: 78.3, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
+  { id: 'abd-ll', name: 'Lower Left Abdomen', side: 'L', route: 'SubQ', view: 'front', region: 'abdomen', x: 43.7, y: 91.3, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
+  { id: 'abd-lr', name: 'Lower Right Abdomen', side: 'R', route: 'SubQ', view: 'front', region: 'abdomen', x: 56.3, y: 91.3, preferred: ['Semaglutide', 'Tirzepatide', 'BPC-157', 'HCG', 'Insulin'] },
+  { id: 'thigh-l', name: 'Left Thigh (SubQ)', side: 'L', route: 'SubQ', view: 'front', region: 'thigh', x: 37, y: 115.5, preferred: ['BPC-157', 'TB-500', 'HCG', 'HGH'] },
+  { id: 'thigh-r', name: 'Right Thigh (SubQ)', side: 'R', route: 'SubQ', view: 'front', region: 'thigh', x: 63, y: 115.5, preferred: ['BPC-157', 'TB-500', 'HCG', 'HGH'] },
+  { id: 'shoulder-l', name: 'Left Shoulder (SubQ)', side: 'L', route: 'SubQ', view: 'front', region: 'shoulder', x: 27, y: 49.7, preferred: ['Ipamorelin', 'CJC-1295', 'Selank'] },
+  { id: 'shoulder-r', name: 'Right Shoulder (SubQ)', side: 'R', route: 'SubQ', view: 'front', region: 'shoulder', x: 73, y: 49.7, preferred: ['Ipamorelin', 'CJC-1295', 'Selank'] },
+  { id: 'glutefat-l', name: 'Left Glute Fat (SubQ)', side: 'L', route: 'SubQ', view: 'back', region: 'glute-fat', x: 39.7, y: 92.3, preferred: ['Semaglutide', 'Tirzepatide', 'HCG', 'HGH', 'BPC-157'] },
+  { id: 'glutefat-r', name: 'Right Glute Fat (SubQ)', side: 'R', route: 'SubQ', view: 'back', region: 'glute-fat', x: 60.3, y: 92.3, preferred: ['Semaglutide', 'Tirzepatide', 'HCG', 'HGH', 'BPC-157'] },
+  { id: 'delt-l', name: 'Left Deltoid (IM)', side: 'L', route: 'IM', view: 'front', region: 'delt', x: 30.3, y: 42.2, preferred: ['Testosterone', 'Test Cyp', 'Test Prop', 'Nandrolone'] },
+  { id: 'delt-r', name: 'Right Deltoid (IM)', side: 'R', route: 'IM', view: 'front', region: 'delt', x: 69.7, y: 42.2, preferred: ['Testosterone', 'Test Cyp', 'Test Prop', 'Nandrolone'] },
+  { id: 'vl-l', name: 'Left Vastus Lateralis', side: 'L', route: 'IM', view: 'front', region: 'thigh-im', x: 37.8, y: 103.8, preferred: ['Testosterone', 'Test Cyp', 'Nandrolone', 'Trenbolone'] },
+  { id: 'vl-r', name: 'Right Vastus Lateralis', side: 'R', route: 'IM', view: 'front', region: 'thigh-im', x: 62.2, y: 103.8, preferred: ['Testosterone', 'Test Cyp', 'Nandrolone', 'Trenbolone'] },
+  { id: 'glute-l', name: 'Left Glute (IM)', side: 'L', route: 'IM', view: 'back', region: 'glute', x: 45.3, y: 96.7, preferred: ['Testosterone', 'Test Cyp', 'Test E', 'Nandrolone', 'Trenbolone'] },
+  { id: 'glute-r', name: 'Right Glute (IM)', side: 'R', route: 'IM', view: 'back', region: 'glute', x: 54.7, y: 96.7, preferred: ['Testosterone', 'Test Cyp', 'Test E', 'Nandrolone', 'Trenbolone'] },
+  { id: 'vg-l', name: 'Left Ventrogluteal (IM)', side: 'L', route: 'IM', view: 'back', region: 'glute', x: 38, y: 102.5, preferred: ['Testosterone', 'Nandrolone'] },
+  { id: 'vg-r', name: 'Right Ventrogluteal (IM)', side: 'R', route: 'IM', view: 'back', region: 'glute', x: 62, y: 102.5, preferred: ['Testosterone', 'Nandrolone'] },
 ];
 
 export const COMPOUND_SITE_HINTS: Record<string, { sites: string[]; route: string; note: string }> = {
