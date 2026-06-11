@@ -3,18 +3,29 @@
 // (App.jsx.txt:12357) plus BodyMap, SelectedSiteCard and SiteLogModal.
 import React, { useMemo, useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
-import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  LinearTransition,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { usePersistentState } from '../../lib/storage';
@@ -56,6 +67,105 @@ const FIGURE: Record<'male' | 'female', { front: string[]; back: string[] }> = {
 };
 const FIGURE_FILL = '#7c7c86';
 
+// ── Draggable dot (adjust mode) ──────────────────────────────────────────────
+// Pixel-space overlay dot the user drags to reposition a site. On release the
+// translation is converted back into viewBox units (scale px/unit) and saved.
+function DraggableDot({
+  site,
+  color,
+  scale,
+  onMove,
+}: {
+  site: InjectionSite;
+  color: string;
+  scale: number;
+  onMove: (id: string, x: number, y: number) => void;
+}) {
+  const tx = useSharedValue(0);
+  const ty = useSharedValue(0);
+  const grabbed = useSharedValue(0);
+  const TOUCH = 34; // touch square (px)
+
+  const commit = (dx: number, dy: number) => {
+    const nx = Math.min(97, Math.max(3, site.x + dx / scale));
+    const ny = Math.min(197, Math.max(3, site.y + dy / scale));
+    haptic('tick');
+    onMove(site.id, Math.round(nx * 10) / 10, Math.round(ny * 10) / 10);
+    // Base position re-renders to the new spot in the same JS batch; zero the
+    // live translation so the dot doesn't double-offset.
+    tx.value = 0;
+    ty.value = 0;
+  };
+
+  const pan = Gesture.Pan()
+    .onBegin(() => {
+      grabbed.value = 1;
+      runOnJS(haptic)('tick');
+    })
+    .onUpdate((e) => {
+      tx.value = e.translationX;
+      ty.value = e.translationY;
+    })
+    .onEnd((e) => {
+      grabbed.value = 0;
+      runOnJS(commit)(e.translationX, e.translationY);
+    })
+    .onFinalize(() => {
+      grabbed.value = 0;
+    });
+
+  const style = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: tx.value },
+      { translateY: ty.value },
+      { scale: 1 + 0.25 * grabbed.value },
+    ],
+  }));
+
+  return (
+    <GestureDetector gesture={pan}>
+      <Animated.View
+        style={[
+          {
+            position: 'absolute',
+            left: site.x * scale - TOUCH / 2,
+            top: site.y * scale - TOUCH / 2,
+            width: TOUCH,
+            height: TOUCH,
+            borderRadius: TOUCH / 2,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          style,
+        ]}
+      >
+        {/* Halo ring marks dots as grabbable */}
+        <View
+          style={{
+            position: 'absolute',
+            width: 28,
+            height: 28,
+            borderRadius: 14,
+            borderWidth: 1.5,
+            borderColor: 'rgba(255,255,255,0.45)',
+            borderStyle: 'dashed',
+          }}
+        />
+        <View
+          style={{
+            width: 15,
+            height: 15,
+            borderRadius: 7.5,
+            backgroundColor: color,
+            borderWidth: 2,
+            borderColor: '#fff',
+          }}
+        />
+      </Animated.View>
+    </GestureDetector>
+  );
+}
+
 // ── Body map ─────────────────────────────────────────────────────────────────
 function BodyMap({
   view,
@@ -63,50 +173,76 @@ function BodyMap({
   sites,
   statuses,
   selectedId,
+  editing,
   onSelectSite,
+  onMoveSite,
 }: {
   view: 'front' | 'back';
   gender: 'male' | 'female';
   sites: InjectionSite[];
   statuses: Record<string, SiteStatus>;
   selectedId: string | null;
+  editing: boolean;
   onSelectSite: (id: string) => void;
+  onMoveSite: (id: string, x: number, y: number) => void;
 }) {
   const shown = sites.filter((s) => s.view === view);
   const figure = (FIGURE[gender] ?? FIGURE.male)[view];
+  // Container is height:420 / aspectRatio:0.5 → 210×420 px over a 100×200
+  // viewBox = 2.1 px/unit; measured at runtime in case the box ever resizes.
+  const [scale, setScale] = useState(2.1);
   return (
-    <View style={{ height: 420, aspectRatio: 0.5, alignSelf: 'center' }}>
+    <View
+      style={{ height: 420, aspectRatio: 0.5, alignSelf: 'center' }}
+      onLayout={(e) => setScale(e.nativeEvent.layout.width / 100)}
+    >
       <Svg width="100%" height="100%" viewBox="0 0 100 200">
         {/* Line-art body figure — recoloured for the dark theme */}
         {figure.map((d, i) => (
           <Path key={i} d={d} fill={FIGURE_FILL} />
         ))}
 
-        {shown.map((s) => {
-          const stat = statuses[s.id];
-          const col = SITE_STATE_COLOR[stat.state];
-          const isSelected = selectedId === s.id;
-          const r = isSelected ? 3.4 : 2.5;
-          return (
-            <React.Fragment key={s.id}>
-              {isSelected && (
-                <Circle cx={s.x} cy={s.y} r={6} fill="none" stroke={col} strokeWidth={0.55} opacity={0.6} />
-              )}
-              <Circle cx={s.x} cy={s.y} r={r + 1.8} fill={col} opacity={0.22} />
-              <Circle
-                cx={s.x}
-                cy={s.y}
-                r={r}
-                fill={col}
-                stroke={isSelected ? '#fff' : 'rgba(255,255,255,0.4)'}
-                strokeWidth={isSelected ? 0.55 : 0.3}
-              />
-              {/* Larger transparent hit target */}
-              <Circle cx={s.x} cy={s.y} r={9} fill="transparent" onPress={() => onSelectSite(s.id)} />
-            </React.Fragment>
-          );
-        })}
+        {!editing &&
+          shown.map((s) => {
+            const stat = statuses[s.id];
+            const col = SITE_STATE_COLOR[stat.state];
+            const isSelected = selectedId === s.id;
+            const r = isSelected ? 3.4 : 2.5;
+            return (
+              <React.Fragment key={s.id}>
+                {isSelected && (
+                  <Circle cx={s.x} cy={s.y} r={6} fill="none" stroke={col} strokeWidth={0.55} opacity={0.6} />
+                )}
+                <Circle cx={s.x} cy={s.y} r={r + 1.8} fill={col} opacity={0.22} />
+                <Circle
+                  cx={s.x}
+                  cy={s.y}
+                  r={r}
+                  fill={col}
+                  stroke={isSelected ? '#fff' : 'rgba(255,255,255,0.4)'}
+                  strokeWidth={isSelected ? 0.55 : 0.3}
+                />
+                {/* Larger transparent hit target */}
+                <Circle cx={s.x} cy={s.y} r={9} fill="transparent" onPress={() => onSelectSite(s.id)} />
+              </React.Fragment>
+            );
+          })}
       </Svg>
+
+      {/* Adjust mode — draggable pixel-space dots replace the SVG ones */}
+      {editing && (
+        <View style={StyleSheet.absoluteFill}>
+          {shown.map((s) => (
+            <DraggableDot
+              key={s.id}
+              site={s}
+              color={SITE_STATE_COLOR[statuses[s.id].state]}
+              scale={scale}
+              onMove={onMoveSite}
+            />
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -863,6 +999,23 @@ export default function SiteTrackerScreen() {
   const [tab, setTab] = useState<'map' | 'history'>('map');
   const [showLog, setShowLog] = useState(false);
 
+  // User-placed dot positions — drag any dot in Adjust mode and it persists
+  // here, overriding the catalogue defaults. Reset clears back to defaults.
+  const [sitePos, setSitePos] = usePersistentState<Record<string, { x: number; y: number }>>(
+    'sitePosOverrides',
+    {},
+  );
+  const [adjusting, setAdjusting] = useState(false);
+  const positionedSites = useMemo(
+    () =>
+      INJECTION_SITES.map((s) =>
+        sitePos[s.id] ? { ...s, x: sitePos[s.id].x, y: sitePos[s.id].y } : s,
+      ),
+    [sitePos],
+  );
+  const moveSite = (id: string, x: number, y: number) =>
+    setSitePos((prev) => ({ ...prev, [id]: { x, y } }));
+
   const statuses = useMemo(() => {
     const out: Record<string, SiteStatus> = {};
     INJECTION_SITES.forEach((site) => {
@@ -872,7 +1025,7 @@ export default function SiteTrackerScreen() {
     return out;
   }, [siteLogs, restPeriods]);
 
-  const visibleSites = INJECTION_SITES.filter((s) => filter === 'all' || s.route === filter);
+  const visibleSites = positionedSites.filter((s) => filter === 'all' || s.route === filter);
   const selected = selectedId ? INJECTION_SITES.find((s) => s.id === selectedId) : null;
   const selStat = selected ? statuses[selected.id] : null;
 
@@ -896,6 +1049,8 @@ export default function SiteTrackerScreen() {
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 138, gap: 12 }}
         showsVerticalScrollIndicator={false}
+        // Dragging dots in Adjust mode must own the touches — scroll resumes on Done.
+        scrollEnabled={!adjusting}
       >
         {/* Header */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
@@ -1098,15 +1253,112 @@ export default function SiteTrackerScreen() {
               <Text style={[sectionLabel, { position: 'absolute', top: 8, left: 14 }]}>
                 {view === 'front' ? 'Anterior' : 'Posterior'} View
               </Text>
-              <Text style={[sectionLabel, { position: 'absolute', top: 8, right: 14 }]}>Tap a site</Text>
+              {/* Adjust toggle — drag dots into place yourself; saves as you go. */}
+              <Pressable
+                onPress={() => {
+                  haptic('light');
+                  setSelectedId(null);
+                  setAdjusting((a) => !a);
+                }}
+                hitSlop={8}
+                style={{
+                  position: 'absolute',
+                  top: 6,
+                  right: 10,
+                  zIndex: 5,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  backgroundColor: adjusting ? colors.em : colors.sub,
+                  borderWidth: 1,
+                  borderColor: adjusting ? colors.em : colors.border,
+                  borderRadius: 8,
+                  paddingVertical: 7,
+                  paddingHorizontal: 11,
+                }}
+              >
+                <Icon
+                  name={adjusting ? 'check' : 'edit'}
+                  size={12}
+                  color={adjusting ? '#000' : colors.mutedHi}
+                  strokeWidth={2.4}
+                />
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '800',
+                    fontFamily: fonts.bold,
+                    color: adjusting ? '#000' : colors.mutedHi,
+                    letterSpacing: 0.3,
+                  }}
+                >
+                  {adjusting ? 'Done' : 'Adjust'}
+                </Text>
+              </Pressable>
               <BodyMap
                 view={view}
                 gender={gender}
                 sites={visibleSites}
                 statuses={statuses}
                 selectedId={selectedId}
+                editing={adjusting}
                 onSelectSite={setSelectedId}
+                onMoveSite={moveSite}
               />
+              {adjusting && (
+                <Animated.View
+                  entering={FadeIn.duration(160)}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    marginTop: 4,
+                    paddingHorizontal: 6,
+                  }}
+                >
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontSize: 11,
+                      color: colors.mutedHi,
+                      fontFamily: fonts.regular,
+                      lineHeight: 16,
+                    }}
+                  >
+                    Drag any dot to where the site sits on your body. Positions save automatically.
+                  </Text>
+                  <Pressable
+                    onPress={() =>
+                      Alert.alert('Reset dot positions', 'Move every dot back to its default spot?', [
+                        { text: 'Cancel', style: 'cancel' },
+                        {
+                          text: 'Reset',
+                          style: 'destructive',
+                          onPress: () => {
+                            haptic('medium');
+                            setSitePos({});
+                          },
+                        },
+                      ])
+                    }
+                    hitSlop={6}
+                    style={{
+                      backgroundColor: colors.sub,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      borderRadius: 8,
+                      paddingVertical: 9,
+                      paddingHorizontal: 13,
+                      minHeight: 38,
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
+                      Reset
+                    </Text>
+                  </Pressable>
+                </Animated.View>
+              )}
             </View>
 
             {/* Legend */}
