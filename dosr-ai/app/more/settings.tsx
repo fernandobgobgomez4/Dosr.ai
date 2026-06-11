@@ -181,11 +181,14 @@ export default function SettingsScreen() {
                 justifyContent: 'space-between',
               }}
             >
-              <Text
-                style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}
-              >
-                🧪 Preview Paywall (dev only)
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+                <Icon name="flask" size={15} color={colors.em} strokeWidth={2} />
+                <Text
+                  style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}
+                >
+                  Preview Paywall (dev only)
+                </Text>
+              </View>
               <Icon name="chevR" size={15} color={colors.muted} strokeWidth={2.2} />
             </Pressable>
           </View>

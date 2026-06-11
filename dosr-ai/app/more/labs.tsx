@@ -1601,7 +1601,7 @@ function BloodworkView() {
           onSave={(draw) => {
             setDraws((prev) => [...prev, { ...draw, id: Date.now() }]);
             setShowUpload(false);
-            win.small({ title: 'Draw logged', emoji: '🩸' });
+            win.small({ title: 'Draw logged', icon: 'droplet' });
           }}
         />
       )}
@@ -1612,7 +1612,7 @@ function BloodworkView() {
           onSave={(draw) => {
             setDraws((prev) => [...prev, { ...draw, id: Date.now() }]);
             setShowManual(false);
-            win.small({ title: 'Draw logged', emoji: '🩸' });
+            win.small({ title: 'Draw logged', icon: 'droplet' });
           }}
         />
       )}

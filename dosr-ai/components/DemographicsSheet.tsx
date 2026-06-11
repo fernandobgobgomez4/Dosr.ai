@@ -98,15 +98,15 @@ function AgeSlider({
   );
 }
 
-// ── Gender chip — emoji + label; pops on select ──────────────────────────────
+// ── Gender chip — ♂/♀ symbol + label; pops on select ─────────────────────────
 function GenderChip({
-  emoji,
+  symbol,
   label,
   selected,
   onPress,
   colors,
 }: {
-  emoji: string;
+  symbol: string;
   label: string;
   selected: boolean;
   onPress: () => void;
@@ -137,7 +137,7 @@ function GenderChip({
           popStyle,
         ]}
       >
-        <Text style={{ fontSize: 15, color: selected ? '#000' : colors.text }}>{emoji}</Text>
+        <Text style={{ fontSize: 15, color: selected ? '#000' : colors.text }}>{symbol}</Text>
         <Text
           style={{
             fontSize: 12,
@@ -590,7 +590,7 @@ export function DemographicsSheet({
                   ).map((g) => (
                     <GenderChip
                       key={g.id}
-                      emoji={g.e}
+                      symbol={g.e}
                       label={g.l}
                       selected={gender === g.id}
                       onPress={() => setGender(g.id)}

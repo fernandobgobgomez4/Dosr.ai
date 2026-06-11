@@ -5,7 +5,7 @@
 // Discover & Messages are intentionally empty-state only: the web ships with
 // no creator/friend backend (creators = []), so those tabs never populate.
 // Feed and Templates carry the real functionality.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Dimensions,
   KeyboardAvoidingView,
@@ -19,18 +19,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, {
-  FadeIn,
-  FadeInDown,
-  FadeOut,
-  LinearTransition,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
+import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
@@ -47,6 +37,7 @@ import { useWinFeedback } from '../../components/winFeedback';
 import { Bounce } from '../../components/Bounce';
 import { COMMUNITY_TEMPLATES, type CommunityTemplate } from '../../lib/communityTemplates';
 import { DOSR_BOT, SAMPLE_CREATORS, type Creator } from '../../lib/creators';
+import { Avatar } from '../../components/Avatar';
 
 // Relative-time label from a millisecond timestamp.
 function fmtTime(ts?: number, fallback = 'now'): string {
@@ -830,7 +821,7 @@ function FeedTab() {
         n.add(id);
         // High-frequency micro-win on LIKE only (not unlike): light haptic +
         // tiny badge, NO mascot. win.tap owns the haptic.
-        win.tap({ emoji: '❤️' });
+        win.tap({ icon: 'heart' });
       }
       return n;
     });
@@ -1833,25 +1824,6 @@ function PostComposer({
 }
 
 // ── Creator avatar ───────────────────────────────────────────────────────────
-function Avatar({ creator, size, radius }: { creator: Creator; size: number; radius: number }) {
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: radius,
-        backgroundColor: creator.color,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <Text style={{ fontSize: size * 0.3, fontWeight: '800', color: '#000', fontFamily: fonts.bold }}>
-        {creator.initials}
-      </Text>
-    </View>
-  );
-}
-
 // ── Discover tab — creator directory ─────────────────────────────────────────
 function DiscoverTab({
   friends,
@@ -2204,501 +2176,6 @@ function MessagesTab({
   );
 }
 
-// ── Message thread — DM view ─────────────────────────────────────────────────
-const QUICK_REACTIONS = ['👍', '❤️', '😂', '🔥', '👀', '💪'];
-
-// "…" typing bubble — three dots pulsing in a wave, styled like an incoming
-// message bubble.
-function TypingDots() {
-  const { colors } = useTheme();
-  const d1 = useSharedValue(0.25);
-  const d2 = useSharedValue(0.25);
-  const d3 = useSharedValue(0.25);
-  useEffect(() => {
-    const wave = () =>
-      withRepeat(withSequence(withTiming(1, { duration: 280 }), withTiming(0.25, { duration: 280 })), -1);
-    d1.value = wave();
-    d2.value = withDelay(140, wave());
-    d3.value = withDelay(280, wave());
-  }, [d1, d2, d3]);
-  const s1 = useAnimatedStyle(() => ({ opacity: d1.value }));
-  const s2 = useAnimatedStyle(() => ({ opacity: d2.value }));
-  const s3 = useAnimatedStyle(() => ({ opacity: d3.value }));
-  const dot = { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.mutedHi };
-  return (
-    <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)} style={{ alignItems: 'flex-start' }}>
-      <View
-        style={{
-          flexDirection: 'row',
-          gap: 4,
-          backgroundColor: colors.card,
-          borderWidth: 1,
-          borderColor: colors.border,
-          borderRadius: 14,
-          borderBottomLeftRadius: 4,
-          paddingVertical: 12,
-          paddingHorizontal: 14,
-        }}
-      >
-        <Animated.View style={[dot, s1]} />
-        <Animated.View style={[dot, s2]} />
-        <Animated.View style={[dot, s3]} />
-      </View>
-    </Animated.View>
-  );
-}
-
-function MessageThread({
-  creator,
-  thread,
-  typing,
-  onClose,
-  onSend,
-  onToggleReaction,
-  onOpenProfile,
-}: {
-  creator: Creator;
-  thread: ChatMessage[];
-  typing?: boolean;
-  onClose: () => void;
-  onSend: (msg: { body?: string; image?: string; replyTo?: ChatMessage['replyTo'] }) => void;
-  onToggleReaction: (msgId: string, emoji: string) => void;
-  onOpenProfile: () => void;
-}) {
-  const { colors } = useTheme();
-  const [draft, setDraft] = useState('');
-  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
-  const [reactionFor, setReactionFor] = useState<string | null>(null);
-  const [pendingImage, setPendingImage] = useState<string | null>(null);
-  const scrollRef = useRef<ScrollView>(null);
-  const firstName = creator.name.split(' ')[0];
-
-  useEffect(() => {
-    const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
-    return () => clearTimeout(t);
-  }, [thread.length, pendingImage, typing]);
-
-  const send = () => {
-    if (!draft.trim() && !pendingImage) return;
-    onSend({
-      body: draft.trim() || undefined,
-      image: pendingImage || undefined,
-      replyTo: replyTo
-        ? { id: replyTo.id, body: replyTo.body || (replyTo.image ? '[image]' : ''), fromSelf: replyTo.fromSelf }
-        : undefined,
-    });
-    setDraft('');
-    setPendingImage(null);
-    setReplyTo(null);
-  };
-
-  const pickImage = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return;
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
-    if (res.canceled || !res.assets?.[0]) return;
-    const asset = res.assets[0];
-    // Copy into the document directory so the URI survives — threads persist.
-    let uri = asset.uri;
-    try {
-      const ext = (asset.uri.split('.').pop() || 'jpg').split('?')[0];
-      const dest = `${FileSystem.documentDirectory}dm_${Date.now()}.${ext}`;
-      await FileSystem.copyAsync({ from: asset.uri, to: dest });
-      uri = dest;
-    } catch {
-      // Copy failed — fall back to the picker URI.
-    }
-    setPendingImage(uri);
-  };
-
-  const canSend = !!draft.trim() || !!pendingImage;
-
-  return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
-          <Pressable style={{ flex: 1 }} onPress={onClose} />
-          <View
-            style={{
-              backgroundColor: colors.surface,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
-              borderWidth: 1,
-              borderColor: colors.border,
-              height: '84%',
-              paddingHorizontal: 16,
-              paddingTop: 12,
-              paddingBottom: 16,
-            }}
-          >
-            <View
-              style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 12 }}
-            />
-
-            {/* Header */}
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 11,
-                paddingBottom: 14,
-                borderBottomWidth: 1,
-                borderBottomColor: colors.sub,
-                marginBottom: 14,
-              }}
-            >
-              <Pressable
-                onPress={onClose}
-                hitSlop={6}
-                style={{
-                  backgroundColor: colors.sub,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 10,
-                  width: 40,
-                  height: 40,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="chevL" size={14} color={colors.muted} />
-              </Pressable>
-              <Pressable onPress={onOpenProfile} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
-                <Avatar creator={creator} size={38} radius={11} />
-                <Text
-                  style={{ fontSize: 13.5, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.27 }}
-                >
-                  {creator.name}
-                </Text>
-                <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
-                  {creator.handle}
-                </Text>
-              </Pressable>
-              {/* Explicit profile button — the centered header is also tappable
-                  but isn't discoverable enough on its own. */}
-              <Pressable
-                onPress={onOpenProfile}
-                accessibilityLabel="View profile"
-                hitSlop={6}
-                style={{
-                  backgroundColor: colors.sub,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 10,
-                  width: 40,
-                  height: 40,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="user" size={14} color={colors.muted} />
-              </Pressable>
-            </View>
-
-            {/* Messages */}
-            <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ gap: 10, paddingBottom: 6 }}>
-              {thread.length === 0 ? (
-                <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 40 }}>
-                  <Avatar creator={creator} size={54} radius={14} />
-                  <Text
-                    style={{ fontSize: 14, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, marginTop: 14, marginBottom: 4 }}
-                  >
-                    Start a conversation
-                  </Text>
-                  <Text
-                    style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 17, textAlign: 'center', maxWidth: 240 }}
-                  >
-                    Send a message to {firstName} to talk about protocols, results, or ask questions.
-                  </Text>
-                </View>
-              ) : (
-                thread.map((m) => (
-                  <View key={m.id} style={{ alignItems: m.fromSelf ? 'flex-end' : 'flex-start', gap: 3 }}>
-                    {m.replyTo && (
-                      <View
-                        style={{
-                          maxWidth: '60%',
-                          backgroundColor: colors.bg,
-                          borderWidth: 1,
-                          borderColor: colors.border,
-                          borderLeftWidth: 2,
-                          borderLeftColor: colors.em,
-                          borderRadius: 8,
-                          paddingVertical: 4,
-                          paddingHorizontal: 8,
-                        }}
-                      >
-                        <Text numberOfLines={1} style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.regular, fontStyle: 'italic' }}>
-                          ↪ {m.replyTo.fromSelf ? 'You' : firstName}: {m.replyTo.body}
-                        </Text>
-                      </View>
-                    )}
-                    <View style={{ maxWidth: '78%' }}>
-                      {reactionFor === m.id && (
-                        <View
-                          style={{
-                            position: 'absolute',
-                            bottom: '100%',
-                            marginBottom: 4,
-                            [m.fromSelf ? 'right' : 'left']: 0,
-                            flexDirection: 'row',
-                            gap: 3,
-                            backgroundColor: colors.surface,
-                            borderWidth: 1,
-                            borderColor: colors.border,
-                            borderRadius: 18,
-                            paddingVertical: 5,
-                            paddingHorizontal: 7,
-                            zIndex: 20,
-                          }}
-                        >
-                          {QUICK_REACTIONS.map((emoji) => {
-                            const active = m.reactions.includes(emoji);
-                            return (
-                              <Pressable
-                                key={emoji}
-                                onPress={() => {
-                                  onToggleReaction(m.id, emoji);
-                                  setReactionFor(null);
-                                }}
-                                hitSlop={6}
-                                style={{
-                                  width: 30,
-                                  height: 30,
-                                  borderRadius: 15,
-                                  backgroundColor: active ? colors.emDim : 'transparent',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                }}
-                              >
-                                <Text style={{ fontSize: 16 }}>{emoji}</Text>
-                              </Pressable>
-                            );
-                          })}
-                          <View style={{ width: 1, backgroundColor: colors.border, marginVertical: 4 }} />
-                          <Pressable
-                            onPress={() => {
-                              setReplyTo(m);
-                              setReactionFor(null);
-                            }}
-                            hitSlop={6}
-                            style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}
-                          >
-                            <Icon name="reply" size={14} color={colors.mutedHi} strokeWidth={2} />
-                          </Pressable>
-                        </View>
-                      )}
-                      <Pressable
-                        onPress={() => setReactionFor(reactionFor === m.id ? null : m.id)}
-                        style={{
-                          backgroundColor: m.fromSelf ? colors.em : colors.card,
-                          borderWidth: m.fromSelf ? 0 : 1,
-                          borderColor: colors.border,
-                          borderTopLeftRadius: 14,
-                          borderTopRightRadius: 14,
-                          borderBottomLeftRadius: m.fromSelf ? 14 : 4,
-                          borderBottomRightRadius: m.fromSelf ? 4 : 14,
-                          padding: m.image ? 4 : 9,
-                          paddingHorizontal: m.image ? 4 : 12,
-                        }}
-                      >
-                        {!!m.image && (
-                          <Image
-                            source={{ uri: m.image }}
-                            style={{ width: 200, height: 200, borderRadius: 10, marginBottom: m.body ? 6 : 2 }}
-                            contentFit="cover"
-                          />
-                        )}
-                        {!!m.body && (
-                          <Text
-                            style={{
-                              fontSize: 13,
-                              lineHeight: 19,
-                              fontFamily: fonts.regular,
-                              fontWeight: '500',
-                              color: m.fromSelf ? '#000' : colors.text,
-                              paddingHorizontal: m.image ? 6 : 0,
-                            }}
-                          >
-                            {m.body}
-                          </Text>
-                        )}
-                        <Text
-                          style={{
-                            fontSize: 9.5,
-                            marginTop: 3,
-                            fontFamily: fonts.mono,
-                            color: m.fromSelf ? 'rgba(0,0,0,0.5)' : colors.mutedHi,
-                            textAlign: m.fromSelf ? 'right' : 'left',
-                            paddingHorizontal: m.image ? 6 : 0,
-                          }}
-                        >
-                          {fmtTime(m.ts)}
-                        </Text>
-                      </Pressable>
-                    </View>
-                    {m.reactions.length > 0 && (
-                      <View style={{ flexDirection: 'row', gap: 3, flexWrap: 'wrap' }}>
-                        {[...new Set(m.reactions)].map((emoji) => (
-                          <Pressable
-                            key={emoji}
-                            onPress={() => onToggleReaction(m.id, emoji)}
-                            hitSlop={6}
-                            style={{
-                              backgroundColor: colors.bg,
-                              borderWidth: 1,
-                              borderColor: colors.border,
-                              borderRadius: 10,
-                              paddingVertical: 1,
-                              paddingHorizontal: 6,
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              gap: 3,
-                            }}
-                          >
-                            <Text style={{ fontSize: 11 }}>{emoji}</Text>
-                            <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.mono }}>
-                              {m.reactions.filter((r) => r === emoji).length}
-                            </Text>
-                          </Pressable>
-                        ))}
-                      </View>
-                    )}
-                  </View>
-                ))
-              )}
-              {typing && <TypingDots />}
-            </ScrollView>
-
-            {/* Reply preview */}
-            {replyTo && (
-              <View
-                style={{
-                  backgroundColor: colors.bg,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderLeftWidth: 3,
-                  borderLeftColor: colors.em,
-                  borderRadius: 8,
-                  paddingVertical: 6,
-                  paddingHorizontal: 9,
-                  marginBottom: 6,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 8,
-                }}
-              >
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text
-                    style={{ fontSize: 9.5, color: colors.em, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.57, textTransform: 'uppercase' }}
-                  >
-                    Replying to {replyTo.fromSelf ? 'yourself' : firstName}
-                  </Text>
-                  <Text numberOfLines={1} style={{ fontSize: 11, color: colors.text, marginTop: 1, fontFamily: fonts.regular }}>
-                    {replyTo.body || (replyTo.image ? '[image]' : '')}
-                  </Text>
-                </View>
-                <Pressable onPress={() => setReplyTo(null)} hitSlop={12}>
-                  <Icon name="x" size={12} color={colors.muted} />
-                </Pressable>
-              </View>
-            )}
-
-            {/* Pending image */}
-            {pendingImage && (
-              <View style={{ marginBottom: 6, alignSelf: 'flex-end' }}>
-                <Image
-                  source={{ uri: pendingImage }}
-                  style={{ width: 120, height: 120, borderRadius: 10, borderWidth: 1, borderColor: colors.border }}
-                  contentFit="cover"
-                />
-                <Pressable
-                  onPress={() => setPendingImage(null)}
-                  hitSlop={8}
-                  style={{
-                    position: 'absolute',
-                    top: 4,
-                    right: 4,
-                    backgroundColor: 'rgba(0,0,0,0.7)',
-                    width: 22,
-                    height: 22,
-                    borderRadius: 11,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Icon name="x" size={11} color="#fff" />
-                </Pressable>
-              </View>
-            )}
-
-            {/* Composer */}
-            <View
-              style={{
-                flexDirection: 'row',
-                gap: 7,
-                alignItems: 'center',
-                paddingTop: 12,
-                borderTopWidth: 1,
-                borderTopColor: colors.sub,
-              }}
-            >
-              <Pressable
-                onPress={pickImage}
-                style={{
-                  backgroundColor: colors.card,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 11,
-                  width: 42,
-                  height: 42,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="camera" size={16} color={colors.mutedHi} strokeWidth={1.8} />
-              </Pressable>
-              <TextInput
-                value={draft}
-                onChangeText={setDraft}
-                placeholder={`Message ${firstName}…`}
-                placeholderTextColor={colors.muted}
-                style={{
-                  flex: 1,
-                  backgroundColor: colors.bg,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 11,
-                  paddingVertical: 11,
-                  paddingHorizontal: 13,
-                  color: colors.white,
-                  fontSize: 13,
-                  fontFamily: fonts.regular,
-                  fontWeight: '500',
-                }}
-              />
-              <Pressable
-                onPress={send}
-                disabled={!canSend}
-                style={{
-                  backgroundColor: canSend ? colors.em : colors.sub,
-                  borderRadius: 11,
-                  width: 42,
-                  height: 42,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="send" size={16} color={canSend ? '#000' : colors.muted} strokeWidth={2.2} />
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
-  );
-}
-
 // ── Creator profile sheet ────────────────────────────────────────────────────
 function CreatorSheet({ creator, onClose }: { creator: Creator; onClose: () => void }) {
   const { colors } = useTheme();
@@ -2921,87 +2398,11 @@ export default function SocialScreen() {
     socialFriends: friends,
     setSocialFriends: setFriends,
     socialThreads: threads,
-    setSocialThreads: setThreads,
   } = useAppData();
+  const router = useRouter();
   const [tab, setTab] = useState('feed');
   const [showCompose, setShowCompose] = useState(false);
-  const [openThreadId, setOpenThreadId] = useState<string | null>(null);
   const [openedCreatorId, setOpenedCreatorId] = useState<string | null>(null);
-
-  // ── DOSR Bot — local test partner for the messaging UX ─────────────────────
-  // Replies a couple seconds after you message it (with a typing indicator),
-  // occasionally quote-replies and reacts, so send/reply/reaction/typing UI can
-  // all be exercised without a friend backend.
-  const [botTyping, setBotTyping] = useState(false);
-  const botLineIdx = useRef(0);
-  const botTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  useEffect(() => () => botTimers.current.forEach(clearTimeout), []);
-
-  const BOT_LINES = [
-    'Test received, loud and clear. Send another?',
-    'Copy that 💪 Try long-pressing this bubble to react to it.',
-    'Yep, that came through instantly.',
-    'Try sending a photo next — the picker is wired up.',
-    'Swipe to reply works too — long-press a message and hit reply.',
-    'Still here. Thread scrolls clean, right?',
-    'Roger that. Close me and reopen — messages persist.',
-    'Looks good from here. What else you got?',
-  ];
-
-  const scheduleBotReply = (sent: { body?: string; image?: string }) => {
-    const tType = setTimeout(() => setBotTyping(true), 600);
-    const wait = 1500 + Math.random() * 1400;
-    const tReply = setTimeout(() => {
-      setBotTyping(false);
-      setThreads((prev) => {
-        const cur = prev[DOSR_BOT.id] || [];
-        const lastSelf = [...cur].reverse().find((m) => m.fromSelf);
-        const idx = botLineIdx.current++;
-        const body =
-          sent.image && !sent.body
-            ? 'Nice photo 📸 — image sending works.'
-            : BOT_LINES[idx % BOT_LINES.length];
-        const reply: ChatMessage = {
-          id: `m_bot_${Date.now()}`,
-          ts: Date.now(),
-          fromSelf: false,
-          reactions: [],
-          body,
-          // Every third reply quotes your message so the reply UI gets used.
-          replyTo:
-            idx % 3 === 2 && lastSelf?.body
-              ? { id: lastSelf.id, body: lastSelf.body, fromSelf: true }
-              : undefined,
-        };
-        // ~1 in 3: the bot also drops a reaction on your message.
-        const withReact =
-          lastSelf && Math.random() < 0.35 && !lastSelf.reactions.includes('🔥')
-            ? cur.map((m) => (m.id === lastSelf.id ? { ...m, reactions: [...m.reactions, '🔥'] } : m))
-            : cur;
-        return { ...prev, [DOSR_BOT.id]: [...withReact, reply] };
-      });
-    }, 600 + wait);
-    botTimers.current.push(tType, tReply);
-  };
-
-  // Opening the bot for the first time seeds its greeting.
-  const openThread = (id: string) => {
-    if (id === DOSR_BOT.id && (threads[DOSR_BOT.id] || []).length === 0) {
-      setThreads((prev) => ({
-        ...prev,
-        [DOSR_BOT.id]: [
-          {
-            id: 'm_bot_hello',
-            ts: Date.now(),
-            fromSelf: false,
-            reactions: [],
-            body: "Hey! I'm the DOSR test bot 🤖 Send me anything — text, photos, replies, reactions — and I'll answer in a couple seconds so you can feel out the chat.",
-          },
-        ],
-      }));
-    }
-    setOpenThreadId(id);
-  };
 
   const toggleFriend = (id: string) =>
     setFriends((s) => {
@@ -3011,46 +2412,12 @@ export default function SocialScreen() {
       } else {
         n.add(id);
         // Routine win on ADD only (not remove). win.small owns the haptic.
-        win.small({ title: 'Friend added', emoji: '🤝' });
+        win.small({ title: 'Friend added', icon: 'users' });
       }
       return n;
     });
-  const addMessage = (
-    creatorId: string,
-    msg: { body?: string; image?: string; replyTo?: ChatMessage['replyTo'] },
-  ) =>
-    setThreads((prev) => ({
-      ...prev,
-      [creatorId]: [
-        ...(prev[creatorId] || []),
-        {
-          id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          ts: Date.now(),
-          fromSelf: true,
-          reactions: [],
-          ...msg,
-        },
-      ],
-    }));
-  const toggleMessageReaction = (creatorId: string, msgId: string, emoji: string) =>
-    setThreads((prev) => ({
-      ...prev,
-      [creatorId]: (prev[creatorId] || []).map((m) =>
-        m.id !== msgId
-          ? m
-          : {
-              ...m,
-              reactions: m.reactions.includes(emoji)
-                ? m.reactions.filter((r) => r !== emoji)
-                : [...m.reactions, emoji],
-            },
-      ),
-    }));
-
-  const directory = [DOSR_BOT, ...SAMPLE_CREATORS];
-  const threadCreator = openThreadId ? directory.find((c) => c.id === openThreadId) : null;
   const sheetCreator = openedCreatorId
-    ? directory.find((c) => c.id === openedCreatorId)
+    ? [DOSR_BOT, ...SAMPLE_CREATORS].find((c) => c.id === openedCreatorId)
     : null;
 
   return (
@@ -3168,11 +2535,15 @@ export default function SocialScreen() {
               friends={friends}
               onToggleFriend={toggleFriend}
               onOpenCreator={setOpenedCreatorId}
-              onOpenThread={setOpenThreadId}
+              onOpenThread={(id) => router.push(`/message/${id}` as never)}
             />
           )}
           {tab === 'messages' && (
-            <MessagesTab friends={friends} threads={threads} onOpenThread={openThread} />
+            <MessagesTab
+              friends={friends}
+              threads={threads}
+              onOpenThread={(id) => router.push(`/message/${id}` as never)}
+            />
           )}
           {tab === 'templates' && <TemplatesTab />}
         </Animated.View>
@@ -3200,27 +2571,12 @@ export default function SocialScreen() {
             // the haptic (composer CTA is haptic={null}).
             win.milestone({
               title: 'Posted!',
-              emoji: '📣',
+              icon: 'share',
               pose: 'cheering',
               line: 'Shared with the community.',
             });
             setShowCompose(false);
           }}
-        />
-      )}
-
-      {threadCreator && (
-        <MessageThread
-          creator={threadCreator}
-          thread={threads[threadCreator.id] || []}
-          typing={threadCreator.id === DOSR_BOT.id && botTyping}
-          onClose={() => setOpenThreadId(null)}
-          onSend={(msg) => {
-            addMessage(threadCreator.id, msg);
-            if (threadCreator.id === DOSR_BOT.id) scheduleBotReply(msg);
-          }}
-          onToggleReaction={(mid, emoji) => toggleMessageReaction(threadCreator.id, mid, emoji)}
-          onOpenProfile={() => setOpenedCreatorId(threadCreator.id)}
         />
       )}
 

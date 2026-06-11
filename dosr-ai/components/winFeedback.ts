@@ -19,11 +19,12 @@ import { useMemo } from 'react';
 import { useCelebrate } from './Celebration';
 import { useMascot, type MascotPose } from './Mascot';
 import { haptic } from '../lib/haptics';
+import type { IconName } from './Icon';
 
 export type WinOpts = {
   title?: string;
   body?: string;
-  emoji?: string;
+  icon?: IconName; // glyph tagging the win type (app symbol set, not emoji)
   pose?: MascotPose; // mascot pose for the reaction
   line?: string; // optional mascot speech-bubble line (milestone/big)
   anchor?: { x: number; y: number }; // where the inline badge floats up from
@@ -44,7 +45,7 @@ export function useWinFeedback() {
         celebrate({
           level: 'inline',
           title: opts.title ?? '+1',
-          emoji: opts.emoji,
+          icon: opts.icon,
           anchor: opts.anchor,
         });
       },
@@ -55,7 +56,7 @@ export function useWinFeedback() {
         celebrate({
           level: 'inline',
           title: opts.title ?? 'Logged',
-          emoji: opts.emoji,
+          icon: opts.icon,
           anchor: opts.anchor,
         });
         reactMascot(opts.pose ?? 'happy', 1300);
@@ -68,7 +69,7 @@ export function useWinFeedback() {
           level: 'toast',
           title: opts.title ?? 'Nice work!',
           body: opts.body,
-          emoji: opts.emoji,
+          icon: opts.icon,
         });
         reactMascot(opts.pose ?? 'cheering', 2000);
         if (opts.line) {
@@ -83,7 +84,7 @@ export function useWinFeedback() {
           level: 'modal',
           title: opts.title ?? 'Milestone!',
           body: opts.body,
-          emoji: opts.emoji,
+          icon: opts.icon,
           confetti: opts.confetti ?? true,
           dismissLabel: opts.dismissLabel,
         });

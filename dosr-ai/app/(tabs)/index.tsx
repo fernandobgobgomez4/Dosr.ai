@@ -237,7 +237,7 @@ export default function HomeScreen() {
     }
 
     // Inline "+1" badge.
-    celebrate({ level: 'inline', title: '+1', emoji: '💉' });
+    celebrate({ level: 'inline', title: '+1', icon: 'vial' });
 
     // Toast — complete-the-day takes priority over first-of-day.
     if (willCompleteDay) {
@@ -245,14 +245,14 @@ export default function HomeScreen() {
         level: 'toast',
         title: 'Day complete!',
         body: 'All scheduled doses logged.',
-        emoji: '🔥',
+        icon: 'flame',
       });
     } else if (willBeFirstToday) {
       celebrate({
         level: 'toast',
         title: 'First dose logged',
         body: 'Streak alive for today.',
-        emoji: '✅',
+        icon: 'check',
       });
     }
 
@@ -262,7 +262,7 @@ export default function HomeScreen() {
         level: 'modal',
         title: `${newStreak}-day streak!`,
         body: 'You earned this. Keep showing up.',
-        emoji: '🔥',
+        icon: 'flame',
         confetti: true,
         dismissLabel: 'Onward',
       });

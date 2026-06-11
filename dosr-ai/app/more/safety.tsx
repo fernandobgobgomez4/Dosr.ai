@@ -307,7 +307,7 @@ function LogSymptomSheet({
 
   const save = () => {
     if (!picked) return;
-    win.small({ title: 'Check-in saved', emoji: '📝' });
+    win.small({ title: 'Check-in saved', icon: 'edit' });
     onSave({
       id: `s${Date.now()}`,
       date,

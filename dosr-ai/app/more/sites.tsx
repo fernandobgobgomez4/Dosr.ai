@@ -457,7 +457,7 @@ function SiteLogModal({
 
   const submit = () => {
     if (!valid || !selectedSite) return;
-    win.small({ title: 'Site logged', emoji: '📍' });
+    win.small({ title: 'Site logged', icon: 'body' });
     onSave({
       id: `sl${Date.now()}`,
       siteId,

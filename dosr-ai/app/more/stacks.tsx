@@ -1753,7 +1753,7 @@ export default function StacksScreen() {
             addProtocol(p);
             win.milestone({
               title: 'Stack created!',
-              emoji: '🧬',
+              icon: 'dna',
               pose: 'cheering',
               line: 'Your protocol is live.',
             });
@@ -1772,7 +1772,7 @@ export default function StacksScreen() {
               weeks: showTemplate.weeks ?? undefined,
               startDate: new Date().toISOString(),
             } as Omit<Protocol, 'id'>);
-            win.milestone({ title: 'Template added!', emoji: '🧬', pose: 'cheering' });
+            win.milestone({ title: 'Template added!', icon: 'dna', pose: 'cheering' });
             setShowTemplate(null);
           }}
         />

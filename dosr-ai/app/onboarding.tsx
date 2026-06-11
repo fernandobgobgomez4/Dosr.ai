@@ -23,7 +23,7 @@ import { usePersistentState } from '../lib/storage';
 import { fonts } from '../lib/theme';
 import { compoundByName } from '../lib/compounds';
 import { DosrLogo, DosrWordmark } from '../components/Brand';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { Bounce } from '../components/Bounce';
 import { useSelectPop } from '../components/SelectPop';
 import { useWinFeedback } from '../components/winFeedback';
@@ -39,14 +39,14 @@ const STARTER_PROTOCOLS: Record<string, { l: string; sub: string; cmpds: string[
 };
 
 const GOAL_OPTIONS = [
-  { id: 'recovery', l: 'Recovery', e: '💪' },
-  { id: 'healing', l: 'Healing', e: '🩹' },
-  { id: 'gh', l: 'GH Optimization', e: '⚡' },
-  { id: 'cognition', l: 'Cognition', e: '🧠' },
-  { id: 'sleep', l: 'Sleep', e: '🌙' },
-  { id: 'longevity', l: 'Anti-aging', e: '✨' },
-  { id: 'composition', l: 'Body Comp', e: '🔥' },
-  { id: 'immune', l: 'Immune', e: '🛡️' },
+  { id: 'recovery', l: 'Recovery', ic: 'activity' as const },
+  { id: 'healing', l: 'Healing', ic: 'heart' as const },
+  { id: 'gh', l: 'GH Optimization', ic: 'spark' as const },
+  { id: 'cognition', l: 'Cognition', ic: 'eye' as const },
+  { id: 'sleep', l: 'Sleep', ic: 'clock' as const },
+  { id: 'longevity', l: 'Anti-aging', ic: 'star' as const },
+  { id: 'composition', l: 'Body Comp', ic: 'flame' as const },
+  { id: 'immune', l: 'Immune', ic: 'shield' as const },
 ];
 
 const COMMON_COMPOUNDS = [
@@ -56,9 +56,9 @@ const COMMON_COMPOUNDS = [
 ];
 
 const EXP_OPTIONS = [
-  { id: 'new', l: 'New to peptides', sub: 'Just researching or starting soon', e: '🌱' },
-  { id: 'some', l: 'Some experience', sub: 'Ran a cycle or two, learning the math', e: '📚' },
-  { id: 'adv', l: 'Advanced', sub: 'Multi-compound stacks, blends, blood work', e: '🎯' },
+  { id: 'new', l: 'New to peptides', sub: 'Just researching or starting soon', ic: 'spark' as const },
+  { id: 'some', l: 'Some experience', sub: 'Ran a cycle or two, learning the math', ic: 'book' as const },
+  { id: 'adv', l: 'Advanced', sub: 'Multi-compound stacks, blends, blood work', ic: 'badge' as const },
 ];
 
 const TOTAL = 7;
@@ -202,7 +202,7 @@ function GoalChip({
   selected,
   onToggle,
 }: {
-  goal: { id: string; l: string; e: string };
+  goal: { id: string; l: string; ic: IconName };
   selected: boolean;
   onToggle: (id: string) => void;
 }) {
@@ -224,7 +224,20 @@ function GoalChip({
       }}
     >
       <Animated.View style={[{ alignItems: 'center' }, popStyle]}>
-        <Text style={{ fontSize: 26 }}>{goal.e}</Text>
+        <View
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: 11,
+            backgroundColor: selected ? colors.em : colors.sub,
+            borderWidth: 1,
+            borderColor: selected ? colors.em : colors.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon name={goal.ic} size={19} color={selected ? '#000' : colors.mutedHi} strokeWidth={2} />
+        </View>
         <Text
           style={{
             fontSize: 12,
@@ -321,7 +334,7 @@ export default function Onboarding() {
     setOnboarded(true);
     win.big({
       title: 'Welcome to DOSR.AI!',
-      emoji: '🎉',
+      icon: 'spark',
       confetti: true,
       line: "You're all set — let's get started.",
     });
@@ -630,7 +643,20 @@ export default function Onboarding() {
                           gap: 13,
                         }}
                       >
-                        <Text style={{ fontSize: 22 }}>{o.e}</Text>
+                        <View
+                          style={{
+                            width: 38,
+                            height: 38,
+                            borderRadius: 10,
+                            backgroundColor: sel ? colors.em : colors.sub,
+                            borderWidth: 1,
+                            borderColor: sel ? colors.em : colors.border,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Icon name={o.ic} size={17} color={sel ? '#000' : colors.mutedHi} strokeWidth={2} />
+                        </View>
                         <View style={{ flex: 1 }}>
                           <Text
                             style={{

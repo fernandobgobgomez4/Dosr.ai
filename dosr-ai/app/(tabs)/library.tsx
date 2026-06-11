@@ -344,7 +344,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
           style: 'destructive',
           onPress: () => {
             removeCustomCompound(compound.id);
-            win.small({ title: 'Compound deleted', emoji: '🗑️' });
+            win.small({ title: 'Compound deleted', icon: 'x' });
             onBack();
           },
         },
@@ -397,7 +397,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
       }
       stackName = target?.name ?? 'stack';
     }
-    win.small({ title: 'Added to stack', emoji: '➕' });
+    win.small({ title: 'Added to stack', icon: 'plus' });
     setPickerOpen(false);
     setJustAdded(stackName);
     setTimeout(() => setJustAdded(null), 2400);
@@ -1117,7 +1117,7 @@ function CustomCompoundSheet({
 
   const save = () => {
     if (!valid) return;
-    win.small({ title: 'Compound added', emoji: '🧪' });
+    win.small({ title: 'Compound added', icon: 'flask' });
     onSave({
       id: 1000 + Date.now(),
       name: name.trim(),

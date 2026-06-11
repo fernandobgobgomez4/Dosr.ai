@@ -1561,12 +1561,12 @@ export default function NutritionScreen() {
       win.milestone({
         title: 'Daily goal hit!',
         body: `You reached your ${Math.round(goalCal)} kcal target.`,
-        emoji: '🎯',
+        icon: 'check',
         pose: 'cheering',
         line: "Nailed your calories today — that's how it's done.",
       });
     } else {
-      win.small({ title: 'Logged', emoji: '🍽️' });
+      win.small({ title: 'Logged', icon: 'flame' });
     }
   };
 
