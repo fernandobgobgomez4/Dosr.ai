@@ -14,7 +14,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Animated, {
   FadeIn,
@@ -38,6 +38,7 @@ import { fonts, TYPE } from '../../lib/theme';
 import { DOSR_BOT, SAMPLE_CREATORS, type Creator } from '../../lib/creators';
 import { Avatar } from '../../components/Avatar';
 import { Icon } from '../../components/Icon';
+import { TAB_BAR_VISUAL_HEIGHT } from '../../components/TabBar';
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '🔥', '👀', '💪'];
 
@@ -79,20 +80,20 @@ function TypingDots() {
   const s1 = useAnimatedStyle(() => ({ opacity: d1.value }));
   const s2 = useAnimatedStyle(() => ({ opacity: d2.value }));
   const s3 = useAnimatedStyle(() => ({ opacity: d3.value }));
-  const dot = { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.mutedHi };
+  const dot = { width: 7, height: 7, borderRadius: 3.5, backgroundColor: colors.mutedHi };
   return (
     <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)} style={{ alignItems: 'flex-start' }}>
       <View
         style={{
           flexDirection: 'row',
-          gap: 4,
+          gap: 5,
           backgroundColor: colors.card,
           borderWidth: 1,
           borderColor: colors.border,
-          borderRadius: 14,
-          borderBottomLeftRadius: 4,
-          paddingVertical: 12,
-          paddingHorizontal: 14,
+          borderRadius: 18,
+          borderBottomLeftRadius: 5,
+          paddingVertical: 13,
+          paddingHorizontal: 15,
         }}
       >
         <Animated.View style={[dot, s1]} />
@@ -106,6 +107,7 @@ function TypingDots() {
 export default function MessageThreadScreen() {
   const { colors } = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { socialThreads: threads, setSocialThreads: setThreads } = useAppData();
 
@@ -128,9 +130,12 @@ export default function MessageThreadScreen() {
   const botTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => () => botTimers.current.forEach(clearTimeout), []);
 
-  // Composer keyboard handling: the big bottom reserve only exists to clear
-  // the floating TabBar; collapse it while the keyboard covers that zone.
+  // Composer clearance: with the keyboard closed it clears EXACTLY the
+  // floating TabBar (visual height + home-indicator inset + breathing room) —
+  // a flat 138 reserve left a dead void above the bar. With the keyboard up,
+  // the keyboard covers that zone, so collapse to a small pad and sit flush.
   const [kbVisible, setKbVisible] = useState(false);
+  const barClearance = TAB_BAR_VISUAL_HEIGHT + insets.bottom + 12;
   useEffect(() => {
     const showEv = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEv = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
@@ -164,7 +169,7 @@ export default function MessageThreadScreen() {
   useEffect(() => {
     const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
     return () => clearTimeout(t);
-  }, [thread.length, pendingImage, botTyping]);
+  }, [thread.length, pendingImage, botTyping, kbVisible]);
 
   const addMessage = (msg: { body?: string; image?: string; replyTo?: ChatMessage['replyTo'] }) => {
     if (!creator) return;
@@ -295,12 +300,13 @@ export default function MessageThreadScreen() {
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 11,
+            gap: 12,
             paddingHorizontal: 16,
             paddingTop: 10,
-            paddingBottom: 12,
+            paddingBottom: 13,
             borderBottomWidth: 1,
             borderBottomColor: colors.sub,
+            backgroundColor: colors.bg,
           }}
         >
           <Pressable
@@ -325,10 +331,10 @@ export default function MessageThreadScreen() {
               haptic('tick');
               setShowProfile(true);
             }}
-            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11 }}
           >
             <View>
-              <Avatar creator={creator} size={40} radius={12} />
+              <Avatar creator={creator} size={42} radius={13} />
               {/* Presence dot — the bot is always "online". */}
               {creator.id === DOSR_BOT.id && (
                 <View
@@ -336,11 +342,11 @@ export default function MessageThreadScreen() {
                     position: 'absolute',
                     right: -1,
                     bottom: -1,
-                    width: 11,
-                    height: 11,
-                    borderRadius: 5.5,
+                    width: 12,
+                    height: 12,
+                    borderRadius: 6,
                     backgroundColor: colors.em,
-                    borderWidth: 2,
+                    borderWidth: 2.5,
                     borderColor: colors.bg,
                   }}
                 />
@@ -349,12 +355,26 @@ export default function MessageThreadScreen() {
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text
                 numberOfLines={1}
-                style={{ fontSize: 15, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.3 }}
+                style={{
+                  fontSize: 16,
+                  fontWeight: '800',
+                  color: colors.white,
+                  fontFamily: fonts.bold,
+                  letterSpacing: -0.35,
+                }}
               >
                 {creator.name}
               </Text>
-              <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 1 }}>
-                {botTyping ? 'typing…' : creator.handle}
+              <Text
+                style={{
+                  fontSize: 11,
+                  color: botTyping ? colors.em : colors.mutedHi,
+                  fontFamily: fonts.regular,
+                  fontWeight: '600',
+                  marginTop: 2,
+                }}
+              >
+                {botTyping ? 'typing…' : creator.id === DOSR_BOT.id ? 'Online' : creator.handle}
               </Text>
             </View>
           </Pressable>
@@ -384,17 +404,34 @@ export default function MessageThreadScreen() {
         <ScrollView
           ref={scrollRef}
           style={{ flex: 1 }}
-          contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10 }}
+          contentContainerStyle={{ gap: 12, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 12 }}
           keyboardShouldPersistTaps="handled"
         >
           {thread.length === 0 ? (
             <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 48 }}>
-              <Avatar creator={creator} size={54} radius={14} />
-              <Text style={{ fontSize: 14, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, marginTop: 14, marginBottom: 4 }}>
+              <Avatar creator={creator} size={56} radius={16} />
+              <Text
+                style={{
+                  fontSize: 15,
+                  color: colors.white,
+                  fontWeight: '800',
+                  fontFamily: fonts.bold,
+                  letterSpacing: -0.3,
+                  marginTop: 14,
+                  marginBottom: 4,
+                }}
+              >
                 Start a conversation
               </Text>
               <Text
-                style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 17, textAlign: 'center', maxWidth: 240 }}
+                style={{
+                  fontSize: 12,
+                  color: colors.mutedHi,
+                  fontFamily: fonts.regular,
+                  lineHeight: 18,
+                  textAlign: 'center',
+                  maxWidth: 240,
+                }}
               >
                 Send a message to {firstName} to talk about protocols, results, or ask questions.
               </Text>
@@ -405,28 +442,31 @@ export default function MessageThreadScreen() {
                 key={m.id}
                 entering={FadeIn.duration(180)}
                 layout={LinearTransition.springify().damping(18)}
-                style={{ alignItems: m.fromSelf ? 'flex-end' : 'flex-start', gap: 3 }}
+                style={{ alignItems: m.fromSelf ? 'flex-end' : 'flex-start', gap: 4 }}
               >
                 {m.replyTo && (
                   <View
                     style={{
-                      maxWidth: '60%',
-                      backgroundColor: colors.bg,
+                      maxWidth: '64%',
+                      backgroundColor: colors.surface,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderLeftWidth: 2,
                       borderLeftColor: colors.em,
-                      borderRadius: 8,
-                      paddingVertical: 4,
-                      paddingHorizontal: 8,
+                      borderRadius: 9,
+                      paddingVertical: 5,
+                      paddingHorizontal: 9,
                     }}
                   >
-                    <Text numberOfLines={1} style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.regular, fontStyle: 'italic' }}>
+                    <Text
+                      numberOfLines={1}
+                      style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.regular, fontStyle: 'italic' }}
+                    >
                       ↪ {m.replyTo.fromSelf ? 'You' : firstName}: {m.replyTo.body}
                     </Text>
                   </View>
                 )}
-                <View style={{ maxWidth: '78%' }}>
+                <View style={{ maxWidth: '80%' }}>
                   {reactionFor === m.id && (
                     <Animated.View
                       entering={ZoomIn.duration(160)}
@@ -434,16 +474,16 @@ export default function MessageThreadScreen() {
                       style={{
                         position: 'absolute',
                         bottom: '100%',
-                        marginBottom: 4,
+                        marginBottom: 5,
                         [m.fromSelf ? 'right' : 'left']: 0,
                         flexDirection: 'row',
                         gap: 3,
                         backgroundColor: colors.surface,
                         borderWidth: 1,
-                        borderColor: colors.border,
-                        borderRadius: 18,
-                        paddingVertical: 5,
-                        paddingHorizontal: 7,
+                        borderColor: colors.borderHi,
+                        borderRadius: 20,
+                        paddingVertical: 6,
+                        paddingHorizontal: 8,
                         zIndex: 20,
                       }}
                     >
@@ -458,19 +498,19 @@ export default function MessageThreadScreen() {
                             }}
                             hitSlop={6}
                             style={{
-                              width: 30,
-                              height: 30,
-                              borderRadius: 15,
+                              width: 32,
+                              height: 32,
+                              borderRadius: 16,
                               backgroundColor: active ? colors.emDim : 'transparent',
                               alignItems: 'center',
                               justifyContent: 'center',
                             }}
                           >
-                            <Text style={{ fontSize: 16 }}>{emoji}</Text>
+                            <Text style={{ fontSize: 17 }}>{emoji}</Text>
                           </Pressable>
                         );
                       })}
-                      <View style={{ width: 1, backgroundColor: colors.border, marginVertical: 4 }} />
+                      <View style={{ width: 1, backgroundColor: colors.border, marginVertical: 5 }} />
                       <Pressable
                         onPress={() => {
                           haptic('tick');
@@ -478,9 +518,9 @@ export default function MessageThreadScreen() {
                           setReactionFor(null);
                         }}
                         hitSlop={6}
-                        style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}
+                        style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}
                       >
-                        <Icon name="reply" size={14} color={colors.mutedHi} strokeWidth={2} />
+                        <Icon name="reply" size={15} color={colors.mutedHi} strokeWidth={2} />
                       </Pressable>
                     </Animated.View>
                   )}
@@ -493,70 +533,72 @@ export default function MessageThreadScreen() {
                       backgroundColor: m.fromSelf ? colors.em : colors.card,
                       borderWidth: m.fromSelf ? 0 : 1,
                       borderColor: colors.border,
-                      borderTopLeftRadius: 14,
-                      borderTopRightRadius: 14,
-                      borderBottomLeftRadius: m.fromSelf ? 14 : 4,
-                      borderBottomRightRadius: m.fromSelf ? 4 : 14,
-                      padding: m.image ? 4 : 9,
-                      paddingHorizontal: m.image ? 4 : 12,
+                      borderTopLeftRadius: 18,
+                      borderTopRightRadius: 18,
+                      borderBottomLeftRadius: m.fromSelf ? 18 : 5,
+                      borderBottomRightRadius: m.fromSelf ? 5 : 18,
+                      paddingVertical: m.image ? 5 : 10,
+                      paddingHorizontal: m.image ? 5 : 14,
                     }}
                   >
                     {!!m.image && (
                       <Image
                         source={{ uri: m.image }}
-                        style={{ width: 200, height: 200, borderRadius: 10, marginBottom: m.body ? 6 : 2 }}
+                        style={{ width: 210, height: 210, borderRadius: 14, marginBottom: m.body ? 7 : 2 }}
                         contentFit="cover"
                       />
                     )}
                     {!!m.body && (
                       <Text
                         style={{
-                          fontSize: 13,
-                          lineHeight: 19,
+                          fontSize: 14.5,
+                          lineHeight: 21,
                           fontFamily: fonts.regular,
                           fontWeight: '500',
-                          color: m.fromSelf ? '#000' : colors.text,
-                          paddingHorizontal: m.image ? 6 : 0,
+                          letterSpacing: -0.1,
+                          color: m.fromSelf ? '#04110b' : colors.text,
+                          paddingHorizontal: m.image ? 7 : 0,
                         }}
                       >
                         {m.body}
                       </Text>
                     )}
-                    <Text
-                      style={{
-                        fontSize: 9.5,
-                        marginTop: 3,
-                        fontFamily: fonts.mono,
-                        color: m.fromSelf ? 'rgba(0,0,0,0.5)' : colors.mutedHi,
-                        textAlign: m.fromSelf ? 'right' : 'left',
-                        paddingHorizontal: m.image ? 6 : 0,
-                      }}
-                    >
-                      {fmtTime(m.ts)}
-                    </Text>
                   </Pressable>
+                  {/* Timestamp under the bubble — lighter than cramming it inside. */}
+                  <Text
+                    style={{
+                      fontSize: 9.5,
+                      marginTop: 3,
+                      fontFamily: fonts.mono,
+                      fontWeight: '500',
+                      color: colors.muted,
+                      textAlign: m.fromSelf ? 'right' : 'left',
+                    }}
+                  >
+                    {fmtTime(m.ts)}
+                  </Text>
                 </View>
                 {m.reactions.length > 0 && (
-                  <View style={{ flexDirection: 'row', gap: 3, flexWrap: 'wrap' }}>
+                  <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap', marginTop: -1 }}>
                     {[...new Set(m.reactions)].map((emoji) => (
                       <Animated.View key={emoji} entering={ZoomIn.duration(180)} exiting={FadeOut.duration(110)}>
                         <Pressable
                           onPress={() => toggleReaction(m.id, emoji)}
                           hitSlop={6}
                           style={{
-                            backgroundColor: colors.bg,
+                            backgroundColor: colors.card,
                             borderWidth: 1,
                             borderColor: colors.emLine,
-                            borderRadius: 10,
-                            paddingVertical: 1,
-                            paddingHorizontal: 6,
+                            borderRadius: 11,
+                            paddingVertical: 2,
+                            paddingHorizontal: 7,
                             flexDirection: 'row',
                             alignItems: 'center',
-                            gap: 3,
+                            gap: 4,
                           }}
                         >
-                          <Text style={{ fontSize: 11 }}>{emoji}</Text>
-                          <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.mono }}>
+                          <Text style={{ fontSize: 12 }}>{emoji}</Text>
+                          <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
                             {m.reactions.filter((r) => r === emoji).length}
                           </Text>
                         </Pressable>
@@ -576,16 +618,16 @@ export default function MessageThreadScreen() {
             entering={FadeIn.duration(140)}
             exiting={FadeOut.duration(100)}
             style={{
-              backgroundColor: colors.bg,
+              backgroundColor: colors.surface,
               borderWidth: 1,
               borderColor: colors.border,
               borderLeftWidth: 3,
               borderLeftColor: colors.em,
-              borderRadius: 8,
-              paddingVertical: 6,
-              paddingHorizontal: 9,
+              borderRadius: 10,
+              paddingVertical: 7,
+              paddingHorizontal: 10,
               marginHorizontal: 16,
-              marginBottom: 6,
+              marginBottom: 7,
               flexDirection: 'row',
               alignItems: 'center',
               gap: 8,
@@ -595,7 +637,10 @@ export default function MessageThreadScreen() {
               <Text style={{ ...TYPE.kicker, fontSize: 9.5, color: colors.em }}>
                 Replying to {replyTo.fromSelf ? 'yourself' : firstName}
               </Text>
-              <Text numberOfLines={1} style={{ fontSize: 11, color: colors.text, marginTop: 1, fontFamily: fonts.regular }}>
+              <Text
+                numberOfLines={1}
+                style={{ fontSize: 11.5, color: colors.text, marginTop: 1, fontFamily: fonts.regular }}
+              >
                 {replyTo.body || (replyTo.image ? '[image]' : '')}
               </Text>
             </View>
@@ -607,10 +652,10 @@ export default function MessageThreadScreen() {
 
         {/* ── Pending image ──────────────────────────────────────────── */}
         {pendingImage && (
-          <View style={{ marginBottom: 6, marginRight: 16, alignSelf: 'flex-end' }}>
+          <View style={{ marginBottom: 7, marginRight: 16, alignSelf: 'flex-end' }}>
             <Image
               source={{ uri: pendingImage }}
-              style={{ width: 120, height: 120, borderRadius: 10, borderWidth: 1, borderColor: colors.border }}
+              style={{ width: 120, height: 120, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}
               contentFit="cover"
             />
             <Pressable
@@ -633,15 +678,16 @@ export default function MessageThreadScreen() {
           </View>
         )}
 
-        {/* ── Composer ───────────────────────────────────────────────── */}
+        {/* ── Composer — pill input, sits flush on keyboard or just above
+            the TabBar (exact clearance, no dead void). ─────────────────── */}
         <View
           style={{
             flexDirection: 'row',
-            gap: 7,
+            gap: 8,
             alignItems: 'center',
             paddingTop: 10,
             paddingHorizontal: 16,
-            paddingBottom: kbVisible ? 10 : 138,
+            paddingBottom: kbVisible ? 10 : barClearance,
             borderTopWidth: 1,
             borderTopColor: colors.sub,
             backgroundColor: colors.bg,
@@ -649,34 +695,38 @@ export default function MessageThreadScreen() {
         >
           <Pressable
             onPress={pickImage}
+            hitSlop={4}
             style={{
               backgroundColor: colors.card,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 11,
-              width: 42,
-              height: 42,
+              borderRadius: 22,
+              width: 44,
+              height: 44,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <Icon name="camera" size={16} color={colors.mutedHi} strokeWidth={1.8} />
+            <Icon name="camera" size={17} color={colors.mutedHi} strokeWidth={1.8} />
           </Pressable>
           <TextInput
             value={draft}
             onChangeText={setDraft}
             placeholder={`Message ${firstName}…`}
             placeholderTextColor={colors.muted}
+            multiline
             style={{
               flex: 1,
-              backgroundColor: colors.bg,
+              backgroundColor: colors.card,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 11,
-              paddingVertical: 11,
-              paddingHorizontal: 13,
+              borderRadius: 22,
+              paddingVertical: Platform.OS === 'ios' ? 12 : 9,
+              paddingHorizontal: 16,
+              maxHeight: 110,
               color: colors.white,
-              fontSize: 13,
+              fontSize: 14.5,
+              lineHeight: 19,
               fontFamily: fonts.regular,
               fontWeight: '500',
             }}
@@ -684,16 +734,17 @@ export default function MessageThreadScreen() {
           <Pressable
             onPress={send}
             disabled={!canSend}
+            hitSlop={4}
             style={{
               backgroundColor: canSend ? colors.em : colors.sub,
-              borderRadius: 11,
-              width: 42,
-              height: 42,
+              borderRadius: 22,
+              width: 44,
+              height: 44,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <Icon name="send" size={16} color={canSend ? '#000' : colors.muted} strokeWidth={2.2} />
+            <Icon name="send" size={17} color={canSend ? '#04110b' : colors.muted} strokeWidth={2.2} />
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -718,7 +769,16 @@ export default function MessageThreadScreen() {
             >
               <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 18 }} />
               <Avatar creator={creator} size={64} radius={18} />
-              <Text style={{ fontSize: 18, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, marginTop: 12, letterSpacing: -0.36 }}>
+              <Text
+                style={{
+                  fontSize: 18,
+                  fontWeight: '800',
+                  color: colors.white,
+                  fontFamily: fonts.bold,
+                  marginTop: 12,
+                  letterSpacing: -0.36,
+                }}
+              >
                 {creator.name}
               </Text>
               <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 2 }}>

@@ -21,7 +21,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Animated, {
   Easing,
@@ -44,6 +44,7 @@ import type { LiftSession } from '../../lib/lifts';
 import type { Demographics } from '../../lib/demographics';
 import { Mascot, type MascotPose } from '../../components/Mascot';
 import { Icon, type IconName } from '../../components/Icon';
+import { TAB_BAR_VISUAL_HEIGHT } from '../../components/TabBar';
 
 // Header-avatar component — accent-ringed circle hosting the mascot pose.
 function CoachAvatar({ size, pose }: { size: number; pose: MascotPose }) {
@@ -209,10 +210,12 @@ export default function AssistantScreen() {
 
   const canSend = !!draft.trim() && !thinking;
 
-  // The input bar's big bottom padding is only there to clear the floating
-  // TabBar. With the keyboard up, the keyboard covers the TabBar zone — keep
-  // the reserve and the bar floats 130px above the keys. Collapse it while
-  // the keyboard is visible so the input sits flush on the keyboard.
+  // The input bar's bottom padding exists only to clear the floating TabBar —
+  // EXACTLY (visual height + home-indicator inset + breathing room; the old
+  // flat 138 left a dead void above the bar). With the keyboard up, the
+  // keyboard covers that zone, so collapse to a small pad and sit flush.
+  const insets = useSafeAreaInsets();
+  const barClearance = TAB_BAR_VISUAL_HEIGHT + insets.bottom + 12;
   const [kbVisible, setKbVisible] = useState(false);
   useEffect(() => {
     const showEv = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -477,7 +480,7 @@ export default function AssistantScreen() {
             gap: 7,
             paddingHorizontal: 16,
             paddingTop: 6,
-            paddingBottom: kbVisible ? 10 : 138,
+            paddingBottom: kbVisible ? 10 : barClearance,
             borderTopWidth: 1,
             borderTopColor: colors.sub,
             backgroundColor: colors.bg,

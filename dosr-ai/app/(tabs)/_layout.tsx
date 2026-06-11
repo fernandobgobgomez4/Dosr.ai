@@ -46,34 +46,44 @@ function TabScreenEnter({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
   const focused = useIsFocused();
   const prev = useRef(focused); // init to current so cold-start doesn't animate
+  const pendingStart = useRef(false); // armed-this-focus, survives extra renders
+  const rafId = useRef<number | null>(null);
   const x = useSharedValue(0);
   const o = useSharedValue(1);
 
   if (focused && !prev.current) {
     // Arm the START pose during render so the first painted frame is already
-    // offset — but DON'T start the clock yet. Heavy screens take a few frames
-    // to commit; a timing started now would mostly elapse before anything was
-    // on glass, leaving 2-3 janky residual frames (the stutter in the screen
-    // recording). The effect below starts the motion after first paint, so
-    // all ~10 frames of the slide actually render.
+    // offset — but DON'T start the clock yet (heavy screens take a few frames
+    // to commit and the timing would mostly elapse before paint). The effect
+    // below kicks the motion off after the frame commits.
     const dir = consumeTabDir();
     x.value = dir * TRAVEL;
     o.value = 0.7;
+    pendingStart.current = true;
   }
-  const justFocused = focused && !prev.current;
   prev.current = focused;
 
+  // No dependency array ON PURPOSE: the arming render is often followed by
+  // more renders before paint (navigation state settling, dev double-render).
+  // An earlier version derived "just focused" per render and CANCELLED the
+  // scheduled start in its cleanup — a second render killed the animation and
+  // screens froze skewed at the armed offset. The ref flag fires exactly once
+  // per focus, and the rAF is only cancelled on unmount.
   useEffect(() => {
-    if (!justFocused) return;
-    // Post-paint (passive effects run after the frame commits) + one rAF to be
-    // safe on slower commits.
-    const raf = requestAnimationFrame(() => {
+    if (!pendingStart.current) return;
+    pendingStart.current = false;
+    rafId.current = requestAnimationFrame(() => {
       const cfg = { duration: MOTION.duration.fast, easing: Easing.out(Easing.cubic) };
       x.value = withTiming(0, cfg);
       o.value = withTiming(1, cfg);
     });
-    return () => cancelAnimationFrame(raf);
   });
+  useEffect(
+    () => () => {
+      if (rafId.current != null) cancelAnimationFrame(rafId.current);
+    },
+    [],
+  );
 
   const style = useAnimatedStyle(() => ({
     opacity: o.value,
