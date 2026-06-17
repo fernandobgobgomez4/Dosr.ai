@@ -67,6 +67,11 @@ const FIGURE: Record<'male' | 'female', { front: string[]; back: string[] }> = {
 };
 const FIGURE_FILL = '#7c7c86';
 
+// v1.1: flip to true once a real female silhouette exists and FIGURE.female
+// points at FEMALE_*_PATHS. Until then, female users get a neutral notice in
+// place of the male silhouette — the body-agnostic site dots still work.
+const FEMALE_BODY_READY = false;
+
 // ── Draggable dot (adjust mode) ──────────────────────────────────────────────
 // Pixel-space overlay dot the user drags to reposition a site. On release the
 // translation is converted back into viewBox units (scale px/unit) and saved.
@@ -186,8 +191,13 @@ function BodyMap({
   onSelectSite: (id: string) => void;
   onMoveSite: (id: string, x: number, y: number) => void;
 }) {
+  const { colors } = useTheme();
   const shown = sites.filter((s) => s.view === view);
-  const figure = (FIGURE[gender] ?? FIGURE.male)[view];
+  // v1.1: remove this branch once FIGURE.female points at real female SVG paths
+  // (set FEMALE_BODY_READY = true). Until then, suppress the MALE silhouette for
+  // female users and show a neutral notice — the site dots below stay live.
+  const femalePlaceholder = gender === 'female' && !FEMALE_BODY_READY;
+  const figure = femalePlaceholder ? [] : (FIGURE[gender] ?? FIGURE.male)[view];
   // Container is height:420 / aspectRatio:0.5 → 210×420 px over a 100×200
   // viewBox = 2.1 px/unit; measured at runtime in case the box ever resizes.
   const [scale, setScale] = useState(2.1);
@@ -196,6 +206,31 @@ function BodyMap({
       style={{ height: 420, aspectRatio: 0.5, alignSelf: 'center' }}
       onLayout={(e) => setScale(e.nativeEvent.layout.width / 100)}
     >
+      {/* Female placeholder: neutral notice where the silhouette would be.
+          Non-interactive (pointerEvents none) so the site dots stay tappable
+          on top. v1.1: drops out automatically when FEMALE_BODY_READY is true. */}
+      {femalePlaceholder && (
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { justifyContent: 'center', alignItems: 'center', paddingHorizontal: 26 },
+          ]}
+        >
+          <Text
+            style={{
+              fontSize: 12,
+              color: colors.mutedHi,
+              fontFamily: fonts.regular,
+              lineHeight: 18,
+              textAlign: 'center',
+            }}
+          >
+            We&apos;re still building the female body map — coming in a future update.
+            You can still tap and drag to mark and save your injection sites below.
+          </Text>
+        </View>
+      )}
       <Svg width="100%" height="100%" viewBox="0 0 100 200">
         {/* Line-art body figure — recoloured for the dark theme */}
         {figure.map((d, i) => (
