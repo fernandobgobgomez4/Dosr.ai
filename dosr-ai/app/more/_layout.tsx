@@ -1,32 +1,99 @@
 // "More" route group — a themed stack hosting every tool screen that the
 // web build reached through the radial More menu.
-import React from 'react';
-import { Stack } from 'expo-router';
+//
+// Directional transitions: native push animation is disabled (animation:'none')
+// — both to do custom motion and to dodge the SDK 54 / RN 0.81
+// react-native-screens animation freeze (expo/expo #39587). Instead the whole
+// Stack viewport slides+fades in the direction the MoreWheel wedge pointed
+// (settings = up, history = right, labs = left, …), driven by usePathname +
+// the direction stashed in lib/transition. One animated wrapper covers every
+// tool screen, so there's no per-screen wiring.
+//
+// MascotCorner is a sibling of the animated wrapper (not inside it) so the
+// mascot stays put while the screen content slides.
+import React, { useRef } from 'react';
+import { View } from 'react-native';
+import { Stack, usePathname } from 'expo-router';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
+import { MascotCorner } from '../../components/Mascot';
+import { consumeTransitionDir } from '../../lib/transition';
+import { MOTION } from '../../lib/motion';
+
+// How far the incoming screen travels (px) — a slide, not a fling.
+const TRAVEL = 46;
 
 export default function MoreLayout() {
   const { colors } = useTheme();
+  const pathname = usePathname();
+
+  // Offset (px) and opacity are driven directly — not derived from a progress
+  // + direction pair — so interrupting a slide mid-flight (rapid tool→tool
+  // hops) just glides to rest from the current position instead of snapping to
+  // a fresh full-TRAVEL offset (the "lurch" / double-swipe artifact).
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const o = useSharedValue(1);
+  const prevPath = useRef('');
+
+  // Arm the slide the moment the active /more route changes — during render,
+  // before paint, so the screen never flashes at rest then snaps to the offset.
+  // Consumes the direction set by the MoreWheel (falls back to DEFAULT_DIR for
+  // non-wheel entries — mascot tap, tutorial, back-navigation).
+  if (pathname !== prevPath.current) {
+    prevPath.current = pathname;
+    const d = consumeTransitionDir();
+    const settled = o.value >= 1 && x.value === 0 && y.value === 0;
+    if (settled) {
+      // Start offset opposite the travel direction, settle to rest, so the
+      // motion vector points the way the wedge pointed.
+      x.value = -d.dx * TRAVEL;
+      y.value = -d.dy * TRAVEL;
+    }
+    const cfg = { duration: MOTION.duration.base, easing: Easing.out(Easing.cubic) };
+    x.value = withTiming(0, cfg);
+    y.value = withTiming(0, cfg);
+    o.value = settled ? 0 : Math.min(o.value, 0.5);
+    o.value = withTiming(1, cfg);
+  }
+
+  const slideStyle = useAnimatedStyle(() => ({
+    opacity: o.value,
+    transform: [{ translateX: x.value }, { translateY: y.value }],
+  }));
+
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: colors.surface },
-        headerTintColor: colors.text,
-        headerTitleStyle: { fontWeight: '800' },
-        contentStyle: { backgroundColor: colors.bg },
-        headerShadowVisible: false,
-      }}
-    >
-      <Stack.Screen name="calc" options={{ headerShown: false }} />
-      <Stack.Screen name="stacks" options={{ headerShown: false }} />
-      <Stack.Screen name="cycle" options={{ title: 'Cycle Tracker' }} />
-      <Stack.Screen name="history" options={{ headerShown: false }} />
-      <Stack.Screen name="sites" options={{ headerShown: false }} />
-      <Stack.Screen name="safety" options={{ headerShown: false }} />
-      <Stack.Screen name="progress" options={{ headerShown: false }} />
-      <Stack.Screen name="labs" options={{ headerShown: false }} />
-      <Stack.Screen name="food" options={{ headerShown: false }} />
-      <Stack.Screen name="assistant" options={{ headerShown: false }} />
-      <Stack.Screen name="settings" options={{ headerShown: false }} />
-    </Stack>
+    <View style={{ flex: 1 }}>
+      <Animated.View style={[{ flex: 1 }, slideStyle]}>
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: colors.surface },
+            headerTintColor: colors.text,
+            headerTitleStyle: { fontWeight: '800' },
+            contentStyle: { backgroundColor: colors.bg },
+            headerShadowVisible: false,
+            animation: 'none',
+          }}
+        >
+          <Stack.Screen name="calc" options={{ headerShown: false }} />
+          <Stack.Screen name="stacks" options={{ headerShown: false }} />
+          <Stack.Screen name="cycle" options={{ title: 'Cycle Tracker' }} />
+          <Stack.Screen name="history" options={{ headerShown: false }} />
+          <Stack.Screen name="sites" options={{ headerShown: false }} />
+          <Stack.Screen name="safety" options={{ headerShown: false }} />
+          <Stack.Screen name="progress" options={{ headerShown: false }} />
+          <Stack.Screen name="labs" options={{ headerShown: false }} />
+          <Stack.Screen name="food" options={{ headerShown: false }} />
+          <Stack.Screen name="assistant" options={{ headerShown: false }} />
+          <Stack.Screen name="settings" options={{ headerShown: false }} />
+        </Stack>
+      </Animated.View>
+      <MascotCorner />
+    </View>
   );
 }

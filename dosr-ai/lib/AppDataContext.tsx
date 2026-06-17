@@ -47,8 +47,9 @@ export type SocialPost = {
   id: string;
   authorId: string; // "self" — the only author until a friend backend exists
   body?: string;
-  image?: string;
-  attached?: string | null; // attached community-template id
+  image?: string; // legacy — kept for back-compat with rows written pre-0015
+  images?: string[]; // multi-image posts (up to 5). Prefer this over `image`.
+  attached?: string | null; // attached stack id (stringified Protocol.id) — pre-polish posts may still reference COMMUNITY_TEMPLATES ids and silently won't resolve
   likes: number;
   comments: number;
   time?: string;
@@ -121,6 +122,7 @@ type AppDataValue = {
   customCompounds: CustomCompound[];
   setCustomCompounds: (c: CustomCompound[]) => void; // whole-array replace, for cloud hydration
   addCustomCompound: (c: Omit<CustomCompound, 'id'> & { id?: number }) => void;
+  removeCustomCompound: (id: number) => void;
 
   posts: SocialPost[];
   setPosts: (p: SocialPost[]) => void; // whole-array replace, for cloud hydration
@@ -321,7 +323,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   // ── Protocol actions ───────────────────────────────────────────────────────
   const addProtocol = useCallback(
     (p: Omit<Protocol, 'id'> & { id?: number }) => {
-      setProtocols((prev) => [...prev, { ...p, id: p.id ?? Date.now() }]);
+      // `p` is a full Protocol minus id; the index signature on Protocol makes
+      // Omit drop the required props from inference, so assert the known shape.
+      setProtocols((prev) => [...prev, { ...p, id: p.id ?? Date.now() } as Protocol]);
     },
     [setProtocols],
   );
@@ -365,9 +369,16 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const addCustomCompound = useCallback(
     (c: Omit<CustomCompound, 'id'> & { id?: number }) => {
-      const next = { ...c, id: c.id ?? Date.now(), custom: true } as CustomCompound;
-      setCustomCompounds((prev) => [...prev, next]);
+      // Same index-signature caveat as addProtocol — assert the resolved shape.
+      setCustomCompounds((prev) => [
+        ...prev,
+        { ...c, id: c.id ?? Date.now(), custom: true } as CustomCompound,
+      ]);
     },
+    [setCustomCompounds],
+  );
+  const removeCustomCompound = useCallback(
+    (id: number) => setCustomCompounds((prev) => prev.filter((x) => x.id !== id)),
     [setCustomCompounds],
   );
 
@@ -486,6 +497,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       customCompounds,
       setCustomCompounds,
       addCustomCompound,
+      removeCustomCompound,
       posts,
       setPosts,
       addPost,
@@ -595,6 +607,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       customCompounds,
       setCustomCompounds,
       addCustomCompound,
+      removeCustomCompound,
       posts,
       setPosts,
       addPost,

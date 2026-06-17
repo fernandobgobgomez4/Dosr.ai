@@ -51,7 +51,13 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      "@sentry/react-native"
+      "@sentry/react-native",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "DOSR uses the camera to scan food barcodes."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

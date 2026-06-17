@@ -73,7 +73,7 @@ export function Sparkles({
   colors = ['#fbbf24', '#10b981', '#a855f7', '#ffffff'],
 }: SparklesProps) {
   // Particle params are generated once per mount; re-mount the component to replay.
-  const particles = useRef<ParticleData[]>();
+  const particles = useRef<ParticleData[] | undefined>(undefined);
   if (!particles.current) {
     particles.current = Array.from({ length: count }, (_, i) => {
       const angle = Math.random() * Math.PI * 2;

@@ -6,7 +6,9 @@ _Last updated: 2026-05-23. **Future Claude: read this file first.** Paths are re
 DOSR-AI is a peptide/compound tracking mobile app (~20 screens) being ported from a React **web** build (`dosr-ai/src/App.jsx`, ~19k lines, reference only) to **React Native / Expo** (Expo SDK 54 · expo-router · Reanimated · react-native-svg · gesture-handler · Supabase · AsyncStorage). Target platform: **iOS + Android** (Expo Go for dev). RN app root: `dosr-ai/dosr-ai/`. Current phase: **pre-launch** — wiring the Supabase data layer (local-first: AsyncStorage is primary, mirrored to cloud per domain) and clearing launch-blocking infra. All screens are functionally built.
 
 ## Active Work Stream
-**Supabase data-layer wiring ("go further" list) + launch blockers.**
+**UI / feature-polish pass — branch `feature/ui-polish` (2026-05-29).** Screen-by-screen polish against the user's feature to-do list. Committed: More-wheel dark/neon restyle + bouncy pop (8 tools, AI Coach moved to the corner mascot); Home greeting left-aligned + LogModal given Geist fonts; History calendar "fake" decorative bars → real monthly dose count; Progress log-lift selector restyled + set badges; Social feed filters → 2 dropdowns. Verified already-implemented (no change needed): AI Coach (mascot avatar + no moods), most of Social (share/3-dot, comment replies/likes, DM reactions/replies/profile/image), Food (demographics-based macros, day navigator, real food count, barcode lookup). **Held — needs external setup** (see new section below). Branch not pushed; commits authored as the corrected identity (see memory).
+
+**Prior work stream — Supabase data-layer wiring ("go further" list) + launch blockers.**
 - **Last completed:** `social friends + DM threads` — migration `0013` (`social_friends` jsonb doc + `dm_messages` rows). **✅ Group A (finish the data sync) is COMPLETE** — every local domain now mirrors to Supabase.
 - **In progress — launch blocker #3 (RevenueCat):** **step 1 of 3 (install + SDK init) ✅ done** — `react-native-purchases` installed, `lib/RevenueCatContext.tsx` provider configures Purchases from the Test Store key in `app.json` (`extra.revenueCatApiKey`), identifies the Supabase user, and exposes `useRevenueCat()` (isPaid / offerings / customerInfo / purchasePackage / restorePurchases / loading). Wired inside `SessionProvider` in `app/_layout.tsx`. Remaining: **(2) paywall UI**, **(3) gating logic**. Blocker #3 stays UNCHECKED until all three are done.
 - **Also queued:** Group B (images → Supabase Storage), C (realtime live updates), D (OAuth Google/Apple) — bigger lifts needing Supabase dashboard work; confirm scope before starting.
@@ -22,6 +24,7 @@ DOSR-AI is a peptide/compound tracking mobile app (~20 screens) being ported fro
 - **Client:** `lib/supabase.ts` ✅ — 🟡 URL + anon key are **hardcoded** (L5–6), not read from `.env` or `app.json.extra` (those keys are effectively dead config).
 - **Auth:** email/password ✅ (`app/sign-in.tsx`, `app/sign-up.tsx`); Apple/Google ❌. Deep link `dosrai://` ✅ (`lib/authDeepLink.ts` + `app.json` scheme).
 - **Migrations:** `0001`–`0013` in `supabase/migrations/` — **all applied in Supabase** (verified 2026-05-23 via REST probe: demographics, user_settings, social_friends, dm_messages all exist). The data layer is live end-to-end.
+  - ⚠️ **`0014_dose_logs_site` is NEW (branch `feature/ui-polish`) and NOT yet applied.** It adds `dose_logs.site` (nullable) so a dose logged with an injection site carries it in History. **Apply it in Supabase before running that branch**, or dose-log inserts will reject the unknown `site` column. (Pull tolerates it — uses `select('*')`.)
 
 | Table (actual name) | Migration | RLS | Sync module | Screen consumer | Mirror |
 |---|---|---|---|---|---|

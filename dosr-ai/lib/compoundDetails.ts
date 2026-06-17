@@ -449,6 +449,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Useful during AAS cycles for blood flow',
     ],
     sideEffects: [
+      'ABSOLUTE CONTRAINDICATION: do not combine with any nitrate or nitrite — nitroglycerin, isosorbide mono-/dinitrate, OR recreational poppers/amyl nitrite. Both act on the NO/cGMP pathway and the combination can cause life-threatening hypotension (FDA boxed). Tadalafil is long-acting — wait ≥48 hours after the last dose before any nitrate exposure.',
       'Headache (most common)',
       'Facial flushing',
       'Back pain (specific to tadalafil)',
@@ -1197,17 +1198,16 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'SR9009 (Stenabolic)': {
     mechanism: 'Activates the REV-ERB nuclear receptor, shifting circadian metabolic outputs and increasing mitochondrial biogenesis in muscle. NOT actually a SARM despite the commercial classification.',
-    dosing: '20-40 mg oral split into 4 doses throughout the day (very short half-life). Cycles 4-8 weeks. Practical issue: oral bioavailability is poor.',
+    dosing: 'Unapproved research chemical with no validated human dosing — never studied in humans by any route. Animal pharmacokinetic data show oral bioavailability of only ~2.2% in mice (vs ~100% IV), so the oral mg figures commonly circulated have no clinical basis. All foundational efficacy data (Solt et al., Nature 2012) used 100 mg/kg intraperitoneal injection in mice, not oral dosing.',
     benefits: [
-      'Endurance improvements in trial reports',
-      'Increased mitochondrial biogenesis',
+      'Endurance/mitochondrial-biogenesis findings in rodent studies (no human evidence)',
       'No HPTA suppression (not an AR modulator)',
     ],
     sideEffects: [
-      "Poor oral bioavailability — most ingested SR9009 doesn't reach systemic circulation",
-      'Inconsistent results between users',
-      'Limited long-term safety data',
-      'Cost-per-result is high relative to effects',
+      'No human safety data of any kind',
+      'Near-zero oral bioavailability in the only species studied (~2.2% in mice)',
+      'Very short serum half-life (~0.55 h IV in mice) — therapeutic exposure from oral dosing is implausible',
+      'Inconsistent self-reports between users; no clinical trials',
     ],
     studies: [],
   },
@@ -1597,7 +1597,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Cleaner mood profile than tamoxifen for some',
     ],
     sideEffects: [
-      'Higher DVT/PE risk than tamoxifen',
+      'Significant DVT/PE risk (FDA boxed warning); lower than tamoxifen but still contraindicated with any clotting history',
       'Hot flashes',
       'Leg cramps in some users',
       'Less effective than tamoxifen as PCT (minimal HPTA effect)',
@@ -1902,10 +1902,10 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Predictable short PK',
     ],
     sideEffects: [
+      'ABSOLUTE CONTRAINDICATION: do not combine with any nitrate or nitrite — nitroglycerin, isosorbide mono-/dinitrate, OR recreational poppers/amyl nitrite. The combination can cause life-threatening hypotension (FDA absolute contraindication). Wait ≥24 hours after sildenafil before any nitrate exposure.',
       'Facial flushing',
       'Blue-tinged or hazy vision (PDE6 cross-reactivity)',
       'Headache from vasodilation',
-      'Cannot combine with nitrates — dangerous hypotension',
     ],
     studies: [],
   },

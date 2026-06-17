@@ -1,9 +1,10 @@
 // Root layout — error boundary, launch splash, providers, the top-level
 // stack, and a first-launch gate (disclaimer → onboarding).
 import React, { useEffect, useState } from 'react';
-import { Stack, useRouter, usePathname } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
+import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../lib/ThemeContext';
@@ -18,6 +19,7 @@ import { MoreWheelProvider, MoreWheelOverlay } from '../components/MoreWheel';
 import { TutorialProvider, TutorialOverlay } from '../components/InteractiveTutorial';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Splash } from '../components/Splash';
+import { TabBar } from '../components/TabBar';
 import Paywall from '../components/Paywall';
 import * as Sentry from '@sentry/react-native';
 
@@ -33,9 +35,25 @@ Sentry.init({
 function RootStack() {
   const { colors } = useTheme();
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="more" />
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.bg },
+        // animation left at the platform default — an explicit
+        // animation:'slide_from_right' triggered the SDK 54 / RN 0.81
+        // react-native-screens freeze regression (expo/expo #39587).
+      }}
+    >
+      {/* (tabs) and more do their own JS-layer directional transitions (the
+          viewport wrappers in their _layouts). The native push/pop animation
+          was running ON TOP of those — wedges whose JS direction disagreed
+          with the native slide looked glitchy/doubled. 'none' makes the JS
+          layer the single source of motion; it's the same setting the more
+          stack already uses internally, and unlike animated transitions it
+          can't hit the screens-freeze regression. Auth/onboarding keep the
+          native default (they have no JS wrapper). */}
+      <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
+      <Stack.Screen name="more" options={{ animation: 'none' }} />
       <Stack.Screen name="disclaimer" />
       <Stack.Screen name="onboarding" />
       <Stack.Screen name="sign-in" />
@@ -103,22 +121,6 @@ function StartupGate() {
   return null;
 }
 
-// Global floating mascot + speech bubble. Pinned once at the root so any
-// screen's say()/reactMascot() calls surface. Hidden during the startup flow
-// and on the AI Coach screen (which is itself the mascot). Tapping it opens
-// the coach.
-function GlobalMascot() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const hidden = ['/disclaimer', '/onboarding', '/sign-in', '/sign-up', '/more/assistant'];
-  return (
-    <MascotCorner
-      visible={!hidden.includes(pathname)}
-      onNavigateToCoach={() => router.push('/more/assistant')}
-    />
-  );
-}
-
 // The single app-wide paywall. Rendered inside <RevenueCatProvider>'s subtree so
 // it can read visibility from context; any screen opens it via presentPaywall().
 function RootPaywall() {
@@ -152,8 +154,15 @@ function RootLayout() {
                       <MoreWheelProvider>
                         <TutorialProvider>
                           <StatusBar style="light" />
-                          <RootStack />
-                          <GlobalMascot />
+                          {/* RootStack wrapped in flex:1 so the native screen
+                              container always fills the column above the
+                              fixed-height TabBar — prevents a mis-sized/stale
+                              screen from overlapping the tappable area. */}
+                          <View style={{ flex: 1 }}>
+                            <RootStack />
+                          </View>
+                          <MascotCorner />
+                          <TabBar />
                           <MoreWheelOverlay />
                           <TutorialOverlay />
                           <RootPaywall />

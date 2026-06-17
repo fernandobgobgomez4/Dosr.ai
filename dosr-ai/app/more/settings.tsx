@@ -1,5 +1,5 @@
 // Settings ("Personalize") — rebuilt 1:1 from the web original CustomizeScreen
-// (App.jsx:16357). Sections, in order: Units, Accent Color, Mascot, Home Layout.
+// (App.jsx:16357). Sections, in order: Units, Accent Color, Mascot.
 //
 // Faithful-conversion notes (approved substitutions for web CSS that has no
 // 1:1 React Native equivalent):
@@ -25,52 +25,58 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
-import { ACCENTS, fonts, type AccentKey, type Palette } from '../../lib/theme';
+import { ACCENTS, fonts, TYPE, type AccentKey, type Palette } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
 import { Icon } from '../../components/Icon';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
+import { Toggle } from '../../components/Toggle';
 
-// Hand-built 38x22 sliding-pill toggle — matches the web original's custom
-// toggle (App.jsx:16445). The knob slide + track/knob colors animate via a
-// Reanimated spring. `dim` mirrors the web's 0.6 opacity for required rows.
-function PillToggle({
-  on,
-  onToggle,
-  colors,
-  dim,
+// One accent swatch — selection ring + scale spring in, label brightens. The
+// spring's natural overshoot gives the pick a little pop; the app-wide color
+// wash itself is driven by ThemeContext when setAccentKey runs.
+function AccentSwatch({
+  base,
+  name,
+  sel,
+  onPress,
 }: {
-  on: boolean;
-  onToggle: () => void;
-  colors: Palette;
-  dim?: boolean;
+  base: string;
+  name: string;
+  sel: boolean;
+  onPress: () => void;
 }) {
-  const progress = useSharedValue(on ? 1 : 0);
+  const { colors } = useTheme();
+  const progress = useSharedValue(sel ? 1 : 0);
 
   useEffect(() => {
-    progress.value = withSpring(on ? 1 : 0, { damping: 15, stiffness: 210, mass: 0.6 });
-  }, [on, progress]);
+    progress.value = withSpring(sel ? 1 : 0, { damping: 13, stiffness: 240, mass: 0.6 });
+  }, [sel, progress]);
 
-  const trackStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(progress.value, [0, 1], [colors.sub, colors.em]),
-  }));
-  const knobStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: progress.value * 16 }],
-    backgroundColor: interpolateColor(progress.value, [0, 1], [colors.mutedHi, '#000']),
+  const circleStyle = useAnimatedStyle(() => ({
+    borderColor: interpolateColor(progress.value, [0, 1], ['rgba(255,255,255,0)', '#ffffff']),
+    transform: [{ scale: 1 + progress.value * 0.08 }],
   }));
 
   return (
-    <Pressable onPress={onToggle}>
+    <Pressable onPress={onPress} hitSlop={6} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
       <Animated.View
-        style={[{ width: 38, height: 22, borderRadius: 11, opacity: dim ? 0.6 : 1 }, trackStyle]}
+        style={[
+          { width: 38, height: 38, borderRadius: 19, backgroundColor: base, borderWidth: 2 },
+          circleStyle,
+        ]}
+      />
+      <Text
+        style={{
+          fontSize: 9.5,
+          fontFamily: fonts.bold,
+          color: sel ? colors.white : colors.mutedHi,
+          fontWeight: '700',
+          letterSpacing: 0.2,
+        }}
       >
-        <Animated.View
-          style={[
-            { position: 'absolute', top: 2, left: 2, width: 18, height: 18, borderRadius: 9 },
-            knobStyle,
-          ]}
-        />
-      </Animated.View>
+        {name}
+      </Text>
     </Pressable>
   );
 }
@@ -80,18 +86,7 @@ function SectionTitle({ text, colors }: { text: string; colors: Palette }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, marginBottom: 10 }}>
       <View style={{ width: 14, height: 1, backgroundColor: colors.em }} />
-      <Text
-        style={{
-          fontSize: 10,
-          fontFamily: fonts.bold,
-          color: colors.mutedHi,
-          fontWeight: '700',
-          letterSpacing: 1.2,
-          textTransform: 'uppercase',
-        }}
-      >
-        {text}
-      </Text>
+      <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>{text}</Text>
     </View>
   );
 }
@@ -105,8 +100,6 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { colors, accentKey, setAccentKey } = useTheme();
   const {
-    homeSections,
-    setHomeSections,
     unitSystem,
     setUnitSystem,
     mascotChatter,
@@ -116,38 +109,29 @@ export default function SettingsScreen() {
   // single app-wide <Paywall> rendered at the root via the global trigger.
   const { presentPaywall } = useRevenueCat();
 
-  // Required sections can't be hidden — toggling one keeps it visible.
-  const toggleVis = (id: string) =>
-    setHomeSections(
-      homeSections.map((s) => (s.id === id ? { ...s, visible: s.required || !s.visible } : s)),
-    );
-
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 40, gap: 13 }}>
-        {/* Back button — app's standard back pattern (CompoundDetailView) */}
+      <View style={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 4 }}>
         <Pressable
           onPress={() => router.back()}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
           style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 5,
-            alignSelf: 'flex-start',
-            backgroundColor: colors.card,
+            width: 36,
+            height: 36,
+            borderRadius: 10,
+            backgroundColor: colors.sub,
             borderWidth: 1,
             borderColor: colors.border,
-            borderRadius: 10,
-            paddingVertical: 7,
-            paddingLeft: 8,
-            paddingRight: 12,
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
         >
-          <Icon name="chevL" size={14} color={colors.em} strokeWidth={2.4} />
-          <Text style={{ fontSize: 12, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
-            Back
-          </Text>
+          <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
         </Pressable>
-
+      </View>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 138, gap: 13 }}>
         {/* Header — centered per request (the web original is left-aligned) */}
         <View style={{ marginBottom: 2, alignItems: 'center' }}>
           <Text
@@ -198,11 +182,14 @@ export default function SettingsScreen() {
                 justifyContent: 'space-between',
               }}
             >
-              <Text
-                style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}
-              >
-                🧪 Preview Paywall (dev only)
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+                <Icon name="flask" size={15} color={colors.em} strokeWidth={2} />
+                <Text
+                  style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}
+                >
+                  Preview Paywall (dev only)
+                </Text>
+              </View>
               <Icon name="chevR" size={15} color={colors.muted} strokeWidth={2.2} />
             </Pressable>
           </View>
@@ -235,9 +222,11 @@ export default function SettingsScreen() {
                     flex: 1,
                     backgroundColor: sel ? colors.em : 'transparent',
                     borderRadius: 11,
-                    paddingVertical: 11,
+                    paddingVertical: 12,
                     paddingHorizontal: 6,
+                    minHeight: 44,
                     alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                 >
                   <Text
@@ -297,36 +286,17 @@ export default function SettingsScreen() {
             <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'space-between' }}>
               {(Object.keys(ACCENTS) as AccentKey[]).map((k) => {
                 const a = ACCENTS[k];
-                const sel = accentKey === k;
                 return (
-                  <Pressable
+                  <AccentSwatch
                     key={k}
-                    onPress={() => setAccentKey(k)}
-                    style={{ flex: 1, alignItems: 'center', gap: 6 }}
-                  >
-                    <View
-                      style={{
-                        width: 38,
-                        height: 38,
-                        borderRadius: 19,
-                        backgroundColor: a.base,
-                        borderWidth: 2,
-                        borderColor: sel ? '#fff' : 'transparent',
-                        transform: [{ scale: sel ? 1.05 : 1 }],
-                      }}
-                    />
-                    <Text
-                      style={{
-                        fontSize: 9.5,
-                        fontFamily: fonts.bold,
-                        color: sel ? colors.white : colors.mutedHi,
-                        fontWeight: '700',
-                        letterSpacing: 0.2,
-                      }}
-                    >
-                      {a.name}
-                    </Text>
-                  </Pressable>
+                    base={a.base}
+                    name={a.name}
+                    sel={accentKey === k}
+                    onPress={() => {
+                      haptic('light');
+                      setAccentKey(k);
+                    }}
+                  />
                 );
               })}
             </View>
@@ -374,14 +344,7 @@ export default function SettingsScreen() {
                 callouts always show.
               </Text>
             </View>
-            <PillToggle
-              on={mascotChatter}
-              colors={colors}
-              onToggle={() => {
-                haptic('light');
-                setMascotChatter(!mascotChatter);
-              }}
-            />
+            <Toggle on={mascotChatter} onToggle={() => setMascotChatter(!mascotChatter)} />
           </View>
           <Text
             style={{
@@ -396,78 +359,6 @@ export default function SettingsScreen() {
           </Text>
         </View>
 
-        {/* Home Layout */}
-        <View>
-          <SectionTitle text="Home Layout" colors={colors} />
-          <Text
-            style={{
-              fontSize: 11,
-              fontFamily: fonts.regular,
-              color: colors.mutedHi,
-              marginBottom: 10,
-              lineHeight: 16,
-            }}
-          >
-            Toggle which sections show up on Home. Required sections always stay visible.
-          </Text>
-          <View style={{ gap: 6 }}>
-            {homeSections.map((s) => (
-              <View
-                key={s.id}
-                style={{
-                  backgroundColor: colors.card,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 11,
-                  paddingVertical: 10,
-                  paddingHorizontal: 12,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 10,
-                }}
-              >
-                <View style={{ flex: 1, opacity: s.visible ? 1 : 0.45 }}>
-                  <Text
-                    style={{
-                      fontSize: 13,
-                      fontFamily: fonts.bold,
-                      fontWeight: '700',
-                      color: colors.white,
-                      letterSpacing: -0.1,
-                    }}
-                  >
-                    {s.l}
-                    {s.required && (
-                      <Text
-                        style={{
-                          fontSize: 9,
-                          fontFamily: fonts.bold,
-                          color: colors.mutedHi,
-                          fontWeight: '600',
-                          letterSpacing: 0.5,
-                          textTransform: 'uppercase',
-                        }}
-                      >
-                        {'  required'}
-                      </Text>
-                    )}
-                  </Text>
-                  <Text
-                    style={{
-                      fontSize: 11,
-                      fontFamily: fonts.regular,
-                      color: colors.mutedHi,
-                      marginTop: 1,
-                    }}
-                  >
-                    {s.sub}
-                  </Text>
-                </View>
-                <PillToggle on={s.visible} dim={s.required} colors={colors} onToggle={() => toggleVis(s.id)} />
-              </View>
-            ))}
-          </View>
-        </View>
       </ScrollView>
     </SafeAreaView>
   );

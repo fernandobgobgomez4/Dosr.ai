@@ -23,7 +23,10 @@ import { usePersistentState } from '../lib/storage';
 import { fonts } from '../lib/theme';
 import { compoundByName } from '../lib/compounds';
 import { DosrLogo, DosrWordmark } from '../components/Brand';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
+import { Bounce } from '../components/Bounce';
+import { useSelectPop } from '../components/SelectPop';
+import { useWinFeedback } from '../components/winFeedback';
 
 // ── Data, ported verbatim from App.jsx.txt:14971+ ──────────────────────────
 const STARTER_PROTOCOLS: Record<string, { l: string; sub: string; cmpds: string[] }> = {
@@ -36,14 +39,14 @@ const STARTER_PROTOCOLS: Record<string, { l: string; sub: string; cmpds: string[
 };
 
 const GOAL_OPTIONS = [
-  { id: 'recovery', l: 'Recovery', e: '💪' },
-  { id: 'healing', l: 'Healing', e: '🩹' },
-  { id: 'gh', l: 'GH Optimization', e: '⚡' },
-  { id: 'cognition', l: 'Cognition', e: '🧠' },
-  { id: 'sleep', l: 'Sleep', e: '🌙' },
-  { id: 'longevity', l: 'Anti-aging', e: '✨' },
-  { id: 'composition', l: 'Body Comp', e: '🔥' },
-  { id: 'immune', l: 'Immune', e: '🛡️' },
+  { id: 'recovery', l: 'Recovery', ic: 'activity' as const },
+  { id: 'healing', l: 'Healing', ic: 'heart' as const },
+  { id: 'gh', l: 'GH Optimization', ic: 'spark' as const },
+  { id: 'cognition', l: 'Cognition', ic: 'eye' as const },
+  { id: 'sleep', l: 'Sleep', ic: 'clock' as const },
+  { id: 'longevity', l: 'Anti-aging', ic: 'star' as const },
+  { id: 'composition', l: 'Body Comp', ic: 'flame' as const },
+  { id: 'immune', l: 'Immune', ic: 'shield' as const },
 ];
 
 const COMMON_COMPOUNDS = [
@@ -53,14 +56,13 @@ const COMMON_COMPOUNDS = [
 ];
 
 const EXP_OPTIONS = [
-  { id: 'new', l: 'New to peptides', sub: 'Just researching or starting soon', e: '🌱' },
-  { id: 'some', l: 'Some experience', sub: 'Ran a cycle or two, learning the math', e: '📚' },
-  { id: 'adv', l: 'Advanced', sub: 'Multi-compound stacks, blends, blood work', e: '🎯' },
+  { id: 'new', l: 'New to peptides', sub: 'Just researching or starting soon', ic: 'spark' as const },
+  { id: 'some', l: 'Some experience', sub: 'Ran a cycle or two, learning the math', ic: 'book' as const },
+  { id: 'adv', l: 'Advanced', sub: 'Multi-compound stacks, blends, blood work', ic: 'badge' as const },
 ];
 
 const TOTAL = 7;
 
-type Demographics = { age: number; gender: string | null; heightCm: number; weightKg: number };
 type NutritionGoals = { cal: number; p: number; c: number; f: number; fib: number; water: number };
 
 // One progress pill in the header — the active step's pill widens to 18px.
@@ -151,11 +153,114 @@ function AgeSlider({
   );
 }
 
+// One ft/cm or lb/kg toggle button. Its own component so useSelectPop is called
+// once per button (not inside the unitToggle .map()), giving a scale-pop on the
+// false→true select transition. Outer Pressable + layout stay unchanged.
+function UnitButton({
+  unit,
+  selected,
+  onPick,
+}: {
+  unit: string;
+  selected: boolean;
+  onPick: (u: string) => void;
+}) {
+  const { colors } = useTheme();
+  const popStyle = useSelectPop(selected);
+  return (
+    <Pressable
+      onPress={() => onPick(unit)}
+      hitSlop={6}
+      style={{
+        backgroundColor: selected ? colors.em : 'transparent',
+        borderRadius: 5,
+        paddingVertical: 9,
+        paddingHorizontal: 12,
+      }}
+    >
+      <Animated.View style={popStyle}>
+        <Text
+          style={{
+            color: selected ? '#000' : colors.mutedHi,
+            fontSize: 10,
+            fontWeight: '800',
+            fontFamily: fonts.mono,
+            letterSpacing: 0.4,
+          }}
+        >
+          {unit.toUpperCase()}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+// One goal-selection chip. Its own component so useSelectPop is called once per
+// chip (not inside the goals .map()); the chip content scale-pops on select.
+function GoalChip({
+  goal,
+  selected,
+  onToggle,
+}: {
+  goal: { id: string; l: string; ic: IconName };
+  selected: boolean;
+  onToggle: (id: string) => void;
+}) {
+  const { colors } = useTheme();
+  const popStyle = useSelectPop(selected);
+  return (
+    <Pressable
+      onPress={() => onToggle(goal.id)}
+      style={{
+        flexBasis: '47%',
+        flexGrow: 1,
+        backgroundColor: selected ? colors.emDim : colors.card,
+        borderWidth: 1,
+        borderColor: selected ? colors.em : colors.border,
+        borderRadius: 13,
+        paddingVertical: 14,
+        paddingHorizontal: 12,
+        alignItems: 'center',
+      }}
+    >
+      <Animated.View style={[{ alignItems: 'center' }, popStyle]}>
+        <View
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: 11,
+            backgroundColor: selected ? colors.em : colors.sub,
+            borderWidth: 1,
+            borderColor: selected ? colors.em : colors.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon name={goal.ic} size={19} color={selected ? '#000' : colors.mutedHi} strokeWidth={2} />
+        </View>
+        <Text
+          style={{
+            fontSize: 12,
+            color: selected ? colors.em : colors.text,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            marginTop: 6,
+            letterSpacing: -0.12,
+          }}
+        >
+          {goal.l}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 export default function Onboarding() {
   const { colors } = useTheme();
   const router = useRouter();
   const { setUserName, nickname, addProtocol, setNutritionGoals, setDemographics } = useAppData();
   const [, setOnboarded] = usePersistentState<boolean>('onboarded', false);
+  const win = useWinFeedback();
 
   const [step, setStep] = useState(0);
   const [name, setName] = useState(nickname || '');
@@ -227,6 +332,12 @@ export default function Onboarding() {
       addProtocol({ name: 'Stack 1', items, startDate: new Date().toISOString() });
     }
     setOnboarded(true);
+    win.big({
+      title: 'Welcome to DOSR.AI!',
+      icon: 'spark',
+      confetti: true,
+      line: "You're all set — let's get started.",
+    });
     router.replace('/');
   };
 
@@ -289,13 +400,14 @@ export default function Onboarding() {
 
   // Accent-fill CTA — the web's gradient button reduced to a solid accent fill.
   const primaryBtn = (label: string, onPress: () => void, disabled = false, withArrow = false) => (
-    <Pressable
+    <Bounce
       onPress={onPress}
       disabled={disabled}
       style={{
         width: '100%',
         backgroundColor: disabled ? colors.sub : colors.em,
-        paddingVertical: 15,
+        paddingVertical: 16,
+        minHeight: 52,
         borderRadius: 13,
         flexDirection: 'row',
         alignItems: 'center',
@@ -305,7 +417,7 @@ export default function Onboarding() {
     >
       <Text
         style={{
-          fontSize: 14,
+          fontSize: 15,
           fontWeight: '800',
           fontFamily: fonts.bold,
           letterSpacing: -0.14,
@@ -317,7 +429,7 @@ export default function Onboarding() {
       {withArrow && (
         <Icon name="arrowR" size={16} color={disabled ? colors.muted : '#000'} strokeWidth={2.5} />
       )}
-    </Pressable>
+    </Bounce>
   );
 
   // Unit toggle (ft/cm, lb/kg).
@@ -333,33 +445,9 @@ export default function Onboarding() {
         padding: 3,
       }}
     >
-      {units.map((u) => {
-        const sel = selected === u;
-        return (
-          <Pressable
-            key={u}
-            onPress={() => onPick(u)}
-            style={{
-              backgroundColor: sel ? colors.em : 'transparent',
-              borderRadius: 5,
-              paddingVertical: 4,
-              paddingHorizontal: 9,
-            }}
-          >
-            <Text
-              style={{
-                color: sel ? '#000' : colors.mutedHi,
-                fontSize: 10,
-                fontWeight: '800',
-                fontFamily: fonts.mono,
-                letterSpacing: 0.4,
-              }}
-            >
-              {u.toUpperCase()}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {units.map((u) => (
+        <UnitButton key={u} unit={u} selected={selected === u} onPick={onPick} />
+      ))}
     </View>
   );
 
@@ -385,7 +473,15 @@ export default function Onboarding() {
           <Pressable
             onPress={back}
             disabled={step === 0}
-            style={{ padding: 6, opacity: step === 0 ? 0 : 1 }}
+            hitSlop={6}
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 10,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: step === 0 ? 0 : 1,
+            }}
           >
             <Icon name="chevL" size={18} color={colors.mutedHi} />
           </Pressable>
@@ -394,7 +490,16 @@ export default function Onboarding() {
               <StepDot key={i} index={i} step={step} />
             ))}
           </View>
-          <Pressable onPress={onSkip} style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
+          <Pressable
+            onPress={onSkip}
+            hitSlop={6}
+            style={{
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              minHeight: 44,
+              justifyContent: 'center',
+            }}
+          >
             <Text
               style={{
                 color: colors.mutedHi,
@@ -538,7 +643,20 @@ export default function Onboarding() {
                           gap: 13,
                         }}
                       >
-                        <Text style={{ fontSize: 22 }}>{o.e}</Text>
+                        <View
+                          style={{
+                            width: 38,
+                            height: 38,
+                            borderRadius: 10,
+                            backgroundColor: sel ? colors.em : colors.sub,
+                            borderWidth: 1,
+                            borderColor: sel ? colors.em : colors.border,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Icon name={o.ic} size={17} color={sel ? '#000' : colors.mutedHi} strokeWidth={2} />
+                        </View>
                         <View style={{ flex: 1 }}>
                           <Text
                             style={{
@@ -702,6 +820,7 @@ export default function Onboarding() {
                         <Pressable
                           key={g.id}
                           onPress={() => setGender(g.id)}
+                          hitSlop={6}
                           style={{
                             flex: 1,
                             backgroundColor: sel ? colors.em : colors.card,
@@ -859,40 +978,14 @@ export default function Onboarding() {
                 <Text style={stepTitle}>What are your goals?</Text>
                 <Text style={stepSub}>Select all that apply — we&apos;ll tailor your dashboard.</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
-                  {GOAL_OPTIONS.map((g) => {
-                    const sel = goals.includes(g.id);
-                    return (
-                      <Pressable
-                        key={g.id}
-                        onPress={() => toggleGoal(g.id)}
-                        style={{
-                          flexBasis: '47%',
-                          flexGrow: 1,
-                          backgroundColor: sel ? colors.emDim : colors.card,
-                          borderWidth: 1,
-                          borderColor: sel ? colors.em : colors.border,
-                          borderRadius: 13,
-                          paddingVertical: 14,
-                          paddingHorizontal: 12,
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Text style={{ fontSize: 26 }}>{g.e}</Text>
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            color: sel ? colors.em : colors.text,
-                            fontWeight: '700',
-                            fontFamily: fonts.bold,
-                            marginTop: 6,
-                            letterSpacing: -0.12,
-                          }}
-                        >
-                          {g.l}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                  {GOAL_OPTIONS.map((g) => (
+                    <GoalChip
+                      key={g.id}
+                      goal={g}
+                      selected={goals.includes(g.id)}
+                      onToggle={toggleGoal}
+                    />
+                  ))}
                 </View>
                 <Text
                   style={{
@@ -925,6 +1018,7 @@ export default function Onboarding() {
                       <Pressable
                         key={n}
                         onPress={() => toggleCmp(n)}
+                        hitSlop={6}
                         style={{
                           backgroundColor: sel ? colors.emDim : colors.card,
                           borderWidth: 1,

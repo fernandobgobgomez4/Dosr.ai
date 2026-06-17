@@ -12,6 +12,7 @@ export type Dose = {
   time?: string;
   route?: string;
   notes?: string;
+  site?: string; // injection-site id (when logged with a site); synced via 0014
 };
 
 export type StreakTier = {
@@ -43,7 +44,11 @@ export function computeStreak(doses: Dose[]): number {
   const dateSet = new Set(doses.map((d) => d.date).filter(Boolean));
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const fmt = (d: Date) => d.toISOString().split('T')[0];
+  // LOCAL date key (YYYY-MM-DD). Using toISOString here would shift to the
+  // previous/next calendar day in some timezones and miscount whether "today"
+  // has a dose — which broke the streak from counting at all in those zones.
+  const fmt = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
   const cursor = new Date(today);
   if (!dateSet.has(fmt(cursor))) {

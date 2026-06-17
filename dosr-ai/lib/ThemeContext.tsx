@@ -1,7 +1,14 @@
 // Theme provider — exposes the resolved color palette plus the accent/theme
 // keys, both persisted. The whole app re-skins from these two keys: the
 // accent recolors the emerald-family tokens, the theme swaps the surfaces.
-import React, { createContext, useContext, useMemo } from 'react';
+//
+// Palette changes are wrapped in a soft "wash": the app dips opacity on the
+// exact frame the new colors land, then eases back to full — so switching the
+// accent in Settings reads as a smooth transition instead of a hard snap.
+// (Inline styles can't tween colors app-wide; this is the production-safe way
+// to make the swap feel animated everywhere at once.)
+import React, { createContext, useCallback, useContext, useMemo } from 'react';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { usePersistentState } from './storage';
 import {
   C,
@@ -28,11 +35,36 @@ type ThemeContextValue = {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [accentKey, setAccentKey, accentHydrated] = usePersistentState<AccentKey>(
+  const [accentKey, setAccentKeyRaw, accentHydrated] = usePersistentState<AccentKey>(
     'accent',
     'emerald',
   );
-  const [themeKey, setThemeKey, themeHydrated] = usePersistentState<ThemeKey>('theme', 'dark');
+  const [themeKey, setThemeKeyRaw, themeHydrated] = usePersistentState<ThemeKey>('theme', 'dark');
+
+  // Color-wash driver. Dropping the value synchronously and easing back up is
+  // deliberately race-free: rapid re-picks just re-dip and the single timing
+  // animation always lands at 1.
+  const wash = useSharedValue(1);
+  const washStyle = useAnimatedStyle(() => ({ opacity: wash.value }));
+  const runWash = useCallback(() => {
+    wash.value = 0.7;
+    wash.value = withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) });
+  }, [wash]);
+
+  const setAccentKey = useCallback(
+    (k: AccentKey) => {
+      runWash();
+      setAccentKeyRaw(k);
+    },
+    [runWash, setAccentKeyRaw],
+  );
+  const setThemeKey = useCallback(
+    (k: ThemeKey) => {
+      runWash();
+      setThemeKeyRaw(k);
+    },
+    [runWash, setThemeKeyRaw],
+  );
 
   const value = useMemo<ThemeContextValue>(() => {
     const accent = ACCENTS[accentKey] ?? ACCENTS.emerald;
@@ -63,7 +95,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
   }, [accentKey, themeKey, accentHydrated, themeHydrated, setAccentKey, setThemeKey]);
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={value}>
+      <Animated.View style={[{ flex: 1 }, washStyle]}>{children}</Animated.View>
+    </ThemeContext.Provider>
+  );
 }
 
 export function useTheme() {

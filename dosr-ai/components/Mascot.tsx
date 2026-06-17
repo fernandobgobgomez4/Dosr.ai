@@ -10,6 +10,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -22,9 +23,11 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
+  withSequence,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { usePathname } from 'expo-router';
+import { useRouter, usePathname } from 'expo-router';
 import Svg, {
   Circle,
   Defs,
@@ -68,8 +71,8 @@ function renderFace(pose: MascotPose, accent: string, lookAt: { x: number; y: nu
       <G>
         <Path d="M40 50 Q42 48 44 50" stroke={DARK} strokeWidth={1.5} fill="none" strokeLinecap="round" />
         <Path d="M56 50 Q58 48 60 50" stroke={DARK} strokeWidth={1.5} fill="none" strokeLinecap="round" />
-        <SvgText x={68} y={40} fontSize={8} fill={accent} fontFamily="monospace" fontWeight="700" opacity={0.7}>z</SvgText>
-        <SvgText x={74} y={34} fontSize={6} fill={accent} fontFamily="monospace" fontWeight="700" opacity={0.5}>z</SvgText>
+        <SvgText x={68} y={40} fontSize={8} fill={accent} fontFamily="Geist-Bold" fontWeight="700" opacity={0.7}>z</SvgText>
+        <SvgText x={74} y={34} fontSize={6} fill={accent} fontFamily="Geist-Bold" fontWeight="700" opacity={0.5}>z</SvgText>
       </G>
     );
   }
@@ -230,8 +233,15 @@ type MascotProps = {
 export function Mascot({ pose = 'idle', size = 96, accent, lookAt = { x: 0, y: 0 } }: MascotProps) {
   const { colors } = useTheme();
   const tint = accent ?? colors.em;
+  // Unique gradient id per Mascot instance — react-native-svg resolves <Defs>
+  // refs by id globally, so two Mascots sharing id="mascotBody" caused one
+  // to render with a black fill (notable when the corner mascot + the
+  // tutorial mascot mounted at the same time).
+  const gradientId = useId();
 
-  // Gentle float + breathe loop — replaces the web build's CSS keyframes.
+  // Gentle float loop — replaces the web build's CSS keyframes. translateY only:
+  // continuous scale on an SVG triggers bitmap-cache rasterization on some
+  // devices, which made the mascot look pixelated.
   const t = useSharedValue(0);
   useEffect(() => {
     t.value = withRepeat(
@@ -240,15 +250,43 @@ export function Mascot({ pose = 'idle', size = 96, accent, lookAt = { x: 0, y: 0
       true,
     );
   }, [t]);
+
+  // Idle sway — a subtle continuous tilt so the character feels alive even at
+  // rest (rotation, not scale, so it doesn't pixelate the SVG).
+  const sway = useSharedValue(0);
+  useEffect(() => {
+    sway.value = withRepeat(
+      withTiming(1, { duration: 3200, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      true,
+    );
+  }, [sway]);
+
+  // Reaction pop — a quick spring scale-pop fired whenever the expression
+  // (pose) changes, so reactions read as animated rather than a hard cut. This
+  // is a ONE-SHOT transient pop (settles in ~300ms), not a continuous scale
+  // loop, so the pixelation rule from the earlier fix still holds.
+  const pop = useSharedValue(1);
+  useEffect(() => {
+    pop.value = withSequence(
+      withTiming(1.12, { duration: 110, easing: Easing.out(Easing.quad) }),
+      withSpring(1, { damping: 6, stiffness: 220, mass: 0.5 }),
+    );
+  }, [pose, pop]);
+
   const floatStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: -3 * t.value }, { scale: 1 + 0.02 * t.value }],
+    transform: [
+      { translateY: -3 * t.value },
+      { rotate: `${(sway.value - 0.5) * 3}deg` },
+      { scale: pop.value },
+    ],
   }));
 
   return (
     <Animated.View style={[{ width: size, height: size * 1.05 }, floatStyle]}>
       <Svg width={size} height={size * 1.05} viewBox="0 0 100 100">
         <Defs>
-          <LinearGradient id="mascotBody" x1="0" y1="0" x2="0" y2="1">
+          <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0%" stopColor="#1a1a22" />
             <Stop offset="100%" stopColor="#101015" />
           </LinearGradient>
@@ -258,7 +296,7 @@ export function Mascot({ pose = 'idle', size = 96, accent, lookAt = { x: 0, y: 0
           <Circle cx={50} cy={60} r={30} fill={tint} opacity={0.12} />
           <Path
             d="M30 32 Q30 22 40 22 L60 22 Q70 22 70 32 L70 78 Q70 90 50 90 Q30 90 30 78 Z"
-            fill="url(#mascotBody)"
+            fill={`url(#${gradientId})`}
             stroke={tint}
             strokeWidth={1.2}
             opacity={0.95}
@@ -322,6 +360,11 @@ export function MascotProvider({ children }: { children: React.ReactNode }) {
   const dismissBubble = useCallback(() => {
     if (bubbleTimer.current) clearTimeout(bubbleTimer.current);
     bubbleTimer.current = null;
+    // Also reset the pose timer so the face doesn't change again after the
+    // bubble fades out — that was the post-dismiss flicker.
+    if (poseTimer.current) clearTimeout(poseTimer.current);
+    poseTimer.current = null;
+    setPose('idle');
     setBubble(null);
   }, []);
 
@@ -352,190 +395,90 @@ export function MascotProvider({ children }: { children: React.ReactNode }) {
 }
 
 // ─── CORNER FIXTURE ──────────────────────────────────────────────────────────
-// Pinned bottom-left. Reads the global pose + bubble from context.
+// Pinned in the bottom-LEFT corner, just above the tab bar. Reads the global
+// pose + bubble from context.
 //
-// Tap behaviour (matches the web's TAB_TIPS intent — App.jsx:2646):
-//   1. If a bubble is already showing → dismiss it.
-//   2. Else if the current screen has tab tips left to cycle → surface the
-//      next tip in a speech bubble.
-//   3. Else (no more tips, or no tips for the route) → open the AI Coach.
+// Tap behaviour: if a bubble is showing, dismiss it; otherwise open the AI
+// Coach. (No quick-action menu — tapping the mascot is simply "talk to Doc".)
 //
-// A subtle breathing pulse on the mascot button signals interactivity. Bubble
-// enters with Reanimated FadeIn and exits with FadeOut.
-//
-// Place inside a screen with a full-bleed relative/absolute parent.
-const PATH_TO_TAB: Record<string, string> = {
-  '/': 'home',
-  '/social': 'social',
-  '/library': 'lib',
-  '/profile': 'prof',
-  '/more/calc': 'calc',
-  '/more/history': 'history',
-  '/more/sites': 'sites',
-  '/more/safety': 'safety',
-  '/more/progress': 'progress',
-  '/more/labs': 'labs',
-  '/more/food': 'nutrition',
-  '/more/stacks': 'protocols',
-  '/more/settings': 'customize',
-  '/more/cycle': 'home',
-};
+// Bubble enters with Reanimated FadeIn and exits with FadeOut. Rendered inside
+// each route group's _layout so it composites above pushed Stack screens.
 
-export function MascotCorner({
-  visible = true,
-  onNavigateToCoach,
-}: {
-  visible?: boolean;
-  onNavigateToCoach?: () => void;
-}) {
+// Routes that suppress the corner — startup flow + the AI Coach screen (which
+// IS the mascot, so the corner button would be redundant there).
+const HIDDEN_ROUTES = [
+  '/disclaimer',
+  '/onboarding',
+  '/sign-in',
+  '/sign-up',
+  '/more/assistant',
+];
+
+export function MascotCorner() {
   const { colors } = useTheme();
-  const { pose, bubble, say, dismissBubble } = useMascot();
+  const { pose, bubble, dismissBubble } = useMascot();
+  const router = useRouter();
   const pathname = usePathname();
-  // Per-tab tip-cycle indices. Resets if the user navigates away and back.
-  const tipIdxRef = useRef<Record<string, number>>({});
-  const lastTabRef = useRef<string | null>(null);
 
-  // Breathing pulse — 2s sine on the mascot scale, signals tappability.
-  const scale = useSharedValue(1);
-  useEffect(() => {
-    scale.value = withRepeat(
-      withTiming(1.04, { duration: 1800, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true,
-    );
-  }, [scale]);
-  const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-
-  if (!visible) return null;
-
-  const tabId = PATH_TO_TAB[pathname] || null;
-  // Reset tip-cycle when the user moves to a new tab so the first tap on the
-  // new screen always surfaces tip 0.
-  if (tabId !== lastTabRef.current) {
-    lastTabRef.current = tabId;
-  }
-  const tipsForTab = tabId ? TAB_TIPS[tabId] || [] : [];
+  if (HIDDEN_ROUTES.includes(pathname)) return null;
 
   const onTap = () => {
     haptic('light');
-    // Bubble visible → dismiss it. The user is acknowledging the tip.
     if (bubble) {
       dismissBubble();
       return;
     }
-    // No bubble, no tips → open the coach immediately.
-    if (!tabId || tipsForTab.length === 0) {
-      onNavigateToCoach?.();
-      return;
-    }
-    const idx = tipIdxRef.current[tabId] ?? 0;
-    if (idx >= tipsForTab.length) {
-      // All tips already shown for this tab → reset and route to coach so the
-      // mascot's "next thing to say" is the full conversation.
-      tipIdxRef.current[tabId] = 0;
-      onNavigateToCoach?.();
-      return;
-    }
-    tipIdxRef.current[tabId] = idx + 1;
-    say(tipsForTab[idx], { urgent: true, pose: 'happy', duration: 6500 });
+    router.push('/more/assistant');
   };
 
   return (
-    <View style={styles.corner} pointerEvents="box-none">
-      {bubble && (
-        <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(160)}>
-          <Pressable
-            onPress={dismissBubble}
-            style={[styles.bubble, { borderColor: colors.emLine }]}
-          >
-            <Text style={[styles.bubbleText, { color: colors.text }]}>{bubble.text}</Text>
-            <View style={[styles.bubbleTail, { borderColor: colors.emLine }]} />
-          </Pressable>
-        </Animated.View>
-      )}
-      <Pressable onPress={onTap} accessibilityLabel="Open AI Coach" style={styles.mascotBtn}>
-        <Animated.View style={pulseStyle}>
-          <Mascot pose={pose} size={60} />
-        </Animated.View>
-      </Pressable>
+    <View style={styles.cornerWrap} pointerEvents="box-none">
+      <View style={styles.cornerInner}>
+        {bubble && (
+          <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(160)}>
+            <Pressable
+              onPress={dismissBubble}
+              style={[styles.bubble, { backgroundColor: colors.card, borderColor: colors.emLine }]}
+            >
+              <Text style={[styles.bubbleText, { color: colors.text }]}>{bubble.text}</Text>
+              <View
+                style={[styles.bubbleTail, { backgroundColor: colors.card, borderColor: colors.emLine }]}
+              />
+            </Pressable>
+          </Animated.View>
+        )}
+        <Pressable onPress={onTap} accessibilityLabel="Open AI Coach" style={styles.mascotBtn}>
+          <Mascot pose={pose} size={76} />
+        </Pressable>
+      </View>
     </View>
   );
 }
 
-// Contextual hint text keyed by tab id — surfaced as a bubble when the user
-// taps the corner mascot. The MascotCorner cycles through tips for the
-// current route, then opens the AI Coach once the deck is exhausted.
-export const TAB_TIPS: Record<string, string[]> = {
-  home: [
-    'Tap the big Log Dose button under your stacks. Streak counts real days, not doses.',
-    "Doses, weeks, cycles under your name — that's lifetime tracking, not just this week.",
-  ],
-  nutrition: [
-    "Try 'log: 2 eggs and toast' in the AI Coach — I'll add it for you.",
-    'Macro goals come from your demographics in Settings.',
-  ],
-  history: [
-    'Calendar heatmap intensity = doses that day. Tap a square to expand it.',
-    'Cyan dot on a day means you logged a weight check-in there too.',
-  ],
-  safety: [
-    'Log how you feel daily — patterns show up over weeks, not minutes.',
-    "Add custom symptoms if the presets don't fit your stack.",
-  ],
-  assistant: [
-    'I pull from your real data — streak, weights, stack, macros. Ask anything.',
-    "Try: 'how am I doing this week?' or 'when should I dose Ipamorelin?'",
-  ],
-  calc: [
-    "Save a recon preset and it's one tap next time you reconstitute.",
-    'Blend tab handles GLOW, KLOW, Wolverine — pick a quick-load preset.',
-  ],
-  progress: [
-    'Log a weight every few days for a real trend line.',
-    "Lifts tab tracks PRs separately — useful when you're cutting.",
-  ],
-  protocols: [
-    'Drag to reorder stacks. Inside a stack, drag compounds to reorder too.',
-    'Templates tab has TRT, GLP-1, GH, longevity starters.',
-  ],
-  customize: [
-    'Accent color tints calc results, the calendar heatmap, and CTAs.',
-    'Reorder Home sections — log button can move too.',
-  ],
-  prof: [
-    'Tap Edit to set a photo, nickname, and @handle.',
-    'Username locks for 14 days after every change — pick carefully.',
-  ],
-  social: [
-    'Add friends from Discover. Follow creators to see their stacks evolve.',
-    'Templates tab has community-built starter stacks.',
-  ],
-  lib: [
-    '200+ compounds across peptides, SARMs, AAS, GLP-1s, supplements.',
-    'Tap a compound for half-life, risk class, and dosing notes.',
-  ],
-  sites: [
-    'Body map cycles through SubQ, IM, and intradermal sites.',
-    'Rotate sites — repeated injections in the same spot risk lipohypertrophy.',
-  ],
-  labs: [
-    "Upload a lab PDF and I'll flag drift markers against your stack.",
-    'Tracks total T, free T, E2, hematocrit, lipids, fasting glucose.',
-  ],
-};
-
 const styles = StyleSheet.create({
-  corner: {
+  // Outer wrapper spans the full screen; pointerEvents=box-none lets the empty
+  // area pass touches through to the screen underneath — only the mascot button
+  // and any bubble intercept.
+  cornerWrap: {
     position: 'absolute',
-    left: 14,
-    bottom: 90,
-    alignItems: 'flex-start',
-    gap: 8,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     zIndex: 20,
   },
+  // Down in the bottom-left corner, just clearing the tab bar.
+  cornerInner: {
+    position: 'absolute',
+    left: 10,
+    bottom: 16,
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  // Bubble + tail colors come from the theme at render time (colors.card), so
+  // the chat bubble follows accent/theme changes instead of a baked-in hex.
   bubble: {
     maxWidth: 240,
-    backgroundColor: '#15151a',
     borderWidth: 1,
     borderRadius: 13,
     paddingHorizontal: 12,
@@ -553,14 +496,13 @@ const styles = StyleSheet.create({
     left: 24,
     width: 10,
     height: 10,
-    backgroundColor: '#15151a',
     borderRightWidth: 1,
     borderBottomWidth: 1,
     transform: [{ rotate: '45deg' }],
   },
   mascotBtn: {
-    width: 60,
-    height: 60,
+    width: 76,
+    height: 76,
     alignItems: 'center',
     justifyContent: 'center',
   },

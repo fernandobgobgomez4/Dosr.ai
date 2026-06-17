@@ -10,7 +10,7 @@ import { useAppData } from '../lib/AppDataContext';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
 import { haptic } from '../lib/haptics';
-import { fonts } from '../lib/theme';
+import { fonts, TYPE } from '../lib/theme';
 import { LIBRARY, CATEGORIES } from '../lib/compounds';
 import { Icon } from './Icon';
 
@@ -119,6 +119,18 @@ export function CalendarView() {
     [dosesByDate, shown.y, shown.m],
   );
 
+  // Total doses logged in the shown month (real count — replaces the old
+  // decorative bar flourish that looked like data but wasn't).
+  const dosesThisMonth = useMemo(
+    () =>
+      cells.reduce<number>(
+        (n, d) => n + (d != null ? dosesByDate[keyFor(d)]?.length || 0 : 0),
+        0,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dosesByDate, shown.y, shown.m],
+  );
+
   const stepMonth = (dir: -1 | 1) => {
     haptic('tick');
     setShown((s) => {
@@ -172,18 +184,7 @@ export function CalendarView() {
         }}
       >
         <View>
-          <Text
-            style={{
-              fontSize: 11,
-              color: colors.mutedHi,
-              fontWeight: '700',
-              fontFamily: fonts.bold,
-              letterSpacing: 1.1,
-              textTransform: 'uppercase',
-            }}
-          >
-            This month
-          </Text>
+          <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>This month</Text>
           {monthLocked ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
               <Text style={{ fontSize: 15 }}>🔒</Text>
@@ -210,20 +211,30 @@ export function CalendarView() {
             </View>
           )}
         </View>
-        {/* Decorative bars */}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
-          {[0.4, 0.6, 0.8, 1].map((o, i) => (
-            <View
-              key={i}
-              style={{
-                width: 6,
-                height: 24 + i * 4,
-                borderRadius: 2,
-                backgroundColor: colors.em,
-                opacity: o,
-              }}
-            />
-          ))}
+        {/* Total doses this month — real count, not decoration. */}
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text
+            style={{
+              fontSize: 24,
+              fontWeight: '800',
+              color: colors.em,
+              fontFamily: fonts.bold,
+              letterSpacing: -0.48,
+            }}
+          >
+            {dosesThisMonth}
+          </Text>
+          <Text
+            style={{
+              fontSize: 11,
+              color: colors.mutedHi,
+              fontWeight: '600',
+              fontFamily: fonts.regular,
+              marginTop: 2,
+            }}
+          >
+            {dosesThisMonth === 1 ? 'dose' : 'doses'}
+          </Text>
         </View>
       </View>
 
@@ -244,13 +255,14 @@ export function CalendarView() {
           {!isCurMonth && (
             <Pressable
               onPress={jumpToToday}
+              hitSlop={6}
               style={{
                 backgroundColor: colors.emDim,
                 borderWidth: 1,
                 borderColor: colors.emLine,
                 borderRadius: 7,
-                paddingVertical: 3,
-                paddingHorizontal: 8,
+                paddingVertical: 9,
+                paddingHorizontal: 12,
               }}
             >
               <Text style={{ fontSize: 10, fontWeight: '700', fontFamily: fonts.bold, color: colors.em, letterSpacing: 0.4, textTransform: 'uppercase' }}>
@@ -264,13 +276,14 @@ export function CalendarView() {
             <Pressable
               key={n}
               onPress={() => stepMonth(n === 'chevL' ? -1 : 1)}
+              hitSlop={6}
               style={{
                 backgroundColor: colors.card,
                 borderWidth: 1,
                 borderColor: colors.border,
                 borderRadius: 8,
-                width: 30,
-                height: 30,
+                width: 36,
+                height: 36,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
@@ -318,7 +331,7 @@ export function CalendarView() {
               style={{
                 width: '13.3%',
                 aspectRatio: 1,
-                borderRadius: 8,
+                borderRadius: 9,
                 backgroundColor: bg,
                 borderWidth: 1.5,
                 borderColor: isSel ? colors.em : isToday ? colors.emHi : 'transparent',

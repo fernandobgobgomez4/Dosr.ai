@@ -27,6 +27,8 @@ import Animated, {
 import { useTheme } from '../lib/ThemeContext';
 import { Mascot } from './Mascot';
 import { Sparkles } from './Sparkles';
+import { SuccessCheck } from './SuccessCheck';
+import { Icon, type IconName } from './Icon';
 
 export type CelebrationLevel = 'inline' | 'toast' | 'modal';
 
@@ -34,7 +36,9 @@ export type CelebrationEvent = {
   level: CelebrationLevel;
   title?: string;
   body?: string;
-  emoji?: string;
+  // Icon glyph shown with the win (replaces the old emoji strings — UI chrome
+  // uses the app's symbol set, not emoji).
+  icon?: IconName;
   anchor?: { x: number; y: number };
   confetti?: boolean;
   dismissLabel?: string;
@@ -113,14 +117,18 @@ function InlineBadge({ event }: { event: QueuedEvent }) {
           top: event.anchor?.y ?? '50%',
           backgroundColor: colors.emDim,
           borderColor: colors.emLine,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 5,
         },
         animatedStyle,
       ]}
     >
-      <Text style={[styles.inlineText, { color: colors.em }]}>
-        {event.emoji ? `${event.emoji} ` : ''}
-        {event.title || '+1'}
-      </Text>
+      {/* A satisfying drawn check leads every inline win; an optional icon
+          glyph tags the win type. */}
+      <SuccessCheck size={13} color={colors.em} strokeWidth={3} />
+      {event.icon ? <Icon name={event.icon} size={12} color={colors.em} strokeWidth={2.2} /> : null}
+      <Text style={[styles.inlineText, { color: colors.em }]}>{event.title || '+1'}</Text>
     </Animated.View>
   );
 }
@@ -153,7 +161,22 @@ function CelebrationToast({
               onPress={() => dismiss(e.id)}
               style={[styles.toast, { backgroundColor: colors.surface, borderColor: colors.border }]}
             >
-              {e.emoji ? <Text style={styles.toastEmoji}>{e.emoji}</Text> : null}
+              {e.icon ? (
+                <View
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 10,
+                    backgroundColor: colors.emDim,
+                    borderWidth: 1,
+                    borderColor: colors.emLine,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name={e.icon} size={16} color={colors.em} strokeWidth={2.2} />
+                </View>
+              ) : null}
               <View style={styles.toastBody}>
                 <Text style={[styles.toastTitle, { color: colors.white }]}>{e.title}</Text>
                 {e.body ? (
@@ -184,10 +207,7 @@ function CelebrationToast({
             <View style={styles.modalMascot}>
               <Mascot pose="celebrating" size={88} />
             </View>
-            <Text style={[styles.modalTitle, { color: colors.white }]}>
-              {modalItem.emoji ? `${modalItem.emoji} ` : ''}
-              {modalItem.title}
-            </Text>
+            <Text style={[styles.modalTitle, { color: colors.white }]}>{modalItem.title}</Text>
             {modalItem.body ? (
               <Text style={[styles.modalBody, { color: colors.mutedHi }]}>{modalItem.body}</Text>
             ) : null}
@@ -234,13 +254,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  toastEmoji: { fontSize: 22 },
   toastBody: { flex: 1, minWidth: 0 },
   toastTitle: { fontSize: 13, fontWeight: '800', letterSpacing: -0.2 },
   toastSub: { fontSize: 11, marginTop: 2 },
   modalBackdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.82)',
+    backgroundColor: 'rgba(0,0,0,0.85)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -264,6 +283,13 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   modalBody: { fontSize: 13, lineHeight: 18, textAlign: 'center', marginBottom: 16 },
-  modalButton: { borderRadius: 11, paddingHorizontal: 22, paddingVertical: 11 },
-  modalButtonText: { color: '#000', fontSize: 13, fontWeight: '800', letterSpacing: -0.1 },
+  modalButton: {
+    borderRadius: 11,
+    paddingHorizontal: 28,
+    paddingVertical: 16,
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalButtonText: { color: '#000', fontSize: 15, fontWeight: '800', letterSpacing: -0.1 },
 });

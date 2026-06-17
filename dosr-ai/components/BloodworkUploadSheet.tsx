@@ -22,8 +22,10 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
+import { Image } from 'expo-image';
 import Svg, { Defs, LinearGradient as SvgLinearGradient, Rect, Stop } from 'react-native-svg';
 import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
@@ -33,8 +35,11 @@ import {
   BLOODWORK_PANELS,
   markerStatus,
 } from '../lib/bloodworkPanels';
+import { scanBloodworkPhoto } from '../lib/scanBloodwork';
 import { Icon } from './Icon';
 import { Mascot } from './Mascot';
+import { Bounce } from './Bounce';
+import { DatePickerField } from './DatePickerField';
 
 export type BloodworkDraw = {
   id: number;
@@ -92,7 +97,7 @@ function extractFromText(text: string): Record<string, number> {
 // Base64 → latin-1 string. Avoids polyfilling Buffer just for this.
 function base64ToLatin1(b64: string): string {
   // Standard atob is available in Hermes / Expo.
-  // eslint-disable-next-line no-restricted-globals
+   
   if (typeof atob === 'function') return atob(b64);
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
   const cleaned = b64.replace(/[^A-Za-z0-9+/=]/g, '');
@@ -162,10 +167,17 @@ export function BloodworkUploadSheet({
   const [stage, setStage] = useState<Stage>(initialStage);
   const [filename, setFilename] = useState('');
   const [extracted, setExtracted] = useState<Record<string, number | string>>({});
-  const [drawDate, setDrawDate] = useState(new Date().toISOString().split('T')[0]);
+  // Local (not UTC) today, so the default never shows the wrong day near midnight.
+  const [drawDate, setDrawDate] = useState(() => {
+    const t = new Date();
+    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  });
   const [drawLabel, setDrawLabel] = useState('');
   const [scanError, setScanError] = useState('');
   const [panelTab, setPanelTab] = useState<string>('hormones');
+  // Captured lab photo (shown during review/manual so you can read off it). Used
+  // by the photo-scan flow; the photo itself isn't persisted to the draw.
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
 
   const pickFile = async () => {
     setScanError('');
@@ -224,10 +236,73 @@ export function BloodworkUploadSheet({
     }
   };
 
+  // Snap or pick a photo of a paper/screen lab report, then try the vision-OCR
+  // proxy. If the proxy isn't deployed (or finds nothing), fall back to manual
+  // entry with the photo shown so the values are easy to copy across.
+  const pickPhoto = async (fromCamera: boolean) => {
+    setScanError('');
+    haptic('light');
+    try {
+      const perm = fromCamera
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setScanError(
+          fromCamera
+            ? 'Camera access is needed to photograph your labs. Enable it in Settings, or upload a PDF / enter manually.'
+            : 'Photo access is needed. Enable it in Settings, or upload a PDF / enter manually.',
+        );
+        haptic('error');
+        return;
+      }
+      const res = fromCamera
+        ? await ImagePicker.launchCameraAsync({ quality: 0.7, mediaTypes: ['images'] })
+        : await ImagePicker.launchImageLibraryAsync({ quality: 0.7, mediaTypes: ['images'] });
+      if (res.canceled || !res.assets?.[0]) return;
+      const asset = res.assets[0];
+
+      // Persist the capture so the URI survives the flow.
+      let uri = asset.uri;
+      try {
+        const ext = (asset.uri.split('.').pop() || 'jpg').split('?')[0];
+        const dest = `${FileSystem.documentDirectory}lab_${Date.now()}.${ext}`;
+        await FileSystem.copyAsync({ from: asset.uri, to: dest });
+        uri = dest;
+      } catch {
+        // keep the picker URI
+      }
+      setPhotoUri(uri);
+      setFilename('Lab photo');
+      setStage('scanning');
+
+      const base64 = await FileSystem.readAsStringAsync(uri, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+      const mime = uri.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
+      const result = await scanBloodworkPhoto(base64, mime);
+
+      if (result.source === 'ocr' && Object.keys(result.values).length > 0) {
+        setExtracted(result.values);
+        setStage('review');
+        haptic('medium');
+      } else {
+        // Proxy not deployed yet (or nothing read) → photo-guided manual entry.
+        setExtracted({});
+        setStage('manual');
+        haptic('tick');
+      }
+    } catch {
+      setScanError('Something went wrong with that photo. Try again, or enter the values by hand.');
+      setStage('pick');
+      haptic('error');
+    }
+  };
+
   const startManual = () => {
     haptic('tick');
     setExtracted({});
     setFilename('');
+    setPhotoUri(null);
     setStage('manual');
   };
 
@@ -250,7 +325,8 @@ export function BloodworkUploadSheet({
       if (!isNaN(n)) numValues[k] = n;
     });
     if (Object.keys(numValues).length === 0) return;
-    haptic('success');
+    // Success haptic is owned by the parent's win.small('Draw logged') fired in
+    // onSave — firing it here too would double-buzz.
     onSave({
       date: drawDate,
       label: drawLabel.trim() || 'Lab Upload',
@@ -378,13 +454,14 @@ export function BloodworkUploadSheet({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 9,
-                    width: 32,
-                    height: 32,
+                    borderRadius: 10,
+                    width: 40,
+                    height: 40,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -453,6 +530,52 @@ export function BloodworkUploadSheet({
                     </View>
                   </Pressable>
 
+                  {/* Photo capture — snap or pick a lab report image */}
+                  <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
+                    <Bounce
+                      onPress={() => pickPhoto(true)}
+                      style={{
+                        flex: 1,
+                        backgroundColor: colors.card,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        borderRadius: 12,
+                        paddingVertical: 13,
+                        minHeight: 48,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                      }}
+                    >
+                      <Icon name="camera" size={15} color={colors.em} strokeWidth={2} />
+                      <Text style={{ fontSize: 13.5, color: colors.text, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13 }}>
+                        Take a photo
+                      </Text>
+                    </Bounce>
+                    <Bounce
+                      onPress={() => pickPhoto(false)}
+                      style={{
+                        flex: 1,
+                        backgroundColor: colors.card,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        borderRadius: 12,
+                        paddingVertical: 13,
+                        minHeight: 48,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                      }}
+                    >
+                      <Icon name="upload" size={15} color={colors.em} strokeWidth={2} />
+                      <Text style={{ fontSize: 13.5, color: colors.text, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13 }}>
+                        Choose photo
+                      </Text>
+                    </Bounce>
+                  </View>
+
                   <Pressable
                     onPress={startManual}
                     style={{
@@ -462,6 +585,7 @@ export function BloodworkUploadSheet({
                       borderRadius: 12,
                       paddingVertical: 12,
                       paddingHorizontal: 16,
+                      minHeight: 44,
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -472,11 +596,11 @@ export function BloodworkUploadSheet({
                     <Icon name="edit" size={14} color={colors.mutedHi} />
                     <Text
                       style={{
-                        fontSize: 12.5,
+                        fontSize: 14,
                         color: colors.text,
                         fontWeight: '700',
                         fontFamily: fonts.bold,
-                        letterSpacing: -0.125,
+                        letterSpacing: -0.14,
                       }}
                     >
                       Or enter values manually
@@ -598,18 +722,12 @@ export function BloodworkUploadSheet({
                     </Text>
                   </View>
 
-                  <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
-                    <View style={{ flex: 1 }}>
+                  <View style={{ gap: 10, marginBottom: 12 }}>
+                    <View>
                       <Text style={LS}>Draw date</Text>
-                      <TextInput
-                        value={drawDate}
-                        onChangeText={setDrawDate}
-                        placeholder="YYYY-MM-DD"
-                        placeholderTextColor={colors.muted}
-                        style={IS}
-                      />
+                      <DatePickerField value={drawDate} onChange={setDrawDate} />
                     </View>
-                    <View style={{ flex: 1 }}>
+                    <View>
                       <Text style={LS}>Label (optional)</Text>
                       <TextInput
                         value={drawLabel}
@@ -717,18 +835,21 @@ export function BloodworkUploadSheet({
                     })}
                   </View>
 
-                  <Pressable
+                  <Bounce
                     onPress={save}
+                    haptic={null}
                     style={{
                       backgroundColor: colors.em,
-                      paddingVertical: 13,
+                      paddingVertical: 16,
+                      minHeight: 52,
                       borderRadius: 12,
                       alignItems: 'center',
+                      justifyContent: 'center',
                     }}
                   >
                     <Text
                       style={{
-                        fontSize: 13.5,
+                        fontSize: 15,
                         fontWeight: '800',
                         fontFamily: fonts.bold,
                         color: '#000',
@@ -737,25 +858,50 @@ export function BloodworkUploadSheet({
                     >
                       Save to history
                     </Text>
-                  </Pressable>
+                  </Bounce>
                 </>
               )}
 
               {/* ── MANUAL stage ───────────────────────────────────────── */}
               {stage === 'manual' && (
                 <>
-                  <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={LS}>Draw date</Text>
-                      <TextInput
-                        value={drawDate}
-                        onChangeText={setDrawDate}
-                        placeholder="YYYY-MM-DD"
-                        placeholderTextColor={colors.muted}
-                        style={IS}
+                  {/* If we got here from a photo, show it so the values are easy
+                      to read off while typing. */}
+                  {photoUri && (
+                    <View style={{ marginBottom: 12 }}>
+                      <Image
+                        source={{ uri: photoUri }}
+                        style={{ width: '100%', height: 200, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}
+                        contentFit="contain"
                       />
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'flex-start',
+                          gap: 8,
+                          paddingVertical: 9,
+                          paddingHorizontal: 11,
+                          backgroundColor: colors.card,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          borderRadius: 11,
+                          marginTop: 8,
+                        }}
+                      >
+                        <Icon name="info" size={13} color={colors.mutedHi} />
+                        <Text style={{ flex: 1, fontSize: 11, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 16 }}>
+                          Auto-scan reads photos once it&apos;s enabled on the server. For now, type the
+                          values off your photo below — only filled-in markers are saved.
+                        </Text>
+                      </View>
                     </View>
-                    <View style={{ flex: 1 }}>
+                  )}
+                  <View style={{ gap: 10, marginBottom: 12 }}>
+                    <View>
+                      <Text style={LS}>Draw date</Text>
+                      <DatePickerField value={drawDate} onChange={setDrawDate} />
+                    </View>
+                    <View>
                       <Text style={LS}>Label</Text>
                       <TextInput
                         value={drawLabel}
@@ -783,18 +929,19 @@ export function BloodworkUploadSheet({
                             haptic('tick');
                             setPanelTab(p.id);
                           }}
+                          hitSlop={6}
                           style={{
                             backgroundColor: active ? `${p.color}22` : colors.card,
                             borderWidth: 1,
                             borderColor: active ? `${p.color}55` : colors.border,
                             borderRadius: 8,
-                            paddingVertical: 6,
-                            paddingHorizontal: 10,
+                            paddingVertical: 9,
+                            paddingHorizontal: 12,
                           }}
                         >
                           <Text
                             style={{
-                              fontSize: 11,
+                              fontSize: 12.5,
                               fontWeight: '700',
                               fontFamily: fonts.bold,
                               color: active ? p.color : colors.mutedHi,
@@ -921,21 +1068,24 @@ export function BloodworkUploadSheet({
                     })}
                   </View>
 
-                  <Pressable
+                  <Bounce
                     onPress={save}
+                    haptic={null}
                     disabled={Object.keys(extracted).length === 0}
                     style={{
                       backgroundColor: Object.keys(extracted).length === 0 ? colors.card : colors.em,
                       borderWidth: Object.keys(extracted).length === 0 ? 1 : 0,
                       borderColor: colors.border,
-                      paddingVertical: 13,
+                      paddingVertical: 16,
+                      minHeight: 52,
                       borderRadius: 12,
                       alignItems: 'center',
+                      justifyContent: 'center',
                     }}
                   >
                     <Text
                       style={{
-                        fontSize: 13.5,
+                        fontSize: 15,
                         fontWeight: '800',
                         fontFamily: fonts.bold,
                         color: Object.keys(extracted).length === 0 ? colors.mutedHi : '#000',
@@ -946,7 +1096,7 @@ export function BloodworkUploadSheet({
                         ? 'Enter at least one value'
                         : `Save ${Object.keys(extracted).length} marker${Object.keys(extracted).length === 1 ? '' : 's'}`}
                     </Text>
-                  </Pressable>
+                  </Bounce>
                 </>
               )}
             </ScrollView>

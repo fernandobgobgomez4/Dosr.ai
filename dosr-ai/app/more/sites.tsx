@@ -3,20 +3,35 @@
 // (App.jsx.txt:12357) plus BodyMap, SelectedSiteCard and SiteLogModal.
 import React, { useMemo, useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  LinearTransition,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { usePersistentState } from '../../lib/storage';
 import { haptic } from '../../lib/haptics';
+import { useSelectPop } from '../../components/SelectPop';
+import { MOTION } from '../../lib/motion';
 import { fonts } from '../../lib/theme';
 import {
   INJECTION_SITES,
@@ -33,6 +48,9 @@ import {
 } from '../../lib/sites';
 import { useAppData } from '../../lib/AppDataContext';
 import { Icon } from '../../components/Icon';
+import { useWinFeedback } from '../../components/winFeedback';
+import { Bounce } from '../../components/Bounce';
+import { LIBRARY } from '../../lib/compounds';
 import { MALE_FRONT_PATHS, MALE_BACK_PATHS } from '../../lib/maleBody';
 
 const routeColor = (route: string) => (route === 'IM' ? '#a78bfa' : '#22d3ee');
@@ -49,6 +67,105 @@ const FIGURE: Record<'male' | 'female', { front: string[]; back: string[] }> = {
 };
 const FIGURE_FILL = '#7c7c86';
 
+// ── Draggable dot (adjust mode) ──────────────────────────────────────────────
+// Pixel-space overlay dot the user drags to reposition a site. On release the
+// translation is converted back into viewBox units (scale px/unit) and saved.
+function DraggableDot({
+  site,
+  color,
+  scale,
+  onMove,
+}: {
+  site: InjectionSite;
+  color: string;
+  scale: number;
+  onMove: (id: string, x: number, y: number) => void;
+}) {
+  const tx = useSharedValue(0);
+  const ty = useSharedValue(0);
+  const grabbed = useSharedValue(0);
+  const TOUCH = 34; // touch square (px)
+
+  const commit = (dx: number, dy: number) => {
+    const nx = Math.min(97, Math.max(3, site.x + dx / scale));
+    const ny = Math.min(197, Math.max(3, site.y + dy / scale));
+    haptic('tick');
+    onMove(site.id, Math.round(nx * 10) / 10, Math.round(ny * 10) / 10);
+    // Base position re-renders to the new spot in the same JS batch; zero the
+    // live translation so the dot doesn't double-offset.
+    tx.value = 0;
+    ty.value = 0;
+  };
+
+  const pan = Gesture.Pan()
+    .onBegin(() => {
+      grabbed.value = 1;
+      runOnJS(haptic)('tick');
+    })
+    .onUpdate((e) => {
+      tx.value = e.translationX;
+      ty.value = e.translationY;
+    })
+    .onEnd((e) => {
+      grabbed.value = 0;
+      runOnJS(commit)(e.translationX, e.translationY);
+    })
+    .onFinalize(() => {
+      grabbed.value = 0;
+    });
+
+  const style = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: tx.value },
+      { translateY: ty.value },
+      { scale: 1 + 0.25 * grabbed.value },
+    ],
+  }));
+
+  return (
+    <GestureDetector gesture={pan}>
+      <Animated.View
+        style={[
+          {
+            position: 'absolute',
+            left: site.x * scale - TOUCH / 2,
+            top: site.y * scale - TOUCH / 2,
+            width: TOUCH,
+            height: TOUCH,
+            borderRadius: TOUCH / 2,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          style,
+        ]}
+      >
+        {/* Halo ring marks dots as grabbable */}
+        <View
+          style={{
+            position: 'absolute',
+            width: 28,
+            height: 28,
+            borderRadius: 14,
+            borderWidth: 1.5,
+            borderColor: 'rgba(255,255,255,0.45)',
+            borderStyle: 'dashed',
+          }}
+        />
+        <View
+          style={{
+            width: 15,
+            height: 15,
+            borderRadius: 7.5,
+            backgroundColor: color,
+            borderWidth: 2,
+            borderColor: '#fff',
+          }}
+        />
+      </Animated.View>
+    </GestureDetector>
+  );
+}
+
 // ── Body map ─────────────────────────────────────────────────────────────────
 function BodyMap({
   view,
@@ -56,51 +173,111 @@ function BodyMap({
   sites,
   statuses,
   selectedId,
+  editing,
   onSelectSite,
+  onMoveSite,
 }: {
   view: 'front' | 'back';
   gender: 'male' | 'female';
   sites: InjectionSite[];
   statuses: Record<string, SiteStatus>;
   selectedId: string | null;
+  editing: boolean;
   onSelectSite: (id: string) => void;
+  onMoveSite: (id: string, x: number, y: number) => void;
 }) {
   const shown = sites.filter((s) => s.view === view);
   const figure = (FIGURE[gender] ?? FIGURE.male)[view];
+  // Container is height:420 / aspectRatio:0.5 → 210×420 px over a 100×200
+  // viewBox = 2.1 px/unit; measured at runtime in case the box ever resizes.
+  const [scale, setScale] = useState(2.1);
   return (
-    <View style={{ height: 420, aspectRatio: 0.5, alignSelf: 'center' }}>
+    <View
+      style={{ height: 420, aspectRatio: 0.5, alignSelf: 'center' }}
+      onLayout={(e) => setScale(e.nativeEvent.layout.width / 100)}
+    >
       <Svg width="100%" height="100%" viewBox="0 0 100 200">
         {/* Line-art body figure — recoloured for the dark theme */}
         {figure.map((d, i) => (
           <Path key={i} d={d} fill={FIGURE_FILL} />
         ))}
 
-        {shown.map((s) => {
-          const stat = statuses[s.id];
-          const col = SITE_STATE_COLOR[stat.state];
-          const isSelected = selectedId === s.id;
-          const r = isSelected ? 3.4 : 2.5;
-          return (
-            <React.Fragment key={s.id}>
-              {isSelected && (
-                <Circle cx={s.x} cy={s.y} r={6} fill="none" stroke={col} strokeWidth={0.55} opacity={0.6} />
-              )}
-              <Circle cx={s.x} cy={s.y} r={r + 1.8} fill={col} opacity={0.22} />
-              <Circle
-                cx={s.x}
-                cy={s.y}
-                r={r}
-                fill={col}
-                stroke={isSelected ? '#fff' : 'rgba(255,255,255,0.4)'}
-                strokeWidth={isSelected ? 0.55 : 0.3}
-              />
-              {/* Larger transparent hit target */}
-              <Circle cx={s.x} cy={s.y} r={9} fill="transparent" onPress={() => onSelectSite(s.id)} />
-            </React.Fragment>
-          );
-        })}
+        {!editing &&
+          shown.map((s) => {
+            const stat = statuses[s.id];
+            const col = SITE_STATE_COLOR[stat.state];
+            const isSelected = selectedId === s.id;
+            const r = isSelected ? 3.4 : 2.5;
+            return (
+              <React.Fragment key={s.id}>
+                {isSelected && (
+                  <Circle cx={s.x} cy={s.y} r={6} fill="none" stroke={col} strokeWidth={0.55} opacity={0.6} />
+                )}
+                <Circle cx={s.x} cy={s.y} r={r + 1.8} fill={col} opacity={0.22} />
+                <Circle
+                  cx={s.x}
+                  cy={s.y}
+                  r={r}
+                  fill={col}
+                  stroke={isSelected ? '#fff' : 'rgba(255,255,255,0.4)'}
+                  strokeWidth={isSelected ? 0.55 : 0.3}
+                />
+                {/* Larger transparent hit target */}
+                <Circle cx={s.x} cy={s.y} r={9} fill="transparent" onPress={() => onSelectSite(s.id)} />
+              </React.Fragment>
+            );
+          })}
       </Svg>
+
+      {/* Adjust mode — draggable pixel-space dots replace the SVG ones */}
+      {editing && (
+        <View style={StyleSheet.absoluteFill}>
+          {shown.map((s) => (
+            <DraggableDot
+              key={s.id}
+              site={s}
+              color={SITE_STATE_COLOR[statuses[s.id].state]}
+              scale={scale}
+              onMove={onMoveSite}
+            />
+          ))}
+        </View>
+      )}
     </View>
+  );
+}
+
+// ── Route filter chip — own component so useSelectPop is one-per-chip. ─────────
+function RouteFilterChip({
+  label,
+  active,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const popStyle = useSelectPop(active);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      style={{
+        backgroundColor: active ? colors.emDim : 'transparent',
+        borderWidth: 1,
+        borderColor: active ? colors.emLine : 'transparent',
+        borderRadius: 7,
+        paddingVertical: 9,
+        paddingHorizontal: 12,
+      }}
+    >
+      <Animated.View style={popStyle}>
+        <Text style={{ fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.mutedHi }}>
+          {label}
+        </Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -209,7 +386,8 @@ function SelectedSiteCard({
         </View>
         <Pressable
           onPress={onClose}
-          style={{ backgroundColor: colors.sub, borderWidth: 1, borderColor: colors.border, borderRadius: 8, width: 26, height: 26, alignItems: 'center', justifyContent: 'center' }}
+          hitSlop={6}
+          style={{ backgroundColor: colors.sub, borderWidth: 1, borderColor: colors.border, borderRadius: 8, width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
         >
           <Icon name="x" size={11} color={colors.muted} />
         </Pressable>
@@ -313,7 +491,8 @@ function SelectedSiteCard({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Pressable
             onPress={() => onChangeRest(-1)}
-            style={{ width: 26, height: 26, borderRadius: 7, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+            hitSlop={6}
+            style={{ width: 36, height: 36, borderRadius: 7, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
           >
             <Text style={{ color: colors.mutedHi, fontWeight: '800' }}>−</Text>
           </Pressable>
@@ -322,7 +501,8 @@ function SelectedSiteCard({
           </Text>
           <Pressable
             onPress={() => onChangeRest(1)}
-            style={{ width: 26, height: 26, borderRadius: 7, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+            hitSlop={6}
+            style={{ width: 36, height: 36, borderRadius: 7, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
           >
             <Text style={{ color: colors.mutedHi, fontWeight: '800' }}>+</Text>
           </Pressable>
@@ -331,14 +511,59 @@ function SelectedSiteCard({
 
       <Pressable
         onPress={onLog}
-        style={{ backgroundColor: colors.em, borderRadius: 10, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }}
+        style={{ backgroundColor: colors.em, borderRadius: 10, paddingVertical: 16, minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }}
       >
-        <Icon name="plus" size={13} color="#000" strokeWidth={2.5} />
-        <Text style={{ fontSize: 12, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.12 }}>
+        <Icon name="plus" size={15} color="#000" strokeWidth={2.5} />
+        <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.12 }}>
           Log injection here
         </Text>
       </Pressable>
     </View>
+  );
+}
+
+// ── Site option row — own component so useSelectPop is one-per-chip. ──────────
+function SiteOptionRow({
+  site,
+  active,
+  onPress,
+}: {
+  site: InjectionSite;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const popStyle = useSelectPop(active);
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        backgroundColor: active ? colors.emDim : colors.card,
+        borderWidth: 1,
+        borderColor: active ? colors.emLine : colors.border,
+        borderRadius: 9,
+        paddingVertical: 8,
+        paddingHorizontal: 11,
+      }}
+    >
+      <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: 9 }, popStyle]}>
+        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: active ? colors.em : colors.muted }} />
+        <Text
+          style={{
+            flex: 1,
+            fontSize: 11.5,
+            fontWeight: active ? '700' : '600',
+            color: active ? colors.white : colors.text,
+            fontFamily: active ? fonts.bold : fonts.regular,
+          }}
+        >
+          {site.name}
+        </Text>
+        <Text style={{ fontSize: 9, color: routeColor(site.route), fontWeight: '800', fontFamily: fonts.bold, letterSpacing: 0.45 }}>
+          {site.route}
+        </Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -353,10 +578,14 @@ function SiteLogModal({
   onSave: (log: SiteLog) => void;
 }) {
   const { colors } = useTheme();
+  const win = useWinFeedback();
+  const { protocols, customCompounds } = useAppData();
   const [siteId, setSiteId] = useState(preselectSite || '');
   const [compound, setCompound] = useState('');
   const [dose, setDose] = useState('');
-  const [route, setRoute] = useState('auto');
+  const [source, setSource] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [search, setSearch] = useState('');
 
   const selectedSite = siteId ? INJECTION_SITES.find((s) => s.id === siteId) : null;
   const compoundHint = compound ? COMPOUND_SITE_HINTS[compound] : undefined;
@@ -364,14 +593,14 @@ function SiteLogModal({
 
   const submit = () => {
     if (!valid || !selectedSite) return;
-    haptic('success');
+    win.small({ title: 'Site logged', icon: 'body' });
     onSave({
       id: `sl${Date.now()}`,
       siteId,
       compound,
       dose: dose || '—',
       date: new Date().toISOString(),
-      route: route === 'auto' ? selectedSite.route : route,
+      route: selectedSite.route,
     });
   };
 
@@ -399,7 +628,43 @@ function SiteLogModal({
     marginBottom: 6,
   };
 
+  // Compound options: each item from every saved stack (so its dose can be
+  // auto-filled), plus the full library + custom compounds for free choice.
+  const stackPicks = useMemo(
+    () =>
+      (protocols || []).flatMap((p: any) =>
+        (p.items || [])
+          .filter((it: any) => it && it.compound)
+          .map((it: any) => ({
+            compound: it.compound as string,
+            dose: (it.dose as string) || '',
+            stackName: p.name as string,
+          })),
+      ),
+    [protocols],
+  );
+  const allLibrary = useMemo(() => [...LIBRARY, ...(customCompounds || [])], [customCompounds]);
+  const libraryMatches = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return allLibrary.slice(0, 60);
+    return allLibrary
+      .filter(
+        (c) => c.name.toLowerCase().includes(q) || ((c as any).cls || '').toLowerCase().includes(q),
+      )
+      .slice(0, 60);
+  }, [search, allLibrary]);
+
+  const pickCompound = (name: string, d?: string, stackName?: string) => {
+    haptic('light');
+    setCompound(name);
+    if (d) setDose(d);
+    setSource(stackName ? `From ${stackName}` : 'From library');
+    setPickerOpen(false);
+    setSearch('');
+  };
+
   return (
+    <>
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
@@ -430,68 +695,101 @@ function SiteLogModal({
                 </View>
                 <Pressable
                   onPress={onClose}
-                  style={{ backgroundColor: colors.sub, borderWidth: 1, borderColor: colors.border, borderRadius: 9, width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}
+                  hitSlop={6}
+                  style={{ backgroundColor: colors.sub, borderWidth: 1, borderColor: colors.border, borderRadius: 9, width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Icon name="x" size={13} color={colors.muted} />
                 </Pressable>
               </View>
 
               <Text style={LS}>Compound</Text>
-              <TextInput
-                value={compound}
-                onChangeText={setCompound}
-                placeholder="e.g. Test Cyp, Semaglutide, BPC-157"
-                placeholderTextColor={colors.muted}
-                style={IS}
-              />
-
-              {/* Suggestion chips — the RN stand-in for the web's <datalist>
-                  autocomplete. Surfaces compounds from COMPOUND_SITE_HINTS
-                  that prefix-match what the user is typing, hidden once an
-                  exact match is in the input. */}
-              {(() => {
-                const q = compound.trim().toLowerCase();
-                if (!q || compoundHint) return null;
-                const matches = Object.keys(COMPOUND_SITE_HINTS)
-                  .filter((c) => c.toLowerCase().includes(q))
-                  .slice(0, 6);
-                if (matches.length === 0) return null;
-                return (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={{ gap: 5, paddingBottom: 2 }}
-                    style={{ marginTop: -5, marginBottom: 11 }}
-                    keyboardShouldPersistTaps="handled"
+              {compound ? (
+                <Pressable
+                  onPress={() => setPickerOpen(true)}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 11,
+                    backgroundColor: colors.cardHi,
+                    borderWidth: 1,
+                    borderColor: colors.emLine,
+                    borderRadius: 12,
+                    paddingVertical: 11,
+                    paddingLeft: 13,
+                    paddingRight: 11,
+                    marginBottom: 11,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 9,
+                      backgroundColor: colors.emDim,
+                      borderWidth: 1,
+                      borderColor: colors.emLine,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
                   >
-                    {matches.map((m) => (
-                      <Pressable
-                        key={m}
-                        onPress={() => setCompound(m)}
-                        style={{
-                          backgroundColor: colors.card,
-                          borderWidth: 1,
-                          borderColor: colors.border,
-                          borderRadius: 7,
-                          paddingVertical: 5,
-                          paddingHorizontal: 9,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 10.5,
-                            fontWeight: '700',
-                            fontFamily: fonts.bold,
-                            color: colors.mutedHi,
-                          }}
-                        >
-                          {m}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </ScrollView>
-                );
-              })()}
+                    <Icon name="vial" size={16} color={colors.em} strokeWidth={2} />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.2 }}>
+                      {compound}
+                    </Text>
+                    {!!source && (
+                      <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 1 }}>
+                        {source}
+                      </Text>
+                    )}
+                  </View>
+                  <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 10 }}>
+                    <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Change</Text>
+                  </View>
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={() => setPickerOpen(true)}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 11,
+                    backgroundColor: colors.cardHi,
+                    borderWidth: 1,
+                    borderColor: colors.emLine,
+                    borderStyle: 'dashed',
+                    borderRadius: 12,
+                    paddingVertical: 13,
+                    paddingHorizontal: 13,
+                    marginBottom: 11,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 9,
+                      backgroundColor: colors.emDim,
+                      borderWidth: 1,
+                      borderColor: colors.emLine,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Icon name="vial" size={16} color={colors.em} strokeWidth={2} />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: colors.white, fontFamily: fonts.bold }}>
+                      Pick a compound
+                    </Text>
+                    <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 1 }}>
+                      From your stacks or the full library
+                    </Text>
+                  </View>
+                  <Icon name="chevR" size={15} color={colors.mutedHi} />
+                </Pressable>
+              )}
 
               {compoundHint && (
                 <View
@@ -537,89 +835,27 @@ function SiteLogModal({
                 style={IS}
               />
 
-              <Text style={LS}>Route</Text>
-              <View style={{ flexDirection: 'row', gap: 5, marginBottom: 13 }}>
-                {[
-                  { id: 'auto', l: 'Auto' },
-                  { id: 'IM', l: 'IM' },
-                  { id: 'SubQ', l: 'SubQ' },
-                  { id: 'Intradermal', l: 'Intradermal' },
-                ].map((r) => {
-                  const active = route === r.id;
-                  return (
-                    <Pressable
-                      key={r.id}
-                      onPress={() => setRoute(r.id)}
-                      style={{
-                        flex: 1,
-                        backgroundColor: active ? colors.emDim : colors.card,
-                        borderWidth: 1,
-                        borderColor: active ? colors.emLine : colors.border,
-                        borderRadius: 8,
-                        paddingVertical: 7,
-                        alignItems: 'center',
-                      }}
-                    >
-                      <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.mutedHi }}>
-                        {r.l}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
               <Text style={LS}>Site</Text>
               <View style={{ gap: 5, marginBottom: 13 }}>
-                {INJECTION_SITES.filter(
-                  (s) => route === 'auto' || route === 'Intradermal' || s.route === route,
-                ).map((site) => {
-                  const active = siteId === site.id;
-                  return (
-                    <Pressable
-                      key={site.id}
-                      onPress={() => setSiteId(site.id)}
-                      style={{
-                        backgroundColor: active ? colors.emDim : colors.card,
-                        borderWidth: 1,
-                        borderColor: active ? colors.emLine : colors.border,
-                        borderRadius: 9,
-                        paddingVertical: 8,
-                        paddingHorizontal: 11,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 9,
-                      }}
-                    >
-                      <View
-                        style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: active ? colors.em : colors.muted }}
-                      />
-                      <Text
-                        style={{
-                          flex: 1,
-                          fontSize: 11.5,
-                          fontWeight: active ? '700' : '600',
-                          color: active ? colors.white : colors.text,
-                          fontFamily: active ? fonts.bold : fonts.regular,
-                        }}
-                      >
-                        {site.name}
-                      </Text>
-                      <Text style={{ fontSize: 9, color: routeColor(site.route), fontWeight: '800', fontFamily: fonts.bold, letterSpacing: 0.45 }}>
-                        {site.route}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                {INJECTION_SITES.map((site) => (
+                  <SiteOptionRow
+                    key={site.id}
+                    site={site}
+                    active={siteId === site.id}
+                    onPress={() => setSiteId(site.id)}
+                  />
+                ))}
               </View>
 
-              <Pressable
+              <Bounce
                 onPress={submit}
                 disabled={!valid}
-                style={{ backgroundColor: valid ? colors.em : colors.sub, borderRadius: 11, paddingVertical: 13, alignItems: 'center' }}
+                haptic={null}
+                style={{ backgroundColor: valid ? colors.em : colors.sub, borderRadius: 11, paddingVertical: 16, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
               >
                 <Text
                   style={{
-                    fontSize: 13.5,
+                    fontSize: 15,
                     fontWeight: '800',
                     fontFamily: fonts.bold,
                     color: valid ? '#000' : colors.muted,
@@ -628,18 +864,128 @@ function SiteLogModal({
                 >
                   Log Injection
                 </Text>
-              </Pressable>
+              </Bounce>
             </ScrollView>
           </View>
         </View>
       </KeyboardAvoidingView>
     </Modal>
+
+    {pickerOpen && (
+      <Modal visible transparent animationType="slide" onRequestClose={() => setPickerOpen(false)}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+            <Pressable style={{ flex: 1 }} onPress={() => setPickerOpen(false)} />
+            <View
+              style={{
+                backgroundColor: colors.surface,
+                borderTopLeftRadius: 24,
+                borderTopRightRadius: 24,
+                borderWidth: 1,
+                borderColor: colors.border,
+                height: '88%',
+                paddingTop: 16,
+                paddingBottom: 8,
+              }}
+            >
+              {/* Grabber + search pinned at the top; the long compound list
+                  scrolls below and lifts clear of the keyboard. */}
+              <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 16 }} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14, paddingHorizontal: 20 }}>
+                <Pressable onPress={() => setPickerOpen(false)} hitSlop={6} style={{ width: 40, height: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.sub, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="chevL" size={18} color={colors.mutedHi} />
+                </Pressable>
+                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 11, paddingHorizontal: 13, minHeight: 44 }}>
+                  <Icon name="search" size={16} color={colors.mutedHi} />
+                  <TextInput
+                    autoFocus
+                    value={search}
+                    onChangeText={setSearch}
+                    placeholder="Search compounds…"
+                    placeholderTextColor={colors.muted}
+                    style={{ flex: 1, paddingVertical: 12, fontSize: 15, color: colors.white, fontFamily: fonts.regular }}
+                  />
+                  {!!search && (
+                    <Pressable onPress={() => setSearch('')} hitSlop={8}>
+                      <Icon name="x" size={14} color={colors.muted} />
+                    </Pressable>
+                  )}
+                </View>
+              </View>
+              <ScrollView
+                style={{ flex: 1 }}
+                contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
+                keyboardShouldPersistTaps="handled"
+              >
+
+                {!search && stackPicks.length > 0 && (
+                  <>
+                    <Text style={[LS, { marginBottom: 7 }]}>From your stacks</Text>
+                    <View style={{ gap: 5, marginBottom: 16 }}>
+                      {stackPicks.map((it, i) => (
+                        <Pressable
+                          key={`${it.stackName}-${it.compound}-${i}`}
+                          onPress={() => pickCompound(it.compound, it.dose, it.stackName)}
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 9, paddingVertical: 9, paddingHorizontal: 11 }}
+                        >
+                          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.em }} />
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.white, fontFamily: fonts.bold }}>
+                              {it.compound}
+                            </Text>
+                            <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 1 }}>
+                              {it.stackName}
+                            </Text>
+                          </View>
+                          {!!it.dose && (
+                            <Text style={{ fontSize: 10.5, color: colors.em, fontFamily: fonts.mono, fontWeight: '700' }}>
+                              {it.dose}
+                            </Text>
+                          )}
+                        </Pressable>
+                      ))}
+                    </View>
+                  </>
+                )}
+
+                <Text style={[LS, { marginBottom: 7 }]}>{search ? 'Results' : 'Full library'}</Text>
+                <View style={{ gap: 5 }}>
+                  {libraryMatches.map((c) => (
+                    <Pressable
+                      key={c.id}
+                      onPress={() => pickCompound(c.name)}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 9, paddingVertical: 9, paddingHorizontal: 11 }}
+                    >
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.white, fontFamily: fonts.bold }}>
+                          {c.name}
+                        </Text>
+                        <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 1 }}>
+                          {(c as any).cls || (c as any).cat || ''}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  ))}
+                  {libraryMatches.length === 0 && (
+                    <Text style={{ fontSize: 12, color: colors.muted, textAlign: 'center', paddingVertical: 20, fontFamily: fonts.regular }}>
+                      No compounds match &quot;{search}&quot;
+                    </Text>
+                  )}
+                </View>
+              </ScrollView>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    )}
+    </>
   );
 }
 
 // ── Screen ───────────────────────────────────────────────────────────────────
 export default function SiteTrackerScreen() {
   const { colors } = useTheme();
+  const router = useRouter();
   // siteLogs + restPeriods live in AppDataContext now so the Supabase mirror
   // can observe + sync them (same AsyncStorage keys as before).
   const { siteLogs, setSiteLogs, restPeriods, setRestPeriods } = useAppData();
@@ -653,6 +999,23 @@ export default function SiteTrackerScreen() {
   const [tab, setTab] = useState<'map' | 'history'>('map');
   const [showLog, setShowLog] = useState(false);
 
+  // User-placed dot positions — drag any dot in Adjust mode and it persists
+  // here, overriding the catalogue defaults. Reset clears back to defaults.
+  const [sitePos, setSitePos] = usePersistentState<Record<string, { x: number; y: number }>>(
+    'sitePosOverrides',
+    {},
+  );
+  const [adjusting, setAdjusting] = useState(false);
+  const positionedSites = useMemo(
+    () =>
+      INJECTION_SITES.map((s) =>
+        sitePos[s.id] ? { ...s, x: sitePos[s.id].x, y: sitePos[s.id].y } : s,
+      ),
+    [sitePos],
+  );
+  const moveSite = (id: string, x: number, y: number) =>
+    setSitePos((prev) => ({ ...prev, [id]: { x, y } }));
+
   const statuses = useMemo(() => {
     const out: Record<string, SiteStatus> = {};
     INJECTION_SITES.forEach((site) => {
@@ -662,7 +1025,7 @@ export default function SiteTrackerScreen() {
     return out;
   }, [siteLogs, restPeriods]);
 
-  const visibleSites = INJECTION_SITES.filter((s) => filter === 'all' || s.route === filter);
+  const visibleSites = positionedSites.filter((s) => filter === 'all' || s.route === filter);
   const selected = selectedId ? INJECTION_SITES.find((s) => s.id === selectedId) : null;
   const selStat = selected ? statuses[selected.id] : null;
 
@@ -684,37 +1047,59 @@ export default function SiteTrackerScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 12 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 138, gap: 12 }}
         showsVerticalScrollIndicator={false}
+        // Dragging dots in Adjust mode must own the touches — scroll resumes on Done.
+        scrollEnabled={!adjusting}
       >
         {/* Header */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-          <View>
-            <Text
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
+            <Pressable
+              onPress={() => router.back()}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
               style={{
-                fontSize: 11,
-                color: colors.mutedHi,
-                fontWeight: '600',
-                fontFamily: fonts.bold,
-                letterSpacing: 1.1,
-                textTransform: 'uppercase',
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                backgroundColor: colors.sub,
+                borderWidth: 1,
+                borderColor: colors.border,
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
-              Tracker
-            </Text>
-            <Text
-              style={{
-                fontSize: 28,
-                fontWeight: '800',
-                color: colors.white,
-                fontFamily: fonts.bold,
-                lineHeight: 30.8,
-                marginTop: 3,
-                letterSpacing: -0.84,
-              }}
-            >
-              Sites
-            </Text>
+              <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
+            </Pressable>
+            <View>
+              <Text
+                style={{
+                  fontSize: 11,
+                  color: colors.mutedHi,
+                  fontWeight: '600',
+                  fontFamily: fonts.bold,
+                  letterSpacing: 1.1,
+                  textTransform: 'uppercase',
+                }}
+              >
+                Tracker
+              </Text>
+              <Text
+                style={{
+                  fontSize: 28,
+                  fontWeight: '800',
+                  color: colors.white,
+                  fontFamily: fonts.bold,
+                  lineHeight: 30.8,
+                  marginTop: 3,
+                  letterSpacing: -0.84,
+                }}
+              >
+                Sites
+              </Text>
+            </View>
           </View>
           <Pressable
             onPress={() => {
@@ -725,15 +1110,16 @@ export default function SiteTrackerScreen() {
             style={{
               backgroundColor: colors.em,
               borderRadius: 10,
-              paddingVertical: 8,
-              paddingHorizontal: 12,
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              minHeight: 44,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 5,
+              gap: 6,
             }}
           >
-            <Icon name="plus" size={13} color="#000" strokeWidth={2.5} />
-            <Text style={{ fontSize: 11.5, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.115 }}>
+            <Icon name="plus" size={14} color="#000" strokeWidth={2.5} />
+            <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.115 }}>
               Log Site
             </Text>
           </Pressable>
@@ -764,11 +1150,13 @@ export default function SiteTrackerScreen() {
                   flex: 1,
                   backgroundColor: active ? colors.em : 'transparent',
                   borderRadius: 8,
-                  paddingVertical: 9,
+                  paddingVertical: 12,
+                  minHeight: 44,
                   alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
-                <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: active ? '#000' : colors.mutedHi }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: active ? '#000' : colors.mutedHi }}>
                   {t.l}
                 </Text>
               </Pressable>
@@ -814,11 +1202,13 @@ export default function SiteTrackerScreen() {
                         borderWidth: 1,
                         borderColor: active ? colors.emLine : 'transparent',
                         borderRadius: 7,
-                        paddingVertical: 6,
+                        paddingVertical: 11,
+                        minHeight: 44,
                         alignItems: 'center',
+                        justifyContent: 'center',
                       }}
                     >
-                      <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.mutedHi }}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.mutedHi }}>
                         {v.l}
                       </Text>
                     </Pressable>
@@ -836,27 +1226,14 @@ export default function SiteTrackerScreen() {
                   borderColor: colors.border,
                 }}
               >
-                {['all', 'IM', 'SubQ'].map((f) => {
-                  const active = filter === f;
-                  return (
-                    <Pressable
-                      key={f}
-                      onPress={() => setFilter(f)}
-                      style={{
-                        backgroundColor: active ? colors.emDim : 'transparent',
-                        borderWidth: 1,
-                        borderColor: active ? colors.emLine : 'transparent',
-                        borderRadius: 7,
-                        paddingVertical: 6,
-                        paddingHorizontal: 11,
-                      }}
-                    >
-                      <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.mutedHi }}>
-                        {f === 'all' ? 'All' : f}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                {['all', 'IM', 'SubQ'].map((f) => (
+                  <RouteFilterChip
+                    key={f}
+                    label={f === 'all' ? 'All' : f}
+                    active={filter === f}
+                    onPress={() => setFilter(f)}
+                  />
+                ))}
               </View>
             </View>
 
@@ -876,15 +1253,112 @@ export default function SiteTrackerScreen() {
               <Text style={[sectionLabel, { position: 'absolute', top: 8, left: 14 }]}>
                 {view === 'front' ? 'Anterior' : 'Posterior'} View
               </Text>
-              <Text style={[sectionLabel, { position: 'absolute', top: 8, right: 14 }]}>Tap a site</Text>
+              {/* Adjust toggle — drag dots into place yourself; saves as you go. */}
+              <Pressable
+                onPress={() => {
+                  haptic('light');
+                  setSelectedId(null);
+                  setAdjusting((a) => !a);
+                }}
+                hitSlop={8}
+                style={{
+                  position: 'absolute',
+                  top: 6,
+                  right: 10,
+                  zIndex: 5,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  backgroundColor: adjusting ? colors.em : colors.sub,
+                  borderWidth: 1,
+                  borderColor: adjusting ? colors.em : colors.border,
+                  borderRadius: 8,
+                  paddingVertical: 7,
+                  paddingHorizontal: 11,
+                }}
+              >
+                <Icon
+                  name={adjusting ? 'check' : 'edit'}
+                  size={12}
+                  color={adjusting ? '#000' : colors.mutedHi}
+                  strokeWidth={2.4}
+                />
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '800',
+                    fontFamily: fonts.bold,
+                    color: adjusting ? '#000' : colors.mutedHi,
+                    letterSpacing: 0.3,
+                  }}
+                >
+                  {adjusting ? 'Done' : 'Adjust'}
+                </Text>
+              </Pressable>
               <BodyMap
                 view={view}
                 gender={gender}
                 sites={visibleSites}
                 statuses={statuses}
                 selectedId={selectedId}
+                editing={adjusting}
                 onSelectSite={setSelectedId}
+                onMoveSite={moveSite}
               />
+              {adjusting && (
+                <Animated.View
+                  entering={FadeIn.duration(160)}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    marginTop: 4,
+                    paddingHorizontal: 6,
+                  }}
+                >
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontSize: 11,
+                      color: colors.mutedHi,
+                      fontFamily: fonts.regular,
+                      lineHeight: 16,
+                    }}
+                  >
+                    Drag any dot to where the site sits on your body. Positions save automatically.
+                  </Text>
+                  <Pressable
+                    onPress={() =>
+                      Alert.alert('Reset dot positions', 'Move every dot back to its default spot?', [
+                        { text: 'Cancel', style: 'cancel' },
+                        {
+                          text: 'Reset',
+                          style: 'destructive',
+                          onPress: () => {
+                            haptic('medium');
+                            setSitePos({});
+                          },
+                        },
+                      ])
+                    }
+                    hitSlop={6}
+                    style={{
+                      backgroundColor: colors.sub,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      borderRadius: 8,
+                      paddingVertical: 9,
+                      paddingHorizontal: 13,
+                      minHeight: 38,
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
+                      Reset
+                    </Text>
+                  </Pressable>
+                </Animated.View>
+              )}
             </View>
 
             {/* Legend */}
@@ -1000,8 +1474,11 @@ export default function SiteTrackerScreen() {
                   if (!site) return null;
                   const da = daysSince(log.date);
                   return (
-                    <View
+                    <Animated.View
                       key={log.id}
+                      entering={FadeInDown.duration(MOTION.duration.base)}
+                      exiting={FadeOut.duration(MOTION.duration.fast)}
+                      layout={LinearTransition.springify()}
                       style={{
                         backgroundColor: colors.card,
                         borderWidth: 1,
@@ -1044,7 +1521,7 @@ export default function SiteTrackerScreen() {
                       <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
                         {da === 0 ? 'Today' : da === 1 ? '1d ago' : `${da}d ago`}
                       </Text>
-                    </View>
+                    </Animated.View>
                   );
                 })
             )}

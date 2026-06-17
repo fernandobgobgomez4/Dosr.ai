@@ -12,6 +12,7 @@
 // later is a one-spot change.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -20,8 +21,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useRouter } from 'expo-router';
 import Animated, {
   Easing,
   FadeIn,
@@ -39,12 +41,13 @@ import { usePersistentState } from '../../lib/storage';
 import { computeStreak } from '../../lib/streak';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { buildCoachReply, coachGreeting, type WeightEntry } from '../../lib/coachReply';
+import { buildCoachReply, buildCoachSuggestions, coachGreeting, type WeightEntry } from '../../lib/coachReply';
 import type { FoodLog, Goals } from '../../lib/foods';
 import type { LiftSession } from '../../lib/lifts';
 import type { Demographics } from '../../lib/demographics';
 import { Mascot, type MascotPose } from '../../components/Mascot';
 import { Icon, type IconName } from '../../components/Icon';
+import { TAB_BAR_VISUAL_HEIGHT } from '../../components/TabBar';
 
 // Free-tier AI Coach allowance: messages per local calendar day. Paid users are
 // unlimited and are never counted. (Locked product spec — do not change.)
@@ -82,16 +85,9 @@ function CoachAvatar({ size, pose }: { size: number; pose: MascotPose }) {
   );
 }
 
-// Curated suggestion chips — verbatim from the web build's SUGGESTIONS list
-// (App.jsx:17884).
-const SUGGESTIONS: { l: string; icon: IconName }[] = [
-  { l: "What's my streak?", icon: 'flame' },
-  { l: 'Summarize my stack', icon: 'vial' },
-  { l: "How's my weight trending?", icon: 'trend' },
-  { l: 'When should I dose Ipamorelin?', icon: 'clock' },
-  { l: 'Am I hitting my calories?', icon: 'check' },
-  { l: 'Help me plan a deload', icon: 'spark' },
-];
+// Suggestion chips are generated per-user by buildCoachSuggestions() (see the
+// `suggestions` memo in the screen) — personalised to what's been logged, with
+// a shared default set for brand-new accounts.
 
 type Message = { id: string; role: 'user' | 'assistant'; text: string; ts: number };
 
@@ -128,6 +124,7 @@ function ThinkingDot({ delayMs }: { delayMs: number }) {
 
 export default function AssistantScreen() {
   const { colors } = useTheme();
+  const router = useRouter();
   // ── User context — what the coach knows about you ────────────────────────
   const { doses, protocols, userName } = useAppData();
   // useSession() exposes `session` (not a bare userId); derive the id here.
@@ -146,6 +143,24 @@ export default function AssistantScreen() {
   const streak = useMemo(() => computeStreak(doses), [doses]);
 
   const greeting = useMemo(() => coachGreeting(userName), [userName]);
+
+  // Personalised suggestion chips — recompute as the user's data changes.
+  const suggestions = useMemo(
+    () =>
+      buildCoachSuggestions({
+        userName,
+        protocols,
+        doses,
+        weights,
+        liftSessions,
+        nutritionLogs,
+        nutritionGoals,
+        streak,
+        demographics,
+        unitSystem,
+      }),
+    [userName, protocols, doses, weights, liftSessions, nutritionLogs, nutritionGoals, streak, demographics, unitSystem],
+  );
 
   const [draft, setDraft] = useState('');
   const [messages, setMessages] = useState<Message[]>(() => [
@@ -322,6 +337,24 @@ export default function AssistantScreen() {
 
   const canSend = !!draft.trim() && !thinking;
 
+  // The input bar's bottom padding exists only to clear the floating TabBar —
+  // EXACTLY (visual height + home-indicator inset + breathing room; the old
+  // flat 138 left a dead void above the bar). With the keyboard up, the
+  // keyboard covers that zone, so collapse to a small pad and sit flush.
+  const insets = useSafeAreaInsets();
+  const barClearance = TAB_BAR_VISUAL_HEIGHT + insets.bottom + 12;
+  const [kbVisible, setKbVisible] = useState(false);
+  useEffect(() => {
+    const showEv = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEv = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const s = Keyboard.addListener(showEv, () => setKbVisible(true));
+    const h = Keyboard.addListener(hideEv, () => setKbVisible(false));
+    return () => {
+      s.remove();
+      h.remove();
+    };
+  }, []);
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <KeyboardAvoidingView
@@ -339,6 +372,24 @@ export default function AssistantScreen() {
             paddingBottom: 12,
           }}
         >
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              backgroundColor: colors.sub,
+              borderWidth: 1,
+              borderColor: colors.border,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
+          </Pressable>
           <CoachAvatar size={56} pose={thinking ? 'thinking' : coachPose} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text
@@ -491,7 +542,7 @@ export default function AssistantScreen() {
               contentContainerStyle={{ gap: 5, paddingRight: 4 }}
               keyboardShouldPersistTaps="handled"
             >
-              {SUGGESTIONS.map((s, i) => (
+              {suggestions.map((s, i) => (
                 <Animated.View key={s.l} entering={FadeIn.duration(280).delay(i * 30)}>
                   <Pressable
                     onPress={() => {
@@ -500,23 +551,24 @@ export default function AssistantScreen() {
                       send(s.l);
                     }}
                     disabled={thinking}
+                    hitSlop={6}
                     style={{
                       backgroundColor: colors.surface,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 14,
-                      paddingVertical: 6,
-                      paddingHorizontal: 10,
+                      paddingVertical: 9,
+                      paddingHorizontal: 12,
                       flexDirection: 'row',
                       alignItems: 'center',
                       gap: 5,
                       opacity: thinking ? 0.5 : 1,
                     }}
                   >
-                    <Icon name={s.icon} size={11} color={colors.mutedHi} />
+                    <Icon name={s.icon as IconName} size={11} color={colors.mutedHi} />
                     <Text
                       style={{
-                        fontSize: 11,
+                        fontSize: 12.5,
                         color: colors.text,
                         fontWeight: '600',
                         fontFamily: fonts.bold,
@@ -532,6 +584,21 @@ export default function AssistantScreen() {
           </View>
         )}
 
+        {/* Persistent disclaimer — visible the whole session, not just at the start */}
+        <Text
+          style={{
+            fontSize: 9.5,
+            color: colors.muted,
+            textAlign: 'center',
+            fontFamily: fonts.regular,
+            paddingHorizontal: 24,
+            paddingTop: 2,
+            paddingBottom: 6,
+          }}
+        >
+          Educational only — not medical advice. Verify anything important with a licensed clinician.
+        </Text>
+
         {/* ── Input bar ────────────────────────────────────────────── */}
         <View
           style={{
@@ -540,7 +607,7 @@ export default function AssistantScreen() {
             gap: 7,
             paddingHorizontal: 16,
             paddingTop: 6,
-            paddingBottom: 12,
+            paddingBottom: kbVisible ? 10 : barClearance,
             borderTopWidth: 1,
             borderTopColor: colors.sub,
             backgroundColor: colors.bg,
@@ -572,6 +639,7 @@ export default function AssistantScreen() {
           <Pressable
             onPress={() => send()}
             disabled={!canSend}
+            hitSlop={6}
             style={{
               width: 38,
               height: 38,

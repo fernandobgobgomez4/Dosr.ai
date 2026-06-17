@@ -43,6 +43,7 @@ export async function pullDoseLogs(userId: string): Promise<Dose[] | null> {
     time: opt(row.log_time),
     route: opt(row.route),
     notes: opt(row.notes),
+    site: opt(row.site),
   }));
 }
 
@@ -68,6 +69,7 @@ export async function pushDoseLogs(userId: string, doses: Dose[]): Promise<boole
     log_time: d.time || null,
     route: d.route || null,
     notes: d.notes || null,
+    site: d.site || null,
   }));
   const ins = await supabase.from('dose_logs').insert(rows);
   if (ins.error) {

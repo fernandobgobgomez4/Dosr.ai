@@ -140,7 +140,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.88)', justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View
           style={{
@@ -205,13 +205,14 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
               </View>
               <Pressable
                 onPress={onClose}
+                hitSlop={6}
                 style={{
                   backgroundColor: colors.sub,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 9,
-                  width: 30,
-                  height: 30,
+                  borderRadius: 10,
+                  width: 36,
+                  height: 36,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -480,13 +481,14 @@ function StackPickerSheet({
               </View>
               <Pressable
                 onPress={onClose}
+                hitSlop={6}
                 style={{
                   backgroundColor: colors.sub,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 9,
-                  width: 30,
-                  height: 30,
+                  borderRadius: 10,
+                  width: 36,
+                  height: 36,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -623,15 +625,16 @@ export function InteractionsView() {
             style={{
               backgroundColor: colors.em,
               borderRadius: 11,
-              paddingVertical: 12,
+              paddingVertical: 16,
+              minHeight: 52,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
               gap: 7,
             }}
           >
-            <Icon name="spark" size={14} color="#000" strokeWidth={2.4} />
-            <Text style={{ fontSize: 12.5, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+            <Icon name="spark" size={15} color="#000" strokeWidth={2.4} />
+            <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
               Scan one of your stacks
             </Text>
           </Pressable>

@@ -81,8 +81,8 @@ export function VerifyEmailBanner() {
         <Pressable
           onPress={resend}
           disabled={resendState !== 'idle'}
-          hitSlop={6}
-          style={{ marginTop: 6, alignSelf: 'flex-start' }}
+          hitSlop={12}
+          style={{ marginTop: 6, alignSelf: 'flex-start', paddingVertical: 8 }}
         >
           <Text
             style={{
@@ -106,8 +106,15 @@ export function VerifyEmailBanner() {
           haptic('tick');
           setDismissed(true);
         }}
-        hitSlop={8}
-        style={{ padding: 2 }}
+        hitSlop={6}
+        style={{
+          width: 36,
+          height: 36,
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginTop: -6,
+          marginRight: -6,
+        }}
       >
         <Icon name="x" size={14} color={colors.muted} />
       </Pressable>

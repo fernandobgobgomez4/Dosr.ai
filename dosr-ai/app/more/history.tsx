@@ -12,19 +12,26 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { haptic } from '../../lib/haptics';
+import { MOTION } from '../../lib/motion';
 import { fonts } from '../../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES } from '../../lib/compounds';
+import { INJECTION_SITES } from '../../lib/sites';
 import type { Dose } from '../../lib/streak';
 import { Icon } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
 import { CalendarView } from '../../components/CalendarView';
+import { AnimatedNumber } from '../../components/AnimatedNumber';
+import { DatePickerField } from '../../components/DatePickerField';
+import { TimePickerField } from '../../components/TimePickerField';
 
 type CSVRow = {
   date: string;
@@ -64,11 +71,49 @@ function freeHistoryCutoff(): string {
   return localDateStr(d);
 }
 
-// Tolerant CSV parse — naive split (no quoted commas), matches the web build.
+// Split one CSV line into fields, honouring RFC-4180 quoting: fields may be
+// wrapped in double quotes, contain commas inside the quotes, and use "" for a
+// literal quote. Without this, any exported "notes" cell with a comma would
+// shift every following column.
+function splitCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') {
+          cur += '"';
+          i++; // consume the escaped quote
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      out.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur);
+  return out.map((c) => c.trim());
+}
+
+// Tolerant CSV parse. Strips a UTF-8 BOM (Excel/Sheets exports prepend one,
+// which otherwise corrupts the first header cell and fails the required-column
+// check) and uses splitCsvLine so quoted commas don't break alignment.
+// Required columns: date + compound; the rest are optional with defaults.
 function parseCSV(text: string): CSVRow[] {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  const clean = text.replace(/^﻿/, '');
+  const lines = clean.split(/\r?\n/).filter((l) => l.trim());
   if (lines.length < 2) throw new Error('CSV needs a header row + at least one data row.');
-  const header = lines[0].split(',').map((h) => h.trim().toLowerCase());
+  const header = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
   for (const r of ['date', 'compound']) {
     if (!header.includes(r)) throw new Error(`Missing required column: ${r}`);
   }
@@ -76,15 +121,16 @@ function parseCSV(text: string): CSVRow[] {
   return lines
     .slice(1)
     .map((line) => {
-      const cols = line.split(',').map((c) => c.trim());
+      const cols = splitCsvLine(line);
+      const at = (col: string) => (idx(col) >= 0 ? cols[idx(col)] : undefined);
       return {
-        date: cols[idx('date')] || new Date().toISOString().split('T')[0],
-        time: idx('time') >= 0 ? cols[idx('time')] || '08:00' : '08:00',
-        peptide: cols[idx('compound')] || '',
-        amount: idx('amount') >= 0 ? cols[idx('amount')] : '',
-        unit: idx('unit') >= 0 ? cols[idx('unit')] : 'mcg',
-        route: idx('route') >= 0 ? cols[idx('route')] || 'SubQ' : 'SubQ',
-        notes: idx('notes') >= 0 ? cols[idx('notes')] || '' : '',
+        date: at('date') || new Date().toISOString().split('T')[0],
+        time: at('time') || '08:00',
+        peptide: at('compound') || '',
+        amount: at('amount') ?? '',
+        unit: at('unit') || 'mcg',
+        route: at('route') || 'SubQ',
+        notes: at('notes') ?? '',
       };
     })
     .filter((r) => r.peptide);
@@ -140,18 +186,19 @@ function EditDoseSheet({
         haptic('tick');
         onPress();
       }}
+      hitSlop={6}
       style={{
         backgroundColor: selected ? colors.emDim : colors.bg,
         borderWidth: 1,
         borderColor: selected ? colors.em : colors.border,
         borderRadius: 8,
-        paddingVertical: 8,
+        paddingVertical: 9,
         paddingHorizontal: 12,
       }}
     >
       <Text
         style={{
-          fontSize: 12,
+          fontSize: 12.5,
           fontWeight: '700',
           fontFamily: fonts.bold,
           color: selected ? colors.em : colors.text,
@@ -222,13 +269,14 @@ function EditDoseSheet({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: 9,
-                    width: 30,
-                    height: 30,
+                    width: 36,
+                    height: 36,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -263,23 +311,11 @@ function EditDoseSheet({
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <View style={{ flex: 1 }}>
                     <Text style={LS}>Date</Text>
-                    <TextInput
-                      value={f.date}
-                      onChangeText={(v) => setF({ ...f, date: v })}
-                      placeholder="YYYY-MM-DD"
-                      placeholderTextColor={colors.muted}
-                      style={IS}
-                    />
+                    <DatePickerField value={f.date} onChange={(v) => setF({ ...f, date: v })} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={LS}>Time</Text>
-                    <TextInput
-                      value={f.time}
-                      onChangeText={(v) => setF({ ...f, time: v })}
-                      placeholder="HH:MM"
-                      placeholderTextColor={colors.muted}
-                      style={IS}
-                    />
+                    <TimePickerField value={f.time} onChange={(v) => setF({ ...f, time: v })} />
                   </View>
                 </View>
                 <View>
@@ -300,14 +336,16 @@ function EditDoseSheet({
                   }}
                   style={{
                     backgroundColor: colors.em,
-                    paddingVertical: 13,
+                    paddingVertical: 16,
+                    minHeight: 52,
                     borderRadius: 11,
                     alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                 >
                   <Text
                     style={{
-                      fontSize: 13,
+                      fontSize: 15,
                       fontWeight: '800',
                       fontFamily: fonts.bold,
                       color: '#000',
@@ -429,13 +467,14 @@ function CSVImportSheet({
               </View>
               <Pressable
                 onPress={onClose}
+                hitSlop={6}
                 style={{
                   backgroundColor: colors.sub,
                   borderWidth: 1,
                   borderColor: colors.border,
                   borderRadius: 9,
-                  width: 30,
-                  height: 30,
+                  width: 36,
+                  height: 36,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -486,11 +525,11 @@ function CSVImportSheet({
 
                 <Pressable
                   onPress={pickFile}
-                  style={{ backgroundColor: colors.em, borderRadius: 11, paddingVertical: 14, alignItems: 'center' }}
+                  style={{ backgroundColor: colors.em, borderRadius: 11, paddingVertical: 16, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Text
                     style={{
-                      fontSize: 13,
+                      fontSize: 15,
                       fontWeight: '800',
                       fontFamily: fonts.bold,
                       color: '#000',
@@ -536,11 +575,13 @@ function CSVImportSheet({
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: 9,
-                    paddingVertical: 9,
-                    paddingHorizontal: 11,
+                    paddingVertical: 12,
+                    paddingHorizontal: 16,
+                    minHeight: 44,
+                    justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
+                  <Text style={{ fontSize: 14, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
                     {showTemplate ? 'Hide example template' : 'Show example template'}
                   </Text>
                   {showTemplate && (
@@ -641,11 +682,13 @@ function CSVImportSheet({
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 11,
-                      paddingVertical: 12,
+                      paddingVertical: 16,
+                      minHeight: 52,
                       alignItems: 'center',
+                      justifyContent: 'center',
                     }}
                   >
-                    <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
+                    <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
                       Back
                     </Text>
                   </Pressable>
@@ -654,11 +697,11 @@ function CSVImportSheet({
                       haptic('success');
                       onImport(rows);
                     }}
-                    style={{ flex: 2, backgroundColor: colors.em, borderRadius: 11, paddingVertical: 12, alignItems: 'center' }}
+                    style={{ flex: 2, backgroundColor: colors.em, borderRadius: 11, paddingVertical: 16, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
                   >
                     <Text
                       style={{
-                        fontSize: 12.5,
+                        fontSize: 15,
                         fontWeight: '800',
                         fontFamily: fonts.bold,
                         color: '#000',
@@ -681,6 +724,7 @@ function CSVImportSheet({
 // ── Screen ───────────────────────────────────────────────────────────────────
 export default function DoseLogScreen() {
   const { colors } = useTheme();
+  const router = useRouter();
   const { doses, removeDose, editDose, addDose } = useAppData();
   const { isPaid, presentPaywall } = useRevenueCat();
   // Free-tier history wall cutoff (local today − 30 days). Stable for the session.
@@ -704,50 +748,70 @@ export default function DoseLogScreen() {
     {
       l: 'This week',
       v: doses.filter((d) => new Date(d.date || 0) > new Date(Date.now() - 7 * 864e5)).length,
-      c: colors.cyan,
+      c: colors.em,
     },
     {
       l: 'Today',
       v: doses.filter((d) => (d.date || '').startsWith(new Date().toISOString().split('T')[0]))
         .length,
-      c: colors.amber,
+      c: colors.em,
     },
   ];
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 13 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 138, gap: 13 }}
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
-          <View>
-            <Text
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
+            <Pressable
+              onPress={() => router.back()}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
               style={{
-                fontSize: 11,
-                color: colors.mutedHi,
-                fontWeight: '600',
-                fontFamily: fonts.bold,
-                letterSpacing: 1.1,
-                textTransform: 'uppercase',
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                backgroundColor: colors.sub,
+                borderWidth: 1,
+                borderColor: colors.border,
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
-              History
-            </Text>
-            <Text
-              style={{
-                fontSize: 28,
-                fontWeight: '800',
-                color: colors.white,
-                fontFamily: fonts.bold,
-                lineHeight: 30.8,
-                marginTop: 3,
-                letterSpacing: -0.84,
-              }}
-            >
-              Dose Log
-            </Text>
+              <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
+            </Pressable>
+            <View>
+              <Text
+                style={{
+                  fontSize: 11,
+                  color: colors.mutedHi,
+                  fontWeight: '600',
+                  fontFamily: fonts.bold,
+                  letterSpacing: 1.1,
+                  textTransform: 'uppercase',
+                }}
+              >
+                History
+              </Text>
+              <Text
+                style={{
+                  fontSize: 28,
+                  fontWeight: '800',
+                  color: colors.white,
+                  fontFamily: fonts.bold,
+                  lineHeight: 30.8,
+                  marginTop: 3,
+                  letterSpacing: -0.84,
+                }}
+              >
+                Dose Log
+              </Text>
+            </View>
           </View>
           <Pressable
             onPress={() => {
@@ -759,15 +823,16 @@ export default function DoseLogScreen() {
               borderWidth: 1,
               borderColor: colors.border,
               borderRadius: 9,
-              paddingVertical: 7,
-              paddingHorizontal: 11,
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              minHeight: 44,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 5,
+              gap: 6,
             }}
           >
-            <Icon name="plus" size={11} color={colors.text} strokeWidth={2.2} />
-            <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.text, letterSpacing: -0.06 }}>
+            <Icon name="plus" size={13} color={colors.text} strokeWidth={2.2} />
+            <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.text, letterSpacing: -0.06 }}>
               Import CSV
             </Text>
           </Pressable>
@@ -798,13 +863,15 @@ export default function DoseLogScreen() {
                   flex: 1,
                   backgroundColor: active ? colors.em : 'transparent',
                   borderRadius: 8,
-                  paddingVertical: 9,
+                  paddingVertical: 12,
+                  minHeight: 44,
                   alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <Text
                   style={{
-                    fontSize: 11,
+                    fontSize: 14,
                     fontWeight: '700',
                     fontFamily: fonts.bold,
                     color: active ? '#000' : colors.mutedHi,
@@ -820,7 +887,7 @@ export default function DoseLogScreen() {
         {tab === 'history' && (
           <View style={{ gap: 13 }}>
             {/* Summary stats */}
-        <View style={{ flexDirection: 'row', gap: 7 }}>
+        <Animated.View entering={FadeInDown.duration(360).delay(0)} style={{ flexDirection: 'row', gap: 7 }}>
           {stats.map((s) => (
             <View
               key={s.l}
@@ -847,15 +914,15 @@ export default function DoseLogScreen() {
               >
                 {s.l}
               </Text>
-              <Text
+              <AnimatedNumber
+                value={s.v}
                 style={{ fontSize: 18, fontWeight: '800', color: s.c, marginTop: 4, fontFamily: fonts.bold, letterSpacing: -0.45 }}
-              >
-                {s.v}
-              </Text>
+              />
             </View>
           ))}
-        </View>
+        </Animated.View>
 
+        <Animated.View entering={FadeInDown.duration(360).delay(55)} style={{ gap: 13 }}>
         {sortedDates.length === 0 ? (
           <View
             style={{
@@ -999,9 +1066,15 @@ export default function DoseLogScreen() {
                   const barColor = compound
                     ? CATEGORIES.find((c) => c.id === compound.cat)?.c ?? colors.muted
                     : colors.muted;
+                  const siteName = d.site
+                    ? INJECTION_SITES.find((s) => s.id === d.site)?.name
+                    : null;
                   return (
-                    <View
+                    <Animated.View
                       key={d.id}
+                      entering={FadeInDown.duration(MOTION.duration.base)}
+                      exiting={FadeOut.duration(MOTION.duration.fast)}
+                      layout={LinearTransition.springify()}
                       style={{
                         backgroundColor: colors.card,
                         borderWidth: 1,
@@ -1056,6 +1129,7 @@ export default function DoseLogScreen() {
                           >
                             {d.amount}
                             {d.unit} · {d.route || 'SubQ'} · {d.time}
+                            {siteName ? ` · ${siteName}` : ''}
                           </Text>
                           {!!d.notes && (
                             <Text
@@ -1073,7 +1147,7 @@ export default function DoseLogScreen() {
                           )}
                         </View>
                         <View style={{ flexDirection: 'row', gap: 4 }}>
-                          <Pressable onPress={() => setEditing(d)} style={{ padding: 5 }}>
+                          <Pressable onPress={() => setEditing(d)} hitSlop={12} style={{ padding: 5 }}>
                             <Icon name="edit" size={13} color={colors.mutedHi} strokeWidth={2} />
                           </Pressable>
                           <Pressable
@@ -1081,13 +1155,14 @@ export default function DoseLogScreen() {
                               haptic('light');
                               removeDose(d.id);
                             }}
+                            hitSlop={12}
                             style={{ padding: 5 }}
                           >
                             <Icon name="x" size={13} color={colors.muted} />
                           </Pressable>
                         </View>
                       </View>
-                    </View>
+                    </Animated.View>
                   );
                 })}
               </View>
@@ -1095,10 +1170,15 @@ export default function DoseLogScreen() {
             );
           })
         )}
+        </Animated.View>
           </View>
         )}
 
-        {tab === 'calendar' && <CalendarView />}
+        {tab === 'calendar' && (
+          <Animated.View entering={FadeInDown.duration(360).delay(0)}>
+            <CalendarView />
+          </Animated.View>
+        )}
       </ScrollView>
 
       {editing && (
