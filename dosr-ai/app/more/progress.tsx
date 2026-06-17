@@ -60,6 +60,11 @@ import {
 } from '../../lib/lifts';
 import { useAppData } from '../../lib/AppDataContext';
 
+// v-next: flip true once the Social PostComposer is wired so progress photos can
+// be shared (see the TODO in the photo-card footer). Until then the "Share"
+// button is a no-op stub, so we don't render it.
+const SOCIAL_SHARE_ENABLED = false;
+
 type ProgressPhoto = { id: string; dataUrl: string; date: string; weightKg: number | null };
 
 const kgToLb = (kg: number) => kg * 2.20462;
@@ -2288,25 +2293,29 @@ export default function ProgressScreen() {
                           )}
                         </View>
                         <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.sub }}>
-                          <Pressable
-                            // TODO: wire to the Social PostComposer once screen 4 (Social) is converted.
-                            onPress={() => haptic('light')}
-                            style={{
-                              flex: 1,
-                              paddingVertical: 12,
-                              minHeight: 44,
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: 4,
-                            }}
-                          >
-                            <Icon name="send" size={10} color={colors.em} strokeWidth={2.2} />
-                            <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
-                              Share
-                            </Text>
-                          </Pressable>
-                          <View style={{ width: 1, backgroundColor: colors.sub }} />
+                          {SOCIAL_SHARE_ENABLED && (
+                            <>
+                              <Pressable
+                                // TODO: wire to the Social PostComposer once screen 4 (Social) is converted.
+                                onPress={() => haptic('light')}
+                                style={{
+                                  flex: 1,
+                                  paddingVertical: 12,
+                                  minHeight: 44,
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: 4,
+                                }}
+                              >
+                                <Icon name="send" size={10} color={colors.em} strokeWidth={2.2} />
+                                <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                                  Share
+                                </Text>
+                              </Pressable>
+                              <View style={{ width: 1, backgroundColor: colors.sub }} />
+                            </>
+                          )}
                           <Pressable
                             onPress={() => {
                               haptic('medium');
