@@ -34,7 +34,7 @@ export const INTERACTIONS: Interaction[] = [
     id: 'pde5_nitrates',
     severity: 'high',
     match: (names) => names.some((n) => /Sildenafil|Tadalafil|Vardenafil|Avanafil/i.test(n)),
-    title: 'PDE5 inhibitor + nitrates — ABSOLUTE contraindication',
+    title: 'PDE5 inhibitor + nitrates — absolute contraindication',
     detail:
       'Combining a PDE5 inhibitor (sildenafil/tadalafil) with ANY nitrate or nitrite — prescription nitroglycerin, isosorbide mono-/dinitrate, OR recreational poppers/amyl nitrite — can cause life-threatening hypotension (FDA absolute contraindication). No nitrate is tracked in this app, so this is a standing warning whenever a PDE5 inhibitor is in your stack.',
     counter:
@@ -396,7 +396,7 @@ export const recommendCounters = (names: string[]): Counter[] => {
 export const sevColor = (s: Severity) =>
   s === 'high' ? '#fb7185' : s === 'medium' ? '#fbbf24' : '#22d3ee';
 export const sevLabel = (s: Severity) =>
-  s === 'high' ? 'Caution' : s === 'medium' ? 'Watch' : 'Note';
+  s === 'high' ? 'Danger' : s === 'medium' ? 'Watch' : 'Note';
 export const sevDim = (s: Severity) =>
   s === 'high'
     ? 'rgba(251,113,133,0.12)'
