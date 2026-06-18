@@ -34,7 +34,9 @@ const ENTITLEMENT_ID = 'Dosr.ai Pro';
 const apiKey = Constants.expoConfig?.extra?.revenueCatApiKey as string | undefined;
 
 // Native module absent in Expo Go / web → skip all SDK calls there.
-const purchasesAvailable = Platform.OS !== 'web' && !!apiKey;
+// Skip RC init for a TEST key in a release/distribution build — RevenueCat hard-crashes that combo. Gates fall back to free tier. Real goog_/appl_ keys init normally; test key in dev (__DEV__) is fine.
+const isTestKeyInRelease = !!apiKey && apiKey.startsWith('test_') && !__DEV__;
+const purchasesAvailable = Platform.OS !== 'web' && !!apiKey && !isTestKeyInRelease;
 
 // Result of a purchase/restore so the UI can show real failure messages.
 // `cancelled` carries an empty message — the UI stays silent (user backed out).
