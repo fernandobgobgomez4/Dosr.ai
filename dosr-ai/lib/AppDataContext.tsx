@@ -6,7 +6,7 @@ import React, { createContext, useCallback, useContext, useMemo } from 'react';
 import { usePersistentState } from './storage';
 import type { Dose } from './streak';
 import type { SymptomEntry, CustomSymptom } from './symptoms';
-import type { WeightEntry, LiftSession, CustomExercise } from './lifts';
+import type { WeightEntry, LiftSession, CustomExercise, ProgressPhoto } from './lifts';
 import type { BloodworkDraw } from '../components/BloodworkUploadSheet';
 import type { SiteLog } from './sites';
 import { GOALS_DEFAULT, type FoodLog, type Goals, type Food } from './foods';
@@ -172,6 +172,8 @@ type AppDataValue = {
   setLiftSessions: React.Dispatch<React.SetStateAction<LiftSession[]>>;
   customExercises: CustomExercise[];
   setCustomExercises: React.Dispatch<React.SetStateAction<CustomExercise[]>>;
+  progressPhotos: ProgressPhoto[];
+  setProgressPhotos: React.Dispatch<React.SetStateAction<ProgressPhoto[]>>;
 
   // Labs / bloodwork (lifted from the Labs screen for cloud sync).
   bloodworkDraws: BloodworkDraw[];
@@ -266,6 +268,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [customExercises, setCustomExercises, customExercisesHydrated] = usePersistentState<
     CustomExercise[]
   >('customExercises', []);
+  const [progressPhotos, setProgressPhotos, progressPhotosHydrated] = usePersistentState<
+    ProgressPhoto[]
+  >('progressPhotos', []);
   const [bloodworkDraws, setBloodworkDraws, bloodworkDrawsHydrated] = usePersistentState<
     BloodworkDraw[]
   >('bloodworkDraws', []);
@@ -539,6 +544,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setLiftSessions,
       customExercises,
       setCustomExercises,
+      progressPhotos,
+      setProgressPhotos,
       bloodworkDraws,
       setBloodworkDraws,
       siteLogs,
@@ -576,6 +583,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         weightsHydrated &&
         liftSessionsHydrated &&
         customExercisesHydrated &&
+        progressPhotosHydrated &&
         bloodworkDrawsHydrated &&
         siteLogsHydrated &&
         restPeriodsHydrated &&
@@ -649,6 +657,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setLiftSessions,
       customExercises,
       setCustomExercises,
+      progressPhotos,
+      setProgressPhotos,
       bloodworkDraws,
       setBloodworkDraws,
       siteLogs,
@@ -685,6 +695,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       weightsHydrated,
       liftSessionsHydrated,
       customExercisesHydrated,
+      progressPhotosHydrated,
       bloodworkDrawsHydrated,
       siteLogsHydrated,
       restPeriodsHydrated,

@@ -65,8 +65,6 @@ import { useAppData } from '../../lib/AppDataContext';
 // button is a no-op stub, so we don't render it.
 const SOCIAL_SHARE_ENABLED = false;
 
-type ProgressPhoto = { id: string; dataUrl: string; date: string; weightKg: number | null };
-
 const kgToLb = (kg: number) => kg * 2.20462;
 const lbToKg = (lb: number) => lb / 2.20462;
 const todayStr = () => new Date().toISOString().split('T')[0];
@@ -1711,14 +1709,12 @@ export default function ProgressScreen() {
   const router = useRouter();
 
   const [unitSystem] = usePersistentState<string>('unitSystem', 'imperial');
-  const [progressPhotos, setProgressPhotos] = usePersistentState<ProgressPhoto[]>(
-    'progressPhotos',
-    [],
-  );
-  // weights / liftSessions / customExercises live in AppDataContext now so the
-  // Supabase mirror can observe + sync them (same AsyncStorage keys as before).
-  const { weights, setWeights, liftSessions, setLiftSessions, customExercises, setCustomExercises } =
-    useAppData();
+  // weights / liftSessions / customExercises / progressPhotos live in AppDataContext
+  // now so the Supabase mirror can observe + sync them (same AsyncStorage keys as before).
+  const {
+    weights, setWeights, liftSessions, setLiftSessions, customExercises, setCustomExercises,
+    progressPhotos, setProgressPhotos,
+  } = useAppData();
 
   const [tab, setTab] = useState<'body' | 'lifts'>('body');
   const [probeIdx, setProbeIdx] = useState<number | null>(null);

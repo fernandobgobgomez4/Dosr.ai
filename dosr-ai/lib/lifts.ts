@@ -29,6 +29,11 @@ export type LiftSession = {
 // Body-weight log entry (Progress screen). Keyed by date — one entry per day.
 export type WeightEntry = { date: string; kg: number };
 
+// Progress photo (Progress screen). `dataUrl` holds a local file:// URI (and,
+// once cloud sync lands, a Storage path); `weightKg` is a snapshot of the latest
+// body weight at capture time. `id` is a locally generated `p_<ts>` string.
+export type ProgressPhoto = { id: string; dataUrl: string; date: string; weightKg: number | null };
+
 export const LIFT_EXERCISES: LiftExercise[] = [
   // ── Push: Chest ──────────────────────────────────────────────────────────
   { id: 'bench', l: 'Bench Press', cat: 'push', muscle: 'Chest', equip: 'barbell' },
