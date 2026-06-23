@@ -52,6 +52,8 @@ import {
   pushLiftSessions,
   pullCustomExercises,
   pushCustomExercises,
+  pullProgressPhotos,
+  pushProgressPhotos,
 } from './progressSync';
 import { pullBloodworkDraws, pushBloodworkDraws } from './bloodworkSync';
 import { pullSiteLogs, pushSiteLogs, pullRestPeriods, pushRestPeriods } from './sitesSync';
@@ -172,6 +174,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setLiftSessions,
     customExercises,
     setCustomExercises,
+    progressPhotos,
+    setProgressPhotos,
     bloodworkDraws,
     setBloodworkDraws,
     siteLogs,
@@ -225,6 +229,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [weightsSyncReady, setWeightsSyncReady] = useState(false);
   const [liftSessionsSyncReady, setLiftSessionsSyncReady] = useState(false);
   const [customExercisesSyncReady, setCustomExercisesSyncReady] = useState(false);
+  const [progressPhotosSyncReady, setProgressPhotosSyncReady] = useState(false);
   const [bloodworkSyncReady, setBloodworkSyncReady] = useState(false);
   const [siteLogsSyncReady, setSiteLogsSyncReady] = useState(false);
   const [restPeriodsSyncReady, setRestPeriodsSyncReady] = useState(false);
@@ -245,6 +250,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const weightsSnapshotRef = useRef('');
   const liftSessionsSnapshotRef = useRef('');
   const customExercisesSnapshotRef = useRef('');
+  const progressPhotosSnapshotRef = useRef('');
   const bloodworkSnapshotRef = useRef('');
   const siteLogsSnapshotRef = useRef('');
   const restPeriodsSnapshotRef = useRef('');
@@ -394,6 +400,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setWeightsSyncReady(false);
       setLiftSessionsSyncReady(false);
       setCustomExercisesSyncReady(false);
+      setProgressPhotosSyncReady(false);
       setBloodworkSyncReady(false);
       setSiteLogsSyncReady(false);
       setRestPeriodsSyncReady(false);
@@ -414,6 +421,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       weightsSnapshotRef.current = '';
       liftSessionsSnapshotRef.current = '';
       customExercisesSnapshotRef.current = '';
+      progressPhotosSnapshotRef.current = '';
       bloodworkSnapshotRef.current = '';
       siteLogsSnapshotRef.current = '';
       restPeriodsSnapshotRef.current = '';
@@ -520,6 +528,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const localOnly = customExercises.some((e) => !cloud.some((x) => x.id === e.id));
       customExercisesSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
       setCustomExercisesSyncReady(true);
+    })();
+    (async () => {
+      const cloud = await pullProgressPhotos(userId);
+      if (!active || !cloud) return;
+      const merged = mergeById(progressPhotos, cloud);
+      setProgressPhotos(merged);
+      const localOnly = progressPhotos.some((e) => !cloud.some((x) => x.id === e.id));
+      progressPhotosSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      setProgressPhotosSyncReady(true);
     })();
     (async () => {
       const cloud = await pullBloodworkDraws(userId);
@@ -795,6 +812,21 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [userId, hydrated, customExercisesSyncReady, customExercises]);
+
+  // ── Mirror progress-photo edits up (debounced, echo-guarded, upload-once) ──
+  useEffect(() => {
+    if (!userId || !hydrated || !progressPhotosSyncReady) return;
+    const current = JSON.stringify(progressPhotos);
+    if (current === progressPhotosSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushProgressPhotos(userId, progressPhotos)
+        .then((ok) => {
+          if (ok) progressPhotosSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, progressPhotosSyncReady, progressPhotos]);
 
   // ── Mirror bloodwork-draw edits up (debounced, echo-guarded, replace-all) ──
   useEffect(() => {
