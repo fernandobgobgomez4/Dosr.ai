@@ -6,6 +6,30 @@
 // Swap-in path: replace `buildCoachReply` with an async call to the Anthropic
 // API later — same signature (string, context) → string. The assistant
 // screen treats this as a black box.
+//
+// ⚠️⚠️⚠️ CONSENT GATE REQUIRED BEFORE ANTHROPIC SWAP-IN ⚠️⚠️⚠️
+// -----------------------------------------------------------------------------
+// As of now this function runs 100% ON-DEVICE — it sends NOTHING to Anthropic or
+// any third party. The reply is computed locally from `ctx`.
+//
+// BEFORE you replace this with a real Anthropic API call, an AI-CONSENT MODAL is
+// REQUIRED. Apple mandates explicit user consent that NAMES the AI provider
+// (Anthropic) before any user data is sent to a third party. Shipping the API
+// call without the consent gate is an App Store rejection AND a privacy breach.
+//
+// The data this call would transmit is sensitive and extensive — ALL of it must
+// be honestly disclosed in the consent copy:
+//   • the user's message text          • username
+//   • protocols (compounds/doses)      • dose logs
+//   • body weights                     • lift sessions
+//   • nutrition logs + goals           • streak
+//   • demographics (age / sex / weight / body stats)
+//   • conversation history
+//
+// DO NOT wire the Anthropic call without the consent gate in place first.
+// (Consent gate belongs at the top of `send()` in app/more/assistant.tsx,
+// before any data leaves the device. See the v-next AI-consent task.)
+// -----------------------------------------------------------------------------
 
 import type { Dose } from './streak';
 import type { Protocol } from './AppDataContext';
@@ -79,6 +103,12 @@ export function buildCoachSuggestions(ctx: CoachContext): CoachSuggestion[] {
 }
 
 export function buildCoachReply(text: string, ctx: CoachContext): string {
+  // ⚠️ CONSENT GATE REQUIRED BEFORE ANTHROPIC SWAP-IN — see file header.
+  // This body is the exact spot a real Anthropic API call would replace. It runs
+  // 100% on-device today (no third-party transmission). Do NOT introduce the
+  // network call here without first shipping the AI-consent modal that names
+  // Anthropic and discloses the data sent (message, username, protocols, doses,
+  // weights, lifts, nutrition, streak, demographics, conversation history).
   const lc = text.toLowerCase();
 
   const isImperial = ctx.unitSystem === 'imperial';
