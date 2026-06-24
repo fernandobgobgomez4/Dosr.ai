@@ -57,7 +57,8 @@
         {
           "cameraPermission": "DOSR uses the camera to scan food barcodes."
         }
-      ]
+      ],
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true,
