@@ -29,6 +29,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { useAppData, type ChatMessage , SocialPost, PostComment, Protocol } from '../../lib/AppDataContext';
 
 import { haptic } from '../../lib/haptics';
+import { uploadImage } from '../../lib/storageUploads';
 import { fonts, TYPE } from '../../lib/theme';
 import { MOTION } from '../../lib/motion';
 import { Icon, type IconName } from '../../components/Icon';
@@ -1428,7 +1429,10 @@ function PostComposer({
       } catch {
         // ignore — keep the picker URI
       }
-      copied.push(uri);
+      // Upload each to private Storage; store the returned path. Fall back to the
+      // local URI on failure so it retries next sync (upload-once handles re-runs).
+      const uploaded = await uploadImage(uri, 'posts');
+      copied.push(uploaded ?? uri);
     }
     setImages((prev) => [...prev, ...copied].slice(0, MAX_IMAGES));
   };

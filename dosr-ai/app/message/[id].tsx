@@ -33,6 +33,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData, type ChatMessage } from '../../lib/AppDataContext';
+import { uploadImage } from '../../lib/storageUploads';
 import { haptic } from '../../lib/haptics';
 import { fonts, TYPE } from '../../lib/theme';
 import { DOSR_BOT, SAMPLE_CREATORS, type Creator } from '../../lib/creators';
@@ -277,7 +278,10 @@ export default function MessageThreadScreen() {
     } catch {
       // Copy failed — fall back to the picker URI.
     }
-    setPendingImage(uri);
+    // Upload to private Storage; store the returned path. Fall back to the local
+    // URI on failure so it retries on the next sync (upload-once handles re-runs).
+    const uploaded = await uploadImage(uri, 'dm');
+    setPendingImage(uploaded ?? uri);
   };
 
   const canSend = !!draft.trim() || !!pendingImage;

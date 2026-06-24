@@ -42,6 +42,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, TYPE, type Palette } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
+import { uploadImage } from '../../lib/storageUploads';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { computeStreak } from '../../lib/streak';
 import { haptic } from '../../lib/haptics';
@@ -153,7 +154,10 @@ function EditProfileModal({
     } catch {
       // keep the picker URI
     }
-    setPic(uri);
+    // Upload to private Storage; store the returned path. Fall back to the local
+    // URI on failure so it retries on the next sync (upload-once handles re-runs).
+    const uploaded = await uploadImage(uri, 'avatars');
+    setPic(uploaded ?? uri);
   };
 
   const trySave = () => {
