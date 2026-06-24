@@ -704,49 +704,21 @@ export default function ProfileScreen() {
         return;
       }
 
-      // 1) Delete cloud data rows. Stop on the first error so deletion never
-      //    half-completes silently — the user can retry (re-deleting already
-      //    cleared tables is a harmless no-op).
-      const userIdTables = [
-        'dose_logs',
-        'stacks',
-        'custom_compounds',
-        'symptom_entries',
-        'custom_symptoms',
-        'weight_entries',
-        'lift_sessions',
-        'custom_exercises',
-        'bloodwork_draws',
-        'site_logs',
-        'site_rest_periods',
-        'nutrition_logs',
-        'nutrition_custom_foods',
-        'nutrition_prefs',
-        'demographics',
-        'user_settings',
-        'social_posts',
-        'post_comments',
-        'social_friends',
-        'dm_messages',
-      ];
-      for (const table of userIdTables) {
-        const { error } = await supabase.from(table).delete().eq('user_id', userId);
-        if (error) {
-          Alert.alert(
-            'Deletion incomplete',
-            `We couldn't delete all your data (${table}: ${error.message}). You have not been signed out — please check your connection and try again.`,
-          );
-          return; // do NOT proceed to local wipe / sign out
-        }
-      }
-      // profiles is keyed by `id`, not `user_id`.
-      const profileDel = await supabase.from('profiles').delete().eq('id', userId);
-      if (profileDel.error) {
+      // 1) Delete all server-side data via the delete-account Edge Function. It
+      //    runs with service_role: clears the user's Storage objects, deletes the
+      //    profiles row, then auth.admin.deleteUser — which cascades every
+      //    user_id-owned table. The uid comes from the JWT (auto-attached by the
+      //    shared client), so the body is empty. Must run while the session is
+      //    still valid; fail-fast so we never wipe local data on a server error.
+      const { error: fnErr } = await supabase.functions.invoke('delete-account', {
+        body: {},
+      });
+      if (fnErr) {
         Alert.alert(
-          'Deletion incomplete',
-          `We couldn't delete your profile (${profileDel.error.message}). You have not been signed out — please try again.`,
+          'Deletion failed',
+          `We couldn't delete your account (${fnErr.message}). You have not been signed out — please try again.`,
         );
-        return;
+        return; // do NOT proceed to local wipe / sign out
       }
 
       // 2) Clear ALL local storage for this user. getAllKeys + filter catches
@@ -768,7 +740,14 @@ export default function ProfileScreen() {
       setBio('');
       setProfilePic('');
       setUsernameLastChanged(0);
-      await supabase.auth.signOut();
+      // The account is already deleted server-side, so the session is invalid —
+      // signOut may error/no-op. Swallow it so a post-deletion hiccup can't fall
+      // through to the outer catch and show a false 'Deletion failed'.
+      try {
+        await supabase.auth.signOut();
+      } catch {
+        // already signed out / session gone — nothing to do
+      }
 
       setDeleteAccountVisible(false);
       Alert.alert('Account deleted', 'Your account and all associated data have been deleted.');
