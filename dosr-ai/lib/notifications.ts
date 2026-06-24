@@ -41,6 +41,21 @@ export async function requestNotificationPermission(): Promise<boolean> {
 }
 
 /**
+ * Non-prompting permission check — returns whether notifications are currently
+ * granted WITHOUT ever showing the OS prompt. Use this in launch / background
+ * paths (e.g. re-arming a reminder) where prompting the user unbidden would be
+ * wrong. Fail-soft → false on error.
+ */
+export async function hasNotificationPermission(): Promise<boolean> {
+  try {
+    const current = await Notifications.getPermissionsAsync();
+    return current.granted;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Create the Android notification channel. MUST run before scheduling on Android
  * or the notification silently never appears. No-op on iOS. Fail-soft.
  */

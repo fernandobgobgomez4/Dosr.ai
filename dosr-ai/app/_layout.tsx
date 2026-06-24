@@ -12,6 +12,11 @@ import { AppDataProvider } from '../lib/AppDataContext';
 import { SessionProvider, useSession } from '../lib/SessionContext';
 import { RevenueCatProvider, useRevenueCat } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
+import {
+  hasNotificationPermission,
+  scheduleDailyReminder,
+  cancelDailyReminder,
+} from '../lib/notifications';
 import { MascotProvider, MascotCorner } from '../components/Mascot';
 import { GlossaryProvider } from '../components/Glossary';
 import { CelebrationProvider } from '../components/Celebration';
@@ -121,6 +126,42 @@ function StartupGate() {
   return null;
 }
 
+// Re-arm the daily reminder on launch so a persisted reminderEnabled=true always
+// corresponds to an actually-scheduled OS notification (covers reinstall / OS-
+// cancellation drift). Launch-only — settings.tsx owns in-session rescheduling.
+// Reads the SAME persisted keys settings.tsx writes. Renders nothing.
+function ReminderRearm() {
+  const [reminderEnabled, setReminderEnabled, reminderEnabledHydrated] = usePersistentState<boolean>(
+    'reminderEnabled',
+    false,
+  );
+  const [reminderTime, , reminderTimeHydrated] = usePersistentState<string>('reminderTime', '09:00');
+
+  useEffect(() => {
+    if (!reminderEnabledHydrated || !reminderTimeHydrated) return; // wait for BOTH to hydrate
+    if (!reminderEnabled) return; // nothing to re-arm
+    (async () => {
+      // NON-prompting check — a launch effect must never surface a permission
+      // prompt unbidden.
+      const granted = await hasNotificationPermission();
+      if (!granted) {
+        // Permission was revoked externally — honor the no-lying-toggle
+        // invariant: flip the persisted setting off and cancel any stale schedule.
+        setReminderEnabled(false);
+        await cancelDailyReminder();
+        return;
+      }
+      const [h, m] = reminderTime.split(':');
+      await scheduleDailyReminder(parseInt(h, 10), parseInt(m, 10)); // idempotent (cancel-then-schedule)
+    })();
+    // Launch-only: deps are the hydration flags, NOT reminderTime — settings.tsx
+    // owns in-session reschedule, so this fires once per launch after hydration.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reminderEnabledHydrated, reminderTimeHydrated]);
+
+  return null;
+}
+
 // The single app-wide paywall. Rendered inside <RevenueCatProvider>'s subtree so
 // it can read visibility from context; any screen opens it via presentPaywall().
 function RootPaywall() {
@@ -167,6 +208,7 @@ function RootLayout() {
                           <TutorialOverlay />
                           <RootPaywall />
                           <StartupGate />
+                          <ReminderRearm />
                         </TutorialProvider>
                       </MoreWheelProvider>
                     </CelebrationProvider>
