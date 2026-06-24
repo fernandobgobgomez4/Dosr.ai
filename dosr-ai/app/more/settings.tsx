@@ -15,7 +15,7 @@
 //     sublabels. Only Regular + Bold Geist files are bundled, so the web's
 //     600/700/800 weights all use Geist-Bold.
 import React, { useEffect } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -31,6 +31,13 @@ import { haptic } from '../../lib/haptics';
 import { Icon } from '../../components/Icon';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { Toggle } from '../../components/Toggle';
+import { TimePickerField } from '../../components/TimePickerField';
+import { usePersistentState } from '../../lib/storage';
+import {
+  requestNotificationPermission,
+  scheduleDailyReminder,
+  cancelDailyReminder,
+} from '../../lib/notifications';
 
 // One accent swatch — selection ring + scale spring in, label brightens. The
 // spring's natural overshoot gives the pick a little pop; the app-wide color
@@ -108,6 +115,49 @@ export default function SettingsScreen() {
   // Dev-only QA entry point for the paywall (see __DEV__ row below). Opens the
   // single app-wide <Paywall> rendered at the root via the global trigger.
   const { presentPaywall } = useRevenueCat();
+
+  // Daily reminder (local notification). Persisted under dosr_; the keys are
+  // auto-cleaned on account deletion via the dosr_ filter, so no extra cleanup.
+  const [reminderEnabled, setReminderEnabled] = usePersistentState<boolean>('reminderEnabled', false);
+  const [reminderTime, setReminderTime] = usePersistentState<string>('reminderTime', '09:00');
+
+  // TimePickerField outputs "HH:MM"; split into the numbers the scheduler wants.
+  const parseHHMM = (t: string): { hour: number; minute: number } => {
+    const [h, m] = (t || '').split(':').map((x) => parseInt(x, 10));
+    return { hour: Number.isFinite(h) ? h : 9, minute: Number.isFinite(m) ? m : 0 };
+  };
+
+  // Turning ON asks for permission FIRST and only enables if granted — the
+  // toggle never claims a reminder is on when it can't actually fire. Turning
+  // OFF cancels the scheduled reminder.
+  const handleToggleReminder = async () => {
+    if (!reminderEnabled) {
+      const granted = await requestNotificationPermission();
+      if (!granted) {
+        Alert.alert(
+          'Notifications are off',
+          'Enable them in your device Settings to use reminders.',
+        );
+        return; // keep the toggle OFF — no lying toggle
+      }
+      setReminderEnabled(true);
+      const { hour, minute } = parseHHMM(reminderTime);
+      await scheduleDailyReminder(hour, minute);
+    } else {
+      setReminderEnabled(false);
+      await cancelDailyReminder();
+    }
+  };
+
+  // Always store the new time; if the reminder is on, reschedule (the helper
+  // cancels-then-schedules, so reminders never stack).
+  const handleTimeChange = async (newTime: string) => {
+    setReminderTime(newTime);
+    if (reminderEnabled) {
+      const { hour, minute } = parseHHMM(newTime);
+      await scheduleDailyReminder(hour, minute);
+    }
+  };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
@@ -301,6 +351,82 @@ export default function SettingsScreen() {
               })}
             </View>
           </View>
+        </View>
+
+        {/* Reminders */}
+        <View>
+          <SectionTitle text="Reminders" colors={colors} />
+          <View
+            style={{
+              backgroundColor: colors.card,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 14,
+              paddingVertical: 12,
+              paddingHorizontal: 13,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontFamily: fonts.bold,
+                  fontWeight: '700',
+                  color: colors.white,
+                  letterSpacing: -0.1,
+                }}
+              >
+                Daily reminder
+              </Text>
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontFamily: fonts.regular,
+                  color: colors.mutedHi,
+                  marginTop: 2,
+                  lineHeight: 16,
+                }}
+              >
+                A daily nudge to log your doses
+              </Text>
+            </View>
+            <Toggle on={reminderEnabled} onToggle={handleToggleReminder} />
+          </View>
+
+          {reminderEnabled && (
+            <View
+              style={{
+                backgroundColor: colors.card,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 14,
+                paddingVertical: 12,
+                paddingHorizontal: 13,
+                marginTop: 8,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontFamily: fonts.bold,
+                  fontWeight: '700',
+                  color: colors.white,
+                  letterSpacing: -0.1,
+                }}
+              >
+                Reminder time
+              </Text>
+              <View style={{ flex: 1 }}>
+                <TimePickerField value={reminderTime} onChange={handleTimeChange} />
+              </View>
+            </View>
+          )}
         </View>
 
         {/* Mascot */}
