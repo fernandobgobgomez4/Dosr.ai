@@ -21,7 +21,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
-import { Image } from 'expo-image';
+import { SignedImage } from '../../components/SignedImage';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -290,7 +290,7 @@ function PostCard({
             marginBottom: 10,
           }}
         >
-          <Image source={{ uri: postImages[0] }} style={{ width: '100%', height: 240 }} contentFit="cover" />
+          <SignedImage path={postImages[0]} style={{ width: '100%', height: 240 }} contentFit="cover" />
         </View>
       )}
       {postImages.length > 1 && (
@@ -311,7 +311,7 @@ function PostCard({
                 borderColor: colors.border,
               }}
             >
-              <Image source={{ uri }} style={{ width: 220, height: 240 }} contentFit="cover" />
+              <SignedImage path={uri} style={{ width: 220, height: 240 }} contentFit="cover" />
             </View>
           ))}
         </ScrollView>
@@ -1669,7 +1669,7 @@ function PostComposer({
                             borderColor: colors.border,
                           }}
                         >
-                          <Image source={{ uri }} style={{ width: 96, height: 96 }} contentFit="cover" />
+                          <SignedImage path={uri} style={{ width: 96, height: 96 }} contentFit="cover" />
                           <Pressable
                             onPress={() => removeImageAt(i)}
                             hitSlop={8}

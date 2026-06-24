@@ -28,7 +28,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { Image } from 'expo-image';
+import { SignedImage } from '../../components/SignedImage';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../../lib/ThemeContext';
@@ -546,8 +546,8 @@ export default function MessageThreadScreen() {
                     }}
                   >
                     {!!m.image && (
-                      <Image
-                        source={{ uri: m.image }}
+                      <SignedImage
+                        path={m.image}
                         style={{ width: 210, height: 210, borderRadius: 14, marginBottom: m.body ? 7 : 2 }}
                         contentFit="cover"
                       />
@@ -657,8 +657,8 @@ export default function MessageThreadScreen() {
         {/* ── Pending image ──────────────────────────────────────────── */}
         {pendingImage && (
           <View style={{ marginBottom: 7, marginRight: 16, alignSelf: 'flex-end' }}>
-            <Image
-              source={{ uri: pendingImage }}
+            <SignedImage
+              path={pendingImage}
               style={{ width: 120, height: 120, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}
               contentFit="cover"
             />

@@ -25,7 +25,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Image } from 'expo-image';
+import { SignedImage } from '../../components/SignedImage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Animated, {
   interpolateColor,
@@ -294,8 +294,8 @@ function EditProfileModal({
               <View style={{ alignItems: 'center', marginBottom: 24 }}>
                 <Pressable onPress={pickImage} style={{ position: 'relative' }}>
                   {pic ? (
-                    <Image
-                      source={{ uri: pic }}
+                    <SignedImage
+                      path={pic}
                       contentFit="cover"
                       style={{
                         width: 104,
@@ -836,8 +836,8 @@ export default function ProfileScreen() {
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             {profilePic ? (
-              <Image
-                source={{ uri: profilePic }}
+              <SignedImage
+                path={profilePic}
                 contentFit="cover"
                 style={{
                   width: 64,
