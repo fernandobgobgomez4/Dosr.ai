@@ -32,7 +32,6 @@ import Svg, {
   Stop,
   Text as SvgText,
 } from 'react-native-svg';
-import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useRouter } from 'expo-router';
@@ -43,6 +42,7 @@ import { fonts } from '../../lib/theme';
 import { useMascot } from '../../components/Mascot';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { Icon, type IconName } from '../../components/Icon';
+import { SignedImage } from '../../components/SignedImage';
 import { DatePickerField } from '../../components/DatePickerField';
 import { Bounce } from '../../components/Bounce';
 import { useSelectPop } from '../../components/SelectPop';
@@ -2264,8 +2264,8 @@ export default function ProgressScreen() {
                             setViewerIdx(pi);
                           }}
                         >
-                          <Image
-                            source={{ uri: p.dataUrl }}
+                          <SignedImage
+                            path={p.dataUrl}
                             style={{ width: '100%', aspectRatio: 1 }}
                             contentFit="cover"
                           />
@@ -2754,8 +2754,8 @@ export default function ProgressScreen() {
       {viewerIdx != null && photosNewest[viewerIdx] && (
         <Modal visible transparent animationType="fade" onRequestClose={() => setViewerIdx(null)}>
           <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.97)' }}>
-            <Image
-              source={{ uri: photosNewest[viewerIdx].dataUrl }}
+            <SignedImage
+              path={photosNewest[viewerIdx].dataUrl}
               style={{ flex: 1 }}
               contentFit="contain"
             />
