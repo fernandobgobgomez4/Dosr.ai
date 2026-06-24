@@ -2,7 +2,7 @@
 // -----------------------------------------------------------------------------
 // The `user-images` bucket is PRIVATE — objects are not publicly readable.
 //
-// Object paths are namespaced per user:  {uid}/{folder}/{timestamp}.jpg
+// Object paths are namespaced per user:  {uid}/{folder}/{timestamp}_{rand}.jpg
 // The leading `{uid}/` segment is LOAD-BEARING: the Storage RLS policy allows a
 // write only when the first path segment equals the caller's auth.uid(). Omit it
 // and the upload is rejected. Never build a path without the uid prefix.
@@ -70,8 +70,12 @@ export async function uploadImage(
     // supabase-js uploads as a binary body (more reliable in RN than a Blob).
     const bytes = await new File(compressedUri).bytes();
 
-    // uid-prefixed path — required for the Storage RLS write policy.
-    const path = `${userId}/${folder}/${Date.now()}.jpg`;
+    // uid-prefixed path — required for the Storage RLS write policy. The leaf is
+    // timestamp + a short random suffix so two uploads in the same millisecond
+    // (e.g. a multi-image post) can't collide on the same object name. The
+    // <uid>/<folder>/ structure is unchanged — only the file leaf gains entropy.
+    const rand = Math.random().toString(36).slice(2, 8);
+    const path = `${userId}/${folder}/${Date.now()}_${rand}.jpg`;
 
     const { error: uploadError } = await supabase.storage
       .from(BUCKET)
