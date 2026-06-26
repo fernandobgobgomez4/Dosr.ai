@@ -36,6 +36,7 @@ import {
   markerStatus,
 } from '../lib/bloodworkPanels';
 import { scanBloodworkPhoto } from '../lib/scanBloodwork';
+import { usePersistentState } from '../lib/storage';
 import { Icon } from './Icon';
 import { Mascot } from './Mascot';
 import { Bounce } from './Bounce';
@@ -179,6 +180,19 @@ export function BloodworkUploadSheet({
   // by the photo-scan flow; the photo itself isn't persisted to the draw.
   const [photoUri, setPhotoUri] = useState<string | null>(null);
 
+  // ── AI scan consent ────────────────────────────────────────────────────────
+  // A lab image must NOT be sent to the scan-bloodwork Edge Function (which
+  // forwards it to Anthropic) until the user explicitly agrees. Persisted under
+  // dosr_bloodworkScanConsent (auto-wiped on account deletion via the dosr_*
+  // cleanup, so a re-created account re-prompts). Trust the flag only once
+  // `consentHydrated` is true.
+  const [bloodworkScanConsent, setBloodworkScanConsent, consentHydrated] =
+    usePersistentState<boolean>('bloodworkScanConsent', false);
+  const [showConsentModal, setShowConsentModal] = useState(false);
+  // Which scan button (camera vs library) the user tapped, so "I Agree" can
+  // proceed with that same action without a second tap.
+  const [pendingFromCamera, setPendingFromCamera] = useState(false);
+
   const pickFile = async () => {
     setScanError('');
     haptic('light');
@@ -239,7 +253,7 @@ export function BloodworkUploadSheet({
   // Snap or pick a photo of a paper/screen lab report, then try the vision-OCR
   // proxy. If the proxy isn't deployed (or finds nothing), fall back to manual
   // entry with the photo shown so the values are easy to copy across.
-  const pickPhoto = async (fromCamera: boolean) => {
+  const startPhotoScan = async (fromCamera: boolean) => {
     setScanError('');
     haptic('light');
     try {
@@ -296,6 +310,36 @@ export function BloodworkUploadSheet({
       setStage('pick');
       haptic('error');
     }
+  };
+
+  // Consent chokepoint: BOTH scan buttons (Take a photo / Choose photo) call
+  // pickPhoto, and pickPhoto is the ONLY path that reaches scanBloodworkPhoto
+  // (the PDF path and manual entry never send) — so this one guard covers every
+  // send path. If consent isn't granted yet (or hasn't hydrated), open the
+  // consent modal and bail: no camera/library launch and no file read happen.
+  const pickPhoto = (fromCamera: boolean) => {
+    if (!consentHydrated || !bloodworkScanConsent) {
+      setPendingFromCamera(fromCamera);
+      setShowConsentModal(true);
+      return;
+    }
+    startPhotoScan(fromCamera);
+  };
+
+  // "I Agree": record consent, close the modal, then proceed with the scan the
+  // user originally started — calling startPhotoScan directly so we don't re-read
+  // the not-yet-committed flag through pickPhoto's guard.
+  const acceptScanConsent = () => {
+    haptic('success');
+    setBloodworkScanConsent(true);
+    setShowConsentModal(false);
+    startPhotoScan(pendingFromCamera);
+  };
+
+  // Cancel / backdrop / onRequestClose: close WITHOUT granting consent and
+  // WITHOUT scanning. Dismissing is not agreeing.
+  const dismissScanConsent = () => {
+    setShowConsentModal(false);
   };
 
   const startManual = () => {
@@ -390,6 +434,7 @@ export function BloodworkUploadSheet({
   const selectedPanel = BLOODWORK_PANELS.find((p) => p.id === panelTab) || BLOODWORK_PANELS[0];
 
   return (
+    <>
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
@@ -1104,5 +1149,126 @@ export function BloodworkUploadSheet({
         </View>
       </KeyboardAvoidingView>
     </Modal>
+
+    {showConsentModal && (
+      <Modal visible transparent animationType="slide" onRequestClose={dismissScanConsent}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+          {/* Backdrop tap = dismiss (NOT consent) */}
+          <Pressable style={{ flex: 1 }} onPress={dismissScanConsent} />
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderWidth: 1,
+              borderColor: colors.border,
+              paddingTop: 22,
+              paddingHorizontal: 20,
+              paddingBottom: 28,
+            }}
+          >
+            <View
+              style={{
+                width: 40,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: colors.border,
+                alignSelf: 'center',
+                marginBottom: 18,
+              }}
+            />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 12 }}>
+              <Icon name="droplet" size={18} color={colors.em} strokeWidth={2} />
+              <Text
+                style={{
+                  fontSize: 17,
+                  fontWeight: '800',
+                  color: colors.white,
+                  fontFamily: fonts.bold,
+                  letterSpacing: -0.3,
+                }}
+              >
+                AI Bloodwork Analysis
+              </Text>
+            </View>
+            <Text
+              style={{
+                fontSize: 13,
+                color: colors.text,
+                fontFamily: fonts.regular,
+                lineHeight: 20,
+                marginBottom: 10,
+              }}
+            >
+              To read your marker values, the lab photo you choose is sent to Anthropic — a
+              third-party AI provider — through our secure server.
+            </Text>
+            <Text
+              style={{
+                fontSize: 13,
+                color: colors.text,
+                fontFamily: fonts.regular,
+                lineHeight: 20,
+                marginBottom: 10,
+              }}
+            >
+              Only the photo is sent — nothing else about you, such as your name, demographics, or
+              health history.
+            </Text>
+            <Text
+              style={{
+                fontSize: 11.5,
+                color: colors.mutedHi,
+                fontFamily: fonts.regular,
+                lineHeight: 17,
+                marginBottom: 18,
+              }}
+            >
+              Prefer not to? You can enter your results by hand instead.
+            </Text>
+            <Pressable
+              onPress={acceptScanConsent}
+              style={{
+                backgroundColor: colors.em,
+                borderRadius: 12,
+                paddingVertical: 15,
+                minHeight: 50,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 14.5,
+                  fontWeight: '800',
+                  color: '#000',
+                  fontFamily: fonts.bold,
+                  letterSpacing: -0.13,
+                }}
+              >
+                I Agree — Analyze Photo
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={dismissScanConsent}
+              style={{
+                paddingVertical: 13,
+                minHeight: 44,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginTop: 6,
+              }}
+            >
+              <Text
+                style={{ fontSize: 13, fontWeight: '700', color: colors.mutedHi, fontFamily: fonts.bold }}
+              >
+                Not now
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    )}
+    </>
   );
 }
