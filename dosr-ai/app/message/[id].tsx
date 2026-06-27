@@ -15,7 +15,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { SOCIAL_ENABLED } from '../../lib/featureFlags';
 import Animated, {
   FadeIn,
   FadeOut,
@@ -106,6 +107,7 @@ function TypingDots() {
 }
 
 export default function MessageThreadScreen() {
+  if (!SOCIAL_ENABLED) return <Redirect href="/" />;
   const { colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();

@@ -26,6 +26,7 @@ import {
   type WheelLayout,
 } from './MoreWheel';
 import { sectorDir, setTransitionDir } from '../lib/transition';
+import { SOCIAL_ENABLED } from '../lib/featureFlags';
 
 export const TAB_BAR_VISUAL_HEIGHT = 58;
 
@@ -203,7 +204,7 @@ export function TabBar() {
           },
           activeName === 'index',
         )}
-        {tabButton(
+        {SOCIAL_ENABLED && tabButton(
           'social',
           'Social',
           'users',

@@ -20,7 +20,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
+import { SOCIAL_ENABLED } from '../../lib/featureFlags';
 import { SignedImage } from '../../components/SignedImage';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
@@ -2393,6 +2394,7 @@ const TABS: { id: string; l: string; ic: IconName }[] = [
 ];
 
 export default function SocialScreen() {
+  if (!SOCIAL_ENABLED) return <Redirect href="/" />;
   const { colors } = useTheme();
   const win = useWinFeedback();
   // Friends + DM threads live in AppDataContext now so the Supabase mirror can

@@ -22,6 +22,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { MascotCorner } from '../../components/Mascot';
+import { SOCIAL_ENABLED } from '../../lib/featureFlags';
 import { useTheme } from '../../lib/ThemeContext';
 import { MOTION } from '../../lib/motion';
 import { consumeTabDir, setTabDir } from '../../lib/transition';
@@ -145,7 +146,7 @@ export default function TabsLayout() {
           tabBar={() => null}
         >
           <Tabs.Screen name="index" options={{ title: 'Home' }} />
-          <Tabs.Screen name="social" options={{ title: 'Social' }} />
+          <Tabs.Screen name="social" options={{ title: 'Social', href: SOCIAL_ENABLED ? undefined : null }} />
           <Tabs.Screen name="library" options={{ title: 'Library' }} />
           <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
         </Tabs>
