@@ -41,13 +41,6 @@ const FEATURES = [
   'Custom themes',
 ];
 
-const CTA_LABEL: Record<Plan, string> = {
-  annual: 'Start 7-day trial — then $79.99/year',
-  monthly: 'Start 7-day trial — then $9.99/mo',
-};
-
-const ANNUAL_BADGE = 'Save 33% — just $6.66/month';
-
 type PaywallProps = {
   visible: boolean;
   onClose: () => void;
@@ -67,6 +60,12 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
   const annualPkg = offering?.annual ?? null;
   const monthlyPkg = offering?.monthly ?? null;
   const selectedPkg = plan === 'annual' ? annualPkg : monthlyPkg;
+
+  // Live, store-localized, currency-correct price strings from RevenueCat.
+  // Null while the offering is still loading (or in Expo Go) — guard on display.
+  const annualPriceStr = annualPkg?.product.priceString ?? null;
+  const monthlyPriceStr = monthlyPkg?.product.priceString ?? null;
+  const selectedPriceStr = plan === 'annual' ? annualPriceStr : monthlyPriceStr;
 
   // Success is signalled by the entitlement going active — close and let the
   // parent react to isPaid. (Also no-ops the paywall for an already-Pro user.)
@@ -235,15 +234,14 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
           <View style={{ marginTop: 26, gap: 10 }}>
             <PlanOption
               label="Annual"
-              price="$79.99 / year"
-              badge={ANNUAL_BADGE}
+              price={annualPriceStr ? `${annualPriceStr} / year` : '—'}
               selected={plan === 'annual'}
               onPress={() => onSelect('annual')}
               colors={colors}
             />
             <PlanOption
               label="Monthly"
-              price="$9.99 / month"
+              price={monthlyPriceStr ? `${monthlyPriceStr} / month` : '—'}
               selected={plan === 'monthly'}
               onPress={() => onSelect('monthly')}
               colors={colors}
@@ -296,7 +294,11 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                 color: disabled ? colors.muted : '#04110b',
               }}
             >
-              {busy ? 'Processing…' : CTA_LABEL[plan]}
+              {busy
+                ? 'Processing…'
+                : selectedPriceStr
+                  ? `Start 7-day trial — then ${selectedPriceStr}${plan === 'annual' ? '/year' : '/mo'}`
+                  : 'Start 7-day trial'}
             </Text>
           </Bounce>
 
