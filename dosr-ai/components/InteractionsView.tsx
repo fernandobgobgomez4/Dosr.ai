@@ -396,8 +396,8 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                 >
                   <Icon name="warn" size={11} color="#22d3ee" />
                   <Text style={{ flex: 1, fontSize: 10, color: '#22d3ee', fontFamily: fonts.regular, fontWeight: '600', lineHeight: 14.5 }}>
-                    Mock analysis — pattern-matched against compound database. Real version uses
-                    Claude API with full medical literature context. Not medical advice.
+                    This analysis is pattern-matched against our compound interaction database. It
+                    is for informational purposes only and is not medical advice.
                   </Text>
                 </View>
               </View>
