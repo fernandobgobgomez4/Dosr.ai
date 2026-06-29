@@ -31,7 +31,13 @@ import { useSession } from './SessionContext';
 // matters (note the period + capitalization).
 const ENTITLEMENT_ID = 'Dosr.ai Pro';
 
-const apiKey = Constants.expoConfig?.extra?.revenueCatApiKey as string | undefined;
+// Real RevenueCat keys are platform-specific (appl_ for iOS, goog_ for Android),
+// so resolve the key by platform; fall back to the original single field if a
+// platform-specific one isn't set (keeps the current test-key setup working).
+const apiKey = ((Platform.OS === 'ios'
+  ? Constants.expoConfig?.extra?.revenueCatApiKeyIos
+  : Constants.expoConfig?.extra?.revenueCatApiKeyAndroid) ??
+  Constants.expoConfig?.extra?.revenueCatApiKey) as string | undefined;
 
 // Native module absent in Expo Go / web → skip all SDK calls there.
 // Skip RC init for a TEST key in a release/distribution build — RevenueCat hard-crashes that combo. Gates fall back to free tier. Real goog_/appl_ keys init normally; test key in dev (__DEV__) is fine.
