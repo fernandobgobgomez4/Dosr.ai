@@ -73,6 +73,17 @@ export async function pushProfile(userId: string, p: CloudProfile): Promise<bool
     { onConflict: 'id' },
   );
   if (error) {
+    if (error.code === '23505') {
+      // Unique-violation: the lower(username) unique index (migration 0020)
+      // rejected this handle — someone already has it. This is a PERMANENT
+      // rejection, not a transient network/RLS error. Layer 2 (the EditProfile
+      // pre-save check) should catch most collisions first; this is the
+      // race-condition backstop. Logged distinctly so it isn't mistaken for a
+      // retryable failure. (Returns false like any failed write; the local edit
+      // stays unsynced until the user picks a free handle.)
+      console.warn('[profileSync] username already taken (23505) — change rejected by DB');
+      return false;
+    }
     console.warn('[profileSync] push failed:', error.message);
     return false;
   }
