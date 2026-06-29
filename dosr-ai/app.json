@@ -51,7 +51,14 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      "@sentry/react-native",
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "organization": "dosr-ai-llc-oc",
+          "project": "react-native"
+        }
+      ],
       [
         "expo-camera",
         {
