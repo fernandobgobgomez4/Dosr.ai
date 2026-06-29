@@ -41,6 +41,9 @@ const FEATURES = [
   'Custom themes',
 ];
 
+// Maps RevenueCat introPrice.periodUnit (DAY/WEEK/MONTH/YEAR) to a display word.
+const UNIT_WORD: Record<string, string> = { DAY: 'day', WEEK: 'week', MONTH: 'month', YEAR: 'year' };
+
 type PaywallProps = {
   visible: boolean;
   onClose: () => void;
@@ -66,6 +69,16 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
   const annualPriceStr = annualPkg?.product.priceString ?? null;
   const monthlyPriceStr = monthlyPkg?.product.priceString ?? null;
   const selectedPriceStr = plan === 'annual' ? annualPriceStr : monthlyPriceStr;
+
+  // Free-trial length derived from the live intro offer. `price === 0` confirms a
+  // FREE trial (a paid intro discount is not a trial). null when there's no free
+  // intro — loading, no trial, or an Android trial surfaced via subscriptionOptions
+  // rather than introPrice — in which case we omit the trial text rather than guess.
+  const intro = selectedPkg?.product.introPrice ?? null;
+  const trialPhrase =
+    intro && intro.price === 0 && intro.periodNumberOfUnits && UNIT_WORD[intro.periodUnit]
+      ? `${intro.periodNumberOfUnits}-${UNIT_WORD[intro.periodUnit]} free trial`
+      : null;
 
   // Success is signalled by the entitlement going active — close and let the
   // parent react to isPaid. (Also no-ops the paywall for an already-Pro user.)
@@ -297,8 +310,10 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
               {busy
                 ? 'Processing…'
                 : selectedPriceStr
-                  ? `Start 7-day trial — then ${selectedPriceStr}${plan === 'annual' ? '/year' : '/mo'}`
-                  : 'Start 7-day trial'}
+                  ? trialPhrase
+                    ? `Start ${trialPhrase} — then ${selectedPriceStr}${plan === 'annual' ? '/year' : '/mo'}`
+                    : `Subscribe — ${selectedPriceStr}${plan === 'annual' ? '/year' : '/mo'}`
+                  : 'Subscribe'}
             </Text>
           </Bounce>
 
