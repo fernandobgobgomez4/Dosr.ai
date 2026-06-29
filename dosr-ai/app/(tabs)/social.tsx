@@ -21,7 +21,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { Redirect, useRouter } from 'expo-router';
-import { SOCIAL_ENABLED } from '../../lib/featureFlags';
+import { SOCIAL_ENABLED, SOCIAL_PLACEHOLDER } from '../../lib/featureFlags';
+import { SocialComingSoon } from '../../components/SocialComingSoon';
 import { SignedImage } from '../../components/SignedImage';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
@@ -2394,6 +2395,11 @@ const TABS: { id: string; l: string; ic: IconName }[] = [
 ];
 
 export default function SocialScreen() {
+  // Real feed/composer/DMs render ONLY when SOCIAL_ENABLED is true. With it off
+  // but the placeholder flag on, show the "coming soon" screen instead of the
+  // feed; with both off, redirect home. These early-returns sit ABOVE every feed
+  // hook below, so no feed data/state runs when the placeholder is shown.
+  if (!SOCIAL_ENABLED && SOCIAL_PLACEHOLDER) return <SocialComingSoon />;
   if (!SOCIAL_ENABLED) return <Redirect href="/" />;
   const { colors } = useTheme();
   const win = useWinFeedback();
