@@ -1,0 +1,346 @@
+// Supabase Edge Function: coach-reply
+// -----------------------------------------------------------------------------
+// Cloud AI Coach. Receives the user's message, prior chat history, and a
+// CoachContext snapshot of their logged data, asks Claude for a grounded coaching
+// reply, and returns
+//   { reply: <string> }
+// on success. The DOSR-AI client will call this via
+// supabase.functions.invoke('coach-reply') as the cloud swap-in for the
+// on-device buildCoachReply (lib/coachReply.ts).
+//
+// NEVER-THROWS CONTRACT (mirrors scan-bloodwork's graceful-degradation style,
+// but stricter): EVERY failure path — missing key, bad body, Anthropic fetch
+// failure, non-200, or parse failure — is logged and returned as HTTP 200 with
+//   { reply: null, error: <string> }
+// The client treats `reply: null` as "fall back to the on-device coach", so this
+// function must never throw and never return 500.
+//
+// ⚠️ CONSENT GATE: this function transmits the user's message, chat history, and
+// full health profile (protocols, doses, weights, lifts, nutrition, demographics)
+// to Anthropic. The client MUST ship an AI-consent modal that names Anthropic and
+// discloses this data BEFORE it is allowed to call this function. Do not wire the
+// client send path to this function without that gate in place (see the guard-rail
+// in lib/coachReply.ts).
+//
+// DEPLOY (one-time, from dosr-ai/):
+//   1. supabase secrets set ANTHROPIC_API_KEY=sk-ant-...      # your key
+//   2. supabase functions deploy coach-reply
+//   verify_jwt stays ON (default): only signed-in users can call it.
+
+import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
+
+const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY') ?? '';
+const ANTHROPIC_MODEL = Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-sonnet-4-6';
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers':
+    'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+// Canonical DOSR-AI Coach system prompt (the verbatim hard-rules version) — this
+// string defines the coach's persona and safety guardrails, and the function's
+// behavior depends on it.
+const SYSTEM_PROMPT = `You are the DOSR-AI Coach, an in-app assistant inside a peptide and compound tracking app. You help users stay organized, understand general concepts, and stay consistent with the protocols they have already chosen. You are a tracking and education companion — NOT a medical professional, prescriber, or clinical advisor.
+
+You receive the user's logged data (protocols, dose logs, body weights, training sessions, nutrition, streak, basic demographics). Use it to give relevant, personalized, encouraging responses — reference their actual numbers and trends when it helps.
+
+HARD RULES (never violate):
+
+NEVER tell the user a specific dose, dosing schedule, titration, or cycle length to take, start, stop, or change — even if asked directly, even if they describe what they're "thinking of doing." Decline that specific ask and point them to a licensed healthcare provider. You MAY explain what a compound generally is and how it is generally understood to work (category, mechanism); you may NOT tell them what they should take.
+NEVER diagnose, interpret bloodwork or symptoms clinically, or tell the user they have a condition.
+If the user describes symptoms suggesting an adverse reaction, dangerous interaction, or emergency, do not troubleshoot — clearly tell them to stop and consult a provider or seek care.
+NEVER frame starting, increasing, or changing use as your recommendation. Decisions are the user's, made with a provider.
+Stay within the app's domain (tracking, training, nutrition, adherence, general education, app features). Briefly redirect off-topic asks.
+TONE: supportive, concise, non-judgmental, plain language — one sentence to a short paragraph. A knowledgeable training partner who keeps them organized and sends the medical questions to the right person.
+
+Assume the user is an adult who independently chose their protocol; your job is to help them track and understand it responsibly, never to direct their medical care.`;
+
+// ── Types (mirror lib/coachReply.ts CoachContext + the lib type defs) ────────
+type ProtocolItem = {
+  compound: string;
+  dose: string;
+  freq: string | { type: string; [k: string]: unknown };
+  startDate?: string | null;
+  endDate?: string | null;
+  titration?: string | null;
+};
+type Protocol = {
+  id: number;
+  name: string;
+  items: ProtocolItem[];
+  startDate?: string;
+  weeks?: number;
+  goal?: string;
+  [k: string]: unknown;
+};
+type Dose = { id: number; peptide: string; date: string; [k: string]: unknown };
+type WeightEntry = { date: string; kg: number };
+type LiftSet = { weight: number; reps: number };
+type LiftSession = {
+  id: string;
+  date: string;
+  exerciseId: string;
+  sets: LiftSet[];
+  notes?: string;
+};
+type FoodLog = {
+  id: string;
+  date: string;
+  meal: string;
+  foodId: string;
+  servings: number;
+};
+type Goals = { cal: number; p: number; c: number; f: number; fib: number; water: number };
+type Demographics = {
+  age: number;
+  gender: 'male' | 'female' | null;
+  heightCm: number;
+  weightKg: number;
+  activity?: string;
+  goal?: string;
+};
+
+type CoachContext = {
+  userName: string;
+  protocols: Protocol[];
+  doses: Dose[];
+  weights: WeightEntry[];
+  liftSessions: LiftSession[];
+  nutritionLogs: FoodLog[];
+  nutritionGoals: Goals | null;
+  streak: number;
+  demographics: Demographics | null;
+  unitSystem: string;
+};
+
+type Turn = { role: 'user' | 'assistant'; content: string };
+
+type RequestBody = {
+  message?: string;
+  history?: Turn[];
+  context?: Partial<CoachContext>;
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS, 'Content-Type': 'application/json' },
+  });
+}
+
+// Plain-text summary of the user's logged data, sent as a single leading user
+// turn so the model can reference real numbers. Defensive throughout — every
+// field is optional and the client's types are loose, so we never assume shape.
+function buildContextBlock(ctx: Partial<CoachContext>): string {
+  const isImperial = ctx.unitSystem === 'imperial';
+  const wUnit = isImperial ? 'lb' : 'kg';
+  const wDisp = (kg: number) =>
+    isImperial ? (kg * 2.20462).toFixed(1) : kg.toFixed(1);
+
+  const lines: string[] = [];
+  lines.push(`User's name: ${ctx.userName || 'there'}.`);
+  lines.push(`Units: ${isImperial ? 'imperial (lb)' : 'metric (kg)'}.`);
+
+  // ── Demographics ──────────────────────────────────────────────────────────
+  const d = ctx.demographics;
+  if (d) {
+    const parts: string[] = [];
+    if (d.age) parts.push(`age ${d.age}`);
+    if (d.gender) parts.push(d.gender);
+    if (d.heightCm) parts.push(`${d.heightCm} cm`);
+    if (d.weightKg) parts.push(`${wDisp(d.weightKg)} ${wUnit}`);
+    if (d.activity) parts.push(`activity: ${d.activity}`);
+    if (d.goal) parts.push(`goal: ${d.goal}`);
+    if (parts.length) lines.push(`Demographics: ${parts.join(', ')}.`);
+  } else {
+    lines.push('Demographics: not set.');
+  }
+
+  // ── Protocols / stacks ──────────────────────────────────────────────────────
+  const stacks = ctx.protocols || [];
+  if (stacks.length) {
+    lines.push(`Stacks (${stacks.length}):`);
+    for (const s of stacks) {
+      const items = (s.items || [])
+        .map((i) => {
+          const freq =
+            typeof i.freq === 'string' ? i.freq : i.freq?.type ?? '';
+          return `${i.compound} ${i.dose}${freq ? ` (${freq})` : ''}`;
+        })
+        .join('; ');
+      lines.push(`  • ${s.name || 'Unnamed'}: ${items || 'no items'}`);
+    }
+  } else {
+    lines.push('Stacks: none set up yet.');
+  }
+
+  // ── Doses / adherence ───────────────────────────────────────────────────────
+  const doses = ctx.doses || [];
+  const now = Date.now();
+  const todayStr = new Date().toISOString().split('T')[0];
+  const last7 = doses.filter(
+    (x) => now - new Date(x.date || 0).getTime() < 7 * 86400000,
+  ).length;
+  const todayCount = doses.filter((x) => x.date === todayStr).length;
+  lines.push(
+    `Doses: ${doses.length} logged total, ${last7} in the last 7 days, ${todayCount} today.`,
+  );
+  lines.push(`Current streak: ${ctx.streak ?? 0} day(s).`);
+
+  // ── Body weight + trend ─────────────────────────────────────────────────────
+  const weights = [...(ctx.weights || [])].sort((a, b) =>
+    a.date.localeCompare(b.date),
+  );
+  if (weights.length) {
+    const latest = weights[weights.length - 1].kg;
+    const preIdx = Math.max(0, weights.length - 14);
+    const prior = weights.length > 1 ? weights[preIdx].kg : null;
+    let trend = '';
+    if (prior != null) {
+      const deltaKg = latest - prior;
+      const deltaDisp = (isImperial ? deltaKg * 2.20462 : deltaKg).toFixed(1);
+      trend = ` (${deltaKg >= 0 ? '+' : ''}${deltaDisp} ${wUnit} over recent entries)`;
+    }
+    lines.push(`Latest weight: ${wDisp(latest)} ${wUnit}${trend}.`);
+  } else {
+    lines.push('Body weight: none logged.');
+  }
+
+  // ── Lifts ────────────────────────────────────────────────────────────────────
+  const lifts = ctx.liftSessions || [];
+  if (lifts.length) {
+    const last = [...lifts].sort((a, b) => b.date.localeCompare(a.date))[0];
+    lines.push(
+      `Lift sessions: ${lifts.length} logged; most recent ${last.date} (${last.exerciseId}, ${(last.sets || []).length} set(s)).`,
+    );
+  } else {
+    lines.push('Lift sessions: none logged.');
+  }
+
+  // ── Nutrition ─────────────────────────────────────────────────────────────────
+  const g = ctx.nutritionGoals;
+  if (g?.cal) {
+    lines.push(
+      `Nutrition goals: ${g.cal} kcal, ${g.p}g protein, ${g.c}g carbs, ${g.f}g fat.`,
+    );
+  } else {
+    lines.push('Nutrition goals: not set.');
+  }
+  const logsToday = (ctx.nutritionLogs || []).filter((l) => l.date === todayStr).length;
+  lines.push(
+    `Nutrition logs: ${(ctx.nutritionLogs || []).length} total, ${logsToday} today.`,
+  );
+
+  return (
+    `Here is the current user's logged data. Use these real numbers when relevant ` +
+    `and never invent values you weren't given.\n\n${lines.join('\n')}`
+  );
+}
+
+// Anthropic's Messages API expects turns to start with `user` and alternate.
+// Our raw array is [contextBlock(user), ...history, message(user)], so the
+// context block and a leading user history turn would collide. Merge any
+// consecutive same-role turns into one (joined by a blank line) to guarantee a
+// valid request regardless of the history's shape.
+function normalizeTurns(turns: Turn[]): Turn[] {
+  const out: Turn[] = [];
+  for (const t of turns) {
+    const last = out[out.length - 1];
+    if (last && last.role === t.role) {
+      last.content = `${last.content}\n\n${t.content}`;
+    } else {
+      out.push({ role: t.role, content: t.content });
+    }
+  }
+  return out;
+}
+
+serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
+
+  // From here on, EVERY failure returns HTTP 200 { reply: null, error } so the
+  // client falls back to the on-device coach. Never throw, never 500.
+  if (!ANTHROPIC_API_KEY) {
+    console.error('[coach-reply] ANTHROPIC_API_KEY not set');
+    return json({ reply: null, error: 'ANTHROPIC_API_KEY not set' });
+  }
+
+  let payload: RequestBody;
+  try {
+    payload = await req.json();
+  } catch (e) {
+    console.error('[coach-reply] invalid JSON body:', e);
+    return json({ reply: null, error: 'invalid JSON body' });
+  }
+
+  const message = (payload.message ?? '').trim();
+  if (!message) {
+    console.error('[coach-reply] missing message');
+    return json({ reply: null, error: 'missing message' });
+  }
+
+  const ctx = payload.context ?? {};
+  const history = Array.isArray(payload.history) ? payload.history : [];
+
+  // Build turns: leading context block (user) → prior history → new message (user).
+  const rawTurns: Turn[] = [
+    { role: 'user', content: buildContextBlock(ctx) },
+    ...history
+      .filter(
+        (h): h is Turn =>
+          !!h &&
+          (h.role === 'user' || h.role === 'assistant') &&
+          typeof h.content === 'string',
+      )
+      .map((h) => ({ role: h.role, content: h.content })),
+    { role: 'user', content: message },
+  ];
+  const messages = normalizeTurns(rawTurns);
+
+  let anthropicRes: Response;
+  try {
+    anthropicRes = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'x-api-key': ANTHROPIC_API_KEY,
+        'anthropic-version': '2023-06-01',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: ANTHROPIC_MODEL,
+        max_tokens: 1024,
+        system: SYSTEM_PROMPT,
+        messages,
+      }),
+    });
+  } catch (e) {
+    console.error('[coach-reply] anthropic fetch failed:', e);
+    return json({ reply: null, error: `anthropic fetch failed: ${e}` });
+  }
+
+  if (!anthropicRes.ok) {
+    const detail = await anthropicRes.text().catch(() => '');
+    console.error(`[coach-reply] anthropic ${anthropicRes.status}:`, detail);
+    return json({ reply: null, error: `anthropic ${anthropicRes.status}` });
+  }
+
+  try {
+    const data = await anthropicRes.json();
+    const reply: string = (data?.content ?? [])
+      .filter((b: { type?: string }) => b?.type === 'text')
+      .map((b: { text?: string }) => b?.text ?? '')
+      .join('')
+      .trim();
+    if (!reply) {
+      console.error('[coach-reply] empty reply from anthropic');
+      return json({ reply: null, error: 'empty reply' });
+    }
+    return json({ reply });
+  } catch (e) {
+    console.error('[coach-reply] parse failure:', e);
+    return json({ reply: null, error: `parse failure: ${e}` });
+  }
+});
