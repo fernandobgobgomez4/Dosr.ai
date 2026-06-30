@@ -52,6 +52,7 @@ import { useWinFeedback } from '../../components/winFeedback';
 import { Bounce } from '../../components/Bounce';
 import { LIBRARY } from '../../lib/compounds';
 import { MALE_FRONT_PATHS, MALE_BACK_PATHS } from '../../lib/maleBody';
+import { FEMALE_FRONT_PATHS, FEMALE_BACK_PATHS } from '../../lib/femaleBody';
 
 const routeColor = (route: string) => (route === 'IM' ? '#a78bfa' : '#22d3ee');
 
@@ -59,18 +60,19 @@ const routeColor = (route: string) => (route === 'IM' ? '#a78bfa' : '#22d3ee');
 type Demographics = { age: number; gender: string | null; heightCm: number; weightKg: number };
 
 // Body figure paths by gender, recoloured from the supplied line-art SVG and
-// normalised into viewBox 0 0 100 200. The female figure currently reuses the
-// male silhouette — swap in FEMALE_*_PATHS once a vector female SVG is supplied.
+// normalised into viewBox 0 0 100 200. Female now uses the real FEMALE_* paths;
+// both genders render with fillRule="evenodd" on the <Path> below (required for
+// the female combined path, harmless for the male).
 const FIGURE: Record<'male' | 'female', { front: string[]; back: string[] }> = {
   male: { front: MALE_FRONT_PATHS, back: MALE_BACK_PATHS },
-  female: { front: MALE_FRONT_PATHS, back: MALE_BACK_PATHS },
+  female: { front: FEMALE_FRONT_PATHS, back: FEMALE_BACK_PATHS },
 };
 const FIGURE_FILL = '#7c7c86';
 
-// v1.1: flip to true once a real female silhouette exists and FIGURE.female
-// points at FEMALE_*_PATHS. Until then, female users get a neutral notice in
-// place of the male silhouette — the body-agnostic site dots still work.
-const FEMALE_BODY_READY = false;
+// True now that a real female silhouette exists and FIGURE.female points at
+// FEMALE_*_PATHS. When false, female users get a neutral notice in place of the
+// silhouette — the body-agnostic site dots still work either way.
+const FEMALE_BODY_READY = true;
 
 // ── Draggable dot (adjust mode) ──────────────────────────────────────────────
 // Pixel-space overlay dot the user drags to reposition a site. On release the
@@ -234,7 +236,7 @@ function BodyMap({
       <Svg width="100%" height="100%" viewBox="0 0 100 200">
         {/* Line-art body figure — recoloured for the dark theme */}
         {figure.map((d, i) => (
-          <Path key={i} d={d} fill={FIGURE_FILL} />
+          <Path key={i} d={d} fill={FIGURE_FILL} fillRule="evenodd" />
         ))}
 
         {!editing &&
