@@ -14,6 +14,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -41,7 +42,14 @@ import { usePersistentState } from '../../lib/storage';
 import { computeStreak } from '../../lib/streak';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { buildCoachReply, buildCoachSuggestions, coachGreeting, type WeightEntry } from '../../lib/coachReply';
+import {
+  buildCoachReply,
+  buildCoachSuggestions,
+  coachGreeting,
+  type CoachContext,
+  type WeightEntry,
+} from '../../lib/coachReply';
+import { supabase } from '../../lib/supabase';
 import type { FoodLog, Goals } from '../../lib/foods';
 import type { LiftSession } from '../../lib/lifts';
 import type { Demographics } from '../../lib/demographics';
@@ -60,6 +68,38 @@ function todayStr(d = new Date()): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+// A prior conversation turn, in the shape the coach-reply Edge Function expects.
+type CoachTurn = { role: 'user' | 'assistant'; content: string };
+
+// Cloud coach: ask the coach-reply Edge Function (server-side Anthropic) for a
+// reply. Mirrors lib/scanBloodwork.ts's invoke pattern and never-throws contract.
+// Returns the reply string on success, or null on { reply: null }, any function
+// error, or a thrown exception — the caller then falls back to the on-device
+// buildCoachReply. NEVER throws.
+//
+// ⚠️ Only call this once the user has granted aiCoachConsent — it transmits the
+// message, conversation history, and full CoachContext to a third party.
+async function getCloudCoachReply(
+  text: string,
+  ctx: CoachContext,
+  history: CoachTurn[],
+): Promise<string | null> {
+  try {
+    const { data, error } = await supabase.functions.invoke('coach-reply', {
+      body: { message: text, history, context: ctx },
+    });
+    if (error) {
+      console.warn('[coach-reply] edge function error:', error.message);
+      return null;
+    }
+    const reply = (data as { reply?: unknown })?.reply;
+    return typeof reply === 'string' && reply.trim().length > 0 ? reply : null;
+  } catch (e) {
+    console.warn('[coach-reply] call failed:', e instanceof Error ? e.message : e);
+    return null;
+  }
 }
 
 // Header-avatar component — accent-ringed circle hosting the mascot pose.
@@ -141,6 +181,19 @@ export default function AssistantScreen() {
   const [demographics] = usePersistentState<Demographics | null>('demographics', null);
   const [unitSystem] = usePersistentState<string>('unitSystem', 'imperial');
   const streak = useMemo(() => computeStreak(doses), [doses]);
+
+  // ── Cloud-AI consent ────────────────────────────────────────────────────────
+  // The cloud coach sends the user's message + tracked data to Anthropic via the
+  // coach-reply Edge Function. That must NOT happen until the user explicitly
+  // agrees. Persisted under dosr_aiCoachConsent (the dosr_* prefix means account
+  // deletion wipes it, so a re-created account re-prompts). Trust the flag only
+  // once `consentHydrated` is true — mirrors the bloodwork scan-consent pattern.
+  const [aiCoachConsent, setAiCoachConsent, consentHydrated] =
+    usePersistentState<boolean>('aiCoachConsent', false);
+  const [showConsentModal, setShowConsentModal] = useState(false);
+  // The message the user tried to send before consenting, so "I Agree" can resume
+  // it without a second tap (mirrors bloodwork's pendingFromCamera).
+  const [pendingMessage, setPendingMessage] = useState<string | null>(null);
 
   const greeting = useMemo(() => coachGreeting(userName), [userName]);
 
@@ -269,10 +322,12 @@ export default function AssistantScreen() {
     };
   }, [userId]);
 
-  const send = (textOverride?: string) => {
-    const text = (textOverride ?? draft).trim();
-    if (!text || thinking) return;
-
+  // Actually send a message. ASSUMES consent is already granted — it does NOT
+  // re-check aiCoachConsent. Called from send() (consented path) and directly
+  // from the consent modal's "I Agree" (resume path); the latter must bypass the
+  // gate because setAiCoachConsent(true) hasn't committed to state yet (same
+  // reasoning as bloodwork's acceptScanConsent → startPhotoScan).
+  const deliverMessage = async (text: string) => {
     // ── Free-tier daily cap: 2 messages per local day. Paid users are unlimited
     // and never touch the counter. A stored date that isn't today counts as 0. ──
     const today = todayStr();
@@ -284,6 +339,14 @@ export default function AssistantScreen() {
     }
 
     haptic('light');
+    // Snapshot the prior turns BEFORE we append this one (setMessages is async,
+    // so `messages` here is still the pre-send array). Drop the canned seed
+    // greeting and cap the history so the payload stays bounded.
+    const history: CoachTurn[] = messages
+      .filter((m) => m.id !== 'seed')
+      .slice(-20)
+      .map((m) => ({ role: m.role, content: m.text }));
+
     const userMsg: Message = {
       id: `u${Date.now()}`,
       role: 'user',
@@ -305,34 +368,72 @@ export default function AssistantScreen() {
         AsyncStorage.setItem(`aiCoachCount:${userId}`, JSON.stringify(next)).catch(() => {});
       }
     }
-    // Brief "thinking" delay before the grounded reply lands. The reply
-    // function is synchronous (local keyword + user-data logic). Swapping
-    // in an Anthropic API call later means turning this into an `await`
-    // against `buildCoachReply` — same signature.
-    const delay = 700 + Math.random() * 400;
-    setTimeout(() => {
-      const replyText = buildCoachReply(text, {
-        userName,
-        protocols,
-        doses,
-        weights,
-        liftSessions,
-        nutritionLogs,
-        nutritionGoals,
-        streak,
-        demographics,
-        unitSystem,
-      });
-      const reply: Message = {
-        id: `a${Date.now()}`,
-        role: 'assistant',
-        text: replyText,
-        ts: Date.now(),
-      };
-      setMessages((prev) => [...prev, reply]);
-      setThinking(false);
-      setCoachPose('happy');
-    }, delay);
+
+    const ctx: CoachContext = {
+      userName,
+      protocols,
+      doses,
+      weights,
+      liftSessions,
+      nutritionLogs,
+      nutritionGoals,
+      streak,
+      demographics,
+      unitSystem,
+    };
+
+    // Try the cloud coach first (real latency now replaces the old fake delay).
+    // On ANY failure it returns null and we fall back to the on-device reply, so
+    // the coach always answers — no error bubble, no empty reply.
+    const cloud = await getCloudCoachReply(text, ctx, history);
+    const replyText = cloud ?? buildCoachReply(text, ctx);
+
+    const reply: Message = {
+      id: `a${Date.now()}`,
+      role: 'assistant',
+      text: replyText,
+      ts: Date.now(),
+    };
+    setMessages((prev) => [...prev, reply]);
+    setThinking(false);
+    setCoachPose('happy');
+  };
+
+  const send = async (textOverride?: string) => {
+    const text = (textOverride ?? draft).trim();
+    if (!text || thinking) return;
+
+    // ── Cloud-AI consent gate ───────────────────────────────────────────────
+    // The cloud coach transmits the user's data to Anthropic. Until consent is
+    // granted (and hydrated), NEVER reach the function: stash the message and
+    // open the consent modal. This is the only entry point to deliverMessage
+    // from user input, so getCloudCoachReply is unreachable without consent.
+    if (!consentHydrated || !aiCoachConsent) {
+      setPendingMessage(text);
+      setShowConsentModal(true);
+      return;
+    }
+
+    await deliverMessage(text);
+  };
+
+  // "I Agree": record consent, close the modal, then resume the message the user
+  // originally tried to send — calling deliverMessage directly so we don't re-read
+  // the not-yet-committed consent flag through send()'s guard.
+  const acceptConsent = () => {
+    haptic('success');
+    setAiCoachConsent(true);
+    setShowConsentModal(false);
+    const pending = pendingMessage;
+    setPendingMessage(null);
+    if (pending) deliverMessage(pending);
+  };
+
+  // "Not now" / backdrop / onRequestClose: close WITHOUT granting consent and
+  // WITHOUT sending. The pending message is discarded; nothing leaves the device.
+  const dismissConsent = () => {
+    setShowConsentModal(false);
+    setPendingMessage(null);
   };
 
   const canSend = !!draft.trim() && !thinking;
@@ -661,6 +762,122 @@ export default function AssistantScreen() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+
+      {/* ── Cloud-AI consent modal ─────────────────────────────────────────
+          Mirrors the bloodwork scan-consent bottom sheet. Gates every cloud
+          coach call: getCloudCoachReply is unreachable until "I Agree" sets
+          aiCoachConsent. */}
+      {showConsentModal && (
+        <Modal visible transparent animationType="slide" onRequestClose={dismissConsent}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+            {/* Backdrop tap = dismiss (NOT consent) */}
+            <Pressable style={{ flex: 1 }} onPress={dismissConsent} />
+            <View
+              style={{
+                backgroundColor: colors.surface,
+                borderTopLeftRadius: 24,
+                borderTopRightRadius: 24,
+                borderWidth: 1,
+                borderColor: colors.border,
+                paddingTop: 22,
+                paddingHorizontal: 20,
+                paddingBottom: 28,
+              }}
+            >
+              <View
+                style={{
+                  width: 40,
+                  height: 4,
+                  borderRadius: 2,
+                  backgroundColor: colors.border,
+                  alignSelf: 'center',
+                  marginBottom: 18,
+                }}
+              />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 12 }}>
+                <Icon name={'spark' as IconName} size={18} color={colors.em} strokeWidth={2} />
+                <Text
+                  style={{
+                    fontSize: 17,
+                    fontWeight: '800',
+                    color: colors.white,
+                    fontFamily: fonts.bold,
+                    letterSpacing: -0.3,
+                  }}
+                >
+                  AI Coach uses cloud AI
+                </Text>
+              </View>
+              <Text
+                style={{
+                  fontSize: 13,
+                  color: colors.text,
+                  fontFamily: fonts.regular,
+                  lineHeight: 20,
+                  marginBottom: 10,
+                }}
+              >
+                To answer your questions, the AI Coach sends your message and your relevant tracked
+                data — including your protocols, dose logs, body weight, training and nutrition logs,
+                streak, and basic profile details (age/sex/weight) — to Anthropic, a third-party AI
+                provider, through our secure server. Your conversation history is included so the
+                coach has context.
+              </Text>
+              <Text
+                style={{
+                  fontSize: 11.5,
+                  color: colors.mutedHi,
+                  fontFamily: fonts.regular,
+                  lineHeight: 17,
+                  marginBottom: 18,
+                }}
+              >
+                Your data is sent only to generate coach replies. You can keep using the rest of the
+                app without this.
+              </Text>
+              <Pressable
+                onPress={acceptConsent}
+                style={{
+                  backgroundColor: colors.em,
+                  borderRadius: 12,
+                  paddingVertical: 15,
+                  minHeight: 50,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 14.5,
+                    fontWeight: '800',
+                    color: '#000',
+                    fontFamily: fonts.bold,
+                    letterSpacing: -0.13,
+                  }}
+                >
+                  I Agree
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={dismissConsent}
+                style={{
+                  paddingVertical: 13,
+                  minHeight: 44,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginTop: 6,
+                }}
+              >
+                <Text
+                  style={{ fontSize: 13, fontWeight: '700', color: colors.mutedHi, fontFamily: fonts.bold }}
+                >
+                  Not now
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </Modal>
+      )}
     </SafeAreaView>
   );
 }
