@@ -15,11 +15,13 @@ import Animated, {
   cancelAnimation,
   Easing,
   interpolate,
+  interpolateColor,
   useAnimatedProps,
   useSharedValue,
   withDelay,
   withRepeat,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
 
@@ -29,18 +31,39 @@ import { useTheme } from '../lib/ThemeContext';
 // instead of the generic fallback so the Library doesn't invent a mechanism the
 // user never described.
 export function compoundMechType(p: { cls: string; cat: string; custom?: boolean }): string | null {
+  // ── Incretin / GLP-1 family — split by receptor combo ──
+  if (p.cls === 'GIP/GLP-1/GCG triple') return 'glp1tri';
+  if (p.cls === 'GIP/GLP-1 dual') return 'glp1dual';
+  if (p.cls === 'Amylin analogue') return 'amylin';
+  if (p.cat === 'glp1') return 'glp1';
+
+  // ── GH axis — split by where each acts ──
+  if (p.cls === 'Growth factor') return 'igf';          // IGF-1 LR3 — direct receptor
+  if (p.cls === 'GH fragment') return 'ghfrag';         // AOD-9604 — lipolysis, not IGF-1
+  if (p.cls === 'Gonadotropin') return 'gonadotropin';  // hCG — LH mimic → testosterone
+  if (p.cls === 'CNP analogue') return 'fgfr';          // Vosoritide — growth plate, not pituitary
   if (
-    p.cls === 'GHRP' || p.cls === 'GHRH analogue' || p.cls === 'GH secretagogue' ||
-    p.cls === 'Growth hormone' || p.cls === 'GH fragment' || p.cls === 'Growth factor' ||
-    p.cls === 'Gonadotropin' || p.cls === 'CNP analogue'
+    p.cls === 'GHRP' || p.cls === 'GHRH analogue' ||
+    p.cls === 'GH secretagogue' || p.cls === 'Growth hormone'
   ) return 'gh';
-  if (p.cat === 'glp1' || p.cls === 'Amylin analogue') return 'glp1';
+
+  // ── FGFR3 / growth-plate (previously mis-routed to the SARM diagram) ──
+  if (p.cls === 'FGFR inhibitor' || p.cls === 'FGFR1-3 inhibitor' || p.cls === 'Irreversible FGFR') return 'fgfr';
+
+  // ── Estrogen management ──
   if (p.cls === 'SERM' || p.cls === 'Estrogen' || p.cls === 'Progestin') return 'serm';
   if (p.cls === 'Aromatase inhibitor') return 'ai';
+
+  // ── Muscle — myostatin brake, then androgen archetypes ──
+  if (p.cls === 'Myostatin inhibitor') return 'myostatin';
+  if (p.cls === '19-nor') return 'aas19nor';                                           // progestogenic (Nandrolone, Tren)
+  if (p.cls === 'DHT-derivative' || p.cls === 'DHB' || p.cls === 'Bold derivative') return 'aasdht'; // non-aromatising
   if (p.cat === 'steroid' || p.cls === 'Adrenal hormone') return 'aas';
-  if (p.cat === 'sarm' && p.cls === 'PPARδ agonist') return 'fatox';
+
+  // ── Recomp & SARMs ──
+  if (p.cls === 'PPARδ agonist' || p.cls === 'REV-ERB agonist') return 'fatox';
   if (p.cat === 'sarm') return 'sarm';
-  if (p.cls === 'FGFR inhibitor' || p.cls === 'FGFR1-3 inhibitor' || p.cls === 'Irreversible FGFR') return 'sarm';
+
   if (p.cls === '5α-reductase') return 'fivealpha';
   if (
     p.cls === 'Stable peptide' || p.cls === 'Thymosin β4 frag' || p.cls === 'Copper peptide' ||
@@ -88,18 +111,44 @@ const ALine = Animated.createAnimatedComponent(Line);
 const AG = Animated.createAnimatedComponent(G);
 const AText = Animated.createAnimatedComponent(SvgText);
 
+// ── Per-compound variation ───────────────────────────────────────────────────
+// Every compound gets a deterministic "flavour" from a hash of its name, so two
+// compounds sharing a mechanism diagram (e.g. the six SARMs) still animate
+// distinctly — different loop tempo + phase — WITHOUT changing the mechanism the
+// diagram depicts. Same name → same motion on every render. Applied globally via
+// context so every helper below inherits it with no per-diagram wiring.
+function hashStr(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+type Variation = { speed: number; phase: number; seedN: number };
+function makeVariation(seed?: string): Variation {
+  if (!seed) return { speed: 1, phase: 0, seedN: 0 };
+  const h = hashStr(seed);
+  return {
+    speed: 0.82 + ((h % 47) / 47) * 0.46, // 0.82–1.28× loop tempo
+    phase: (h >> 5) % 780,                 // 0–779ms start offset
+    seedN: h,
+  };
+}
+const VariationCtx = React.createContext<Variation>({ speed: 1, phase: 0, seedN: 0 });
+
 // ── Looping driver ───────────────────────────────────────────────────────────
 // Returns a shared value that ramps 0→1 forever. `pingpong` reverses each cycle
 // (0→1→0) for breathing motions; otherwise it's a sawtooth (0→1, snap, repeat)
 // used for traveling particles whose opacity envelope hides the snap.
 function useLoop(period: number, delay = 0, pingpong = false) {
+  const { speed, phase } = React.useContext(VariationCtx);
   const v = useSharedValue(0);
+  const dur = period * speed;
+  const wait = delay + phase;
   useEffect(() => {
     v.value = withDelay(
-      delay,
+      wait,
       withRepeat(
         withTiming(1, {
-          duration: period,
+          duration: dur,
           easing: pingpong ? Easing.inOut(Easing.quad) : Easing.linear,
         }),
         -1,
@@ -107,7 +156,7 @@ function useLoop(period: number, delay = 0, pingpong = false) {
       ),
     );
     return () => cancelAnimation(v);
-  }, [period, delay, pingpong, v]);
+  }, [dur, wait, pingpong, v]);
   return v;
 }
 
@@ -194,21 +243,6 @@ function GrowLine({
   );
 }
 
-// A horizontal marker line that slides yA→yB on a loop (a dropping level meter).
-function SlideLine({
-  x1, x2, yA, yB, color, sw = 2.4, period, delay = 0,
-}: {
-  x1: number; x2: number; yA: number; yB: number; color: string;
-  sw?: number; period: number; delay?: number;
-}) {
-  const t = useLoop(period, delay, false);
-  const props = useAnimatedProps(() => {
-    const y = yA + (yB - yA) * t.value;
-    return { y1: y, y2: y, opacity: interpolate(t.value, [0, 0.12, 0.88, 1], [0, 1, 1, 0]) };
-  });
-  return <ALine animatedProps={props} x1={x1} x2={x2} stroke={color} strokeWidth={sw} strokeLinecap="round" />;
-}
-
 // Text that drifts y0→y1 while fading in then out — a rising "LH ↑" / "ATP".
 function RiseText({
   x, y0, y1, text, color, size = 10, weight = '800', family = 'Geist-Bold',
@@ -238,6 +272,139 @@ function RiseText({
   );
 }
 
+const ARect = Animated.createAnimatedComponent(Rect);
+
+// ── Faithful web-motion primitives ───────────────────────────────────────────
+// These reproduce the original web build's bespoke @keyframes (App.jsx:19164+)
+// that the first RN port had flattened into generic pulses. Geometry/paint only
+// (cx/cy/r/strokeWidth/stroke/y/opacity) — no scale transforms (crispness rule).
+
+// A 2-circle ligand "key" that flies in, docks, holds, then fades — glp1Key.
+function DockKey({ x0, y0, x1, y1, color, period, delay = 0 }: {
+  x0: number; y0: number; x1: number; y1: number; color: string; period: number; delay?: number;
+}) {
+  const t = useLoop(period, delay, false);
+  const IN = [0, 0.25, 0.55, 0.8, 1];
+  const lead = useAnimatedProps(() => ({
+    cx: interpolate(t.value, IN, [x0, x0, x1, x1, x0]),
+    cy: interpolate(t.value, IN, [y0, y0, y1, y1, y0]),
+    opacity: interpolate(t.value, IN, [0, 1, 1, 0.8, 0]),
+  }));
+  const trail = useAnimatedProps(() => ({
+    cx: interpolate(t.value, IN, [x0 - 5, x0 - 5, x1 - 5, x1 - 5, x0 - 5]),
+    cy: interpolate(t.value, IN, [y0 - 1, y0 - 1, y1 - 1, y1 - 1, y0 - 1]),
+    opacity: interpolate(t.value, IN, [0, 0.6, 0.6, 0.48, 0]),
+  }));
+  return (
+    <>
+      <ACircle animatedProps={lead} r={4} fill={color} />
+      <ACircle animatedProps={trail} r={2} fill={color} />
+    </>
+  );
+}
+
+// A particle that advances toward a target, holds, then springs back — repelled
+// (fivealphaBounce). Used wherever a ligand is rejected by a blocked enzyme.
+function BounceDot({ y, xA, xB, r = 2.5, color, period, delay = 0 }: {
+  y: number; xA: number; xB: number; r?: number; color: string; period: number; delay?: number;
+}) {
+  const t = useLoop(period, delay, false);
+  const props = useAnimatedProps(() => ({
+    cx: interpolate(t.value, [0, 0.15, 0.5, 0.7, 1], [xA, xA, xB, xB, xA]),
+    opacity: interpolate(t.value, [0, 0.15, 0.7, 1], [0, 1, 1, 0]),
+  }));
+  return <ACircle animatedProps={props} cy={y} r={r} fill={color} />;
+}
+
+// One text of a ticking counter — visible only during its slice of the loop.
+function TickText({ t, index, total, x, y, text, color, size, weight = '800', family = 'GeistMono-Regular' }: {
+  t: SharedValue<number>; index: number; total: number; x: number; y: number;
+  text: string; color: string; size: number; weight?: string; family?: string;
+}) {
+  const props = useAnimatedProps(() => {
+    const seg = Math.min(total - 1, Math.floor(t.value * total));
+    return { opacity: seg === index ? 1 : 0 };
+  });
+  return (
+    <AText animatedProps={props} x={x} y={y} textAnchor="start" fontSize={size} fontWeight={weight} fill={color} fontFamily={family}>
+      {text}
+    </AText>
+  );
+}
+
+// A number that steps through values on a loop (ghNum1/2/3) — "120 → 180 → 240".
+function TickNumber({ x, y, values, size = 14, period }: {
+  x: number; y: number; values: { text: string; color: string }[]; size?: number; period: number;
+}) {
+  const t = useLoop(period, 0, false);
+  return (
+    <>
+      {values.map((v, i) => (
+        <TickText key={i} t={t} index={i} total={values.length} x={x} y={y} text={v.text} color={v.color} size={size} />
+      ))}
+    </>
+  );
+}
+
+// A horizontal line that eases to an offset y and back — vessel-wall dilation
+// (pde5WallTop/Bot) or a stress needle drifting down its gauge (adaptoNeedle).
+function FlexLine({ x1, x2, y, dy, color, sw = 1.4, opacity = 0.7, period, delay = 0, cap }: {
+  x1: number; x2: number; y: number; dy: number; color: string; sw?: number;
+  opacity?: number; period: number; delay?: number; cap?: 'round' | 'butt';
+}) {
+  const t = useLoop(period, delay, true);
+  const props = useAnimatedProps(() => {
+    const yy = y + dy * t.value;
+    return { y1: yy, y2: yy };
+  });
+  return <ALine animatedProps={props} x1={x1} x2={x2} stroke={color} strokeWidth={sw} opacity={opacity} strokeLinecap={cap ?? 'butt'} />;
+}
+
+// A fiber that thickens and brightens on the loop instead of lengthening
+// (aasFiber) — the real muscle-fiber growth cue.
+function ThickLine({ x1, x2, y, color, swMin = 2, swMax = 6, period, delay = 0 }: {
+  x1: number; x2: number; y: number; color: string; swMin?: number; swMax?: number; period: number; delay?: number;
+}) {
+  const t = useLoop(period, delay, true);
+  const props = useAnimatedProps(() => ({
+    strokeWidth: swMin + (swMax - swMin) * t.value,
+    opacity: 0.55 + 0.45 * t.value,
+  }));
+  return <ALine animatedProps={props} x1={x1} x2={x2} y1={y} y2={y} stroke={color} strokeLinecap="round" />;
+}
+
+// A ring whose stroke cools from one color to another and back (omegaCool) —
+// inflammation resolving.
+function CoolRing({ cx, cy, r, c0, c1, sw = 1.4, fill = 'none', opacity = 1, period, delay = 0 }: {
+  cx: number; cy: number; r: number; c0: string; c1: string; sw?: number;
+  fill?: string; opacity?: number; period: number; delay?: number;
+}) {
+  const t = useLoop(period, delay, true);
+  const props = useAnimatedProps(() => ({ stroke: interpolateColor(t.value, [0, 1], [c0, c1]) }));
+  return <ACircle animatedProps={props} cx={cx} cy={cy} r={r} fill={fill} strokeWidth={sw} opacity={opacity} />;
+}
+
+// An autophagy vacuole ring that expands and dissolves (mtorVacuole).
+function VacuoleRing({ cx, cy, color, sw = 1.4, period, delay = 0 }: {
+  cx: number; cy: number; color: string; sw?: number; period: number; delay?: number;
+}) {
+  const t = useLoop(period, delay, false);
+  const props = useAnimatedProps(() => ({
+    r: interpolate(t.value, [0, 0.3, 0.7, 1], [2, 8, 14, 14]),
+    opacity: interpolate(t.value, [0, 0.3, 0.7, 1], [0, 0.6, 0, 0]),
+  }));
+  return <ACircle animatedProps={props} cx={cx} cy={cy} fill="none" stroke={color} strokeWidth={sw} />;
+}
+
+// A speck of debris that fades as its vacuole engulfs it (mtorDebris).
+function Debris({ cx, cy, color, period, delay = 0 }: {
+  cx: number; cy: number; color: string; period: number; delay?: number;
+}) {
+  const t = useLoop(period, delay, false);
+  const props = useAnimatedProps(() => ({ opacity: interpolate(t.value, [0, 0.3, 0.7, 1], [0.9, 0.9, 0, 0]) }));
+  return <ARect animatedProps={props} x={cx - 2} y={cy - 2} width={4} height={4} fill={color} />;
+}
+
 // Each diagram is a component returning the SVG children for a 240×88 viewBox.
 const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
   glp1: ({ a }) => (
@@ -245,22 +412,22 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
       <Line x1={6} y1={62} x2={118} y2={62} stroke={a} strokeWidth={1.2} opacity={0.5} />
       <G transform="translate(48 36)">
         <Path d="M0 26 L0 14 M0 14 L-8 4 M0 14 L8 4" stroke={a} strokeWidth={3} strokeLinecap="round" fill="none" />
-        <Circle cx={0} cy={26} r={2.5} fill={a} />
       </G>
-      {/* ligand docking into the receptor */}
-      <FlowDot x0={10} y0={60} x1={44} y1={58} r={3} color={a} period={1500} />
+      {/* receptor dot pulses as the ligand docks */}
+      <BreatheCircle cx={48} cy={62} r0={2.5} r1={4} o0={0.6} o1={1} color={a} period={1600} />
+      {/* ligand "key" flies in, docks, then fades — repeats */}
+      <DockKey x0={80} y0={36} x1={56} y1={40} color={a} period={1900} />
       <G transform="translate(170 44)">
         <Path
           d="M-28 -18 Q-28 -22 -22 -22 L18 -22 Q26 -22 26 -14 Q28 -6 22 4 Q22 22 -10 22 Q-30 22 -28 4 Z"
           fill="none" stroke={a} strokeWidth={1.4} opacity={0.7} strokeLinejoin="round"
         />
-        <Circle cx={-8} cy={-10} r={2} fill={a} opacity={0.85} />
-        <Circle cx={6} cy={-14} r={1.6} fill={a} opacity={0.7} />
-        <Circle cx={-2} cy={-6} r={1.4} fill={a} opacity={0.6} />
-        <Circle cx={14} cy={-12} r={1.8} fill={a} opacity={0.75} />
       </G>
-      {/* a single morsel drifting down slowly = slower gastric emptying */}
-      <FlowDot x0={160} y0={36} x1={182} y1={54} r={1.8} color={a} period={2900} peak={0.8} />
+      {/* food particles drift down slowly = slower gastric emptying */}
+      <FlowDot x0={162} y0={34} x1={162} y1={62} r={2} color={a} period={2600} peak={0.85} />
+      <FlowDot x0={176} y0={30} x1={176} y1={60} r={1.6} color={a} period={2600} delay={700} peak={0.7} />
+      <FlowDot x0={168} y0={40} x1={168} y1={64} r={1.4} color={a} period={2600} delay={1400} peak={0.6} />
+      <FlowDot x0={184} y0={32} x1={184} y1={60} r={1.8} color={a} period={2600} delay={1900} peak={0.75} />
       <SvgText x={48} y={80} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">RECEPTOR</SvgText>
       <SvgText x={170} y={80} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">SLOWER EMPTYING</SvgText>
     </>
@@ -268,9 +435,9 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
 
   aas: ({ a }) => (
     <>
-      {/* muscle fibers lengthening = growth */}
+      {/* muscle fibers thickening + brightening = growth */}
       {[14, 28, 42, 56, 70].map((y, i) => (
-        <GrowLine key={y} x1={20} y1={y} x2a={196} x2b={222} y2={y} color="#fb7185" sw={3} period={1500} delay={i * 130} />
+        <ThickLine key={y} x1={20} x2={220} y={y} color="#fb7185" period={1800} delay={i * 180} />
       ))}
       <SvgText x={120} y={84} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">FIBER GROWTH</SvgText>
     </>
@@ -280,19 +447,19 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
     <>
       {/* only the "lit" receptors blink — tissue-selective binding */}
       {[
-        { x: 30, lit: true }, { x: 60, lit: false }, { x: 90, lit: true }, { x: 120, lit: false },
-        { x: 150, lit: true }, { x: 180, lit: false }, { x: 210, lit: true },
-      ].map((rc, i) =>
+        { x: 30, lit: true, d: 0 }, { x: 60, lit: false, d: 0 }, { x: 90, lit: true, d: 220 }, { x: 120, lit: false, d: 0 },
+        { x: 150, lit: true, d: 440 }, { x: 180, lit: false, d: 0 }, { x: 210, lit: true, d: 660 },
+      ].map((rc) =>
         rc.lit ? (
-          <FadeG key={rc.x} o0={1} o1={0.25} period={1400} delay={i * 90}>
+          <FadeG key={rc.x} o0={0.4} o1={1} period={1400} delay={rc.d}>
             <Circle cx={rc.x} cy={14} r={3} fill={a} stroke={a} strokeWidth={1.2} />
           </FadeG>
         ) : (
           <Circle key={rc.x} cx={rc.x} cy={14} r={3} fill="transparent" stroke={a} strokeWidth={1.2} />
         ),
       )}
-      {[34, 46, 58].map((y) => (
-        <Line key={y} x1={20} y1={y} x2={220} y2={y} stroke="#fb7185" strokeWidth={3} strokeLinecap="round" />
+      {[34, 46, 58].map((y, i) => (
+        <ThickLine key={y} x1={20} x2={220} y={y} color="#fb7185" period={1800} delay={i * 240} />
       ))}
       <SvgText x={120} y={76} textAnchor="middle" fontSize={8} fill={a} fontFamily="Geist-Bold">TISSUE SELECTIVE</SvgText>
       <SvgText x={120} y={84} textAnchor="middle" fontSize={8.5} fill={MUTED} fontFamily="Geist-Regular">only some receptors bind</SvgText>
@@ -305,15 +472,18 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
         d="M50 40 Q40 24 60 22 Q70 14 88 22 Q104 18 108 30 Q116 30 114 44 Q112 54 96 56 Q82 60 70 56 Q56 56 50 40 Z"
         fill="none" stroke={a} strokeWidth={1.3} opacity={0.6} strokeLinejoin="round"
       />
-      <Circle cx={84} cy={58} r={5} fill={a} />
-      {/* radiating pituitary pulse */}
+      {/* pituitary pulses + radiates */}
+      <BreatheCircle cx={84} cy={58} r0={5} r1={7} o0={0.9} o1={1} color={a} period={1200} />
       <Ripple cx={84} cy={58} r0={6} r1={16} color={a} sw={1.4} period={1700} />
       <Ripple cx={84} cy={58} r0={6} r1={16} color={a} sw={1.2} period={1700} delay={850} />
       <G transform="translate(170 50)">
         <SvgText x={0} y={0} fontSize={11} fontWeight="800" fill={a} fontFamily="Geist-Bold">IGF-1</SvgText>
-        <SvgText x={0} y={14} fontSize={14} fontWeight="800" fill="#fff" fontFamily="GeistMono-Regular">120</SvgText>
-        <Path d="M40 4 L46 -2 L52 4" stroke={a} strokeWidth={2} strokeLinecap="round" fill="none" />
       </G>
+      {/* IGF-1 ticks up 120 → 180 → 240 */}
+      <TickNumber x={170} y={64} period={2400} values={[{ text: '120', color: '#fff' }, { text: '180', color: '#fff' }, { text: '240', color: a }]} />
+      <FadeG o0={0.3} o1={1} period={2400}>
+        <Path d="M210 54 L216 48 L222 54" stroke={a} strokeWidth={2} strokeLinecap="round" fill="none" />
+      </FadeG>
       <SvgText x={84} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">PITUITARY PULSE</SvgText>
     </>
   ),
@@ -324,16 +494,19 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
       <SvgText x={34} y={48} textAnchor="middle" fontSize={11} fontWeight="800" fill={a} fontFamily="Geist-Bold">T</SvgText>
       <Circle cx={206} cy={44} r={14} fill="none" stroke="#fb7185" strokeWidth={1.2} opacity={0.35} />
       <SvgText x={206} y={48} textAnchor="middle" fontSize={10} fontWeight="800" fill="#fb7185" fontFamily="Geist-Bold" opacity={0.5}>DHT</SvgText>
-      {/* testosterone drifting toward the enzyme, where it's blocked */}
-      <FlowDot x0={52} y0={44} x1={100} y1={44} r={2.6} color={a} period={1500} />
-      <FlowDot x0={52} y0={36} x1={100} y1={40} r={2.2} color={a} period={1500} delay={500} />
-      <FlowDot x0={52} y0={52} x1={100} y1={48} r={2.2} color={a} period={1500} delay={1000} />
       <G transform="translate(120 44)">
         <Rect x={-22} y={-12} width={44} height={24} rx={6} fill="rgba(251,113,133,0.15)" stroke="#fb7185" strokeWidth={1.2} />
         <SvgText x={0} y={3} textAnchor="middle" fontSize={8} fontWeight="800" fill="#fb7185" fontFamily="Geist-Bold">5α-R</SvgText>
-        <Line x1={-16} y1={-8} x2={16} y2={8} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
-        <Line x1={16} y1={-8} x2={-16} y2={8} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
       </G>
+      {/* pulsing X block */}
+      <FadeG o0={0.75} o1={1} period={2000}>
+        <Line x1={104} y1={36} x2={136} y2={52} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
+        <Line x1={136} y1={36} x2={104} y2={52} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
+      </FadeG>
+      {/* testosterone approaches the enzyme, is rejected, bounces back */}
+      <BounceDot y={32} xA={52} xB={100} r={2.6} color={a} period={2400} />
+      <BounceDot y={44} xA={52} xB={100} r={2.6} color={a} period={2400} delay={700} />
+      <BounceDot y={56} xA={52} xB={100} r={2.6} color={a} period={2400} delay={1400} />
       <SvgText x={120} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">DHT CONVERSION BLOCKED</SvgText>
     </>
   ),
@@ -348,9 +521,10 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
           <Line x1={101 + dx} y1={38} x2={108 + dx} y2={50} stroke={a} strokeWidth={1.8} strokeLinecap="round" />
         </FadeG>
       ))}
-      <Circle cx={116} cy={40} r={2} fill={a} />
-      <Circle cx={122} cy={48} r={2} fill={a} />
-      <Circle cx={120} cy={53} r={1.6} fill={a} />
+      {/* growth-factor particles converge on the wound */}
+      <FlowDot x0={40} y0={16} x1={120} y1={44} r={2} color={a} period={2400} />
+      <FlowDot x0={200} y0={72} x1={120} y1={44} r={2} color={a} period={2400} delay={600} />
+      <FlowDot x0={80} y0={76} x1={120} y1={44} r={1.6} color={a} period={2400} delay={1200} />
       <SvgText x={120} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">TISSUE REPAIR</SvgText>
     </>
   ),
@@ -361,15 +535,19 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
       <SvgText x={34} y={48} textAnchor="middle" fontSize={11} fontWeight="800" fill={a} fontFamily="Geist-Bold">T</SvgText>
       <Circle cx={206} cy={44} r={14} fill="none" stroke="#a78bfa" strokeWidth={1.2} opacity={0.3} />
       <SvgText x={206} y={48} textAnchor="middle" fontSize={11} fontWeight="800" fill="#a78bfa" fontFamily="Geist-Bold" opacity={0.45}>E2</SvgText>
-      <FlowDot x0={52} y0={44} x1={94} y1={44} r={2.6} color={a} period={1500} />
-      <FlowDot x0={52} y0={36} x1={94} y1={40} r={2.2} color={a} period={1500} delay={520} />
-      <FlowDot x0={52} y0={52} x1={94} y1={48} r={2.2} color={a} period={1500} delay={1040} />
       <G transform="translate(120 44)">
         <Rect x={-26} y={-12} width={52} height={24} rx={6} fill="rgba(251,113,133,0.15)" stroke="#fb7185" strokeWidth={1.2} />
         <SvgText x={0} y={3} textAnchor="middle" fontSize={8} fontWeight="800" fill="#fb7185" fontFamily="Geist-Bold">AROMATASE</SvgText>
-        <Line x1={-18} y1={-8} x2={18} y2={8} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
-        <Line x1={18} y1={-8} x2={-18} y2={8} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
       </G>
+      {/* pulsing X block */}
+      <FadeG o0={0.75} o1={1} period={2000}>
+        <Line x1={102} y1={36} x2={138} y2={52} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
+        <Line x1={138} y1={36} x2={102} y2={52} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
+      </FadeG>
+      {/* testosterone approaches aromatase, is rejected, bounces back */}
+      <BounceDot y={32} xA={52} xB={94} r={2.6} color={a} period={2400} />
+      <BounceDot y={44} xA={52} xB={94} r={2.6} color={a} period={2400} delay={520} />
+      <BounceDot y={56} xA={52} xB={94} r={2.6} color={a} period={2400} delay={1040} />
       <SvgText x={120} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">E2 CONVERSION BLOCKED</SvgText>
     </>
   ),
@@ -394,12 +572,10 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
     <>
       <Ellipse cx={64} cy={32} rx={26} ry={16} fill="none" stroke={a} strokeWidth={1.3} opacity={0.55} />
       <SvgText x={64} y={35} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">PITUITARY</SvgText>
-      {/* prolactin output fading away = suppressed */}
-      {[{ x: 56, y: 52 }, { x: 64, y: 60 }, { x: 72, y: 68 }].map((p, i) => (
-        <FadeG key={p.x} o0={0.9} o1={0.1} period={1600} delay={i * 200}>
-          <Circle cx={p.x} cy={p.y} r={2.4} fill="#fb7185" />
-        </FadeG>
-      ))}
+      {/* prolactin drops fall from the pituitary, then fade = suppressed */}
+      <FlowDot x0={56} y0={48} x1={56} y1={72} r={2.4} color="#fb7185" period={2200} peak={0.9} />
+      <FlowDot x0={64} y0={48} x1={64} y1={72} r={2.4} color="#fb7185" period={2200} delay={700} peak={0.9} />
+      <FlowDot x0={72} y0={48} x1={72} y1={72} r={2.4} color="#fb7185" period={2200} delay={1400} peak={0.9} />
       <G transform="translate(120 44)">
         <BreatheCircle cx={0} cy={0} r0={4} r1={5.4} o0={1} o1={0.7} color={a} period={1300} />
         <SvgText x={0} y={3} textAnchor="middle" fontSize={8} fontWeight="800" fill="#0e0e11" fontFamily="Geist-Bold">DA</SvgText>
@@ -411,13 +587,11 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
   mtor: ({ a }) => (
     <>
       <Ellipse cx={120} cy={44} rx={78} ry={30} fill="none" stroke={a} strokeWidth={1.3} opacity={0.5} />
-      {/* tagged debris being cleared out one by one */}
-      {[{ x: 80, y: 36 }, { x: 110, y: 50 }, { x: 140, y: 34 }, { x: 168, y: 50 }].map((p, i) => (
+      {/* debris cleared as autophagy vacuoles expand around each speck */}
+      {[{ x: 80, y: 36, d: 0 }, { x: 110, y: 50, d: 600 }, { x: 140, y: 34, d: 1200 }, { x: 168, y: 50, d: 1800 }].map((p) => (
         <G key={p.x}>
-          <FadeG o0={1} o1={0.04} period={1700} delay={i * 260}>
-            <Rect x={p.x - 2} y={p.y - 2} width={4} height={4} fill="#fb7185" />
-          </FadeG>
-          <Circle cx={p.x} cy={p.y} r={6} fill="none" stroke={a} strokeWidth={1.4} opacity={0.6} />
+          <Debris cx={p.x} cy={p.y} color="#fb7185" period={2400} delay={p.d} />
+          <VacuoleRing cx={p.x} cy={p.y} color={a} period={2400} delay={p.d} />
         </G>
       ))}
       <SvgText x={120} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">AUTOPHAGY · CELLULAR CLEANUP</SvgText>
@@ -427,8 +601,10 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
   insulin: ({ a }) => (
     <>
       <Line x1={0} y1={44} x2={240} y2={44} stroke={a} strokeWidth={1.4} opacity={0.55} />
-      {[80, 120, 160].map((cx) => (
-        <Rect key={cx} x={cx - 5} y={38} width={10} height={12} rx={2} fill="rgba(0,0,0,0.4)" stroke={a} strokeWidth={1.2} />
+      {[80, 120, 160].map((cx, i) => (
+        <FadeG key={cx} o0={0.65} o1={1} period={2400} delay={i * 200}>
+          <Rect x={cx - 5} y={38} width={10} height={12} rx={2} fill="rgba(0,0,0,0.4)" stroke={a} strokeWidth={1.2} />
+        </FadeG>
       ))}
       {/* glucose sinking through the membrane into the cell */}
       {[{ x: 60, d: 0 }, { x: 120, d: 520 }, { x: 180, d: 1040 }].map((g) => (
@@ -449,9 +625,9 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
       <Circle cx={96} cy={40} r={5} fill={a} />
       <Ripple cx={96} cy={40} r0={6} r1={15} color={a} sw={1.4} period={1700} />
       <Ripple cx={96} cy={40} r0={6} r1={15} color={a} sw={1.2} period={1700} delay={850} />
-      <SvgText x={170} y={40} fontSize={9} fontWeight="800" fill={a} fontFamily="monospace">MC4R</SvgText>
-      <SvgText x={170} y={54} fontSize={7} fill={MUTED} fontFamily="monospace">activated</SvgText>
-      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">CENTRAL RECEPTOR ACTIVATION</SvgText>
+      <SvgText x={170} y={40} fontSize={9} fontWeight="800" fill={a} fontFamily="Geist-Bold">MC4R</SvgText>
+      <SvgText x={170} y={54} fontSize={7} fill={MUTED} fontFamily="Geist-Bold">activated</SvgText>
+      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="Geist-Bold">CENTRAL RECEPTOR ACTIVATION</SvgText>
     </>
   ),
 
@@ -465,19 +641,20 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
       {/* signal hopping neuron → neuron across each synapse */}
       <FlowDot x0={54} y0={44} x1={106} y1={44} r={2.6} color={a} period={1100} />
       <FlowDot x0={134} y0={44} x1={186} y1={44} r={2.6} color={a} period={1100} delay={550} />
-      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">SYNAPTIC SIGNALING</SvgText>
+      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="Geist-Bold">SYNAPTIC SIGNALING</SvgText>
     </>
   ),
 
   pde5: ({ a }) => (
     <>
-      <Line x1={10} y1={28} x2={230} y2={28} stroke={a} strokeWidth={1.4} opacity={0.7} />
-      <Line x1={10} y1={60} x2={230} y2={60} stroke={a} strokeWidth={1.4} opacity={0.7} />
+      {/* vessel walls relax apart = vasodilation */}
+      <FlexLine x1={10} x2={230} y={28} dy={-6} color={a} sw={1.4} opacity={0.7} period={3000} />
+      <FlexLine x1={10} x2={230} y={60} dy={6} color={a} sw={1.4} opacity={0.7} period={3000} />
       {/* blood streaming through the dilated vessel */}
       {[0, 1, 2, 3].map((i) => (
         <FlowDot key={i} x0={10} y0={44} x1={230} y1={44} r={2.4} color="#fb7185" period={1700} delay={i * 420} />
       ))}
-      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">VASODILATION · FLOW UP</SvgText>
+      <SvgText x={120} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">VASODILATION · FLOW UP</SvgText>
     </>
   ),
 
@@ -497,7 +674,7 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
         <Line x1={-4} y1={-6} x2={4} y2={6} stroke="#fb7185" strokeWidth={1.6} strokeLinecap="round" />
         <Line x1={4} y1={-6} x2={-4} y2={6} stroke="#fb7185" strokeWidth={1.6} strokeLinecap="round" />
       </G>
-      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">REUPTAKE BLOCKED · ALERTNESS UP</SvgText>
+      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="Geist-Bold">REUPTAKE BLOCKED · ALERTNESS UP</SvgText>
     </>
   ),
 
@@ -511,7 +688,7 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
           <RiseText x={0} y0={-14} y1={-26} text="ATP" color={a} size={6} period={1900} delay={i * 360} />
         </G>
       ))}
-      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">MITOCHONDRIAL OUTPUT</SvgText>
+      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="Geist-Bold">MITOCHONDRIAL OUTPUT</SvgText>
     </>
   ),
 
@@ -533,7 +710,7 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
       <FlowDot x0={54} y0={41} x1={180} y1={43} r={3} color="#fbbf24" period={2200} />
       <Ellipse cx={200} cy={44} rx={20} ry={16} fill="none" stroke={a} strokeWidth={1.3} />
       <Circle cx={200} cy={44} r={4} fill={a} />
-      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">SUN → HORMONE → RECEPTOR</SvgText>
+      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="Geist-Bold">SUN → HORMONE → RECEPTOR</SvgText>
     </>
   ),
 
@@ -550,7 +727,7 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
       {[20, 36, 52, 68].map((y, i) => (
         <GrowLine key={y} x1={180} y1={y} x2a={186} x2b={212} y2={y} color={a} sw={2.4} period={1400} delay={i * 120} />
       ))}
-      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">FAT OXIDATION · ENDURANCE</SvgText>
+      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="Geist-Bold">FAT OXIDATION · ENDURANCE</SvgText>
     </>
   ),
 
@@ -560,23 +737,20 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
       <Rect x={102} y={16} width={36} height={20} rx={3} fill="#fb7185" opacity={0.3} />
       <Rect x={102} y={36} width={36} height={20} fill="#fbbf24" opacity={0.3} />
       <Rect x={102} y={56} width={36} height={18} rx={3} fill="#10b981" opacity={0.3} />
-      {/* cortisol level settling from HIGH down to CALM */}
-      <SlideLine x1={98} x2={142} yA={22} yB={66} color={a} sw={3} period={3000} />
-      <SvgText x={160} y={24} fontSize={8} fontWeight="800" fill="#fb7185" fontFamily="monospace">HIGH</SvgText>
-      <SvgText x={160} y={48} fontSize={8} fontWeight="800" fill="#fbbf24" fontFamily="monospace">MID</SvgText>
-      <SvgText x={160} y={70} fontSize={8} fontWeight="800" fill="#10b981" fontFamily="monospace">CALM</SvgText>
-      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">CORTISOL DOWN</SvgText>
+      {/* stress needle drifts from the HIGH zone down to CALM and back */}
+      <FlexLine x1={98} x2={142} y={24} dy={44} color={a} sw={3} opacity={1} period={3400} cap="round" />
+      <SvgText x={160} y={24} fontSize={8} fontWeight="800" fill="#fb7185" fontFamily="Geist-Bold">HIGH</SvgText>
+      <SvgText x={160} y={48} fontSize={8} fontWeight="800" fill="#fbbf24" fontFamily="Geist-Bold">MID</SvgText>
+      <SvgText x={160} y={70} fontSize={8} fontWeight="800" fill="#10b981" fontFamily="Geist-Bold">CALM</SvgText>
+      <SvgText x={120} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">CORTISOL DOWN</SvgText>
     </>
   ),
 
   omega: ({ a }) => (
     <>
-      {/* inflamed core calming down */}
-      <BreatheCircle
-        cx={120} cy={44} r0={26} r1={19} o0={0.9} o1={0.4}
-        color="rgba(251,113,133,0.18)" stroke="#fb7185" sw={1.4} period={2000}
-      />
-      <Circle cx={120} cy={44} r={34} fill="none" stroke="#fb7185" strokeWidth={0.8} opacity={0.35} />
+      {/* inflamed core cools from red to blue = inflammation resolving */}
+      <CoolRing cx={120} cy={44} r={26} c0="#fb7185" c1="#60a5fa" fill="rgba(251,113,133,0.10)" sw={1.4} period={3000} />
+      <CoolRing cx={120} cy={44} r={34} c0="#fb7185" c1="#60a5fa" sw={0.8} opacity={0.35} period={3000} />
       {/* mediators drawn inward and resolved */}
       {[0, 72, 144, 216, 288].map((deg, i) => {
         const ox = 120 + Math.cos((deg * Math.PI) / 180) * 38;
@@ -585,7 +759,7 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
         const iy = 44 + Math.sin((deg * Math.PI) / 180) * 12;
         return <FlowDot key={deg} x0={ox} y0={oy} x1={ix} y1={iy} r={2} color={a} period={2000} delay={i * 200} />;
       })}
-      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">INFLAMMATION DOWN</SvgText>
+      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="Geist-Bold">INFLAMMATION DOWN</SvgText>
     </>
   ),
 
@@ -609,15 +783,191 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
       {[40, 80, 160, 200].map((cx, i) => (
         <FlowDot key={cx} x0={cx} y0={58} x1={cx} y1={20} r={1.8} color={a} period={2200} delay={i * 300} />
       ))}
-      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="monospace">BOTANICAL SUPPORT</SvgText>
+      <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="Geist-Bold">BOTANICAL SUPPORT</SvgText>
+    </>
+  ),
+
+  // ── Split diagrams — mechanisms distinct enough to earn their own motion ──
+
+  // GIP/GLP-1 dual agonist (Tirzepatide): two incretin receptors, two keys.
+  glp1dual: ({ a }) => (
+    <>
+      <Line x1={6} y1={62} x2={118} y2={62} stroke={a} strokeWidth={1.2} opacity={0.5} />
+      <G transform="translate(34 36)">
+        <Path d="M0 26 L0 14 M0 14 L-7 5 M0 14 L7 5" stroke={a} strokeWidth={3} strokeLinecap="round" fill="none" />
+      </G>
+      <G transform="translate(72 36)">
+        <Path d="M0 26 L0 14 M0 14 L-7 5 M0 14 L7 5" stroke={a} strokeWidth={3} strokeLinecap="round" fill="none" />
+      </G>
+      <BreatheCircle cx={34} cy={62} r0={2.2} r1={3.6} o0={0.6} o1={1} color={a} period={1500} />
+      <BreatheCircle cx={72} cy={62} r0={2.2} r1={3.6} o0={0.6} o1={1} color={a} period={1500} delay={400} />
+      <DockKey x0={60} y0={34} x1={34} y1={40} color={a} period={1900} />
+      <DockKey x0={98} y0={34} x1={72} y1={40} color={a} period={1900} delay={600} />
+      <G transform="translate(178 44)">
+        <Path d="M-24 -16 Q-24 -20 -18 -20 L16 -20 Q24 -20 24 -12 Q26 -5 20 4 Q20 20 -8 20 Q-26 20 -24 4 Z" fill="none" stroke={a} strokeWidth={1.4} opacity={0.7} strokeLinejoin="round" />
+      </G>
+      <FlowDot x0={170} y0={34} x1={170} y1={60} r={1.8} color={a} period={2600} peak={0.8} />
+      <FlowDot x0={184} y0={32} x1={184} y1={58} r={1.6} color={a} period={2600} delay={900} peak={0.7} />
+      <SvgText x={54} y={80} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">GIP + GLP-1</SvgText>
+      <SvgText x={178} y={80} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">DUAL AGONIST</SvgText>
+    </>
+  ),
+
+  // GIP/GLP-1/GCG triple agonist (Retatrutide): three receptors + glucagon burn.
+  glp1tri: ({ a }) => (
+    <>
+      <Line x1={6} y1={62} x2={132} y2={62} stroke={a} strokeWidth={1.2} opacity={0.5} />
+      {[28, 60, 92].map((x, i) => (
+        <G key={x}>
+          <G transform={`translate(${x} 38)`}>
+            <Path d="M0 24 L0 13 M0 13 L-6 5 M0 13 L6 5" stroke={a} strokeWidth={2.6} strokeLinecap="round" fill="none" />
+          </G>
+          <BreatheCircle cx={x} cy={62} r0={2} r1={3.4} o0={0.6} o1={1} color={a} period={1500} delay={i * 300} />
+          <DockKey x0={x + 22} y0={34} x1={x} y1={42} color={a} period={2000} delay={i * 450} />
+        </G>
+      ))}
+      <RiseText x={178} y0={54} y1={40} text="ENERGY ↑" color={a} size={9} anchor="middle" period={2000} />
+      <SvgText x={40} y={80} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">GIP·GLP-1·GCG</SvgText>
+      <SvgText x={178} y={80} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">TRIPLE AGONIST</SvgText>
+    </>
+  ),
+
+  // Amylin analogue (Cagrilintide): satiety signal to the brain + slowed emptying.
+  amylin: ({ a }) => (
+    <>
+      <Path d="M40 34 Q32 22 46 20 Q56 13 70 21 Q84 17 87 28 Q94 28 92 40 Q90 50 74 52 Q60 55 50 51 Q40 49 40 34 Z" fill="none" stroke={a} strokeWidth={1.3} opacity={0.6} strokeLinejoin="round" />
+      <RiseText x={64} y0={46} y1={32} text="FULL" color={a} size={8} anchor="middle" period={2000} />
+      <G transform="translate(178 44)">
+        <Path d="M-26 -17 Q-26 -21 -20 -21 L17 -21 Q25 -21 25 -13 Q27 -5 21 4 Q21 21 -9 21 Q-28 21 -26 4 Z" fill="none" stroke={a} strokeWidth={1.4} opacity={0.7} strokeLinejoin="round" />
+      </G>
+      <FlowDot x0={170} y0={34} x1={170} y1={60} r={1.8} color={a} period={2800} peak={0.8} />
+      <FlowDot x0={184} y0={32} x1={184} y1={58} r={1.6} color={a} period={2800} delay={1000} peak={0.7} />
+      <SvgText x={64} y={80} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">SATIETY</SvgText>
+      <SvgText x={178} y={80} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">SLOWER EMPTYING</SvgText>
+    </>
+  ),
+
+  // IGF-1 (LR3): ligand docks the muscle-cell IGF-1 receptor → direct fiber growth.
+  igf: ({ a }) => (
+    <>
+      <G transform="translate(40 36)">
+        <Path d="M0 26 L0 14 M0 14 L-7 5 M0 14 L7 5" stroke={a} strokeWidth={3} strokeLinecap="round" fill="none" />
+      </G>
+      <BreatheCircle cx={40} cy={62} r0={2.4} r1={3.8} o0={0.6} o1={1} color={a} period={1500} />
+      <DockKey x0={66} y0={34} x1={40} y1={40} color={a} period={1900} />
+      {[26, 40, 54].map((y, i) => (
+        <ThickLine key={y} x1={96} x2={214} y={y} color="#fb7185" period={1700} delay={i * 200} />
+      ))}
+      <SvgText x={40} y={80} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">IGF-1R</SvgText>
+      <SvgText x={154} y={80} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">DIRECT FIBER GROWTH</SvgText>
+    </>
+  ),
+
+  // GH fragment (AOD-9604): lipolysis of adipocytes without IGF-1 / growth.
+  ghfrag: ({ a }) => (
+    <>
+      {[60, 110, 160].map((cx, i) => (
+        <BreatheCircle key={cx} cx={cx} cy={44} r0={16} r1={9} o0={0.9} o1={0.35} color="rgba(251,191,36,0.18)" stroke="#fbbf24" sw={1.3} period={2000} delay={i * 260} />
+      ))}
+      {[70, 120, 170].map((x, i) => (
+        <FlowDot key={x} x0={x} y0={44} x1={x + 16} y1={22} r={1.8} color="#fbbf24" period={2000} delay={i * 300} peak={0.9} />
+      ))}
+      <SvgText x={120} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">FAT MOBILISED · NO IGF-1</SvgText>
+    </>
+  ),
+
+  // Gonadotropin (hCG): mimics LH at the Leydig-cell receptor → testosterone.
+  gonadotropin: ({ a }) => (
+    <>
+      <Ellipse cx={70} cy={46} rx={30} ry={22} fill="none" stroke={a} strokeWidth={1.3} opacity={0.6} />
+      <DockKey x0={30} y0={20} x1={54} y1={38} color={a} period={2000} />
+      <Ripple cx={70} cy={46} r0={6} r1={20} color={a} sw={1.3} period={2000} />
+      <RiseText x={150} y0={52} y1={30} text="T ↑" color={a} size={13} anchor="start" period={2000} />
+      <RiseText x={188} y0={58} y1={40} text="↑" color={a} size={11} anchor="start" period={2000} delay={600} />
+      <SvgText x={70} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">LH RECEPTOR → TESTOSTERONE</SvgText>
+    </>
+  ),
+
+  // FGFR3 inhibitor / CNP analogue (achondroplasia): the growth-plate brake is
+  // blocked, so the long bone lengthens.
+  fgfr: ({ a }) => (
+    <>
+      <Rect x={16} y={36} width={40} height={16} rx={6} fill="none" stroke={a} strokeWidth={1.4} opacity={0.6} />
+      <Rect x={58} y={34} width={8} height={20} rx={2} fill={a} opacity={0.3} />
+      <GrowLine x1={70} y1={44} x2a={150} x2b={210} y2={44} color={a} sw={10} period={2400} />
+      <FadeG o0={0.7} o1={1} period={2000}>
+        <Line x1={54} y1={30} x2={70} y2={58} stroke="#fb7185" strokeWidth={2.2} strokeLinecap="round" />
+        <Line x1={70} y1={30} x2={54} y2={58} stroke="#fb7185" strokeWidth={2.2} strokeLinecap="round" />
+      </FadeG>
+      <SvgText x={62} y={22} textAnchor="middle" fontSize={8} fontWeight="800" fill="#fb7185" fontFamily="Geist-Bold">FGFR3</SvgText>
+      <SvgText x={132} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">GROWTH PLATE · BONE LENGTHENS</SvgText>
+    </>
+  ),
+
+  // Myostatin inhibitor (Follistatin, YK-11): the growth brake is blocked → fibers
+  // grow unchecked.
+  myostatin: ({ a }) => (
+    <>
+      <G transform="translate(44 44)">
+        <Rect x={-26} y={-11} width={52} height={22} rx={6} fill="rgba(251,113,133,0.15)" stroke="#fb7185" strokeWidth={1.2} />
+        <SvgText x={0} y={3} textAnchor="middle" fontSize={7.5} fontWeight="800" fill="#fb7185" fontFamily="Geist-Bold">MSTN</SvgText>
+      </G>
+      <FadeG o0={0.7} o1={1} period={2000}>
+        <Line x1={22} y1={34} x2={66} y2={54} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
+        <Line x1={66} y1={34} x2={22} y2={54} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
+      </FadeG>
+      {[28, 42, 56].map((y, i) => (
+        <ThickLine key={y} x1={90} x2={216} y={y} color="#fb7185" swMin={3} swMax={8} period={1700} delay={i * 200} />
+      ))}
+      <SvgText x={150} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">MYOSTATIN BLOCKED · GROWTH</SvgText>
+    </>
+  ),
+
+  // 19-nor androgen (Nandrolone, Trenbolone): fiber growth + progesterone-receptor
+  // activity — the class's defining trait.
+  aas19nor: ({ a }) => (
+    <>
+      {[16, 30, 44].map((y, i) => (
+        <ThickLine key={y} x1={20} x2={176} y={y} color="#fb7185" period={1800} delay={i * 180} />
+      ))}
+      <G transform="translate(202 40)">
+        <Circle cx={0} cy={0} r={13} fill="none" stroke="#a78bfa" strokeWidth={1.2} opacity={0.5} />
+        <SvgText x={0} y={3} textAnchor="middle" fontSize={8} fontWeight="800" fill="#a78bfa" fontFamily="Geist-Bold">PR</SvgText>
+        <Ripple cx={0} cy={0} r0={6} r1={15} color="#a78bfa" sw={1.1} period={2200} />
+      </G>
+      <SvgText x={98} y={66} textAnchor="middle" fontSize={8} fill={a} fontFamily="Geist-Bold">STRONG GROWTH</SvgText>
+      <SvgText x={98} y={80} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">+ PROGESTOGENIC</SvgText>
+    </>
+  ),
+
+  // DHT-derivative (Masteron, Primobolan, DHB): fiber growth that can't aromatise
+  // to estrogen — the "dry / hard" profile.
+  aasdht: ({ a }) => (
+    <>
+      {[16, 30, 44].map((y, i) => (
+        <ThickLine key={y} x1={20} x2={176} y={y} color="#fb7185" period={1700} delay={i * 170} />
+      ))}
+      <G transform="translate(202 40)">
+        <Circle cx={0} cy={0} r={13} fill="none" stroke="#a78bfa" strokeWidth={1.2} opacity={0.3} />
+        <SvgText x={0} y={3} textAnchor="middle" fontSize={8} fontWeight="800" fill="#a78bfa" fontFamily="Geist-Bold" opacity={0.5}>E2</SvgText>
+        <FadeG o0={0.7} o1={1} period={2000}>
+          <Line x1={-9} y1={-9} x2={9} y2={9} stroke="#fb7185" strokeWidth={2} strokeLinecap="round" />
+          <Line x1={9} y1={-9} x2={-9} y2={9} stroke="#fb7185" strokeWidth={2} strokeLinecap="round" />
+        </FadeG>
+      </G>
+      <SvgText x={98} y={66} textAnchor="middle" fontSize={8} fill={a} fontFamily="Geist-Bold">DRY / HARD</SvgText>
+      <SvgText x={98} y={80} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">NO AROMATISATION</SvgText>
     </>
   ),
 };
 
-export function MechanismAnim({ type, accent }: { type: string | null; accent: string }) {
+export function MechanismAnim({ type, accent, seed }: { type: string | null; accent: string; seed?: string }) {
   const { colors } = useTheme();
   const Draw = type ? DIAGRAMS[type] : undefined;
   if (!Draw) return null;
+  // Per-compound flavour (tempo/phase) so no two compounds animate identically,
+  // even when they share a mechanism diagram. The mechanism itself is unchanged.
+  const variation = makeVariation(seed);
   return (
     // Full-width hero treatment — now that the diagrams animate they're the
     // centerpiece of the detail page, not a thumbnail. aspectRatio keeps the
@@ -635,9 +985,11 @@ export function MechanismAnim({ type, accent }: { type: string | null; accent: s
         overflow: 'hidden',
       }}
     >
-      <Svg viewBox="0 0 240 88" width="100%" height="100%">
-        <Draw a={accent} />
-      </Svg>
+      <VariationCtx.Provider value={variation}>
+        <Svg viewBox="0 0 240 88" width="100%" height="100%">
+          <Draw a={accent} />
+        </Svg>
+      </VariationCtx.Provider>
     </View>
   );
 }

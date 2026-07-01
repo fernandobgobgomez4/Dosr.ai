@@ -933,6 +933,27 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     studies: [],
   },
+  'Melanotan I': {
+    mechanism: 'α-MSH analogue that agonises the melanocortin-1 receptor (MC1R) on melanocytes, driving eumelanin production and skin darkening independent of UV dose. More MC1R-selective than Melanotan II, so it tans with far less MC3R/MC4R-mediated nausea, flushing, and sexual effect. Its pharmaceutical form, afamelanotide (Scenesse), is a sustained-release implant approved for erythropoietic protoporphyria.',
+    dosing: 'Community loading: ~500 mcg-1 mg SubQ daily until desired pigmentation, then 1-2× weekly maintenance. Better tolerated than MT-II but still titrated up from a low dose. UV exposure is still needed to develop and hold the tan — it is not a sunscreen substitute.',
+    benefits: [
+      'UV-sparing tan with fewer side effects than Melanotan II',
+      'Much less nausea, flushing, and appetite change (more MC1R-selective)',
+      'No meaningful MC4R libido or erection effect',
+      'Photoprotective in erythropoietic protoporphyria as the approved implant afamelanotide',
+    ],
+    sideEffects: [
+      'Darkening and enlargement of moles and new freckles — periodic dermatologist skin checks advised',
+      'Facial flushing and mild nausea, mainly on early doses',
+      'Injection-site reactions',
+      'A visible tan does not equal proportional UV protection — sunburn risk persists',
+      'Research-chem material is unregulated and is not the approved afamelanotide product; limited long-term human safety data',
+    ],
+    studies: [
+      { year: 2015, finding: 'Afamelanotide implant significantly increased pain-free light exposure in erythropoietic protoporphyria', journal: 'N Engl J Med' },
+      { year: 2006, finding: 'Repeated α-MSH analogue dosing raised melanin density and UV resistance in human skin', journal: 'Arch Dermatol' },
+    ],
+  },
   'Melanotan II': {
     mechanism: 'Non-selective melanocortin receptor agonist. Hits MC1R (melanogenesis), MC3R/MC4R (libido, appetite suppression, sympathetic tone) — the broad receptor binding explains both the desired tan and the side-effect spread.',
     dosing: 'Loading: 250-500 mcg SubQ daily for 1-2 weeks until pigmentation builds; maintenance: 500 mcg-1mg 1-2× weekly. UV exposure is still required for the tanning effect.',

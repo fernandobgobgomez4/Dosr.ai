@@ -656,7 +656,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         {showMech && (
           <Animated.View entering={FadeIn.duration(360).delay(60)}>
             {sectionHeader('Mechanism', cmcol, 'spark')}
-            {mechType && <MechanismAnim type={mechType} accent={cmcol} />}
+            {mechType && <MechanismAnim type={mechType} accent={cmcol} seed={compound.name} />}
             {detail.mechanism.trim().length > 0 && (
               <Text
                 style={{ fontSize: 12, color: colors.text, lineHeight: 19.2, fontFamily: fonts.regular }}
