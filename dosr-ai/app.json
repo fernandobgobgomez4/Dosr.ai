@@ -22,7 +22,11 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.dosrai.app",
-      "icon": "./assets/images/icon-ios.png"
+      "icon": "./assets/images/icon-ios.png",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "DOSR-AI accesses your photos so you can add progress photos, avatars, and upload a lab report to scan.",
+        "NSCameraUsageDescription": "DOSR-AI uses the camera to scan food barcodes, take progress photos, and scan a bloodwork/lab report."
+      }
     },
     "android": {
       "package": "com.dosrai.app",
@@ -65,7 +69,14 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "DOSR uses the camera to scan food barcodes."
+          "cameraPermission": "DOSR-AI uses the camera to scan food barcodes, take progress photos, and scan a bloodwork/lab report."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "DOSR-AI accesses your photos so you can add progress photos, avatars, and upload a lab report to scan.",
+          "cameraPermission": "DOSR-AI uses the camera to scan food barcodes, take progress photos, and scan a bloodwork/lab report."
         }
       ],
       "expo-notifications"
