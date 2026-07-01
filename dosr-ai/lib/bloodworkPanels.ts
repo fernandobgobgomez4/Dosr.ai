@@ -33,7 +33,7 @@ export const BLOODWORK_PANELS: Panel[] = [
     markers: [
       { id: 'tt',   name: 'Total Testosterone', unit: 'ng/dL',  range: [300, 1000], priority: true },
       { id: 'ft',   name: 'Free Testosterone',  unit: 'pg/mL',  range: [47, 244],   priority: true },
-      { id: 'e2',   name: 'Estradiol (E2)',     unit: 'pg/mL',  range: [8, 35],     priority: true, alert: 'E2 trending high — consider AI adjustment' },
+      { id: 'e2',   name: 'Estradiol (E2)',     unit: 'pg/mL',  range: [8, 35],     priority: true, alert: 'Estradiol is above the typical reference range — worth discussing with your provider.' },
       { id: 'lh',   name: 'LH',                 unit: 'mIU/mL', range: [1.7, 8.6] },
       { id: 'fsh',  name: 'FSH',                unit: 'mIU/mL', range: [1.5, 12.4] },
       { id: 'dht',  name: 'DHT',                unit: 'ng/dL',  range: [16, 79] },
@@ -64,7 +64,7 @@ export const BLOODWORK_PANELS: Panel[] = [
   {
     id: 'liver', label: 'Liver', color: '#ef4444', icon: 'shield',
     markers: [
-      { id: 'alt', name: 'ALT',       unit: 'U/L',   range: [7, 56],  alert: 'ALT elevated on cycle — monitor and consider TUDCA' },
+      { id: 'alt', name: 'ALT',       unit: 'U/L',   range: [7, 56],  alert: 'ALT is above the typical range — consider following up with your provider.' },
       { id: 'ast', name: 'AST',       unit: 'U/L',   range: [10, 40] },
       { id: 'ggt', name: 'GGT',       unit: 'U/L',   range: [8, 61] },
       { id: 'bil', name: 'Bilirubin', unit: 'mg/dL', range: [0.1, 1.2] },
@@ -82,7 +82,7 @@ export const BLOODWORK_PANELS: Panel[] = [
   {
     id: 'cbc', label: 'CBC', color: '#fb7185', icon: 'chart',
     markers: [
-      { id: 'hct', name: 'Hematocrit', unit: '%',    range: [38.3, 48.6], priority: true, alert: 'HCT trending high — common on TRT, consider donation' },
+      { id: 'hct', name: 'Hematocrit', unit: '%',    range: [38.3, 48.6], priority: true, alert: 'Hematocrit is above the typical range — worth raising with your provider.' },
       { id: 'hgb', name: 'Hemoglobin', unit: 'g/dL', range: [13.5, 17.5] },
       { id: 'rbc', name: 'RBC',        unit: 'M/μL', range: [4.5, 5.9] },
       { id: 'wbc', name: 'WBC',        unit: 'K/μL', range: [4.5, 11.0] },
@@ -162,35 +162,35 @@ export function isFlaggedStatus(s: MarkerStatus): boolean {
 // gentler generic line.
 const NOTES: Record<string, { high?: string; low?: string }> = {
   ldl: {
-    high: "Your LDL is a bit above where most cardiologists prefer it. Common levers: more soluble fiber, more cardio, less saturated fat.",
+    high: "Your LDL is above the typical reference range — worth discussing with your provider.",
     low:  'LDL is quite low — usually fine, but worth flagging if it dropped suddenly.',
   },
   hdl: {
     high: 'HDL is on the higher side — generally a good thing.',
-    low:  'HDL is on the lower side. More cardio and swapping in olive oil tend to nudge it up.',
+    low:  'HDL is below the typical range — worth raising with your provider.',
   },
   alt: {
-    high: 'Liver enzymes are elevated — pretty common during oral cycles. Hydrate, consider TUDCA, and recheck in a few weeks.',
+    high: 'Liver enzymes are above the typical range — common during oral cycles; worth following up with your provider if it persists.',
     low:  'ALT below range is rarely an issue on its own.',
   },
   ast: {
-    high: 'AST is elevated. Often tracks with ALT during cycles — hydration and TUDCA usually help.',
+    high: 'AST is above the typical range — it often tracks with ALT during cycles; worth following up with your provider.',
     low:  'AST below range is rarely an issue on its own.',
   },
   hct: {
-    high: 'Hematocrit is elevated. Extra hydration plus a blood donation usually brings it back down.',
-    low:  'Hematocrit is on the low side — worth checking iron and B12 if it persists.',
+    high: 'Hematocrit is above the typical range — worth raising with your provider.',
+    low:  'Hematocrit is below the typical range — worth discussing with your provider if it persists.',
   },
   hgb: {
-    high: 'Hemoglobin elevated, often alongside hematocrit. Same playbook: hydrate and consider donating.',
-    low:  'Hemoglobin low — worth checking iron stores and recent blood loss.',
+    high: 'Hemoglobin is above the typical range, often alongside hematocrit — worth raising with your provider.',
+    low:  'Hemoglobin is below the typical range — worth discussing with your provider if it persists.',
   },
   e2: {
-    high: 'Estradiol is running higher than ideal. Splitting your test injection or a low-dose AI usually settles it.',
-    low:  "E2 too low can feel as rough as too high — joint aches, low libido. If you're on an AI, dose down.",
+    high: 'Estradiol is above the typical reference range — worth discussing with your provider.',
+    low:  'Estradiol is below the typical range — low E2 can feel rough (joint aches, low libido); worth discussing with your provider.',
   },
   tt: {
-    high: 'Total T is over range. If you’re on TRT, your provider may want to trim the dose.',
+    high: 'Total testosterone is above the typical range — if you’re on a protocol, worth reviewing with your provider.',
     low:  'Total T is below range. If you’re not yet on protocol, this is the conversation to have with a provider.',
   },
   ft: {
@@ -198,16 +198,16 @@ const NOTES: Record<string, { high?: string; low?: string }> = {
     low:  'Free T low. SHBG affects this number a lot — worth pairing the two.',
   },
   shbg: {
-    high: 'SHBG is high — it ties up testosterone. Lower-carb diets and oral steroids both push it down.',
+    high: 'SHBG is above the typical range — it binds testosterone and skews free-T; worth discussing with your provider.',
     low:  'SHBG is low. Usually fine, but it skews free-T calculations upward.',
   },
   prl: {
-    high: 'Prolactin elevated. Common with 19-nor compounds (tren, deca). Cabergoline 0.25mg twice weekly is the standard fix.',
+    high: 'Prolactin is above the typical range — worth following up with your provider.',
     low:  'Prolactin low — rarely an issue.',
   },
   vd: {
-    high: 'Vitamin D is high. Pause supplementation and recheck — D-toxicity is rare but worth ruling out.',
-    low:  'Vitamin D is low — 5000 IU/day with K2 typically gets levels into the 50–80 range within a few months.',
+    high: 'Vitamin D is above the typical range — worth discussing with your provider.',
+    low:  'Vitamin D is below the typical range — worth discussing with your provider.',
   },
 };
 
