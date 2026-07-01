@@ -25,7 +25,7 @@ import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { useSelectPop } from '../../components/SelectPop';
 import { useAppData } from '../../lib/AppDataContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
-import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, type Compound } from '../../lib/compounds';
+import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, compoundAliases, type Compound } from '../../lib/compounds';
 import type { CustomCompound , Protocol } from '../../lib/AppDataContext';
 import { getCompoundDetail } from '../../lib/compoundDetails';
 import { haptic } from '../../lib/haptics';
@@ -1990,7 +1990,11 @@ export default function LibraryScreen() {
     const ql = q.toLowerCase();
     return all.filter((p) => {
       const matchCat = cat === 'all' || p.cat === cat || (cat === 'custom' && p.custom);
-      const matchQ = !q || p.name.toLowerCase().includes(ql) || p.cls.toLowerCase().includes(ql);
+      const matchQ =
+        !q ||
+        p.name.toLowerCase().includes(ql) ||
+        p.cls.toLowerCase().includes(ql) ||
+        compoundAliases(p.name).some((a) => a.toLowerCase().includes(ql));
       return matchCat && matchQ;
     });
   }, [all, q, cat]);
