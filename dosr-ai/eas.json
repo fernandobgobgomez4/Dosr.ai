@@ -9,7 +9,7 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal",
+      "distribution": "store",
       "env": { "SENTRY_DISABLE_AUTO_UPLOAD": "true" }
     },
     "production": {
