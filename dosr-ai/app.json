@@ -38,7 +38,13 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "output": "static",
@@ -70,14 +76,16 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "DOSR-AI uses the camera to scan food barcodes, take progress photos, and scan a bloodwork/lab report."
+          "cameraPermission": "DOSR-AI uses the camera to scan food barcodes, take progress photos, and scan a bloodwork/lab report.",
+          "recordAudioAndroid": false
         }
       ],
       [
         "expo-image-picker",
         {
           "photosPermission": "DOSR-AI accesses your photos so you can add progress photos, avatars, and upload a lab report to scan.",
-          "cameraPermission": "DOSR-AI uses the camera to scan food barcodes, take progress photos, and scan a bloodwork/lab report."
+          "cameraPermission": "DOSR-AI uses the camera to scan food barcodes, take progress photos, and scan a bloodwork/lab report.",
+          "microphonePermission": false
         }
       ],
       "expo-notifications"
