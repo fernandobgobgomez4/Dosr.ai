@@ -304,6 +304,9 @@ export default function SignUp() {
                   autoFocus
                   autoCapitalize="none"
                   keyboardType="email-address"
+                  textContentType="username"
+                  autoComplete="email"
+                  autoCorrect={false}
                   value={email}
                   onChangeText={setEmail}
                   placeholder="you@example.com"
@@ -315,6 +318,10 @@ export default function SignUp() {
                   <Text style={LS}>Password</Text>
                   <TextInput
                     secureTextEntry
+                    textContentType="newPassword"
+                    autoComplete="new-password"
+                    autoCapitalize="none"
+                    autoCorrect={false}
                     value={password}
                     onChangeText={setPassword}
                     placeholder="••••••••"
@@ -402,6 +409,9 @@ export default function SignUp() {
                   <TextInput
                     autoFocus
                     autoCapitalize="none"
+                    textContentType="none"
+                    autoComplete="off"
+                    autoCorrect={false}
                     value={uname}
                     onChangeText={(t) => setUname(t.replace(/[^a-zA-Z0-9_]/g, ''))}
                     placeholder="your_handle"
@@ -425,6 +435,8 @@ export default function SignUp() {
                 <View style={{ marginTop: 16 }}>
                   <Text style={LS}>Nickname</Text>
                   <TextInput
+                    textContentType="nickname"
+                    autoComplete="name"
                     value={nick}
                     onChangeText={(t) => setNick(t.slice(0, 30))}
                     placeholder="What people call you"

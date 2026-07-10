@@ -57,6 +57,9 @@ export default function SignIn() {
             placeholder="you@example.com"
             keyboardType="email-address"
             autoCapitalize="none"
+            textContentType="username"
+            autoComplete="email"
+            autoCorrect={false}
           />
           <TextField
             label="PASSWORD"
@@ -64,6 +67,10 @@ export default function SignIn() {
             onChangeText={setPassword}
             placeholder="••••••••"
             secureTextEntry
+            textContentType="password"
+            autoComplete="password"
+            autoCapitalize="none"
+            autoCorrect={false}
           />
           {!!error && (
             <Text
