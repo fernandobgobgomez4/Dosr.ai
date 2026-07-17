@@ -8,11 +8,17 @@
 // `supabase.auth.setSession`, which signs the user in and fires
 // onAuthStateChange so the rest of the app (SessionContext) updates.
 //
+// Password recovery uses the same deep-link path but Supabase appends
+// `type=recovery` to the URL. createSessionFromUrl surfaces that type so
+// SessionContext can set recoveryPending, and the startup gate routes to
+// /reset-password instead of the tabs.
+//
 // The custom URL scheme `dosrai` is declared in app.json (`expo.scheme`),
 // which Expo turns into the iOS CFBundleURLTypes / Android intent-filter at
 // prebuild/EAS-build time. This does NOT work in Expo Go (which owns the
 // `exp://` scheme) — it requires a standalone/dev build.
 import * as Linking from 'expo-linking';
+import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 
 // The deep link Supabase redirects back to after the user taps the email link.
@@ -48,21 +54,24 @@ function extractParams(url: string): Record<string, string> {
 }
 
 // Complete the auth flow from an incoming deep-link URL.
-//   • Returns the new session when the URL carried valid tokens.
+//   • Returns { session, type } when the URL carried valid tokens. `type` is
+//     the Supabase-appended token kind ('recovery', 'signup', etc.) or null.
 //   • Returns null when the URL has no auth payload (a normal app deep link).
 //   • Throws on an explicit auth error (e.g. an expired/invalid link) so the
 //     caller can surface it.
-export async function createSessionFromUrl(url: string) {
+export async function createSessionFromUrl(
+  url: string,
+): Promise<{ session: Session | null; type: string | null } | null> {
   const params = extractParams(url);
 
   if (params.error || params.error_code) {
     throw new Error(params.error_description || params.error_code || params.error);
   }
 
-  const { access_token, refresh_token } = params;
+  const { access_token, refresh_token, type = null } = params;
   if (!access_token || !refresh_token) return null;
 
   const { data, error } = await supabase.auth.setSession({ access_token, refresh_token });
   if (error) throw error;
-  return data.session;
+  return { session: data.session, type };
 }

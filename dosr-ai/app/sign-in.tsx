@@ -93,6 +93,10 @@ export default function SignIn() {
           />
         </View>
 
+        <Pressable onPress={() => router.push('/forgot-password')} hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }}>
+          <Text style={[styles.link, { color: colors.em }]}>Forgot password?</Text>
+        </Pressable>
+
         <Pressable onPress={() => router.replace('/sign-up')} hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }}>
           <Text style={[styles.link, { color: colors.mutedHi }]}>
             No account? <Text style={{ color: colors.em }}>Create one</Text>

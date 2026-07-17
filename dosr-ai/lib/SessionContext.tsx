@@ -80,6 +80,11 @@ type SessionValue = {
   // Re-fetch the session from Supabase — used to pick up an email
   // confirmation the user just completed in their inbox.
   refreshSession: () => void;
+  // Set to true when a password-recovery deep link is processed. StartupGate
+  // routes to /reset-password while this is true; reset-password clears it
+  // via clearRecoveryPending() after a successful updateUser call.
+  recoveryPending: boolean;
+  clearRecoveryPending: () => void;
 };
 
 const SessionContext = createContext<SessionValue>({
@@ -88,6 +93,8 @@ const SessionContext = createContext<SessionValue>({
   profileReady: false,
   emailConfirmed: false,
   refreshSession: () => {},
+  recoveryPending: false,
+  clearRecoveryPending: () => {},
 });
 
 export const useSession = () => useContext(SessionContext);
@@ -210,6 +217,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [profileReady, setProfileReady] = useState(false);
+  const [recoveryPending, setRecoveryPending] = useState(false);
+  const clearRecoveryPending = () => setRecoveryPending(false);
 
   // Snapshot of the last synced profile (JSON). The push effect skips when the
   // current values match this, so a pull-then-rerender doesn't echo a push.
@@ -288,10 +297,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const incomingUrl = Linking.useURL();
   useEffect(() => {
     if (!incomingUrl) return;
-    createSessionFromUrl(incomingUrl).catch((e: unknown) => {
-      const msg = e instanceof Error ? e.message : String(e);
-      console.warn('[auth] deep-link sign-in failed:', msg);
-    });
+    createSessionFromUrl(incomingUrl)
+      .then((result) => {
+        if (result?.type === 'recovery') setRecoveryPending(true);
+      })
+      .catch((e: unknown) => {
+        const msg = e instanceof Error ? e.message : String(e);
+        console.warn('[auth] deep-link sign-in failed:', msg);
+      });
   }, [incomingUrl]);
 
   const userId = session?.user?.id ?? null;
@@ -1022,8 +1035,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [unconfirmed]);
 
   const value = useMemo<SessionValue>(
-    () => ({ session, loaded, profileReady, emailConfirmed, refreshSession }),
-    [session, loaded, profileReady, emailConfirmed],
+    () => ({ session, loaded, profileReady, emailConfirmed, refreshSession, recoveryPending, clearRecoveryPending }),
+    [session, loaded, profileReady, emailConfirmed, recoveryPending],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

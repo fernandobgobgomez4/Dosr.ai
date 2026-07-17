@@ -63,6 +63,8 @@ function RootStack() {
       <Stack.Screen name="onboarding" />
       <Stack.Screen name="sign-in" />
       <Stack.Screen name="sign-up" />
+      <Stack.Screen name="forgot-password" />
+      <Stack.Screen name="reset-password" />
     </Stack>
   );
 }
@@ -80,7 +82,7 @@ function RootStack() {
 // a signed-in user so `username` is populated first. Renders nothing.
 function StartupGate() {
   const router = useRouter();
-  const { session, loaded, profileReady } = useSession();
+  const { session, loaded, profileReady, recoveryPending } = useSession();
   const [disclaimerAccepted, , disclaimerHydrated] = usePersistentState<boolean>(
     'disclaimerAccepted',
     false,
@@ -98,6 +100,8 @@ function StartupGate() {
 
     if (!disclaimerAccepted) {
       router.replace('/disclaimer');
+    } else if (recoveryPending) {
+      router.replace('/reset-password');
     } else if (!session && !username) {
       // Not authenticated: no Supabase session AND no locally-stored @handle.
       // A session alone is enough to pass this gate — a signed-in user is never
@@ -117,6 +121,7 @@ function StartupGate() {
     loaded,
     session,
     profileReady,
+    recoveryPending,
     disclaimerAccepted,
     username,
     onboarded,
