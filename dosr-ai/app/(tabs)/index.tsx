@@ -24,6 +24,7 @@ import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { VerifyEmailBanner } from '../../components/VerifyEmailBanner';
 import { Icon } from '../../components/Icon';
 import { Mascot, useMascot } from '../../components/Mascot';
+import { useTutorial } from '../../components/InteractiveTutorial';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { StreakFlame, StreakDetailModal } from '../../components/StreakFlame';
 import { LogModal, type LogModalPrefill } from '../../components/LogModal';
@@ -113,6 +114,7 @@ export default function HomeScreen() {
     useAppData();
   const celebrate = useCelebrate();
   const { reactMascot, say } = useMascot();
+  const { active: tutorialActive } = useTutorial();
 
   const [showStreakDetail, setShowStreakDetail] = useState(false);
   const [showLog, setShowLog] = useState(false);
@@ -395,9 +397,11 @@ export default function HomeScreen() {
             alignItems: 'center',
           }}
         >
-          <View style={{ marginBottom: 10 }}>
-            <Mascot pose="idle" size={84} />
-          </View>
+          {!tutorialActive && (
+            <View style={{ marginBottom: 10 }}>
+              <Mascot pose="idle" size={84} />
+            </View>
+          )}
           <Text
             style={{
               fontSize: 13,

@@ -17,7 +17,7 @@ import {
   scheduleDailyReminder,
   cancelDailyReminder,
 } from '../lib/notifications';
-import { MascotProvider, MascotCorner } from '../components/Mascot';
+import { MascotProvider } from '../components/Mascot';
 import { GlossaryProvider } from '../components/Glossary';
 import { CelebrationProvider } from '../components/Celebration';
 import { MoreWheelProvider, MoreWheelOverlay } from '../components/MoreWheel';
@@ -207,7 +207,6 @@ function RootLayout() {
                           <View style={{ flex: 1 }}>
                             <RootStack />
                           </View>
-                          <MascotCorner />
                           <TabBar />
                           <MoreWheelOverlay />
                           <TutorialOverlay />

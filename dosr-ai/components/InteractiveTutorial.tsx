@@ -295,7 +295,7 @@ export function TutorialOverlay() {
         pointerEvents="box-none"
         style={{
           position: 'absolute',
-          top: insets.top + 10,
+          top: insets.top + 52,
           left: 14,
           right: 14,
           flexDirection: 'row',
@@ -364,7 +364,7 @@ export function TutorialOverlay() {
         pointerEvents="box-none"
         style={{
           position: 'absolute',
-          top: insets.top + 70,
+          top: insets.top + 150,
           left: 0,
           right: 0,
           alignItems: 'center',

@@ -22,6 +22,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { MascotCorner } from '../../components/Mascot';
+import { useTutorial } from '../../components/InteractiveTutorial';
 import { SOCIAL_ENABLED, SOCIAL_PLACEHOLDER } from '../../lib/featureFlags';
 import { useTheme } from '../../lib/ThemeContext';
 import { MOTION } from '../../lib/motion';
@@ -100,6 +101,7 @@ function TabScreenEnter({ children }: { children: React.ReactNode }) {
 export default function TabsLayout() {
   const { colors } = useTheme();
   const pathname = usePathname();
+  const { active: tutorialActive } = useTutorial();
   const prevIdx = useRef(0);
   const prevPath = useRef(pathname);
   // Opacity-only settle for returns from outside the tabs (e.g. backing out of
@@ -151,7 +153,7 @@ export default function TabsLayout() {
           <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
         </Tabs>
       </Animated.View>
-      <MascotCorner />
+      {!tutorialActive && <MascotCorner />}
     </View>
   );
 }
