@@ -59,6 +59,11 @@ function extractParams(url: string): Record<string, string> {
 //   • Returns null when the URL has no auth payload (a normal app deep link).
 //   • Throws on an explicit auth error (e.g. an expired/invalid link) so the
 //     caller can surface it.
+//
+// Two payload shapes are supported so the same handler works whether Supabase
+// is configured for the implicit flow (tokens land in the URL fragment as
+// access_token/refresh_token) or the PKCE flow (a single `code` arrives in
+// the query and is traded for a session via exchangeCodeForSession).
 export async function createSessionFromUrl(
   url: string,
 ): Promise<{ session: Session | null; type: string | null } | null> {
@@ -68,10 +73,19 @@ export async function createSessionFromUrl(
     throw new Error(params.error_description || params.error_code || params.error);
   }
 
-  const { access_token, refresh_token, type = null } = params;
-  if (!access_token || !refresh_token) return null;
+  const { access_token, refresh_token, code, type = null } = params;
 
-  const { data, error } = await supabase.auth.setSession({ access_token, refresh_token });
-  if (error) throw error;
-  return { session: data.session, type };
+  if (access_token && refresh_token) {
+    const { data, error } = await supabase.auth.setSession({ access_token, refresh_token });
+    if (error) throw error;
+    return { session: data.session, type };
+  }
+
+  if (code) {
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) throw error;
+    return { session: data.session, type };
+  }
+
+  return null;
 }

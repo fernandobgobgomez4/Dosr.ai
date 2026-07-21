@@ -1,7 +1,7 @@
 // Root layout — error boundary, launch splash, providers, the top-level
 // stack, and a first-launch gate (disclaimer → onboarding).
 import React, { useEffect, useState } from 'react';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useRouter, usePathname } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
@@ -65,9 +65,21 @@ function RootStack() {
       <Stack.Screen name="sign-up" />
       <Stack.Screen name="forgot-password" />
       <Stack.Screen name="reset-password" />
+      <Stack.Screen name="auth-callback" />
     </Stack>
   );
 }
+
+// Public auth routes a signed-out user is allowed to sit on. The gate must not
+// bounce them back to /sign-in while they're on one of these — e.g. reaching
+// /forgot-password from the sign-in screen. (/auth-callback is handled separately
+// with an early return above, since it owns its own async forwarding.)
+const PUBLIC_AUTH_ROUTES = new Set([
+  '/sign-in',
+  '/sign-up',
+  '/forgot-password',
+  '/reset-password',
+]);
 
 // First-launch routing — session-aware. Once the local flags hydrate AND the
 // Supabase session has resolved (plus the profile pull, if signed in), route:
@@ -82,6 +94,7 @@ function RootStack() {
 // a signed-in user so `username` is populated first. Renders nothing.
 function StartupGate() {
   const router = useRouter();
+  const pathname = usePathname();
   const { session, loaded, profileReady, recoveryPending } = useSession();
   const [disclaimerAccepted, , disclaimerHydrated] = usePersistentState<boolean>(
     'disclaimerAccepted',
@@ -97,6 +110,10 @@ function StartupGate() {
     // If signed in, hold until the profile pull finishes so `username` is
     // populated before we judge whether sign-up is needed.
     if (session && !profileReady) return;
+    // /auth-callback owns its own forwarding (session or recoveryPending
+    // arriving async). Don't let the gate bounce a signed-out visit to
+    // sign-in while the deep-link URL is still being processed.
+    if (pathname === '/auth-callback') return;
 
     if (!disclaimerAccepted) {
       router.replace('/disclaimer');
@@ -109,7 +126,13 @@ function StartupGate() {
       // username fallback keeps a sign-up that's pending email confirmation
       // (no session yet, but handle already set) inside the app.
       // onboarded ⇒ a returning signed-out user → sign-in; else new → sign-up.
-      router.replace(onboarded ? '/sign-in' : '/sign-up');
+      //
+      // ...but only if they're not already sitting on a public auth route. A
+      // signed-out user navigating sign-in → /forgot-password (or /reset-password,
+      // /sign-up) is where they're meant to be; don't yank them back to /sign-in.
+      if (!PUBLIC_AUTH_ROUTES.has(pathname)) {
+        router.replace(onboarded ? '/sign-in' : '/sign-up');
+      }
     } else if (!onboarded) {
       router.replace('/onboarding');
     }
@@ -125,6 +148,7 @@ function StartupGate() {
     disclaimerAccepted,
     username,
     onboarded,
+    pathname,
     router,
   ]);
 
