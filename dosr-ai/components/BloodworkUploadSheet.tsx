@@ -186,9 +186,15 @@ export function BloodworkUploadSheet({
   // dosr_bloodworkScanConsent (auto-wiped on account deletion via the dosr_*
   // cleanup, so a re-created account re-prompts). Trust the flag only once
   // `consentHydrated` is true.
+  //
+  // The consent UI renders INLINE inside this sheet (see the CONSENT stage
+  // below), not as its own <Modal>. iOS refuses to present a second modal on
+  // top of an already-presented one, so a sibling <Modal> silently never
+  // appeared — which also dead-ended both photo buttons, since pickPhoto bails
+  // as soon as it asks for consent.
   const [bloodworkScanConsent, setBloodworkScanConsent, consentHydrated] =
     usePersistentState<boolean>('bloodworkScanConsent', false);
-  const [showConsentModal, setShowConsentModal] = useState(false);
+  const [showConsent, setShowConsent] = useState(false);
   // Which scan button (camera vs library) the user tapped, so "I Agree" can
   // proceed with that same action without a second tap.
   const [pendingFromCamera, setPendingFromCamera] = useState(false);
@@ -315,31 +321,33 @@ export function BloodworkUploadSheet({
   // Consent chokepoint: BOTH scan buttons (Take a photo / Choose photo) call
   // pickPhoto, and pickPhoto is the ONLY path that reaches scanBloodworkPhoto
   // (the PDF path and manual entry never send) — so this one guard covers every
-  // send path. If consent isn't granted yet (or hasn't hydrated), open the
-  // consent modal and bail: no camera/library launch and no file read happen.
+  // send path. If consent isn't granted yet (or hasn't hydrated), swap the sheet
+  // to the inline consent panel and bail: no camera/library launch and no file
+  // read happen.
   const pickPhoto = (fromCamera: boolean) => {
     if (!consentHydrated || !bloodworkScanConsent) {
       setPendingFromCamera(fromCamera);
-      setShowConsentModal(true);
+      setShowConsent(true);
       return;
     }
     startPhotoScan(fromCamera);
   };
 
-  // "I Agree": record consent, close the modal, then proceed with the scan the
-  // user originally started — calling startPhotoScan directly so we don't re-read
-  // the not-yet-committed flag through pickPhoto's guard.
+  // "I Agree": record consent, drop the consent panel, then proceed with the
+  // scan the user originally started — calling startPhotoScan directly so we
+  // don't re-read the not-yet-committed flag through pickPhoto's guard.
   const acceptScanConsent = () => {
     haptic('success');
     setBloodworkScanConsent(true);
-    setShowConsentModal(false);
+    setShowConsent(false);
     startPhotoScan(pendingFromCamera);
   };
 
-  // Cancel / backdrop / onRequestClose: close WITHOUT granting consent and
-  // WITHOUT scanning. Dismissing is not agreeing.
+  // "Not now": return to the pick screen WITHOUT granting consent and WITHOUT
+  // scanning. Declining is not agreeing.
   const dismissScanConsent = () => {
-    setShowConsentModal(false);
+    haptic('tick');
+    setShowConsent(false);
   };
 
   const startManual = () => {
@@ -392,16 +400,18 @@ export function BloodworkUploadSheet({
     [extracted],
   );
 
-  const headerTitle =
-    stage === 'pick'
+  const headerTitle = showConsent
+    ? 'AI Bloodwork Analysis'
+    : stage === 'pick'
       ? 'Add Lab Results'
       : stage === 'scanning'
         ? 'Reading…'
         : stage === 'manual'
           ? 'Manual Entry'
           : 'Review Extracted';
-  const headerSub =
-    stage === 'pick'
+  const headerSub = showConsent
+    ? 'Before we scan your photo'
+    : stage === 'pick'
       ? 'Upload a PDF or enter values manually'
       : stage === 'scanning'
         ? filename
@@ -434,7 +444,6 @@ export function BloodworkUploadSheet({
   const selectedPanel = BLOODWORK_PANELS.find((p) => p.id === panelTab) || BLOODWORK_PANELS[0];
 
   return (
-    <>
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
@@ -516,7 +525,7 @@ export function BloodworkUploadSheet({
               </View>
 
               {/* ── PICK stage ─────────────────────────────────────────── */}
-              {stage === 'pick' && (
+              {stage === 'pick' && !showConsent && (
                 <>
                   <Pressable
                     onPress={pickFile}
@@ -710,6 +719,95 @@ export function BloodworkUploadSheet({
                       PDFs aren&apos;t yet readable on-device — use manual entry for those.
                     </Text>
                   </View>
+                </>
+              )}
+
+              {/* ── CONSENT panel ──────────────────────────────────────────
+                  Rendered inline, swapped in place of the pick content, rather
+                  than as a nested <Modal> — a second modal stacked on this
+                  already-presented sheet never presents on iOS. The gate itself
+                  is unchanged: nothing is captured or sent until "I Agree". */}
+              {showConsent && (
+                <>
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      color: colors.text,
+                      fontFamily: fonts.regular,
+                      lineHeight: 20,
+                      marginBottom: 10,
+                    }}
+                  >
+                    To read your marker values, the lab photo you choose is sent to Anthropic — a
+                    third-party AI provider — through our secure server.
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      color: colors.text,
+                      fontFamily: fonts.regular,
+                      lineHeight: 20,
+                      marginBottom: 10,
+                    }}
+                  >
+                    Only the photo is sent — nothing else about you, such as your name, demographics,
+                    or health history.
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      color: colors.mutedHi,
+                      fontFamily: fonts.regular,
+                      lineHeight: 17,
+                      marginBottom: 18,
+                    }}
+                  >
+                    Prefer not to? You can enter your results by hand instead.
+                  </Text>
+                  <Pressable
+                    onPress={acceptScanConsent}
+                    style={{
+                      backgroundColor: colors.em,
+                      borderRadius: 12,
+                      paddingVertical: 15,
+                      minHeight: 50,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 14.5,
+                        fontWeight: '800',
+                        color: '#000',
+                        fontFamily: fonts.bold,
+                        letterSpacing: -0.13,
+                      }}
+                    >
+                      I Agree — Analyze Photo
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={dismissScanConsent}
+                    style={{
+                      paddingVertical: 13,
+                      minHeight: 44,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginTop: 6,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '700',
+                        color: colors.mutedHi,
+                        fontFamily: fonts.bold,
+                      }}
+                    >
+                      Not now
+                    </Text>
+                  </Pressable>
                 </>
               )}
 
@@ -1149,126 +1247,5 @@ export function BloodworkUploadSheet({
         </View>
       </KeyboardAvoidingView>
     </Modal>
-
-    {showConsentModal && (
-      <Modal visible transparent animationType="slide" onRequestClose={dismissScanConsent}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
-          {/* Backdrop tap = dismiss (NOT consent) */}
-          <Pressable style={{ flex: 1 }} onPress={dismissScanConsent} />
-          <View
-            style={{
-              backgroundColor: colors.surface,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
-              borderWidth: 1,
-              borderColor: colors.border,
-              paddingTop: 22,
-              paddingHorizontal: 20,
-              paddingBottom: 28,
-            }}
-          >
-            <View
-              style={{
-                width: 40,
-                height: 4,
-                borderRadius: 2,
-                backgroundColor: colors.border,
-                alignSelf: 'center',
-                marginBottom: 18,
-              }}
-            />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 12 }}>
-              <Icon name="droplet" size={18} color={colors.em} strokeWidth={2} />
-              <Text
-                style={{
-                  fontSize: 17,
-                  fontWeight: '800',
-                  color: colors.white,
-                  fontFamily: fonts.bold,
-                  letterSpacing: -0.3,
-                }}
-              >
-                AI Bloodwork Analysis
-              </Text>
-            </View>
-            <Text
-              style={{
-                fontSize: 13,
-                color: colors.text,
-                fontFamily: fonts.regular,
-                lineHeight: 20,
-                marginBottom: 10,
-              }}
-            >
-              To read your marker values, the lab photo you choose is sent to Anthropic — a
-              third-party AI provider — through our secure server.
-            </Text>
-            <Text
-              style={{
-                fontSize: 13,
-                color: colors.text,
-                fontFamily: fonts.regular,
-                lineHeight: 20,
-                marginBottom: 10,
-              }}
-            >
-              Only the photo is sent — nothing else about you, such as your name, demographics, or
-              health history.
-            </Text>
-            <Text
-              style={{
-                fontSize: 11.5,
-                color: colors.mutedHi,
-                fontFamily: fonts.regular,
-                lineHeight: 17,
-                marginBottom: 18,
-              }}
-            >
-              Prefer not to? You can enter your results by hand instead.
-            </Text>
-            <Pressable
-              onPress={acceptScanConsent}
-              style={{
-                backgroundColor: colors.em,
-                borderRadius: 12,
-                paddingVertical: 15,
-                minHeight: 50,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 14.5,
-                  fontWeight: '800',
-                  color: '#000',
-                  fontFamily: fonts.bold,
-                  letterSpacing: -0.13,
-                }}
-              >
-                I Agree — Analyze Photo
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={dismissScanConsent}
-              style={{
-                paddingVertical: 13,
-                minHeight: 44,
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginTop: 6,
-              }}
-            >
-              <Text
-                style={{ fontSize: 13, fontWeight: '700', color: colors.mutedHi, fontFamily: fonts.bold }}
-              >
-                Not now
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
-    )}
-    </>
   );
 }
