@@ -19,9 +19,27 @@
 //     ship. Keep max_tokens modest — the reply is a small JSON object.
 
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY') ?? '';
 const ANTHROPIC_MODEL = Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-sonnet-4-6';
+
+// Supabase secrets auto-injected into every deployed Edge Function — no new
+// secrets. The anon-key client only reads the caller's identity from their JWT;
+// the service-role client only calls bump_ai_usage().
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
+const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+
+// Server-side daily cap on cloud scans, enforced via bump_ai_usage(). Fail-closed:
+// any auth/quota failure returns the existing unavailable shape ({ values: {} })
+// so the client falls back to manual entry and the Anthropic key is never billed.
+const SCAN_DAILY_LIMIT = 10;
+
+// Input caps. Anthropic rejects images over ~5 MB decoded; cap the marker list so
+// a malformed client can't balloon the prompt.
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_MARKERS = 100;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -58,7 +76,54 @@ serve(async (req: Request) => {
   const { image, mime = 'image/jpeg', markers = [] } = payload;
   if (!image) return json({ error: 'missing image' }, 400);
 
-  const markerList = markers
+  // ── Auth (goal 1): identify the caller from their verified JWT, NEVER the ──
+  // body. Anon-key client + forwarded Authorization header (canonical Edge
+  // Function idiom) — NOT the service-role client. Every new failure path from
+  // here returns the existing unavailable shape at HTTP 200, so the client falls
+  // back to manual entry — never throw, never 500.
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY) {
+    console.error('[scan-bloodwork] supabase env not configured');
+    return json({ error: 'server not configured', values: {} });
+  }
+  const authHeader = req.headers.get('Authorization') ?? '';
+  const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: { headers: { Authorization: authHeader } },
+  });
+  const { data: userData, error: userErr } = await authClient.auth.getUser();
+  if (userErr || !userData?.user) {
+    console.error('[scan-bloodwork] invalid session:', userErr?.message ?? 'no user');
+    return json({ error: 'invalid session', values: {} });
+  }
+  const userId = userData.user.id;
+
+  // ── Quota (goal 2): atomic daily cap, fail CLOSED. An rpc error OR a `false`
+  // return (over limit) both skip Anthropic; only a `true` return proceeds.
+  const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+  const { data: allowed, error: quotaErr } = await admin.rpc('bump_ai_usage', {
+    p_user: userId,
+    p_kind: 'bloodwork',
+    p_limit: SCAN_DAILY_LIMIT,
+  });
+  if (quotaErr || allowed !== true) {
+    console.error(
+      '[scan-bloodwork] quota blocked:',
+      quotaErr?.message ?? `over limit (${SCAN_DAILY_LIMIT}/day)`,
+    );
+    return json({ error: 'daily limit reached', values: {} });
+  }
+
+  // ── Input caps (goal 4): reject oversized images (Anthropic's ~5 MB/image
+  // ceiling) and cap the marker list. base64 decodes to ~3/4 of its length,
+  // minus the '='-padding chars.
+  const padding = image.endsWith('==') ? 2 : image.endsWith('=') ? 1 : 0;
+  const imageBytes = Math.floor((image.length * 3) / 4) - padding;
+  if (imageBytes > MAX_IMAGE_BYTES) {
+    console.error(`[scan-bloodwork] image too large: ~${imageBytes} bytes`);
+    return json({ error: 'image too large', values: {} });
+  }
+  const cappedMarkers = markers.slice(0, MAX_MARKERS);
+
+  const markerList = cappedMarkers
     .map((m) => `- ${m.id}: ${m.name} (${m.unit})`)
     .join('\n');
 

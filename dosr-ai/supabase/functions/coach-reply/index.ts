@@ -28,9 +28,28 @@
 //   verify_jwt stays ON (default): only signed-in users can call it.
 
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY') ?? '';
 const ANTHROPIC_MODEL = Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-sonnet-4-6';
+
+// Supabase secrets auto-injected into every deployed Edge Function — no new
+// secrets to set. The anon-key client only *reads* the caller's identity from
+// their JWT; the service-role client only calls bump_ai_usage().
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
+const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+
+// Server-side daily cap on cloud coach calls, enforced via bump_ai_usage() where
+// the client can't reach it. Fail-closed: any auth/quota failure returns
+// { reply: null } so the app falls back to the free on-device coach (cost $0).
+const COACH_DAILY_LIMIT = 30;
+
+// Input caps — bound what we forward to Anthropic regardless of client behavior.
+const MSG_MAX_CHARS = 4000; // single user message
+const HISTORY_MAX_TURNS = 20; // most recent turns kept
+const TURN_MAX_CHARS = 4000; // per-turn content
+const CONTEXT_MAX_CHARS = 8000; // the built context block
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -282,21 +301,64 @@ serve(async (req: Request) => {
     return json({ reply: null, error: 'missing message' });
   }
 
+  // ── Auth (goal 1): identify the caller from their verified JWT, NEVER the ──
+  // body. Uses the anon-key client with the caller's Authorization header
+  // forwarded (canonical Supabase Edge Function idiom) — NOT the service-role
+  // client. No valid user (anon-key-only call or expired token) ⇒ fall back
+  // without ever reaching Anthropic.
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY) {
+    console.error('[coach-reply] supabase env not configured');
+    return json({ reply: null, error: 'server not configured' });
+  }
+  const authHeader = req.headers.get('Authorization') ?? '';
+  const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: { headers: { Authorization: authHeader } },
+  });
+  const { data: userData, error: userErr } = await authClient.auth.getUser();
+  if (userErr || !userData?.user) {
+    console.error('[coach-reply] invalid session:', userErr?.message ?? 'no user');
+    return json({ reply: null, error: 'invalid session' });
+  }
+  const userId = userData.user.id;
+
+  // ── Quota (goal 2): atomic server-side daily cap. Fail CLOSED — an rpc error
+  // OR a `false` return (over limit) both skip Anthropic, so cost stays $0 and
+  // the client uses its on-device coach. Only a `true` return proceeds.
+  const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+  const { data: allowed, error: quotaErr } = await admin.rpc('bump_ai_usage', {
+    p_user: userId,
+    p_kind: 'coach',
+    p_limit: COACH_DAILY_LIMIT,
+  });
+  if (quotaErr || allowed !== true) {
+    console.error(
+      '[coach-reply] quota blocked:',
+      quotaErr?.message ?? `over limit (${COACH_DAILY_LIMIT}/day)`,
+    );
+    return json({ reply: null, error: 'daily limit reached' });
+  }
+
   const ctx = payload.context ?? {};
   const history = Array.isArray(payload.history) ? payload.history : [];
 
+  // ── Input caps (goal 4): bound message, history, and context before we send.
+  const cappedMessage = message.slice(0, MSG_MAX_CHARS);
+  const cappedHistory = history
+    .filter(
+      (h): h is Turn =>
+        !!h &&
+        (h.role === 'user' || h.role === 'assistant') &&
+        typeof h.content === 'string',
+    )
+    .slice(-HISTORY_MAX_TURNS)
+    .map((h) => ({ role: h.role, content: h.content.slice(0, TURN_MAX_CHARS) }));
+  const contextBlock = buildContextBlock(ctx).slice(0, CONTEXT_MAX_CHARS);
+
   // Build turns: leading context block (user) → prior history → new message (user).
   const rawTurns: Turn[] = [
-    { role: 'user', content: buildContextBlock(ctx) },
-    ...history
-      .filter(
-        (h): h is Turn =>
-          !!h &&
-          (h.role === 'user' || h.role === 'assistant') &&
-          typeof h.content === 'string',
-      )
-      .map((h) => ({ role: h.role, content: h.content })),
-    { role: 'user', content: message },
+    { role: 'user', content: contextBlock },
+    ...cappedHistory,
+    { role: 'user', content: cappedMessage },
   ];
   const messages = normalizeTurns(rawTurns);
 
