@@ -47,7 +47,7 @@ const FREE_CUSTOM_COMPOUND_LIMIT = 5;
 // exposing the recipient address. First POST from a new endpoint requires
 // one-time confirmation by the inbox owner; after that every submission
 // relays instantly. Matches App.jsx:13677.
-const REQUEST_ENDPOINT = 'https://formsubmit.co/ajax/dosr.support@gmail.com';
+const REQUEST_ENDPOINT = 'https://formsubmit.co/ajax/fernandobgobgomez4@gmail.com';
 
 const RISK_OPTIONS: ('Low' | 'Medium' | 'High')[] = ['Low', 'Medium', 'High'];
 const UNIT_OPTIONS = ['mcg', 'mg', 'g', 'IU', 'mL'];
@@ -1495,7 +1495,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
       `Category: ${category || '—'}\n` +
       `Notes: ${notes.trim() || '(none)'}\n\n` +
       `Sent from the DOSR.AI app.`;
-    const url = `mailto:dosr.support@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    const url = `mailto:fernandobgobgomez4@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     Linking.openURL(url).catch(() => {});
   };
 
