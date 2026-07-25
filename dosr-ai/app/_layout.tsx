@@ -1,6 +1,6 @@
 // Root layout — error boundary, launch splash, providers, the top-level
 // stack, and a first-launch gate (disclaimer → onboarding).
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Stack, useRouter, usePathname } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
@@ -12,6 +12,7 @@ import { AppDataProvider } from '../lib/AppDataContext';
 import { SessionProvider, useSession } from '../lib/SessionContext';
 import { RevenueCatProvider, useRevenueCat } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
+import { useOnboarded } from '../lib/onboardingFlag';
 import {
   hasNotificationPermission,
   scheduleDailyReminder,
@@ -101,7 +102,17 @@ function StartupGate() {
     false,
   );
   const [username, , usernameHydrated] = usePersistentState<string>('username', '');
-  const [onboarded, , onboardedHydrated] = usePersistentState<boolean>('onboarded', false);
+  // `onboarded` is per-user (see lib/onboardingFlag.ts). `deviceOnboarded` is
+  // the device-level "someone has onboarded here" marker — the right signal for
+  // the sign-in-vs-sign-up choice, which is asked precisely when there is no
+  // user to key on.
+  const { onboarded, hydrated: onboardedHydrated, deviceOnboarded } = useOnboarded();
+
+  // The redirect currently in flight. A replace() doesn't change `pathname`
+  // until navigation lands, so without this the effect can re-run on an
+  // unchanged pathname and fire the same replace again — that's what turned a
+  // single mis-evaluation into an infinite loop.
+  const lastTarget = useRef<string | null>(null);
 
   useEffect(() => {
     // Wait for local flags to hydrate and the auth session to resolve.
@@ -115,26 +126,42 @@ function StartupGate() {
     // sign-in while the deep-link URL is still being processed.
     if (pathname === '/auth-callback') return;
 
+    // The in-flight redirect landed — release it, so the same target can be
+    // issued again later if it's legitimately needed (e.g. /sign-in after a
+    // second sign-out).
+    if (lastTarget.current === pathname) lastTarget.current = null;
+
+    // Never re-issue a replace to where we already are, or to a target whose
+    // navigation hasn't landed yet. Turns any mis-evaluation into a single hop
+    // instead of a loop.
+    const go = (to: string) => {
+      if (pathname === to || lastTarget.current === to) return;
+      lastTarget.current = to;
+      router.replace(to as Parameters<typeof router.replace>[0]);
+    };
+
     if (!disclaimerAccepted) {
-      router.replace('/disclaimer');
+      go('/disclaimer');
     } else if (recoveryPending) {
-      router.replace('/reset-password');
+      go('/reset-password');
     } else if (!session && !username) {
       // Not authenticated: no Supabase session AND no locally-stored @handle.
       // A session alone is enough to pass this gate — a signed-in user is never
       // bounced here just for a missing handle (that was the sign-in loop). The
       // username fallback keeps a sign-up that's pending email confirmation
       // (no session yet, but handle already set) inside the app.
-      // onboarded ⇒ a returning signed-out user → sign-in; else new → sign-up.
+      // deviceOnboarded ⇒ a returning signed-out user → sign-in; else new →
+      // sign-up. The device marker, not the per-user flag: with no session and
+      // no handle there is no user to look one up for.
       //
       // ...but only if they're not already sitting on a public auth route. A
       // signed-out user navigating sign-in → /forgot-password (or /reset-password,
       // /sign-up) is where they're meant to be; don't yank them back to /sign-in.
       if (!PUBLIC_AUTH_ROUTES.has(pathname)) {
-        router.replace(onboarded ? '/sign-in' : '/sign-up');
+        go(deviceOnboarded ? '/sign-in' : '/sign-up');
       }
     } else if (!onboarded) {
-      router.replace('/onboarding');
+      go('/onboarding');
     }
     // else: authenticated (session or stored handle) + onboarded → stay.
   }, [
@@ -148,6 +175,7 @@ function StartupGate() {
     disclaimerAccepted,
     username,
     onboarded,
+    deviceOnboarded,
     pathname,
     router,
   ]);

@@ -27,6 +27,7 @@ import {
 } from 'react-native';
 import { SignedImage } from '../../components/SignedImage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { clearPersistentCache } from '../../lib/storage';
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -521,7 +522,7 @@ export default function ProfileScreen() {
     setUsernameLastChanged,
   } = useAppData();
 
-  const { isPaid } = useRevenueCat();
+  const { isPaid, presentPaywall } = useRevenueCat();
 
   const [n, setN] = useState({ dose: true, weekly: true, safety: true });
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
@@ -681,10 +682,11 @@ export default function ProfileScreen() {
   };
 
   // ── Data export (Pro-only) ────────────────────────────────────────────────
-  // No paywall component is wired into this screen, so non-Pro users get a
-  // simple upgrade prompt (building/wiring the Paywall is separate work).
+  // Non-Pro users go straight to the app-wide <Paywall> (rendered at the root,
+  // opened via the global trigger) instead of a dead-end alert that named Pro
+  // without offering any way to buy it.
   const promptUpgrade = () => {
-    Alert.alert('Pro feature', 'Data export is available with Dosr.ai Pro.', [{ text: 'OK' }]);
+    presentPaywall();
   };
 
   // ── Account deletion (Option B: data + local wipe + sign out) ─────────────
@@ -730,6 +732,10 @@ export default function ProfileScreen() {
           (k) => k.startsWith('dosr_') || k === `aiCoach:${userId}`,
         );
         if (toRemove.length) await AsyncStorage.multiRemove(toRemove);
+        // usePersistentState keeps a module-level value cache shared by every
+        // mounted instance; wiping storage underneath it would leave the
+        // deleted values still being served from memory.
+        clearPersistentCache();
       } catch {
         // Best-effort: a failed local wipe shouldn't block sign-out.
       }

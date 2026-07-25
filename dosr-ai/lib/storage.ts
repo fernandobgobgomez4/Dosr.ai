@@ -5,10 +5,35 @@
 // `initial` first, then re-renders with the stored value once it loads. The
 // third tuple element (`hydrated`) is true once hydration has finished — use
 // it to gate screens that must not render with placeholder defaults.
-import { useEffect, useRef, useState } from 'react';
+//
+// Instances of the same key are SHARED and REACTIVE. A module-level cache holds
+// the current value per key, and a subscriber registry holds every mounted
+// instance's setter — so a write from one component updates every other mounted
+// component reading that key in the same pass. Without this, two components
+// reading e.g. 'username' each held their own copy: the sign-up screen wrote a
+// handle through AppDataContext's instance while the startup gate's instance
+// kept returning the pre-write value until the next launch, and the gate
+// bounced the user straight back to sign-up. Same failure shape for
+// 'disclaimerAccepted' and 'onboarded'.
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const PREFIX = 'dosr_';
+
+// Latest known value per storage key — seeded on hydration and on every write.
+// A newly-mounted instance reads it so it starts in sync rather than flashing
+// `initial` and re-hydrating behind the rest of the app.
+const valueCache = new Map<string, unknown>();
+
+// Mounted instances per storage key, so a write can broadcast to its peers.
+const subscribers = new Map<string, Set<(v: never) => void>>();
+
+// Drop every cached value. Call after a bulk wipe of AsyncStorage (account
+// deletion) — otherwise the cache keeps serving values whose backing rows are
+// gone, and the next mounted instance reads deleted data.
+export function clearPersistentCache() {
+  valueCache.clear();
+}
 
 // Set instances don't survive JSON — tag them so they can be restored.
 function revive(parsed: any) {
@@ -24,41 +49,138 @@ function serialize(value: any) {
 
 export function usePersistentState<T>(key: string, initial: T) {
   const storageKey = PREFIX + key;
-  const [value, setValue] = useState<T>(initial);
-  const [hydrated, setHydrated] = useState(false);
-  // Skip the first write so a freshly mounted hook doesn't clobber storage
-  // with `initial` before hydration has had a chance to run.
-  const hydratedRef = useRef(false);
 
+  const [value, setValue] = useState<T>(() =>
+    valueCache.has(storageKey) ? (valueCache.get(storageKey) as T) : initial,
+  );
+  // If a peer already loaded this key, its cached value IS the current truth —
+  // this instance is hydrated the moment it mounts.
+  const [hydrated, setHydrated] = useState(() => valueCache.has(storageKey));
+
+  // Mirror of `value` readable outside the render cycle. Functional updaters
+  // resolve against this rather than inside setValue's updater, which React can
+  // invoke twice under StrictMode — resolving there would broadcast (and
+  // persist) twice per call.
+  const valueRef = useRef<T>(value);
+  const hydratedRef = useRef(hydrated);
+  // Set once this instance has an explicit write (its own, or a peer's). A
+  // hydration read that lands afterwards must not clobber it.
+  const dirtyRef = useRef(false);
+  // `initial` is routinely a fresh literal ([], new Set(), {}) so it must never
+  // reach a dependency array. Captured once, on first render.
+  const initialRef = useRef(initial);
+  // This instance's own broadcast listener, so a write can skip notifying
+  // itself (it has already set its own state).
+  const listenerRef = useRef<((v: T) => void) | null>(null);
+
+  // ── Subscribe to peer writes ───────────────────────────────────────────────
+  useEffect(() => {
+    const notify = (v: T) => {
+      valueRef.current = v;
+      dirtyRef.current = true; // a peer's write outranks a still-in-flight read
+      setValue(v);
+    };
+    listenerRef.current = notify;
+    let peers = subscribers.get(storageKey);
+    if (!peers) {
+      peers = new Set();
+      subscribers.set(storageKey, peers);
+    }
+    peers.add(notify as (v: never) => void);
+    return () => {
+      peers!.delete(notify as (v: never) => void);
+      if (peers!.size === 0) subscribers.delete(storageKey);
+      if (listenerRef.current === notify) listenerRef.current = null;
+    };
+  }, [storageKey]);
+
+  // ── Hydrate (and re-hydrate whenever the key itself changes) ───────────────
   useEffect(() => {
     let active = true;
+
+    if (valueCache.has(storageKey)) {
+      // A peer already loaded this key — adopt its value, no read needed.
+      const cached = valueCache.get(storageKey) as T;
+      valueRef.current = cached;
+      hydratedRef.current = true;
+      dirtyRef.current = false;
+      setValue(cached);
+      setHydrated(true);
+      return;
+    }
+
+    // The key changed to one nothing has loaded yet, so the state still holds
+    // the PREVIOUS key's value. Fall back to `initial` and re-hydrate — and
+    // report un-hydrated while doing so, or a gate waiting on this flag would
+    // act on the old key's value. (First mount is already in that state, hence
+    // the hydratedRef guard.)
+    if (hydratedRef.current) {
+      hydratedRef.current = false;
+      dirtyRef.current = false;
+      valueRef.current = initialRef.current;
+      setValue(initialRef.current);
+      setHydrated(false);
+    }
+
     AsyncStorage.getItem(storageKey)
       .then((raw) => {
-        if (!active) return;
+        if (!active || dirtyRef.current) return;
+        let next = initialRef.current;
         if (raw != null) {
           try {
-            setValue(revive(JSON.parse(raw)) as T);
+            next = revive(JSON.parse(raw)) as T;
           } catch {
             // Corrupt payload — keep the initial value.
           }
         }
+        valueRef.current = next;
+        valueCache.set(storageKey, next);
+        setValue(next);
       })
       .finally(() => {
+        // Per-key finally: every hydrated flag resolves even when the read
+        // fails, so one slow or broken key can never strand a gate waiting on
+        // it.
         if (!active) return;
         hydratedRef.current = true;
         setHydrated(true);
       });
+
     return () => {
       active = false;
     };
   }, [storageKey]);
 
-  useEffect(() => {
-    if (!hydratedRef.current) return;
-    AsyncStorage.setItem(storageKey, JSON.stringify(serialize(value))).catch(() => {
-      // Storage write failed — hook still works as plain in-memory state.
-    });
-  }, [storageKey, value]);
+  // ── Write: local state + every peer + storage ──────────────────────────────
+  const setPersistentValue = useCallback<Dispatch<SetStateAction<T>>>(
+    (next) => {
+      // Resolve a functional updater HERE, against the ref — exactly once —
+      // rather than inside setValue's updater.
+      const resolved =
+        typeof next === 'function' ? (next as (prev: T) => T)(valueRef.current) : next;
 
-  return [value, setValue, hydrated] as const;
+      valueRef.current = resolved;
+      dirtyRef.current = true;
+      valueCache.set(storageKey, resolved);
+      setValue(resolved);
+
+      const peers = subscribers.get(storageKey);
+      if (peers) {
+        peers.forEach((notify) => {
+          if (notify !== (listenerRef.current as unknown as (v: never) => void)) {
+            (notify as unknown as (v: T) => void)(resolved);
+          }
+        });
+      }
+
+      // Persist unconditionally: an explicit write is intentional even before
+      // hydration finishes, and dirtyRef stops the in-flight read undoing it.
+      AsyncStorage.setItem(storageKey, JSON.stringify(serialize(resolved))).catch(() => {
+        // Storage write failed — hook still works as plain in-memory state.
+      });
+    },
+    [storageKey],
+  );
+
+  return [value, setPersistentValue, hydrated] as const;
 }

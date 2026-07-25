@@ -29,6 +29,7 @@ import Animated, {
 import { useTheme } from '../lib/ThemeContext';
 import { useAppData } from '../lib/AppDataContext';
 import { supabase } from '../lib/supabase';
+import { usePendingSignupUserId } from '../lib/onboardingFlag';
 import { getAuthRedirectUri } from '../lib/authDeepLink';
 import { haptic } from '../lib/haptics';
 import { fonts } from '../lib/theme';
@@ -81,6 +82,7 @@ export default function SignUp() {
   const { colors } = useTheme();
   const router = useRouter();
   const { setUsername, setNickname, setUsernameLastChanged } = useAppData();
+  const [, setPendingSignupUserId] = usePendingSignupUserId();
 
   const [step, setStep] = useState(0); // 0 email/password, 1 handle/nickname
   const [email, setEmail] = useState('');
@@ -103,7 +105,7 @@ export default function SignUp() {
     if (!accountReady) return;
     setError('');
     setBusy(true);
-    const { error: authError } = await supabase.auth.signUp({
+    const { data, error: authError } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       // Confirmation email links back into the app via the dosrai:// scheme.
@@ -115,6 +117,11 @@ export default function SignUp() {
       setError(authError.message);
       return;
     }
+    // Email confirmation is on, so this returns a user but NO session. Keep the
+    // id: it's the only thing identifying this account until the user confirms,
+    // and it's what onboarding completion gets filed under in the meantime
+    // (lib/onboardingFlag.ts).
+    if (data.user?.id) setPendingSignupUserId(data.user.id);
     haptic('success');
     setStep(1);
   };

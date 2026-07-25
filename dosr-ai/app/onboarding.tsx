@@ -19,7 +19,7 @@ import Animated, { FadeIn, runOnJS, useAnimatedStyle, useSharedValue, withTiming
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '../lib/ThemeContext';
 import { useAppData } from '../lib/AppDataContext';
-import { usePersistentState } from '../lib/storage';
+import { useOnboarded } from '../lib/onboardingFlag';
 import { fonts } from '../lib/theme';
 import { compoundByName } from '../lib/compounds';
 import { DosrLogo, DosrWordmark } from '../components/Brand';
@@ -258,8 +258,9 @@ function GoalChip({
 export default function Onboarding() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { setUserName, nickname, addProtocol, setNutritionGoals, setDemographics } = useAppData();
-  const [, setOnboarded] = usePersistentState<boolean>('onboarded', false);
+  const { setUserName, nickname, protocols, addProtocol, setNutritionGoals, setDemographics } =
+    useAppData();
+  const { setOnboarded } = useOnboarded();
   const win = useWinFeedback();
 
   const [step, setStep] = useState(0);
@@ -268,7 +269,6 @@ export default function Onboarding() {
   const [goals, setGoals] = useState<string[]>([]);
   const [current, setCurrent] = useState<string[]>([]);
   const [starter, setStarter] = useState<string | null>(null);
-  const [csvName] = useState('');
 
   // Demographics
   const [age, setAge] = useState(28);
@@ -315,8 +315,12 @@ export default function Onboarding() {
     setDemographics({ age, gender: gender as 'male' | 'female' | null, heightCm: cm, weightKg: kg });
     if (gender) setNutritionGoals(computeNutritionGoals());
     // Seed Stack 1 with whatever the user is already running, or the starter.
+    // Skipped if a "Stack 1" already exists: finish() is reachable more than
+    // once (re-run onboarding, a redirect bouncing back into it), and each pass
+    // used to append another identical protocol.
     const compounds = current.length ? current : starter ? STARTER_PROTOCOLS[starter].cmpds : [];
-    if (compounds.length > 0) {
+    const hasStackOne = protocols.some((p) => p.name === 'Stack 1');
+    if (compounds.length > 0 && !hasStackOne) {
       const items = compounds.map((nm) => {
         const cmp = compoundByName(nm);
         const dose =
@@ -1004,7 +1008,7 @@ export default function Onboarding() {
               </View>
             )}
 
-            {/* ── Step 4 — current compounds + CSV ─────────────────────── */}
+            {/* ── Step 4 — current compounds ───────────────────────────── */}
             {step === 4 && (
               <View>
                 <Text style={stepTitle}>Currently running anything?</Text>
@@ -1042,58 +1046,6 @@ export default function Onboarding() {
                       </Pressable>
                     );
                   })}
-                </View>
-
-                {/* CSV import — web-only <input type="file">; the web build never
-                    used the result, so this is a visual-only no-op. */}
-                <View
-                  style={{
-                    marginTop: 24,
-                    paddingTop: 20,
-                    borderTopWidth: 1,
-                    borderTopColor: colors.border,
-                  }}
-                >
-                  <Text style={[fieldLabel, { marginBottom: 10 }]}>Or import from spreadsheet</Text>
-                  <Pressable
-                    onPress={() => {
-                      /* TODO: spreadsheet import — deferred (web used a browser file picker) */
-                    }}
-                    style={{
-                      width: '100%',
-                      backgroundColor: colors.card,
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                      borderStyle: 'dashed',
-                      borderRadius: 12,
-                      paddingVertical: 14,
-                      alignItems: 'center',
-                      gap: 5,
-                    }}
-                  >
-                    <Icon name="save" size={20} color={csvName ? colors.em : colors.mutedHi} />
-                    <Text
-                      style={{
-                        fontSize: 12.5,
-                        fontWeight: '700',
-                        fontFamily: fonts.bold,
-                        color: csvName ? colors.em : colors.text,
-                        letterSpacing: -0.125,
-                      }}
-                    >
-                      {csvName || 'Upload CSV'}
-                    </Text>
-                    <Text
-                      style={{
-                        fontSize: 10.5,
-                        color: colors.mutedHi,
-                        fontFamily: fonts.regular,
-                        fontWeight: '500',
-                      }}
-                    >
-                      name, dose, frequency, half-life
-                    </Text>
-                  </Pressable>
                 </View>
 
                 <View style={{ marginTop: 24 }}>{primaryBtn('Continue', next)}</View>
