@@ -238,7 +238,7 @@ export function BloodworkUploadSheet({
       const found = extractFromText(text);
       if (Object.keys(found).length === 0) {
         setScanError(
-          "I couldn't read any markers from this file — looks like a scanned image. Manual entry will be quicker.",
+          "I couldn't pull any marker values out of that file. Most lab PDFs store their text compressed in a way I can't read yet — try a photo of the report instead, or enter the values by hand.",
         );
         setStage('pick');
         haptic('error');
@@ -412,7 +412,7 @@ export function BloodworkUploadSheet({
   const headerSub = showConsent
     ? 'Before we scan your photo'
     : stage === 'pick'
-      ? 'Upload a PDF or enter values manually'
+      ? 'Upload a file, snap a photo, or enter manually'
       : stage === 'scanning'
         ? filename
         : stage === 'manual'
@@ -566,7 +566,7 @@ export function BloodworkUploadSheet({
                           letterSpacing: -0.21,
                         }}
                       >
-                        Upload lab PDF
+                        Upload lab file
                       </Text>
                       <Text
                         style={{
@@ -578,8 +578,8 @@ export function BloodworkUploadSheet({
                           textAlign: 'center',
                         }}
                       >
-                        PDF or text export from Quest, LabCorp, Marek,{'\n'}
-                        or any portal. Markers extracted automatically.
+                        TXT or CSV exports read reliably. PDFs often{'\n'}
+                        can&apos;t be read directly — try a photo if so.
                       </Text>
                     </View>
                   </Pressable>
@@ -715,8 +715,9 @@ export function BloodworkUploadSheet({
                         lineHeight: 16,
                       }}
                     >
-                      Works best on text-based lab PDFs (most online portal exports). Scanned image
-                      PDFs aren&apos;t yet readable on-device — use manual entry for those.
+                      Reading text straight out of a PDF is limited right now — most lab PDFs store
+                      it in a format we can&apos;t extract yet. TXT and CSV exports do work. For a
+                      PDF, photographing the report or typing the values in is the reliable route.
                     </Text>
                   </View>
                 </>

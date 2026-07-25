@@ -1115,7 +1115,7 @@ function BloodworkView() {
               textAlign: 'center',
             }}
           >
-            Drop in a lab PDF and I&apos;ll pull the markers for you.
+            Add your labs — snap a photo, upload a file, or type them in.
           </Text>
           <Text
             style={{
