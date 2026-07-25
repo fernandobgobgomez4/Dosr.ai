@@ -63,6 +63,35 @@ const EXP_OPTIONS = [
 
 const TOTAL = 7;
 
+// Bounds for the height/weight boxes, per unit. Wide enough for real users at
+// both ends — a 4'0" adult, a 250 lb bodybuilder — without accepting a typo
+// (a stray extra digit) as a body stat. Only ever applied on blur/submit;
+// clamping mid-keystroke is what made these fields impossible to edit.
+const FIELD_LIMITS = {
+  ft: { min: 4, max: 7 },
+  in: { min: 0, max: 11 },
+  cm: { min: 120, max: 250 },
+  lb: { min: 60, max: 500 },
+  kg: { min: 30, max: 225 },
+} as const;
+
+type FieldUnit = keyof typeof FIELD_LIMITS;
+
+// Strip anything that isn't a digit. Deliberately does NOT parse: the field
+// holds the raw string the user typed, INCLUDING '', so a box can actually be
+// emptied. number-pad still lets a paste (or an Android IME) deliver letters.
+const digitsOnly = (t: string) => t.replace(/[^0-9]/g, '');
+
+// Parse + clamp. null means "not filled in yet" so callers can tell an empty
+// box from a real number — the distinction the old `parseInt(t) || 5` erased.
+const readField = (raw: string, unit: FieldUnit): number | null => {
+  if (raw.trim() === '') return null;
+  const n = parseInt(raw, 10);
+  if (Number.isNaN(n)) return null;
+  const { min, max } = FIELD_LIMITS[unit];
+  return Math.min(max, Math.max(min, n));
+};
+
 type NutritionGoals = { cal: number; p: number; c: number; f: number; fib: number; water: number };
 
 // One progress pill in the header — the active step's pill widens to 18px.
@@ -273,13 +302,46 @@ export default function Onboarding() {
   // Demographics
   const [age, setAge] = useState(28);
   const [gender, setGender] = useState<string | null>(null);
+  // Height/weight are held as the RAW STRING being typed, not as numbers. A
+  // numeric state forces the box to re-render whatever the last parse produced,
+  // so backspacing to empty wrote the default straight back in — the field
+  // could never be cleared. Parsing and clamping happen on blur and on submit.
   const [heightUnit, setHeightUnit] = useState<'ft' | 'cm'>('ft');
-  const [heightFt, setHeightFt] = useState(5);
-  const [heightIn, setHeightIn] = useState(10);
-  const [heightCm, setHeightCm] = useState(178);
+  const [heightFt, setHeightFt] = useState('5');
+  const [heightIn, setHeightIn] = useState('10');
+  const [heightCm, setHeightCm] = useState('178');
   const [weightUnit, setWeightUnit] = useState<'lb' | 'kg'>('lb');
-  const [weightLb, setWeightLb] = useState(180);
-  const [weightKg, setWeightKg] = useState(82);
+  const [weightLb, setWeightLb] = useState('180');
+  const [weightKg, setWeightKg] = useState('82');
+
+  // Blur commits: normalize what's there (drop leading zeros, clamp into
+  // range), but leave an empty box empty — snapping a blank field back to a
+  // default on blur is the same silent overwrite, just later.
+  const commitField =
+    (raw: string, unit: FieldUnit, set: (v: string) => void) => () => {
+      const n = readField(raw, unit);
+      set(n === null ? '' : String(n));
+    };
+
+  // Resolved body stats in the units the app actually stores (cm/kg), or null
+  // while the active fields aren't usable yet. Inches left blank counts as 0 so
+  // a flat "6 ft" is a complete answer; feet itself is required.
+  const ftValue = readField(heightFt, 'ft');
+  const inValue = readField(heightIn, 'in');
+  const resolvedHeightCm =
+    heightUnit === 'ft'
+      ? ftValue === null
+        ? null
+        : Math.round((ftValue * 12 + (inValue ?? 0)) * 2.54)
+      : readField(heightCm, 'cm');
+  const resolvedWeightKg =
+    weightUnit === 'lb'
+      ? (() => {
+          const lb = readField(weightLb, 'lb');
+          return lb === null ? null : Math.round(lb / 2.205);
+        })()
+      : readField(weightKg, 'kg');
+  const bodyStatsReady = resolvedHeightCm !== null && resolvedWeightKg !== null;
 
   const next = () => setStep((s) => Math.min(TOTAL - 1, s + 1));
   const back = () => setStep((s) => Math.max(0, s - 1));
@@ -289,10 +351,10 @@ export default function Onboarding() {
   const toggleCmp = (n: string) =>
     setCurrent((c) => (c.includes(n) ? c.filter((x) => x !== n) : [...c, n]));
 
-  // Mifflin-St Jeor BMR → TDEE → macro targets.
-  const computeNutritionGoals = (): NutritionGoals => {
-    const cm = heightUnit === 'ft' ? Math.round((heightFt * 12 + heightIn) * 2.54) : heightCm;
-    const kg = weightUnit === 'lb' ? Math.round(weightLb / 2.205) : weightKg;
+  // Mifflin-St Jeor BMR → TDEE → macro targets. Takes the already-resolved
+  // cm/kg rather than re-deriving them, so it can't disagree with what finish()
+  // stores in demographics.
+  const computeNutritionGoals = (cm: number, kg: number): NutritionGoals => {
     const bmr =
       gender === 'female'
         ? 10 * kg + 6.25 * cm - 5 * age - 161
@@ -309,11 +371,14 @@ export default function Onboarding() {
   };
 
   const finish = () => {
-    const cm = heightUnit === 'ft' ? Math.round((heightFt * 12 + heightIn) * 2.54) : heightCm;
-    const kg = weightUnit === 'lb' ? Math.round(weightLb / 2.205) : weightKg;
+    // Step 2's Continue is gated on bodyStatsReady, so these are populated by
+    // the time finish() is reachable; the fallbacks are purely defensive and
+    // match the previous defaults.
+    const cm = resolvedHeightCm ?? 178;
+    const kg = resolvedWeightKg ?? 82;
     setUserName(name.trim());
     setDemographics({ age, gender: gender as 'male' | 'female' | null, heightCm: cm, weightKg: kg });
-    if (gender) setNutritionGoals(computeNutritionGoals());
+    if (gender) setNutritionGoals(computeNutritionGoals(cm, kg));
     // Seed Stack 1 with whatever the user is already running, or the starter.
     // Skipped if a "Stack 1" already exists: finish() is reachable more than
     // once (re-run onboarding, a redirect bouncing back into it), and each pass
@@ -877,8 +942,13 @@ export default function Onboarding() {
                       <View style={numBox}>
                         <TextInput
                           keyboardType="number-pad"
-                          value={String(heightFt)}
-                          onChangeText={(t) => setHeightFt(parseInt(t, 10) || 5)}
+                          value={heightFt}
+                          onChangeText={(t) => setHeightFt(digitsOnly(t))}
+                          onBlur={commitField(heightFt, 'ft', setHeightFt)}
+                          selectTextOnFocus
+                          maxLength={1}
+                          placeholder="5"
+                          placeholderTextColor={colors.muted}
                           style={numInput}
                         />
                         <Text style={unitSuffix}>ft</Text>
@@ -886,8 +956,13 @@ export default function Onboarding() {
                       <View style={numBox}>
                         <TextInput
                           keyboardType="number-pad"
-                          value={String(heightIn)}
-                          onChangeText={(t) => setHeightIn(parseInt(t, 10) || 0)}
+                          value={heightIn}
+                          onChangeText={(t) => setHeightIn(digitsOnly(t))}
+                          onBlur={commitField(heightIn, 'in', setHeightIn)}
+                          selectTextOnFocus
+                          maxLength={2}
+                          placeholder="0"
+                          placeholderTextColor={colors.muted}
                           style={numInput}
                         />
                         <Text style={unitSuffix}>in</Text>
@@ -897,8 +972,13 @@ export default function Onboarding() {
                     <View style={numBox}>
                       <TextInput
                         keyboardType="number-pad"
-                        value={String(heightCm)}
-                        onChangeText={(t) => setHeightCm(parseInt(t, 10) || 178)}
+                        value={heightCm}
+                        onChangeText={(t) => setHeightCm(digitsOnly(t))}
+                        onBlur={commitField(heightCm, 'cm', setHeightCm)}
+                        selectTextOnFocus
+                        maxLength={3}
+                        placeholder="178"
+                        placeholderTextColor={colors.muted}
                         style={numInput}
                       />
                       <Text style={unitSuffix}>cm</Text>
@@ -923,8 +1003,13 @@ export default function Onboarding() {
                     <View style={numBox}>
                       <TextInput
                         keyboardType="number-pad"
-                        value={String(weightLb)}
-                        onChangeText={(t) => setWeightLb(parseInt(t, 10) || 180)}
+                        value={weightLb}
+                        onChangeText={(t) => setWeightLb(digitsOnly(t))}
+                        onBlur={commitField(weightLb, 'lb', setWeightLb)}
+                        selectTextOnFocus
+                        maxLength={3}
+                        placeholder="180"
+                        placeholderTextColor={colors.muted}
                         style={numInput}
                       />
                       <Text style={unitSuffix}>lb</Text>
@@ -933,8 +1018,13 @@ export default function Onboarding() {
                     <View style={numBox}>
                       <TextInput
                         keyboardType="number-pad"
-                        value={String(weightKg)}
-                        onChangeText={(t) => setWeightKg(parseInt(t, 10) || 82)}
+                        value={weightKg}
+                        onChangeText={(t) => setWeightKg(digitsOnly(t))}
+                        onBlur={commitField(weightKg, 'kg', setWeightKg)}
+                        selectTextOnFocus
+                        maxLength={3}
+                        placeholder="82"
+                        placeholderTextColor={colors.muted}
                         style={numInput}
                       />
                       <Text style={unitSuffix}>kg</Text>
@@ -972,7 +1062,45 @@ export default function Onboarding() {
                   </View>
                 )}
 
-                {primaryBtn('Continue', next, under18 || !gender)}
+                {/* Blank height/weight blocks Continue rather than being
+                    back-filled with a default — 5'10"/180 lb silently standing
+                    in for a real body stat would feed the whole TDEE/macro
+                    calculation. Says why, so the disabled button isn't a
+                    mystery. */}
+                {!under18 && !bodyStatsReady && (
+                  <View
+                    style={{
+                      backgroundColor: 'rgba(251,191,36,0.1)',
+                      borderWidth: 1,
+                      borderColor: 'rgba(251,191,36,0.3)',
+                      borderRadius: 10,
+                      paddingVertical: 10,
+                      paddingHorizontal: 12,
+                      marginBottom: 14,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <Icon name="warn" size={14} color="#fbbf24" />
+                    <Text
+                      style={{
+                        flex: 1,
+                        fontSize: 11.5,
+                        color: '#fbbf24',
+                        fontFamily: fonts.bold,
+                        fontWeight: '600',
+                        lineHeight: 16,
+                      }}
+                    >
+                      {heightUnit === 'ft'
+                        ? 'Enter your height (4–7 ft) and weight to continue.'
+                        : 'Enter your height (120–250 cm) and weight to continue.'}
+                    </Text>
+                  </View>
+                )}
+
+                {primaryBtn('Continue', next, under18 || !gender || !bodyStatsReady)}
               </View>
             )}
 
