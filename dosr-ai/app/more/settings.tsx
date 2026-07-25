@@ -112,9 +112,10 @@ export default function SettingsScreen() {
     mascotChatter,
     setMascotChatter,
   } = useAppData();
-  // Dev-only QA entry point for the paywall (see __DEV__ row below). Opens the
-  // single app-wide <Paywall> rendered at the root via the global trigger.
-  const { presentPaywall } = useRevenueCat();
+  // Paywall access. `presentPaywall` opens the single app-wide <Paywall>
+  // rendered at the root; it drives both the production Upgrade row below
+  // (shown only to non-Pro users) and the __DEV__ QA preview row.
+  const { isPaid, presentPaywall } = useRevenueCat();
 
   // Daily reminder (local notification). Persisted under dosr_; the keys are
   // auto-cleaned on account deletion via the dosr_ filter, so no extra cleanup.
@@ -210,6 +211,61 @@ export default function SettingsScreen() {
             Settings
           </Text>
         </View>
+
+        {/* Upgrade — the always-available path to the paywall. Every other
+            trigger in the app is a usage gate (coach cap, history cutoff,
+            custom-compound cap, locked draws), so without this row a free user
+            who never hits a cap has no way to reach the purchase screen.
+            Hidden once the entitlement is active — never upsell an existing
+            Pro subscriber. */}
+        {!isPaid && (
+          <View>
+            <SectionTitle text="Subscription" colors={colors} />
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                presentPaywall();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Upgrade to Dosr.ai Pro"
+              style={{
+                backgroundColor: colors.emDim,
+                borderWidth: 1,
+                borderColor: colors.emLine,
+                borderRadius: 14,
+                paddingVertical: 14,
+                paddingHorizontal: 14,
+                minHeight: 44,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1 }}>
+                <Icon name="spark" size={15} color={colors.em} strokeWidth={2} />
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.em }}
+                  >
+                    Upgrade to Pro
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 10.5,
+                      fontFamily: fonts.regular,
+                      color: colors.mutedHi,
+                      marginTop: 2,
+                      lineHeight: 15,
+                    }}
+                  >
+                    Unlimited coach messages, full history, and data export.
+                  </Text>
+                </View>
+              </View>
+              <Icon name="chevR" size={15} color={colors.em} strokeWidth={2.2} />
+            </Pressable>
+          </View>
+        )}
 
         {/* Developer — temporary QA entry point, dev builds only (never ships). */}
         {__DEV__ && (
