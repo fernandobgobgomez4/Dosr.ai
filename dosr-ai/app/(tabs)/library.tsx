@@ -37,6 +37,7 @@ import { MechanismAnim, compoundMechType } from '../../components/MechanismAnim'
 import { Bounce } from '../../components/Bounce';
 import { useWinFeedback } from '../../components/winFeedback';
 import { SYMPTOMS, symIcon, type Symptom } from '../../lib/symptoms';
+import { parseLocalDate } from '../../lib/dates';
 
 // Free-tier cap: max custom compounds a free user can create (paid = unlimited).
 // (Locked product spec.) Enforced at the single add call site below — if a CSV/import
@@ -940,7 +941,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                         }}
                       >
                         {r.count}× logged · last{' '}
-                        {new Date(r.last).toLocaleDateString(undefined, {
+                        {parseLocalDate(r.last).toLocaleDateString(undefined, {
                           month: 'short',
                           day: 'numeric',
                         })}

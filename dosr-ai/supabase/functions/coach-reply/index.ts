@@ -140,7 +140,40 @@ type RequestBody = {
   message?: string;
   history?: Turn[];
   context?: Partial<CoachContext>;
+  // The caller's LOCAL calendar day ('YYYY-MM-DD') and IANA zone. This function
+  // runs on an always-UTC server, so deriving "today" here would be wrong for
+  // every user not on UTC (and a day ahead for the Americas all evening).
+  // Optional: older clients don't send it — see localDayFrom() for the fallback.
+  localDate?: string;
+  timeZone?: string;
 };
+
+// The day-key to treat as "today" for this request. Prefers the client's local
+// day; falls back to deriving it from the IANA zone; only then to server UTC.
+function localDayFrom(localDate?: string, timeZone?: string): string {
+  if (typeof localDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(localDate)) {
+    return localDate;
+  }
+  if (typeof timeZone === 'string' && timeZone) {
+    try {
+      // en-CA formats as YYYY-MM-DD.
+      return new Date().toLocaleDateString('en-CA', { timeZone });
+    } catch {
+      // fall through to UTC
+    }
+  }
+  return new Date().toISOString().split('T')[0];
+}
+
+// Shift a 'YYYY-MM-DD' day-key by n days, staying in day-key space. Date.UTC is
+// correct HERE (unlike for deriving "today") — both ends are already calendar
+// days, so UTC is just a DST-free arithmetic frame, not a timezone assumption.
+function shiftDayKey(dayKey: string, n: number): string {
+  const [y, m, d] = dayKey.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().split('T')[0];
+}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -152,7 +185,7 @@ function json(body: unknown, status = 200): Response {
 // Plain-text summary of the user's logged data, sent as a single leading user
 // turn so the model can reference real numbers. Defensive throughout — every
 // field is optional and the client's types are loose, so we never assume shape.
-function buildContextBlock(ctx: Partial<CoachContext>): string {
+function buildContextBlock(ctx: Partial<CoachContext>, todayStr: string): string {
   const isImperial = ctx.unitSystem === 'imperial';
   const wUnit = isImperial ? 'lb' : 'kg';
   const wDisp = (kg: number) =>
@@ -197,11 +230,12 @@ function buildContextBlock(ctx: Partial<CoachContext>): string {
 
   // ── Doses / adherence ───────────────────────────────────────────────────────
   const doses = ctx.doses || [];
-  const now = Date.now();
-  const todayStr = new Date().toISOString().split('T')[0];
-  const last7 = doses.filter(
-    (x) => now - new Date(x.date || 0).getTime() < 7 * 86400000,
-  ).length;
+  // `todayStr` is the CALLER's local day (passed in) — never derived here, which
+  // would give the server's UTC day. Dose dates are local 'YYYY-MM-DD' keys, so
+  // the 7-day window is a lexical compare on day-keys rather than ms arithmetic
+  // against a UTC-midnight parse.
+  const weekAgoStr = shiftDayKey(todayStr, -6);
+  const last7 = doses.filter((x) => (x.date || '') >= weekAgoStr).length;
   const todayCount = doses.filter((x) => x.date === todayStr).length;
   lines.push(
     `Doses: ${doses.length} logged total, ${last7} in the last 7 days, ${todayCount} today.`,
@@ -340,6 +374,8 @@ serve(async (req: Request) => {
 
   const ctx = payload.context ?? {};
   const history = Array.isArray(payload.history) ? payload.history : [];
+  // Caller's local calendar day — see localDayFrom(). Never `new Date()` here.
+  const todayStr = localDayFrom(payload.localDate, payload.timeZone);
 
   // ── Input caps (goal 4): bound message, history, and context before we send.
   const cappedMessage = message.slice(0, MSG_MAX_CHARS);
@@ -352,7 +388,7 @@ serve(async (req: Request) => {
     )
     .slice(-HISTORY_MAX_TURNS)
     .map((h) => ({ role: h.role, content: h.content.slice(0, TURN_MAX_CHARS) }));
-  const contextBlock = buildContextBlock(ctx).slice(0, CONTEXT_MAX_CHARS);
+  const contextBlock = buildContextBlock(ctx, todayStr).slice(0, CONTEXT_MAX_CHARS);
 
   // Build turns: leading context block (user) → prior history → new message (user).
   const rawTurns: Turn[] = [

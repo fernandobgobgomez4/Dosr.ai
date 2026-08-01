@@ -37,6 +37,7 @@ import {
 } from '../lib/bloodworkPanels';
 import { scanBloodworkPhoto } from '../lib/scanBloodwork';
 import { usePersistentState } from '../lib/storage';
+import { localDateStr } from '../lib/dates';
 import { Icon } from './Icon';
 import { Mascot } from './Mascot';
 import { Bounce } from './Bounce';
@@ -169,10 +170,7 @@ export function BloodworkUploadSheet({
   const [filename, setFilename] = useState('');
   const [extracted, setExtracted] = useState<Record<string, number | string>>({});
   // Local (not UTC) today, so the default never shows the wrong day near midnight.
-  const [drawDate, setDrawDate] = useState(() => {
-    const t = new Date();
-    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
-  });
+  const [drawDate, setDrawDate] = useState(localDateStr);
   const [drawLabel, setDrawLabel] = useState('');
   const [scanError, setScanError] = useState('');
   const [panelTab, setPanelTab] = useState<string>('hormones');

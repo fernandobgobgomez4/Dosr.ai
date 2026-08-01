@@ -3,6 +3,8 @@
 // the body figure is a hand-drawn pair of SVG paths (front + back), redrawn
 // for a clean, anatomically-proportioned look per user request.
 
+import { daysBetween, parseLocalDate } from './dates';
+
 export type InjectionSite = {
   id: string;
   name: string;
@@ -91,17 +93,15 @@ export const SITE_STATE_LABEL: Record<SiteState, string> = {
 
 export function daysSince(iso: string): number {
   // Difference in LOCAL calendar days (0 = same day = "today", 1 = yesterday,
-  // …). Computed from local midnights — not raw elapsed ms against a
-  // UTC-parsed timestamp — so "Used today" / "Resting" colour-code by the
-  // actual calendar day and don't drift by timezone or time-of-day.
-  // Math.round absorbs the ≤1h skew a DST boundary can put between two local
-  // midnights.
-  const d = new Date(iso);
+  // …) so "Used today" / "Resting" colour-code by the actual calendar day and
+  // don't drift by timezone or time-of-day.
+  //
+  // parseLocalDate (not `new Date(iso)`) matters because SiteLog.date is written
+  // as a full ISO instant in some paths and historically as a bare 'YYYY-MM-DD'
+  // in others — the bare form would parse as UTC midnight and read a day older.
+  const d = parseLocalDate(iso);
   if (isNaN(d.getTime())) return 0;
-  const logDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  return Math.round((today - logDay) / 86400000);
+  return daysBetween(d, new Date());
 }
 
 export type SiteStatus = {

@@ -31,6 +31,7 @@ import {
   type Goals,
 } from '../../lib/foods';
 import { useAppData } from '../../lib/AppDataContext';
+import { daysBetween, localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import {
   ACTIVITY_FACTORS,
   GOAL_FACTORS,
@@ -1498,21 +1499,20 @@ export default function NutritionScreen() {
   const [showGoals, setShowGoals] = useState(false);
   const [showDemographics, setShowDemographics] = useState(false);
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = localDateStr();
   const [viewDate, setViewDate] = useState(todayStr);
   const isToday = viewDate === todayStr;
 
-  const goDay = (delta: number) => {
-    const d = new Date(viewDate + 'T00:00:00');
-    d.setDate(d.getDate() + delta);
-    setViewDate(d.toISOString().split('T')[0]);
-  };
+  const goDay = (delta: number) => setViewDate(shiftDays(delta, parseLocalDate(viewDate)));
   const dayLabel = (() => {
     if (isToday) return 'Today';
-    const d = new Date(viewDate + 'T00:00:00');
-    const diffDays = Math.round((new Date(todayStr).getTime() - d.getTime()) / 86400000);
+    const diffDays = daysBetween(viewDate, todayStr);
     if (diffDays === 1) return 'Yesterday';
-    return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    return parseLocalDate(viewDate).toLocaleDateString(undefined, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    });
   })();
 
   const allFoods = useMemo(() => [...FOOD_DB, ...customFoods], [customFoods]);

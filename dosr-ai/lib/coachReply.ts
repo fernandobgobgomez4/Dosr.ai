@@ -37,6 +37,7 @@ import type { FoodLog, Goals } from './foods';
 import { FOOD_DB } from './foods';
 import { LIFT_EXERCISES, type LiftSession } from './lifts';
 import type { Demographics } from './demographics';
+import { localDateStr, shiftDays } from './dates';
 
 export type WeightEntry = { date: string; kg: number };
 
@@ -115,10 +116,13 @@ export function buildCoachReply(text: string, ctx: CoachContext): string {
   const wUnit = isImperial ? 'lb' : 'kg';
   const wDisp = (kg: number) => (isImperial ? (kg * 2.20462).toFixed(1) : kg.toFixed(1));
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = localDateStr();
   const now = Date.now();
 
-  const last7 = ctx.doses.filter((d) => now - new Date(d.date || 0).getTime() < 7 * 86400000);
+  // Lexical compare on local day-keys — `new Date(d.date)` reads a stored day as
+  // UTC midnight, which drops/keeps the wrong doses at the window edge.
+  const weekAgoStr = shiftDays(-6);
+  const last7 = ctx.doses.filter((d) => (d.date || '') >= weekAgoStr);
   const dosesToday = ctx.doses.filter((d) => d.date === todayStr).length;
   const totalDoses = ctx.doses.length;
   const myStacks = ctx.protocols || [];

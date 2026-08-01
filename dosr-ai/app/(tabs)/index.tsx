@@ -17,6 +17,7 @@ import Animated, {
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
 import { computeStreak, getScheduledToday, type Dose } from '../../lib/streak';
+import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { fonts, TYPE } from '../../lib/theme';
 import { MOTION } from '../../lib/motion';
@@ -31,8 +32,12 @@ import { LogModal, type LogModalPrefill } from '../../components/LogModal';
 import { useCelebrate } from '../../components/Celebration';
 
 // ISO-8601 week key — "YYYY-Www", used to dedupe distinct weeks tracked.
+// The Date.UTC normalization below is the standard ISO-week idiom (it makes the
+// week arithmetic DST-proof) — but it must be fed the date's LOCAL y/m/d, so the
+// input is parsed with parseLocalDate, not `new Date(dateStr)` (which would read
+// a stored 'YYYY-MM-DD' as UTC midnight and slide boundary doses a week over).
 function isoWeekKey(dateStr: string): string | null {
-  const d = new Date(dateStr);
+  const d = parseLocalDate(dateStr);
   if (isNaN(d.getTime())) return null;
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   const dayNum = t.getUTCDay() || 7;
@@ -130,7 +135,7 @@ export default function HomeScreen() {
     : hour < 22 ? 'Good evening'
     : 'Late night';
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = localDateStr();
   const scheduled = useMemo(() => getScheduledToday(protocols), [protocols]);
 
   const loggedTodaySet = useMemo(
@@ -186,7 +191,7 @@ export default function HomeScreen() {
   // the web build ran inside addDose (App.jsx.txt:18559) — kept here since the
   // RN addDose stays pure. Tiers escalate: inline "+1" → toast → milestone modal.
   const handleDoseSaved = (dose: Dose & { siteId?: string }) => {
-    const tStr = new Date().toISOString().split('T')[0];
+    const tStr = localDateStr();
     const dosesToday = (doses || []).filter((x) => x.date === tStr).length;
     const scheduledToday = scheduled.length;
     const willBeFirstToday = dosesToday === 0 && dose.date === tStr;
@@ -210,7 +215,11 @@ export default function HomeScreen() {
           siteId,
           compound: doseRest.peptide,
           dose: `${doseRest.amount ?? ''}${doseRest.unit ?? ''}`.trim() || '—',
-          date: doseRest.date,
+          // SiteLog.date is an INSTANT (full ISO timestamp) — that's what the
+          // Sites screen writes and what daysSince() rotation math expects.
+          // Writing the dose's bare 'YYYY-MM-DD' here made a site logged through
+          // the dose flow read a day older ("Resting" instead of "Used today").
+          date: new Date().toISOString(),
           route: doseRest.route ?? 'SubQ',
         },
       ]);

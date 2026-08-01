@@ -59,6 +59,7 @@ import {
   type WeightEntry,
 } from '../../lib/lifts';
 import { useAppData } from '../../lib/AppDataContext';
+import { localDateStr, parseLocalDate } from '../../lib/dates';
 
 // v-next: flip true once the Social PostComposer is wired so progress photos can
 // be shared (see the TODO in the photo-card footer). Until then the "Share"
@@ -67,7 +68,7 @@ const SOCIAL_SHARE_ENABLED = false;
 
 const kgToLb = (kg: number) => kg * 2.20462;
 const lbToKg = (lb: number) => lb / 2.20462;
-const todayStr = () => new Date().toISOString().split('T')[0];
+const todayStr = () => localDateStr();
 
 // ── Weight chart — draggable line+area graph ─────────────────────────────────
 function WeightChart({
@@ -2010,7 +2011,7 @@ export default function ProgressScreen() {
                       }}
                     >
                       {probed
-                        ? new Date(probed.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                        ? parseLocalDate(probed.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
                         : 'Latest weight'}
                     </Text>
                     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5, marginTop: 3 }}>
@@ -2280,7 +2281,7 @@ export default function ProgressScreen() {
                               letterSpacing: -0.05,
                             }}
                           >
-                            {new Date(p.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                            {parseLocalDate(p.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                           </Text>
                           {p.weightKg != null && (
                             <Text style={{ fontSize: 9.5, color: colors.em, fontFamily: fonts.mono, fontWeight: '600', marginTop: 1 }}>
@@ -2833,7 +2834,7 @@ export default function ProgressScreen() {
             {/* Caption — date, weight, position */}
             <View style={{ position: 'absolute', left: 0, right: 0, bottom: 46, alignItems: 'center', gap: 3 }}>
               <Text style={{ fontSize: 14, color: '#fff', fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.2 }}>
-                {new Date(photosNewest[viewerIdx].date).toLocaleDateString('en-US', {
+                {parseLocalDate(photosNewest[viewerIdx].date).toLocaleDateString('en-US', {
                   month: 'long',
                   day: 'numeric',
                   year: 'numeric',

@@ -13,21 +13,15 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { fonts } from '../lib/theme';
+import { localDateStr, shiftDays } from '../lib/dates';
 import { Icon } from './Icon';
 
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const pad = (n: number) => String(n).padStart(2, '0');
 const ymd = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
 
-const todayLocal = () => {
-  const t = new Date();
-  return ymd(t.getFullYear(), t.getMonth(), t.getDate());
-};
-const yesterdayLocal = () => {
-  const t = new Date();
-  t.setDate(t.getDate() - 1);
-  return ymd(t.getFullYear(), t.getMonth(), t.getDate());
-};
+const todayLocal = () => localDateStr();
+const yesterdayLocal = () => shiftDays(-1);
 
 function parseYmd(s: string): { y: number; m: number; d: number } {
   const parts = (s || '').split('-').map((x) => parseInt(x, 10));

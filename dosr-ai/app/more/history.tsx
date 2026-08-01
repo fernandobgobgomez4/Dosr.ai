@@ -25,6 +25,7 @@ import { MOTION } from '../../lib/motion';
 import { fonts } from '../../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES } from '../../lib/compounds';
 import { INJECTION_SITES } from '../../lib/sites';
+import { localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import type { Dose } from '../../lib/streak';
 import { Icon } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
@@ -54,22 +55,10 @@ const TEMPLATE =
 // 30-day rule is mirrored in components/CalendarView.tsx for the calendar tab.)
 const FREE_HISTORY_DAYS = 30;
 
-// Local 'YYYY-MM-DD' for a Date (device-local, NOT UTC) so the wall lines up with
-// the user's own calendar. Dose dates are stored in this format, so a lexical
-// `date >= cutoff` comparison is correct.
-function localDateStr(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-// Oldest date a FREE user can view in full: local today minus 30 days.
-function freeHistoryCutoff(): string {
-  const d = new Date();
-  d.setDate(d.getDate() - FREE_HISTORY_DAYS);
-  return localDateStr(d);
-}
+// Oldest date a FREE user can view in full: local today minus 30 days. Dose
+// dates are stored as local 'YYYY-MM-DD', so a lexical `date >= cutoff`
+// comparison is correct.
+const freeHistoryCutoff = () => shiftDays(-FREE_HISTORY_DAYS);
 
 // Split one CSV line into fields, honouring RFC-4180 quoting: fields may be
 // wrapped in double quotes, contain commas inside the quotes, and use "" for a
@@ -124,7 +113,7 @@ function parseCSV(text: string): CSVRow[] {
       const cols = splitCsvLine(line);
       const at = (col: string) => (idx(col) >= 0 ? cols[idx(col)] : undefined);
       return {
-        date: at('date') || new Date().toISOString().split('T')[0],
+        date: at('date') || localDateStr(),
         time: at('time') || '08:00',
         peptide: at('compound') || '',
         amount: at('amount') ?? '',
@@ -735,7 +724,7 @@ export default function DoseLogScreen() {
 
   const grouped = useMemo(() => {
     return doses.reduce<Record<string, Dose[]>>((acc, d) => {
-      const k = d.date || new Date().toISOString().split('T')[0];
+      const k = d.date || localDateStr();
       if (!acc[k]) acc[k] = [];
       acc[k].push(d);
       return acc;
@@ -747,13 +736,14 @@ export default function DoseLogScreen() {
     { l: 'Total', v: doses.length, c: colors.em },
     {
       l: 'This week',
-      v: doses.filter((d) => new Date(d.date || 0) > new Date(Date.now() - 7 * 864e5)).length,
+      // Lexical compare on local day-keys — `new Date(d.date)` would read the
+      // stored day as UTC midnight and misclassify the 7-day boundary.
+      v: doses.filter((d) => (d.date || '') >= shiftDays(-6)).length,
       c: colors.em,
     },
     {
       l: 'Today',
-      v: doses.filter((d) => (d.date || '').startsWith(new Date().toISOString().split('T')[0]))
-        .length,
+      v: doses.filter((d) => (d.date || '').startsWith(localDateStr())).length,
       c: colors.em,
     },
   ];
@@ -979,7 +969,7 @@ export default function DoseLogScreen() {
                       paddingLeft: 2,
                     }}
                   >
-                    {new Date(date).toLocaleDateString('en-US', {
+                    {parseLocalDate(date).toLocaleDateString('en-US', {
                       weekday: 'long',
                       month: 'short',
                       day: 'numeric',
@@ -1053,7 +1043,7 @@ export default function DoseLogScreen() {
                   paddingLeft: 2,
                 }}
               >
-                {new Date(date).toLocaleDateString('en-US', {
+                {parseLocalDate(date).toLocaleDateString('en-US', {
                   weekday: 'long',
                   month: 'short',
                   day: 'numeric',

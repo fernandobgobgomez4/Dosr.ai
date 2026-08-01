@@ -21,6 +21,7 @@ import { useSelectPop } from '../../components/SelectPop';
 import { MOTION } from '../../lib/motion';
 import { useAppData } from '../../lib/AppDataContext';
 import type { Protocol, ProtocolItem, CustomCompound } from '../../lib/AppDataContext';
+import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
 import { LIBRARY, CATEGORIES, type Compound } from '../../lib/compounds';
@@ -89,9 +90,7 @@ function titrationKeyFor(s: string | null | undefined): string {
 // without letting users pick "year 9999". Used as DatePickerField maxDate.
 function futureMaxDate(): string {
   const d = new Date();
-  d.setFullYear(d.getFullYear() + 10);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  return localDateStr(new Date(d.getFullYear() + 10, d.getMonth(), d.getDate()));
 }
 
 function UnitPill({ unit, sel, onPress }: { unit: Unit; sel: boolean; onPress: () => void }) {
@@ -1311,8 +1310,10 @@ function StackCard({
 }) {
   const { colors } = useTheme();
   const accent = accentFor(index, colors);
+  // startDate is either a full ISO instant (stack creation) or a bare
+  // 'YYYY-MM-DD' (cycle start) — parseLocalDate handles both as a local day.
   const dateLabel = protocol.startDate
-    ? new Date(protocol.startDate).toLocaleDateString()
+    ? parseLocalDate(protocol.startDate).toLocaleDateString()
     : 'Started recently';
   const cycleLabel = protocol.weeks ? `${protocol.weeks}wk cycle` : 'Ongoing';
   const showCycle =

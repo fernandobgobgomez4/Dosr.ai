@@ -12,6 +12,7 @@ import { usePersistentState } from '../lib/storage';
 import { haptic } from '../lib/haptics';
 import { fonts, TYPE } from '../lib/theme';
 import { LIBRARY, CATEGORIES } from '../lib/compounds';
+import { localDateStr, shiftDays } from '../lib/dates';
 import { Icon } from './Icon';
 
 type WeightEntry = { date: string; kg: number };
@@ -24,17 +25,7 @@ const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 // scope to keep the change within the two scoped files (see history.tsx for the
 // canonical copy — both must agree on FREE_HISTORY_DAYS).
 const FREE_HISTORY_DAYS = 30;
-function localDateStr(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-function freeHistoryCutoff(): string {
-  const d = new Date();
-  d.setDate(d.getDate() - FREE_HISTORY_DAYS);
-  return localDateStr(d);
-}
+const freeHistoryCutoff = () => shiftDays(-FREE_HISTORY_DAYS);
 
 // Per-day intensity → alpha hex suffix on the accent colour.
 function tintHex(cnt: number, accent: string, fallback: string): string {
@@ -71,8 +62,10 @@ export function CalendarView() {
   const wDisp = (kg: number) => (isImperial ? kg * 2.20462 : kg).toFixed(1);
   const wUnit = isImperial ? 'lb' : 'kg';
 
-  // Use the same date-key format the rest of the app uses for doses.
-  const keyFor = (d: number) => new Date(shown.y, shown.m, d).toISOString().split('T')[0];
+  // Use the same date-key format the rest of the app uses for doses. Must be
+  // localDateStr: toISOString() on a local-midnight Date shifts every cell a day
+  // earlier for UTC+ users, putting the whole heatmap on the wrong squares.
+  const keyFor = (d: number) => localDateStr(new Date(shown.y, shown.m, d));
 
   // Group doses + weights by date once.
   const dosesByDate = useMemo(() => {

@@ -43,6 +43,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, TYPE, type Palette } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
+import { localDateStr } from '../../lib/dates';
 import { uploadImage } from '../../lib/storageUploads';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { computeStreak } from '../../lib/streak';
@@ -584,7 +585,7 @@ export default function ProfileScreen() {
           );
         }
       }
-      const stamp = new Date().toISOString().split('T')[0];
+      const stamp = localDateStr();
       await shareFile(`dosrai_protocols_${stamp}.csv`, rows.join('\n'), 'text/csv');
     } catch (e) {
       Alert.alert('Export failed', e instanceof Error ? e.message : 'Unknown error');
@@ -612,7 +613,7 @@ export default function ProfileScreen() {
         bloodworkDraws: bloodworkDraws ?? [],
         siteLogs: siteLogs ?? [],
       };
-      const stamp = new Date().toISOString().split('T')[0];
+      const stamp = localDateStr();
       await shareFile(
         `dosrai_logs_${stamp}.json`,
         JSON.stringify(payload, null, 2),

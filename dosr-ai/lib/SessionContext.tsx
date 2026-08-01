@@ -65,6 +65,7 @@ import {
   pullNutritionPrefs,
   pushNutritionPrefs,
 } from './nutritionSync';
+import { localDateStr } from './dates';
 import { pullDemographics, pushDemographics } from './demographicsSync';
 import { pullSettings, pushSettings } from './settingsSync';
 import { useTheme } from './ThemeContext';
@@ -197,6 +198,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setNutritionGoals,
     water,
     setWater,
+    waterDate,
+    setWaterDate,
     foodFavorites,
     setFoodFavorites,
     demographics,
@@ -600,7 +603,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullNutritionPrefs(userId);
       if (!active || !cloud) return;
       if (cloud.goals) setNutritionGoals(cloud.goals);
-      if (typeof cloud.water === 'number') setWater(cloud.water);
+      // Water is a TODAY-only counter: adopt the cloud value only when the cloud
+      // row was written on this same local day (another device, same day).
+      // A stale day-key — or null, on rows predating migration 0022 — means the
+      // count has expired, so leave the local (already-zeroed) value alone.
+      const today = localDateStr();
+      const cloudWaterIsToday = cloud.waterDate === today;
+      if (cloudWaterIsToday && typeof cloud.water === 'number') {
+        setWaterDate(today);
+        setWater(cloud.water);
+      }
       // Favorites are set-like — union local + cloud so neither side loses one.
       const mergedFavs = Array.from(new Set([...foodFavorites, ...cloud.favorites]));
       setFoodFavorites(mergedFavs);
@@ -608,10 +620,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const localOnly =
         !cloud.goals ||
         cloud.water == null ||
+        !cloudWaterIsToday ||
         foodFavorites.some((fav) => !cloud.favorites.includes(fav));
       nutritionPrefsSnapshotRef.current = localOnly
         ? ''
-        : JSON.stringify({ goals: cloud.goals, water: cloud.water, favorites: mergedFavs });
+        : JSON.stringify({
+            goals: cloud.goals,
+            water: cloud.water,
+            waterDate: cloud.waterDate,
+            favorites: mergedFavs,
+          });
       setNutritionPrefsSyncReady(true);
     })();
     (async () => {
@@ -919,17 +937,27 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror nutrition prefs (goals + water + favorites) up (jsonb upsert) ──
   useEffect(() => {
     if (!userId || !hydrated || !nutritionPrefsSyncReady) return;
-    const current = JSON.stringify({ goals: nutritionGoals, water, favorites: foodFavorites });
+    const current = JSON.stringify({
+      goals: nutritionGoals,
+      water,
+      waterDate,
+      favorites: foodFavorites,
+    });
     if (current === nutritionPrefsSnapshotRef.current) return;
     const t = setTimeout(() => {
-      pushNutritionPrefs(userId, { goals: nutritionGoals, water, favorites: foodFavorites })
+      pushNutritionPrefs(userId, {
+        goals: nutritionGoals,
+        water,
+        waterDate,
+        favorites: foodFavorites,
+      })
         .then((ok) => {
           if (ok) nutritionPrefsSnapshotRef.current = current;
         })
         .catch(() => {});
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, nutritionPrefsSyncReady, nutritionGoals, water, foodFavorites]);
+  }, [userId, hydrated, nutritionPrefsSyncReady, nutritionGoals, water, waterDate, foodFavorites]);
 
   // ── Mirror demographics up (debounced, echo-guarded, jsonb upsert) ────────
   useEffect(() => {

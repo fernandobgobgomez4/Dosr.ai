@@ -53,6 +53,7 @@ import { supabase } from '../../lib/supabase';
 import type { FoodLog, Goals } from '../../lib/foods';
 import type { LiftSession } from '../../lib/lifts';
 import type { Demographics } from '../../lib/demographics';
+import { deviceTimeZone, localDateStr } from '../../lib/dates';
 import { Mascot, type MascotPose } from '../../components/Mascot';
 import { Icon, type IconName } from '../../components/Icon';
 import { TAB_BAR_VISUAL_HEIGHT } from '../../components/TabBar';
@@ -63,12 +64,7 @@ const FREE_DAILY_LIMIT = 2;
 
 // Local calendar day as 'YYYY-MM-DD'. Uses the device's LOCAL date (not UTC) so
 // the daily cap resets at the user's own midnight, not UTC midnight.
-function todayStr(d = new Date()): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
+const todayStr = (d = new Date()) => localDateStr(d);
 
 // A prior conversation turn, in the shape the coach-reply Edge Function expects.
 type CoachTurn = { role: 'user' | 'assistant'; content: string };
@@ -88,7 +84,16 @@ async function getCloudCoachReply(
 ): Promise<string | null> {
   try {
     const { data, error } = await supabase.functions.invoke('coach-reply', {
-      body: { message: text, history, context: ctx },
+      // The function runs on an always-UTC server, so it can't derive the user's
+      // calendar day itself — "doses today" would be wrong for every non-UTC
+      // user. Send the device's local day-key and IANA zone and let it use ours.
+      body: {
+        message: text,
+        history,
+        context: ctx,
+        localDate: localDateStr(),
+        timeZone: deviceTimeZone(),
+      },
     });
     if (error) {
       console.warn('[coach-reply] edge function error:', error.message);

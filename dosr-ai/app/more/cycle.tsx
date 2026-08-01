@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData, type Protocol } from '../../lib/AppDataContext';
+import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { Card, EmptyState, PrimaryButton, ScreenScroll, SectionLabel } from '../../components/ui';
 import { Icon } from '../../components/Icon';
@@ -14,14 +15,14 @@ import { DatePickerField } from '../../components/DatePickerField';
 // Cycles can be planned ahead — let the picker reach a year into the future.
 const maxStartDate = () => {
   const t = new Date();
-  return `${t.getFullYear() + 1}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  return localDateStr(new Date(t.getFullYear() + 1, t.getMonth(), t.getDate()));
 };
 
 const DAY = 86400000;
-const todayISO = () => new Date().toISOString().split('T')[0];
+const todayISO = () => localDateStr();
 
 function fmt(date: string) {
-  const d = new Date(date);
+  const d = parseLocalDate(date);
   if (isNaN(d.getTime())) return '—';
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
@@ -43,7 +44,7 @@ function CycleCard({ stack }: { stack: Protocol }) {
   if (started && stack.startDate) {
     const startMs = new Date(stack.startDate).getTime();
     const endMs = startMs + weeks * 7 * DAY;
-    endLabel = fmt(new Date(endMs).toISOString().split('T')[0]);
+    endLabel = fmt(localDateStr(new Date(endMs)));
     const now = Date.now();
     daysElapsed = Math.max(0, Math.floor((now - startMs) / DAY));
     daysLeft = Math.max(0, Math.ceil((endMs - now) / DAY));

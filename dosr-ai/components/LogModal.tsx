@@ -20,6 +20,7 @@ import { haptic } from '../lib/haptics';
 import { fonts } from '../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES, type Compound } from '../lib/compounds';
 import type { CustomCompound, Protocol } from '../lib/AppDataContext';
+import { localDateStr } from '../lib/dates';
 import { Icon } from './Icon';
 import { Sparkles } from './Sparkles';
 import { DatePickerField } from './DatePickerField';
@@ -55,8 +56,7 @@ export function LogModal({
   prefill?: LogModalPrefill;
 }) {
   const { colors } = useTheme();
-  const t0 = new Date();
-  const today = `${t0.getFullYear()}-${String(t0.getMonth() + 1).padStart(2, '0')}-${String(t0.getDate()).padStart(2, '0')}`;
+  const today = localDateStr();
 
   const parsedPrefill = useMemo(() => {
     if (!prefill) return {};

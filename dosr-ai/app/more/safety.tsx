@@ -25,6 +25,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
+import { localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import type { Dose } from '../../lib/streak';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
@@ -265,7 +266,7 @@ function LogSymptomSheet({
   const [picked, setPicked] = useState<Symptom | null>(prefill);
   const [severity, setSeverity] = useState(5);
   const [notes, setNotes] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(localDateStr());
   const [time, setTime] = useState(new Date().toTimeString().slice(0, 5));
   const [linkDose, setLinkDose] = useState<number | null>(null);
   const [search, setSearch] = useState('');
@@ -1029,7 +1030,7 @@ function SymptomDetailSheet({
                 >
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 11.5, color: colors.text, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: -0.115 }}>
-                      {new Date(e.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · {e.time}
+                      {parseLocalDate(e.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · {e.time}
                     </Text>
                     {!!e.notes && (
                       <Text
@@ -1238,9 +1239,7 @@ export default function SymptomsScreen() {
   const symSparkline = (symId: string) => {
     const out: number[] = [];
     for (let d = 13; d >= 0; d--) {
-      const dt = new Date();
-      dt.setDate(dt.getDate() - d);
-      const dateStr = dt.toISOString().split('T')[0];
+      const dateStr = shiftDays(-d);
       const onDay = last14.filter((e) => e.symptomId === symId && e.date === dateStr);
       out.push(onDay.length === 0 ? 0 : Math.max(...onDay.map((e) => e.severity)));
     }
@@ -1759,7 +1758,7 @@ export default function SymptomsScreen() {
                               </Text>
                             </View>
                             <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 2, fontWeight: '500' }}>
-                              {new Date(e.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · {e.time}
+                              {parseLocalDate(e.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · {e.time}
                             </Text>
                             {!!e.notes && (
                               <Text
