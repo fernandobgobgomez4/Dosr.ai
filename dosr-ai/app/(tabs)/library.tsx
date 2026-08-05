@@ -44,11 +44,11 @@ import { parseLocalDate } from '../../lib/dates';
 // add-path is ever added (V1.1), the same cap must be applied there too.
 const FREE_CUSTOM_COMPOUND_LIMIT = 5;
 
-// FormSubmit endpoint — POSTs forward straight to the support inbox without
-// exposing the recipient address. First POST from a new endpoint requires
-// one-time confirmation by the inbox owner; after that every submission
-// relays instantly. Matches App.jsx:13677.
-const REQUEST_ENDPOINT = 'https://formsubmit.co/ajax/fernandobgobgomez4@gmail.com';
+// FormSubmit endpoint — POSTs forward straight to the support inbox. Uses the
+// hashed alias, NOT the plaintext address: anything here ships inside the app
+// bundle and is readable by anyone who unpacks the IPA/APK. Activated
+// 2026-08-05 and verified relaying. Was App.jsx:13677.
+const REQUEST_ENDPOINT = 'https://formsubmit.co/ajax/352cae952f8cca65e244f226cf4e80b7';
 
 const RISK_OPTIONS: ('Low' | 'Medium' | 'High')[] = ['Low', 'Medium', 'High'];
 const UNIT_OPTIONS = ['mcg', 'mg', 'g', 'IU', 'mL'];
@@ -1459,7 +1459,14 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
     try {
       const res = await fetch(REQUEST_ENDPOINT, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          // FormSubmit rejects any request without a Referer ("open this page
+          // through a web server"). RN's fetch sends none, so set it by hand —
+          // native fetch has no forbidden-header list, unlike a browser.
+          Referer: 'https://dosr.ai',
+        },
         body: JSON.stringify({
           Compound: name.trim(),
           Category: category,
@@ -1470,24 +1477,29 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
           _template: 'table',
         }),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      // FormSubmit returns { success: "true" } on success; first POST may
-      // need activation but still reaches the inbox queue, so treat any 2xx
-      // as success from the user's perspective.
+      // FormSubmit answers HTTP 200 even when it refuses the submission (missing
+      // Referer, form not activated), so status alone proves nothing — the body's
+      // success flag is the only real signal. A refused POST is NOT queued for
+      // later delivery; treating 2xx as sent silently loses the request.
+      const json = await res.json().catch(() => null);
+      if (!res.ok || json?.success !== 'true') {
+        throw new Error(json?.message ?? `HTTP ${res.status}`);
+      }
       setStatus('sent');
       haptic('success');
       setTimeout(() => onClose(), 2200);
     } catch {
       setStatus('error');
-      setErrMsg("I couldn't reach the server. Check your connection and try again.");
+      setErrMsg("We couldn't send your request. Please try again, or email us directly below.");
       haptic('error');
     }
   };
 
   // Fallback: open the user's mail app pre-addressed to support, prefilled with
-  // whatever they've typed. FormSubmit requires a one-time activation click on
-  // its very first POST per inbox; until that's done (or if the network is
-  // down) the in-app send can silently no-op — emailing direct always works.
+  // whatever they've typed. Covers a down network or a FormSubmit outage —
+  // emailing direct always works. Note this mailto DOES carry the plaintext
+  // address in the bundle; that's unavoidable for a mailto: and is the reason
+  // the POST path above uses the hashed alias instead.
   const emailFallback = () => {
     haptic('light');
     const subject = `Compound request: ${name.trim() || '(unnamed)'}`;
