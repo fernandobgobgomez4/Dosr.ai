@@ -1,9 +1,10 @@
 // Bloodwork Upload — 4-stage bottom sheet (pick → scanning → review/manual).
-// Ported from the web BloodworkUploadSheet (App.jsx:11601). RN-friendly PDF
-// text extraction: reads as base64, decodes to a latin-1 string, pulls text
-// between BT…ET PDF text-stream markers + parenthesized strings as a
-// fallback. Works on text-based lab portal exports (Quest, LabCorp, etc.);
-// image-only PDFs fall through to manual entry.
+// Ported from the web BloodworkUploadSheet (App.jsx:11601). File upload accepts
+// TXT/CSV lab-portal exports only and runs them through MARKER_PATTERNS on
+// device. PDF is deliberately NOT accepted in 1.0: the on-device extractor
+// never inflated compressed text streams, so it silently failed on nearly every
+// real lab PDF. PDF handling moves to the cloud path (scan-bloodwork) in 1.0.1 —
+// until then, photo/screenshot scan is the supported route for a PDF report.
 import React, { useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -55,28 +56,30 @@ type Stage = 'pick' | 'scanning' | 'review' | 'manual';
 
 // Marker text-pattern map — verbatim from App.jsx:11614. Each marker matches
 // common textual representations from US lab providers. Patterns are lenient.
+// NOTE: every alternation must be wrapped in (?:…) — a bare `a|b…(\d+)` makes
+// the capture group belong to the last branch only, so `a` matches with no value.
 const MARKER_PATTERNS: { id: string; patterns: RegExp[] }[] = [
   { id: 'tt',   patterns: [/testosterone[,\s]+total[^0-9-]{0,40}([0-9]{2,4}(?:\.[0-9]+)?)/i, /total\s+testosterone[^0-9-]{0,40}([0-9]{2,4}(?:\.[0-9]+)?)/i] },
   { id: 'ft',   patterns: [/free\s+testosterone[^0-9-]{0,40}([0-9]{1,4}(?:\.[0-9]+)?)/i, /testosterone[,\s]+free[^0-9-]{0,40}([0-9]{1,4}(?:\.[0-9]+)?)/i] },
   { id: 'e2',   patterns: [/estradiol(?:\s+sensitive)?[^0-9-]{0,40}([0-9]{1,3}(?:\.[0-9]+)?)/i, /\bE2\b[^0-9-]{0,30}([0-9]{1,3}(?:\.[0-9]+)?)/i] },
-  { id: 'shbg', patterns: [/shbg|sex\s+hormone\s+binding[^0-9-]{0,40}([0-9]{1,3}(?:\.[0-9]+)?)/i] },
-  { id: 'dht',  patterns: [/dihydrotestosterone|\bdht\b[^0-9-]{0,40}([0-9]{1,3}(?:\.[0-9]+)?)/i] },
+  { id: 'shbg', patterns: [/(?:shbg|sex\s+hormone\s+binding)[^0-9-]{0,40}([0-9]{1,3}(?:\.[0-9]+)?)/i] },
+  { id: 'dht',  patterns: [/(?:dihydrotestosterone|\bdht\b)[^0-9-]{0,40}([0-9]{1,3}(?:\.[0-9]+)?)/i] },
   { id: 'prl',  patterns: [/prolactin[^0-9-]{0,40}([0-9]{1,3}(?:\.[0-9]+)?)/i] },
-  { id: 'lh',   patterns: [/\blh\b|luteinizing\s+hormone[^0-9-]{0,40}([0-9]{1,3}(?:\.[0-9]+)?)/i] },
-  { id: 'fsh',  patterns: [/\bfsh\b|follicle\s+stimulating[^0-9-]{0,40}([0-9]{1,3}(?:\.[0-9]+)?)/i] },
+  { id: 'lh',   patterns: [/(?:\blh\b|luteinizing\s+hormone)[^0-9-]{0,40}([0-9]{1,3}(?:\.[0-9]+)?)/i] },
+  { id: 'fsh',  patterns: [/(?:\bfsh\b|follicle\s+stimulating)[^0-9-]{0,40}([0-9]{1,3}(?:\.[0-9]+)?)/i] },
   { id: 'prg',  patterns: [/progesterone[^0-9-]{0,40}([0-9]{1,3}(?:\.[0-9]+)?)/i] },
-  { id: 'tc',   patterns: [/cholesterol[,\s]+total|total\s+cholesterol[^0-9-]{0,40}([0-9]{2,4})/i] },
+  { id: 'tc',   patterns: [/(?:cholesterol[,\s]+total|total\s+cholesterol)[^0-9-]{0,40}([0-9]{2,4})/i] },
   { id: 'ldl',  patterns: [/\bldl\b(?:\s+cholesterol)?[^0-9-]{0,40}([0-9]{2,3})/i] },
   { id: 'hdl',  patterns: [/\bhdl\b(?:\s+cholesterol)?[^0-9-]{0,40}([0-9]{2,3})/i] },
   { id: 'tg',   patterns: [/triglycerides?[^0-9-]{0,40}([0-9]{2,4})/i] },
-  { id: 'alt',  patterns: [/\balt\b|alanine[^0-9-]{0,40}([0-9]{1,3})/i] },
-  { id: 'ast',  patterns: [/\bast\b|aspartate[^0-9-]{0,40}([0-9]{1,3})/i] },
-  { id: 'ggt',  patterns: [/\bggt\b|gamma[^0-9-]{0,40}([0-9]{1,3})/i] },
+  { id: 'alt',  patterns: [/(?:\balt\b|alanine)[^0-9-]{0,40}([0-9]{1,3})/i] },
+  { id: 'ast',  patterns: [/(?:\bast\b|aspartate)[^0-9-]{0,40}([0-9]{1,3})/i] },
+  { id: 'ggt',  patterns: [/(?:\bggt\b|gamma[\s-]*(?:glutamyl|gt\b))[^0-9-]{0,40}([0-9]{1,3})/i] },
   { id: 'glu',  patterns: [/glucose(?:\s+fasting)?[^0-9-]{0,40}([0-9]{2,3})/i] },
-  { id: 'a1c',  patterns: [/a1c|hemoglobin\s+a1c[^0-9-]{0,40}([0-9]{1,2}(?:\.[0-9]+)?)/i] },
-  { id: 'hct',  patterns: [/hematocrit|\bhct\b[^0-9-]{0,40}([0-9]{2}(?:\.[0-9]+)?)/i] },
-  { id: 'hgb',  patterns: [/hemoglobin|\bhgb\b[^0-9-]{0,40}([0-9]{1,2}(?:\.[0-9]+)?)/i] },
-  { id: 'crp',  patterns: [/\bcrp\b|c-reactive[^0-9-]{0,40}([0-9]{1,2}(?:\.[0-9]+)?)/i] },
+  { id: 'a1c',  patterns: [/(?:hemoglobin\s+a1c|a1c)[^0-9-]{0,40}([0-9]{1,2}(?:\.[0-9]+)?)/i] },
+  { id: 'hct',  patterns: [/(?:hematocrit|\bhct\b)[^0-9-]{0,40}([0-9]{2}(?:\.[0-9]+)?)/i] },
+  { id: 'hgb',  patterns: [/(?:hemoglobin(?!\s+a1c)|\bhgb\b)[^0-9-]{0,40}([0-9]{1,2}(?:\.[0-9]+)?)/i] },
+  { id: 'crp',  patterns: [/(?:\bcrp\b|c-reactive)[^0-9-]{0,40}([0-9]{1,2}(?:\.[0-9]+)?)/i] },
 ];
 
 function extractFromText(text: string): Record<string, number> {
@@ -94,29 +97,6 @@ function extractFromText(text: string): Record<string, number> {
     }
   });
   return found;
-}
-
-// Base64 → latin-1 string. Avoids polyfilling Buffer just for this.
-function base64ToLatin1(b64: string): string {
-  // Standard atob is available in Hermes / Expo.
-   
-  if (typeof atob === 'function') return atob(b64);
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-  const cleaned = b64.replace(/[^A-Za-z0-9+/=]/g, '');
-  let out = '';
-  for (let i = 0; i < cleaned.length; ) {
-    const e1 = chars.indexOf(cleaned[i++]);
-    const e2 = chars.indexOf(cleaned[i++]);
-    const e3 = chars.indexOf(cleaned[i++]);
-    const e4 = chars.indexOf(cleaned[i++]);
-    const c1 = (e1 << 2) | (e2 >> 4);
-    const c2 = ((e2 & 15) << 4) | (e3 >> 2);
-    const c3 = ((e3 & 3) << 6) | e4;
-    out += String.fromCharCode(c1);
-    if (e3 !== 64) out += String.fromCharCode(c2);
-    if (e4 !== 64) out += String.fromCharCode(c3);
-  }
-  return out;
 }
 
 // Reanimated shimmer band — same approach as the Interactions scan modal.
@@ -202,7 +182,7 @@ export function BloodworkUploadSheet({
     haptic('light');
     try {
       const res = await DocumentPicker.getDocumentAsync({
-        type: ['application/pdf', 'text/plain', 'text/csv'],
+        type: ['text/plain', 'text/csv'],
         copyToCacheDirectory: true,
       });
       if (res.canceled) return;
@@ -215,19 +195,11 @@ export function BloodworkUploadSheet({
 
       if (ext === 'txt' || ext === 'csv') {
         text = await FileSystem.readAsStringAsync(asset.uri);
-      } else if (ext === 'pdf') {
-        const b64 = await FileSystem.readAsStringAsync(asset.uri, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-        const raw = base64ToLatin1(b64);
-        // Extract PDF text-stream content (Begin/End Text markers)
-        const btMatches = raw.match(/BT\s+([\s\S]*?)\s+ET/g) || [];
-        text = btMatches.map((t) => t.replace(/[^\x20-\x7E\s]/g, ' ')).join(' ');
-        // Fallback: parenthesized strings (PDF text literals)
-        const parenMatches = raw.match(/\(([\x20-\x7E]{2,})\)/g) || [];
-        text += ' ' + parenMatches.map((p) => p.slice(1, -1)).join(' ');
       } else {
-        setScanError("I can only read PDF, TXT, or CSV files right now. Try a different format?");
+        // Still reachable: some Android providers ignore the MIME filter above.
+        setScanError(
+          "I can only read TXT or CSV exports as files. For a PDF or a paper report, take a photo or screenshot of it instead.",
+        );
         setStage('pick');
         haptic('error');
         return;
@@ -236,7 +208,7 @@ export function BloodworkUploadSheet({
       const found = extractFromText(text);
       if (Object.keys(found).length === 0) {
         setScanError(
-          "I couldn't pull any marker values out of that file. Most lab PDFs store their text compressed in a way I can't read yet — try a photo of the report instead, or enter the values by hand.",
+          "I couldn't pull any marker values out of that file. Take a photo or screenshot of the report instead — that reads far more reliably — or enter the values by hand.",
         );
         setStage('pick');
         haptic('error');
@@ -247,7 +219,7 @@ export function BloodworkUploadSheet({
       haptic('medium');
     } catch {
       setScanError(
-        'Something went wrong reading that file. Try a different export, or enter the values by hand.',
+        'Something went wrong reading that file. Take a photo or screenshot of the report instead, or enter the values by hand.',
       );
       setStage('pick');
       haptic('error');
@@ -267,8 +239,8 @@ export function BloodworkUploadSheet({
       if (!perm.granted) {
         setScanError(
           fromCamera
-            ? 'Camera access is needed to photograph your labs. Enable it in Settings, or upload a PDF / enter manually.'
-            : 'Photo access is needed. Enable it in Settings, or upload a PDF / enter manually.',
+            ? 'Camera access is needed to photograph your labs. Enable it in Settings, or upload a CSV / enter manually.'
+            : 'Photo access is needed to pick a lab image. Enable it in Settings, or upload a CSV / enter manually.',
         );
         haptic('error');
         return;
@@ -318,7 +290,7 @@ export function BloodworkUploadSheet({
 
   // Consent chokepoint: BOTH scan buttons (Take a photo / Choose photo) call
   // pickPhoto, and pickPhoto is the ONLY path that reaches scanBloodworkPhoto
-  // (the PDF path and manual entry never send) — so this one guard covers every
+  // (file upload and manual entry never send) — so this one guard covers every
   // send path. If consent isn't granted yet (or hasn't hydrated), swap the sheet
   // to the inline consent panel and bail: no camera/library launch and no file
   // read happen.
@@ -576,8 +548,8 @@ export function BloodworkUploadSheet({
                           textAlign: 'center',
                         }}
                       >
-                        TXT or CSV exports read reliably. PDFs often{'\n'}
-                        can&apos;t be read directly — try a photo if so.
+                        TXT or CSV exports only. For a PDF or a{'\n'}
+                        paper report, use the photo scan below.
                       </Text>
                     </View>
                   </Pressable>
@@ -713,9 +685,9 @@ export function BloodworkUploadSheet({
                         lineHeight: 16,
                       }}
                     >
-                      Reading text straight out of a PDF is limited right now — most lab PDFs store
-                      it in a format we can&apos;t extract yet. TXT and CSV exports do work. For a
-                      PDF, photographing the report or typing the values in is the reliable route.
+                      File upload reads TXT and CSV lab exports. PDF isn&apos;t supported yet. For a
+                      PDF, a paper report, or a portal screenshot, take a clear photo of it — that
+                      path reads reliably — or type the values in.
                     </Text>
                   </View>
                 </>

@@ -273,7 +273,7 @@ export function buildCoachReply(text: string, ctx: CoachContext): string {
 
   // ── Bloodwork ──────────────────────────────────────────────────────────────
   if (lc.includes('blood') || lc.includes('lab') || lc.includes('hct') || lc.includes('e2')) {
-    return "Upload a lab PDF on the Bloodwork screen and I'll walk through each flagged marker — what it means, what tends to drive it, and what to do about it. Without numbers I can't give you anything useful.";
+    return "Snap a photo or screenshot of your lab report on the Bloodwork screen and I'll walk through each flagged marker — what it means, what tends to drive it, and what to do about it. Without numbers I can't give you anything useful.";
   }
 
   // ── Mood / motivation — kept short, no fake hype ───────────────────────────

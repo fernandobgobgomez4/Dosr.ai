@@ -1323,7 +1323,7 @@ function BloodworkView() {
                 <ActionTile
                   icon="save"
                   label="Upload Lab"
-                  sublabel="PDF, photo, screenshot"
+                  sublabel="Photo, screenshot, or CSV"
                   onPress={() => {
                     haptic('light');
                     setShowUpload(true);
