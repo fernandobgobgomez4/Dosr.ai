@@ -32,6 +32,15 @@ import { useWinFeedback } from '../../components/winFeedback';
 import { Bounce } from '../../components/Bounce';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { PROTOCOL_TEMPLATES, type ProtocolTemplate } from '../../lib/protocolTemplates';
+import { useRevenueCat } from '../../lib/RevenueCatContext';
+
+// Free-tier cap: max stacks (= Protocols) a free user can create; paid = unlimited.
+// (Locked product spec — the same cap is mirrored in app/(tabs)/library.tsx for the
+// "New stack" path in the compound detail sheet. Both must agree on FREE_STACK_LIMIT.)
+//
+// Deliberately NOT enforced in app/onboarding.tsx: a brand-new user must be able to
+// create their first stack during setup without ever meeting the paywall.
+const FREE_STACK_LIMIT = 2;
 
 const FREQ_OPTIONS = [
   'Daily',
@@ -1488,6 +1497,20 @@ export default function StacksScreen() {
   const router = useRouter();
   const { protocols, addProtocol, removeProtocol, duplicateProtocol, reorderProtocol } = useAppData();
   const win = useWinFeedback();
+  const { isPaid, presentPaywall } = useRevenueCat();
+
+  // Free-tier stack cap. Returns true (and opens the paywall) when this creation
+  // must be blocked, so every add path early-returns on a single call. Paid users
+  // always get false. Editing/duplicating existing stacks is intentionally NOT
+  // capped here — duplicate goes through the same check at its own call site.
+  const stackCapBlocked = () => {
+    if (!isPaid && protocols.length >= FREE_STACK_LIMIT) {
+      haptic('light');
+      presentPaywall();
+      return true;
+    }
+    return false;
+  };
 
   const [showCreate, setShowCreate] = useState(false);
   const [showTemplate, setShowTemplate] = useState<ProtocolTemplate | null>(null);
@@ -1551,7 +1574,10 @@ export default function StacksScreen() {
             </View>
           </View>
           <Bounce
-            onPress={() => setShowCreate(true)}
+            onPress={() => {
+              if (stackCapBlocked()) return;
+              setShowCreate(true);
+            }}
             hitSlop={6}
             style={{
               backgroundColor: colors.em,
@@ -1627,7 +1653,11 @@ export default function StacksScreen() {
                   haptic('light');
                   setEditingId(p.id);
                 }}
-                onDuplicate={() => duplicateProtocol(p.id)}
+                onDuplicate={() => {
+                  // Duplicating creates a NEW stack, so it must respect the same cap.
+                  if (stackCapBlocked()) return;
+                  duplicateProtocol(p.id);
+                }}
                 onRemove={() => {
                   haptic('medium');
                   removeProtocol(p.id);
@@ -1751,6 +1781,12 @@ export default function StacksScreen() {
         <CreateProtocolSheet
           onClose={() => setShowCreate(false)}
           onSave={(p) => {
+            // Defense in depth: the create button already blocks at the cap, but a
+            // sheet left open across a state change must not slip an add through.
+            if (stackCapBlocked()) {
+              setShowCreate(false);
+              return;
+            }
             addProtocol(p);
             win.milestone({
               title: 'Stack created!',
@@ -1767,6 +1803,10 @@ export default function StacksScreen() {
           template={showTemplate}
           onClose={() => setShowTemplate(null)}
           onAdopt={() => {
+            if (stackCapBlocked()) {
+              setShowTemplate(null);
+              return;
+            }
             addProtocol({
               name: showTemplate.name,
               items: showTemplate.items,

@@ -44,6 +44,12 @@ import { parseLocalDate } from '../../lib/dates';
 // add-path is ever added (V1.1), the same cap must be applied there too.
 const FREE_CUSTOM_COMPOUND_LIMIT = 5;
 
+// Free-tier cap: max stacks (= Protocols) a free user can create; paid = unlimited.
+// See app/more/stacks.tsx for the canonical copy — both must agree on FREE_STACK_LIMIT.
+// Enforced below on the "New stack" branch of handlePick only; adding a compound to
+// an EXISTING stack is never capped.
+const FREE_STACK_LIMIT = 2;
+
 // FormSubmit endpoint — POSTs forward straight to the support inbox. Uses the
 // hashed alias, NOT the plaintext address: anything here ships inside the app
 // bundle and is readable by anyone who unpacks the IPA/APK. Activated
@@ -323,6 +329,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
     symptomEntries,
     customSymptoms,
   } = useAppData();
+  const { isPaid, presentPaywall } = useRevenueCat();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [justAdded, setJustAdded] = useState<string | null>(null);
 
@@ -394,6 +401,14 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
     const item = { compound: compound.name, dose, freq: 'Daily' };
     let stackName: string;
     if (stackId === '__new__') {
+      // Free-tier cap: creating a new stack from the compound sheet counts the same
+      // as creating one on the Stacks screen. Upsell instead of adding.
+      if (!isPaid && protocols.length >= FREE_STACK_LIMIT) {
+        haptic('light');
+        setPickerOpen(false);
+        presentPaywall();
+        return;
+      }
       stackName = `Stack ${protocols.length + 1}`;
       addProtocol({ name: stackName, items: [item], weeks: 8 });
     } else {

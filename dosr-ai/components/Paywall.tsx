@@ -2,7 +2,8 @@
 // `visible` / `onClose`. Consumes useRevenueCat() only (NO direct
 // react-native-purchases import) so it compiles + runs in Expo Go.
 //
-// NOT wired into any screen yet — this just builds the component.
+// Mounted once app-wide in app/_layout.tsx; any screen opens it by calling
+// presentPaywall() from useRevenueCat().
 //
 // The hook's purchasePackage/restorePurchases return a PurchaseResult, so this
 // surfaces real failure messages inline. User cancellation (reason 'cancelled')
@@ -29,16 +30,26 @@ import { useRevenueCat } from '../lib/RevenueCatContext';
 
 type Plan = 'annual' | 'monthly';
 
+// Keep this as concrete as the FEATURES list below — no "insights"/"smarter"
+// claims that no shipped gate backs up.
 const SUBHEADLINE =
-  'Unlock the full toolkit — smarter coaching, deeper insights, and your data wherever you go.';
+  'Unlock the full toolkit — unlimited coaching, your complete history, and your data wherever you go.';
 
+// Every bullet here must map to a gate that actually ships. Do not add a line
+// for a feature that is unbuilt or ungated — see the Pro gate call sites:
+//   AI Coach ....... app/more/assistant.tsx (FREE_DAILY_LIMIT)
+//   Bloodwork ...... app/more/labs.tsx (FREE_DRAW_LIMIT)
+//   Stacks ......... app/more/stacks.tsx (FREE_STACK_LIMIT)
+//   Compounds ...... app/(tabs)/library.tsx (FREE_CUSTOM_COMPOUND_LIMIT)
+//   History ........ app/more/history.tsx (FREE_HISTORY_DAYS)
+//   Accent colors .. app/more/settings.tsx (accent picker)
+//   Export ......... app/(tabs)/profile.tsx (CSV + JSON)
 const FEATURES = [
-  'Unlimited AI Coach (Opus model)',
-  'AI insights & bloodwork interpretation',
-  'Advanced multi-metric charts',
-  'Unlimited stacks, compounds, history',
-  'In-app data export (CSV / JSON / PDF)',
-  'Custom themes',
+  'Unlimited AI Coach',
+  'Unlimited bloodwork records',
+  'Unlimited stacks, compounds & history',
+  'Custom accent colors',
+  'Export your data (CSV & JSON)',
 ];
 
 // Maps RevenueCat introPrice.periodUnit (DAY/WEEK/MONTH/YEAR) to a display word.

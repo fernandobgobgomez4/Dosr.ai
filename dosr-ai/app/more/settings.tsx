@@ -400,6 +400,12 @@ export default function SettingsScreen() {
                     sel={accentKey === k}
                     onPress={() => {
                       haptic('light');
+                      // Pro feature: accent colors. Free users get the upsell instead
+                      // of the swap (the palette itself stays on their current accent).
+                      if (!isPaid) {
+                        presentPaywall();
+                        return;
+                      }
                       setAccentKey(k);
                     }}
                   />
