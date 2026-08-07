@@ -11,7 +11,6 @@
     "extra": {
       "supabaseUrl": "https://jkyqoatqlfdmfvhnebfj.supabase.co",
       "supabaseAnonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpreXFvYXRxbGZkbWZ2aG5lYmZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc5NjQ2MzMsImV4cCI6MjA5MzU0MDYzM30.skecbIhzqw-ZlqGhuCLdhQQJ7M5_EFhE5ABgoudd8NM",
-
       "revenueCatApiKeyIos": "appl_mSbHnyXvvdaBCSFaPKQcplpAdYq",
       "revenueCatApiKeyAndroid": "goog_uExjUqdBhIwsyNbtGYwohSuVkMR",
       "router": {},
@@ -93,6 +92,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/007a299c-fe14-45d3-b196-33939a994744"
     }
   }
 }
