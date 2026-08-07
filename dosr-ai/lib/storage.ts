@@ -56,6 +56,13 @@ export function usePersistentState<T>(key: string, initial: T) {
   // If a peer already loaded this key, its cached value IS the current truth —
   // this instance is hydrated the moment it mounts.
   const [hydrated, setHydrated] = useState(() => valueCache.has(storageKey));
+  // WHICH key the `hydrated` state above describes. When `key` is dynamic (e.g.
+  // `onboarded:${userId}` once a session resolves), the re-hydrate effect below
+  // can only lower `hydrated` on the NEXT commit — so the render where the key
+  // changes would otherwise report the OLD key's value as hydrated, and a gate
+  // reading it acts on the wrong user's data. Comparing this ref to the current
+  // storageKey during render makes that window impossible to observe.
+  const hydratedKeyRef = useRef(valueCache.has(storageKey) ? storageKey : null);
 
   // Mirror of `value` readable outside the render cycle. Functional updaters
   // resolve against this rather than inside setValue's updater, which React can
@@ -103,6 +110,7 @@ export function usePersistentState<T>(key: string, initial: T) {
       const cached = valueCache.get(storageKey) as T;
       valueRef.current = cached;
       hydratedRef.current = true;
+      hydratedKeyRef.current = storageKey;
       dirtyRef.current = false;
       setValue(cached);
       setHydrated(true);
@@ -143,6 +151,7 @@ export function usePersistentState<T>(key: string, initial: T) {
         // it.
         if (!active) return;
         hydratedRef.current = true;
+        hydratedKeyRef.current = storageKey;
         setHydrated(true);
       });
 
@@ -182,5 +191,10 @@ export function usePersistentState<T>(key: string, initial: T) {
     [storageKey],
   );
 
-  return [value, setPersistentValue, hydrated] as const;
+  // Report hydration for the key being asked about RIGHT NOW. On the render
+  // where a dynamic key changes, `hydrated` still describes the previous key —
+  // and so does `value` — so the pair is only trustworthy when they agree.
+  // Static keys never trip this: the ref is set to the one and only storageKey
+  // on hydration and matches from then on.
+  return [value, setPersistentValue, hydrated && hydratedKeyRef.current === storageKey] as const;
 }
