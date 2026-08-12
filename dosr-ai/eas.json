@@ -25,6 +25,10 @@
         "ascAppId": "6789022725"
       }
     },
-    "production": {}
+    "production": {
+      "ios": {
+        "ascAppId": "6789022725"
+      }
+    }
   }
 }
