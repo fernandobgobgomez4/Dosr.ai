@@ -65,6 +65,10 @@ export function TabBar() {
   // a touch-and-release with no real movement resolves to "no sector" → close.
   const startRef = useRef<{ x: number; y: number } | null>(null);
   const lastHotRef = useRef(-1);
+  // True from the moment the finger lands until the wheel has been reset. It is
+  // what makes endWheel idempotent: the reset is fired from several termination
+  // paths, and only the first one that arrives does any work.
+  const gestureLiveRef = useRef(false);
 
   const sectorFor = useCallback(
     (x: number, y: number) => {
@@ -79,6 +83,7 @@ export function TabBar() {
     (x: number, y: number) => {
       startRef.current = { x, y };
       lastHotRef.current = -1;
+      gestureLiveRef.current = true;
       haptic('light');
       wheel.open();
     },
@@ -97,11 +102,18 @@ export function TabBar() {
     [sectorFor, wheel],
   );
 
+  // The one and only reset. Every termination path funnels here — a clean
+  // release, a failed or cancelled gesture, and a plain tap that never dragged.
+  // Close + full reset happen unconditionally, before the selection branch, so
+  // no outcome can leave the wheel stuck open. Safe to call more than once per
+  // gesture: after the first call `wasLive` is false and it does nothing.
   const endWheel = useCallback(
     (x: number, y: number) => {
-      const s = sectorFor(x, y);
+      const wasLive = gestureLiveRef.current;
+      const s = wasLive ? sectorFor(x, y) : -1;
       startRef.current = null;
       lastHotRef.current = -1;
+      gestureLiveRef.current = false;
       wheel.close();
       if (s >= 0) {
         haptic('medium');
@@ -110,31 +122,68 @@ export function TabBar() {
         const d = sectorDir(s);
         setTransitionDir(d.dx, d.dy);
         router.push(`/more/${WHEEL_ITEMS[s].route}` as never);
-      } else {
+      } else if (wasLive) {
         haptic('soft');
       }
     },
     [sectorFor, wheel, router],
   );
 
+  // The three handlers above are rebuilt whenever the wheel's state changes
+  // (they close over `wheel`). Feeding those straight to Gesture.Pan() handed
+  // GestureDetector a brand-new config on the very first frame of the touch and
+  // again on every wedge change, forcing RNGH to swap its UI-thread callbacks
+  // mid-gesture. Route them through a ref instead so the Gesture object below
+  // is built exactly once and is never churned while a finger is down.
+  const handlersRef = useRef({ beginWheel, trackWheel, endWheel });
+  handlersRef.current = { beginWheel, trackWheel, endWheel };
+
+  const onWheelBegin = useCallback((x: number, y: number) => {
+    handlersRef.current.beginWheel(x, y);
+  }, []);
+  const onWheelTrack = useCallback((x: number, y: number) => {
+    handlersRef.current.trackWheel(x, y);
+  }, []);
+  const onWheelEnd = useCallback((x: number, y: number) => {
+    handlersRef.current.endWheel(x, y);
+  }, []);
+
   // minDistance(0) so it activates the instant the finger touches the button.
+  //
+  // The reset is wired to onFinalize rather than onEnd, because RNGH skips
+  // onEnd when a gesture fails or is cancelled — which is exactly what a tap
+  // that never drags does. onTouchesUp/onTouchesCancelled are wired to the same
+  // handler as a second, independent delivery path: those arrive as touch
+  // events while onFinalize arrives as a state-change event, so losing one
+  // still resets the wheel. endWheel is idempotent (it no-ops once its live
+  // flag is cleared), so whichever lands first wins and the other does nothing.
   const morePan = useMemo(
     () =>
       Gesture.Pan()
         .minDistance(0)
         .onBegin((e) => {
           'worklet';
-          runOnJS(beginWheel)(e.absoluteX, e.absoluteY);
+          runOnJS(onWheelBegin)(e.absoluteX, e.absoluteY);
         })
         .onUpdate((e) => {
           'worklet';
-          runOnJS(trackWheel)(e.absoluteX, e.absoluteY);
+          runOnJS(onWheelTrack)(e.absoluteX, e.absoluteY);
+        })
+        .onTouchesUp((e) => {
+          'worklet';
+          const t = e.changedTouches[0];
+          if (t) runOnJS(onWheelEnd)(t.absoluteX, t.absoluteY);
+        })
+        .onTouchesCancelled((e) => {
+          'worklet';
+          const t = e.changedTouches[0];
+          if (t) runOnJS(onWheelEnd)(t.absoluteX, t.absoluteY);
         })
         .onFinalize((e) => {
           'worklet';
-          runOnJS(endWheel)(e.absoluteX, e.absoluteY);
+          runOnJS(onWheelEnd)(e.absoluteX, e.absoluteY);
         }),
-    [beginWheel, trackWheel, endWheel],
+    [onWheelBegin, onWheelTrack, onWheelEnd],
   );
 
   const tabButton = (

@@ -11,4 +11,8 @@
 // that only makes the visible "coming soon" nav entry + placeholder screen
 // reachable; it must NEVER cause the real feed/DMs to render.
 export const SOCIAL_ENABLED = false; // real feed / composer / DM threads
-export const SOCIAL_PLACEHOLDER = true; // visible "coming soon" entry only (no feed)
+// Off for the v1 App Store submission: a visible "coming soon" tab is
+// placeholder content under App Store Review Guideline 2.1 (App Completeness).
+// With both flags false the Social tab is removed from the bar entirely and the
+// route redirects home.
+export const SOCIAL_PLACEHOLDER = false; // visible "coming soon" entry only (no feed)

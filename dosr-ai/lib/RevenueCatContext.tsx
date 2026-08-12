@@ -90,6 +90,12 @@ type RevenueCatValue = {
   offerings: PurchasesOfferings | null;
   customerInfo: CustomerInfo | null;
   loading: boolean;
+  // True when the offerings fetch failed, or succeeded with no current offering
+  // for this storefront. The paywall uses it to show an explicit error + Retry
+  // instead of a purchasable-looking screen with no prices (Guideline 3.1.2).
+  offeringsError: boolean;
+  // Re-fetch the offerings (Retry on the paywall's error state).
+  refreshOfferings: () => Promise<void>;
   purchasePackage: (pkg: PurchasesPackage) => Promise<PurchaseResult>;
   restorePurchases: () => Promise<PurchaseResult>;
   // App-wide paywall visibility. A single <Paywall> is rendered at the root and
@@ -114,6 +120,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   const [offerings, setOfferings] = useState<PurchasesOfferings | null>(null);
   const [customerInfo, setCustomerInfo] = useState<CustomerInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [offeringsError, setOfferingsError] = useState(false);
   const [paywallVisible, setPaywallVisible] = useState(false);
   const configuredRef = useRef(false);
 
@@ -124,6 +131,9 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   // ── Configure the SDK once, then fetch initial state + subscribe to updates.
   useEffect(() => {
     if (!purchasesAvailable) {
+      // No store connection here (Expo Go / web / test key in release). Treat it
+      // as an offerings error so the paywall never shows a priceless buy button.
+      setOfferingsError(true);
       setLoading(false);
       return;
     }
@@ -134,6 +144,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
     } catch (e) {
       // Native module unavailable (Expo Go / web) — degrade gracefully.
       console.warn('[RevenueCat] configure failed; SDK unavailable here:', e);
+      setOfferingsError(true);
       setLoading(false);
       return;
     }
@@ -152,9 +163,16 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
       }
       try {
         const offs = await Purchases.getOfferings();
-        if (active) setOfferings(offs);
+        // A fetch that succeeds but carries no current offering (offering not
+        // configured, or not available in this storefront) is just as unusable
+        // as a failure — flag both.
+        if (active) {
+          setOfferings(offs);
+          setOfferingsError(!offs?.current);
+        }
       } catch (e) {
         console.warn('[RevenueCat] getOfferings failed:', e);
+        if (active) setOfferingsError(true);
       }
       if (active) setLoading(false);
     })();
@@ -191,6 +209,22 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
     };
   }, [userId]);
 
+  // Retry path for the paywall's error state. Mirrors the initial fetch above.
+  const refreshOfferings = useCallback(async () => {
+    if (!purchasesAvailable || !configuredRef.current) {
+      setOfferingsError(true);
+      return;
+    }
+    try {
+      const offs = await Purchases.getOfferings();
+      setOfferings(offs);
+      setOfferingsError(!offs?.current);
+    } catch (e) {
+      console.warn('[RevenueCat] refreshOfferings failed:', e);
+      setOfferingsError(true);
+    }
+  }, []);
+
   const purchasePackage = useCallback(async (pkg: PurchasesPackage): Promise<PurchaseResult> => {
     if (!purchasesAvailable) return { ok: false, reason: 'not_loaded', message: NOT_LOADED_MSG };
     try {
@@ -221,6 +255,8 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
       offerings,
       customerInfo,
       loading,
+      offeringsError,
+      refreshOfferings,
       purchasePackage,
       restorePurchases,
       paywallVisible,
@@ -231,6 +267,8 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
       customerInfo,
       offerings,
       loading,
+      offeringsError,
+      refreshOfferings,
       purchasePackage,
       restorePurchases,
       paywallVisible,

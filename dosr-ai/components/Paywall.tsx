@@ -12,6 +12,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -55,6 +56,12 @@ const FEATURES = [
 // Maps RevenueCat introPrice.periodUnit (DAY/WEEK/MONTH/YEAR) to a display word.
 const UNIT_WORD: Record<string, string> = { DAY: 'day', WEEK: 'week', MONTH: 'month', YEAR: 'year' };
 
+// App Store Review Guideline 3.1.2 requires an auto-renewable subscription
+// screen to carry functional links to the Terms of Use (EULA) and the Privacy
+// Policy, alongside the title, billing period, and price per period.
+const TERMS_URL = 'https://fernandobgobgomez4.github.io/Dosr-ai-legal/terms-of-service';
+const PRIVACY_URL = 'https://fernandobgobgomez4.github.io/Dosr-ai-legal/privacy-policy';
+
 type PaywallProps = {
   visible: boolean;
   onClose: () => void;
@@ -62,11 +69,20 @@ type PaywallProps = {
 
 export default function Paywall({ visible, onClose }: PaywallProps) {
   const { colors } = useTheme();
-  const { offerings, purchasePackage, restorePurchases, isPaid } = useRevenueCat();
+  const {
+    offerings,
+    loading,
+    offeringsError,
+    refreshOfferings,
+    purchasePackage,
+    restorePurchases,
+    isPaid,
+  } = useRevenueCat();
 
   const [plan, setPlan] = useState<Plan>('annual');
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Packages come from the current offering (null in Expo Go / before load).
@@ -80,6 +96,26 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
   const annualPriceStr = annualPkg?.product.priceString ?? null;
   const monthlyPriceStr = monthlyPkg?.product.priceString ?? null;
   const selectedPriceStr = plan === 'annual' ? annualPriceStr : monthlyPriceStr;
+
+  // ── Three render states (Guideline 3.1.2) ─────────────────────────────────
+  // A plan is only offerable once it has a REAL localized price string; a
+  // package with no price is treated as absent. `priceReady` therefore gates
+  // everything that looks purchasable.
+  const hasAnnual = !!annualPkg && !!annualPriceStr;
+  const hasMonthly = !!monthlyPkg && !!monthlyPriceStr;
+  const priceReady = hasAnnual || hasMonthly;
+  //   LOADING — still fetching, nothing priced yet.
+  const showLoading = !priceReady && (loading || retrying);
+  //   ERROR   — fetch settled (or failed) and this storefront has no priced plan.
+  const showError = !priceReady && !showLoading;
+  //   LOADED  — priceReady === true; plans render with prices.
+
+  // The selected plan must be one that actually has a price, or the CTA would
+  // sit disabled forever when only one plan is configured for this storefront.
+  useEffect(() => {
+    if (plan === 'annual' && !hasAnnual && hasMonthly) setPlan('monthly');
+    else if (plan === 'monthly' && !hasMonthly && hasAnnual) setPlan('annual');
+  }, [plan, hasAnnual, hasMonthly]);
 
   // Free-trial length derived from the live intro offer. `price === 0` confirms a
   // FREE trial (a paid intro discount is not a trial). null when there's no free
@@ -162,7 +198,29 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
     }, 300);
   };
 
+  const onRetryOfferings = async () => {
+    haptic('light');
+    setError(null);
+    setRetrying(true);
+    try {
+      await refreshOfferings();
+    } finally {
+      if (mountedRef.current) setRetrying(false);
+    }
+  };
+
+  // Restore stays available in every state — someone with an existing
+  // subscription must be able to restore even when offerings won't load.
   const disabled = busy || restoring;
+  // Purchase additionally requires a package with a real localized price, so
+  // the Subscribe button can never be active without a price on screen.
+  const canPurchase = !!selectedPkg && !!selectedPriceStr;
+  const purchaseDisabled = disabled || !canPurchase;
+
+  const openLegal = (url: string) => {
+    haptic('light');
+    Linking.openURL(url).catch(() => {});
+  };
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -254,22 +312,127 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
             ))}
           </View>
 
-          {/* Plan toggle */}
+          {/* Plan toggle — one of three states. A price is NEVER rendered as a
+              placeholder next to a live Subscribe button (Guideline 3.1.2). */}
           <View style={{ marginTop: 26, gap: 10 }}>
-            <PlanOption
-              label="Annual"
-              price={annualPriceStr ? `${annualPriceStr} / year` : '—'}
-              selected={plan === 'annual'}
-              onPress={() => onSelect('annual')}
-              colors={colors}
-            />
-            <PlanOption
-              label="Monthly"
-              price={monthlyPriceStr ? `${monthlyPriceStr} / month` : '—'}
-              selected={plan === 'monthly'}
-              onPress={() => onSelect('monthly')}
-              colors={colors}
-            />
+            {showLoading && (
+              <>
+                <PlanSkeleton colors={colors} />
+                <PlanSkeleton colors={colors} />
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    paddingTop: 6,
+                  }}
+                >
+                  <ActivityIndicator size="small" color={colors.muted} />
+                  <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.mutedHi }}>
+                    Loading plans…
+                  </Text>
+                </View>
+              </>
+            )}
+
+            {showError && (
+              <View
+                style={{
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 14,
+                  paddingVertical: 18,
+                  paddingHorizontal: 16,
+                  alignItems: 'center',
+                  gap: 10,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 13.5,
+                    fontWeight: '700',
+                    fontFamily: fonts.bold,
+                    color: colors.white,
+                    textAlign: 'center',
+                  }}
+                >
+                  Plans couldn’t be loaded
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    fontFamily: fonts.regular,
+                    color: colors.mutedHi,
+                    textAlign: 'center',
+                    lineHeight: 18,
+                  }}
+                >
+                  {offeringsError
+                    ? 'We couldn’t reach the App Store to get current pricing. Check your connection and try again.'
+                    : 'No subscription is available for your store region right now. Please try again later.'}
+                </Text>
+                <Pressable
+                  onPress={onRetryOfferings}
+                  disabled={retrying}
+                  hitSlop={8}
+                  style={{
+                    marginTop: 2,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    borderWidth: 1.5,
+                    borderColor: colors.em,
+                    borderRadius: 11,
+                    paddingVertical: 11,
+                    paddingHorizontal: 22,
+                    minHeight: 44,
+                    opacity: retrying ? 0.6 : 1,
+                  }}
+                >
+                  {retrying && <ActivityIndicator size="small" color={colors.em} />}
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: '800',
+                      fontFamily: fonts.bold,
+                      color: colors.em,
+                    }}
+                  >
+                    {retrying ? 'Retrying…' : 'Retry'}
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+
+            {priceReady && (
+              <>
+                {hasAnnual && (
+                  <PlanOption
+                    // Must match the App Store Connect subscription display name
+                    // exactly — Guideline 3.1.2 requires the subscription's real
+                    // title on the purchase screen, not just marketing copy.
+                    label="DOSR Pro Annual"
+                    price={`${annualPriceStr} / year`}
+                    selected={plan === 'annual'}
+                    onPress={() => onSelect('annual')}
+                    colors={colors}
+                  />
+                )}
+                {hasMonthly && (
+                  <PlanOption
+                    // Matches the App Store Connect display name (see above).
+                    label="DOSR Pro Monthly"
+                    price={`${monthlyPriceStr} / month`}
+                    selected={plan === 'monthly'}
+                    onPress={() => onSelect('monthly')}
+                    colors={colors}
+                  />
+                )}
+              </>
+            )}
           </View>
 
           {/* Inline error */}
@@ -290,43 +453,50 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
           )}
 
           {/* Primary CTA — Bounce press feedback like every other primary
-              action (onPurchase fires its own medium haptic). */}
-          <Bounce
-            onPress={onPurchase}
-            disabled={disabled}
-            haptic={null}
-            style={{
-              marginTop: error ? 12 : 24,
-              width: '100%',
-              backgroundColor: disabled ? colors.sub : colors.em,
-              paddingVertical: 16,
-              minHeight: 52,
-              borderRadius: 13,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 9,
-            }}
-          >
-            {busy && <ActivityIndicator size="small" color={colors.muted} />}
-            <Text
+              action (onPurchase fires its own medium haptic).
+              Rendered ONLY when there is a price to show next to it: omitted
+              entirely in the error state (the Retry above is the only action),
+              and disabled + labelled "Loading plans…" while fetching. Its label
+              always carries the price, so an enabled Subscribe button without a
+              visible price is unreachable. */}
+          {!showError && (
+            <Bounce
+              onPress={onPurchase}
+              disabled={purchaseDisabled}
+              haptic={null}
               style={{
-                fontSize: 15,
-                fontWeight: '800',
-                fontFamily: fonts.bold,
-                letterSpacing: -0.2,
-                color: disabled ? colors.muted : '#04110b',
+                marginTop: error ? 12 : 24,
+                width: '100%',
+                backgroundColor: purchaseDisabled ? colors.sub : colors.em,
+                paddingVertical: 16,
+                minHeight: 52,
+                borderRadius: 13,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 9,
               }}
             >
-              {busy
-                ? 'Processing…'
-                : selectedPriceStr
-                  ? trialPhrase
-                    ? `Start ${trialPhrase} — then ${selectedPriceStr}${plan === 'annual' ? '/year' : '/mo'}`
-                    : `Subscribe — ${selectedPriceStr}${plan === 'annual' ? '/year' : '/mo'}`
-                  : 'Subscribe'}
-            </Text>
-          </Bounce>
+              {(busy || showLoading) && <ActivityIndicator size="small" color={colors.muted} />}
+              <Text
+                style={{
+                  fontSize: 15,
+                  fontWeight: '800',
+                  fontFamily: fonts.bold,
+                  letterSpacing: -0.2,
+                  color: purchaseDisabled ? colors.muted : '#04110b',
+                }}
+              >
+                {busy
+                  ? 'Processing…'
+                  : !canPurchase
+                    ? 'Loading plans…'
+                    : trialPhrase
+                      ? `Start ${trialPhrase} — then ${selectedPriceStr}${plan === 'annual' ? '/year' : '/mo'}`
+                      : `Subscribe — ${selectedPriceStr}${plan === 'annual' ? '/year' : '/mo'}`}
+              </Text>
+            </Bounce>
+          )}
 
           {/* Small print */}
           <Text
@@ -367,8 +537,88 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
             </Text>
           </Pressable>
         </ScrollView>
+
+        {/* Legal — pinned BELOW the ScrollView, not inside it, so Terms of Use
+            and Privacy Policy are on screen without scrolling on every device
+            size (Guideline 3.1.2). */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            paddingHorizontal: 22,
+            paddingTop: 8,
+            paddingBottom: 4,
+          }}
+        >
+          <Pressable onPress={() => openLegal(TERMS_URL)} hitSlop={10} style={{ paddingVertical: 6 }}>
+            <Text
+              style={{
+                fontSize: 11.5,
+                fontWeight: '700',
+                fontFamily: fonts.bold,
+                color: colors.em,
+                textDecorationLine: 'underline',
+              }}
+            >
+              Terms of Use
+            </Text>
+          </Pressable>
+          <Text style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.muted }}>·</Text>
+          <Pressable onPress={() => openLegal(PRIVACY_URL)} hitSlop={10} style={{ paddingVertical: 6 }}>
+            <Text
+              style={{
+                fontSize: 11.5,
+                fontWeight: '700',
+                fontFamily: fonts.bold,
+                color: colors.em,
+                textDecorationLine: 'underline',
+              }}
+            >
+              Privacy Policy
+            </Text>
+          </Pressable>
+        </View>
       </SafeAreaView>
     </Modal>
+  );
+}
+
+// ── Plan skeleton ────────────────────────────────────────────────────────────
+// Placeholder row shown while offerings load. Deliberately carries NO price
+// text — an em-dash next to a live buy button is the 3.1.2 failure we're
+// avoiding — just the neutral shape of a plan card.
+function PlanSkeleton({ colors }: { colors: ReturnType<typeof useTheme>['colors'] }) {
+  return (
+    <View
+      style={{
+        backgroundColor: colors.card,
+        borderWidth: 1.5,
+        borderColor: colors.border,
+        borderRadius: 14,
+        paddingVertical: 14,
+        paddingHorizontal: 15,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        opacity: 0.55,
+      }}
+    >
+      <View
+        style={{
+          width: 22,
+          height: 22,
+          borderRadius: 11,
+          borderWidth: 2,
+          borderColor: colors.muted,
+        }}
+      />
+      <View style={{ flex: 1, gap: 7 }}>
+        <View style={{ height: 12, width: '38%', borderRadius: 6, backgroundColor: colors.sub }} />
+        <View style={{ height: 10, width: '58%', borderRadius: 5, backgroundColor: colors.sub }} />
+      </View>
+    </View>
   );
 }
 

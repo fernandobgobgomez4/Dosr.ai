@@ -22,9 +22,10 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   runOnJS,
@@ -72,6 +73,19 @@ const SVG_C = SVG / 2; // canvas centre (== wheel centre in local coords)
 const POP = 14; // outward travel in px
 const POP_SCALE = 0.08; // extra scale at full pop
 const POP_SPRING = { damping: 12, stiffness: 260, mass: 0.5 } as const;
+
+// Open/close springs. The dial "peeks" up into place on touch and springs back
+// down on release, so even an instant tap gets visible feedback.
+const OPEN_SPRING = { damping: 16, stiffness: 340, mass: 0.6 } as const;
+const CLOSE_SPRING = { damping: 22, stiffness: 300, mass: 0.55 } as const;
+const PEEK_LIFT = 14; // px the dial rises through as it opens
+// Hard backstop for the unmount: if the close spring is interrupted and never
+// reports completion, this still tears the overlay down.
+const CLOSE_SETTLE_MS = 450;
+// A tap is over in a handful of ms. Hold the wheel open at least this long so
+// the peek + spring-back is always seen, and so open/close can never collapse
+// into a single React batch (which would render nothing at all).
+const MIN_OPEN_MS = 150;
 
 // Hit-test band + a movement dead zone so a touch that never really drags
 // resolves to "no sector" (→ close, not navigate).
@@ -170,14 +184,44 @@ export function MoreWheelProvider({ children }: { children: React.ReactNode }) {
   const [active, setActive] = useState(false);
   const [hot, setHotState] = useState(-1);
 
+  // A quick tap can deliver begin+end within a few ms. Left alone, React
+  // coalesces setActive(true)+setActive(false) into "no change", bails out of
+  // rendering entirely, and the tap produces NO feedback — which is what the
+  // App Store reviewer saw. Holding the wheel open for MIN_OPEN_MS forces the
+  // open commit to land, so a tap always peeks and springs back.
+  const openedAtRef = useRef(0);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancelPendingClose = useCallback(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
   const open = useCallback(() => {
+    cancelPendingClose();
+    openedAtRef.current = Date.now();
     setHotState(-1);
     setActive(true);
-  }, []);
+  }, [cancelPendingClose]);
+
   const close = useCallback(() => {
-    setActive(false);
+    cancelPendingClose();
     setHotState(-1);
-  }, []);
+    const elapsed = Date.now() - openedAtRef.current;
+    if (elapsed >= MIN_OPEN_MS) {
+      setActive(false);
+      return;
+    }
+    closeTimerRef.current = setTimeout(() => {
+      closeTimerRef.current = null;
+      setActive(false);
+    }, MIN_OPEN_MS - elapsed);
+  }, [cancelPendingClose]);
+
+  useEffect(() => cancelPendingClose, [cancelPendingClose]);
+
   const setHot = useCallback((n: number) => setHotState(n), []);
 
   const value = useMemo<MoreWheelValue>(
@@ -190,7 +234,7 @@ export function MoreWheelProvider({ children }: { children: React.ReactNode }) {
 // ── Overlay (purely visual — the gesture lives on the More button) ───────────
 export function MoreWheelOverlay() {
   const { colors } = useTheme();
-  const { active, hot } = useMoreWheel();
+  const { active, hot, close } = useMoreWheel();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
@@ -202,20 +246,44 @@ export function MoreWheelOverlay() {
   const dx = useSharedValue(0);
   const dy = useSharedValue(0);
 
+  // Read inside the settle callback so an interrupted close (re-open mid
+  // spring-back) can't unmount a wheel that is open again.
+  const activeRef = useRef(active);
+  activeRef.current = active;
+
+  // `force` is the timeout path: it tears the overlay down on the sole
+  // condition that the wheel is closed. The spring path additionally checks
+  // that nothing has re-opened underneath it (openness climbing again), so a
+  // re-press mid spring-back doesn't unmount a wheel that's on its way up.
+  const settleClosed = useCallback((force: boolean) => {
+    if (activeRef.current) return;
+    if (!force && openness.value > 0.01) return;
+    setMounted(false);
+    // Wheel is fully down — clear every animated value so the next open
+    // always starts from a known-good state.
+    pop.value = 0;
+    dx.value = 0;
+    dy.value = 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (active) {
       setMounted(true);
-      // Spring open — smooth + snappy (organic pop rather than a hard cut).
-      openness.value = withSpring(1, { damping: 16, stiffness: 340, mass: 0.6 });
-    } else if (mounted) {
-      openness.value = withTiming(
-        0,
-        { duration: 80, easing: Easing.in(Easing.quad) },
-        (finished) => {
-          if (finished) runOnJS(setMounted)(false);
-        },
-      );
+      // Peek: spring up + expand into place, and keep following the hold.
+      openness.value = withSpring(1, OPEN_SPRING);
+      return;
     }
+    // Spring back closed. The unmount is driven by the spring's completion AND
+    // by a timeout: an interrupted spring reports finished === false, and if
+    // that were the only teardown path the full-screen scrim would be stranded
+    // on screen with pointerEvents disabled — i.e. a soft-locked app.
+    openness.value = withSpring(0, CLOSE_SPRING, () => {
+      runOnJS(settleClosed)(false);
+    });
+    pop.value = withTiming(0, { duration: 70, easing: Easing.in(Easing.quad) });
+    const t = setTimeout(() => settleClosed(true), CLOSE_SETTLE_MS);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
 
@@ -236,10 +304,15 @@ export function MoreWheelOverlay() {
     [width, height, insets.bottom],
   );
 
-  // Scale radiates from the dial centre (the group is centred on cx,cy).
+  // Scale radiates from the dial centre (the group is centred on cx,cy); the
+  // dial also lifts through PEEK_LIFT as it opens, so a press that never drags
+  // still reads as "peek up, fall back".
   const groupStyle = useAnimatedStyle(() => ({
     opacity: openness.value,
-    transform: [{ scale: 0.86 + 0.14 * openness.value }],
+    transform: [
+      { translateY: (1 - openness.value) * PEEK_LIFT },
+      { scale: 0.86 + 0.14 * openness.value },
+    ],
   }));
   const backdropStyle = useAnimatedStyle(() => ({ opacity: openness.value }));
   // The hot wedge layer (wedge + icon + label) lifts outward and scales up.
@@ -260,15 +333,28 @@ export function MoreWheelOverlay() {
   const eyePy = hot >= 0 ? SECTORS[hot].dirY * 2.6 : 0;
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {/* Backdrop scrim — kept dark so the wheel reads vibrant against it. */}
-      <Animated.View
-        style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5,6,8,0.9)' }, backdropStyle]}
-      />
+    <View style={StyleSheet.absoluteFill} pointerEvents={active ? 'auto' : 'none'}>
+      {/* Backdrop scrim — kept dark so the wheel reads vibrant against it.
+          It is also the guaranteed escape: while the wheel is open, a tap
+          anywhere (backdrop, hub, or dial) closes it, so the overlay can never
+          strand the app even if a gesture fails to deliver its end. Everything
+          drawn above it is pointerEvents="none" so taps fall through to here.
+          It does NOT open the wheel — that stays hold·drag·release only. */}
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={close}
+        accessibilityRole="button"
+        accessibilityLabel="Close menu"
+      >
+        <Animated.View
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5,6,8,0.9)' }, backdropStyle]}
+        />
+      </Pressable>
 
       {/* Hot-tool label, screen-top (name only — no description). */}
       {hotItem && (
         <View
+          pointerEvents="none"
           style={{
             position: 'absolute',
             top: insets.top + 56,
@@ -298,6 +384,7 @@ export function MoreWheelOverlay() {
       {/* Dial group — origin at the top-left of the SVG canvas; SVG + label
           overlays share these local coords so they line up exactly. */}
       <Animated.View
+        pointerEvents="none"
         style={[
           { position: 'absolute', left: layout.cx - SVG_C, top: layout.cy - SVG_C, width: SVG, height: SVG },
           groupStyle,
@@ -429,6 +516,7 @@ export function MoreWheelOverlay() {
       {/* Instruction text below the wheel. */}
       {!hotItem && (
         <View
+          pointerEvents="none"
           style={{
             position: 'absolute',
             bottom: insets.bottom + TAB_BAR_VISIBLE + 16,
