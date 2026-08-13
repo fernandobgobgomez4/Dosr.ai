@@ -8,7 +8,10 @@
 //
 // DEPLOY (one-time, from dosr-ai/):
 //   1. supabase secrets set ANTHROPIC_API_KEY=sk-ant-...      # your key
-//   2. supabase functions deploy scan-bloodwork
+//   2. apply migrations 0021 (per-user quota) and 0023 (global ceiling)
+//   3. supabase functions deploy scan-bloodwork
+//   Optional, tunable at any time without redeploying:
+//     supabase secrets set GLOBAL_SCAN_DAILY_LIMIT=200       # 0 = kill switch
 //   The app already points at this project's Supabase URL, so once deployed the
 //   in-app "Scan a photo" flow turns on automatically. Until then the client
 //   falls back to photo-guided manual entry.
@@ -20,6 +23,16 @@
 
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+// Non-negative integer from a secret, with a fail-safe default. An absent or
+// malformed value falls back to `fallback` rather than to "no limit", so a typo
+// in a secret can never silently uncap spend. 0 is honoured (kill switch).
+function intEnv(name: string, fallback: number): number {
+  const raw = Deno.env.get(name);
+  if (raw == null || raw.trim() === '') return fallback;
+  const n = Number.parseInt(raw, 10);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
 
 const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY') ?? '';
 const ANTHROPIC_MODEL = Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-sonnet-4-6';
@@ -35,6 +48,20 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '
 // any auth/quota failure returns the existing unavailable shape ({ values: {} })
 // so the client falls back to manual entry and the Anthropic key is never billed.
 const SCAN_DAILY_LIMIT = 10;
+
+// GLOBAL (org-wide) daily ceiling — bounds AGGREGATE Anthropic spend across all
+// users, on top of the per-user cap above. The per-user cap is a fairness
+// control: it stops one account running away, but total exposure is still
+// 10 × N signups × day. This is the cost control. Vision calls carry a full
+// image, so each one costs materially more than a coach turn — hence the much
+// lower default.
+//
+// Tunable WITHOUT a code deploy (it is read per invocation):
+//   supabase secrets set GLOBAL_SCAN_DAILY_LIMIT=400
+// Set it to 0 as a kill switch — scanning then degrades to manual entry. A
+// missing or malformed value falls back to the default below, never to
+// "unlimited".
+const GLOBAL_SCAN_DAILY_LIMIT = intEnv('GLOBAL_SCAN_DAILY_LIMIT', 200);
 
 // Input caps. Anthropic rejects images over ~5 MB decoded; cap the marker list so
 // a malformed client can't balloon the prompt.
@@ -136,6 +163,34 @@ serve(async (req: Request) => {
     `Omit markers you can't find. If the image isn't a lab report, return {}.\n\n` +
     `Markers (id: name (unit)):\n${markerList}\n\n` +
     `Example output: {"tt": 612, "e2": 28, "hdl": 54}`;
+
+  // ── Global ceiling (goal 3): org-wide daily cap on AGGREGATE spend. Runs
+  // AFTER the per-user check above and IMMEDIATELY BEFORE the only Anthropic
+  // call below, which is deliberate on both ends:
+  //   · after the per-user check, so per-user behaviour is unchanged and a user
+  //     who is already over their own cap never touches the global counter;
+  //   · after the input caps, so an oversized image is rejected without spending
+  //     global budget — otherwise one bad client could burn the whole org's day
+  //     without ever reaching Anthropic (a cheap DoS on every other user). The
+  //     counter therefore tracks calls we are about to BILL.
+  // Fail CLOSED: an rpc error OR a `false` return both skip Anthropic, so a
+  // broken/missing bump_ai_usage_global() costs $0 rather than uncapping spend.
+  const { data: globalOk, error: globalErr } = await admin.rpc('bump_ai_usage_global', {
+    p_kind: 'bloodwork',
+    p_limit: GLOBAL_SCAN_DAILY_LIMIT,
+  });
+  if (globalErr || globalOk !== true) {
+    console.error(
+      '[scan-bloodwork] GLOBAL cap blocked:',
+      globalErr?.message ?? `over global limit (${GLOBAL_SCAN_DAILY_LIMIT}/day)`,
+    );
+    // Existing unavailable shape at HTTP 200 → lib/scanBloodwork.ts maps empty
+    // `values` to { source: 'unavailable' } and the UI offers photo-guided
+    // manual entry. There is no client-visible message channel on this function
+    // (the client reads only `values`), so "at capacity" rides in `error` for
+    // the logs and the user simply gets the existing graceful manual fallback.
+    return json({ error: 'at capacity — try again shortly', values: {} });
+  }
 
   let anthropicRes: Response;
   try {

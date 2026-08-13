@@ -24,11 +24,24 @@
 //
 // DEPLOY (one-time, from dosr-ai/):
 //   1. supabase secrets set ANTHROPIC_API_KEY=sk-ant-...      # your key
-//   2. supabase functions deploy coach-reply
+//   2. apply migrations 0021 (per-user quota) and 0023 (global ceiling)
+//   3. supabase functions deploy coach-reply
 //   verify_jwt stays ON (default): only signed-in users can call it.
+//   Optional, tunable at any time without redeploying:
+//     supabase secrets set GLOBAL_COACH_DAILY_LIMIT=1000   # 0 = kill switch
 
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+// Non-negative integer from a secret, with a fail-safe default. An absent or
+// malformed value falls back to `fallback` rather than to "no limit", so a typo
+// in a secret can never silently uncap spend. 0 is honoured (kill switch).
+function intEnv(name: string, fallback: number): number {
+  const raw = Deno.env.get(name);
+  if (raw == null || raw.trim() === '') return fallback;
+  const n = Number.parseInt(raw, 10);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
 
 const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY') ?? '';
 const ANTHROPIC_MODEL = Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-sonnet-4-6';
@@ -44,6 +57,23 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '
 // the client can't reach it. Fail-closed: any auth/quota failure returns
 // { reply: null } so the app falls back to the free on-device coach (cost $0).
 const COACH_DAILY_LIMIT = 30;
+
+// GLOBAL (org-wide) daily ceiling — bounds AGGREGATE Anthropic spend across all
+// users, on top of the per-user cap above. The per-user cap is a fairness
+// control: it stops one account running away, but total exposure is still
+// 30 × N signups × day. This is the cost control.
+//
+// Tunable WITHOUT a code deploy (it is read per invocation):
+//   supabase secrets set GLOBAL_COACH_DAILY_LIMIT=2000
+// Set it to 0 as a kill switch — every cloud coach call then falls back to the
+// free on-device coach. A missing or malformed value falls back to the default
+// below, never to "unlimited".
+const GLOBAL_COACH_DAILY_LIMIT = intEnv('GLOBAL_COACH_DAILY_LIMIT', 1000);
+
+// Shown to the user when the ORG ceiling is hit — see the return site below for
+// why this is a real reply string and not the usual `reply: null`.
+const AT_CAPACITY_REPLY =
+  "I'm briefly at capacity right now — please try again shortly. Everything you've logged is saved.";
 
 // Input caps — bound what we forward to Anthropic regardless of client behavior.
 const MSG_MAX_CHARS = 4000; // single user message
@@ -397,6 +427,37 @@ serve(async (req: Request) => {
     { role: 'user', content: cappedMessage },
   ];
   const messages = normalizeTurns(rawTurns);
+
+  // ── Global ceiling (goal 3): org-wide daily cap on AGGREGATE spend. Runs
+  // AFTER the per-user check above and IMMEDIATELY BEFORE the only Anthropic
+  // call below, which is deliberate on both ends:
+  //   · after the per-user check, so per-user behaviour is unchanged and a user
+  //     who is already over their own cap never touches the global counter;
+  //   · after the input caps, so a malformed/oversized request is rejected
+  //     without spending global budget — otherwise one bad client could burn the
+  //     whole org's day without ever reaching Anthropic (a cheap DoS on every
+  //     other user). The counter therefore tracks calls we are about to BILL.
+  // Fail CLOSED: an rpc error OR a `false` return both skip Anthropic, so a
+  // broken/missing bump_ai_usage_global() costs $0 rather than uncapping spend.
+  // `admin` is the service-role client built for the per-user check;
+  // bump_ai_usage_global is service_role-only.
+  const { data: globalOk, error: globalErr } = await admin.rpc('bump_ai_usage_global', {
+    p_kind: 'coach',
+    p_limit: GLOBAL_COACH_DAILY_LIMIT,
+  });
+  if (globalErr || globalOk !== true) {
+    console.error(
+      '[coach-reply] GLOBAL cap blocked:',
+      globalErr?.message ?? `over global limit (${GLOBAL_COACH_DAILY_LIMIT}/day)`,
+    );
+    // Unlike every other failure path in this function, this returns a real
+    // `reply` string instead of `reply: null`. `null` makes the client fall back
+    // to the on-device coach silently (assistant.tsx: `cloud ?? buildCoachReply`),
+    // which would hide the outage; a string is rendered to the user verbatim, so
+    // this is the only way to surface "at capacity" without touching the client.
+    // Costs $0 — Anthropic is never called on this path.
+    return json({ reply: AT_CAPACITY_REPLY, error: 'global daily limit reached' });
+  }
 
   let anthropicRes: Response;
   try {
