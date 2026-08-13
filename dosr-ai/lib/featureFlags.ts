@@ -16,3 +16,10 @@ export const SOCIAL_ENABLED = false; // real feed / composer / DM threads
 // With both flags false the Social tab is removed from the bar entirely and the
 // route redirects home.
 export const SOCIAL_PLACEHOLDER = false; // visible "coming soon" entry only (no feed)
+
+// Fills the fifth nav slot with the Learn tab — educational guides only (no
+// dosing, no protocols, no UGC). Independent of the social flags: the slot
+// renders components/LearnGuides.tsx, which imports nothing from the social
+// system. Precedence when several are on: SOCIAL_ENABLED > SOCIAL_PLACEHOLDER >
+// LEARN_TAB, and the early-returns in app/(tabs)/social.tsx use that same order.
+export const LEARN_TAB = true; // Learn tab in the 5th slot (educational content)

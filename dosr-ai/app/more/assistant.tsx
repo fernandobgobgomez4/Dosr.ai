@@ -42,6 +42,7 @@ import { usePersistentState } from '../../lib/storage';
 import { computeStreak } from '../../lib/streak';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
+import { EDUCATIONAL_DISCLAIMER } from '../../lib/disclaimers';
 import {
   buildCoachReply,
   buildCoachSuggestions,
@@ -704,7 +705,7 @@ export default function AssistantScreen() {
             paddingBottom: 6,
           }}
         >
-          Educational only — not medical advice. Verify anything important with a licensed clinician.
+          {EDUCATIONAL_DISCLAIMER}
         </Text>
 
         {/* ── Input bar ────────────────────────────────────────────── */}

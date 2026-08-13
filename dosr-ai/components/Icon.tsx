@@ -186,6 +186,15 @@ const OUTLINE = {
   book: () => (
     <Path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2zM22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z" />
   ),
+  // Graduation cap — the Learn tab. Deliberately NOT a book: `lib` and `book`
+  // are already the Library/Templates icons.
+  cap: () => (
+    <>
+      <Path d="M12 4.5 2.5 9.25 12 14l9.5-4.75L12 4.5z" fill="none" />
+      <Path d="M6.5 11.5V16c0 1.66 2.46 3 5.5 3s5.5-1.34 5.5-3v-4.5" fill="none" />
+      <Line x1={21.5} y1={9.25} x2={21.5} y2={15} />
+    </>
+  ),
   share: () => (
     <>
       <Circle cx={18} cy={5} r={3} />
@@ -368,6 +377,13 @@ const FILLED: Record<string, Builder> = {
       fill={c}
       stroke="none"
     />
+  ),
+  cap: (c) => (
+    <>
+      <Path d="M12 4.5 2.5 9.25 12 14l9.5-4.75L12 4.5z" fill={c} stroke="none" />
+      <Path d="M6.5 11.5V16c0 1.66 2.46 3 5.5 3s5.5-1.34 5.5-3v-4.5" fill="none" />
+      <Line x1={21.5} y1={9.25} x2={21.5} y2={15} />
+    </>
   ),
   feed: (c) => (
     <>

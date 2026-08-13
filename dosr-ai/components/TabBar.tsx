@@ -1,4 +1,4 @@
-// Custom bottom tab bar — five slots: Home · Social · More · Library · Profile.
+// Custom bottom tab bar — five slots: Home · Learn · More · Library · Profile.
 // All five tabs are flush. The More button is visually identical to the outer
 // four (no circle, no raise, same muted face icon).
 //
@@ -26,9 +26,20 @@ import {
   type WheelLayout,
 } from './MoreWheel';
 import { sectorDir, setTransitionDir } from '../lib/transition';
-import { SOCIAL_ENABLED, SOCIAL_PLACEHOLDER } from '../lib/featureFlags';
+import { LEARN_TAB, SOCIAL_ENABLED, SOCIAL_PLACEHOLDER } from '../lib/featureFlags';
 
 export const TAB_BAR_VISUAL_HEIGHT = 58;
+
+// What the second slot is, given the flags. Null = the slot is dropped and the
+// bar renders four tabs. Precedence matches the early-returns in
+// app/(tabs)/social.tsx, so the label can never describe a different screen
+// than the one the route renders.
+const SLOT_2: { label: string; icon: IconName } | null =
+  SOCIAL_ENABLED || SOCIAL_PLACEHOLDER
+    ? { label: 'Social', icon: 'users' }
+    : LEARN_TAB
+      ? { label: 'Learn', icon: 'cap' }
+      : null;
 
 // Routes that suppress the bar — startup / auth flow (mirrors MascotCorner).
 const HIDDEN_ROUTES = ['/disclaimer', '/onboarding', '/sign-in', '/sign-up'];
@@ -253,10 +264,10 @@ export function TabBar() {
           },
           activeName === 'index',
         )}
-        {(SOCIAL_ENABLED || SOCIAL_PLACEHOLDER) && tabButton(
+        {SLOT_2 && tabButton(
           'social',
-          'Social',
-          'users',
+          SLOT_2.label,
+          SLOT_2.icon,
           () => {
             haptic('light');
             if (activeName !== 'social') router.replace('/social');

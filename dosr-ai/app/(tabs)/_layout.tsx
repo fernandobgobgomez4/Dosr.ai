@@ -1,4 +1,4 @@
-// Bottom tab navigator — five slots (Home · Social · More · Library · Profile)
+// Bottom tab navigator — five slots (Home · Learn · More · Library · Profile)
 // rendered by the custom root TabBar. The centre "More" button pops the radial
 // tool wheel; see components/TabBar.tsx.
 //
@@ -23,7 +23,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { MascotCorner } from '../../components/Mascot';
 import { useTutorial } from '../../components/InteractiveTutorial';
-import { SOCIAL_ENABLED, SOCIAL_PLACEHOLDER } from '../../lib/featureFlags';
+import { LEARN_TAB, SOCIAL_ENABLED, SOCIAL_PLACEHOLDER } from '../../lib/featureFlags';
 import { useTheme } from '../../lib/ThemeContext';
 import { MOTION } from '../../lib/motion';
 import { consumeTabDir, setTabDir } from '../../lib/transition';
@@ -148,7 +148,16 @@ export default function TabsLayout() {
           tabBar={() => null}
         >
           <Tabs.Screen name="index" options={{ title: 'Home' }} />
-          <Tabs.Screen name="social" options={{ title: 'Social', href: (SOCIAL_ENABLED || SOCIAL_PLACEHOLDER) ? undefined : null }} />
+          {/* The `social` route file owns the second slot; with the social
+              flags off it renders Learn (see app/(tabs)/social.tsx). Title +
+              precedence mirror SLOT_2 in components/TabBar.tsx. */}
+          <Tabs.Screen
+            name="social"
+            options={{
+              title: SOCIAL_ENABLED || SOCIAL_PLACEHOLDER ? 'Social' : 'Learn',
+              href: SOCIAL_ENABLED || SOCIAL_PLACEHOLDER || LEARN_TAB ? undefined : null,
+            }}
+          />
           <Tabs.Screen name="library" options={{ title: 'Library' }} />
           <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
         </Tabs>
