@@ -399,7 +399,7 @@ export function MascotProvider({ children }: { children: React.ReactNode }) {
 // pose + bubble from context.
 //
 // Tap behaviour: if a bubble is showing, dismiss it; otherwise open the AI
-// Coach. (No quick-action menu — tapping the mascot is simply "talk to Doc".)
+// Coach. (No quick-action menu — tapping the mascot is simply "talk to DOSR".)
 //
 // Bubble enters with Reanimated FadeIn and exits with FadeOut. Rendered inside
 // each route group's _layout so it composites above pushed Stack screens.

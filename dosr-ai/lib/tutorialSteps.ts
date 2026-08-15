@@ -24,7 +24,7 @@ export type TutorialStep = {
 
 export const TUTORIAL_STEPS: TutorialStep[] = [
   {
-    text: "Hey, I'm Doc — your coach. Quick tour of every part of the app. Tap Next, or Skip anytime.",
+    text: "Hey, I'm DOSR — your coach. Quick tour of every part of the app. Tap Next, or Skip anytime.",
     pose: 'cheering',
     route: '/',
   },
