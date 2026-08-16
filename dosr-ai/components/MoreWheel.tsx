@@ -66,7 +66,7 @@ const HUB_R = 58; // dark centre hub (cancel zone) — hosts the mascot face
 const CONTENT_R = 121; // radius where each tile's icon+label stack is centred
 const GLOW_PAD = 26; // extra SVG canvas room for the glow bloom
 const SVG = (OUTER_R + GLOW_PAD) * 2; // square canvas
-const SVG_C = SVG / 2; // canvas centre (== wheel centre in local coords)
+export const SVG_C = SVG / 2; // canvas centre (== wheel centre in local coords)
 
 // Bouncy "pop" applied to the hot wedge — it lifts outward along its own
 // mid-angle and scales up, springing into place. Tight + snappy for response.
@@ -145,7 +145,13 @@ function annular(ri: number, ro: number, a0: number, a1: number): string {
 
 // No gap between wedges — adjacent wedges share an edge (their neon outlines
 // form the hairline between them, like the web build).
-const SECTORS = WHEEL_ITEMS.map((it, i) => {
+//
+// Exported (with SVG_C above) so the tutorial can compute wedge screen
+// positions without duplicating the geometry:
+//   const { cx, cy } = computeWheelLayout(width, height, insets.bottom);
+//   const x = cx - SVG_C + SECTORS[i].cpx;
+//   const y = cy - SVG_C + SECTORS[i].cpy;
+export const SECTORS = WHEEL_ITEMS.map((it, i) => {
   const center = -90 + i * SECTOR_DEG;
   const a0 = center - SECTOR_DEG / 2;
   const a1 = center + SECTOR_DEG / 2;
@@ -163,6 +169,8 @@ const SECTORS = WHEEL_ITEMS.map((it, i) => {
     dirY: Math.sin(rad),
   };
 });
+
+export type WheelSector = (typeof SECTORS)[number];
 
 // ── Context ──────────────────────────────────────────────────────────────────
 type MoreWheelValue = {

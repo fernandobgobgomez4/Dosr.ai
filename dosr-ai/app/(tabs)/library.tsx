@@ -1,9 +1,10 @@
 // Library tab — compound catalogue with search, category filter, and a
 // full-page compound detail view. Both ported fresh from the web build's
 // LibScreen + CompoundDetailView (App.jsx.txt:13354, 13052).
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  FlatList,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -30,6 +31,13 @@ import type { CustomCompound , Protocol } from '../../lib/AppDataContext';
 import { getCompoundDetail } from '../../lib/compoundDetails';
 import { haptic } from '../../lib/haptics';
 import { fonts, TYPE } from '../../lib/theme';
+import { emitTutorialEvent } from '../../lib/tutorialEvents';
+import {
+  getTutorialTarget,
+  registerTutorialScrollHandler,
+  registerTutorialTarget,
+} from '../../lib/tutorialTargets';
+import { useTutorial } from '../../components/InteractiveTutorial';
 
 import { Icon, type IconName } from '../../components/Icon';
 import { GlossaryText } from '../../components/Glossary';
@@ -330,8 +338,25 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
     customSymptoms,
   } = useAppData();
   const { isPaid, presentPaywall } = useRevenueCat();
+  const { active: tutorialActive } = useTutorial();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [justAdded, setJustAdded] = useState<string | null>(null);
+
+  // Tour target (step 14): the Add-to-stack button — DESCRIBED by the tour,
+  // never pressed for the user. Registered here because the detail view is
+  // in-file state, not a route.
+  const addToStackRef = useRef<View>(null);
+  const measureAddToStack = useCallback(() => {
+    addToStackRef.current?.measureInWindow((x, y, width, height) =>
+      registerTutorialTarget('compound:addToStack', { x, y, width, height }),
+    );
+  }, []);
+  useEffect(
+    () => () => {
+      registerTutorialTarget('compound:addToStack', null);
+    },
+    [],
+  );
 
   const cmeta = categoryMeta(compound.cat);
   const cmcol = compound.custom ? colors.violet : cmeta.c;
@@ -435,7 +460,13 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 11, paddingBottom: 120 }}>
+      <ScrollView
+        contentContainerStyle={{ padding: 16, gap: 11, paddingBottom: 120 }}
+        onScroll={() => {
+          if (tutorialActive) measureAddToStack();
+        }}
+        scrollEventThrottle={48}
+      >
         {/* Back */}
         <Pressable
           onPress={onBack}
@@ -639,33 +670,35 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         </View>
 
         {/* Add to stack */}
-        <Bounce
-          haptic={null}
-          onPress={() => setPickerOpen(true)}
-          style={{
-            backgroundColor: colors.em,
-            borderRadius: 11,
-            paddingVertical: 16,
-            minHeight: 52,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6,
-          }}
-        >
-          <Icon name="plus" size={15} color="#000" strokeWidth={2.6} />
-          <Text
+        <View ref={addToStackRef} onLayout={measureAddToStack} collapsable={false}>
+          <Bounce
+            haptic={null}
+            onPress={() => setPickerOpen(true)}
             style={{
-              fontSize: 15,
-              fontWeight: '800',
-              fontFamily: fonts.bold,
-              color: '#000',
-              letterSpacing: -0.13,
+              backgroundColor: colors.em,
+              borderRadius: 11,
+              paddingVertical: 16,
+              minHeight: 52,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
             }}
           >
-            Add to stack
-          </Text>
-        </Bounce>
+            <Icon name="plus" size={15} color="#000" strokeWidth={2.6} />
+            <Text
+              style={{
+                fontSize: 15,
+                fontWeight: '800',
+                fontFamily: fonts.bold,
+                color: '#000',
+                letterSpacing: -0.13,
+              }}
+            >
+              Add to stack
+            </Text>
+          </Bounce>
+        </View>
 
         {/* Mechanism — hidden for custom compounds with no recognised mechanism
             type and no user-entered mechanism text. */}
@@ -2004,11 +2037,53 @@ export default function LibraryScreen() {
   const { colors } = useTheme();
   const { customCompounds, addCustomCompound } = useAppData();
   const { isPaid, presentPaywall } = useRevenueCat();
+  const { active: tutorialActive } = useTutorial();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('all');
   const [selected, setSelected] = useState<Compound | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [showRequest, setShowRequest] = useState(false);
+
+  // ── Tour target wiring (tour revamp §4.2) ──────────────────────────────────
+  // 'library:firstRow' is measured off the first rendered row. FlatList
+  // virtualization means row 0 can unmount when the user scrolls deep — past
+  // the threshold we null the rect (never halo a ghost); scrolling back
+  // remounts row 0 and onLayout re-registers it.
+  const listRef = useRef<FlatList<Compound>>(null);
+  const listScrollYRef = useRef(0);
+  const firstRowRef = useRef<View>(null);
+  const FIRST_ROW_STALE_OFFSET = 400;
+
+  const measureFirstRow = useCallback(() => {
+    firstRowRef.current?.measureInWindow((x, y, width, height) =>
+      registerTutorialTarget('library:firstRow', { x, y, width, height }),
+    );
+  }, []);
+
+  useEffect(() => {
+    registerTutorialScrollHandler('library', (id) => {
+      const rect = getTutorialTarget(id);
+      if (!listRef.current) return;
+      if (!rect) {
+        // Rect was staleness-nulled (scrolled deep) — going to the top
+        // remounts row 0, whose onLayout re-registers it.
+        listRef.current.scrollToOffset({ offset: 0, animated: true });
+        return;
+      }
+      listRef.current.scrollToOffset({
+        offset: Math.max(0, listScrollYRef.current + rect.y - 140),
+        animated: true,
+      });
+    });
+    return () => registerTutorialScrollHandler('library', null);
+  }, []);
+
+  useEffect(
+    () => () => {
+      registerTutorialTarget('library:firstRow', null);
+    },
+    [],
+  );
 
   const all = useMemo<Compound[]>(
     () => [...LIBRARY, ...(customCompounds as unknown as Compound[])],
@@ -2248,26 +2323,42 @@ export default function LibraryScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <Animated.FlatList
+        ref={listRef}
         data={list}
         keyExtractor={(item) => String(item.id)}
         ListHeaderComponent={header}
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 11 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        onScroll={(e: { nativeEvent: { contentOffset: { y: number } } }) => {
+          listScrollYRef.current = e.nativeEvent.contentOffset.y;
+          if (!tutorialActive) return;
+          if (e.nativeEvent.contentOffset.y > FIRST_ROW_STALE_OFFSET) {
+            // Row 0 is virtualized out — drop the rect rather than halo a ghost.
+            registerTutorialTarget('library:firstRow', null);
+          } else {
+            measureFirstRow();
+          }
+        }}
+        scrollEventThrottle={48}
         // Smooth reflow when rows are added/removed (e.g. a custom compound is
         // created or a filter narrows the list). FlatList recycling makes
         // per-item entering/exiting unreliable, so we use the recycler-safe
         // layout-animation hook instead.
         itemLayoutAnimation={LinearTransition.springify()}
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const meta = categoryMeta(item.cat);
           const barColor = item.custom ? colors.violet : meta.c;
           const risk = riskColors(item.risk, colors);
           return (
             <Pressable
+              ref={index === 0 ? firstRowRef : undefined}
+              onLayout={index === 0 ? measureFirstRow : undefined}
               onPress={() => {
                 haptic('light');
                 setSelected(item);
+                // Step 13's gate. Hard no-op while the tour is inactive.
+                emitTutorialEvent('compound:opened', { id: String(item.id) });
               }}
               style={{
                 backgroundColor: colors.card,

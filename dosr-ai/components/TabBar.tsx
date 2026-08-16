@@ -27,6 +27,7 @@ import {
 } from './MoreWheel';
 import { sectorDir, setTransitionDir } from '../lib/transition';
 import { LEARN_TAB, SOCIAL_ENABLED, SOCIAL_PLACEHOLDER } from '../lib/featureFlags';
+import { emitTutorialEvent } from '../lib/tutorialEvents';
 
 export const TAB_BAR_VISUAL_HEIGHT = 58;
 
@@ -40,6 +41,29 @@ const SLOT_2: { label: string; icon: IconName } | null =
     : LEARN_TAB
       ? { label: 'Learn', icon: 'cap' }
       : null;
+
+// The bar's slot order, derived from the same SLOT_2 expression the render
+// uses — NOT hardcoded to 5 (defect 1). The tutorial positions its halo with:
+//   x = (TAB_SLOTS.indexOf(key) + 0.5) * (width / TAB_SLOT_COUNT)
+// indexOf === -1 means the slot doesn't exist under current flags (e.g.
+// 'social' on the 4-slot bar) and the step should degrade.
+// Must mirror the render order in the JSX below. The second slot keeps the
+// key 'social' even when the flags label it Learn — it's the same slot/route.
+export type TabSlotKey = 'home' | 'social' | 'more' | 'lib' | 'prof';
+export const TAB_SLOTS: readonly TabSlotKey[] = SLOT_2
+  ? ['home', 'social', 'more', 'lib', 'prof']
+  : ['home', 'more', 'lib', 'prof'];
+export const TAB_SLOT_COUNT = TAB_SLOTS.length;
+
+// Vertical centre of a slot's icon, measured down from the TOP of the bar.
+// Regular tabs: paddingTop 8 + 23pt icon → 19.5. The More button: paddingTop 2
+// + 38pt wrapper → 21. One hardcoded halo offset can't centre on both slot
+// types (defect 3); the tutorial computes per slot:
+//   centerY = screenH - insets.bottom - TAB_BAR_VISUAL_HEIGHT + value
+export const TAB_ICON_CENTER_FROM_TOP = {
+  tab: 8 + 23 / 2,
+  more: 2 + 38 / 2,
+} as const;
 
 // Routes that suppress the bar — startup / auth flow (mirrors MascotCorner).
 const HIDDEN_ROUTES = ['/disclaimer', '/onboarding', '/sign-in', '/sign-up'];
@@ -132,7 +156,11 @@ export function TabBar() {
         // (settings = up, history = right, labs = left, etc.).
         const d = sectorDir(s);
         setTransitionDir(d.dx, d.dy);
-        router.push(`/more/${WHEEL_ITEMS[s].route}` as never);
+        const route = WHEEL_ITEMS[s].route;
+        router.push(`/more/${route}` as never);
+        // Gated tour steps advance on this. The bus hard-no-ops while the
+        // tour is inactive, so this is zero-cost for normal users.
+        emitTutorialEvent('wheel:released', { route });
       } else if (wasLive) {
         haptic('soft');
       }
