@@ -20,7 +20,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 import * as Linking from 'expo-linking';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
@@ -1054,13 +1054,59 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // session exists with an unconfirmed email, refresh so the banner clears
   // itself the moment the user comes back from verifying in their inbox.
   const unconfirmed = !!session && !emailConfirmed;
+  // Mirrored into a ref because the AppState handler below is registered ONCE
+  // and must never re-subscribe just because this flag flipped.
+  const unconfirmedRef = useRef(unconfirmed);
   useEffect(() => {
-    if (!unconfirmed) return;
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') supabase.auth.refreshSession();
-    });
-    return () => sub.remove();
+    unconfirmedRef.current = unconfirmed;
   }, [unconfirmed]);
+
+  // ── Token auto-refresh + foreground confirmation check ────────────────────
+  // A single AppState listener owns both.
+  //
+  // supabase-js renews the access token on a JS setInterval. The OS suspends
+  // JS timers while an app is backgrounded, so a session backgrounded past
+  // token expiry wakes with a dead token and no tick left to renew it — every
+  // authenticated request then goes out with only the anon key and the server
+  // rejects it (this is what broke the cloud AI coach). `autoRefreshToken: true`
+  // is not sufficient on React Native; the documented fix is to drive the
+  // refresher off foreground/background transitions, which is what this does.
+  //
+  // Registered with [] deps: exactly one subscription for the provider's life,
+  // so it can neither double-subscribe nor churn. Cleanup removes the listener
+  // AND stops the ticker, so nothing survives unmount.
+  useEffect(() => {
+    // Web: never. In a browser supabase-js already manages refresh via its own
+    // visibility-change callback — and startAutoRefresh() explicitly REMOVES
+    // that callback, so calling it here would replace working built-in
+    // behavior with an AppState that never meaningfully changes on web.
+    if (Platform.OS === 'web') return;
+
+    const apply = (state: AppStateStatus) => {
+      if (state === 'active') {
+        // Idempotent: the SDK clears any existing ticker before starting a new
+        // one, so repeated 'active' transitions can't stack timers.
+        supabase.auth.startAutoRefresh().catch(() => {});
+        // Pre-existing behavior, preserved verbatim — catch a confirmation the
+        // user just completed in their inbox.
+        if (unconfirmedRef.current) supabase.auth.refreshSession();
+      } else {
+        supabase.auth.stopAutoRefresh().catch(() => {});
+      }
+    };
+
+    // AppState only emits on CHANGE. A cold start already in the foreground
+    // never fires 'active', so without priming from the current state the
+    // refresher would stay dead until the first background round trip — i.e.
+    // the bug would survive first launch. Prime it.
+    apply(AppState.currentState);
+
+    const sub = AppState.addEventListener('change', apply);
+    return () => {
+      sub.remove();
+      supabase.auth.stopAutoRefresh().catch(() => {});
+    };
+  }, []);
 
   const value = useMemo<SessionValue>(
     () => ({ session, loaded, profileReady, emailConfirmed, refreshSession, recoveryPending, clearRecoveryPending }),
