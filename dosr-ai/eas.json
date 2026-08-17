@@ -10,7 +10,7 @@
       "channel": "development"
     },
     "preview": {
-      "distribution": "store",
+      "distribution": "internal",
       "autoIncrement": true,
       "channel": "preview"
     },
