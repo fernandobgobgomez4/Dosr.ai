@@ -49,8 +49,9 @@ import Svg, {
 import { useTheme } from '../lib/ThemeContext';
 import { usePersistentState } from '../lib/storage';
 import { haptic } from '../lib/haptics';
-import { emitTutorialEvent, isTutorialEventsActive } from '../lib/tutorialEvents';
-import { registerTutorialTarget } from '../lib/tutorialTargets';
+import { emitTourEvent, isTourEventsActive } from '../lib/tourEvents';
+import { registerTourRemeasureHandler, registerTourTarget } from '../lib/tourTargets';
+import { useTourFlags } from '../lib/tourFlags';
 
 export type MascotPose =
   | 'idle'
@@ -644,7 +645,12 @@ export function MascotCorner() {
   const { pose, bubble, dismissBubble } = useMascot();
   const router = useRouter();
   const pathname = usePathname();
-  const hidden = HIDDEN_ROUTES.includes(pathname);
+  const tour = useTourFlags();
+  // One mascot on screen, ever (TOUR_SPEC_V2 §2.1): while the tour runs the
+  // card's jar is the mascot — the corner hides, EXCEPT on the corner-mascot
+  // step, where the corner is the hole's subject and the card jar hides.
+  const hidden =
+    HIDDEN_ROUTES.includes(pathname) || (tour.active && !tour.cornerStep);
 
   // Tour target (step 11). The corner is absolutely positioned and never
   // scrolls, so one measurement per layout is enough. All hooks sit above
@@ -652,25 +658,27 @@ export function MascotCorner() {
   const btnRef = useRef<View>(null);
   const measureCorner = useCallback(() => {
     btnRef.current?.measureInWindow((x, y, width, height) =>
-      registerTutorialTarget('mascot:corner', { x, y, width, height }),
+      registerTourTarget('mascot:corner', { x, y, width, height }),
     );
   }, []);
   useEffect(() => {
-    if (hidden) registerTutorialTarget('mascot:corner', null);
-  }, [hidden]);
-  useEffect(
-    () => () => {
-      registerTutorialTarget('mascot:corner', null);
-    },
-    [],
-  );
+    if (hidden) registerTourTarget('mascot:corner', null);
+    else measureCorner();
+  }, [hidden, measureCorner]);
+  useEffect(() => {
+    registerTourRemeasureHandler('mascot', measureCorner);
+    return () => {
+      registerTourRemeasureHandler('mascot', null);
+      registerTourTarget('mascot:corner', null);
+    };
+  }, [measureCorner]);
 
   if (hidden) return null;
 
   const onTap = () => {
     haptic('light');
     // Step 11's gate — any corner tap counts. Hard no-op outside the tour.
-    emitTutorialEvent('mascot:tapped');
+    emitTourEvent('mascot:tapped');
     if (bubble) {
       dismissBubble();
       return;
@@ -678,7 +686,7 @@ export function MascotCorner() {
     // While the tour runs, the tap's job is completing the gate; the tour
     // owns navigation, so skip the Coach push (no sub-second screen flash,
     // and the free tier's coach surface is never opened by the tour).
-    if (isTutorialEventsActive()) return;
+    if (isTourEventsActive()) return;
     router.push('/more/assistant');
   };
 

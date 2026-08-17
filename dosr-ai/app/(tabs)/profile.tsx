@@ -51,7 +51,7 @@ import { haptic } from '../../lib/haptics';
 import { supabase } from '../../lib/supabase';
 import { Icon, type IconName } from '../../components/Icon';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
-import { useTutorial } from '../../components/InteractiveTutorial';
+import { useTour } from '../../components/TourOverlay';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { Toggle } from '../../components/Toggle';
 
@@ -498,7 +498,7 @@ function EditProfileModal({
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const tutorial = useTutorial();
+  const tutorial = useTour();
   const { colors } = useTheme();
   const {
     userName,
@@ -1080,7 +1080,7 @@ export default function ProfileScreen() {
           </View>
         </Animated.View>
 
-        {/* Retake tutorial — launches the InteractiveTutorial overlay. */}
+        {/* Retake tutorial — restarts the TourOverlay spotlight tour. */}
         <Animated.View entering={FadeInDown.duration(360).delay(220)}>
           <Pressable
             onPress={() => tutorial.start()}

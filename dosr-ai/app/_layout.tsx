@@ -22,12 +22,20 @@ import { MascotProvider } from '../components/Mascot';
 import { GlossaryProvider } from '../components/Glossary';
 import { CelebrationProvider } from '../components/Celebration';
 import { MoreWheelProvider, MoreWheelOverlay } from '../components/MoreWheel';
-import { TutorialProvider, TutorialOverlay } from '../components/InteractiveTutorial';
+import { TourProvider, TourOverlay } from '../components/TourOverlay';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Splash } from '../components/Splash';
 import { TabBar } from '../components/TabBar';
 import Paywall from '../components/Paywall';
 import * as Sentry from '@sentry/react-native';
+import { LogBox } from 'react-native';
+
+// RevenueCat's SDK console.errors internally when logOut() races its own
+// anonymous state — the call site is already guarded + serialized
+// (lib/RevenueCatContext.tsx), this silences the dev-only red box while the
+// residual trigger is hunted (see LAUNCH_DEBUG_CONTEXT.md). Cosmetic: LogBox
+// does not exist in production builds.
+LogBox.ignoreLogs([/LogOut was called/]);
 
 // Crash + performance reporting. DSN is safe to embed in the client (it is sent
 // with every event); the secret SENTRY_AUTH_TOKEN used for source-map uploads
@@ -250,7 +258,7 @@ function RootLayout() {
                   <GlossaryProvider>
                     <CelebrationProvider>
                       <MoreWheelProvider>
-                        <TutorialProvider>
+                        <TourProvider>
                           <StatusBar style="light" />
                           {/* RootStack wrapped in flex:1 so the native screen
                               container always fills the column above the
@@ -261,11 +269,11 @@ function RootLayout() {
                           </View>
                           <TabBar />
                           <MoreWheelOverlay />
-                          <TutorialOverlay />
+                          <TourOverlay />
                           <RootPaywall />
                           <StartupGate />
                           <ReminderRearm />
-                        </TutorialProvider>
+                        </TourProvider>
                       </MoreWheelProvider>
                     </CelebrationProvider>
                   </GlossaryProvider>

@@ -188,22 +188,30 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   // ── Identify / de-identify the user with RevenueCat as the session changes.
+  // Serialized through a promise chain: two rapid session emissions can both
+  // pass the isAnonymous() check and double-fire logOut — the second one makes
+  // the SDK console.error internally (red box in dev) before our catch ever
+  // sees it. One auth call in flight at a time makes that impossible.
+  const rcAuthChainRef = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
     if (!purchasesAvailable || !configuredRef.current) return;
     let active = true;
-    (async () => {
+    rcAuthChainRef.current = rcAuthChainRef.current.then(async () => {
       try {
         if (userId) {
           const { customerInfo: info } = await Purchases.logIn(userId);
           if (active) setCustomerInfo(info);
-        } else {
+        } else if (!(await Purchases.isAnonymous())) {
+          // Signed out → drop to the anonymous RC user. logOut() THROWS if
+          // the current user is already anonymous (fresh install, repeated
+          // session-null emission), so it is guarded, never assumed.
           const info = await Purchases.logOut();
           if (active) setCustomerInfo(info);
         }
       } catch (e) {
         console.warn('[RevenueCat] logIn/logOut failed:', e);
       }
-    })();
+    });
     return () => {
       active = false;
     };
