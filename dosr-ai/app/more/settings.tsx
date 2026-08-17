@@ -115,7 +115,7 @@ export default function SettingsScreen() {
   // Paywall access. `presentPaywall` opens the single app-wide <Paywall>
   // rendered at the root; it drives both the production Upgrade row below
   // (shown only to non-Pro users) and the __DEV__ QA preview row.
-  const { isPaid, presentPaywall } = useRevenueCat();
+  const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
 
   // Daily reminder (local notification). Persisted under dosr_; the keys are
   // auto-cleaned on account deletion via the dosr_ filter, so no extra cleanup.
@@ -217,8 +217,10 @@ export default function SettingsScreen() {
             custom-compound cap, locked draws), so without this row a free user
             who never hits a cap has no way to reach the purchase screen.
             Hidden once the entitlement is active — never upsell an existing
-            Pro subscriber. */}
-        {!isPaid && (
+            Pro subscriber. Also withheld until entitlementsKnown, or that
+            promise breaks on cold start: isPaid is false while the entitlement
+            is still resolving, which flashed this upsell at paying users. */}
+        {entitlementsKnown && !isPaid && (
           <View>
             <SectionTitle text="Subscription" colors={colors} />
             <Pressable

@@ -41,7 +41,7 @@ function tintHex(cnt: number, accent: string, fallback: string): string {
 export function CalendarView() {
   const { colors } = useTheme();
   const { doses } = useAppData();
-  const { isPaid, presentPaywall } = useRevenueCat();
+  const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
   const historyCutoff = useMemo(() => freeHistoryCutoff(), []);
   const [weights] = usePersistentState<WeightEntry[]>('weights_v2', []);
   const [unitSystem] = usePersistentState<string>('unitSystem', 'imperial');
@@ -99,7 +99,7 @@ export function CalendarView() {
   // locked — its "days logged" readout would otherwise leak dosing frequency for
   // the whole month. Month nav stays open; the banner just locks.
   const monthEndKey = localDateStr(new Date(shown.y, shown.m + 1, 0));
-  const monthLocked = !isPaid && monthEndKey < historyCutoff;
+  const monthLocked = entitlementsKnown && !isPaid && monthEndKey < historyCutoff;
 
   // Days in the shown month with at least one dose logged.
   const daysLogged = useMemo(
@@ -301,7 +301,7 @@ export function CalendarView() {
             return <View key={`e${i}`} style={{ width: '13.3%', aspectRatio: 1 }} />;
           }
           const k = keyFor(d);
-          const cellLocked = !isPaid && k < historyCutoff;
+          const cellLocked = entitlementsKnown && !isPaid && k < historyCutoff;
           const rawCnt = dosesByDate[k]?.length || 0;
           // Locked days reveal nothing: no count tint, no dose dots, no weight dot.
           const cnt = cellLocked ? 0 : rawCnt;

@@ -923,10 +923,11 @@ function BloodworkView() {
     () => [...draws].sort((a, b) => (a.date || '').localeCompare(b.date || '')),
     [draws],
   );
-  const { isPaid, presentPaywall } = useRevenueCat();
+  const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
   // Index below which draws are locked for free users (= all but the 3 most recent,
   // since sortedDraws is oldest-first). 0 when paid or when ≤3 draws (nothing locked).
-  const lockBefore = isPaid ? 0 : Math.max(0, sortedDraws.length - FREE_DRAW_LIMIT);
+  const lockBefore =
+    isPaid || !entitlementsKnown ? 0 : Math.max(0, sortedDraws.length - FREE_DRAW_LIMIT);
 
   const [tab, setTab] = useState<'overview' | 'panels' | 'compare' | 'insights'>('overview');
   const [drawIdx, setDrawIdx] = useState(0);
@@ -1219,7 +1220,7 @@ function BloodworkView() {
               </Animated.View>
 
               {/* Free-tier wall affordance — only when older draws are actually locked. */}
-              {!isPaid && sortedDraws.length > FREE_DRAW_LIMIT && (
+              {entitlementsKnown && !isPaid && sortedDraws.length > FREE_DRAW_LIMIT && (
                 <Pressable
                   onPress={() => {
                     haptic('light');

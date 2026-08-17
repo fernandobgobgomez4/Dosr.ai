@@ -179,7 +179,7 @@ export default function AssistantScreen() {
   const { session } = useSession();
   const userId = session?.user?.id ?? null;
   // Pro status + global paywall trigger for the free-tier daily message cap.
-  const { isPaid, presentPaywall } = useRevenueCat();
+  const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
   const [weights] = usePersistentState<WeightEntry[]>('weights_v2', []);
   const [liftSessions] = usePersistentState<LiftSession[]>('liftSessions_v2', []);
   const [nutritionLogs] = usePersistentState<FoodLog[]>('nutritionLogs', []);
@@ -369,7 +369,11 @@ export default function AssistantScreen() {
     // Count this message now that it's actually being sent — after the
     // empty/in-flight guards AND the cap check (a blocked send never burns one).
     // Free users only; paid users are never counted or persisted.
-    if (!isPaid) {
+    // entitlementsKnown guards the WRITE, not just the display: isPaid is false
+    // while the entitlement is still resolving, so without it a Pro user who
+    // sends during the cold-start window burns and persists a free-tier count
+    // that the tier they pay for is never supposed to touch.
+    if (entitlementsKnown && !isPaid) {
       const next = { date: today, count: usedToday + 1 };
       setDailyCount(next);
       if (userId) {

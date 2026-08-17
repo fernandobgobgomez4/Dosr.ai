@@ -98,6 +98,14 @@ function mapPurchaseError(e: unknown): {
 
 type RevenueCatValue = {
   isPaid: boolean;
+  // False until the entitlement state is actually known. `isPaid` collapses
+  // "free tier" and "not answered yet" into the same `false`, so a screen that
+  // renders a lock straight off `!isPaid` shows it to a paying subscriber
+  // during the cold-start window before customerInfo arrives. Gate any
+  // *rendered* lock/upsell on this; a lock is correct only once it's true.
+  // Action handlers (a tap that opens the paywall) don't need it — they can't
+  // fire before the user has had time to tap.
+  entitlementsKnown: boolean;
   offerings: PurchasesOfferings | null;
   customerInfo: CustomerInfo | null;
   loading: boolean;
@@ -132,6 +140,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   const [customerInfo, setCustomerInfo] = useState<CustomerInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [offeringsError, setOfferingsError] = useState(false);
+  const [entitlementsKnown, setEntitlementsKnown] = useState(false);
   const [paywallVisible, setPaywallVisible] = useState(false);
   // State, not a ref: the identify effect below has to WAIT for configure(),
   // and a ref mutation triggers no re-render, so a ref would let that effect
@@ -152,6 +161,14 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
       // as an offerings error so the paywall never shows a priceless buy button.
       setOfferingsError(true);
       setLoading(false);
+      // ⚠ LOAD-BEARING. In this branch customerInfo stays null FOREVER by
+      // design — the SDK is never configured, so nothing ever resolves the
+      // entitlement. "Free tier" IS the final answer here, so it is known, and
+      // must be marked so. Leave this out and every entitlementsKnown-gated
+      // lock below silently stops rendering in Expo Go / web / test-key builds
+      // — i.e. the whole free tier unlocks itself. That is a far worse bug than
+      // the cold-start flash this flag exists to fix.
+      setEntitlementsKnown(true);
       return;
     }
     let active = true;
@@ -163,11 +180,20 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
       console.warn('[RevenueCat] configure failed; SDK unavailable here:', e);
       setOfferingsError(true);
       setLoading(false);
+      // Same reasoning as the !purchasesAvailable branch above: configure()
+      // threw, so the identify effect never runs and customerInfo never
+      // resolves. Free tier is the final answer — mark it known or the locks
+      // never render.
+      setEntitlementsKnown(true);
       return;
     }
 
     const onUpdate = (info: CustomerInfo) => {
-      if (active) setCustomerInfo(info);
+      if (!active) return;
+      setCustomerInfo(info);
+      // Real customer info from the SDK — the entitlement is now known, even if
+      // this landed before the identify effect finished.
+      setEntitlementsKnown(true);
     };
     Purchases.addCustomerInfoUpdateListener(onUpdate);
 
@@ -220,6 +246,15 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     if (!purchasesAvailable || !configured || !sessionLoaded) return;
     let active = true;
+    // Every exit path from the async body below settles the entitlement — a
+    // resolved customer, or null on de-identify. Whatever the outcome, the
+    // question "is this user Pro?" has an answer afterwards, so this is the one
+    // place that flips entitlementsKnown.
+    const settle = (info: CustomerInfo | null) => {
+      if (!active) return;
+      setCustomerInfo(info);
+      setEntitlementsKnown(true);
+    };
     (async () => {
       try {
         const currentId = await Purchases.getAppUserID();
@@ -229,8 +264,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
           // Already identified as this user (relaunch, token refresh, provider
           // remount) — read the cached customer instead of re-issuing logIn.
           if (currentId === userId) {
-            const info = await Purchases.getCustomerInfo();
-            if (active) setCustomerInfo(info);
+            settle(await Purchases.getCustomerInfo());
             return;
           }
           // logIn() FROM the anonymous state is what aliases an existing
@@ -238,15 +272,14 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
           // customer — so this path must never logOut() first. Its returned
           // customerInfo is authoritative; no follow-up fetch to race with it.
           const { customerInfo: info } = await Purchases.logIn(userId);
-          if (active) setCustomerInfo(info);
+          settle(info);
           return;
         }
 
         // Signed out. Already anonymous → nothing to de-identify; just seed
         // state so a purchase restored on this device still reads as Pro.
         if (isAnonymousAppUserId(currentId)) {
-          const info = await Purchases.getCustomerInfo();
-          if (active) setCustomerInfo(info);
+          settle(await Purchases.getCustomerInfo());
           return;
         }
 
@@ -262,9 +295,28 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
         }
         // Drop the previous customer outright either way — a signed-out user
         // must not keep Pro-derived UI from the account that just left.
-        if (active) setCustomerInfo(null);
+        settle(null);
       } catch (e) {
         console.warn('[RevenueCat] identify failed:', e);
+        // Fail OPEN here, unlike the mount effect's degrade branches — this is
+        // the one path a genuine subscriber can land on. The likeliest way to
+        // reach it is logIn() rejecting on the network, which is exactly what a
+        // paying user hits on a bad connection.
+        //
+        // getCustomerInfo() reads RevenueCat's local customer-info cache, so it
+        // still returns a real entitlement offline. (The SDK ships
+        // invalidateCustomerInfoCache() specifically to clear what this call
+        // reads — you can't invalidate a cache nothing consults.) A subscriber
+        // recovers their actual status instead of being redacted.
+        try {
+          settle(await Purchases.getCustomerInfo());
+        } catch (cacheErr) {
+          // Nothing locally recoverable either. Deliberately leave
+          // entitlementsKnown FALSE so no lock renders at all: an unresolvable
+          // error should cost a little revenue from a free user, never lock a
+          // paying subscriber out of their own data for the session.
+          console.warn('[RevenueCat] cached customerInfo unavailable:', cacheErr);
+        }
       }
     })();
     return () => {
@@ -315,6 +367,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   const value = useMemo<RevenueCatValue>(
     () => ({
       isPaid: computeIsPaid(customerInfo),
+      entitlementsKnown,
       offerings,
       customerInfo,
       loading,
@@ -328,6 +381,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
     }),
     [
       customerInfo,
+      entitlementsKnown,
       offerings,
       loading,
       offeringsError,

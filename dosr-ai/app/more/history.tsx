@@ -715,7 +715,7 @@ export default function DoseLogScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const { doses, removeDose, editDose, addDose } = useAppData();
-  const { isPaid, presentPaywall } = useRevenueCat();
+  const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
   // Free-tier history wall cutoff (local today − 30 days). Stable for the session.
   const historyCutoff = useMemo(() => freeHistoryCutoff(), []);
   const [editing, setEditing] = useState<Dose | null>(null);
@@ -943,7 +943,9 @@ export default function DoseLogScreen() {
           </View>
         ) : (
           sortedDates.map((date) => {
-            const locked = !isPaid && date < historyCutoff;
+            // entitlementsKnown: never redact a Pro user's own history during
+            // the cold-start window before the entitlement resolves.
+            const locked = entitlementsKnown && !isPaid && date < historyCutoff;
             const dayCount = grouped[date].length;
             // Locked day: header + count stay (you see THAT entries exist), but the
             // content is obscured, Edit/Delete are removed, and the whole group taps
