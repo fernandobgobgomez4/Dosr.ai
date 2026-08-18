@@ -177,11 +177,12 @@ export default function TourCard({
           overflow: 'hidden',
         }}
       >
-        {/* Content swaps instantly on step change (the plate's pop carries
-            the motion). Deliberately NO entering/exiting layout animations:
-            they reparent removed subtrees on RN 0.81/new-arch and left
+        {/* Content updates IN PLACE on step change (the plate's pop carries
+            the motion). Deliberately NO entering/exiting layout animations
+            and NO per-step re-key: both produce removed subtrees, and
+            removed subtrees are what RN 0.81/new-arch reparents into
             "ghost" buttons floating over the card on device. */}
-        <View key={stepIndex}>
+        <View>
           {/* ── Header: step kicker + thin accent progress bar ── */}
           <View style={{ paddingHorizontal: PAD_H, paddingTop: 12, gap: 8 }}>
             <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>
@@ -300,10 +301,14 @@ export default function TourCard({
             </View>
           ) : null}
 
+          {/* Static style OBJECTS on every Pressable below — the function
+              form is what rendered unstyled on device (bare black "Next"
+              text at x=0 overlapping the skip row). House idiom is plain
+              objects everywhere else; press feedback comes from haptics. */}
           {showNext ? (
             <Pressable
               onPress={onNext}
-              style={({ pressed }) => ({
+              style={{
                 marginHorizontal: PAD_H,
                 marginBottom: 10,
                 height: NEXT_HEIGHT,
@@ -311,8 +316,7 @@ export default function TourCard({
                 borderRadius: 12,
                 alignItems: 'center',
                 justifyContent: 'center',
-                opacity: pressed ? 0.85 : 1,
-              })}
+              }}
             >
               <Text
                 style={{
@@ -340,15 +344,14 @@ export default function TourCard({
             >
               <Pressable
                 onPress={onConfirmEnd}
-                style={({ pressed }) => ({
+                style={{
                   flex: 1,
                   height: NEXT_HEIGHT,
                   backgroundColor: colors.em,
                   borderRadius: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  opacity: pressed ? 0.85 : 1,
-                })}
+                }}
               >
                 <Text
                   style={{
@@ -364,7 +367,7 @@ export default function TourCard({
               </Pressable>
               <Pressable
                 onPress={onCancelEnd}
-                style={({ pressed }) => ({
+                style={{
                   flex: 1,
                   height: NEXT_HEIGHT,
                   backgroundColor: colors.cardHi,
@@ -373,8 +376,7 @@ export default function TourCard({
                   borderRadius: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  opacity: pressed ? 0.7 : 1,
-                })}
+                }}
               >
                 <Text
                   style={{
@@ -404,12 +406,11 @@ export default function TourCard({
             <Pressable
               onPress={onSkipStep}
               hitSlop={8}
-              style={({ pressed }) => ({
+              style={{
                 minHeight: 44,
                 justifyContent: 'center',
                 paddingHorizontal: 4,
-                opacity: pressed ? 0.6 : 1,
-              })}
+              }}
             >
               <Text style={{ fontFamily: fonts.regular, fontSize: SKIP_SIZE, color: colors.mutedHi }}>
                 Skip this step
@@ -418,12 +419,11 @@ export default function TourCard({
             <Pressable
               onPress={onSkipTour}
               hitSlop={8}
-              style={({ pressed }) => ({
+              style={{
                 minHeight: 44,
                 justifyContent: 'center',
                 paddingHorizontal: 4,
-                opacity: pressed ? 0.6 : 1,
-              })}
+              }}
             >
               <Text style={{ fontFamily: fonts.regular, fontSize: SKIP_SIZE, color: colors.mutedHi }}>
                 Skip tour

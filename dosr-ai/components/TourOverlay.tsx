@@ -14,8 +14,10 @@
 //     2s without one degrades the step to informational — card only, Next
 //     enabled, gate waived (§2.6).
 //   - off-screen / edge-hugging targets are scrolled into view first (§2.5).
-//   - while the More wheel is up (steps 3 + 5) the scrim fades out and the
-//     top-docked card holds the hint — the wheel is the visual focus (§4).
+//   - wheel-gate steps (3 + 5) never block touches — the scrim is visual
+//     only for the ENTIRE step, so the More hold·drag·release always reaches
+//     the real screen; while the wheel is up the scrim additionally fades
+//     out and the top-docked card holds the hint (§4).
 //
 // One mascot on screen, ever (§2.1): lib/tourFlags.ts tells MascotCorner and
 // the Home empty-state to hide while the tour runs; on the corner-mascot step
@@ -58,7 +60,7 @@ import { TOUR_GATE_INDEXES, TOUR_STEPS, TOUR_STEP_COUNT, type TourStep } from '.
 
 // Staleness canary: shows up in the Metro terminal the moment a device runs
 // THIS bundle. Bump the tag when chasing "did my phone actually update?".
-if (__DEV__) console.log('[tour] bundle marker: v2-coordfix-statescrim-nocrossfade');
+if (__DEV__) console.log('[tour] bundle marker: v4-scrimroot-none');
 
 // Gate-completion ceremony: success haptic + impressed pose + sparkle + tick,
 // then auto-advance. Long enough to read the stamp, short enough to not drag.
@@ -323,6 +325,11 @@ export function TourOverlay() {
   }
 
   const gated = !!stepDef.gate && !degraded;
+  // Wheel gates (steps 3 + 5): the scrim must never block touches — not
+  // merely once the wheel opens. The gate needs a hold·drag·release starting
+  // on the real More button; any pre-open blocker (worst case: the
+  // full-screen one while tab:more hasn't registered) deadlocks the step.
+  const wheelGateStep = stepDef.gate?.event === 'wheel:released';
 
   return (
     <View
@@ -339,13 +346,16 @@ export function TourOverlay() {
         label={stepDef.label ?? null}
         gated={gated}
         suppressed={wheelUp}
+        blockTouches={!wheelGateStep}
         onSeated={() => haptic('tick')}
         width={screenW}
         height={screenH}
       />
       <TourCard
-        // Re-key on dock flips so the card re-racks from the other edge.
-        key={dock}
+        // No key: the card's own [dock] effect re-runs the extrude animation
+        // on dock flips. Re-keying remounted the whole card per flip — more
+        // removed subtrees for new-arch to reparent into ghost buttons (see
+        // the content note in TourCard).
         dock={dock}
         stepIndex={step - 1}
         stepCount={TOUR_STEP_COUNT}

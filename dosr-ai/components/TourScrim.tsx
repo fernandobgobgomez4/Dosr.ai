@@ -13,14 +13,20 @@
 //   - the hole edge wears the app's Glow pulse (components/Glow.tsx timing)
 //   - the edge softens on placement and hardens with a haptic "seat"
 //     (onSeated) once the rect lands
-//   - wheel steps fade the whole layer out (stays mounted) and stop
-//     swallowing touches
+//   - wheel-gate steps never swallow touches at any point (blockTouches
+//     false for the whole step — the More hold·drag·release must reach the
+//     real screen from the first frame); the layer additionally fades out
+//     while the wheel is up (suppressed)
 //
 // Touch model (spec §1.1): four INVISIBLE blocker Views around the padded
 // hole (full-screen when there is no hole) swallow everything outside it;
 // the hole area has no overlay DOM/native view at all, so the target gets
 // real touches on every platform. The blockers are transparent — the §1.1
-// four-view ban is about the visible mask.
+// four-view ban is about the visible mask. Whenever the scrim owes the
+// screen its touches (wheel-gate steps, wheel up) the ROOT goes
+// pointerEvents="none": RN's own hit-test traversal prunes the entire
+// subtree, so no child — the SVG mask included — can eat a touch no matter
+// how it handles its own pointerEvents on the New Architecture.
 //
 // The scrim is fixed dark regardless of theme — same convention as the app's
 // modal overlays; only the accent follows the user's setting.
@@ -81,6 +87,11 @@ export type TourScrimProps = {
   gated?: boolean;
   /** Wheel steps: fade the whole layer out (stays mounted), release touches. */
   suppressed?: boolean;
+  /** False = the touch blockers never mount, for the WHOLE step. Wheel-gate
+   *  steps need this: the gate's hold·drag·release starts on the real More
+   *  button, and any pre-open blocker (worst case: the full-screen one while
+   *  tab:more hasn't registered yet) deadlocks the step. Visuals unchanged. */
+  blockTouches?: boolean;
   /** Fires when a placed hole's edge hardens — the haptic "seat". */
   onSeated?: () => void;
   /** Canvas size — the overlay passes its own measured box so the mask and
@@ -96,6 +107,7 @@ export default function TourScrim({
   label = null,
   gated = false,
   suppressed = false,
+  blockTouches = true,
   onSeated,
   width,
   height,
@@ -178,7 +190,7 @@ export default function TourScrim({
 
   // ── Touch blockers (spec §1.1) ─────────────────────────────────────────────
   const blockerRects: Array<{ left: number; top: number; width: number; height: number }> =
-    suppressed
+    suppressed || !blockTouches
       ? []
       : !padded
         ? [{ left: 0, top: 0, width: screenW, height: screenH }]
@@ -205,7 +217,12 @@ export default function TourScrim({
   return (
     <Animated.View
       style={[{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }, layerStyle]}
-      pointerEvents="box-none"
+      // 'none' prunes the WHOLE subtree from hit testing when no blockers
+      // are mounted — nothing here is interactive then, and it closes the
+      // rn-svg/new-arch hole where the mask's own pointerEvents="none" is
+      // not honored and a full-screen path (no hole cut yet) eats the More
+      // button on wheel-gate steps.
+      pointerEvents={suppressed || !blockTouches ? 'none' : 'box-none'}
     >
       {blockerRects.map((r, i) => (
         <View
@@ -216,7 +233,15 @@ export default function TourScrim({
         />
       ))}
 
-      {/* The mask — one evenodd path, geometry straight from props. */}
+      {/* The mask — one evenodd path, geometry straight from props. Wrapped
+          in a plain View with pointerEvents="none": ancestor pruning is
+          enforced by RN's traversal itself, so taps INSIDE the hole (gates
+          9/11/13) reach the target even if rn-svg mishandles its own
+          pointerEvents on the New Architecture. */}
+      <View
+        pointerEvents="none"
+        style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}
+      >
       <Svg
         width={screenW}
         height={screenH}
@@ -246,6 +271,7 @@ export default function TourScrim({
           />
         ) : null}
       </Svg>
+      </View>
 
       {padded ? (
         <>
