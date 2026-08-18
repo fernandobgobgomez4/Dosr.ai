@@ -60,15 +60,26 @@ import { TOUR_GATE_INDEXES, TOUR_STEPS, TOUR_STEP_COUNT, type TourStep } from '.
 
 // Staleness canary: shows up in the Metro terminal the moment a device runs
 // THIS bundle. Bump the tag when chasing "did my phone actually update?".
-if (__DEV__) console.log('[tour] bundle marker: v5-cleanscrim-freshholes');
+if (__DEV__) console.log('[tour] bundle marker: v6-tapgates-stableholes');
 
-// Gate-completion ceremony: success haptic + impressed pose + sparkle + tick,
-// then auto-advance. Long enough to read the stamp, short enough to not drag.
-const GATE_REACT_MS = 1100;
 const AUTO_START_DELAY_MS = 450;
 // Crowding rule (§1.2): a hole this close to BOTH edges forces dock-bottom
 // with shrunken padding rather than letting the card overlap it.
 const CROWD_EDGE_PT = 170;
+
+// A first post-entry rect must stand unchallenged this long before it cuts
+// a hole — deliberately longer than the 400ms re-measure retry, so a sample
+// taken mid screen-transition is always contradicted before it can render.
+const HOLE_STABLE_MS = 500;
+
+function rectsClose(a: TargetRect, b: TargetRect): boolean {
+  return (
+    Math.abs(a.x - b.x) < 1 &&
+    Math.abs(a.y - b.y) < 1 &&
+    Math.abs(a.width - b.width) < 1 &&
+    Math.abs(a.height - b.height) < 1
+  );
+}
 
 type TourValue = {
   active: boolean;
@@ -104,11 +115,13 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     return () => setTourEventsActive(false);
   }, [active]);
 
-  // One-mascot rule: corner + empty-state mascots read these flags.
+  // One-mascot rule + wheel-nav suppression: surfaces read these flags.
   useEffect(() => {
-    const cornerStep = active && TOUR_STEPS[step - 1]?.target === 'mascot:corner';
-    setTourFlags({ active, cornerStep });
-    return () => setTourFlags({ active: false, cornerStep: false });
+    const stepNow = active ? TOUR_STEPS[step - 1] : undefined;
+    const cornerStep = active && stepNow?.target === 'mascot:corner';
+    const suppressWheelNav = active && !!stepNow?.suppressWheelNav;
+    setTourFlags({ active, cornerStep, suppressWheelNav });
+    return () => setTourFlags({ active: false, cornerStep: false, suppressWheelNav: false });
   }, [active, step]);
 
   // Auto-start after onboarding (or resume a tour quit mid-way) — once.
@@ -194,7 +207,6 @@ export function TourOverlay() {
     ? { x: holeWin.x - origin.x, y: holeWin.y - origin.y, width: holeWin.width, height: holeWin.height }
     : null;
   const [degraded, setDegraded] = useState(false);
-  const [stamped, setStamped] = useState(false);
   const [wheelUp, setWheelUp] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
@@ -209,7 +221,6 @@ export function TourOverlay() {
     if (!stepDef) return;
     setHoleWin(null);
     setDegraded(false);
-    setStamped(false);
     setConfirming(false);
     setWheelUp(false);
     scrolledRef.current = false;
@@ -222,18 +233,54 @@ export function TourOverlay() {
     const targetId = stepDef.target;
     if (!targetId) return;
 
-    // FRESH RECTS ONLY — never seed the hole from the registry cache. A
-    // cached rect was measured under a previous layout (another screen,
-    // another scroll offset, mid-transition) and paints the hole somewhere
-    // stale for the first second of the step. No hole is better than a
-    // wrong hole: stay hole-less until a measurement taken AFTER step entry
-    // lands. (The registry notifies unconditionally, so a re-measure that
-    // merely confirms the cached rect still counts as fresh.)
+    // FRESH + STABLE RECTS ONLY — never seed the hole from the registry
+    // cache, and never render the first post-entry sample straight away: a
+    // measurement taken mid screen-transition is real but wrong (transforms
+    // shift measureInWindow), which painted step 7's hole above the flame
+    // before it "dropped on". A hole renders only once the stream settles —
+    // two consecutive ~equal samples (the 400ms re-measure confirming the
+    // entry one is the common case), or one sample standing unchallenged
+    // for HOLE_STABLE_MS, which outlives the 400ms retry so a transient
+    // can't be accepted before its correction arrives. After the first
+    // accepted rect, samples apply immediately (live scroll tracking).
     let gotFresh = false;
-    const unsub = subscribeTourTarget(targetId, (rect) => {
-      if (rect) gotFresh = true;
+    let accepted = false;
+    let pendingRect: TargetRect | null = null;
+    let stableTimer: ReturnType<typeof setTimeout> | null = null;
+    const acceptRect = (rect: TargetRect) => {
+      accepted = true;
+      pendingRect = null;
+      if (stableTimer) {
+        clearTimeout(stableTimer);
+        stableTimer = null;
+      }
       setHoleWin(rect);
-      if (rect) setDegraded(false);
+      setDegraded(false);
+    };
+    const unsub = subscribeTourTarget(targetId, (rect) => {
+      if (!rect) {
+        // Target left the tree — drop the hole and settle from scratch.
+        accepted = false;
+        pendingRect = null;
+        if (stableTimer) {
+          clearTimeout(stableTimer);
+          stableTimer = null;
+        }
+        setHoleWin(null);
+        return;
+      }
+      gotFresh = true;
+      if (accepted) {
+        setHoleWin(rect);
+        return;
+      }
+      if (pendingRect && rectsClose(pendingRect, rect)) {
+        acceptRect(rect);
+        return;
+      }
+      pendingRect = rect;
+      if (stableTimer) clearTimeout(stableTimer);
+      stableTimer = setTimeout(() => acceptRect(rect), HOLE_STABLE_MS);
     });
     // Layout may have shifted since the last onLayout (banner collapse,
     // async content above the target) — ask the owning surface to re-measure
@@ -241,6 +288,10 @@ export function TourOverlay() {
     // settle slower than web, hence the second, late retry.
     requestTourRemeasure(targetId);
     const remeasureTimer = setTimeout(() => requestTourRemeasure(targetId), 400);
+    // Mid retry pairs with the 400ms one so a post-transition rect gets its
+    // confirming twin quickly (accept at ~700ms instead of waiting out the
+    // stability window).
+    const remeasureTimerMid = setTimeout(() => requestTourRemeasure(targetId), 700);
     const remeasureTimerLate = setTimeout(() => requestTourRemeasure(targetId), 1300);
     // §2.6 — no FRESH measurement in 2s → drop the hole, keep the card,
     // allow normal advance. Checks the fresh flag, not the cache: a stale
@@ -252,8 +303,10 @@ export function TourOverlay() {
 
     return () => {
       unsub();
+      if (stableTimer) clearTimeout(stableTimer);
       clearTimeout(timer);
       clearTimeout(remeasureTimer);
+      clearTimeout(remeasureTimerMid);
       clearTimeout(remeasureTimerLate);
     };
     // step identity is the real dependency; stepDef derives from it.
@@ -277,28 +330,25 @@ export function TourOverlay() {
   }, [hole, stepDef, insets.top, screenH]);
 
   // ── Gate + wheel events ─────────────────────────────────────────────────────
+  // A satisfied gate advances IMMEDIATELY — no stamp ceremony. The old 1.1s
+  // linger held the card (and the outgoing step's hole) on screen after the
+  // user had already done the thing.
   useEffect(() => {
     if (!stepDef) return;
     const gate = stepDef.gate;
+    let satisfied = false;
     return subscribeTourEvents((event, payload) => {
       if (event === 'wheel:opened') setWheelUp(true);
       if (event === 'wheel:closed') setWheelUp(false);
-      if (!gate || stamped || degraded) return;
+      if (!gate || satisfied || degraded) return;
       if (event !== gate.event) return;
       if (gate.match && !gate.match(payload as never)) return;
+      satisfied = true;
       haptic('success');
-      setStamped(true);
+      next();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, stamped, degraded]);
-
-  // Ceremony over → advance.
-  useEffect(() => {
-    if (!stamped) return;
-    const id = setTimeout(next, GATE_REACT_MS);
-    return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stamped]);
+  }, [step, degraded]);
 
   if (!active || !stepDef) return null;
 
@@ -368,12 +418,10 @@ export function TourOverlay() {
         stepIndex={step - 1}
         stepCount={TOUR_STEP_COUNT}
         body={confirming ? 'End the tour here? You can retake it anytime from Profile.' : stepDef.body}
-        pose={confirming ? 'worried' : stamped ? 'impressed' : stepDef.pose}
+        pose={confirming ? 'worried' : stepDef.pose}
         pointAt={pointAt}
-        sparkle={stamped}
         gated={gated}
         hint={stepDef.gate?.hint ?? null}
-        stamp={stamped ? 'Nice — got it' : null}
         hideMascot={cornerStep && !confirming}
         confirming={confirming}
         onConfirmEnd={skip}

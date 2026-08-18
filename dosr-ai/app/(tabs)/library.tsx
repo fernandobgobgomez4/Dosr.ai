@@ -31,7 +31,7 @@ import type { CustomCompound , Protocol } from '../../lib/AppDataContext';
 import { getCompoundDetail } from '../../lib/compoundDetails';
 import { haptic } from '../../lib/haptics';
 import { fonts, TYPE } from '../../lib/theme';
-import { emitTourEvent } from '../../lib/tourEvents';
+import { emitTourEvent, isTourEventsActive } from '../../lib/tourEvents';
 import {
   getTourTarget,
   registerTourRemeasureHandler,
@@ -675,7 +675,15 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         <View ref={addToStackRef} onLayout={measureAddToStack} collapsable={false}>
           <Bounce
             haptic={null}
-            onPress={() => setPickerOpen(true)}
+            onPress={() => {
+              // Step 14's tap gate — advance without opening the stack
+              // picker while the tour runs (the tour never creates data).
+              if (isTourEventsActive()) {
+                emitTourEvent('target:tapped', { id: 'compound:addToStack' });
+                return;
+              }
+              setPickerOpen(true);
+            }}
             style={{
               backgroundColor: colors.em,
               borderRadius: 11,

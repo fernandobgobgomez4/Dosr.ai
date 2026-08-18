@@ -17,14 +17,23 @@ export type TourFlags = {
   active: boolean;
   /** The current step teaches the corner mascot — corner shows, card jar hides. */
   cornerStep: boolean;
+  /** The current step teaches the wheel without using it (step 2): a wedge
+   *  release counts as the tap gate and must NOT navigate. TabBar reads
+   *  this synchronously in endWheel. */
+  suppressWheelNav: boolean;
 };
 
-let flags: TourFlags = { active: false, cornerStep: false };
+let flags: TourFlags = { active: false, cornerStep: false, suppressWheelNav: false };
 const listeners = new Set<() => void>();
 
 export function setTourFlags(next: Partial<TourFlags>): void {
   const merged = { ...flags, ...next };
-  if (merged.active === flags.active && merged.cornerStep === flags.cornerStep) return;
+  if (
+    merged.active === flags.active &&
+    merged.cornerStep === flags.cornerStep &&
+    merged.suppressWheelNav === flags.suppressWheelNav
+  )
+    return;
   flags = merged;
   for (const l of [...listeners]) l();
 }

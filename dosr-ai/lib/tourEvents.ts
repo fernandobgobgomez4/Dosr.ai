@@ -26,6 +26,8 @@
 // will silently never fire. Migrate the emit sites to emitTourEvent in the
 // same commit that mounts TourOverlay.
 
+import type { TourTargetId } from './tourTargets';
+
 export type TourEventPayloads = {
   /** The More wheel resolved a sector and navigated. */
   'wheel:released': { route: string };
@@ -39,6 +41,10 @@ export type TourEventPayloads = {
   'mascot:tapped': undefined;
   /** A compound row in the Library was opened. */
   'compound:opened': { id: string };
+  /** The user tapped a step's highlighted target. Tap-gated steps advance
+   *  on this; the owning surface suppresses its real action while the tour
+   *  runs (no data created, no navigation away). */
+  'target:tapped': { id: TourTargetId };
 };
 
 export type TourEvent = keyof TourEventPayloads;

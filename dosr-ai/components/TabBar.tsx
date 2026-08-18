@@ -27,7 +27,8 @@ import {
 } from './MoreWheel';
 import { sectorDir, setTransitionDir } from '../lib/transition';
 import { LEARN_TAB, SOCIAL_ENABLED, SOCIAL_PLACEHOLDER } from '../lib/featureFlags';
-import { emitTourEvent } from '../lib/tourEvents';
+import { emitTourEvent, isTourEventsActive } from '../lib/tourEvents';
+import { getTourFlags } from '../lib/tourFlags';
 import { registerTourRemeasureHandler, registerTourTarget } from '../lib/tourTargets';
 
 export const TAB_BAR_VISUAL_HEIGHT = 58;
@@ -177,6 +178,13 @@ export function TabBar() {
       if (wasLive) emitTourEvent('wheel:closed');
       if (s >= 0) {
         haptic('medium');
+        // Step 2 teaches the wheel without using it: a wedge release counts
+        // as the tap gate and must NOT navigate (the navigation lesson is
+        // steps 3 + 5). Synchronous flag read — no re-render dependency.
+        if (getTourFlags().suppressWheelNav) {
+          emitTourEvent('target:tapped', { id: 'tab:more' });
+          return;
+        }
         // The destination flies in from the direction of the wedge picked
         // (settings = up, history = right, labs = left, etc.).
         const d = sectorDir(s);
@@ -188,6 +196,9 @@ export function TabBar() {
         emitTourEvent('wheel:released', { route });
       } else if (wasLive) {
         haptic('soft');
+        // A plain tap — or open-and-release on no wedge — on the More
+        // button: step 2's tap gate. No-op while the tour is inactive.
+        emitTourEvent('target:tapped', { id: 'tab:more' });
       }
     },
     [sectorFor, wheel, router],
@@ -330,6 +341,12 @@ export function TabBar() {
               SLOT_2.icon,
               () => {
                 haptic('light');
+                // Step 12's tap gate — during the tour the tap advances the
+                // step and must not navigate away from the step's route.
+                if (isTourEventsActive()) {
+                  emitTourEvent('target:tapped', { id: 'tab:learn' });
+                  return;
+                }
                 if (activeName !== 'social') router.replace('/social');
               },
               activeName === 'social',

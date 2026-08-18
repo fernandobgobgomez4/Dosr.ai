@@ -44,6 +44,10 @@ export type TourStep = {
   holeRadius?: number;
   /** Wheel steps pin the card to the top edge. */
   dockOverride?: 'top' | 'bottom';
+  /** Step 2 only: the wheel is being taught, not used — a wedge release
+   *  counts as the tap gate and must not navigate (TabBar reads this via
+   *  tourFlags). */
+  suppressWheelNav?: boolean;
 };
 
 export const TOUR_STEPS: TourStep[] = [
@@ -53,18 +57,27 @@ export const TOUR_STEPS: TourStep[] = [
     pose: 'waving',
     route: '/',
   },
-  // 2 — Home: teach the hold·drag·release before asking for it.
+  // 2 — Home: teach the hold·drag·release before asking for it. Tap-gated:
+  // tapping More — or opening the wheel and releasing anywhere — advances.
+  // A wedge release does NOT navigate here (suppressWheelNav); the real
+  // navigation lesson is steps 3 and 5.
   {
-    body: 'That glowing **More** button isn’t a tap. Hold it, drag to a tool, release — every tool lives on that wheel.',
+    body: 'That glowing More button isn’t a tap. Hold it, drag to a tool, release — every tool lives on that wheel.',
     pose: 'explaining',
     route: '/',
     target: 'tab:more',
     label: 'MORE',
     holeRadius: 18,
+    suppressWheelNav: true,
+    gate: {
+      event: 'target:tapped',
+      match: ({ id }) => id === 'tab:more',
+      hint: 'Tap More, or open the wheel and let go',
+    },
   },
   // 3 — GATE: first wheel release → Calc.
   {
-    body: 'Your turn — open the wheel and pull to **Calc**.',
+    body: 'Your turn — open the wheel and pull to Calc.',
     pose: 'encouraging',
     target: 'tab:more',
     label: 'MORE',
@@ -84,7 +97,7 @@ export const TOUR_STEPS: TourStep[] = [
   },
   // 5 — GATE: second wheel release → Progress.
   {
-    body: 'Same move again, different wedge — this time pull to **Progress**.',
+    body: 'Same move again, different wedge — this time pull to Progress.',
     pose: 'encouraging',
     target: 'tab:more',
     label: 'MORE',
@@ -111,13 +124,24 @@ export const TOUR_STEPS: TourStep[] = [
     route: '/',
     target: 'home:streak',
     label: 'STREAK',
+    gate: {
+      event: 'target:tapped',
+      match: ({ id }) => id === 'home:streak',
+      hint: 'Tap the streak flame',
+    },
   },
-  // 8 — Home: Log Dose. Describes the button; never says to press it (§3).
+  // 8 — Home: Log Dose. Tap-gated; the tap advances the tour WITHOUT
+  // opening the modal (index.tsx suppresses it — the tour creates no data).
   {
-    body: 'The big **Log Dose** button records a dose in two taps, and it always knows what’s scheduled next.',
+    body: 'The big Log Dose button records a dose in two taps, and it always knows what’s scheduled next.',
     pose: 'explaining',
     target: 'home:logdose',
     label: 'LOG DOSE',
+    gate: {
+      event: 'target:tapped',
+      match: ({ id }) => id === 'home:logdose',
+      hint: 'Tap the Log Dose button',
+    },
   },
   // 9 — GATE: the STACKS link.
   {
@@ -161,6 +185,11 @@ export const TOUR_STEPS: TourStep[] = [
     target: 'tab:learn',
     label: 'LEARN',
     holeRadius: 18,
+    gate: {
+      event: 'target:tapped',
+      match: ({ id }) => id === 'tab:learn',
+      hint: 'Tap the Learn tab',
+    },
   },
   // 13 — GATE: open a compound from the Library.
   {
@@ -174,7 +203,8 @@ export const TOUR_STEPS: TourStep[] = [
       hint: 'Open the first compound',
     },
   },
-  // 14 — Compound detail: Add to Stack. Described, never pressed (§3). No
+  // 14 — Compound detail: Add to Stack. Tap-gated; the tap advances WITHOUT
+  // opening the stack picker (library.tsx suppresses it — no data). No
   // route: the detail view is in-file state on Library; resuming here lands
   // on the Library list and the 2s fallback degrades gracefully.
   {
@@ -182,6 +212,11 @@ export const TOUR_STEPS: TourStep[] = [
     pose: 'explaining',
     target: 'compound:addToStack',
     label: 'ADD TO STACK',
+    gate: {
+      event: 'target:tapped',
+      match: ({ id }) => id === 'compound:addToStack',
+      hint: 'Tap Add to Stack',
+    },
   },
   // 15 — Nutrition.
   {
