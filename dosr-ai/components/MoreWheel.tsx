@@ -521,8 +521,11 @@ export function MoreWheelOverlay() {
         )}
       </Animated.View>
 
-      {/* Instruction text below the wheel. */}
-      {!hotItem && (
+      {/* Instruction text below the wheel. Gated on `active` so it vanishes
+          the instant the wheel starts closing — it used to sit at full
+          opacity through the whole close spring, leaving stray gray text on
+          screen for up to half a second after release. */}
+      {active && !hotItem && (
         <View
           pointerEvents="none"
           style={{

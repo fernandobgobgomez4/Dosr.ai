@@ -60,7 +60,7 @@ import { TOUR_GATE_INDEXES, TOUR_STEPS, TOUR_STEP_COUNT, type TourStep } from '.
 
 // Staleness canary: shows up in the Metro terminal the moment a device runs
 // THIS bundle. Bump the tag when chasing "did my phone actually update?".
-if (__DEV__) console.log('[tour] bundle marker: v4-scrimroot-none');
+if (__DEV__) console.log('[tour] bundle marker: v5-cleanscrim-freshholes');
 
 // Gate-completion ceremony: success haptic + impressed pose + sparkle + tick,
 // then auto-advance. Long enough to read the stamp, short enough to not drag.
@@ -222,8 +222,16 @@ export function TourOverlay() {
     const targetId = stepDef.target;
     if (!targetId) return;
 
-    setHoleWin(getTourTarget(targetId));
+    // FRESH RECTS ONLY — never seed the hole from the registry cache. A
+    // cached rect was measured under a previous layout (another screen,
+    // another scroll offset, mid-transition) and paints the hole somewhere
+    // stale for the first second of the step. No hole is better than a
+    // wrong hole: stay hole-less until a measurement taken AFTER step entry
+    // lands. (The registry notifies unconditionally, so a re-measure that
+    // merely confirms the cached rect still counts as fresh.)
+    let gotFresh = false;
     const unsub = subscribeTourTarget(targetId, (rect) => {
+      if (rect) gotFresh = true;
       setHoleWin(rect);
       if (rect) setDegraded(false);
     });
@@ -234,10 +242,12 @@ export function TourOverlay() {
     requestTourRemeasure(targetId);
     const remeasureTimer = setTimeout(() => requestTourRemeasure(targetId), 400);
     const remeasureTimerLate = setTimeout(() => requestTourRemeasure(targetId), 1300);
-    // §2.6 — no registration in 2s → drop the hole, keep the card, allow
-    // normal advance. (A later registration un-degrades via the subscription.)
+    // §2.6 — no FRESH measurement in 2s → drop the hole, keep the card,
+    // allow normal advance. Checks the fresh flag, not the cache: a stale
+    // cache entry must not keep a gated step armed with no visible hole.
+    // (A later registration un-degrades via the subscription.)
     const timer = setTimeout(() => {
-      if (!getTourTarget(targetId)) setDegraded(true);
+      if (!gotFresh) setDegraded(true);
     }, TOUR_TARGET_TIMEOUT_MS);
 
     return () => {
@@ -343,8 +353,6 @@ export function TourOverlay() {
         hole={showHole ? hole : null}
         holeRadius={stepDef.holeRadius ?? 14}
         pad={pad}
-        label={stepDef.label ?? null}
-        gated={gated}
         suppressed={wheelUp}
         blockTouches={!wheelGateStep}
         onSeated={() => haptic('tick')}

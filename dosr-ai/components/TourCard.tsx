@@ -17,7 +17,7 @@
 // floor) and supports **emphasis** spans rendered bold-white so the thing
 // being described ("**Log Dose**") reads at a glance.
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -123,15 +123,27 @@ export default function TourCard({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
-  // Extrude from the docked edge: ±24pt pop-spring + quick fade.
-  const slide = useSharedValue(dock === 'top' ? -24 : 24);
+  // Dock changes CROSS-FADE: fade out on the current edge, swap, pop in
+  // from the new one. renderDock lags the dock prop by the fade-out, so a
+  // top→bottom flip (steps 3→4, 5→6) never hard-teleports a blanked card
+  // down the screen. Everything below renders from renderDock, not dock.
+  const [renderDock, setRenderDock] = useState(dock);
+  const slide = useSharedValue(renderDock === 'top' ? -24 : 24);
   const fade = useSharedValue(0);
   useEffect(() => {
-    slide.value = dock === 'top' ? -24 : 24;
+    if (dock === renderDock) return;
+    fade.value = withTiming(0, { duration: MOTION.duration.fast });
+    const id = setTimeout(() => setRenderDock(dock), MOTION.duration.fast);
+    return () => clearTimeout(id);
+  }, [dock, renderDock, fade]);
+  // Extrude from the docked edge: ±24pt pop-spring + quick fade. Runs on
+  // mount and again each time renderDock lands on a new edge.
+  useEffect(() => {
+    slide.value = renderDock === 'top' ? -24 : 24;
     fade.value = 0;
     slide.value = withSpring(0, MOTION.spring.pop);
     fade.value = withTiming(1, { duration: MOTION.duration.fast });
-  }, [dock, slide, fade]);
+  }, [renderDock, slide, fade]);
 
   const plateStyle = useAnimatedStyle(() => ({
     opacity: fade.value,
@@ -151,7 +163,7 @@ export default function TourCard({
           position: 'absolute',
           left: SIDE_MARGIN,
           right: SIDE_MARGIN,
-          ...(dock === 'top' ? { top: 0 } : { bottom: 0 }),
+          ...(renderDock === 'top' ? { top: 0 } : { bottom: 0 }),
         },
         plateStyle,
       ]}
@@ -161,7 +173,7 @@ export default function TourCard({
           backgroundColor: colors.card,
           borderWidth: 1,
           borderColor: colors.borderHi,
-          ...(dock === 'top'
+          ...(renderDock === 'top'
             ? {
                 borderTopWidth: 0,
                 borderBottomLeftRadius: FREE_CORNER_RADIUS,
