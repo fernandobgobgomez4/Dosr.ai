@@ -60,26 +60,22 @@ import { TOUR_GATE_INDEXES, TOUR_STEPS, TOUR_STEP_COUNT, type TourStep } from '.
 
 // Staleness canary: shows up in the Metro terminal the moment a device runs
 // THIS bundle. Bump the tag when chasing "did my phone actually update?".
-if (__DEV__) console.log('[tour] bundle marker: v6-tapgates-stableholes');
+if (__DEV__) console.log('[tour] bundle marker: v7-dockdata-settleholes');
 
 const AUTO_START_DELAY_MS = 450;
 // Crowding rule (§1.2): a hole this close to BOTH edges forces dock-bottom
 // with shrunken padding rather than letting the card overlap it.
 const CROWD_EDGE_PT = 170;
 
-// A first post-entry rect must stand unchallenged this long before it cuts
-// a hole — deliberately longer than the 400ms re-measure retry, so a sample
-// taken mid screen-transition is always contradicted before it can render.
-const HOLE_STABLE_MS = 500;
-
-function rectsClose(a: TargetRect, b: TargetRect): boolean {
-  return (
-    Math.abs(a.x - b.x) < 1 &&
-    Math.abs(a.y - b.y) < 1 &&
-    Math.abs(a.width - b.width) < 1 &&
-    Math.abs(a.height - b.height) < 1
-  );
-}
+// No hole renders until this long after step entry — the screen has to stop
+// moving before any measurement is worth painting, and validating samples
+// (paired rects, stability windows) kept losing to layouts that are
+// stable-but-wrong while content above the target is still settling. Routed
+// steps get the longer window (navigation transition + screen settle). The
+// scrim stays SOLID, no hole, until the deadline. A slightly late hole is
+// fine; a wrong hole is not.
+const HOLE_SETTLE_MS = 450;
+const HOLE_SETTLE_ROUTED_MS = 800;
 
 type TourValue = {
   active: boolean;
@@ -226,46 +222,37 @@ export function TourOverlay() {
     scrolledRef.current = false;
     measureOrigin();
 
-    if (stepDef.route && pathnameRef.current !== stepDef.route) {
+    const navigated = !!stepDef.route && pathnameRef.current !== stepDef.route;
+    if (navigated) {
       router.replace(stepDef.route as never);
     }
 
     const targetId = stepDef.target;
     if (!targetId) return;
 
-    // FRESH + STABLE RECTS ONLY — never seed the hole from the registry
-    // cache, and never render the first post-entry sample straight away: a
-    // measurement taken mid screen-transition is real but wrong (transforms
-    // shift measureInWindow), which painted step 7's hole above the flame
-    // before it "dropped on". A hole renders only once the stream settles —
-    // two consecutive ~equal samples (the 400ms re-measure confirming the
-    // entry one is the common case), or one sample standing unchallenged
-    // for HOLE_STABLE_MS, which outlives the 400ms retry so a transient
-    // can't be accepted before its correction arrives. After the first
-    // accepted rect, samples apply immediately (live scroll tracking).
+    // LATE HOLES, NEVER WRONG ONES. No validation of samples — the screen
+    // is simply given a fixed settle window after step entry (longer when
+    // the step navigated), during which the scrim renders solid with no
+    // hole. At the deadline the freshest post-entry rect wins; if none has
+    // arrived yet, the first one after the deadline renders immediately.
+    // The registry cache is never consulted. After the first accepted rect,
+    // samples apply as they come (live scroll/layout tracking corrects any
+    // late shift).
     let gotFresh = false;
     let accepted = false;
     let pendingRect: TargetRect | null = null;
-    let stableTimer: ReturnType<typeof setTimeout> | null = null;
+    let deadlinePassed = false;
     const acceptRect = (rect: TargetRect) => {
       accepted = true;
       pendingRect = null;
-      if (stableTimer) {
-        clearTimeout(stableTimer);
-        stableTimer = null;
-      }
       setHoleWin(rect);
       setDegraded(false);
     };
     const unsub = subscribeTourTarget(targetId, (rect) => {
       if (!rect) {
-        // Target left the tree — drop the hole and settle from scratch.
+        // Target left the tree — drop the hole and wait out a fresh one.
         accepted = false;
         pendingRect = null;
-        if (stableTimer) {
-          clearTimeout(stableTimer);
-          stableTimer = null;
-        }
         setHoleWin(null);
         return;
       }
@@ -274,14 +261,23 @@ export function TourOverlay() {
         setHoleWin(rect);
         return;
       }
-      if (pendingRect && rectsClose(pendingRect, rect)) {
+      if (deadlinePassed) {
         acceptRect(rect);
         return;
       }
       pendingRect = rect;
-      if (stableTimer) clearTimeout(stableTimer);
-      stableTimer = setTimeout(() => acceptRect(rect), HOLE_STABLE_MS);
     });
+    const settleTimer = setTimeout(
+      () => {
+        deadlinePassed = true;
+        if (pendingRect) acceptRect(pendingRect);
+        // The screen may have settled after the last sample arrived —
+        // measure once more at the deadline; the accepted-passthrough
+        // corrects within a frame if anything moved.
+        requestTourRemeasure(targetId);
+      },
+      navigated ? HOLE_SETTLE_ROUTED_MS : HOLE_SETTLE_MS,
+    );
     // Layout may have shifted since the last onLayout (banner collapse,
     // async content above the target) — ask the owning surface to re-measure
     // now and again as entry navigation/transitions settle. Device layouts
@@ -303,7 +299,7 @@ export function TourOverlay() {
 
     return () => {
       unsub();
-      if (stableTimer) clearTimeout(stableTimer);
+      clearTimeout(settleTimer);
       clearTimeout(timer);
       clearTimeout(remeasureTimer);
       clearTimeout(remeasureTimerMid);
@@ -352,7 +348,11 @@ export function TourOverlay() {
 
   if (!active || !stepDef) return null;
 
-  // ── Dock rule (§1.2) — derived, never fixed ────────────────────────────────
+  // ── Dock rule (§1.2) — declared per step; derived only as fallback ─────────
+  // Every targeted step carries dockOverride (target positions are known a
+  // priori), so the card paints at its final dock on the step's FIRST frame
+  // and never re-docks when the measured rect lands. The derived branch
+  // below remains for no-target and degraded renders.
   const showHole = !!stepDef.target && !!hole && !degraded;
   let pad = 8;
   let dock: 'top' | 'bottom';

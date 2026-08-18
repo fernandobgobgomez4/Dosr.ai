@@ -42,7 +42,9 @@ export type TourStep = {
   label?: string;
   /** Hole corner radius override (defaults to 14 in the overlay). */
   holeRadius?: number;
-  /** Wheel steps pin the card to the top edge. */
+  /** Declared dock for the card. EVERY targeted step sets this — target
+   *  positions are known a priori, and the card must paint at its final
+   *  dock on step entry, never re-dock after the rect measures. */
   dockOverride?: 'top' | 'bottom';
   /** Step 2 only: the wheel is being taught, not used — a wedge release
    *  counts as the tap gate and must not navigate (TabBar reads this via
@@ -68,6 +70,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: 'tab:more',
     label: 'MORE',
     holeRadius: 18,
+    dockOverride: 'top',
     suppressWheelNav: true,
     gate: {
       event: 'target:tapped',
@@ -124,6 +127,7 @@ export const TOUR_STEPS: TourStep[] = [
     route: '/',
     target: 'home:streak',
     label: 'STREAK',
+    dockOverride: 'bottom',
     gate: {
       event: 'target:tapped',
       match: ({ id }) => id === 'home:streak',
@@ -137,6 +141,7 @@ export const TOUR_STEPS: TourStep[] = [
     pose: 'explaining',
     target: 'home:logdose',
     label: 'LOG DOSE',
+    dockOverride: 'top',
     gate: {
       event: 'target:tapped',
       match: ({ id }) => id === 'home:logdose',
@@ -149,6 +154,7 @@ export const TOUR_STEPS: TourStep[] = [
     pose: 'encouraging',
     target: 'home:stacks',
     label: 'STACKS',
+    dockOverride: 'bottom',
     gate: {
       event: 'nav:arrived',
       match: ({ pathname }) => pathname === '/more/stacks',
@@ -171,6 +177,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: 'mascot:corner',
     label: 'COACH',
     holeRadius: 46,
+    dockOverride: 'top',
     gate: {
       event: 'mascot:tapped',
       hint: 'Tap the corner mascot',
@@ -185,6 +192,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: 'tab:learn',
     label: 'LEARN',
     holeRadius: 18,
+    dockOverride: 'top',
     gate: {
       event: 'target:tapped',
       match: ({ id }) => id === 'tab:learn',
@@ -198,6 +206,7 @@ export const TOUR_STEPS: TourStep[] = [
     route: '/library',
     target: 'library:firstRow',
     label: 'LIBRARY',
+    dockOverride: 'bottom',
     gate: {
       event: 'compound:opened',
       hint: 'Open the first compound',
@@ -212,6 +221,7 @@ export const TOUR_STEPS: TourStep[] = [
     pose: 'explaining',
     target: 'compound:addToStack',
     label: 'ADD TO STACK',
+    dockOverride: 'top',
     gate: {
       event: 'target:tapped',
       match: ({ id }) => id === 'compound:addToStack',
