@@ -22,7 +22,7 @@ import { MascotProvider } from '../components/Mascot';
 import { GlossaryProvider } from '../components/Glossary';
 import { CelebrationProvider } from '../components/Celebration';
 import { MoreWheelProvider, MoreWheelOverlay } from '../components/MoreWheel';
-import { TutorialProvider, TutorialOverlay } from '../components/InteractiveTutorial';
+import { TourProvider, TourOverlay } from '../components/TourOverlay';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Splash } from '../components/Splash';
 import { TabBar } from '../components/TabBar';
@@ -250,7 +250,7 @@ function RootLayout() {
                   <GlossaryProvider>
                     <CelebrationProvider>
                       <MoreWheelProvider>
-                        <TutorialProvider>
+                        <TourProvider>
                           <StatusBar style="light" />
                           {/* RootStack wrapped in flex:1 so the native screen
                               container always fills the column above the
@@ -261,11 +261,11 @@ function RootLayout() {
                           </View>
                           <TabBar />
                           <MoreWheelOverlay />
-                          <TutorialOverlay />
+                          <TourOverlay />
                           <RootPaywall />
                           <StartupGate />
                           <ReminderRearm />
-                        </TutorialProvider>
+                        </TourProvider>
                       </MoreWheelProvider>
                     </CelebrationProvider>
                   </GlossaryProvider>

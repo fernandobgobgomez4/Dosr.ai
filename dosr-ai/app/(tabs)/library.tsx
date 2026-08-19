@@ -1,9 +1,10 @@
-// Library tab — compound catalogue with search, category filter, and a
+﻿// Library tab â€” compound catalogue with search, category filter, and a
 // full-page compound detail view. Both ported fresh from the web build's
 // LibScreen + CompoundDetailView (App.jsx.txt:13354, 13052).
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  FlatList,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -30,6 +31,14 @@ import type { CustomCompound , Protocol } from '../../lib/AppDataContext';
 import { getCompoundDetail } from '../../lib/compoundDetails';
 import { haptic } from '../../lib/haptics';
 import { fonts, TYPE } from '../../lib/theme';
+import { emitTourEvent } from '../../lib/tourEvents';
+import {
+  getTourTarget,
+  registerTourRemeasureHandler,
+  registerTourScrollHandler,
+  registerTourTarget,
+} from '../../lib/tourTargets';
+import { useTourFlags } from '../../lib/tourFlags';
 
 import { Icon, type IconName } from '../../components/Icon';
 import { GlossaryText } from '../../components/Glossary';
@@ -40,17 +49,17 @@ import { SYMPTOMS, symIcon, type Symptom } from '../../lib/symptoms';
 import { parseLocalDate } from '../../lib/dates';
 
 // Free-tier cap: max custom compounds a free user can create (paid = unlimited).
-// (Locked product spec.) Enforced at the single add call site below — if a CSV/import
+// (Locked product spec.) Enforced at the single add call site below â€” if a CSV/import
 // add-path is ever added (V1.1), the same cap must be applied there too.
 const FREE_CUSTOM_COMPOUND_LIMIT = 5;
 
 // Free-tier cap: max stacks (= Protocols) a free user can create; paid = unlimited.
-// See app/more/stacks.tsx for the canonical copy — both must agree on FREE_STACK_LIMIT.
+// See app/more/stacks.tsx for the canonical copy â€” both must agree on FREE_STACK_LIMIT.
 // Enforced below on the "New stack" branch of handlePick only; adding a compound to
 // an EXISTING stack is never capped.
 const FREE_STACK_LIMIT = 2;
 
-// FormSubmit endpoint — POSTs forward straight to the support inbox. Uses the
+// FormSubmit endpoint â€” POSTs forward straight to the support inbox. Uses the
 // hashed alias, NOT the plaintext address: anything here ships inside the app
 // bundle and is readable by anyone who unpacks the IPA/APK. Activated
 // 2026-08-05 and verified relaying. Was App.jsx:13677.
@@ -67,7 +76,7 @@ function riskColors(risk: string, colors: any) {
 
 // Merges COMPOUND_DETAILS with fallbacks so every compound renders the full
 // template. Mirrors the web build's getCompoundDetail (App.jsx.txt:13038);
-// CLASS_MECHANISMS isn't in the project, so the chain is det → compound.mech →
+// CLASS_MECHANISMS isn't in the project, so the chain is det â†’ compound.mech â†’
 // generic.
 function resolveDetail(c: Compound) {
   // Custom compounds deliberately skip the catalogue lookup so we never surface
@@ -82,11 +91,11 @@ function resolveDetail(c: Compound) {
         : ''
       : det?.mechanism ||
         c.mech ||
-        `${c.cls} — detailed mechanism not yet catalogued. Class indicates general action.`,
+        `${c.cls} â€” detailed mechanism not yet catalogued. Class indicates general action.`,
     dosing: c.custom
       ? ''
       : det?.dosing ||
-        `Compound-specific dosing protocol not yet catalogued. ${c.cls} compounds vary widely — refer to clinical literature or a qualified clinician.`,
+        `Compound-specific dosing protocol not yet catalogued. ${c.cls} compounds vary widely â€” refer to clinical literature or a qualified clinician.`,
     benefits: c.custom
       ? ([] as string[])
       : det?.benefits || [
@@ -105,7 +114,7 @@ function resolveDetail(c: Compound) {
   };
 }
 
-// Bottom-sheet stack picker — opened by the detail view's "Add to stack".
+// Bottom-sheet stack picker â€” opened by the detail view's "Add to stack".
 function StackPickerSheet({
   compoundName,
   protocols,
@@ -330,8 +339,26 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
     customSymptoms,
   } = useAppData();
   const { isPaid, presentPaywall } = useRevenueCat();
+  const { active: tutorialActive } = useTourFlags();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [justAdded, setJustAdded] = useState<string | null>(null);
+
+  // Tour target (step 14): the Add-to-stack button â€” DESCRIBED by the tour,
+  // never pressed for the user. Registered here because the detail view is
+  // in-file state, not a route.
+  const addToStackRef = useRef<View>(null);
+  const measureAddToStack = useCallback(() => {
+    addToStackRef.current?.measureInWindow((x, y, width, height) =>
+      registerTourTarget('compound:addToStack', { x, y, width, height }),
+    );
+  }, []);
+  useEffect(() => {
+    registerTourRemeasureHandler('compound', measureAddToStack);
+    return () => {
+      registerTourRemeasureHandler('compound', null);
+      registerTourTarget('compound:addToStack', null);
+    };
+  }, [measureAddToStack]);
 
   const cmeta = categoryMeta(compound.cat);
   const cmcol = compound.custom ? colors.violet : cmeta.c;
@@ -339,7 +366,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
   const mechType = compoundMechType(compound);
   const risk = riskColors(compound.risk, colors);
 
-  // Section visibility — custom compounds only render sections the user actually
+  // Section visibility â€” custom compounds only render sections the user actually
   // filled in (resolveDetail returns empty for the rest), so we never show
   // placeholder/"fake" catalogue copy on a user-created compound.
   const showMech = !!mechType || detail.mechanism.trim().length > 0;
@@ -366,7 +393,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
     );
   };
 
-  // Personal side-effect history — aggregates symptoms the user has linked to
+  // Personal side-effect history â€” aggregates symptoms the user has linked to
   // doses of this compound (App.jsx:13067). Sorted by avg severity, desc.
   const personalHistory = useMemo(() => {
     const myDoseIds = new Set(
@@ -435,7 +462,13 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 11, paddingBottom: 120 }}>
+      <ScrollView
+        contentContainerStyle={{ padding: 16, gap: 11, paddingBottom: 120 }}
+        onScroll={() => {
+          if (tutorialActive) measureAddToStack();
+        }}
+        scrollEventThrottle={48}
+      >
         {/* Back */}
         <Pressable
           onPress={onBack}
@@ -579,7 +612,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                 marginTop: 4,
               }}
             >
-              {compound.cls} · t½ {compound.hl} · {compound.unit}
+              {compound.cls} Â· tÂ½ {compound.hl} Â· {compound.unit}
             </Text>
           </View>
         </View>
@@ -639,35 +672,37 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         </View>
 
         {/* Add to stack */}
-        <Bounce
-          haptic={null}
-          onPress={() => setPickerOpen(true)}
-          style={{
-            backgroundColor: colors.em,
-            borderRadius: 11,
-            paddingVertical: 16,
-            minHeight: 52,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6,
-          }}
-        >
-          <Icon name="plus" size={15} color="#000" strokeWidth={2.6} />
-          <Text
+        <View ref={addToStackRef} onLayout={measureAddToStack} collapsable={false}>
+          <Bounce
+            haptic={null}
+            onPress={() => setPickerOpen(true)}
             style={{
-              fontSize: 15,
-              fontWeight: '800',
-              fontFamily: fonts.bold,
-              color: '#000',
-              letterSpacing: -0.13,
+              backgroundColor: colors.em,
+              borderRadius: 11,
+              paddingVertical: 16,
+              minHeight: 52,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
             }}
           >
-            Add to stack
-          </Text>
-        </Bounce>
+            <Icon name="plus" size={15} color="#000" strokeWidth={2.6} />
+            <Text
+              style={{
+                fontSize: 15,
+                fontWeight: '800',
+                fontFamily: fonts.bold,
+                color: '#000',
+                letterSpacing: -0.13,
+              }}
+            >
+              Add to stack
+            </Text>
+          </Bounce>
+        </View>
 
-        {/* Mechanism — hidden for custom compounds with no recognised mechanism
+        {/* Mechanism â€” hidden for custom compounds with no recognised mechanism
             type and no user-entered mechanism text. */}
         {showMech && (
           <Animated.View entering={FadeIn.duration(360).delay(60)}>
@@ -683,7 +718,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
           </Animated.View>
         )}
 
-        {/* Typical Dosing — hidden for custom compounds (no catalogued dose). */}
+        {/* Typical Dosing â€” hidden for custom compounds (no catalogued dose). */}
         {showDosing && (
           <Animated.View entering={FadeIn.duration(360).delay(130)}>
           {sectionHeader('Typical Dosing', cmcol, 'vial')}
@@ -735,14 +770,14 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                 letterSpacing: -0.05,
               }}
             >
-              Not medical advice. Dosing here is observational — research literature and community
+              Not medical advice. Dosing here is observational â€” research literature and community
               use, not a prescription. Talk to a qualified clinician before starting anything.
             </Text>
           </View>
           </Animated.View>
         )}
 
-        {/* Benefits — hidden when a custom compound supplies none. */}
+        {/* Benefits â€” hidden when a custom compound supplies none. */}
         {showBenefits && (
           <Animated.View entering={FadeIn.duration(360).delay(200)}>
           {sectionHeader('Benefits', '#10b981', 'check')}
@@ -789,7 +824,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
           </Animated.View>
         )}
 
-        {/* Side Effects — hidden when a custom compound supplies none. */}
+        {/* Side Effects â€” hidden when a custom compound supplies none. */}
         {showSideEffects && (
           <Animated.View entering={FadeIn.duration(360).delay(270)}>
           {sectionHeader('Side Effects', '#fb7185', 'warn')}
@@ -817,7 +852,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                     lineHeight: 16.675,
                   }}
                 >
-                  −
+                  âˆ’
                 </Text>
                 <Text
                   style={{
@@ -836,7 +871,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
           </Animated.View>
         )}
 
-        {/* Research — only when present */}
+        {/* Research â€” only when present */}
         {detail.studies.length > 0 && (
           <Animated.View entering={FadeIn.duration(360).delay(340)}>
             {sectionHeader('Research', cmcol, 'book')}
@@ -897,7 +932,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
           </Animated.View>
         )}
 
-        {/* Your side-effect history — only when the user has linked symptoms
+        {/* Your side-effect history â€” only when the user has linked symptoms
             to doses of this compound. Mirrors App.jsx:13229. */}
         {personalHistory && (
           <Animated.View entering={FadeIn.duration(360).delay(410)}>
@@ -955,7 +990,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                           fontWeight: '500',
                         }}
                       >
-                        {r.count}× logged · last{' '}
+                        {r.count}Ã— logged Â· last{' '}
                         {parseLocalDate(r.last).toLocaleDateString(undefined, {
                           month: 'short',
                           day: 'numeric',
@@ -1001,7 +1036,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
           </Animated.View>
         )}
 
-        {/* Custom compound footer — gentle "this is yours" note + delete. Only
+        {/* Custom compound footer â€” gentle "this is yours" note + delete. Only
             renders for user-created compounds. */}
         {compound.custom && (
           <Animated.View entering={FadeIn.duration(360).delay(120)} style={{ gap: 11, marginTop: 4 }}>
@@ -1029,7 +1064,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                   letterSpacing: -0.05,
                 }}
               >
-                This is your custom compound. Only the details you entered are shown — DOSR has no
+                This is your custom compound. Only the details you entered are shown â€” DOSR has no
                 catalogue data for it, so mechanism, dosing and effects stay blank unless you add
                 them.
               </Text>
@@ -1096,7 +1131,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
               letterSpacing: -0.12,
             }}
           >
-            {compound.name} → {justAdded}
+            {compound.name} â†’ {justAdded}
           </Text>
         </Animated.View>
       )}
@@ -1112,7 +1147,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
   );
 }
 
-// ── Custom Compound bottom sheet ─────────────────────────────────────────────
+// â”€â”€ Custom Compound bottom sheet â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Lets the user add an off-catalogue compound that surfaces in the Library
 // under the Custom tab and becomes selectable in the dose log and stacks.
 // Ported from App.jsx:13583.
@@ -1134,7 +1169,7 @@ function CustomCompoundSheet({
   const [route, setRoute] = useState('SubQ');
   const [desc, setDesc] = useState('');
 
-  // Only the name is required now — class/description is optional.
+  // Only the name is required now â€” class/description is optional.
   const valid = name.trim().length > 0;
 
   const save = () => {
@@ -1145,7 +1180,7 @@ function CustomCompoundSheet({
       name: name.trim(),
       cat,
       cls: cls.trim(),
-      hl: hl.trim() || '—',
+      hl: hl.trim() || 'â€”',
       risk,
       unit,
       route,
@@ -1361,7 +1396,7 @@ function CustomCompoundSheet({
                   <TextInput
                     value={cls}
                     onChangeText={setCls}
-                    placeholder="Optional — e.g. GHRP, SARM"
+                    placeholder="Optional â€” e.g. GHRP, SARM"
                     placeholderTextColor={colors.muted}
                     style={IS}
                   />
@@ -1410,7 +1445,7 @@ function CustomCompoundSheet({
                   <TextInput
                     value={desc}
                     onChangeText={setDesc}
-                    placeholder="Optional context, mechanism, warnings…"
+                    placeholder="Optional context, mechanism, warningsâ€¦"
                     placeholderTextColor={colors.muted}
                     multiline
                     style={[IS, { minHeight: 60, textAlignVertical: 'top' }]}
@@ -1454,7 +1489,7 @@ function CustomCompoundSheet({
   );
 }
 
-// ── Request Compound bottom sheet ────────────────────────────────────────────
+// â”€â”€ Request Compound bottom sheet â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Anonymous FormSubmit-backed request form. Same endpoint as App.jsx:13679.
 function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
   const { colors } = useTheme();
@@ -1478,7 +1513,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
           'Content-Type': 'application/json',
           Accept: 'application/json',
           // FormSubmit rejects any request without a Referer ("open this page
-          // through a web server"). RN's fetch sends none, so set it by hand —
+          // through a web server"). RN's fetch sends none, so set it by hand â€”
           // native fetch has no forbidden-header list, unlike a browser.
           Referer: 'https://dosr.ai',
         },
@@ -1486,14 +1521,14 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
           Compound: name.trim(),
           Category: category,
           Notes: notes.trim() || '(none provided)',
-          Source: 'DOSR.AI app · anonymous',
+          Source: 'DOSR.AI app Â· anonymous',
           _subject: `Compound request: ${name.trim()}`,
           _captcha: 'false',
           _template: 'table',
         }),
       });
       // FormSubmit answers HTTP 200 even when it refuses the submission (missing
-      // Referer, form not activated), so status alone proves nothing — the body's
+      // Referer, form not activated), so status alone proves nothing â€” the body's
       // success flag is the only real signal. A refused POST is NOT queued for
       // later delivery; treating 2xx as sent silently loses the request.
       const json = await res.json().catch(() => null);
@@ -1511,7 +1546,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
   };
 
   // Fallback: open the user's mail app pre-addressed to support, prefilled with
-  // whatever they've typed. Covers a down network or a FormSubmit outage —
+  // whatever they've typed. Covers a down network or a FormSubmit outage â€”
   // emailing direct always works. Note this mailto DOES carry the plaintext
   // address in the bundle; that's unavoidable for a mailto: and is the reason
   // the POST path above uses the hashed alias instead.
@@ -1519,8 +1554,8 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
     haptic('light');
     const subject = `Compound request: ${name.trim() || '(unnamed)'}`;
     const body =
-      `Compound: ${name.trim() || '—'}\n` +
-      `Category: ${category || '—'}\n` +
+      `Compound: ${name.trim() || 'â€”'}\n` +
+      `Category: ${category || 'â€”'}\n` +
       `Notes: ${notes.trim() || '(none)'}\n\n` +
       `Sent from the DOSR.AI app.`;
     const url = `mailto:fernandobgobgomez4@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -1624,7 +1659,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                       lineHeight: 16.7,
                     }}
                   >
-                    Don&apos;t see something you&apos;d expect in the library? Send a request — we review
+                    Don&apos;t see something you&apos;d expect in the library? Send a request â€” we review
                     and add new compounds with full data.
                   </Text>
                 </View>
@@ -1695,7 +1730,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                       textAlign: 'center',
                     }}
                   >
-                    Thanks — we&apos;ll review and add it. Anonymous, no email or identifying info
+                    Thanks â€” we&apos;ll review and add it. Anonymous, no email or identifying info
                     attached.
                   </Text>
                 </Animated.View>
@@ -1715,7 +1750,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                     />
                   </View>
 
-                  {/* Category — chip picker, ends with "I don't know" */}
+                  {/* Category â€” chip picker, ends with "I don't know" */}
                   <View>
                     <Text style={LS}>Category *</Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
@@ -1776,7 +1811,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                     <TextInput
                       value={notes}
                       onChangeText={setNotes}
-                      placeholder="Where did you hear about it? Links, half-life, dosing range, or context that could help us research it…"
+                      placeholder="Where did you hear about it? Links, half-life, dosing range, or context that could help us research itâ€¦"
                       placeholderTextColor={colors.muted}
                       multiline
                       editable={status !== 'sending'}
@@ -1810,8 +1845,8 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                         lineHeight: 16.5,
                       }}
                     >
-                      Sent anonymously. No email, name, or identifying info is attached — just the
-                      form fields above. We typically add requested compounds within 1–2 weeks.
+                      Sent anonymously. No email, name, or identifying info is attached â€” just the
+                      form fields above. We typically add requested compounds within 1â€“2 weeks.
                     </Text>
                   </View>
 
@@ -1874,7 +1909,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                             letterSpacing: -0.135,
                           }}
                         >
-                          Sending…
+                          Sendingâ€¦
                         </Text>
                       </>
                     ) : (
@@ -1939,9 +1974,9 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-// Category filter chip — extracted so useSelectPop runs once per chip (hook
+// Category filter chip â€” extracted so useSelectPop runs once per chip (hook
 // rules: never call it inside the tabs.map() callback). Content scale-pops on
-// the false→true select transition; the outer Pressable layout is unchanged.
+// the falseâ†’true select transition; the outer Pressable layout is unchanged.
 function FilterChip({
   label,
   count,
@@ -2004,11 +2039,58 @@ export default function LibraryScreen() {
   const { colors } = useTheme();
   const { customCompounds, addCustomCompound } = useAppData();
   const { isPaid, presentPaywall } = useRevenueCat();
+  const { active: tutorialActive } = useTourFlags();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('all');
   const [selected, setSelected] = useState<Compound | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [showRequest, setShowRequest] = useState(false);
+
+  // â”€â”€ Tour target wiring (tour revamp Â§4.2) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // 'library:firstRow' is measured off the first rendered row. FlatList
+  // virtualization means row 0 can unmount when the user scrolls deep â€” past
+  // the threshold we null the rect (never halo a ghost); scrolling back
+  // remounts row 0 and onLayout re-registers it.
+  const listRef = useRef<FlatList<Compound>>(null);
+  const listScrollYRef = useRef(0);
+  const firstRowRef = useRef<View>(null);
+  const FIRST_ROW_STALE_OFFSET = 400;
+
+  const measureFirstRow = useCallback(() => {
+    firstRowRef.current?.measureInWindow((x, y, width, height) =>
+      registerTourTarget('library:firstRow', { x, y, width, height }),
+    );
+  }, []);
+
+  useEffect(() => {
+    registerTourScrollHandler('library', (id) => {
+      const rect = getTourTarget(id);
+      if (!listRef.current) return;
+      if (!rect) {
+        // Rect was staleness-nulled (scrolled deep) â€” going to the top
+        // remounts row 0, whose onLayout re-registers it.
+        listRef.current.scrollToOffset({ offset: 0, animated: true });
+        return;
+      }
+      listRef.current.scrollToOffset({
+        offset: Math.max(0, listScrollYRef.current + rect.y - 140),
+        animated: true,
+      });
+    });
+    return () => registerTourScrollHandler('library', null);
+  }, []);
+
+  useEffect(() => {
+    registerTourRemeasureHandler('library', measureFirstRow);
+    return () => registerTourRemeasureHandler('library', null);
+  }, [measureFirstRow]);
+
+  useEffect(
+    () => () => {
+      registerTourTarget('library:firstRow', null);
+    },
+    [],
+  );
 
   const all = useMemo<Compound[]>(
     () => [...LIBRARY, ...(customCompounds as unknown as Compound[])],
@@ -2044,7 +2126,7 @@ export default function LibraryScreen() {
   if (selected) return <DetailView compound={selected} onBack={() => setSelected(null)} />;
 
   // Header element (not a component) so the search field keeps focus across
-  // keystrokes — FlatList reconciles an element but remounts a component.
+  // keystrokes â€” FlatList reconciles an element but remounts a component.
   const header = (
     <View style={{ gap: 11 }}>
       {/* Title + actions */}
@@ -2171,7 +2253,7 @@ export default function LibraryScreen() {
         <TextInput
           value={q}
           onChangeText={setQ}
-          placeholder="Search compounds, classes…"
+          placeholder="Search compounds, classesâ€¦"
           placeholderTextColor={colors.muted}
           style={{
             backgroundColor: colors.card,
@@ -2248,26 +2330,42 @@ export default function LibraryScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <Animated.FlatList
+        ref={listRef}
         data={list}
         keyExtractor={(item) => String(item.id)}
         ListHeaderComponent={header}
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 11 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        onScroll={(e: { nativeEvent: { contentOffset: { y: number } } }) => {
+          listScrollYRef.current = e.nativeEvent.contentOffset.y;
+          if (!tutorialActive) return;
+          if (e.nativeEvent.contentOffset.y > FIRST_ROW_STALE_OFFSET) {
+            // Row 0 is virtualized out â€” drop the rect rather than halo a ghost.
+            registerTourTarget('library:firstRow', null);
+          } else {
+            measureFirstRow();
+          }
+        }}
+        scrollEventThrottle={48}
         // Smooth reflow when rows are added/removed (e.g. a custom compound is
         // created or a filter narrows the list). FlatList recycling makes
         // per-item entering/exiting unreliable, so we use the recycler-safe
         // layout-animation hook instead.
         itemLayoutAnimation={LinearTransition.springify()}
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const meta = categoryMeta(item.cat);
           const barColor = item.custom ? colors.violet : meta.c;
           const risk = riskColors(item.risk, colors);
           return (
             <Pressable
+              ref={index === 0 ? firstRowRef : undefined}
+              onLayout={index === 0 ? measureFirstRow : undefined}
               onPress={() => {
                 haptic('light');
                 setSelected(item);
+                // Step 13's gate. Hard no-op while the tour is inactive.
+                emitTourEvent('compound:opened', { id: String(item.id) });
               }}
               style={{
                 backgroundColor: colors.card,
@@ -2351,7 +2449,7 @@ export default function LibraryScreen() {
                       marginTop: 2,
                     }}
                   >
-                    {item.cls} · t½ {item.hl} · {item.unit}
+                    {item.cls} Â· tÂ½ {item.hl} Â· {item.unit}
                   </Text>
                 </View>
                 <View

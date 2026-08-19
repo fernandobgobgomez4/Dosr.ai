@@ -5,6 +5,12 @@
 // CSS keyframe float/breathe become Reanimated loops. SVG <animate> (the
 // legacy "scanning" scan-line) is not supported by react-native-svg, so that
 // line renders static — see the TODO in renderFace.
+//
+// Tour revamp §5 additions: a pointing arm (`pointAt`, aimed from a target
+// rect's direction), a one-shot sparkle burst (`sparkle`, fired on gate
+// completion), and four new poses — waving, explaining, encouraging,
+// impressed. Both new props are optional and undefined outside the tour, so
+// every existing call site renders byte-identically.
 import React, {
   createContext,
   useCallback,
@@ -43,6 +49,9 @@ import Svg, {
 import { useTheme } from '../lib/ThemeContext';
 import { usePersistentState } from '../lib/storage';
 import { haptic } from '../lib/haptics';
+import { emitTourEvent, isTourEventsActive } from '../lib/tourEvents';
+import { registerTourRemeasureHandler, registerTourTarget } from '../lib/tourTargets';
+import { useTourFlags } from '../lib/tourFlags';
 
 export type MascotPose =
   | 'idle'
@@ -57,7 +66,11 @@ export type MascotPose =
   | 'scanning'
   | 'searching'
   | 'success'
-  | 'empty';
+  | 'empty'
+  | 'waving'
+  | 'explaining'
+  | 'encouraging'
+  | 'impressed';
 
 const DARK = '#0e0e11';
 
@@ -209,6 +222,65 @@ function renderFace(pose: MascotPose, accent: string, lookAt: { x: number; y: nu
       </G>
     );
   }
+  if (pose === 'waving') {
+    // Bright hello — arc eyes + open grin. The raised arm itself comes from
+    // the default waving arm in <Mascot> (see WAVE_POINT below).
+    return (
+      <G>
+        <Path d="M39 51 Q42 47.5 45 51" stroke={DARK} strokeWidth={1.7} fill="none" strokeLinecap="round" />
+        <Path d="M55 51 Q58 47.5 61 51" stroke={DARK} strokeWidth={1.7} fill="none" strokeLinecap="round" />
+        <Path d="M43 60 Q50 67 57 60 Q53.5 63.5 50 63.5 Q46.5 63.5 43 60 Z" fill={DARK} stroke={DARK} strokeWidth={1.4} strokeLinejoin="round" />
+        <Ellipse cx={36} cy={58.5} rx={2.7} ry={1.5} fill={accent} opacity={0.38} />
+        <Ellipse cx={64} cy={58.5} rx={2.7} ry={1.5} fill={accent} opacity={0.38} />
+      </G>
+    );
+  }
+  if (pose === 'explaining') {
+    // Mid-sentence: pupils track the thing being described, brows lifted, a
+    // small open "talking" mouth.
+    return (
+      <G>
+        <Path d="M39 44.5 Q42 43 45 44" stroke={DARK} strokeWidth={1.3} fill="none" strokeLinecap="round" />
+        <Path d="M55 44 Q58 43 61 44.5" stroke={DARK} strokeWidth={1.3} fill="none" strokeLinecap="round" />
+        <Circle cx={42 + dx} cy={50 + dy} r={2.2} fill={DARK} />
+        <Circle cx={42.5 + dx} cy={49.5 + dy} r={0.7} fill="#fff" />
+        <Circle cx={58 + dx} cy={50 + dy} r={2.2} fill={DARK} />
+        <Circle cx={58.5 + dx} cy={49.5 + dy} r={0.7} fill="#fff" />
+        <Ellipse cx={50} cy={61.5} rx={4} ry={2.5} fill={DARK} />
+      </G>
+    );
+  }
+  if (pose === 'encouraging') {
+    // "You've got this" — big grin, strong cheeks, two little cheer ticks.
+    return (
+      <G>
+        <Path d="M38.5 51 Q42 47 45.5 51" stroke={DARK} strokeWidth={1.7} fill="none" strokeLinecap="round" />
+        <Path d="M54.5 51 Q58 47 61.5 51" stroke={DARK} strokeWidth={1.7} fill="none" strokeLinecap="round" />
+        <Path d="M41.5 60 Q50 69 58.5 60 Q54 64.5 50 64.5 Q46 64.5 41.5 60 Z" fill={DARK} stroke={DARK} strokeWidth={1.4} strokeLinejoin="round" />
+        <Ellipse cx={35.5} cy={59} rx={3} ry={1.7} fill={accent} opacity={0.45} />
+        <Ellipse cx={64.5} cy={59} rx={3} ry={1.7} fill={accent} opacity={0.45} />
+        <Line x1={30} y1={41} x2={27} y2={37} stroke={accent} strokeWidth={1.3} strokeLinecap="round" opacity={0.7} />
+        <Line x1={70} y1={41} x2={73} y2={37} stroke={accent} strokeWidth={1.3} strokeLinecap="round" opacity={0.7} />
+      </G>
+    );
+  }
+  if (pose === 'impressed') {
+    // Wide "wow" — big tracked eyes, raised brows, small 'o' mouth, tiny
+    // glints at the temples. This is the gate-completion reaction face.
+    return (
+      <G>
+        <Path d="M38.5 43 Q42 41 45.5 43" stroke={DARK} strokeWidth={1.4} fill="none" strokeLinecap="round" />
+        <Path d="M54.5 43 Q58 41 61.5 43" stroke={DARK} strokeWidth={1.4} fill="none" strokeLinecap="round" />
+        <Circle cx={42 + dx} cy={50 + dy} r={3} fill={DARK} />
+        <Circle cx={42.8 + dx} cy={49.2 + dy} r={0.9} fill="#fff" />
+        <Circle cx={58 + dx} cy={50 + dy} r={3} fill={DARK} />
+        <Circle cx={58.8 + dx} cy={49.2 + dy} r={0.9} fill="#fff" />
+        <Circle cx={50} cy={62} r={3} fill="none" stroke={DARK} strokeWidth={1.6} />
+        <Line x1={31} y1={46} x2={34} y2={48} stroke={accent} strokeWidth={1.2} strokeLinecap="round" opacity={0.75} />
+        <Line x1={66} y1={48} x2={69} y2={46} stroke={accent} strokeWidth={1.2} strokeLinecap="round" opacity={0.75} />
+      </G>
+    );
+  }
   // idle — default friendly face
   return (
     <G>
@@ -223,14 +295,164 @@ function renderFace(pose: MascotPose, accent: string, lookAt: { x: number; y: nu
   );
 }
 
+// ─── POINTING ARM (tour revamp §5.1) ─────────────────────────────────────────
+// One limb aimed continuously at the target's direction — this covers the
+// up / down / left / right / diagonal variants by picking the shoulder on
+// whichever side of the body faces the target and rotating a curved arm
+// around it (clamped so steep aims become steep diagonals instead of
+// crossing the face). Pure render-time SVG: the whole character, arm
+// included, rides the existing float/sway/pop container transforms —
+// composing with them, not replacing them.
+const ARM_LEN = 21;
+const ARM_MAX_DEG = 75;
+// Default raised arm for the 'waving' pose when nothing is being pointed at.
+const WAVE_POINT = { x: 0.55, y: -0.85 };
+
+function renderPointingArm(point: { x: number; y: number }, tint: string) {
+  const mag = Math.hypot(point.x, point.y);
+  if (mag < 0.05) return null;
+  const nx = point.x / mag;
+  const ny = point.y / mag;
+  const side: 1 | -1 = nx >= 0 ? 1 : -1; // 1 = right shoulder
+  const sx = 50 + 17 * side;
+  const sy = 57;
+  // Angle from the shoulder's outward horizontal, clamped to the arm's range.
+  let deg = (Math.atan2(ny, nx * side) * 180) / Math.PI;
+  deg = Math.max(-ARM_MAX_DEG, Math.min(ARM_MAX_DEG, deg));
+  const rad = (deg * Math.PI) / 180;
+  const hx = sx + side * ARM_LEN * Math.cos(rad);
+  const hy = sy + ARM_LEN * Math.sin(rad);
+  // Slight elbow sag perpendicular to the limb for a hand-drawn feel.
+  let px = -Math.sin(rad) * side;
+  let py = Math.cos(rad);
+  if (py < 0) {
+    px = -px;
+    py = -py;
+  }
+  const mx = (sx + hx) / 2 + px * 2.2;
+  const my = (sy + hy) / 2 + py * 2.2;
+  const d = `M ${sx} ${sy} Q ${mx} ${my} ${hx} ${hy}`;
+  return (
+    <G>
+      {/* tint edge under, dark body over — matches the body's outline look */}
+      <Path d={d} stroke={tint} strokeWidth={7} strokeLinecap="round" fill="none" opacity={0.9} />
+      <Path d={d} stroke="#1a1a22" strokeWidth={4.6} strokeLinecap="round" fill="none" />
+      {/* fingertip */}
+      <Circle cx={hx} cy={hy} r={2} fill={tint} />
+    </G>
+  );
+}
+
+// ─── SPARKLE BURST (tour revamp §5.2) ────────────────────────────────────────
+// One-shot celebration glimmer fired on the RISING EDGE of the `sparkle`
+// prop (the tour's gate-completion reaction) — never a loop. Particles are
+// plain Views layered over the Svg, so animating their scale cannot trip
+// react-native-svg's bitmap-cache rasterization; the standing "no continuous
+// scale on the SVG" rule is untouched. They live inside the same animated
+// container, so they float/sway with the character.
+const SPARKLE_MS = 620;
+const SPARKLE_PARTICLES = [
+  { deg: -90, dist: 40, delay: 0.0, kind: 'diamond', s: 9 },
+  { deg: -38, dist: 34, delay: 0.08, kind: 'dot', s: 5 },
+  { deg: -142, dist: 34, delay: 0.08, kind: 'dot', s: 5 },
+  { deg: -12, dist: 40, delay: 0.16, kind: 'diamond', s: 7 },
+  { deg: -168, dist: 40, delay: 0.16, kind: 'diamond', s: 7 },
+  { deg: -64, dist: 46, delay: 0.24, kind: 'dot', s: 4 },
+  { deg: -116, dist: 46, delay: 0.24, kind: 'dot', s: 4 },
+] as const;
+type SparkleCfg = (typeof SPARKLE_PARTICLES)[number];
+
+function SparkleParticle({
+  progress,
+  cfg,
+  tint,
+  size,
+}: {
+  progress: { value: number };
+  cfg: SparkleCfg;
+  tint: string;
+  size: number;
+}) {
+  const scale = size / 96;
+  const style = useAnimatedStyle(() => {
+    const local = Math.min(Math.max((progress.value - cfg.delay) / (1 - cfg.delay), 0), 1);
+    const ease = 1 - (1 - local) * (1 - local); // easeOutQuad, worklet-safe
+    const rad = (cfg.deg * Math.PI) / 180;
+    const opacity = local <= 0 || local >= 1 ? 0 : local < 0.2 ? local / 0.2 : 1 - (local - 0.2) / 0.8;
+    return {
+      opacity,
+      transform: [
+        { translateX: Math.cos(rad) * cfg.dist * ease * scale },
+        { translateY: Math.sin(rad) * cfg.dist * ease * scale },
+        { rotate: cfg.kind === 'diamond' ? `${45 + 90 * ease}deg` : '0deg' },
+        { scale: 0.4 + 0.6 * ease },
+      ],
+    };
+  });
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        {
+          position: 'absolute',
+          left: size / 2 - cfg.s / 2,
+          top: size * 0.34 - cfg.s / 2,
+          width: cfg.s,
+          height: cfg.s,
+          backgroundColor: tint,
+          borderRadius: cfg.kind === 'dot' ? cfg.s / 2 : 2,
+        },
+        style,
+      ]}
+    />
+  );
+}
+
+function SparkleBurst({ trigger, tint, size }: { trigger: boolean; tint: string; size: number }) {
+  // Rest state is progress = 1 → every particle computes opacity 0.
+  const progress = useSharedValue(1);
+  const prevTrigger = useRef(false);
+  useEffect(() => {
+    if (trigger && !prevTrigger.current) {
+      progress.value = 0;
+      progress.value = withTiming(1, {
+        duration: SPARKLE_MS,
+        easing: Easing.out(Easing.quad),
+      });
+    }
+    prevTrigger.current = trigger;
+  }, [trigger, progress]);
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {SPARKLE_PARTICLES.map((cfg, i) => (
+        <SparkleParticle key={i} progress={progress} cfg={cfg} tint={tint} size={size} />
+      ))}
+    </View>
+  );
+}
+
 type MascotProps = {
   pose?: MascotPose;
   size?: number;
   accent?: string;
   lookAt?: { x: number; y: number };
+  // Direction to point the arm at (same normalized space as lookAt — the
+  // tour passes the direction it derives from the target's registered rect).
+  // undefined/null = no arm, except 'waving' which raises a default arm.
+  pointAt?: { x: number; y: number } | null;
+  // Rising edge fires the one-shot sparkle burst (gate completion). Leave
+  // undefined (every non-tour call site does) and the layer isn't mounted.
+  sparkle?: boolean;
 };
 
-export function Mascot({ pose = 'idle', size = 96, accent, lookAt = { x: 0, y: 0 } }: MascotProps) {
+export function Mascot({
+  pose = 'idle',
+  size = 96,
+  accent,
+  lookAt = { x: 0, y: 0 },
+  pointAt = null,
+  sparkle,
+}: MascotProps) {
   const { colors } = useTheme();
   const tint = accent ?? colors.em;
   // Unique gradient id per Mascot instance — react-native-svg resolves <Defs>
@@ -282,6 +504,8 @@ export function Mascot({ pose = 'idle', size = 96, accent, lookAt = { x: 0, y: 0
     ],
   }));
 
+  const armPoint = pointAt ?? (pose === 'waving' ? WAVE_POINT : null);
+
   return (
     <Animated.View style={[{ width: size, height: size * 1.05 }, floatStyle]}>
       <Svg width={size} height={size * 1.05} viewBox="0 0 100 100">
@@ -309,8 +533,10 @@ export function Mascot({ pose = 'idle', size = 96, accent, lookAt = { x: 0, y: 0
           <Rect x={36} y={14} width={28} height={10} rx={3} fill="#22222a" stroke={tint} strokeWidth={1} opacity={0.95} />
           <Line x1={40} y1={19} x2={60} y2={19} stroke={tint} strokeWidth={0.8} opacity={0.6} />
         </G>
+        {armPoint && renderPointingArm(armPoint, tint)}
         {renderFace(pose, tint, lookAt)}
       </Svg>
+      {sparkle !== undefined && <SparkleBurst trigger={sparkle} tint={tint} size={size} />}
     </Animated.View>
   );
 }
@@ -419,15 +645,48 @@ export function MascotCorner() {
   const { pose, bubble, dismissBubble } = useMascot();
   const router = useRouter();
   const pathname = usePathname();
+  const tour = useTourFlags();
+  // One mascot on screen, ever (TOUR_SPEC_V2 §2.1): while the tour runs the
+  // card's jar is the mascot — the corner hides, EXCEPT on the corner-mascot
+  // step, where the corner is the hole's subject and the card jar hides.
+  const hidden =
+    HIDDEN_ROUTES.includes(pathname) || (tour.active && !tour.cornerStep);
 
-  if (HIDDEN_ROUTES.includes(pathname)) return null;
+  // Tour target (step 11). The corner is absolutely positioned and never
+  // scrolls, so one measurement per layout is enough. All hooks sit above
+  // the hidden-route early return (rules of hooks).
+  const btnRef = useRef<View>(null);
+  const measureCorner = useCallback(() => {
+    btnRef.current?.measureInWindow((x, y, width, height) =>
+      registerTourTarget('mascot:corner', { x, y, width, height }),
+    );
+  }, []);
+  useEffect(() => {
+    if (hidden) registerTourTarget('mascot:corner', null);
+    else measureCorner();
+  }, [hidden, measureCorner]);
+  useEffect(() => {
+    registerTourRemeasureHandler('mascot', measureCorner);
+    return () => {
+      registerTourRemeasureHandler('mascot', null);
+      registerTourTarget('mascot:corner', null);
+    };
+  }, [measureCorner]);
+
+  if (hidden) return null;
 
   const onTap = () => {
     haptic('light');
+    // Step 11's gate — any corner tap counts. Hard no-op outside the tour.
+    emitTourEvent('mascot:tapped');
     if (bubble) {
       dismissBubble();
       return;
     }
+    // While the tour runs, the tap's job is completing the gate; the tour
+    // owns navigation, so skip the Coach push (no sub-second screen flash,
+    // and the free tier's coach surface is never opened by the tour).
+    if (isTourEventsActive()) return;
     router.push('/more/assistant');
   };
 
@@ -447,7 +706,13 @@ export function MascotCorner() {
             </Pressable>
           </Animated.View>
         )}
-        <Pressable onPress={onTap} accessibilityLabel="Open AI Coach" style={styles.mascotBtn}>
+        <Pressable
+          ref={btnRef}
+          onLayout={measureCorner}
+          onPress={onTap}
+          accessibilityLabel="Open AI Coach"
+          style={styles.mascotBtn}
+        >
           <Mascot pose={pose} size={76} />
         </Pressable>
       </View>

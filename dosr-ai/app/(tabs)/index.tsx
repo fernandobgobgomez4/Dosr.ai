@@ -2,7 +2,7 @@
 // (App.jsx.txt:3948): reorderable sections (greeting / today / glance / log
 // button) driven by homeSections, the streak flame, scheduled-dose list, and
 // the dose-logging flow.
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -21,11 +21,18 @@ import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { fonts, TYPE } from '../../lib/theme';
 import { MOTION } from '../../lib/motion';
+import { emitTourEvent } from '../../lib/tourEvents';
+import {
+  getTourTarget,
+  registerTourRemeasureHandler,
+  registerTourScrollHandler,
+  registerTourTarget,
+} from '../../lib/tourTargets';
+import { useTourFlags } from '../../lib/tourFlags';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { VerifyEmailBanner } from '../../components/VerifyEmailBanner';
 import { Icon } from '../../components/Icon';
 import { Mascot, useMascot } from '../../components/Mascot';
-import { useTutorial } from '../../components/InteractiveTutorial';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { StreakFlame, StreakDetailModal } from '../../components/StreakFlame';
 import { LogModal, type LogModalPrefill } from '../../components/LogModal';
@@ -119,11 +126,65 @@ export default function HomeScreen() {
     useAppData();
   const celebrate = useCelebrate();
   const { reactMascot, say } = useMascot();
-  const { active: tutorialActive } = useTutorial();
+  const { active: tutorialActive } = useTourFlags();
 
   const [showStreakDetail, setShowStreakDetail] = useState(false);
   const [showLog, setShowLog] = useState(false);
   const [logPrefill, setLogPrefill] = useState<LogModalPrefill>(null);
+
+  // ── Tour target wiring (tour revamp §4.2) ──────────────────────────────────
+  // Home sections are user-reorderable, so the three Home targets register
+  // measured window rects instead of assuming positions. Registration is a
+  // Map write behind an equality check — always on, so rects already exist
+  // the instant the tour starts. Re-measure on scroll is tour-gated.
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollYRef = useRef(0);
+  const streakWrapRef = useRef<View>(null);
+  const logdoseWrapRef = useRef<View>(null);
+  const stacksWrapRef = useRef<View>(null);
+
+  const measureTargets = useCallback(() => {
+    streakWrapRef.current?.measureInWindow((x, y, width, height) =>
+      registerTourTarget('home:streak', { x, y, width, height }),
+    );
+    logdoseWrapRef.current?.measureInWindow((x, y, width, height) =>
+      registerTourTarget('home:logdose', { x, y, width, height }),
+    );
+    stacksWrapRef.current?.measureInWindow((x, y, width, height) =>
+      registerTourTarget('home:stacks', { x, y, width, height }),
+    );
+  }, []);
+
+  // Auto-scroll: the tour asks Home to bring a target into view; the scroll
+  // fires onScroll, which re-measures, which updates the halo.
+  useEffect(() => {
+    registerTourScrollHandler('home', (id) => {
+      const rect = getTourTarget(id);
+      if (!rect || !scrollRef.current) return;
+      scrollRef.current.scrollTo({
+        y: Math.max(0, scrollYRef.current + rect.y - 140),
+        animated: true,
+      });
+    });
+    return () => registerTourScrollHandler('home', null);
+  }, []);
+
+  // Layout shifts (banner collapse, async sections) stale window rects
+  // without any onLayout — the overlay asks for a fresh measure per step.
+  useEffect(() => {
+    registerTourRemeasureHandler('home', measureTargets);
+    return () => registerTourRemeasureHandler('home', null);
+  }, [measureTargets]);
+
+  // Screen unmount — never leave a stale rect for the overlay to halo.
+  useEffect(
+    () => () => {
+      registerTourTarget('home:streak', null);
+      registerTourTarget('home:logdose', null);
+      registerTourTarget('home:stacks', null);
+    },
+    [],
+  );
 
   const streak = useMemo(() => computeStreak(doses), [doses]);
 
@@ -331,7 +392,9 @@ export default function HomeScreen() {
             ))}
           </View>
         </View>
-        <StreakFlame count={streak} onPress={() => setShowStreakDetail(true)} />
+        <View ref={streakWrapRef} onLayout={measureTargets} collapsable={false}>
+          <StreakFlame count={streak} onPress={() => setShowStreakDetail(true)} />
+        </View>
       </View>
     </View>
   );
@@ -367,28 +430,32 @@ export default function HomeScreen() {
               </Text>
             </View>
           )}
-          <Pressable
-            onPress={() => {
-              haptic('light');
-              router.push('/more/stacks' as never);
-            }}
-            hitSlop={6}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 9, minHeight: 40 }}
-          >
-            <Text
-              style={{
-                fontSize: 10.5,
-                color: colors.em,
-                fontWeight: '700',
-                fontFamily: fonts.bold,
-                letterSpacing: 0.63,
-                textTransform: 'uppercase',
+          <View ref={stacksWrapRef} onLayout={measureTargets} collapsable={false}>
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                router.push('/more/stacks' as never);
+                // Step 9's gate. Hard no-op while the tour is inactive.
+                emitTourEvent('nav:arrived', { pathname: '/more/stacks' });
               }}
+              hitSlop={6}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 9, minHeight: 40 }}
             >
-              Stacks
-            </Text>
-            <Icon name="chevR" size={11} color={colors.em} />
-          </Pressable>
+              <Text
+                style={{
+                  fontSize: 10.5,
+                  color: colors.em,
+                  fontWeight: '700',
+                  fontFamily: fonts.bold,
+                  letterSpacing: 0.63,
+                  textTransform: 'uppercase',
+                }}
+              >
+                Stacks
+              </Text>
+              <Icon name="chevR" size={11} color={colors.em} />
+            </Pressable>
+          </View>
         </View>
       </View>
 
@@ -406,6 +473,8 @@ export default function HomeScreen() {
             alignItems: 'center',
           }}
         >
+          {/* Hidden while the tour runs — the caption card's jar is the one
+              mascot on screen (TOUR_SPEC_V2 §2.1). */}
           {!tutorialActive && (
             <View style={{ marginBottom: 10 }}>
               <Mascot pose="idle" size={84} />
@@ -630,7 +699,12 @@ export default function HomeScreen() {
     if (id === 'greeting') return renderGreeting();
     if (id === 'today') return renderToday();
     if (id === 'glance') return renderGlance();
-    if (id === 'logbutton') return <LogDoseButton key="logbutton" onPress={() => openLog(null)} />;
+    if (id === 'logbutton')
+      return (
+        <View key="logbutton" ref={logdoseWrapRef} onLayout={measureTargets} collapsable={false}>
+          <LogDoseButton onPress={() => openLog(null)} />
+        </View>
+      );
     return null;
   };
 
@@ -638,9 +712,31 @@ export default function HomeScreen() {
     .filter((s) => s.visible !== false)
     .map((s) => s.id);
 
+  // A hidden/removed section takes its target with it — unregister so the
+  // tour's 2s fallback degrades that step instead of haloing a stale rect.
+  // (Answers the spec's open item: 'today' CAN be hidden, and the Stacks
+  // link lives inside it, as do 'greeting'/streak and 'logbutton'/Log Dose.)
+  const sectionsKey = orderedSections.join(',');
+  useEffect(() => {
+    if (!orderedSections.includes('greeting')) registerTourTarget('home:streak', null);
+    if (!orderedSections.includes('logbutton')) registerTourTarget('home:logdose', null);
+    if (!orderedSections.includes('today')) registerTourTarget('home:stacks', null);
+    measureTargets();
+    // orderedSections is fully represented by sectionsKey.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sectionsKey, measureTargets]);
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <ScrollView
+        ref={scrollRef}
+        onScroll={(e: { nativeEvent: { contentOffset: { y: number } } }) => {
+          scrollYRef.current = e.nativeEvent.contentOffset.y;
+          // Window-space rects go stale as the list scrolls; keep them fresh
+          // while the tour runs. Zero work for normal users.
+          if (tutorialActive) measureTargets();
+        }}
+        scrollEventThrottle={48}
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 18 }}
         showsVerticalScrollIndicator={false}
       >

@@ -7,7 +7,7 @@
 // the button to a wedge, and wherever they release is where it navigates —
 // releasing on the button itself (no real drag) just closes. The visuals live
 // in the overlay (MoreWheel.tsx), which is non-interactive.
-import React, { useCallback, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, usePathname } from 'expo-router';
@@ -27,6 +27,8 @@ import {
 } from './MoreWheel';
 import { sectorDir, setTransitionDir } from '../lib/transition';
 import { LEARN_TAB, SOCIAL_ENABLED, SOCIAL_PLACEHOLDER } from '../lib/featureFlags';
+import { emitTourEvent } from '../lib/tourEvents';
+import { registerTourRemeasureHandler, registerTourTarget } from '../lib/tourTargets';
 
 export const TAB_BAR_VISUAL_HEIGHT = 58;
 
@@ -40,6 +42,29 @@ const SLOT_2: { label: string; icon: IconName } | null =
     : LEARN_TAB
       ? { label: 'Learn', icon: 'cap' }
       : null;
+
+// The bar's slot order, derived from the same SLOT_2 expression the render
+// uses — NOT hardcoded to 5 (defect 1). The tutorial positions its halo with:
+//   x = (TAB_SLOTS.indexOf(key) + 0.5) * (width / TAB_SLOT_COUNT)
+// indexOf === -1 means the slot doesn't exist under current flags (e.g.
+// 'social' on the 4-slot bar) and the step should degrade.
+// Must mirror the render order in the JSX below. The second slot keeps the
+// key 'social' even when the flags label it Learn — it's the same slot/route.
+export type TabSlotKey = 'home' | 'social' | 'more' | 'lib' | 'prof';
+export const TAB_SLOTS: readonly TabSlotKey[] = SLOT_2
+  ? ['home', 'social', 'more', 'lib', 'prof']
+  : ['home', 'more', 'lib', 'prof'];
+export const TAB_SLOT_COUNT = TAB_SLOTS.length;
+
+// Vertical centre of a slot's icon, measured down from the TOP of the bar.
+// Regular tabs: paddingTop 8 + 23pt icon → 19.5. The More button: paddingTop 2
+// + 38pt wrapper → 21. One hardcoded halo offset can't centre on both slot
+// types (defect 3); the tutorial computes per slot:
+//   centerY = screenH - insets.bottom - TAB_BAR_VISUAL_HEIGHT + value
+export const TAB_ICON_CENTER_FROM_TOP = {
+  tab: 8 + 23 / 2,
+  more: 2 + 38 / 2,
+} as const;
 
 // Routes that suppress the bar — startup / auth flow (mirrors MascotCorner).
 const HIDDEN_ROUTES = ['/disclaimer', '/onboarding', '/sign-in', '/sign-up'];
@@ -90,6 +115,27 @@ export function TabBar() {
     [layout],
   );
 
+  // Tour targets (steps 2/3/5 + 12): measured slot rects, never computed
+  // offsets — v1's computed tab positions are one of its confirmed bugs.
+  const moreSlotRef = useRef<View>(null);
+  const learnSlotRef = useRef<View>(null);
+  const measureTabTargets = useCallback(() => {
+    moreSlotRef.current?.measureInWindow((x, y, w, h) =>
+      registerTourTarget('tab:more', { x, y, width: w, height: h }),
+    );
+    learnSlotRef.current?.measureInWindow((x, y, w, h) =>
+      registerTourTarget('tab:learn', { x, y, width: w, height: h }),
+    );
+  }, []);
+  useEffect(() => {
+    registerTourRemeasureHandler('tab', measureTabTargets);
+    return () => {
+      registerTourRemeasureHandler('tab', null);
+      registerTourTarget('tab:more', null);
+      registerTourTarget('tab:learn', null);
+    };
+  }, [measureTabTargets]);
+
   const beginWheel = useCallback(
     (x: number, y: number) => {
       startRef.current = { x, y };
@@ -97,6 +143,8 @@ export function TabBar() {
       gestureLiveRef.current = true;
       haptic('light');
       wheel.open();
+      // Tour steps 3 + 5 fade the scrim out while the wheel is the focus.
+      emitTourEvent('wheel:opened');
     },
     [wheel],
   );
@@ -126,13 +174,18 @@ export function TabBar() {
       lastHotRef.current = -1;
       gestureLiveRef.current = false;
       wheel.close();
+      if (wasLive) emitTourEvent('wheel:closed');
       if (s >= 0) {
         haptic('medium');
         // The destination flies in from the direction of the wedge picked
         // (settings = up, history = right, labs = left, etc.).
         const d = sectorDir(s);
         setTransitionDir(d.dx, d.dy);
-        router.push(`/more/${WHEEL_ITEMS[s].route}` as never);
+        const route = WHEEL_ITEMS[s].route;
+        router.push(`/more/${route}` as never);
+        // Gated tour steps advance on this. The bus hard-no-ops while the
+        // tour is inactive, so this is zero-cost for normal users.
+        emitTourEvent('wheel:released', { route });
       } else if (wasLive) {
         haptic('soft');
       }
@@ -264,20 +317,38 @@ export function TabBar() {
           },
           activeName === 'index',
         )}
-        {SLOT_2 && tabButton(
-          'social',
-          SLOT_2.label,
-          SLOT_2.icon,
-          () => {
-            haptic('light');
-            if (activeName !== 'social') router.replace('/social');
-          },
-          activeName === 'social',
+        {SLOT_2 && (
+          <View
+            ref={learnSlotRef}
+            collapsable={false}
+            onLayout={measureTabTargets}
+            style={{ flex: 1 }}
+          >
+            {tabButton(
+              'social',
+              SLOT_2.label,
+              SLOT_2.icon,
+              () => {
+                haptic('light');
+                if (activeName !== 'social') router.replace('/social');
+              },
+              activeName === 'social',
+            )}
+          </View>
         )}
         {/* More — the signature button: a glowing green circular mascot icon,
             slightly larger than the flush tabs. Touch opens the wheel straight
             into drag mode; release picks or closes. (Glow is the approved
             exception for this core interactive element.) */}
+        {/* Measuring wrapper sits OUTSIDE the GestureDetector: RNGH manages
+            its child's ref, so a ref on that child never attaches (silent
+            measure failure — caught by the stage-4 walkthrough). */}
+        <View
+          ref={moreSlotRef}
+          collapsable={false}
+          onLayout={measureTabTargets}
+          style={{ flex: 1 }}
+        >
         <GestureDetector gesture={morePan}>
           <View
             style={{
@@ -329,6 +400,7 @@ export function TabBar() {
             </Text>
           </View>
         </GestureDetector>
+        </View>
         {tabButton(
           'library',
           'Library',
