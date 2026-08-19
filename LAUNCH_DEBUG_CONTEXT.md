@@ -64,7 +64,7 @@ Claude's working theory has been bundle staleness; **Alex reports the error pers
   `[tour] bundle marker: v2-coordfix-statescrim-nocrossfade`
 - Wiring: `app/_layout.tsx` (TourProvider/TourOverlay), `app/(tabs)/index.tsx`, `app/(tabs)/library.tsx`, `app/(tabs)/profile.tsx`, `components/TabBar.tsx` (More/Learn slot registration — measuring wrapper moved OUTSIDE GestureDetector; wheel open/close emits), `components/Mascot.tsx` (corner hide + register + emit).
 - Deleted: `components/InteractiveTutorial.tsx`, `lib/tutorialEvents.ts`, `lib/tutorialTargets.ts`, `lib/tutorialSteps.ts`.
-- Dev-only harness route: `app/tour-preview.tsx` (`__DEV__`-guarded; delete after sign-off).
+- Dev-only harness route `app/tour-preview.tsx` has been removed post-sign-off; no route, link, or config referenced it.
 
 ### RevenueCat (`dosr-ai/lib/RevenueCatContext.tsx`)
 - `logOut()` now guarded by `await Purchases.isAnonymous()` (the SDK throws + console.errors internally if logOut is called while anonymous).
@@ -113,5 +113,5 @@ If the phone truly loaded the 17.5 MB bundle Metro compiled (which contains the 
 ## Also worth knowing
 
 - The red box is **dev-only noise**: production/TestFlight builds do not show red boxes, and the error does not break purchases or the tour. Annoying ≠ launch-blocking.
-- `dosr-ai/app/tour-preview.tsx` is a dev-only preview harness — delete before release.
+- `dosr-ai/app/tour-preview.tsx` was a dev-only preview harness; it has been deleted.
 - CLAUDE.md is stale in places (says RevenueCat isn't installed; it is, with a context, paywall, and browser-mode web shim).
