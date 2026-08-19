@@ -1,0 +1,27 @@
+# Supabase CLI project config.
+#
+# WHY THIS FILE EXISTS: verify_jwt was previously never declared in source. It
+# defaulted ON for every function and each one documented that fact in a comment,
+# which was fine while the answer was "on" everywhere. revenuecat-webhook is the
+# first function that MUST have it off — RevenueCat is a server-to-server caller
+# with no Supabase JWT — and an exception that lives only in dashboard state is
+# invisible to review. Declaring all four here makes the odd one out reviewable in
+# git, the same reasoning that put the profiles RLS policies into 0016 and the
+# storage policies into 0019.
+
+project_id = "jkyqoatqlfdmfvhnebfj"
+
+[functions.coach-reply]
+verify_jwt = true
+
+[functions.scan-bloodwork]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true
+
+# The exception. Auth for this function is a shared secret in the Authorization
+# header, compared in constant time inside the handler — see its header comment.
+# That check is the ONLY thing gating it, because verify_jwt cannot be.
+[functions.revenuecat-webhook]
+verify_jwt = false

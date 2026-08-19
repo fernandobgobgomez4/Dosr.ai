@@ -8,10 +8,21 @@
 //
 // DEPLOY (one-time, from dosr-ai/):
 //   1. supabase secrets set ANTHROPIC_API_KEY=sk-ant-...      # your key
-//   2. apply migrations 0021 (per-user quota) and 0023 (global ceiling)
+//   2. apply migrations 0021 (per-user quota), 0023 (global ceiling),
+//      0024 (entitlements + lifetime counters — required by the tier gate below)
 //   3. supabase functions deploy scan-bloodwork
 //   Optional, tunable at any time without redeploying:
 //     supabase secrets set GLOBAL_SCAN_DAILY_LIMIT=200       # 0 = kill switch
+//
+// ── ENTITLEMENT ENFORCEMENT (P2-8) — SHIPS OFF ───────────────────────────────
+// The tier lookup and the free lifetime-scan counter both run from the moment this
+// deploys, but they only LOG until the flag below is on. Critically, the lifetime
+// counter is NOT incremented in shadow mode — otherwise free users would burn
+// their 2 scans during the observation window and hit enforcement day already
+// locked out.
+//     supabase secrets set SCAN_ENTITLEMENT_ENFORCE=true
+// Read per invocation — no redeploy, and independent of COACH_ENTITLEMENT_ENFORCE.
+// Requires REVENUECAT_API_KEY (secret v1 key) for the REST reconcile path.
 //   The app already points at this project's Supabase URL, so once deployed the
 //   in-app "Scan a photo" flow turns on automatically. Until then the client
 //   falls back to photo-guided manual entry.
@@ -23,6 +34,7 @@
 
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { boolEnv, resolveTier } from '../_shared/entitlements.ts';
 
 // Non-negative integer from a secret, with a fail-safe default. An absent or
 // malformed value falls back to `fallback` rather than to "no limit", so a typo
@@ -47,7 +59,30 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '
 // Server-side daily cap on cloud scans, enforced via bump_ai_usage(). Fail-closed:
 // any auth/quota failure returns the existing unavailable shape ({ values: {} })
 // so the client falls back to manual entry and the Anthropic key is never billed.
+//
+// This is also the PRO limit once entitlement enforcement is on — a subscriber's
+// scanning behaviour does not change.
 const SCAN_DAILY_LIMIT = 10;
+
+// ── Free-tier scan allowance (P2-8) ──────────────────────────────────────────
+// LIFETIME, not per-day and not per-month. Bloodwork draws happen a few times a
+// YEAR, so any periodic allowance is indistinguishable from unlimited: a monthly
+// reset of even 1 scan covers more draws than a real user has. The only allowance
+// that means anything here is a total.
+//
+// 2 rather than 1, deliberately: backlog P6 documents that the first scan
+// occasionally falls back to manual entry and succeeds on retry. The counter
+// increments on ATTEMPT (bump_ai_usage_lifetime mirrors bump_ai_usage — a refused
+// or failed call still spends one, so a hammering client hits a wall rather than
+// retrying for free), which means that known bug can eat a scan. With an
+// allowance of 1 the user's single try could be consumed by it, leaving them
+// convinced the feature is broken and never seeing what they'd be paying for.
+// The second scan is the margin that makes the trial honest.
+const FREE_SCAN_LIFETIME_LIMIT = 2;
+
+// Counter key in ai_usage_lifetime (0024). Distinct from the 'bloodwork' key used
+// in ai_usage so the daily and lifetime counters can never be confused.
+const SCAN_LIFETIME_KIND = 'bloodwork_scan';
 
 // GLOBAL (org-wide) daily ceiling — bounds AGGREGATE Anthropic spend across all
 // users, on top of the per-user cap above. The per-user cap is a fairness
@@ -123,9 +158,70 @@ serve(async (req: Request) => {
   }
   const userId = userData.user.id;
 
+  const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+
+  // ── Entitlement (P2-8): resolve the caller's tier server-side ──────────────
+  // Never throws, never rejects: a lookup failure resolves to 'free' and logs the
+  // uid. Flag read PER INVOCATION so enforcement flips with
+  // `supabase secrets set SCAN_ENTITLEMENT_ENFORCE=true` and no redeploy. It is a
+  // SEPARATE flag from the coach's so the two gates can go live independently.
+  const enforceEntitlement = boolEnv('SCAN_ENTITLEMENT_ENFORCE', false);
+  const tierResult = await resolveTier(admin, userId);
+
+  // ── Free-tier LIFETIME gate ───────────────────────────────────────────────
+  // Checked BEFORE the daily bump so an exhausted free user does not also inflate
+  // the daily counter for a call that was never going to run.
+  //
+  // In shadow mode the counter is READ, never incremented — otherwise free users
+  // would silently burn their 2 lifetime scans during the observation window and
+  // arrive at enforcement day already locked out.
+  if (tierResult.tier === 'free') {
+    if (enforceEntitlement) {
+      const { data: lifeOk, error: lifeErr } = await admin.rpc('bump_ai_usage_lifetime', {
+        p_user: userId,
+        p_kind: SCAN_LIFETIME_KIND,
+        p_limit: FREE_SCAN_LIFETIME_LIMIT,
+      });
+      if (lifeErr || lifeOk !== true) {
+        console.error(
+          '[scan-bloodwork] free lifetime scans exhausted:',
+          lifeErr?.message ?? `over lifetime limit (${FREE_SCAN_LIFETIME_LIMIT})`,
+        );
+        // DISTINCT, machine-readable reason so the client can present the paywall
+        // instead of the generic "couldn't read that photo" path. `values: {}` is
+        // unchanged, so lib/scanBloodwork.ts keeps mapping this to its existing
+        // manual-entry fallback until the client is taught to read `reason`.
+        return json({
+          error: 'free scan allowance exhausted',
+          reason: 'scan_quota_exhausted',
+          values: {},
+        });
+      }
+    } else {
+      // Shadow: peek at the counter and log what WOULD have happened.
+      const { data: usedRow } = await admin
+        .from('ai_usage_lifetime')
+        .select('count')
+        .eq('user_id', userId)
+        .eq('kind', SCAN_LIFETIME_KIND)
+        .maybeSingle();
+      const used = usedRow?.count ?? 0;
+      console.log(
+        `[scan-bloodwork] SHADOW lifetime uid=${userId} used=${used}/${FREE_SCAN_LIFETIME_LIMIT} ` +
+          `wouldBlock=${used >= FREE_SCAN_LIFETIME_LIMIT}`,
+      );
+    }
+  }
+
+  console.log(
+    `[scan-bloodwork] entitlement uid=${userId} tier=${tierResult.tier} ` +
+      `source=${tierResult.source} enforce=${enforceEntitlement}`,
+  );
+
   // ── Quota (goal 2): atomic daily cap, fail CLOSED. An rpc error OR a `false`
   // return (over limit) both skip Anthropic; only a `true` return proceeds.
-  const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+  // Unchanged by tier — it is the per-user cost bound, and the free lifetime gate
+  // above (2 total) is already stricter than any daily number.
   const { data: allowed, error: quotaErr } = await admin.rpc('bump_ai_usage', {
     p_user: userId,
     p_kind: 'bloodwork',
@@ -136,7 +232,7 @@ serve(async (req: Request) => {
       '[scan-bloodwork] quota blocked:',
       quotaErr?.message ?? `over limit (${SCAN_DAILY_LIMIT}/day)`,
     );
-    return json({ error: 'daily limit reached', values: {} });
+    return json({ error: 'daily limit reached', reason: 'scan_daily_limit', values: {} });
   }
 
   // ── Input caps (goal 4): reject oversized images (Anthropic's ~5 MB/image

@@ -24,14 +24,25 @@
 //
 // DEPLOY (one-time, from dosr-ai/):
 //   1. supabase secrets set ANTHROPIC_API_KEY=sk-ant-...      # your key
-//   2. apply migrations 0021 (per-user quota) and 0023 (global ceiling)
+//   2. apply migrations 0021 (per-user quota), 0023 (global ceiling),
+//      0024 (entitlements — required by the tier lookup below)
 //   3. supabase functions deploy coach-reply
-//   verify_jwt stays ON (default): only signed-in users can call it.
+//   verify_jwt stays ON (declared in supabase/config.toml): only signed-in users
+//   can call it.
 //   Optional, tunable at any time without redeploying:
 //     supabase secrets set GLOBAL_COACH_DAILY_LIMIT=1000   # 0 = kill switch
+//
+// ── ENTITLEMENT ENFORCEMENT (P2-8) — SHIPS OFF ───────────────────────────────
+// The tier lookup runs on every request from the moment this deploys, but it only
+// LOGS its decision until the flag below is on. Ship dark, read the logs, and turn
+// it on once no real subscriber shows up as free:
+//     supabase secrets set COACH_ENTITLEMENT_ENFORCE=true
+// Read per invocation — no redeploy, and independent of SCAN_ENTITLEMENT_ENFORCE.
+// Requires REVENUECAT_API_KEY (secret v1 key) for the REST reconcile path.
 
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { boolEnv, resolveTier } from '../_shared/entitlements.ts';
 
 // Non-negative integer from a secret, with a fail-safe default. An absent or
 // malformed value falls back to `fallback` rather than to "no limit", so a typo
@@ -56,7 +67,36 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '
 // Server-side daily cap on cloud coach calls, enforced via bump_ai_usage() where
 // the client can't reach it. Fail-closed: any auth/quota failure returns
 // { reply: null } so the app falls back to the free on-device coach (cost $0).
+//
+// This flat, tier-blind limit is the SHADOW-MODE value — what every caller gets
+// while COACH_ENTITLEMENT_ENFORCE is off. Once enforcement is on, the tier-aware
+// pair below replaces it.
 const COACH_DAILY_LIMIT = 30;
+
+// ── Tier-aware daily caps (P2-8) ─────────────────────────────────────────────
+// Applied only when COACH_ENTITLEMENT_ENFORCE is on; until then they are computed
+// and logged but not enforced.
+//
+// FREE = 4, and this is NOT the client's 2 doubled by accident — it reads like an
+// off-by-two and isn't. The client counts days by the user's LOCAL midnight
+// (app/more/assistant.tsx: localDateStr) while ai_usage is keyed on current_date,
+// which is UTC. One UTC day overlaps at most two local days, so an honest free
+// user who takes their 2 messages late on local day N and 2 more early on local
+// day N+1 legitimately produces 4 requests inside a single UTC day. Setting this
+// to 2 would block real users every evening, in whatever timezone is furthest
+// behind UTC — the failure would look random and land hardest on the Americas.
+// 4 is the smallest value that cannot punish honest local-day usage.
+const FREE_COACH_DAILY_LIMIT = 4;
+
+// PRO = 100, deliberately not "unlimited" and deliberately not higher.
+// A coach message costs ~$0.02; a subscriber nets ~$8.49 after Apple's cut, so
+// ~425 messages is the break-even for a single subscriber-month. More decisive
+// though: GLOBAL_COACH_DAILY_LIMIT is currently 150, and ANY per-user limit above
+// the global ceiling is decorative — it would let one account exhaust the entire
+// org's daily budget and take every other user down with it. 100 is roughly 5x a
+// heavy user's real day, so it reads as unlimited from inside the app while
+// staying bounded from outside it.
+const PRO_COACH_DAILY_LIMIT = 100;
 
 // GLOBAL (org-wide) daily ceiling — bounds AGGREGATE Anthropic spend across all
 // users, on top of the per-user cap above. The per-user cap is a fairness
@@ -395,19 +435,43 @@ serve(async (req: Request) => {
   }
   const userId = userData.user.id;
 
+  const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+
+  // ── Entitlement (P2-8): resolve the caller's tier server-side ──────────────
+  // resolveTier() never throws and never rejects — a lookup failure resolves to
+  // 'free' and logs the uid, so the fallback rate is visible in the function logs
+  // rather than silently granting or denying. See _shared/entitlements.ts for why
+  // the polarity is the opposite of the client's.
+  //
+  // The flag is read PER INVOCATION so enforcement can be turned on with
+  // `supabase secrets set COACH_ENTITLEMENT_ENFORCE=true` and no redeploy.
+  const enforceEntitlement = boolEnv('COACH_ENTITLEMENT_ENFORCE', false);
+  const tierResult = await resolveTier(admin, userId);
+  const tierLimit =
+    tierResult.tier === 'pro' ? PRO_COACH_DAILY_LIMIT : FREE_COACH_DAILY_LIMIT;
+
+  // SHADOW MODE: compute and log the decision, enforce the old flat limit. This
+  // is the evidence that the entitlements table is complete before it starts
+  // gating anyone — a shadow log with no surprised Pro users is the go-signal.
+  const effectiveLimit = enforceEntitlement ? tierLimit : COACH_DAILY_LIMIT;
+  console.log(
+    `[coach-reply] entitlement uid=${userId} tier=${tierResult.tier} ` +
+      `source=${tierResult.source} tierLimit=${tierLimit} ` +
+      `applied=${effectiveLimit} enforce=${enforceEntitlement}`,
+  );
+
   // ── Quota (goal 2): atomic server-side daily cap. Fail CLOSED — an rpc error
   // OR a `false` return (over limit) both skip Anthropic, so cost stays $0 and
   // the client uses its on-device coach. Only a `true` return proceeds.
-  const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
   const { data: allowed, error: quotaErr } = await admin.rpc('bump_ai_usage', {
     p_user: userId,
     p_kind: 'coach',
-    p_limit: COACH_DAILY_LIMIT,
+    p_limit: effectiveLimit,
   });
   if (quotaErr || allowed !== true) {
     console.error(
       '[coach-reply] quota blocked:',
-      quotaErr?.message ?? `over limit (${COACH_DAILY_LIMIT}/day)`,
+      quotaErr?.message ?? `over limit (${effectiveLimit}/day, tier=${tierResult.tier})`,
     );
     return json({ reply: null, error: 'daily limit reached' });
   }
