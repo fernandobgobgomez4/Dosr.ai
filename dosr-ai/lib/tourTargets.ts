@@ -80,19 +80,6 @@ export type TourTargetListener = (
 
 const listeners = new Set<TourTargetListener>();
 
-// onLayout refires with identical geometry on many render passes; skip
-// notifying (and re-rendering the overlay) when nothing actually moved.
-const EPSILON = 0.5;
-
-function rectsEqual(a: TargetRect, b: TargetRect): boolean {
-  return (
-    Math.abs(a.x - b.x) < EPSILON &&
-    Math.abs(a.y - b.y) < EPSILON &&
-    Math.abs(a.width - b.width) < EPSILON &&
-    Math.abs(a.height - b.height) < EPSILON
-  );
-}
-
 function isUsableRect(rect: TargetRect): boolean {
   return (
     Number.isFinite(rect.x) &&
@@ -142,8 +129,12 @@ export function registerTourTarget(
     notify(id, null);
     return;
   }
-  const prev = targets.get(id);
-  if (prev && rectsEqual(prev, rect)) return;
+  // ALWAYS notify, even when the rect is unchanged. The overlay renders a
+  // hole only from measurements that arrive AFTER step entry (never from
+  // this cache — a cached rect may describe another screen or scroll
+  // offset), so "a fresh measure confirmed the cached rect" must be
+  // observable as an event. Identical-geometry churn is cheap: the scrim
+  // dedupes animation restarts on its own holeKey.
   targets.set(id, { ...rect }); // never store the caller's object
   notify(id, { ...rect }); // never hand listeners the caller's (or stored) object
 }

@@ -21,7 +21,7 @@ import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { fonts, TYPE } from '../../lib/theme';
 import { MOTION } from '../../lib/motion';
-import { emitTourEvent } from '../../lib/tourEvents';
+import { emitTourEvent, isTourEventsActive } from '../../lib/tourEvents';
 import {
   getTourTarget,
   registerTourRemeasureHandler,
@@ -233,6 +233,13 @@ export default function HomeScreen() {
   }, [protocols, doses]);
 
   const openLog = (prefill: LogModalPrefill = null) => {
+    // Tour non-goal: the tour never creates data. While it runs, every
+    // Log-Dose entry point emits step 8's tap gate instead of opening the
+    // modal — the tap is the lesson, the modal would invite a real log.
+    if (isTourEventsActive()) {
+      emitTourEvent('target:tapped', { id: 'home:logdose' });
+      return;
+    }
     setLogPrefill(prefill);
     setShowLog(true);
   };
@@ -393,7 +400,18 @@ export default function HomeScreen() {
           </View>
         </View>
         <View ref={streakWrapRef} onLayout={measureTargets} collapsable={false}>
-          <StreakFlame count={streak} onPress={() => setShowStreakDetail(true)} />
+          <StreakFlame
+            count={streak}
+            onPress={() => {
+              // Step 7's tap gate — advance without opening the streak
+              // detail modal while the tour runs.
+              if (isTourEventsActive()) {
+                emitTourEvent('target:tapped', { id: 'home:streak' });
+                return;
+              }
+              setShowStreakDetail(true);
+            }}
+          />
         </View>
       </View>
     </View>

@@ -17,7 +17,7 @@
 // floor) and supports **emphasis** spans rendered bold-white so the thing
 // being described ("**Log Dose**") reads at a glance.
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -123,15 +123,27 @@ export default function TourCard({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
-  // Extrude from the docked edge: ±24pt pop-spring + quick fade.
-  const slide = useSharedValue(dock === 'top' ? -24 : 24);
+  // Dock changes CROSS-FADE: fade out on the current edge, swap, pop in
+  // from the new one. renderDock lags the dock prop by the fade-out, so a
+  // top→bottom flip (steps 3→4, 5→6) never hard-teleports a blanked card
+  // down the screen. Everything below renders from renderDock, not dock.
+  const [renderDock, setRenderDock] = useState(dock);
+  const slide = useSharedValue(renderDock === 'top' ? -24 : 24);
   const fade = useSharedValue(0);
   useEffect(() => {
-    slide.value = dock === 'top' ? -24 : 24;
+    if (dock === renderDock) return;
+    fade.value = withTiming(0, { duration: MOTION.duration.fast });
+    const id = setTimeout(() => setRenderDock(dock), MOTION.duration.fast);
+    return () => clearTimeout(id);
+  }, [dock, renderDock, fade]);
+  // Extrude from the docked edge: ±24pt pop-spring + quick fade. Runs on
+  // mount and again each time renderDock lands on a new edge.
+  useEffect(() => {
+    slide.value = renderDock === 'top' ? -24 : 24;
     fade.value = 0;
     slide.value = withSpring(0, MOTION.spring.pop);
     fade.value = withTiming(1, { duration: MOTION.duration.fast });
-  }, [dock, slide, fade]);
+  }, [renderDock, slide, fade]);
 
   const plateStyle = useAnimatedStyle(() => ({
     opacity: fade.value,
@@ -151,7 +163,7 @@ export default function TourCard({
           position: 'absolute',
           left: SIDE_MARGIN,
           right: SIDE_MARGIN,
-          ...(dock === 'top' ? { top: 0 } : { bottom: 0 }),
+          ...(renderDock === 'top' ? { top: 0 } : { bottom: 0 }),
         },
         plateStyle,
       ]}
@@ -161,7 +173,7 @@ export default function TourCard({
           backgroundColor: colors.card,
           borderWidth: 1,
           borderColor: colors.borderHi,
-          ...(dock === 'top'
+          ...(renderDock === 'top'
             ? {
                 borderTopWidth: 0,
                 borderBottomLeftRadius: FREE_CORNER_RADIUS,
@@ -177,11 +189,12 @@ export default function TourCard({
           overflow: 'hidden',
         }}
       >
-        {/* Content swaps instantly on step change (the plate's pop carries
-            the motion). Deliberately NO entering/exiting layout animations:
-            they reparent removed subtrees on RN 0.81/new-arch and left
+        {/* Content updates IN PLACE on step change (the plate's pop carries
+            the motion). Deliberately NO entering/exiting layout animations
+            and NO per-step re-key: both produce removed subtrees, and
+            removed subtrees are what RN 0.81/new-arch reparents into
             "ghost" buttons floating over the card on device. */}
-        <View key={stepIndex}>
+        <View>
           {/* ── Header: step kicker + thin accent progress bar ── */}
           <View style={{ paddingHorizontal: PAD_H, paddingTop: 12, gap: 8 }}>
             <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>
@@ -300,10 +313,14 @@ export default function TourCard({
             </View>
           ) : null}
 
+          {/* Static style OBJECTS on every Pressable below — the function
+              form is what rendered unstyled on device (bare black "Next"
+              text at x=0 overlapping the skip row). House idiom is plain
+              objects everywhere else; press feedback comes from haptics. */}
           {showNext ? (
             <Pressable
               onPress={onNext}
-              style={({ pressed }) => ({
+              style={{
                 marginHorizontal: PAD_H,
                 marginBottom: 10,
                 height: NEXT_HEIGHT,
@@ -311,8 +328,7 @@ export default function TourCard({
                 borderRadius: 12,
                 alignItems: 'center',
                 justifyContent: 'center',
-                opacity: pressed ? 0.85 : 1,
-              })}
+              }}
             >
               <Text
                 style={{
@@ -340,15 +356,14 @@ export default function TourCard({
             >
               <Pressable
                 onPress={onConfirmEnd}
-                style={({ pressed }) => ({
+                style={{
                   flex: 1,
                   height: NEXT_HEIGHT,
                   backgroundColor: colors.em,
                   borderRadius: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  opacity: pressed ? 0.85 : 1,
-                })}
+                }}
               >
                 <Text
                   style={{
@@ -364,7 +379,7 @@ export default function TourCard({
               </Pressable>
               <Pressable
                 onPress={onCancelEnd}
-                style={({ pressed }) => ({
+                style={{
                   flex: 1,
                   height: NEXT_HEIGHT,
                   backgroundColor: colors.cardHi,
@@ -373,8 +388,7 @@ export default function TourCard({
                   borderRadius: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  opacity: pressed ? 0.7 : 1,
-                })}
+                }}
               >
                 <Text
                   style={{
@@ -404,12 +418,11 @@ export default function TourCard({
             <Pressable
               onPress={onSkipStep}
               hitSlop={8}
-              style={({ pressed }) => ({
+              style={{
                 minHeight: 44,
                 justifyContent: 'center',
                 paddingHorizontal: 4,
-                opacity: pressed ? 0.6 : 1,
-              })}
+              }}
             >
               <Text style={{ fontFamily: fonts.regular, fontSize: SKIP_SIZE, color: colors.mutedHi }}>
                 Skip this step
@@ -418,12 +431,11 @@ export default function TourCard({
             <Pressable
               onPress={onSkipTour}
               hitSlop={8}
-              style={({ pressed }) => ({
+              style={{
                 minHeight: 44,
                 justifyContent: 'center',
                 paddingHorizontal: 4,
-                opacity: pressed ? 0.6 : 1,
-              })}
+              }}
             >
               <Text style={{ fontFamily: fonts.regular, fontSize: SKIP_SIZE, color: colors.mutedHi }}>
                 Skip tour
