@@ -12,3 +12,8 @@ dosr-ai/eas.json          text eol=lf
 dosr-ai/app.json          text eol=lf
 dosr-ai/package.json      text eol=lf
 dosr-ai/package-lock.json text eol=lf
+
+# Shell hooks must stay LF. With core.autocrlf=true a fresh clone would check
+# these out as CRLF, and "#!/bin/sh\r" fails on macOS/Linux with
+# "bad interpreter: /bin/sh^M" -- a silently disabled guard.
+.githooks/**              text eol=lf
