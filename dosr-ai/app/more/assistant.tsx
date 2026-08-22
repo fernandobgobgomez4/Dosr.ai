@@ -22,7 +22,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import Animated, {
@@ -57,7 +57,6 @@ import type { Demographics } from '../../lib/demographics';
 import { deviceTimeZone, localDateStr } from '../../lib/dates';
 import { Mascot, type MascotPose } from '../../components/Mascot';
 import { Icon, type IconName } from '../../components/Icon';
-import { TAB_BAR_VISUAL_HEIGHT } from '../../components/TabBar';
 
 // Free-tier AI Coach allowance: messages per local calendar day. Paid users are
 // unlimited and are never counted. (Locked product spec — do not change.)
@@ -450,12 +449,11 @@ export default function AssistantScreen() {
 
   const canSend = !!draft.trim() && !thinking;
 
-  // The input bar's bottom padding exists only to clear the floating TabBar —
-  // EXACTLY (visual height + home-indicator inset + breathing room; the old
-  // flat 138 left a dead void above the bar). With the keyboard up, the
-  // keyboard covers that zone, so collapse to a small pad and sit flush.
-  const insets = useSafeAreaInsets();
-  const barClearance = TAB_BAR_VISUAL_HEIGHT + insets.bottom + 12;
+  // The input bar needs only its own breathing room. The TabBar is a FLOW
+  // element — a sibling below <RootStack/> in app/_layout.tsx whose outer View
+  // is TAB_BAR_VISUAL_HEIGHT + insets.bottom tall — so this screen is already
+  // laid out above it. Re-reserving that height here paid for the bar twice
+  // and left ~104px of dead space under the input.
   const [kbVisible, setKbVisible] = useState(false);
   useEffect(() => {
     const showEv = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -720,7 +718,7 @@ export default function AssistantScreen() {
             gap: 7,
             paddingHorizontal: 16,
             paddingTop: 6,
-            paddingBottom: kbVisible ? 10 : barClearance,
+            paddingBottom: kbVisible ? 10 : 12,
             borderTopWidth: 1,
             borderTopColor: colors.sub,
             backgroundColor: colors.bg,

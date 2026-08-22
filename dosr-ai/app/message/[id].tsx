@@ -14,7 +14,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SOCIAL_ENABLED } from '../../lib/featureFlags';
 import Animated, {
@@ -40,7 +40,6 @@ import { fonts, TYPE } from '../../lib/theme';
 import { DOSR_BOT, SAMPLE_CREATORS, type Creator } from '../../lib/creators';
 import { Avatar } from '../../components/Avatar';
 import { Icon } from '../../components/Icon';
-import { TAB_BAR_VISUAL_HEIGHT } from '../../components/TabBar';
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '🔥', '👀', '💪'];
 
@@ -110,7 +109,6 @@ export default function MessageThreadScreen() {
   if (!SOCIAL_ENABLED) return <Redirect href="/" />;
   const { colors } = useTheme();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { socialThreads: threads, setSocialThreads: setThreads } = useAppData();
 
@@ -133,12 +131,12 @@ export default function MessageThreadScreen() {
   const botTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => () => botTimers.current.forEach(clearTimeout), []);
 
-  // Composer clearance: with the keyboard closed it clears EXACTLY the
-  // floating TabBar (visual height + home-indicator inset + breathing room) —
-  // a flat 138 reserve left a dead void above the bar. With the keyboard up,
-  // the keyboard covers that zone, so collapse to a small pad and sit flush.
+  // Composer clearance: only its own breathing room. The TabBar is a FLOW
+  // element — a sibling below <RootStack/> in app/_layout.tsx whose outer View
+  // is TAB_BAR_VISUAL_HEIGHT + insets.bottom tall — so this screen is already
+  // laid out above it. Re-reserving that height here paid for the bar twice
+  // and left ~104px of dead space under the composer.
   const [kbVisible, setKbVisible] = useState(false);
-  const barClearance = TAB_BAR_VISUAL_HEIGHT + insets.bottom + 12;
   useEffect(() => {
     const showEv = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEv = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
@@ -693,7 +691,7 @@ export default function MessageThreadScreen() {
             alignItems: 'center',
             paddingTop: 10,
             paddingHorizontal: 16,
-            paddingBottom: kbVisible ? 10 : barClearance,
+            paddingBottom: kbVisible ? 10 : 12,
             borderTopWidth: 1,
             borderTopColor: colors.sub,
             backgroundColor: colors.bg,
