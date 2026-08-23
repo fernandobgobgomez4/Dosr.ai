@@ -1,12 +1,11 @@
 // Streak flame — six-tier SVG flame counter + the detail sheet. Ported from
 // the web build (App.jsx.txt:3560+). CSS flicker becomes a Reanimated loop;
-// the zero state is a banked ember with a breathing core; the 365-tier plasma
-// motes render static for now (TODO).
+// the zero state is the lit silhouette as deliberate line-art (see below);
+// the 365-tier plasma motes render static for now (TODO).
 import React, { useEffect } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
-  useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -35,19 +34,13 @@ const OUTER_FLAME =
 const INNER_FLAME =
   'M28 18 C25 24, 22 28, 22 36 C22 42, 25 46, 28 46 C31 46, 34 42, 34 36 C34 30, 32 26, 28 18 Z';
 
-// Zero-state ember. The body is a cold coal (dark grey, edge darker still) with
-// a low band of warmth where a real flame would seat; the core is a deep ember
-// orange whose opacity breathes, so the shape reads as a banked coal rather
-// than an empty outline. Bounds for that breath:
-const EMBER_BODY_CORE = '#2A2D31';
-const EMBER_BODY_WARM = '#322A24';
-const EMBER_BODY_EDGE = '#232629';
-const EMBER_STROKE = '#3A3A40';
-const EMBER_CORE = '#B4561E';
-const EMBER_MIN = 0.18;
-const EMBER_MAX = 0.4;
-
-const AnimatedPath = Animated.createAnimatedComponent(Path);
+// Zero-state: the lit icon's deliberate unlit variant (the `flame` to its
+// `flame.fill`) — the same outer silhouette as proper line-art (2.75 stroke,
+// round joins), the inner flame as a lighter stroked detail, and a whisper of
+// body fill so the glyph reads complete rather than hollow. One neutral theme
+// gray, no hue, no glow. The whole glyph breathes gently between:
+const DIM_BREATH_MIN = 0.75;
+const DIM_BREATH_MAX = 0.95;
 
 export function StreakFlame({
   count = 0,
@@ -65,9 +58,9 @@ export function StreakFlame({
   const uid = `flame_${tier.min}`;
 
   // Flicker loop — replaces the web build's CSS keyframes. Lit tiers bob
-  // vertically at 1500ms. The zero-state (dim) ember holds still and instead
-  // breathes its CORE opacity at 2200ms (see emberProps below), so it reads as
-  // a coal with a fading glow rather than the whole glyph pulsing in and out.
+  // vertically at 1500ms. The zero-state (dim) glyph holds still and instead
+  // breathes its whole-shape opacity gently at 2200ms, staying high enough
+  // (0.75–0.95) that the line-art never reads as fading out.
   const flicker = useSharedValue(0);
   useEffect(() => {
     flicker.value = withRepeat(
@@ -78,12 +71,7 @@ export function StreakFlame({
   }, [dim, flicker]);
   const flameStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: dim ? 0 : -1.5 * flicker.value }],
-    // The dim body sits at a constant near-full opacity — only the core below
-    // breathes. Anything less here and the coal itself flickers.
-    opacity: dim ? 0.95 : 1,
-  }));
-  const emberProps = useAnimatedProps(() => ({
-    opacity: EMBER_MIN + (EMBER_MAX - EMBER_MIN) * flicker.value,
+    opacity: dim ? DIM_BREATH_MIN + (DIM_BREATH_MAX - DIM_BREATH_MIN) * flicker.value : 1,
   }));
 
   return (
@@ -94,33 +82,47 @@ export function StreakFlame({
     >
       <Animated.View style={[{ width: size, height: size }, flameStyle]}>
         <Svg width={size} height={size} viewBox="0 0 56 56">
-          <Defs>
-            {dim ? (
-              // Centred low (cy 72%) so the warm stop lands at the flame base.
-              <RadialGradient id={uid} cx="50%" cy="72%" r="62%">
-                <Stop offset="0%" stopColor={EMBER_BODY_CORE} />
-                <Stop offset="45%" stopColor={EMBER_BODY_WARM} />
-                <Stop offset="100%" stopColor={EMBER_BODY_EDGE} />
-              </RadialGradient>
-            ) : (
+          {!dim && (
+            <Defs>
               <RadialGradient id={uid} cx="50%" cy="65%" r="55%">
                 <Stop offset="0%" stopColor={pal.core} stopOpacity={1} />
                 <Stop offset="65%" stopColor={pal.mid} stopOpacity={0.95} />
                 <Stop offset="100%" stopColor={pal.mid} stopOpacity={0} />
               </RadialGradient>
-            )}
-          </Defs>
-          <Path
-            d={OUTER_FLAME}
-            fill={`url(#${uid})`}
-            stroke={dim ? EMBER_STROKE : pal.mid}
-            strokeWidth={dim ? 1 : 0}
-            strokeLinejoin="round"
-          />
+            </Defs>
+          )}
           {dim ? (
-            <AnimatedPath d={INNER_FLAME} fill={EMBER_CORE} animatedProps={emberProps} />
+            <>
+              <Path
+                d={OUTER_FLAME}
+                fill={colors.mutedHi}
+                fillOpacity={0.08}
+                stroke={colors.mutedHi}
+                strokeWidth={2.75}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+              <Path
+                d={INNER_FLAME}
+                fill="none"
+                stroke={colors.mutedHi}
+                strokeWidth={2.75}
+                opacity={0.7}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            </>
           ) : (
-            <Path d={INNER_FLAME} fill={pal.core} opacity={0.9} />
+            <>
+              <Path
+                d={OUTER_FLAME}
+                fill={`url(#${uid})`}
+                stroke={pal.mid}
+                strokeWidth={0}
+                strokeLinejoin="round"
+              />
+              <Path d={INNER_FLAME} fill={pal.core} opacity={0.9} />
+            </>
           )}
           {tier.min === 365 && <Circle cx={28} cy={34} r={6} fill={pal.core} opacity={0.55} />}
         </Svg>
