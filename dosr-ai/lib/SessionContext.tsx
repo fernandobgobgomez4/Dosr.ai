@@ -70,6 +70,7 @@ import { pullDemographics, pushDemographics } from './demographicsSync';
 import { pullSettings, pushSettings } from './settingsSync';
 import { useTheme } from './ThemeContext';
 import { createSessionFromUrl } from './authDeepLink';
+import { usePendingEmail } from './pendingEmail';
 
 type SessionValue = {
   session: Session | null;
@@ -1043,6 +1044,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // Email confirmation state — `email_confirmed_at` is set by Supabase once
   // the user clicks the verification link. Null/absent → unconfirmed.
   const emailConfirmed = !!session?.user?.email_confirmed_at;
+
+  // Retire the pre-confirmation address once it has served its purpose. Held
+  // only to name the inbox and to feed resend() while there was no session to
+  // read the address from; a confirmed session supersedes it, and leaving it
+  // set would keep showing a prompt to someone who is already done.
+  const [pendingEmail, setPendingEmail] = usePendingEmail();
+  useEffect(() => {
+    if (emailConfirmed && pendingEmail) setPendingEmail('');
+  }, [emailConfirmed, pendingEmail, setPendingEmail]);
 
   // Pull a fresh session from Supabase. onAuthStateChange ('TOKEN_REFRESHED')
   // then updates `session` with the latest user (incl. email_confirmed_at).

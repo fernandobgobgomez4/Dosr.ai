@@ -5,12 +5,13 @@
 // finish and forwards accordingly. StartupGate is opted out of routing
 // while we sit on /auth-callback so it doesn't bounce us to /sign-in
 // before the session lands.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeContext';
 import { useSession } from '../lib/SessionContext';
+import { usePendingEmail } from '../lib/pendingEmail';
 import { DosrLogo } from '../components/Brand';
 
 // Give createSessionFromUrl plenty of room to finish. If nothing arrives
@@ -23,11 +24,36 @@ const TIMEOUT_MS = 8000;
 // route to /reset-password instead of flashing the tabs.
 const RECOVERY_GRACE_MS = 250;
 
+// Long enough to read the confirmation, short enough not to nag. Only ever
+// applied to the signup-confirmation case; recovery and plain session arrivals
+// keep the 250ms grace.
+const CONFIRMED_DWELL_MS = 1600;
+
 export default function AuthCallback() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { session, recoveryPending } = useSession();
+  const { session, recoveryPending, emailConfirmed } = useSession();
+  const [pendingEmail, , pendingHydrated] = usePendingEmail();
   const [timedOut, setTimedOut] = useState(false);
+
+  // Was a signup awaiting confirmation when this screen opened?
+  //
+  // Captured ONCE, from the first hydrated read, and deliberately during
+  // render rather than in an effect: SessionContext clears `dosr_pendingEmail`
+  // in its own effect the moment a confirmed session lands, and the ordering
+  // between that and anything here is not guaranteed. Reading the live value
+  // later would report false and swallow the success state. Latching the first
+  // hydrated value is what makes "this was the confirmation moment" answerable
+  // after the flag it depends on has already been cleared.
+  const awaitedConfirmationRef = useRef<boolean | null>(null);
+  if (awaitedConfirmationRef.current === null && pendingHydrated) {
+    awaitedConfirmationRef.current = !!pendingEmail;
+  }
+
+  // The confirmation moment itself — not merely "a confirmed session exists",
+  // which is also true for every ordinary sign-in that lands here.
+  const showConfirmed =
+    !!session && emailConfirmed && !recoveryPending && awaitedConfirmationRef.current === true;
 
   useEffect(() => {
     if (recoveryPending) {
@@ -35,10 +61,15 @@ export default function AuthCallback() {
       return;
     }
     if (session) {
-      const t = setTimeout(() => router.replace('/'), RECOVERY_GRACE_MS);
+      const t = setTimeout(
+        () => router.replace('/'),
+        showConfirmed ? CONFIRMED_DWELL_MS : RECOVERY_GRACE_MS,
+      );
       return () => clearTimeout(t);
     }
-  }, [session, recoveryPending, router]);
+    // recoveryPending stays in the deps: if it arrives mid-dwell the effect
+    // re-runs, clears this timeout, and routes to /reset-password instead.
+  }, [session, recoveryPending, showConfirmed, router]);
 
   useEffect(() => {
     const t = setTimeout(() => setTimedOut(true), TIMEOUT_MS);
@@ -49,7 +80,13 @@ export default function AuthCallback() {
     <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]}>
       <View style={styles.center}>
         <DosrLogo size={56} accent={colors.em} />
-        {timedOut ? (
+        {/* `!session` guards the timeout: this branch outranks showConfirmed,
+            so without it a session landing inside the last CONFIRMED_DWELL_MS
+            before TIMEOUT_MS would overwrite "You're confirmed" with "Link
+            expired" mid-read — on a confirmation that actually worked. A
+            session existing at all means the callback did its job, and the
+            effect above is already routing away. */}
+        {!session && timedOut ? (
           <>
             <Text style={[styles.title, { color: colors.white }]}>Link expired</Text>
             <Text style={[styles.sub, { color: colors.mutedHi }]}>
@@ -63,6 +100,13 @@ export default function AuthCallback() {
                 Back to <Text style={{ color: colors.em }}>Sign in</Text>
               </Text>
             </Pressable>
+          </>
+        ) : showConfirmed ? (
+          <>
+            <Text style={[styles.title, { color: colors.white }]}>You&apos;re confirmed</Text>
+            <Text style={[styles.sub, { color: colors.mutedHi }]}>
+              Your data is synced to your account now.
+            </Text>
           </>
         ) : (
           <Text style={[styles.sub, { color: colors.mutedHi }]}>Signing you in…</Text>

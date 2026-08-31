@@ -20,6 +20,8 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '../lib/ThemeContext';
 import { useAppData } from '../lib/AppDataContext';
 import { useOnboarded } from '../lib/onboardingFlag';
+import { useSession } from '../lib/SessionContext';
+import { usePendingEmail } from '../lib/pendingEmail';
 import { fonts } from '../lib/theme';
 import { compoundByName } from '../lib/compounds';
 import { DosrLogo, DosrWordmark } from '../components/Brand';
@@ -290,6 +292,17 @@ export default function Onboarding() {
   const { setUserName, nickname, protocols, addProtocol, setNutritionGoals, setDemographics } =
     useAppData();
   const { setOnboarded } = useOnboarded();
+  const { session } = useSession();
+  const [pendingEmail] = usePendingEmail();
+
+  // Where onboarding hands off. A signup pending email confirmation has no
+  // session, and this is the first moment the confirm prompt can be shown
+  // without the startup gate stealing the route: `username` is set (sign-up
+  // step 1) and `onboarded` has just been set true, so the gate falls through
+  // every branch. Anyone with a session goes straight Home — an unconfirmed
+  // signed-in user is caught by VerifyEmailBanner instead.
+  const handoffRoute = (): string =>
+    !session && pendingEmail ? '/verify-email' : '/';
   const win = useWinFeedback();
 
   const [step, setStep] = useState(0);
@@ -407,12 +420,12 @@ export default function Onboarding() {
       confetti: true,
       line: "You're all set — let's get started.",
     });
-    router.replace('/');
+    router.replace(handoffRoute() as Parameters<typeof router.replace>[0]);
   };
 
   const onSkip = () => {
     setOnboarded(true);
-    router.replace('/');
+    router.replace(handoffRoute() as Parameters<typeof router.replace>[0]);
   };
 
   // ── Shared styles ──────────────────────────────────────────────────────────

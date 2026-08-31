@@ -1,6 +1,8 @@
 # DOSR-AI — Project Plan & Session Source of Truth
 
-_Last updated: **2026-08-25 (evening — post-ship, RC bug closed, lanes split)**. **Future
+_Last updated: **2026-08-31 (email-confirmation fix built + on the dev channel, awaiting device
+test; activation root cause found; splash/icon "shipped OTA" claim corrected — both are
+native-only and still broken in production)**. **Future
 Claude/session: read this file first — then check the lane note below.** It supersedes the
 2026-08-18 revision throughout, and `claude/DOSR-AI-Handoff-2026-08-22.md` where they differ. Paths
 are relative to the RN app root `dosr-ai/dosr-ai/` unless noted. Outer git root:
@@ -24,8 +26,8 @@ session? Ask Fernando which lane this is.
 |---|---|
 | iOS App Store | **1.0.1 live** (build 13). Tour v2 baked in, 4 clean screenshots. |
 | Google Play | **versionCode 6 live** (1.0.0 runtime), 177 countries. |
-| OTA | **Composer fix + new splash delivered OTA to ALL FOUR live runtimes 8/25** (see Shipped section). Four runtimes remain until 1.0.2 unifies them. |
-| Users | **34 accounts.** ~25 organic (store search only). **0 paying.** |
+| OTA | **Composer fix delivered OTA to ALL FOUR live runtimes 8/25** (see Shipped section). The **brand splash did NOT ship and could not** — native asset, needs 1.0.2. Four runtimes remain until 1.0.2 unifies them. |
+| Users | **37 accounts — 30 have NEVER confirmed their email.** ~25 organic (store search only). **0 paying.** |
 | Coach | Works in production. Tuned prompt live. |
 | Entitlements | Deployed in **shadow mode** — both enforce flags OFF, logs accumulating. **Promo-grant flow verified working 8/25.** |
 | Email | Resend + `mail.dosrai.com` verified and delivering (lifecycle emails not yet built). |
@@ -39,12 +41,89 @@ NOT ship**. **Business entity:** DOSR AI LLC (NC single-member LLC; EIN obtained
 
 ---
 
+## 🔄 IN FLIGHT — email confirmation (built 8/30-31, NOT merged, NOT in production)
+
+**Diagnosis.** 30 of 37 accounts never confirmed. Resend delivers fine (13/14; the bounce and
+suppression are Fernando's own addresses). Users ignore the email because **nothing in the app
+ever asked** — and the one prompt that existed could not reach them: `VerifyEmailBanner` opened
+with `if (!session ...) return null`, and a signup pending confirmation has **no session**, so the
+banner was invisible to exactly the cohort it was written for. Signup also never stored the
+address, so no surface could name the inbox or call `resend()` (which needs no session, just the
+string).
+
+**Consequence, and the reason the activation numbers understate reality:** with no session,
+`userId` is null (`lib/SessionContext.tsx:313`) and every sync effect early-returns, so an
+unconfirmed user's data never reaches Supabase. `dose_logs` cannot see them. Their data is NOT
+lost — when a session finally lands, the pull effect merges local with cloud and the `''` snapshot
+sentinel pushes local-only rows up (`SessionContext.tsx:454-463`). Verified per type; three
+deviate (`demographics` cloud-wins on a populated row, `settings` has no `localOnly`,
+`nutritionPrefs` water is same-day by design), none of which lose data when the cloud row is
+ABSENT — `pullDemographics` uses `.maybeSingle()`, so no row is not an error.
+
+**Built** on `feat/email-confirmation` (`75350c2`, pushed): signup persists `dosr_pendingEmail`;
+the confirm prompt lives at a new `/verify-email` route reached from **onboarding completion**;
+`VerifyEmailBanner` handles three states — session+unconfirmed, no-session+stored address, and
+**no-session+no address, which is every pre-existing account** and therefore the state that
+actually matters; resend cooldown persisted as `dosr_lastConfirmSentAt`; `auth-callback` shows a
+brief "You're confirmed" success state; both no-session surfaces offer "Already confirmed? Sign in".
+
+**Why the prompt is after onboarding, not inside sign-up — do not "fix" this.** Between `signUp()`
+and the step-1 handle write, the device holds an account with no session and no username, which
+the startup gate reads as unauthenticated. Any screen inserted there widens a window where killing
+the app strands the user with an account they cannot sign into. `app/_layout.tsx` was NOT touched.
+
+**Status:** published to the `development` channel 8/31 (iOS runtime `f609d1c0…` — an exact match
+for dev build 14, confirming JS-only/no fork; Android `4a0a805b…`). **Not device-tested. Not
+merged to `integration`. Not in production.** Production will still need the four-runtime dance.
+
+**Test in this order:** (1) **state (c)** — the generic banner for an account with no stored email;
+no new signup exercises this path and it is the whole point; (2) fresh signup → onboarding →
+`/verify-email`; (3) kill on `/verify-email`, relaunch → Home, banner state (b), countdown intact;
+(4) tap a real link → success state → Home, banner gone.
+
+---
+
 ## ✅ SHIPPED 2026-08-25 — the in-flight OTA batch (was "NOW №1" since 8/22)
 
-**What shipped, OTA, to all four production runtimes:** the chat-composer fix (`6d6d125`) and the
-new brand splash/assets. The dormant flame shipped **byte-identical to production** — all flame
-redesign attempts reverted in `2319e47` after recon confirmed only two flame commits existed
-(`af5c5ba` ember, `88b3b86` line-art), both confined to `components/StreakFlame.tsx`.
+**What shipped, OTA, to all four production runtimes:** the chat-composer fix (`6d6d125`). The
+dormant flame shipped **byte-identical to production** — all flame redesign attempts reverted in
+`2319e47` after recon confirmed only two flame commits existed (`af5c5ba` ember, `88b3b86`
+line-art), both confined to `components/StreakFlame.tsx`.
+
+### 🖼️ CORRECTION 8/31 — the brand splash did NOT ship, and no OTA can ship it
+
+This section previously claimed the "new brand splash/assets" went out on 8/25. **They did not.**
+Two independent reasons, both permanent:
+
+1. **`splash-icon.png` is a native asset.** The `expo-splash-screen` plugin compiles it into the
+   binary at build time (iOS launch storyboard, Android drawable). `eas update` replaces the JS
+   bundle; it cannot touch the native launch screen. **Only a native build fixes this.**
+2. **The dance deliberately reverts it.** The procedure's first step is
+   `git checkout ab7b051^ -- assets/images/` — restoring the *placeholder* in the working tree so
+   the fingerprint matches the live runtimes. Correct and necessary, but it means every OTA
+   payload carries the old asset by design.
+
+**What users on builds 9 / 13 / Play v6 actually see today:** the stock Expo template
+`splash-icon.png` — three concentric circles over a grid of horizontal and vertical lines, light
+gray on the black splash background, which reads as a broken render — followed by the JS
+`components/Splash.tsx` overlay (animated `DosrLogo` + wordmark, untouched since `e4589ce`). The
+brand mark only appears on the *second* screen. Fernando flagged this independently 8/31 as a
+1.0.2 priority; the fix is committed (`ab7b051`, ancestor of `integration`) and rides 1.0.2
+automatically. **Do not mark it done until a native build ships.**
+
+**General rule this establishes:** splash, app icons, adaptive-icon layers, and anything under
+`expo-splash-screen` / `android.adaptiveIcon` / `ios.icon` are **native-only**. Committing them
+changes the fingerprint (which is *why* the four runtimes forked) but never reaches an existing
+install.
+
+**Second native-only bug, verified the same pass — the Android adaptive icon is broken.** The old
+basket item "verify `android-icon-foreground` alpha" is now answered: it has **no alpha channel**,
+and it is **byte-identical to `icon.png`** (md5 `8a42094e`, as is `icon-ios.png`). Android masks
+the foreground layer to a circle/squircle, so an opaque full-bleed square gets cropped and the
+`backgroundImage` + `monochromeImage` layers configured in `app.json` are never visible. Fix =
+an RGBA foreground, mark inset to ~66% of the canvas, transparent everywhere else. Native-only,
+so it lands in the same 1.0.2 build. Alpha check for any asset:
+`od -An -tu1 -j25 -N1 file.png` → `6` = RGBA, `2` = RGB/no alpha.
 
 **The dance executed cleanly:** fingerprint checks matched 4/4; publish #1 at 1.0.1 (iOS
 `dcd5c6e8…` group `33aeb59d`, Android `b631334f…` group `565661b3`); publish #2 with working-tree
@@ -105,6 +184,13 @@ changing existing prices with 0 subs = minutes.
 active-7d · 0 active-24h · **6 dose logs ever** · 9 `ai_usage` rows · 1 RC event. Nobody reaches a
 paywall because nobody gets far enough. P7 Pro-intro deferred behind activation.
 
+**Root cause found 8/30-31 — read the IN FLIGHT section above before acting on these numbers.**
+30 of 37 accounts are unconfirmed, and an unconfirmed account has no session, so **none of its
+data can reach Supabase at all**. Every table-based activation metric therefore measures
+"confirmed users only" and silently undercounts. "6 dose logs ever" may be a sync-visibility
+figure, not a usage figure. Re-measure after the confirmation fix lands before drawing any
+conclusion about onboarding friction — and note that the two explanations are not exclusive.
+
 **New evidence for the walkthrough (8/25, marketing research transcript #5):** an adjacent app's
 20%-low onboarding completion was caused by two tiny mobile form bugs, found by phone-testing —
 fixed → paying users immediately. DOSR's signup→first-log collapse may be one broken input.
@@ -127,6 +213,17 @@ the never-run delete-account test on the same throwaway).
   session. Fresh install + login → Pro appeared. **Comp rule:** grant before/right after signup;
   already-signed-in users need cold start or re-login. "Restore purchases → none found" is normal
   for promo grants.
+- **Open, unverified — repeat `signUp()` on an unconfirmed email.** Decides whether a user who
+  kills the app mid-signup (account created, handle not yet written) can recover. Either Supabase
+  resends silently and returns `data.user.identities === []` (enumeration protection ON, the
+  current default → user self-recovers), or it returns `User already registered` (OFF → real
+  lockout, only the ignored email as a way back). Two minutes to test on a throwaway. The window
+  is pre-existing and small — `feat/email-confirmation` was explicitly designed not to widen it —
+  but the answer decides whether it needs a fix at all.
+- **Known gap — confirming on another device.** Tapping the link on a laptop leaves the phone with
+  no session and no way to notice: the foreground auto-refresh is gated on a session already
+  existing (`SessionContext.tsx:1066`). Mitigated, not solved, by the "Already confirmed? Sign in"
+  escape on both no-session surfaces.
 - **Not a gap:** `social_posts.author_id` is `text` (denormalized display name).
 - **Gotcha:** `information_schema` silently omits FKs referencing `auth.*` — use `pg_catalog`
   (query in the audit doc).
@@ -135,9 +232,15 @@ the never-run delete-account test on the same throwaway).
 
 ## 🎯 What to work on next — ranked (app/ops lane)
 
+0. **Device-test `feat/email-confirmation`, then merge + OTA** (see IN FLIGHT). Already on the dev
+   channel; one phone session. Ranked above 1.0.2 because it is short, it gates the top of the
+   funnel, and until it lands every activation number stays untrustworthy. Pairs naturally with
+   the task #8 walkthrough on the same throwaway account.
 1. **1.0.2 native build pair — the only real deadline** (Play flagged RC SDK 10.6.0, ~90-day
    window from ~8/20). Basket: SDK → 10.6.2+, **ASO metadata from `claude/aso-overhaul-1.0.2.md`**
-   (name/subtitle/keywords/secondary category), verify `android-icon-foreground` alpha, Library
+   (name/subtitle/keywords/secondary category), **the native-only asset fixes — brand splash
+   (already committed in `ab7b051`) + the Android adaptive icon — both detailed in the 8/31
+   correction under SHIPPED 8/25**, Library
    screenshot as 5th store shot (marketing wants it too), consider expo-secure-store. Reunifies
    runtimes, ends the dance, and unblocks marketing's ASA-credit spend (task #7).
 2. **Activation walkthrough + deletion test** (tasks #8 + old #5) — one throwaway account, one
@@ -153,9 +256,14 @@ the never-run delete-account test on the same throwaway).
 **Marketing lane items live in `claude/MARKETING-LANE.md`** — content calendar running, press kit
 queued, creator outreach ready, paid parked with triggers.
 
-**Carried forward from 8/18, status unverified:** P0-2 email verification enforcement; P0-3 edge
-functions default to retired `claude-sonnet-4-6` (masked only by the `ANTHROPIC_MODEL` secret);
-P1-6 coach silent-fallback notice; P1-4 rename the coach off "doc"/"doctor".
+**Carried forward from 8/18:** P0-2 email verification — **now addressed** by
+`feat/email-confirmation` (prompt + resend, deliberately NOT an enforcement gate); P1-6 coach
+silent-fallback notice, still unverified; P1-4 rename the coach off "doc"/"doctor", still
+unverified.
+
+**✅ P0-3 CLOSED 8/30 — was stale, not a risk.** Both edge functions default to `claude-sonnet-5`,
+not the retired `claude-sonnet-4-6` (`supabase/functions/coach-reply/index.ts:58`,
+`scan-bloodwork/index.ts:50`). The `ANTHROPIC_MODEL` secret is not masking anything.
 
 ---
 

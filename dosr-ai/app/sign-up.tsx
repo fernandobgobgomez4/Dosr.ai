@@ -30,6 +30,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { useAppData } from '../lib/AppDataContext';
 import { supabase } from '../lib/supabase';
 import { usePendingSignupUserId } from '../lib/onboardingFlag';
+import { usePendingEmail, useConfirmationSentAt } from '../lib/pendingEmail';
 import { getAuthRedirectUri } from '../lib/authDeepLink';
 import { haptic } from '../lib/haptics';
 import { fonts } from '../lib/theme';
@@ -83,6 +84,8 @@ export default function SignUp() {
   const router = useRouter();
   const { setUsername, setNickname, setUsernameLastChanged } = useAppData();
   const [, setPendingSignupUserId] = usePendingSignupUserId();
+  const [, setPendingEmail] = usePendingEmail();
+  const [, setConfirmSentAt] = useConfirmationSentAt();
 
   const [step, setStep] = useState(0); // 0 email/password, 1 handle/nickname
   const [email, setEmail] = useState('');
@@ -122,11 +125,26 @@ export default function SignUp() {
     // and it's what onboarding completion gets filed under in the meantime
     // (lib/onboardingFlag.ts).
     if (data.user?.id) setPendingSignupUserId(data.user.id);
+    // The address itself, kept for the whole pre-confirmation window: it is the
+    // only way to name the inbox or to call resend() before a session exists.
+    setPendingEmail(email.trim());
+    // signUp sends the first confirmation email itself, so Supabase's per-user
+    // interval starts NOW. Record it or the first Resend the user reaches —
+    // on /verify-email, after onboarding — would be enabled and fail.
+    setConfirmSentAt(Date.now());
     haptic('success');
     setStep(1);
   };
 
   // Step 1 → persist the handle/nickname locally and head into onboarding.
+  //
+  // The handle is written HERE, not after a later confirm step. Between
+  // signUp() and this write the device holds an account with no session and no
+  // username, which the startup gate reads as "not authenticated" and bounces
+  // to sign-in/sign-up — so every screen added between the two widens a
+  // lockout window. The confirm-email prompt therefore lives AFTER onboarding
+  // (see app/onboarding.tsx → /verify-email), where `username` is already set
+  // and the gate falls through.
   const finish = () => {
     if (!handleReady) return;
     haptic('success');

@@ -1,57 +1,83 @@
-// Verify-email banner — shown on Home only while the signed-in user's email
-// is unconfirmed. Dismissible (hides for this session) and auto-clears the
-// moment the email becomes verified, since `emailConfirmed` is derived live
-// from the Supabase session (SessionContext refreshes on app foreground).
+// Verify-email banner — shown on Home while the user's email is unconfirmed.
+// Dismissible (hides for this session) and auto-clears the moment the email
+// becomes verified, since `emailConfirmed` is derived live from the Supabase
+// session (SessionContext refreshes on app foreground).
+//
+// Three states, because signUp with confirmation ON returns NO session — the
+// pre-confirmation window has nothing to read an address from:
+//   (a) session + unconfirmed        → address from the session
+//   (b) no session + stored address  → address from `dosr_pendingEmail`
+//   (c) no session + NO address      → generic copy, taps through to
+//       /verify-email to collect the address and resend
+//
+// (c) is not a rare edge: every account created before `dosr_pendingEmail`
+// existed lands there, which is the entire pre-existing unconfirmed cohort.
+// A banner that only handled (b) would miss exactly the users it is for.
+//
+// A signed-out user never reaches Home (sign-out clears `username`, and the
+// startup gate bounces `!session && !username` to /sign-in), so "no session on
+// Home" means a signup pending confirmation — not a lapsed login.
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeContext';
 import { fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
-import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/SessionContext';
+import { usePendingEmail, useResendConfirmation } from '../lib/pendingEmail';
 import { Icon } from './Icon';
 
 const AMBER = '#fbbf24';
 
 export function VerifyEmailBanner() {
   const { colors } = useTheme();
+  const router = useRouter();
   const { session, emailConfirmed } = useSession();
+  const [pendingEmail, , pendingHydrated] = usePendingEmail();
   const [dismissed, setDismissed] = useState(false);
-  const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const resender = useResendConfirmation();
 
-  const email = session?.user?.email ?? '';
+  const sessionEmail = session?.user?.email ?? '';
 
-  // Only for a signed-in user with an unconfirmed email who hasn't dismissed.
-  if (!session || !email || emailConfirmed || dismissed) return null;
+  // A confirmed session is the end state — nothing to prompt about.
+  if (session && emailConfirmed) return null;
+  if (dismissed) return null;
+  // A signed-in user with no readable address has nothing actionable.
+  if (session && !sessionEmail) return null;
+  // Don't choose between (b) and (c) before storage has answered, or the
+  // generic copy renders for a frame and then swaps under the user.
+  if (!session && !pendingHydrated) return null;
 
-  const resend = async () => {
-    if (resendState !== 'idle') return;
+  const address = session ? sessionEmail : pendingEmail;
+  const knowsAddress = !!address;
+
+  const body = session
+    ? `We sent a link to ${sessionEmail}. Tap it to confirm your account.`
+    : knowsAddress
+      ? 'Confirm your email to back up your logs and unlock your coach.'
+      : "Your account isn't confirmed yet — your logs are only on this phone. Tap to send a new confirmation link.";
+
+  // (c) has no address to resend to, so the whole banner is the affordance:
+  // it routes to the screen that collects one.
+  const openVerifyScreen = () => {
     haptic('light');
-    setResendState('sending');
-    const { error } = await supabase.auth.resend({ type: 'signup', email });
-    if (error) {
-      haptic('error');
-      setResendState('idle');
-      return;
-    }
-    haptic('success');
-    setResendState('sent');
+    // Cast per the precedent in app/_layout.tsx:140 — `typedRoutes` builds its
+    // union from .expo/types/router.d.ts, which is gitignored and only
+    // regenerates when the dev server runs, so a brand-new route isn't in the
+    // union yet on a clean checkout.
+    router.push('/verify-email' as Parameters<typeof router.push>[0]);
   };
 
-  return (
-    <View
-      style={{
-        backgroundColor: 'rgba(251,191,36,0.10)',
-        borderWidth: 1,
-        borderColor: 'rgba(251,191,36,0.32)',
-        borderRadius: 12,
-        paddingVertical: 11,
-        paddingHorizontal: 12,
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        gap: 10,
-      }}
-    >
+  // Escape for a user who confirmed on another device: with no session this
+  // phone has no way to notice, so signing in is the only path that picks the
+  // confirmation up.
+  const goSignIn = () => {
+    haptic('light');
+    router.push('/sign-in');
+  };
+
+  const inner = (
+    <>
       <View style={{ marginTop: 1 }}>
         <Icon name="warn" size={15} color={AMBER} />
       </View>
@@ -65,7 +91,7 @@ export function VerifyEmailBanner() {
             letterSpacing: -0.13,
           }}
         >
-          Verify your email
+          {session ? 'Verify your email' : 'Confirm your email'}
         </Text>
         <Text
           style={{
@@ -76,30 +102,74 @@ export function VerifyEmailBanner() {
             lineHeight: 15.5,
           }}
         >
-          We sent a link to {email}. Tap it to confirm your account.
+          {body}
         </Text>
-        <Pressable
-          onPress={resend}
-          disabled={resendState !== 'idle'}
-          hitSlop={12}
-          style={{ marginTop: 6, alignSelf: 'flex-start', paddingVertical: 8 }}
-        >
+
+        {knowsAddress && !session && (
           <Text
             style={{
               fontSize: 11,
-              fontWeight: '700',
-              fontFamily: fonts.bold,
-              color: resendState === 'sent' ? colors.em : AMBER,
-              letterSpacing: -0.05,
+              color: colors.muted,
+              fontFamily: fonts.mono,
+              marginTop: 4,
             }}
+            numberOfLines={1}
           >
-            {resendState === 'sending'
-              ? 'Sending…'
-              : resendState === 'sent'
-                ? 'Email sent ✓'
-                : 'Resend email'}
+            {address}
           </Text>
-        </Pressable>
+        )}
+
+        {knowsAddress && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+            <Pressable
+              onPress={() => resender.resend(address)}
+              disabled={!resender.canResend}
+              hitSlop={12}
+              style={{ marginTop: 6, paddingVertical: 8 }}
+            >
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: '700',
+                  fontFamily: fonts.bold,
+                  color:
+                    resender.state === 'sent' && resender.cooldown === 0
+                      ? colors.em
+                      : resender.cooldown > 0
+                        ? colors.muted
+                        : AMBER,
+                  letterSpacing: -0.05,
+                }}
+              >
+                {resender.label}
+              </Text>
+            </Pressable>
+
+            {/* No session means confirmation may have happened on another
+                device, which this phone can never detect on its own — signing
+                in is the only way it picks that up. A signed-in user already
+                has what that would give them. */}
+            {!session && (
+              <Pressable
+                onPress={goSignIn}
+                hitSlop={12}
+                style={{ marginTop: 6, paddingVertical: 8 }}
+              >
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '700',
+                    fontFamily: fonts.bold,
+                    color: colors.mutedHi,
+                    letterSpacing: -0.05,
+                  }}
+                >
+                  Already confirmed?
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        )}
       </View>
       <Pressable
         onPress={() => {
@@ -118,6 +188,28 @@ export function VerifyEmailBanner() {
       >
         <Icon name="x" size={14} color={colors.muted} />
       </Pressable>
-    </View>
+    </>
   );
+
+  const shell = {
+    backgroundColor: 'rgba(251,191,36,0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(251,191,36,0.32)',
+    borderRadius: 12,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
+    gap: 10,
+  };
+
+  if (!knowsAddress) {
+    return (
+      <Pressable onPress={openVerifyScreen} style={shell}>
+        {inner}
+      </Pressable>
+    );
+  }
+
+  return <View style={shell}>{inner}</View>;
 }
