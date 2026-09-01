@@ -1,8 +1,8 @@
 # DOSR-AI — Project Plan & Session Source of Truth
 
-_Last updated: **2026-08-31 (email-confirmation fix built + on the dev channel, awaiting device
-test; activation root cause found; splash/icon "shipped OTA" claim corrected — both are
-native-only and still broken in production)**. **Future
+_Last updated: **2026-09-01 (email-confirmation fix SHIPPED to all four production runtimes —
+the activation root cause is fixed at the source; splash/icon "shipped OTA" claim corrected —
+both native-only and still broken in production until 1.0.2)**. **Future
 Claude/session: read this file first — then check the lane note below.** It supersedes the
 2026-08-18 revision throughout, and `claude/DOSR-AI-Handoff-2026-08-22.md` where they differ. Paths
 are relative to the RN app root `dosr-ai/dosr-ai/` unless noted. Outer git root:
@@ -26,8 +26,8 @@ session? Ask Fernando which lane this is.
 |---|---|
 | iOS App Store | **1.0.1 live** (build 13). Tour v2 baked in, 4 clean screenshots. |
 | Google Play | **versionCode 6 live** (1.0.0 runtime), 177 countries. |
-| OTA | **Composer fix delivered OTA to ALL FOUR live runtimes 8/25** (see Shipped section). The **brand splash did NOT ship and could not** — native asset, needs 1.0.2. Four runtimes remain until 1.0.2 unifies them. |
-| Users | **37 accounts — 30 have NEVER confirmed their email.** ~25 organic (store search only). **0 paying.** |
+| OTA | **Email-confirmation fix delivered OTA to ALL FOUR live runtimes 9/1** (composer fix 8/25). The **brand splash did NOT ship and could not** — native asset, needs 1.0.2. Four runtimes remain until 1.0.2 unifies them. |
+| Users | **37 accounts — 30 had NEVER confirmed their email.** The prompt that fixes this went live 9/1; **re-measure before quoting any activation number.** ~25 organic (store search only). **0 paying.** |
 | Coach | Works in production. Tuned prompt live. |
 | Entitlements | Deployed in **shadow mode** — both enforce flags OFF, logs accumulating. **Promo-grant flow verified working 8/25.** |
 | Email | Resend + `mail.dosrai.com` verified and delivering (lifecycle emails not yet built). |
@@ -41,7 +41,7 @@ NOT ship**. **Business entity:** DOSR AI LLC (NC single-member LLC; EIN obtained
 
 ---
 
-## 🔄 IN FLIGHT — email confirmation (built 8/30-31, NOT merged, NOT in production)
+## ✅ SHIPPED 2026-09-01 — email confirmation, live on all four production runtimes
 
 **Diagnosis.** 30 of 37 accounts never confirmed. Resend delivers fine (13/14; the bounce and
 suppression are Fernando's own addresses). Users ignore the email because **nothing in the app
@@ -60,7 +60,7 @@ deviate (`demographics` cloud-wins on a populated row, `settings` has no `localO
 `nutritionPrefs` water is same-day by design), none of which lose data when the cloud row is
 ABSENT — `pullDemographics` uses `.maybeSingle()`, so no row is not an error.
 
-**Built** on `feat/email-confirmation` (`75350c2`, pushed): signup persists `dosr_pendingEmail`;
+**What shipped** (squash-merged as `a7b8d4e`): signup persists `dosr_pendingEmail`;
 the confirm prompt lives at a new `/verify-email` route reached from **onboarding completion**;
 `VerifyEmailBanner` handles three states — session+unconfirmed, no-session+stored address, and
 **no-session+no address, which is every pre-existing account** and therefore the state that
@@ -72,14 +72,34 @@ and the step-1 handle write, the device holds an account with no session and no 
 the startup gate reads as unauthenticated. Any screen inserted there widens a window where killing
 the app strands the user with an account they cannot sign into. `app/_layout.tsx` was NOT touched.
 
-**Status:** published to the `development` channel 8/31 (iOS runtime `f609d1c0…` — an exact match
-for dev build 14, confirming JS-only/no fork; Android `4a0a805b…`). **Not device-tested. Not
-merged to `integration`. Not in production.** Production will still need the four-runtime dance.
+**One pre-existing bug fixed in the same squash — do not regress it.** `auth-callback`'s 8s
+timeout branch was `{timedOut ? (`, unguarded, and it outranks the success state in the ternary
+chain. The new 1600ms `CONFIRMED_DWELL_MS` widened the window where the timer fires mid-dwell from
+250ms to 1600ms — so a session landing in that band would overwrite "You're confirmed" with
+**"Link expired"** while the user read it, on a confirmation that had just succeeded. Now
+`{!session && timedOut ? (`. `!session` is the right guard, not `!showConfirmed`: a session
+existing at all means the callback did its job and the effect is already routing away.
 
-**Test in this order:** (1) **state (c)** — the generic banner for an account with no stored email;
-no new signup exercises this path and it is the whole point; (2) fresh signup → onboarding →
-`/verify-email`; (3) kill on `/verify-email`, relaunch → Home, banner state (b), countdown intact;
-(4) tap a real link → success state → Home, banner gone.
+**Ship record (9/1).** Squash merge `a7b8d4e` on `integration`, pushed; snapshot
+`backup/integration-2026-08-31`. The four-runtime dance ran clean a second time — 4/4 exact
+fingerprint matches, nothing published on a mismatch, nothing from the dance committed, tree
+verified empty afterwards:
+
+| Runtime | Platform | Version | Update group ID |
+|---|---|---|---|
+| `dcd5c6e8…` | iOS | 1.0.1 | `4dbeaa7d-73b5-42ce-9695-61dafa745ba1` |
+| `b631334f…` | Android | 1.0.1 | `f54f9eec-55a0-4ebd-b9ff-bec7fbc13c87` |
+| `1290042160…` | iOS | 1.0.0 | `638289a5-56b7-4b7c-bfd9-e8350bc53f88` |
+| `a5a1e511…` | Android | 1.0.0 | `ef220af4-62e8-4425-8afd-b6d80cd5a156` |
+
+**Verified before merge:** state (c) on device — the generic banner renders for an account with no
+stored email, taps through to the email input, and "I'll do this later" works. That was the gate.
+
+**Still unverified on device, worth a pass when convenient:** (1) fresh signup → onboarding →
+`/verify-email`; (2) kill on `/verify-email`, relaunch → Home, banner state (b), countdown intact
+(this is what the persisted `dosr_lastConfirmSentAt` exists for); (3) tap a real link → success
+state → Home, banner gone. **And confirm the OTA actually lands** — force-quit and relaunch a
+couple of times, as with the 8/25 ship. Publishing is not receiving.
 
 ---
 
@@ -145,7 +165,8 @@ change. Fernando explicitly deferred — do not resurface as urgent.
 
 ## ⚠️ THE FINGERPRINT SITUATION (read before ANY production `eas update`)
 
-**Still applies to every production OTA until 1.0.2 lands** — 8/25's ship used it successfully.
+**Still applies to every production OTA until 1.0.2 lands** — used successfully twice, 8/25 and
+9/1, 4/4 exact matches both times.
 `runtimeVersion.policy: fingerprint`; version bumps + brand-asset commit `ab7b051` forked four
 live runtimes:
 
@@ -184,7 +205,8 @@ changing existing prices with 0 subs = minutes.
 active-7d · 0 active-24h · **6 dose logs ever** · 9 `ai_usage` rows · 1 RC event. Nobody reaches a
 paywall because nobody gets far enough. P7 Pro-intro deferred behind activation.
 
-**Root cause found 8/30-31 — read the IN FLIGHT section above before acting on these numbers.**
+**Root cause found 8/30-31 and FIXED 9/1 — these numbers are pre-fix. Read the SHIPPED 9/1
+section above before acting on any of them.**
 30 of 37 accounts are unconfirmed, and an unconfirmed account has no session, so **none of its
 data can reach Supabase at all**. Every table-based activation metric therefore measures
 "confirmed users only" and silently undercounts. "6 dose logs ever" may be a sync-visibility
@@ -232,10 +254,12 @@ the never-run delete-account test on the same throwaway).
 
 ## 🎯 What to work on next — ranked (app/ops lane)
 
-0. **Device-test `feat/email-confirmation`, then merge + OTA** (see IN FLIGHT). Already on the dev
-   channel; one phone session. Ranked above 1.0.2 because it is short, it gates the top of the
-   funnel, and until it lands every activation number stays untrustworthy. Pairs naturally with
-   the task #8 walkthrough on the same throwaway account.
+0. **✅ DONE 9/1 — email confirmation shipped to all four runtimes.** Follow-ups, in order:
+   **(a)** field-verify the OTA lands on device (force-quit/relaunch); **(b)** in ~a week,
+   re-measure accounts confirmed, `dose_logs`, and active-7d — if they move, the old activation
+   numbers were undercounting sync visibility rather than proving onboarding is broken, and the
+   two explanations were never exclusive; **(c)** the remaining device passes listed in the
+   SHIPPED 9/1 section. Pairs naturally with the task #8 walkthrough on one throwaway account.
 1. **1.0.2 native build pair — the only real deadline** (Play flagged RC SDK 10.6.0, ~90-day
    window from ~8/20). Basket: SDK → 10.6.2+, **ASO metadata from `claude/aso-overhaul-1.0.2.md`**
    (name/subtitle/keywords/secondary category), **the native-only asset fixes — brand splash
@@ -256,8 +280,8 @@ the never-run delete-account test on the same throwaway).
 **Marketing lane items live in `claude/MARKETING-LANE.md`** — content calendar running, press kit
 queued, creator outreach ready, paid parked with triggers.
 
-**Carried forward from 8/18:** P0-2 email verification — **now addressed** by
-`feat/email-confirmation` (prompt + resend, deliberately NOT an enforcement gate); P1-6 coach
+**Carried forward from 8/18:** P0-2 email verification — **✅ CLOSED 9/1**, shipped as `a7b8d4e`
+(prompt + resend, deliberately NOT an enforcement gate); P1-6 coach
 silent-fallback notice, still unverified; P1-4 rename the coach off "doc"/"doctor", still
 unverified.
 
