@@ -17,3 +17,7 @@ dosr-ai/package-lock.json text eol=lf
 # these out as CRLF, and "#!/bin/sh\r" fails on macOS/Linux with
 # "bad interpreter: /bin/sh^M" -- a silently disabled guard.
 .githooks/**              text eol=lf
+
+# .gitignore is also a fingerprint source (@expo/fingerprint hashes it); a CRLF
+# checkout shifted the runtime version by exactly one file on 2026-09-07.
+dosr-ai/.gitignore        text eol=lf
