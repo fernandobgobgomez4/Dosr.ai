@@ -7,15 +7,25 @@ import { Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
 import { useAppData } from '../lib/AppDataContext';
+import { useRevenueCat } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
 import { haptic } from '../lib/haptics';
-import { fonts } from '../lib/theme';
+import { fonts, TYPE } from '../lib/theme';
 import { LIBRARY, CATEGORIES } from '../lib/compounds';
+import { localDateStr, shiftDays } from '../lib/dates';
 import { Icon } from './Icon';
 
 type WeightEntry = { date: string; kg: number };
 
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+// ── Free-tier history wall (mirrors the 30-day rule in app/more/history.tsx) ──
+// Days older than the cutoff are locked for free users: their counts/dots/weight
+// dot are suppressed and tapping routes to the paywall. Kept in this file's local
+// scope to keep the change within the two scoped files (see history.tsx for the
+// canonical copy — both must agree on FREE_HISTORY_DAYS).
+const FREE_HISTORY_DAYS = 30;
+const freeHistoryCutoff = () => shiftDays(-FREE_HISTORY_DAYS);
 
 // Per-day intensity → alpha hex suffix on the accent colour.
 function tintHex(cnt: number, accent: string, fallback: string): string {
@@ -31,6 +41,8 @@ function tintHex(cnt: number, accent: string, fallback: string): string {
 export function CalendarView() {
   const { colors } = useTheme();
   const { doses } = useAppData();
+  const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
+  const historyCutoff = useMemo(() => freeHistoryCutoff(), []);
   const [weights] = usePersistentState<WeightEntry[]>('weights_v2', []);
   const [unitSystem] = usePersistentState<string>('unitSystem', 'imperial');
 
@@ -50,8 +62,10 @@ export function CalendarView() {
   const wDisp = (kg: number) => (isImperial ? kg * 2.20462 : kg).toFixed(1);
   const wUnit = isImperial ? 'lb' : 'kg';
 
-  // Use the same date-key format the rest of the app uses for doses.
-  const keyFor = (d: number) => new Date(shown.y, shown.m, d).toISOString().split('T')[0];
+  // Use the same date-key format the rest of the app uses for doses. Must be
+  // localDateStr: toISOString() on a local-midnight Date shifts every cell a day
+  // earlier for UTC+ users, putting the whole heatmap on the wrong squares.
+  const keyFor = (d: number) => localDateStr(new Date(shown.y, shown.m, d));
 
   // Group doses + weights by date once.
   const dosesByDate = useMemo(() => {
@@ -81,12 +95,29 @@ export function CalendarView() {
     year: 'numeric',
   });
   const isCurMonth = shown.y === today.getFullYear() && shown.m === today.getMonth();
+  // Free-tier wall: a month whose LAST day is older than the cutoff is fully
+  // locked — its "days logged" readout would otherwise leak dosing frequency for
+  // the whole month. Month nav stays open; the banner just locks.
+  const monthEndKey = localDateStr(new Date(shown.y, shown.m + 1, 0));
+  const monthLocked = entitlementsKnown && !isPaid && monthEndKey < historyCutoff;
 
   // Days in the shown month with at least one dose logged.
   const daysLogged = useMemo(
     () =>
       cells.reduce<number>(
         (n, d) => (d != null && (dosesByDate[keyFor(d)]?.length || 0) > 0 ? n + 1 : n),
+        0,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dosesByDate, shown.y, shown.m],
+  );
+
+  // Total doses logged in the shown month (real count — replaces the old
+  // decorative bar flourish that looked like data but wasn't).
+  const dosesThisMonth = useMemo(
+    () =>
+      cells.reduce<number>(
+        (n, d) => n + (d != null ? dosesByDate[keyFor(d)]?.length || 0 : 0),
         0,
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -142,52 +173,61 @@ export function CalendarView() {
           flexDirection: 'row',
           justifyContent: 'space-between',
           alignItems: 'center',
+          opacity: monthLocked ? 0.55 : 1,
         }}
       >
         <View>
+          <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>This month</Text>
+          {monthLocked ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+              <Text style={{ fontSize: 15 }}>🔒</Text>
+              <Text style={{ fontSize: 13, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
+                Locked
+              </Text>
+            </View>
+          ) : (
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 2 }}>
+              <Text
+                style={{
+                  fontSize: 24,
+                  fontWeight: '800',
+                  color: colors.white,
+                  fontFamily: fonts.bold,
+                  letterSpacing: -0.48,
+                }}
+              >
+                {daysLogged}
+              </Text>
+              <Text style={{ fontSize: 13, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.regular }}>
+                days logged
+              </Text>
+            </View>
+          )}
+        </View>
+        {/* Total doses this month — real count, not decoration. */}
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text
+            style={{
+              fontSize: 24,
+              fontWeight: '800',
+              color: colors.em,
+              fontFamily: fonts.bold,
+              letterSpacing: -0.48,
+            }}
+          >
+            {dosesThisMonth}
+          </Text>
           <Text
             style={{
               fontSize: 11,
               color: colors.mutedHi,
-              fontWeight: '700',
-              fontFamily: fonts.bold,
-              letterSpacing: 1.1,
-              textTransform: 'uppercase',
+              fontWeight: '600',
+              fontFamily: fonts.regular,
+              marginTop: 2,
             }}
           >
-            This month
+            {dosesThisMonth === 1 ? 'dose' : 'doses'}
           </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 2 }}>
-            <Text
-              style={{
-                fontSize: 24,
-                fontWeight: '800',
-                color: colors.white,
-                fontFamily: fonts.bold,
-                letterSpacing: -0.48,
-              }}
-            >
-              {daysLogged}
-            </Text>
-            <Text style={{ fontSize: 13, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.regular }}>
-              days logged
-            </Text>
-          </View>
-        </View>
-        {/* Decorative bars */}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
-          {[0.4, 0.6, 0.8, 1].map((o, i) => (
-            <View
-              key={i}
-              style={{
-                width: 6,
-                height: 24 + i * 4,
-                borderRadius: 2,
-                backgroundColor: colors.em,
-                opacity: o,
-              }}
-            />
-          ))}
         </View>
       </View>
 
@@ -208,13 +248,14 @@ export function CalendarView() {
           {!isCurMonth && (
             <Pressable
               onPress={jumpToToday}
+              hitSlop={6}
               style={{
                 backgroundColor: colors.emDim,
                 borderWidth: 1,
                 borderColor: colors.emLine,
                 borderRadius: 7,
-                paddingVertical: 3,
-                paddingHorizontal: 8,
+                paddingVertical: 9,
+                paddingHorizontal: 12,
               }}
             >
               <Text style={{ fontSize: 10, fontWeight: '700', fontFamily: fonts.bold, color: colors.em, letterSpacing: 0.4, textTransform: 'uppercase' }}>
@@ -228,13 +269,14 @@ export function CalendarView() {
             <Pressable
               key={n}
               onPress={() => stepMonth(n === 'chevL' ? -1 : 1)}
+              hitSlop={6}
               style={{
                 backgroundColor: colors.card,
                 borderWidth: 1,
                 borderColor: colors.border,
                 borderRadius: 8,
-                width: 30,
-                height: 30,
+                width: 36,
+                height: 36,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
@@ -259,8 +301,11 @@ export function CalendarView() {
             return <View key={`e${i}`} style={{ width: '13.3%', aspectRatio: 1 }} />;
           }
           const k = keyFor(d);
-          const cnt = dosesByDate[k]?.length || 0;
-          const hasWeight = weightByDate[k] != null;
+          const cellLocked = entitlementsKnown && !isPaid && k < historyCutoff;
+          const rawCnt = dosesByDate[k]?.length || 0;
+          // Locked days reveal nothing: no count tint, no dose dots, no weight dot.
+          const cnt = cellLocked ? 0 : rawCnt;
+          const hasWeight = !cellLocked && weightByDate[k] != null;
           const isToday = isCurMonth && d === today.getDate();
           const isSel = d === sel;
           const bg = isSel ? colors.emDim : tintHex(cnt, colors.em, colors.sub);
@@ -268,16 +313,24 @@ export function CalendarView() {
           return (
             <Pressable
               key={d}
-              onPress={() => setSel((s) => (s === d ? null : d))}
+              onPress={() => {
+                if (cellLocked) {
+                  haptic('light');
+                  presentPaywall();
+                  return;
+                }
+                setSel((s) => (s === d ? null : d));
+              }}
               style={{
                 width: '13.3%',
                 aspectRatio: 1,
-                borderRadius: 8,
+                borderRadius: 9,
                 backgroundColor: bg,
                 borderWidth: 1.5,
                 borderColor: isSel ? colors.em : isToday ? colors.emHi : 'transparent',
                 alignItems: 'center',
                 justifyContent: 'center',
+                opacity: cellLocked ? 0.55 : 1,
               }}
             >
               {hasWeight && (
@@ -318,6 +371,7 @@ export function CalendarView() {
                   ))}
                 </View>
               )}
+              {cellLocked && rawCnt > 0 && <Text style={{ fontSize: 7, marginTop: 1 }}>🔒</Text>}
             </Pressable>
           );
         })}

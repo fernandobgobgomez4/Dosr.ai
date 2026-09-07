@@ -1,10 +1,12 @@
 // Library tab — compound catalogue with search, category filter, and a
 // full-page compound detail view. Both ported fresh from the web build's
 // LibScreen + CompoundDetailView (App.jsx.txt:13354, 13052).
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   FlatList,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -14,25 +16,54 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  LinearTransition,
+} from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
+import { AnimatedNumber } from '../../components/AnimatedNumber';
+import { useSelectPop } from '../../components/SelectPop';
 import { useAppData } from '../../lib/AppDataContext';
-import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, type Compound } from '../../lib/compounds';
-import type { CustomCompound } from '../../lib/AppDataContext';
+import { useRevenueCat } from '../../lib/RevenueCatContext';
+import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, compoundAliases, type Compound } from '../../lib/compounds';
+import type { CustomCompound , Protocol } from '../../lib/AppDataContext';
 import { getCompoundDetail } from '../../lib/compoundDetails';
 import { haptic } from '../../lib/haptics';
-import { fonts } from '../../lib/theme';
-import type { Protocol } from '../../lib/AppDataContext';
+import { fonts, TYPE } from '../../lib/theme';
+import { emitTourEvent, isTourEventsActive } from '../../lib/tourEvents';
+import {
+  getTourTarget,
+  registerTourRemeasureHandler,
+  registerTourScrollHandler,
+  registerTourTarget,
+} from '../../lib/tourTargets';
+import { useTourFlags } from '../../lib/tourFlags';
+
 import { Icon, type IconName } from '../../components/Icon';
 import { GlossaryText } from '../../components/Glossary';
 import { MechanismAnim, compoundMechType } from '../../components/MechanismAnim';
+import { Bounce } from '../../components/Bounce';
+import { useWinFeedback } from '../../components/winFeedback';
 import { SYMPTOMS, symIcon, type Symptom } from '../../lib/symptoms';
+import { parseLocalDate } from '../../lib/dates';
 
-// FormSubmit endpoint — POSTs forward straight to the support inbox without
-// exposing the recipient address. First POST from a new endpoint requires
-// one-time confirmation by the inbox owner; after that every submission
-// relays instantly. Matches App.jsx:13677.
-const REQUEST_ENDPOINT = 'https://formsubmit.co/ajax/dosr.support@gmail.com';
+// Free-tier cap: max custom compounds a free user can create (paid = unlimited).
+// (Locked product spec.) Enforced at the single add call site below — if a CSV/import
+// add-path is ever added (V1.1), the same cap must be applied there too.
+const FREE_CUSTOM_COMPOUND_LIMIT = 5;
+
+// Free-tier cap: max stacks (= Protocols) a free user can create; paid = unlimited.
+// See app/more/stacks.tsx for the canonical copy — both must agree on FREE_STACK_LIMIT.
+// Enforced below on the "New stack" branch of handlePick only; adding a compound to
+// an EXISTING stack is never capped.
+const FREE_STACK_LIMIT = 2;
+
+// FormSubmit endpoint — POSTs forward straight to the support inbox. Uses the
+// hashed alias, NOT the plaintext address: anything here ships inside the app
+// bundle and is readable by anyone who unpacks the IPA/APK. Activated
+// 2026-08-05 and verified relaying. Was App.jsx:13677.
+const REQUEST_ENDPOINT = 'https://formsubmit.co/ajax/352cae952f8cca65e244f226cf4e80b7';
 
 const RISK_OPTIONS: ('Low' | 'Medium' | 'High')[] = ['Low', 'Medium', 'High'];
 const UNIT_OPTIONS = ['mcg', 'mg', 'g', 'IU', 'mL'];
@@ -48,25 +79,37 @@ function riskColors(risk: string, colors: any) {
 // CLASS_MECHANISMS isn't in the project, so the chain is det → compound.mech →
 // generic.
 function resolveDetail(c: Compound) {
-  const det = getCompoundDetail(c.name);
+  // Custom compounds deliberately skip the catalogue lookup so we never surface
+  // a mechanism / dosing / benefits / side-effects the user never entered. Empty
+  // fields here are hidden by DetailView (no invented "fake" content). Their own
+  // free-text mechanism (if any) is the only thing we carry over.
+  const det = c.custom ? undefined : getCompoundDetail(c.name);
   return {
-    mechanism:
-      det?.mechanism ||
-      c.mech ||
-      `${c.cls} — detailed mechanism not yet catalogued. Class indicates general action.`,
-    dosing:
-      det?.dosing ||
-      `Compound-specific dosing protocol not yet catalogued. ${c.cls} compounds vary widely — refer to clinical literature or a qualified clinician.`,
-    benefits: det?.benefits || [
-      'Effects depend on individual response, dose, and stack context',
-      'See description above for primary research uses',
-      'Class-specific behaviour: see Mechanism section',
-    ],
-    sideEffects: det?.sideEffects || [
-      'Side-effect profile varies by dose and duration',
-      'Refer to primary literature for compound-specific adverse events',
-      'Discontinue and consult a clinician if unexpected symptoms appear',
-    ],
+    mechanism: c.custom
+      ? typeof c.mech === 'string'
+        ? c.mech.trim()
+        : ''
+      : det?.mechanism ||
+        c.mech ||
+        `${c.cls} — detailed mechanism not yet catalogued. Class indicates general action.`,
+    dosing: c.custom
+      ? ''
+      : det?.dosing ||
+        `Compound-specific dosing protocol not yet catalogued. ${c.cls} compounds vary widely — refer to clinical literature or a qualified clinician.`,
+    benefits: c.custom
+      ? ([] as string[])
+      : det?.benefits || [
+          'Effects depend on individual response, dose, and stack context',
+          'See description above for primary research uses',
+          'Class-specific behaviour: see Mechanism section',
+        ],
+    sideEffects: c.custom
+      ? ([] as string[])
+      : det?.sideEffects || [
+          'Side-effect profile varies by dose and duration',
+          'Refer to primary literature for compound-specific adverse events',
+          'Discontinue and consult a clinician if unexpected symptoms appear',
+        ],
     studies: det?.studies || [],
   };
 }
@@ -97,7 +140,7 @@ function StackPickerSheet({
             borderTopRightRadius: 24,
             borderWidth: 1,
             borderColor: colors.border,
-            maxHeight: '85%',
+            maxHeight: '92%',
           }}
         >
           <ScrollView contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}>
@@ -120,26 +163,15 @@ function StackPickerSheet({
               }}
             >
               <View style={{ flex: 1 }}>
+                <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>Add to stack</Text>
                 <Text
                   style={{
-                    fontSize: 11,
-                    color: colors.mutedHi,
-                    fontWeight: '600',
-                    fontFamily: fonts.bold,
-                    letterSpacing: 1.1,
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  Add to stack
-                </Text>
-                <Text
-                  style={{
-                    fontSize: 19,
+                    fontSize: 22,
                     fontWeight: '800',
                     color: colors.white,
                     fontFamily: fonts.bold,
-                    letterSpacing: -0.475,
-                    marginTop: 2,
+                    letterSpacing: -0.66,
+                    marginTop: 3,
                   }}
                 >
                   {compoundName}
@@ -152,13 +184,14 @@ function StackPickerSheet({
               </View>
               <Pressable
                 onPress={onClose}
+                hitSlop={6}
                 style={{
                   backgroundColor: colors.sub,
                   borderWidth: 1,
                   borderColor: colors.border,
                   borderRadius: 9,
-                  width: 30,
-                  height: 30,
+                  width: 36,
+                  height: 36,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -167,7 +200,7 @@ function StackPickerSheet({
               </Pressable>
             </View>
 
-            <View style={{ gap: 6, marginBottom: 11 }}>
+            <View style={{ gap: 8, marginBottom: 12 }}>
               {protocols.map((s) => {
                 const items = Array.isArray(s.items) ? s.items : [];
                 const has = items.some((it) => it.compound === compoundName);
@@ -180,53 +213,70 @@ function StackPickerSheet({
                       backgroundColor: has ? colors.emDim : colors.card,
                       borderWidth: 1,
                       borderColor: has ? colors.emLine : colors.border,
-                      borderRadius: 11,
-                      paddingVertical: 12,
+                      borderRadius: 12,
+                      paddingVertical: 14,
                       paddingHorizontal: 13,
                       flexDirection: 'row',
-                      justifyContent: 'space-between',
                       alignItems: 'center',
+                      gap: 11,
                     }}
                   >
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        style={{
-                          fontSize: 13.5,
-                          color: colors.white,
-                          fontWeight: '700',
-                          fontFamily: fonts.bold,
-                          letterSpacing: -0.135,
-                        }}
-                      >
+                    <View
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 9,
+                        backgroundColor: colors.emDim,
+                        borderWidth: 1,
+                        borderColor: colors.emLine,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Icon name="vial" size={15} color={colors.em} />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text numberOfLines={1} style={{ ...TYPE.rowTitle, color: colors.white }}>
                         {s.name}
                       </Text>
                       <Text
                         style={{
-                          fontSize: 10.5,
+                          fontSize: 11,
                           color: colors.mutedHi,
                           fontFamily: fonts.mono,
                           fontWeight: '500',
                           marginTop: 2,
                         }}
                       >
-                        {items.length} compounds
+                        {items.length} compound{items.length === 1 ? '' : 's'}
                       </Text>
                     </View>
                     {has ? (
-                      <Text
+                      <View
                         style={{
-                          fontSize: 10,
-                          color: colors.em,
-                          fontWeight: '800',
-                          fontFamily: fonts.bold,
-                          letterSpacing: 0.6,
-                          textTransform: 'uppercase',
+                          backgroundColor: colors.emDim,
+                          borderWidth: 1,
+                          borderColor: colors.emLine,
+                          borderRadius: 6,
+                          paddingVertical: 3,
+                          paddingHorizontal: 8,
                         }}
                       >
-                        Already in
-                      </Text>
+                        <Text
+                          style={{
+                            fontSize: 9.5,
+                            color: colors.em,
+                            fontWeight: '800',
+                            fontFamily: fonts.bold,
+                            letterSpacing: 0.6,
+                            textTransform: 'uppercase',
+                          }}
+                        >
+                          Added
+                        </Text>
+                      </View>
                     ) : (
-                      <Icon name="chevR" size={14} color={colors.mutedHi} />
+                      <Icon name="chevR" size={15} color={colors.mutedHi} />
                     )}
                   </Pressable>
                 );
@@ -241,8 +291,9 @@ function StackPickerSheet({
                 borderColor: colors.emLine,
                 borderStyle: 'dashed',
                 borderRadius: 11,
-                paddingVertical: 12,
+                paddingVertical: 16,
                 paddingHorizontal: 14,
+                minHeight: 52,
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -251,17 +302,18 @@ function StackPickerSheet({
             >
               <Icon
                 name="plus"
-                size={13}
+                size={15}
                 color={protocols.length === 0 ? '#000' : colors.em}
                 strokeWidth={2.5}
               />
               <Text
                 style={{
-                  fontSize: 12.5,
+                  fontSize: 15,
                   fontWeight: '800',
                   fontFamily: fonts.bold,
                   color: protocols.length === 0 ? '#000' : colors.em,
                   letterSpacing: -0.125,
+                  flexShrink: 1,
                 }}
               >
                 Create new stack with {compoundName}
@@ -276,22 +328,70 @@ function StackPickerSheet({
 
 function DetailView({ compound, onBack }: { compound: Compound; onBack: () => void }) {
   const { colors } = useTheme();
+  const win = useWinFeedback();
   const {
     protocols,
     addProtocol,
     updateProtocol,
+    removeCustomCompound,
     doses,
     symptomEntries,
     customSymptoms,
   } = useAppData();
+  const { isPaid, presentPaywall } = useRevenueCat();
+  const { active: tutorialActive } = useTourFlags();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [justAdded, setJustAdded] = useState<string | null>(null);
+
+  // Tour target (step 14): the Add-to-stack button — DESCRIBED by the tour,
+  // never pressed for the user. Registered here because the detail view is
+  // in-file state, not a route.
+  const addToStackRef = useRef<View>(null);
+  const measureAddToStack = useCallback(() => {
+    addToStackRef.current?.measureInWindow((x, y, width, height) =>
+      registerTourTarget('compound:addToStack', { x, y, width, height }),
+    );
+  }, []);
+  useEffect(() => {
+    registerTourRemeasureHandler('compound', measureAddToStack);
+    return () => {
+      registerTourRemeasureHandler('compound', null);
+      registerTourTarget('compound:addToStack', null);
+    };
+  }, [measureAddToStack]);
 
   const cmeta = categoryMeta(compound.cat);
   const cmcol = compound.custom ? colors.violet : cmeta.c;
   const detail = resolveDetail(compound);
   const mechType = compoundMechType(compound);
   const risk = riskColors(compound.risk, colors);
+
+  // Section visibility — custom compounds only render sections the user actually
+  // filled in (resolveDetail returns empty for the rest), so we never show
+  // placeholder/"fake" catalogue copy on a user-created compound.
+  const showMech = !!mechType || detail.mechanism.trim().length > 0;
+  const showDosing = detail.dosing.trim().length > 0;
+  const showBenefits = detail.benefits.length > 0;
+  const showSideEffects = detail.sideEffects.length > 0;
+
+  const confirmDelete = () => {
+    Alert.alert(
+      'Delete compound',
+      `Remove "${compound.name}" from your custom compounds? This can't be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            removeCustomCompound(compound.id);
+            win.small({ title: 'Compound deleted', icon: 'x' });
+            onBack();
+          },
+        },
+      ],
+    );
+  };
 
   // Personal side-effect history — aggregates symptoms the user has linked to
   // doses of this compound (App.jsx:13067). Sorted by avg severity, desc.
@@ -328,6 +428,14 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
     const item = { compound: compound.name, dose, freq: 'Daily' };
     let stackName: string;
     if (stackId === '__new__') {
+      // Free-tier cap: creating a new stack from the compound sheet counts the same
+      // as creating one on the Stacks screen. Upsell instead of adding.
+      if (!isPaid && protocols.length >= FREE_STACK_LIMIT) {
+        haptic('light');
+        setPickerOpen(false);
+        presentPaywall();
+        return;
+      }
       stackName = `Stack ${protocols.length + 1}`;
       addProtocol({ name: stackName, items: [item], weeks: 8 });
     } else {
@@ -338,7 +446,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
       }
       stackName = target?.name ?? 'stack';
     }
-    haptic('medium');
+    win.small({ title: 'Added to stack', icon: 'plus' });
     setPickerOpen(false);
     setJustAdded(stackName);
     setTimeout(() => setJustAdded(null), 2400);
@@ -348,36 +456,33 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
   const sectionHeader = (label: string, color: string, icon: IconName) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14, marginBottom: 7 }}>
       <Icon name={icon} size={11} color={color} strokeWidth={2.2} />
-      <Text
-        style={{
-          fontSize: 9.5,
-          color,
-          fontWeight: '700',
-          fontFamily: fonts.bold,
-          letterSpacing: 1.14,
-          textTransform: 'uppercase',
-        }}
-      >
-        {label}
-      </Text>
+      <Text style={{ ...TYPE.kicker, color, marginTop: 1 }}>{label}</Text>
     </View>
   );
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 11, paddingBottom: 120 }}>
+      <ScrollView
+        contentContainerStyle={{ padding: 16, gap: 11, paddingBottom: 120 }}
+        onScroll={() => {
+          if (tutorialActive) measureAddToStack();
+        }}
+        scrollEventThrottle={48}
+      >
         {/* Back */}
         <Pressable
           onPress={onBack}
+          hitSlop={6}
           style={{
             alignSelf: 'flex-start',
             backgroundColor: colors.card,
             borderWidth: 1,
             borderColor: colors.border,
             borderRadius: 10,
-            paddingVertical: 7,
-            paddingLeft: 8,
-            paddingRight: 12,
+            paddingVertical: 12,
+            paddingLeft: 10,
+            paddingRight: 14,
+            minHeight: 44,
             flexDirection: 'row',
             alignItems: 'center',
             gap: 5,
@@ -386,11 +491,11 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
           <Icon name="chevL" size={14} color={colors.em} strokeWidth={2.4} />
           <Text
             style={{
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: '700',
               fontFamily: fonts.bold,
               color: colors.text,
-              letterSpacing: -0.06,
+              letterSpacing: -0.065,
             }}
           >
             Back
@@ -567,43 +672,63 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         </View>
 
         {/* Add to stack */}
-        <Pressable
-          onPress={() => setPickerOpen(true)}
-          style={{
-            backgroundColor: colors.em,
-            borderRadius: 11,
-            paddingVertical: 12,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6,
-          }}
-        >
-          <Icon name="plus" size={14} color="#000" strokeWidth={2.6} />
-          <Text
+        <View ref={addToStackRef} onLayout={measureAddToStack} collapsable={false}>
+          <Bounce
+            haptic={null}
+            onPress={() => {
+              // Step 14's tap gate — advance without opening the stack
+              // picker while the tour runs (the tour never creates data).
+              if (isTourEventsActive()) {
+                emitTourEvent('target:tapped', { id: 'compound:addToStack' });
+                return;
+              }
+              setPickerOpen(true);
+            }}
             style={{
-              fontSize: 13,
-              fontWeight: '800',
-              fontFamily: fonts.bold,
-              color: '#000',
-              letterSpacing: -0.13,
+              backgroundColor: colors.em,
+              borderRadius: 11,
+              paddingVertical: 16,
+              minHeight: 52,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
             }}
           >
-            Add to stack
-          </Text>
-        </Pressable>
+            <Icon name="plus" size={15} color="#000" strokeWidth={2.6} />
+            <Text
+              style={{
+                fontSize: 15,
+                fontWeight: '800',
+                fontFamily: fonts.bold,
+                color: '#000',
+                letterSpacing: -0.13,
+              }}
+            >
+              Add to stack
+            </Text>
+          </Bounce>
+        </View>
 
-        {/* Mechanism */}
-        <Animated.View entering={FadeIn.duration(360).delay(60)}>
-          {sectionHeader('Mechanism', cmcol, 'spark')}
-          <MechanismAnim type={mechType} accent={cmcol} />
-          <Text style={{ fontSize: 12, color: colors.text, lineHeight: 19.2, fontFamily: fonts.regular }}>
-            <GlossaryText>{detail.mechanism}</GlossaryText>
-          </Text>
-        </Animated.View>
+        {/* Mechanism — hidden for custom compounds with no recognised mechanism
+            type and no user-entered mechanism text. */}
+        {showMech && (
+          <Animated.View entering={FadeIn.duration(360).delay(60)}>
+            {sectionHeader('Mechanism', cmcol, 'spark')}
+            {mechType && <MechanismAnim type={mechType} accent={cmcol} seed={compound.name} />}
+            {detail.mechanism.trim().length > 0 && (
+              <Text
+                style={{ fontSize: 12, color: colors.text, lineHeight: 19.2, fontFamily: fonts.regular }}
+              >
+                <GlossaryText>{detail.mechanism}</GlossaryText>
+              </Text>
+            )}
+          </Animated.View>
+        )}
 
-        {/* Typical Dosing */}
-        <Animated.View entering={FadeIn.duration(360).delay(130)}>
+        {/* Typical Dosing — hidden for custom compounds (no catalogued dose). */}
+        {showDosing && (
+          <Animated.View entering={FadeIn.duration(360).delay(130)}>
           {sectionHeader('Typical Dosing', cmcol, 'vial')}
           <View
             style={{
@@ -657,10 +782,12 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
               use, not a prescription. Talk to a qualified clinician before starting anything.
             </Text>
           </View>
-        </Animated.View>
+          </Animated.View>
+        )}
 
-        {/* Benefits */}
-        <Animated.View entering={FadeIn.duration(360).delay(200)}>
+        {/* Benefits — hidden when a custom compound supplies none. */}
+        {showBenefits && (
+          <Animated.View entering={FadeIn.duration(360).delay(200)}>
           {sectionHeader('Benefits', '#10b981', 'check')}
           <View style={{ gap: 5 }}>
             {detail.benefits.map((b, i) => (
@@ -702,10 +829,12 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
               </View>
             ))}
           </View>
-        </Animated.View>
+          </Animated.View>
+        )}
 
-        {/* Side Effects */}
-        <Animated.View entering={FadeIn.duration(360).delay(270)}>
+        {/* Side Effects — hidden when a custom compound supplies none. */}
+        {showSideEffects && (
+          <Animated.View entering={FadeIn.duration(360).delay(270)}>
           {sectionHeader('Side Effects', '#fb7185', 'warn')}
           <View style={{ gap: 5 }}>
             {detail.sideEffects.map((s, i) => (
@@ -747,7 +876,8 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
               </View>
             ))}
           </View>
-        </Animated.View>
+          </Animated.View>
+        )}
 
         {/* Research — only when present */}
         {detail.studies.length > 0 && (
@@ -869,7 +999,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                         }}
                       >
                         {r.count}× logged · last{' '}
-                        {new Date(r.last).toLocaleDateString(undefined, {
+                        {parseLocalDate(r.last).toLocaleDateString(undefined, {
                           month: 'short',
                           day: 'numeric',
                         })}
@@ -911,6 +1041,70 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
             >
               Aggregated from symptoms you&apos;ve linked to {compound.name} doses.
             </Text>
+          </Animated.View>
+        )}
+
+        {/* Custom compound footer — gentle "this is yours" note + delete. Only
+            renders for user-created compounds. */}
+        {compound.custom && (
+          <Animated.View entering={FadeIn.duration(360).delay(120)} style={{ gap: 11, marginTop: 4 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                gap: 8,
+                paddingVertical: 10,
+                paddingHorizontal: 11,
+                backgroundColor: 'rgba(167,139,250,0.07)',
+                borderWidth: 1,
+                borderColor: 'rgba(167,139,250,0.22)',
+                borderRadius: 10,
+              }}
+            >
+              <Icon name="info" size={13} color={colors.violet} strokeWidth={2} />
+              <Text
+                style={{
+                  flex: 1,
+                  fontSize: 11,
+                  color: colors.text,
+                  fontFamily: fonts.regular,
+                  lineHeight: 16,
+                  letterSpacing: -0.05,
+                }}
+              >
+                This is your custom compound. Only the details you entered are shown — DOSR has no
+                catalogue data for it, so mechanism, dosing and effects stay blank unless you add
+                them.
+              </Text>
+            </View>
+            <Pressable
+              onPress={confirmDelete}
+              style={{
+                backgroundColor: colors.redDim,
+                borderWidth: 1,
+                borderColor: colors.redLine,
+                borderRadius: 11,
+                paddingVertical: 16,
+                minHeight: 52,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 7,
+              }}
+            >
+              <Icon name="x" size={15} color={colors.red} strokeWidth={2.6} />
+              <Text
+                style={{
+                  fontSize: 15,
+                  fontWeight: '800',
+                  fontFamily: fonts.bold,
+                  color: colors.red,
+                  letterSpacing: -0.13,
+                }}
+              >
+                Delete compound
+              </Text>
+            </Pressable>
           </Animated.View>
         )}
       </ScrollView>
@@ -973,6 +1167,7 @@ function CustomCompoundSheet({
   onSave: (c: Omit<CustomCompound, 'id'> & { id?: number }) => void;
 }) {
   const { colors } = useTheme();
+  const win = useWinFeedback();
   const [name, setName] = useState('');
   const [cat, setCat] = useState('peptide');
   const [risk, setRisk] = useState<'Low' | 'Medium' | 'High'>('Low');
@@ -982,11 +1177,12 @@ function CustomCompoundSheet({
   const [route, setRoute] = useState('SubQ');
   const [desc, setDesc] = useState('');
 
-  const valid = name.trim().length > 0 && cls.trim().length > 0;
+  // Only the name is required now — class/description is optional.
+  const valid = name.trim().length > 0;
 
   const save = () => {
     if (!valid) return;
-    haptic('success');
+    win.small({ title: 'Compound added', icon: 'flask' });
     onSave({
       id: 1000 + Date.now(),
       name: name.trim(),
@@ -1036,32 +1232,36 @@ function CustomCompoundSheet({
     accent?: string;
   }) => {
     const tint = accent || colors.em;
+    const popStyle = useSelectPop(active);
     return (
       <Pressable
         onPress={() => {
           haptic('tick');
           onPress();
         }}
+        hitSlop={6}
         style={{
           backgroundColor: active ? `${tint}26` : colors.card,
           borderWidth: 1,
           borderColor: active ? tint : colors.border,
           borderRadius: 8,
-          paddingVertical: 6,
-          paddingHorizontal: 10,
+          paddingVertical: 9,
+          paddingHorizontal: 12,
         }}
       >
-        <Text
-          style={{
-            fontSize: 11,
-            fontWeight: '700',
-            fontFamily: fonts.bold,
-            color: active ? tint : colors.text,
-            letterSpacing: -0.06,
-          }}
-        >
-          {label}
-        </Text>
+        <Animated.View style={popStyle}>
+          <Text
+            style={{
+              fontSize: 12.5,
+              fontWeight: '700',
+              fontFamily: fonts.bold,
+              color: active ? tint : colors.text,
+              letterSpacing: -0.06,
+            }}
+          >
+            {label}
+          </Text>
+        </Animated.View>
       </Pressable>
     );
   };
@@ -1081,7 +1281,7 @@ function CustomCompoundSheet({
               borderTopRightRadius: 24,
               borderWidth: 1,
               borderColor: colors.border,
-              maxHeight: '88%',
+              maxHeight: '92%',
             }}
           >
             <ScrollView
@@ -1132,13 +1332,14 @@ function CustomCompoundSheet({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: 9,
-                    width: 30,
-                    height: 30,
+                    width: 36,
+                    height: 36,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -1199,11 +1400,11 @@ function CustomCompoundSheet({
 
                 {/* Class */}
                 <View>
-                  <Text style={LS}>Class / Description *</Text>
+                  <Text style={LS}>Class / Description</Text>
                   <TextInput
                     value={cls}
                     onChangeText={setCls}
-                    placeholder="e.g. GHRP, SARM"
+                    placeholder="Optional — e.g. GHRP, SARM"
                     placeholderTextColor={colors.muted}
                     style={IS}
                   />
@@ -1259,22 +1460,25 @@ function CustomCompoundSheet({
                   />
                 </View>
 
-                <Pressable
+                <Bounce
+                  haptic={null}
                   onPress={save}
                   disabled={!valid}
                   style={{
                     backgroundColor: valid ? colors.em : colors.card,
                     borderWidth: valid ? 0 : 1,
                     borderColor: colors.border,
-                    paddingVertical: 13,
+                    paddingVertical: 16,
+                    minHeight: 52,
                     borderRadius: 11,
                     alignItems: 'center',
+                    justifyContent: 'center',
                     marginTop: 3,
                   }}
                 >
                   <Text
                     style={{
-                      fontSize: 13,
+                      fontSize: 15,
                       fontWeight: '800',
                       fontFamily: fonts.bold,
                       color: valid ? '#000' : colors.mutedHi,
@@ -1283,7 +1487,7 @@ function CustomCompoundSheet({
                   >
                     {valid ? 'Save Compound' : 'Name and class required'}
                   </Text>
-                </Pressable>
+                </Bounce>
               </View>
             </ScrollView>
           </View>
@@ -1313,29 +1517,57 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
     try {
       const res = await fetch(REQUEST_ENDPOINT, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          // FormSubmit rejects any request without a Referer ("open this page
+          // through a web server"). RN's fetch sends none, so set it by hand —
+          // native fetch has no forbidden-header list, unlike a browser.
+          Referer: 'https://dosr.ai',
+        },
         body: JSON.stringify({
           Compound: name.trim(),
           Category: category,
           Notes: notes.trim() || '(none provided)',
-          Source: 'DOSR.AI app · anonymous',
+          Source: 'DOSR-AI app · anonymous',
           _subject: `Compound request: ${name.trim()}`,
           _captcha: 'false',
           _template: 'table',
         }),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      // FormSubmit returns { success: "true" } on success; first POST may
-      // need activation but still reaches the inbox queue, so treat any 2xx
-      // as success from the user's perspective.
+      // FormSubmit answers HTTP 200 even when it refuses the submission (missing
+      // Referer, form not activated), so status alone proves nothing — the body's
+      // success flag is the only real signal. A refused POST is NOT queued for
+      // later delivery; treating 2xx as sent silently loses the request.
+      const json = await res.json().catch(() => null);
+      if (!res.ok || json?.success !== 'true') {
+        throw new Error(json?.message ?? `HTTP ${res.status}`);
+      }
       setStatus('sent');
       haptic('success');
       setTimeout(() => onClose(), 2200);
     } catch {
       setStatus('error');
-      setErrMsg("I couldn't reach the server. Check your connection and try again.");
+      setErrMsg("We couldn't send your request. Please try again, or email us directly below.");
       haptic('error');
     }
+  };
+
+  // Fallback: open the user's mail app pre-addressed to support, prefilled with
+  // whatever they've typed. Covers a down network or a FormSubmit outage —
+  // emailing direct always works. Note this mailto DOES carry the plaintext
+  // address in the bundle; that's unavoidable for a mailto: and is the reason
+  // the POST path above uses the hashed alias instead.
+  const emailFallback = () => {
+    haptic('light');
+    const subject = `Compound request: ${name.trim() || '(unnamed)'}`;
+    const body =
+      `Compound: ${name.trim() || '—'}\n` +
+      `Category: ${category || '—'}\n` +
+      `Notes: ${notes.trim() || '(none)'}\n\n` +
+      `Sent from the DOSR-AI app.`;
+    const url = `mailto:fernandobgobgomez4@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    Linking.openURL(url).catch(() => {});
   };
 
   const IS = {
@@ -1441,13 +1673,14 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: 9,
-                    width: 32,
-                    height: 32,
+                    width: 36,
+                    height: 36,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -1541,18 +1774,19 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                               setCategory(label);
                             }}
                             disabled={status === 'sending'}
+                            hitSlop={6}
                             style={{
                               backgroundColor: sel ? `${tint}26` : colors.card,
                               borderWidth: 1,
                               borderColor: sel ? tint : colors.border,
                               borderRadius: 8,
-                              paddingVertical: 6,
-                              paddingHorizontal: 10,
+                              paddingVertical: 9,
+                              paddingHorizontal: 12,
                             }}
                           >
                             <Text
                               style={{
-                                fontSize: 11,
+                                fontSize: 12.5,
                                 fontWeight: '700',
                                 fontFamily: fonts.bold,
                                 color: sel ? tint : colors.text,
@@ -1661,7 +1895,8 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                       backgroundColor: valid ? colors.em : colors.card,
                       borderWidth: valid ? 0 : 1,
                       borderColor: colors.border,
-                      paddingVertical: 13,
+                      paddingVertical: 16,
+                      minHeight: 52,
                       borderRadius: 11,
                       flexDirection: 'row',
                       alignItems: 'center',
@@ -1672,10 +1907,10 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   >
                     {status === 'sending' ? (
                       <>
-                        <Icon name="spark" size={14} color={colors.mutedHi} strokeWidth={2.4} />
+                        <Icon name="spark" size={15} color={colors.mutedHi} strokeWidth={2.4} />
                         <Text
                           style={{
-                            fontSize: 13.5,
+                            fontSize: 15,
                             fontWeight: '800',
                             fontFamily: fonts.bold,
                             color: colors.mutedHi,
@@ -1689,13 +1924,13 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                       <>
                         <Icon
                           name="send"
-                          size={14}
+                          size={15}
                           color={valid ? '#000' : colors.mutedHi}
                           strokeWidth={2.4}
                         />
                         <Text
                           style={{
-                            fontSize: 13.5,
+                            fontSize: 15,
                             fontWeight: '800',
                             fontFamily: fonts.bold,
                             color: valid ? '#000' : colors.mutedHi,
@@ -1707,6 +1942,36 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                       </>
                     )}
                   </Pressable>
+
+                  {/* Always-available direct-email fallback (works even if the
+                      FormSubmit endpoint isn't activated or there's no network).
+                      Rendered in the non-sent branch, so it always shows here. */}
+                  <Pressable
+                    onPress={emailFallback}
+                    style={{
+                      marginTop: 10,
+                      paddingVertical: 12,
+                      minHeight: 44,
+                      borderRadius: 11,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 7,
+                    }}
+                  >
+                    <Icon name="send" size={13} color={colors.mutedHi} strokeWidth={2} />
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '700',
+                        fontFamily: fonts.bold,
+                        color: colors.mutedHi,
+                        letterSpacing: -0.1,
+                      }}
+                    >
+                      Or email us directly
+                    </Text>
+                  </Pressable>
                 </View>
               )}
             </ScrollView>
@@ -1717,14 +1982,123 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
+// Category filter chip — extracted so useSelectPop runs once per chip (hook
+// rules: never call it inside the tabs.map() callback). Content scale-pops on
+// the false→true select transition; the outer Pressable layout is unchanged.
+function FilterChip({
+  label,
+  count,
+  active,
+  activeBg,
+  onPress,
+}: {
+  label: string;
+  count: number;
+  active: boolean;
+  activeBg: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const popStyle = useSelectPop(active);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      style={{
+        backgroundColor: active ? activeBg : colors.card,
+        borderWidth: 1,
+        borderColor: active ? 'transparent' : colors.border,
+        borderRadius: 9,
+        paddingVertical: 9,
+        paddingHorizontal: 12,
+      }}
+    >
+      <Animated.View
+        style={[popStyle, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}
+      >
+        <Text
+          style={{
+            fontSize: 11,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            letterSpacing: -0.11,
+            color: active ? '#000' : colors.text,
+          }}
+        >
+          {label}
+        </Text>
+        <Text
+          style={{
+            fontSize: 9.5,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            opacity: 0.7,
+            color: active ? '#000' : colors.text,
+          }}
+        >
+          {count}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 export default function LibraryScreen() {
   const { colors } = useTheme();
   const { customCompounds, addCustomCompound } = useAppData();
+  const { isPaid, presentPaywall } = useRevenueCat();
+  const { active: tutorialActive } = useTourFlags();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('all');
   const [selected, setSelected] = useState<Compound | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [showRequest, setShowRequest] = useState(false);
+
+  // ── Tour target wiring (tour revamp §4.2) ──────────────────────────────────
+  // 'library:firstRow' is measured off the first rendered row. FlatList
+  // virtualization means row 0 can unmount when the user scrolls deep — past
+  // the threshold we null the rect (never halo a ghost); scrolling back
+  // remounts row 0 and onLayout re-registers it.
+  const listRef = useRef<FlatList<Compound>>(null);
+  const listScrollYRef = useRef(0);
+  const firstRowRef = useRef<View>(null);
+  const FIRST_ROW_STALE_OFFSET = 400;
+
+  const measureFirstRow = useCallback(() => {
+    firstRowRef.current?.measureInWindow((x, y, width, height) =>
+      registerTourTarget('library:firstRow', { x, y, width, height }),
+    );
+  }, []);
+
+  useEffect(() => {
+    registerTourScrollHandler('library', (id) => {
+      const rect = getTourTarget(id);
+      if (!listRef.current) return;
+      if (!rect) {
+        // Rect was staleness-nulled (scrolled deep) — going to the top
+        // remounts row 0, whose onLayout re-registers it.
+        listRef.current.scrollToOffset({ offset: 0, animated: true });
+        return;
+      }
+      listRef.current.scrollToOffset({
+        offset: Math.max(0, listScrollYRef.current + rect.y - 140),
+        animated: true,
+      });
+    });
+    return () => registerTourScrollHandler('library', null);
+  }, []);
+
+  useEffect(() => {
+    registerTourRemeasureHandler('library', measureFirstRow);
+    return () => registerTourRemeasureHandler('library', null);
+  }, [measureFirstRow]);
+
+  useEffect(
+    () => () => {
+      registerTourTarget('library:firstRow', null);
+    },
+    [],
+  );
 
   const all = useMemo<Compound[]>(
     () => [...LIBRARY, ...(customCompounds as unknown as Compound[])],
@@ -1734,7 +2108,11 @@ export default function LibraryScreen() {
     const ql = q.toLowerCase();
     return all.filter((p) => {
       const matchCat = cat === 'all' || p.cat === cat || (cat === 'custom' && p.custom);
-      const matchQ = !q || p.name.toLowerCase().includes(ql) || p.cls.toLowerCase().includes(ql);
+      const matchQ =
+        !q ||
+        p.name.toLowerCase().includes(ql) ||
+        p.cls.toLowerCase().includes(ql) ||
+        compoundAliases(p.name).some((a) => a.toLowerCase().includes(ql));
       return matchCat && matchQ;
     });
   }, [all, q, cat]);
@@ -1760,7 +2138,8 @@ export default function LibraryScreen() {
   const header = (
     <View style={{ gap: 11 }}>
       {/* Title + actions */}
-      <View
+      <Animated.View
+        entering={FadeInDown.duration(360).delay(0)}
         style={{
           flexDirection: 'row',
           justifyContent: 'space-between',
@@ -1806,17 +2185,18 @@ export default function LibraryScreen() {
               borderWidth: 1,
               borderColor: colors.emLine,
               borderRadius: 10,
-              paddingVertical: 8,
-              paddingHorizontal: 11,
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              minHeight: 44,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 5,
+              gap: 6,
             }}
           >
             <Icon name="plus" size={12} color={colors.em} strokeWidth={2.4} />
             <Text
               style={{
-                fontSize: 11,
+                fontSize: 14,
                 fontWeight: '700',
                 fontFamily: fonts.bold,
                 color: colors.em,
@@ -1828,23 +2208,30 @@ export default function LibraryScreen() {
           </Pressable>
           <Pressable
             onPress={() => {
+              // Free-tier cap: block at 5 and upsell instead of opening the add sheet.
+              if (!isPaid && customCompounds.length >= FREE_CUSTOM_COMPOUND_LIMIT) {
+                haptic('light');
+                presentPaywall();
+                return;
+              }
               haptic('light');
               setShowAdd(true);
             }}
             style={{
               backgroundColor: colors.em,
               borderRadius: 10,
-              paddingVertical: 8,
-              paddingHorizontal: 12,
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              minHeight: 44,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 5,
+              gap: 6,
             }}
           >
             <Icon name="plus" size={13} color="#000" strokeWidth={2.5} />
             <Text
               style={{
-                fontSize: 11.5,
+                fontSize: 14,
                 fontWeight: '800',
                 fontFamily: fonts.bold,
                 color: '#000',
@@ -1855,10 +2242,10 @@ export default function LibraryScreen() {
             </Text>
           </Pressable>
         </View>
-      </View>
+      </Animated.View>
 
       {/* Search */}
-      <View style={{ position: 'relative' }}>
+      <Animated.View entering={FadeInDown.duration(360).delay(55)} style={{ position: 'relative' }}>
         <View
           style={{
             position: 'absolute',
@@ -1890,99 +2277,103 @@ export default function LibraryScreen() {
             fontWeight: '500',
           }}
         />
-      </View>
+      </Animated.View>
 
       {/* Category filter strip */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -16 }}
-        contentContainerStyle={{ gap: 5, paddingHorizontal: 16 }}
-        keyboardShouldPersistTaps="handled"
-      >
+      <Animated.View entering={FadeInDown.duration(360).delay(110)} style={{ marginHorizontal: -16 }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 5, paddingHorizontal: 16 }}
+          keyboardShouldPersistTaps="handled"
+        >
         {tabs.map((t) => {
           const active = cat === t.id;
           const activeBg = t.id === 'all' ? colors.em : t.c || colors.em;
           return (
-            <Pressable
+            <FilterChip
               key={t.id}
+              label={t.l}
+              count={catCount(t.id)}
+              active={active}
+              activeBg={activeBg}
               onPress={() => {
                 haptic('light');
                 setCat(t.id);
               }}
-              style={{
-                backgroundColor: active ? activeBg : colors.card,
-                borderWidth: 1,
-                borderColor: active ? 'transparent' : colors.border,
-                borderRadius: 9,
-                paddingVertical: 7,
-                paddingHorizontal: 11,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 11,
-                  fontWeight: '700',
-                  fontFamily: fonts.bold,
-                  letterSpacing: -0.11,
-                  color: active ? '#000' : colors.text,
-                }}
-              >
-                {t.l}
-              </Text>
-              <Text
-                style={{
-                  fontSize: 9.5,
-                  fontWeight: '700',
-                  fontFamily: fonts.bold,
-                  opacity: 0.7,
-                  color: active ? '#000' : colors.text,
-                }}
-              >
-                {catCount(t.id)}
-              </Text>
-            </Pressable>
+            />
           );
         })}
-      </ScrollView>
+        </ScrollView>
+      </Animated.View>
 
       {/* Result count */}
-      <Text
-        style={{
-          fontSize: 10,
-          color: colors.mutedHi,
-          fontWeight: '600',
-          fontFamily: fonts.regular,
-          letterSpacing: 0.5,
-          paddingHorizontal: 2,
-        }}
-      >
-        {list.length} {list.length === 1 ? 'compound' : 'compounds'}
-      </Text>
+      <Animated.View entering={FadeInDown.duration(360).delay(165)}>
+        <Text
+          style={{
+            fontSize: 10,
+            color: colors.mutedHi,
+            fontWeight: '600',
+            fontFamily: fonts.regular,
+            letterSpacing: 0.5,
+            paddingHorizontal: 2,
+          }}
+        >
+          <AnimatedNumber
+            value={list.length}
+            style={{
+              fontSize: 10,
+              color: colors.mutedHi,
+              fontWeight: '600',
+              fontFamily: fonts.regular,
+              letterSpacing: 0.5,
+            }}
+          />{' '}
+          {list.length === 1 ? 'compound' : 'compounds'}
+        </Text>
+      </Animated.View>
     </View>
   );
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <FlatList
+      <Animated.FlatList
+        ref={listRef}
         data={list}
         keyExtractor={(item) => String(item.id)}
         ListHeaderComponent={header}
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 11 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        renderItem={({ item }) => {
+        onScroll={(e: { nativeEvent: { contentOffset: { y: number } } }) => {
+          listScrollYRef.current = e.nativeEvent.contentOffset.y;
+          if (!tutorialActive) return;
+          if (e.nativeEvent.contentOffset.y > FIRST_ROW_STALE_OFFSET) {
+            // Row 0 is virtualized out — drop the rect rather than halo a ghost.
+            registerTourTarget('library:firstRow', null);
+          } else {
+            measureFirstRow();
+          }
+        }}
+        scrollEventThrottle={48}
+        // Smooth reflow when rows are added/removed (e.g. a custom compound is
+        // created or a filter narrows the list). FlatList recycling makes
+        // per-item entering/exiting unreliable, so we use the recycler-safe
+        // layout-animation hook instead.
+        itemLayoutAnimation={LinearTransition.springify()}
+        renderItem={({ item, index }) => {
           const meta = categoryMeta(item.cat);
           const barColor = item.custom ? colors.violet : meta.c;
           const risk = riskColors(item.risk, colors);
           return (
             <Pressable
+              ref={index === 0 ? firstRowRef : undefined}
+              onLayout={index === 0 ? measureFirstRow : undefined}
               onPress={() => {
                 haptic('light');
                 setSelected(item);
+                // Step 13's gate. Hard no-op while the tour is inactive.
+                emitTourEvent('compound:opened', { id: String(item.id) });
               }}
               style={{
                 backgroundColor: colors.card,

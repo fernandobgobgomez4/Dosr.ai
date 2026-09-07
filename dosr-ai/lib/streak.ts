@@ -1,6 +1,7 @@
 // Streak + schedule helpers — pure functions, no React. Ported from the web
 // build (App.jsx.txt:3523+, 3871+).
 import type { Protocol } from './AppDataContext';
+import { localDateStr } from './dates';
 
 export type Dose = {
   id: number;
@@ -12,6 +13,7 @@ export type Dose = {
   time?: string;
   route?: string;
   notes?: string;
+  site?: string; // injection-site id (when logged with a site); synced via 0014
 };
 
 export type StreakTier = {
@@ -43,15 +45,17 @@ export function computeStreak(doses: Dose[]): number {
   const dateSet = new Set(doses.map((d) => d.date).filter(Boolean));
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const fmt = (d: Date) => d.toISOString().split('T')[0];
-
+  // LOCAL date keys throughout (localDateStr, never toISOString) — a UTC key
+  // would shift to the previous/next calendar day in some timezones and
+  // miscount whether "today" has a dose, which stopped the streak counting at
+  // all in those zones.
   const cursor = new Date(today);
-  if (!dateSet.has(fmt(cursor))) {
+  if (!dateSet.has(localDateStr(cursor))) {
     cursor.setDate(cursor.getDate() - 1);
-    if (!dateSet.has(fmt(cursor))) return 0;
+    if (!dateSet.has(localDateStr(cursor))) return 0;
   }
   let count = 0;
-  while (dateSet.has(fmt(cursor))) {
+  while (dateSet.has(localDateStr(cursor))) {
     count++;
     cursor.setDate(cursor.getDate() - 1);
   }

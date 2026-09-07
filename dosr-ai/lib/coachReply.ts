@@ -6,6 +6,30 @@
 // Swap-in path: replace `buildCoachReply` with an async call to the Anthropic
 // API later — same signature (string, context) → string. The assistant
 // screen treats this as a black box.
+//
+// ⚠️⚠️⚠️ CONSENT GATE REQUIRED BEFORE ANTHROPIC SWAP-IN ⚠️⚠️⚠️
+// -----------------------------------------------------------------------------
+// As of now this function runs 100% ON-DEVICE — it sends NOTHING to Anthropic or
+// any third party. The reply is computed locally from `ctx`.
+//
+// BEFORE you replace this with a real Anthropic API call, an AI-CONSENT MODAL is
+// REQUIRED. Apple mandates explicit user consent that NAMES the AI provider
+// (Anthropic) before any user data is sent to a third party. Shipping the API
+// call without the consent gate is an App Store rejection AND a privacy breach.
+//
+// The data this call would transmit is sensitive and extensive — ALL of it must
+// be honestly disclosed in the consent copy:
+//   • the user's message text          • username
+//   • protocols (compounds/doses)      • dose logs
+//   • body weights                     • lift sessions
+//   • nutrition logs + goals           • streak
+//   • demographics (age / sex / weight / body stats)
+//   • conversation history
+//
+// DO NOT wire the Anthropic call without the consent gate in place first.
+// (Consent gate belongs at the top of `send()` in app/more/assistant.tsx,
+// before any data leaves the device. See the v-next AI-consent task.)
+// -----------------------------------------------------------------------------
 
 import type { Dose } from './streak';
 import type { Protocol } from './AppDataContext';
@@ -13,6 +37,7 @@ import type { FoodLog, Goals } from './foods';
 import { FOOD_DB } from './foods';
 import { LIFT_EXERCISES, type LiftSession } from './lifts';
 import type { Demographics } from './demographics';
+import { localDateStr, shiftDays } from './dates';
 
 export type WeightEntry = { date: string; kg: number };
 
@@ -33,17 +58,71 @@ export function coachGreeting(userName: string): string {
   return `Hey ${userName || 'there'} — I'm here to help with your stack, training, nutrition, and recovery. Ask me anything, or try one of the suggestions below.`;
 }
 
+export type CoachSuggestion = { l: string; icon: string };
+
+// Suggestion chips above the input bar, personalised to what the user has
+// actually logged. A brand-new user (no stacks, doses, weights, nutrition
+// goals, or lifts) gets a shared default set everyone in that state sees —
+// and those defaults map to the engine's "you don't have X yet, here's how to
+// start" guidance, so they're useful from the very first session.
+export function buildCoachSuggestions(ctx: CoachContext): CoachSuggestion[] {
+  const compounds = Array.from(
+    new Set((ctx.protocols || []).flatMap((s) => (s.items || []).map((i) => i.compound))),
+  ).filter(Boolean);
+  const out: CoachSuggestion[] = [];
+
+  if ((ctx.doses || []).length > 0 || ctx.streak > 0) {
+    out.push({ l: "What's my streak?", icon: 'flame' });
+  }
+  if ((ctx.protocols || []).length > 0) {
+    out.push({ l: 'Summarize my stack', icon: 'vial' });
+    if (compounds[0]) out.push({ l: `When should I take ${compounds[0]}?`, icon: 'clock' });
+  }
+  if ((ctx.weights || []).length > 0) {
+    out.push({ l: "How's my weight trending?", icon: 'trend' });
+  }
+  if (ctx.nutritionGoals?.cal) {
+    out.push({ l: 'Am I hitting my calories?', icon: 'check' });
+  }
+  if ((ctx.liftSessions || []).length > 0) {
+    out.push({ l: 'Help me plan a deload', icon: 'spark' });
+  }
+
+  // Nothing logged yet → the shared default set for empty accounts.
+  if (out.length === 0) {
+    return [
+      { l: 'What can you help me with?', icon: 'spark' },
+      { l: "What's my streak?", icon: 'flame' },
+      { l: 'Summarize my stack', icon: 'vial' },
+      { l: 'Am I hitting my calories?', icon: 'check' },
+    ];
+  }
+
+  // Always keep a generic catch-all in the mix, capped to a tidy row.
+  out.push({ l: 'What can you help me with?', icon: 'spark' });
+  return out.slice(0, 6);
+}
+
 export function buildCoachReply(text: string, ctx: CoachContext): string {
+  // ⚠️ CONSENT GATE REQUIRED BEFORE ANTHROPIC SWAP-IN — see file header.
+  // This body is the exact spot a real Anthropic API call would replace. It runs
+  // 100% on-device today (no third-party transmission). Do NOT introduce the
+  // network call here without first shipping the AI-consent modal that names
+  // Anthropic and discloses the data sent (message, username, protocols, doses,
+  // weights, lifts, nutrition, streak, demographics, conversation history).
   const lc = text.toLowerCase();
 
   const isImperial = ctx.unitSystem === 'imperial';
   const wUnit = isImperial ? 'lb' : 'kg';
   const wDisp = (kg: number) => (isImperial ? (kg * 2.20462).toFixed(1) : kg.toFixed(1));
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = localDateStr();
   const now = Date.now();
 
-  const last7 = ctx.doses.filter((d) => now - new Date(d.date || 0).getTime() < 7 * 86400000);
+  // Lexical compare on local day-keys — `new Date(d.date)` reads a stored day as
+  // UTC midnight, which drops/keeps the wrong doses at the window edge.
+  const weekAgoStr = shiftDays(-6);
+  const last7 = ctx.doses.filter((d) => (d.date || '') >= weekAgoStr);
   const dosesToday = ctx.doses.filter((d) => d.date === todayStr).length;
   const totalDoses = ctx.doses.length;
   const myStacks = ctx.protocols || [];
@@ -194,7 +273,7 @@ export function buildCoachReply(text: string, ctx: CoachContext): string {
 
   // ── Bloodwork ──────────────────────────────────────────────────────────────
   if (lc.includes('blood') || lc.includes('lab') || lc.includes('hct') || lc.includes('e2')) {
-    return "Upload a lab PDF on the Bloodwork screen and I'll walk through each flagged marker — what it means, what tends to drive it, and what to do about it. Without numbers I can't give you anything useful.";
+    return "Snap a photo or screenshot of your lab report on the Bloodwork screen and I'll walk through each flagged marker — what it means, what tends to drive it, and what to do about it. Without numbers I can't give you anything useful.";
   }
 
   // ── Mood / motivation — kept short, no fake hype ───────────────────────────

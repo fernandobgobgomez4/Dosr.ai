@@ -6,11 +6,13 @@
 // Serum hosts the pharmacokinetic curves from PharmacokineticsScreen
 // (App.jsx:9281).
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
+import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
+import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
 import {
@@ -25,8 +27,16 @@ import {
 } from '../../lib/bloodworkPanels';
 import { Icon, type IconName } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
+import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { SerumLevelsView } from '../../components/SerumLevelsView';
 import { BloodworkUploadSheet, type BloodworkDraw } from '../../components/BloodworkUploadSheet';
+import { useWinFeedback } from '../../components/winFeedback';
+import { useSelectPop } from '../../components/SelectPop';
+import { MOTION } from '../../lib/motion';
+
+// Free-tier bloodwork wall: only the N most-recent draws are fully viewable for free
+// users; older draws are visible-but-locked. Paid users see all. (Locked product spec.)
+const FREE_DRAW_LIMIT = 3;
 
 // ── Small primitive: 1/3-width stat tile used in the Overview summary card.
 function SummaryStat({ label, count, color }: { label: string; count: number; color: string }) {
@@ -44,9 +54,10 @@ function SummaryStat({ label, count, color }: { label: string; count: number; co
         alignItems: 'center',
       }}
     >
-      <Text style={{ fontSize: 18, fontWeight: '800', color, fontFamily: fonts.bold, letterSpacing: -0.45 }}>
-        {count}
-      </Text>
+      <AnimatedNumber
+        value={count}
+        style={{ fontSize: 18, fontWeight: '800', color, fontFamily: fonts.bold, letterSpacing: -0.45 }}
+      />
       <Text
         style={{
           fontSize: 9,
@@ -88,6 +99,7 @@ function ActionTile({
         borderRadius: 12,
         paddingVertical: 13,
         paddingHorizontal: 11,
+        minHeight: 44,
         gap: 6,
       }}
     >
@@ -159,8 +171,9 @@ function FlaggedMarkerCard({
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
+        {/* 3pt status stripe — the app-wide card accent signature width. */}
         <View
-          style={{ width: 6, height: 36, borderRadius: 3, backgroundColor: color, flexShrink: 0 }}
+          style={{ width: 3, height: 36, borderRadius: 2, backgroundColor: color, flexShrink: 0 }}
         />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text
@@ -439,6 +452,122 @@ function MarkerRow({
   );
 }
 
+// ── Overview draw chip — own component so useSelectPop is one-per-chip. Also
+// the list-mutation item: its outer Animated.View carries entering/exiting/
+// layout so newly-uploaded draws animate in and reflow their siblings.
+function OverviewDrawChip({
+  draw,
+  selected,
+  onPress,
+}: {
+  draw: BloodworkDraw;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const popStyle = useSelectPop(selected);
+  return (
+    <Animated.View
+      entering={FadeInDown.duration(MOTION.duration.base)}
+      exiting={FadeOut.duration(MOTION.duration.fast)}
+      layout={LinearTransition.springify()}
+    >
+      <Pressable
+        onPress={onPress}
+        hitSlop={6}
+        style={{
+          backgroundColor: selected ? colors.emDim : colors.card,
+          borderWidth: 1,
+          borderColor: selected ? colors.emLine : colors.border,
+          borderRadius: 10,
+          paddingVertical: 9,
+          paddingHorizontal: 11,
+        }}
+      >
+        <Animated.View style={popStyle}>
+          <Text
+            style={{
+              fontSize: 11,
+              fontWeight: '800',
+              fontFamily: fonts.bold,
+              color: selected ? colors.em : colors.mutedHi,
+              letterSpacing: -0.055,
+            }}
+          >
+            {draw.label}
+          </Text>
+          <Text
+            style={{
+              fontSize: 9.5,
+              color: colors.mutedHi,
+              fontFamily: fonts.mono,
+              marginTop: 1,
+              fontWeight: '500',
+            }}
+          >
+            {draw.date}
+          </Text>
+        </Animated.View>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+// ── Compare-tab draw chip — own component so useSelectPop is one-per-chip.
+function CompareDrawChip({
+  draw,
+  selected,
+  accent,
+  onPress,
+}: {
+  draw: BloodworkDraw;
+  selected: boolean;
+  accent: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const popStyle = useSelectPop(selected);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      style={{
+        backgroundColor: selected ? `${accent}22` : colors.bg,
+        borderWidth: 1,
+        borderColor: selected ? `${accent}55` : colors.border,
+        borderRadius: 8,
+        paddingVertical: 9,
+        paddingHorizontal: 10,
+      }}
+    >
+      <Animated.View style={popStyle}>
+        <Text
+          style={{
+            fontSize: 11,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            color: selected ? accent : colors.mutedHi,
+            letterSpacing: -0.055,
+          }}
+        >
+          {draw.label}
+        </Text>
+        <Text
+          style={{
+            fontSize: 9,
+            fontWeight: '500',
+            fontFamily: fonts.mono,
+            color: colors.mutedHi,
+            marginTop: 1,
+          }}
+        >
+          {draw.date}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 // ── Compare-tab picker (draw selector for Pre / On)
 function ComparePicker({
   label,
@@ -446,12 +575,16 @@ function ComparePicker({
   onChange,
   accent,
   draws,
+  lockBefore,
+  onLocked,
 }: {
   label: string;
   value: number;
   onChange: (n: number) => void;
   accent: string;
   draws: BloodworkDraw[];
+  lockBefore: number;
+  onLocked: () => void;
 }) {
   const { colors } = useTheme();
   return (
@@ -481,46 +614,45 @@ function ComparePicker({
       </Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
         {draws.map((d, i) => {
-          const sel = value === i;
+          const locked = i < lockBefore;
+          if (locked) {
+            // Visible-but-locked draw: label/date obscured, tap routes to the paywall.
+            return (
+              <Pressable
+                key={d.id}
+                onPress={() => {
+                  haptic('light');
+                  onLocked();
+                }}
+                style={{
+                  backgroundColor: colors.bg,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 8,
+                  paddingVertical: 7,
+                  paddingHorizontal: 10,
+                  opacity: 0.55,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minWidth: 50,
+                }}
+              >
+                <Text style={{ fontSize: 13 }}>🔒</Text>
+                <View style={{ height: 7, width: 26, borderRadius: 4, backgroundColor: colors.sub, marginTop: 4 }} />
+              </Pressable>
+            );
+          }
           return (
-            <Pressable
+            <CompareDrawChip
               key={d.id}
+              draw={d}
+              selected={value === i}
+              accent={accent}
               onPress={() => {
                 haptic('tick');
                 onChange(i);
               }}
-              style={{
-                backgroundColor: sel ? `${accent}22` : colors.bg,
-                borderWidth: 1,
-                borderColor: sel ? `${accent}55` : colors.border,
-                borderRadius: 8,
-                paddingVertical: 7,
-                paddingHorizontal: 10,
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 11,
-                  fontWeight: '700',
-                  fontFamily: fonts.bold,
-                  color: sel ? accent : colors.mutedHi,
-                  letterSpacing: -0.055,
-                }}
-              >
-                {d.label}
-              </Text>
-              <Text
-                style={{
-                  fontSize: 9,
-                  fontWeight: '500',
-                  fontFamily: fonts.mono,
-                  color: colors.mutedHi,
-                  marginTop: 1,
-                }}
-              >
-                {d.date}
-              </Text>
-            </Pressable>
+            />
           );
         })}
       </ScrollView>
@@ -786,10 +918,16 @@ function BloodworkView() {
   // bloodworkDraws lives in AppDataContext now so the Supabase mirror can
   // observe + sync it (same AsyncStorage key as before).
   const { bloodworkDraws: draws, setBloodworkDraws: setDraws } = useAppData();
+  const win = useWinFeedback();
   const sortedDraws = useMemo(
     () => [...draws].sort((a, b) => (a.date || '').localeCompare(b.date || '')),
     [draws],
   );
+  const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
+  // Index below which draws are locked for free users (= all but the 3 most recent,
+  // since sortedDraws is oldest-first). 0 when paid or when ≤3 draws (nothing locked).
+  const lockBefore =
+    isPaid || !entitlementsKnown ? 0 : Math.max(0, sortedDraws.length - FREE_DRAW_LIMIT);
 
   const [tab, setTab] = useState<'overview' | 'panels' | 'compare' | 'insights'>('overview');
   const [drawIdx, setDrawIdx] = useState(0);
@@ -799,25 +937,23 @@ function BloodworkView() {
   const [showUpload, setShowUpload] = useState(false);
   const [showManual, setShowManual] = useState(false);
 
-  // Keep selection valid as draws array shrinks/grows.
+  // Keep selections valid as draws change, and enforce the free wall: drawIdx and
+  // On-cycle default to the latest draw (always unlocked), Pre-cycle to the first
+  // unlocked draw — so the detail panes never render a locked (older) draw by default.
+  // Locked chips can't be tapped (they route to the paywall), so selection stays in
+  // the unlocked range between data/subscription changes.
   useEffect(() => {
-    if (sortedDraws.length === 0) {
+    const len = sortedDraws.length;
+    if (len === 0) {
       setDrawIdx(0);
       setComparePre(0);
       setCompareOn(0);
       return;
     }
-    setDrawIdx((i) => Math.min(i, sortedDraws.length - 1));
-    setComparePre((i) => Math.min(i, sortedDraws.length - 1));
-    setCompareOn((i) => Math.min(i, sortedDraws.length - 1));
-  }, [sortedDraws.length]);
-
-  // When new draws arrive, default On-cycle to latest, Pre-cycle to first.
-  useEffect(() => {
-    if (sortedDraws.length > 1) {
-      setCompareOn(sortedDraws.length - 1);
-    }
-  }, [sortedDraws.length]);
+    setDrawIdx(len - 1);
+    setCompareOn(len - 1);
+    setComparePre(lockBefore);
+  }, [sortedDraws.length, lockBefore]);
 
   const readVal = (idx: number, mid: string): number | null => {
     const d = sortedDraws[idx];
@@ -883,8 +1019,9 @@ function BloodworkView() {
           style={{
             backgroundColor: colors.em,
             borderRadius: 10,
-            paddingVertical: 8,
-            paddingHorizontal: 12,
+            paddingVertical: 12,
+            paddingHorizontal: 16,
+            minHeight: 44,
             flexDirection: 'row',
             alignItems: 'center',
             gap: 5,
@@ -930,8 +1067,10 @@ function BloodworkView() {
                 flex: 1,
                 backgroundColor: active ? colors.em : 'transparent',
                 borderRadius: 8,
-                paddingVertical: 9,
+                paddingVertical: 11,
+                minHeight: 44,
                 alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
               <Text
@@ -977,7 +1116,7 @@ function BloodworkView() {
               textAlign: 'center',
             }}
           >
-            Drop in a lab PDF and I&apos;ll pull the markers for you.
+            Add your labs — snap a photo, upload a file, or type them in.
           </Text>
           <Text
             style={{
@@ -1001,17 +1140,19 @@ function BloodworkView() {
               marginTop: 18,
               backgroundColor: colors.em,
               borderRadius: 11,
-              paddingVertical: 11,
-              paddingHorizontal: 18,
+              paddingVertical: 16,
+              paddingHorizontal: 22,
+              minHeight: 52,
               flexDirection: 'row',
               alignItems: 'center',
+              justifyContent: 'center',
               gap: 7,
             }}
           >
-            <Icon name="save" size={14} color="#000" strokeWidth={2.5} />
+            <Icon name="save" size={15} color="#000" strokeWidth={2.5} />
             <Text
               style={{
-                fontSize: 12.5,
+                fontSize: 15,
                 fontWeight: '800',
                 fontFamily: fonts.bold,
                 color: '#000',
@@ -1028,58 +1169,93 @@ function BloodworkView() {
           {tab === 'overview' && (
             <>
               {/* Draw selector — horizontal scroll of draw chips */}
+              <Animated.View entering={FadeInDown.duration(360).delay(0)}>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={{ gap: 6, paddingBottom: 2 }}
               >
                 {sortedDraws.map((d, i) => {
-                  const active = drawIdx === i;
+                  const locked = i < lockBefore;
+                  if (locked) {
+                    // Visible-but-locked draw: label/date obscured, tap → paywall.
+                    return (
+                      <Pressable
+                        key={d.id}
+                        onPress={() => {
+                          haptic('light');
+                          presentPaywall();
+                        }}
+                        style={{
+                          backgroundColor: colors.card,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          borderRadius: 10,
+                          paddingVertical: 7,
+                          paddingHorizontal: 11,
+                          opacity: 0.55,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          minWidth: 56,
+                        }}
+                      >
+                        <Text style={{ fontSize: 14 }}>🔒</Text>
+                        <View style={{ height: 7, width: 30, borderRadius: 4, backgroundColor: colors.sub, marginTop: 4 }} />
+                      </Pressable>
+                    );
+                  }
                   return (
-                    <Pressable
+                    <OverviewDrawChip
                       key={d.id}
+                      draw={d}
+                      selected={drawIdx === i}
                       onPress={() => {
                         haptic('tick');
                         setDrawIdx(i);
                       }}
-                      style={{
-                        backgroundColor: active ? colors.emDim : colors.card,
-                        borderWidth: 1,
-                        borderColor: active ? colors.emLine : colors.border,
-                        borderRadius: 10,
-                        paddingVertical: 7,
-                        paddingHorizontal: 11,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 11,
-                          fontWeight: '800',
-                          fontFamily: fonts.bold,
-                          color: active ? colors.em : colors.mutedHi,
-                          letterSpacing: -0.055,
-                        }}
-                      >
-                        {d.label}
-                      </Text>
-                      <Text
-                        style={{
-                          fontSize: 9.5,
-                          color: colors.mutedHi,
-                          fontFamily: fonts.mono,
-                          marginTop: 1,
-                          fontWeight: '500',
-                        }}
-                      >
-                        {d.date}
-                      </Text>
-                    </Pressable>
+                    />
                   );
                 })}
               </ScrollView>
+              </Animated.View>
+
+              {/* Free-tier wall affordance — only when older draws are actually locked. */}
+              {entitlementsKnown && !isPaid && sortedDraws.length > FREE_DRAW_LIMIT && (
+                <Pressable
+                  onPress={() => {
+                    haptic('light');
+                    presentPaywall();
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    backgroundColor: colors.emDim,
+                    borderWidth: 1,
+                    borderColor: colors.emLine,
+                    borderRadius: 10,
+                    paddingVertical: 8,
+                  }}
+                >
+                  <Text style={{ fontSize: 11 }}>🔒</Text>
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      color: colors.em,
+                      fontWeight: '700',
+                      fontFamily: fonts.bold,
+                      letterSpacing: 0.3,
+                    }}
+                  >
+                    Unlock older draws with Pro
+                  </Text>
+                </Pressable>
+              )}
 
               {/* Summary card */}
-              <View
+              <Animated.View
+                entering={FadeInDown.duration(360).delay(55)}
                 style={{
                   backgroundColor: colors.cardHi,
                   borderWidth: 1,
@@ -1122,7 +1298,8 @@ function BloodworkView() {
                       {sortedDraws[drawIdx]?.date}
                     </Text>
                   </View>
-                  <Text
+                  <AnimatedNumber
+                    value={flagged.length}
                     style={{
                       fontSize: 30,
                       fontWeight: '800',
@@ -1130,23 +1307,24 @@ function BloodworkView() {
                       fontFamily: fonts.bold,
                       letterSpacing: -1.2,
                     }}
-                  >
-                    {flagged.length}
-                  </Text>
+                  />
                 </View>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   <SummaryStat label="In range" count={inRange} color="#10b981" />
                   <SummaryStat label="Borderline" count={borderline.length} color="#fbbf24" />
                   <SummaryStat label="Heads up" count={flagged.length} color="#fb7185" />
                 </View>
-              </View>
+              </Animated.View>
 
               {/* Quick actions */}
-              <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Animated.View
+                entering={FadeInDown.duration(360).delay(110)}
+                style={{ flexDirection: 'row', gap: 8 }}
+              >
                 <ActionTile
                   icon="save"
                   label="Upload Lab"
-                  sublabel="PDF, photo, screenshot"
+                  sublabel="Photo, screenshot, or CSV"
                   onPress={() => {
                     haptic('light');
                     setShowUpload(true);
@@ -1161,22 +1339,23 @@ function BloodworkView() {
                     setShowManual(true);
                   }}
                 />
-              </View>
+              </Animated.View>
 
               {/* Flagged markers preview */}
               {flagged.length > 0 && (
-                <View>
+                <Animated.View entering={FadeInDown.duration(360).delay(165)}>
                   <Text style={[kicker, { marginBottom: 8 }]}>Out of range</Text>
                   <View style={{ gap: 8 }}>
                     {flagged.slice(0, 4).map(({ marker, value }) => (
                       <FlaggedMarkerCard key={marker.id} marker={marker} value={value} />
                     ))}
                   </View>
-                </View>
+                </Animated.View>
               )}
 
               {/* AI insights teaser */}
-              <View
+              <Animated.View
+                entering={FadeInDown.duration(360).delay(220)}
                 style={{
                   backgroundColor: colors.emDim,
                   borderWidth: 1,
@@ -1234,8 +1413,10 @@ function BloodworkView() {
                     borderWidth: 1,
                     borderColor: colors.emLine,
                     borderRadius: 9,
-                    paddingVertical: 9,
+                    paddingVertical: 12,
+                    minHeight: 44,
                     alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                 >
                   <Text
@@ -1250,7 +1431,7 @@ function BloodworkView() {
                     View {flagged.length + borderline.length} insights
                   </Text>
                 </Pressable>
-              </View>
+              </Animated.View>
             </>
           )}
 
@@ -1388,6 +1569,8 @@ function BloodworkView() {
                   onChange={setComparePre}
                   accent={colors.cyan}
                   draws={sortedDraws}
+                  lockBefore={lockBefore}
+                  onLocked={presentPaywall}
                 />
                 <ComparePicker
                   label="On-cycle"
@@ -1395,6 +1578,8 @@ function BloodworkView() {
                   onChange={setCompareOn}
                   accent={colors.em}
                   draws={sortedDraws}
+                  lockBefore={lockBefore}
+                  onLocked={presentPaywall}
                 />
               </View>
 
@@ -1526,6 +1711,7 @@ function BloodworkView() {
           onSave={(draw) => {
             setDraws((prev) => [...prev, { ...draw, id: Date.now() }]);
             setShowUpload(false);
+            win.small({ title: 'Draw logged', icon: 'droplet' });
           }}
         />
       )}
@@ -1536,6 +1722,7 @@ function BloodworkView() {
           onSave={(draw) => {
             setDraws((prev) => [...prev, { ...draw, id: Date.now() }]);
             setShowManual(false);
+            win.small({ title: 'Draw logged', icon: 'droplet' });
           }}
         />
       )}
@@ -1546,6 +1733,7 @@ function BloodworkView() {
 // ── Screen ───────────────────────────────────────────────────────────────────
 export default function LabsScreen() {
   const { colors } = useTheme();
+  const router = useRouter();
   const [tab, setTab] = useState<'bloodwork' | 'serum'>('bloodwork');
 
   return (
@@ -1554,39 +1742,59 @@ export default function LabsScreen() {
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingTop: 16,
-          paddingBottom: 120,
+          paddingBottom: 138,
           gap: 12,
         }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         {/* Screen header */}
-        <View>
-          <Text
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
             style={{
-              fontSize: 11,
-              color: colors.mutedHi,
-              fontWeight: '600',
-              fontFamily: fonts.bold,
-              letterSpacing: 1.1,
-              textTransform: 'uppercase',
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              backgroundColor: colors.sub,
+              borderWidth: 1,
+              borderColor: colors.border,
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
-            Health
-          </Text>
-          <Text
-            style={{
-              fontSize: 28,
-              fontWeight: '800',
-              color: colors.white,
-              fontFamily: fonts.bold,
-              lineHeight: 30.8,
-              marginTop: 3,
-              letterSpacing: -0.84,
-            }}
-          >
-            Labs
-          </Text>
+            <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
+          </Pressable>
+          <View>
+            <Text
+              style={{
+                fontSize: 11,
+                color: colors.mutedHi,
+                fontWeight: '600',
+                fontFamily: fonts.bold,
+                letterSpacing: 1.1,
+                textTransform: 'uppercase',
+              }}
+            >
+              Health
+            </Text>
+            <Text
+              style={{
+                fontSize: 28,
+                fontWeight: '800',
+                color: colors.white,
+                fontFamily: fonts.bold,
+                lineHeight: 30.8,
+                marginTop: 3,
+                letterSpacing: -0.84,
+              }}
+            >
+              Labs
+            </Text>
+          </View>
         </View>
 
         {/* Bloodwork | Serum top-level tab strip */}
@@ -1614,8 +1822,10 @@ export default function LabsScreen() {
                   flex: 1,
                   backgroundColor: active ? colors.em : 'transparent',
                   borderRadius: 8,
-                  paddingVertical: 9,
+                  paddingVertical: 11,
+                  minHeight: 44,
                   alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <Text

@@ -1,0 +1,23 @@
+# Files that feed the Expo/EAS runtime fingerprint.
+#
+# @expo/fingerprint hashes these on disk, byte for byte. Git with
+# core.autocrlf=true rewrites them to CRLF on checkout while comparing them
+# normalized, so the file reads as "unchanged" to git yet hashes differently
+# to fingerprint. That shifts the runtime version, and an `eas update`
+# published on a shifted runtime reaches zero existing builds.
+#
+# Pinned narrowly on purpose: a repo-wide `* text=auto eol=lf` would
+# renormalize the entire tree.
+dosr-ai/eas.json          text eol=lf
+dosr-ai/app.json          text eol=lf
+dosr-ai/package.json      text eol=lf
+dosr-ai/package-lock.json text eol=lf
+
+# Shell hooks must stay LF. With core.autocrlf=true a fresh clone would check
+# these out as CRLF, and "#!/bin/sh\r" fails on macOS/Linux with
+# "bad interpreter: /bin/sh^M" -- a silently disabled guard.
+.githooks/**              text eol=lf
+
+# .gitignore is also a fingerprint source (@expo/fingerprint hashes it); a CRLF
+# checkout shifted the runtime version by exactly one file on 2026-09-07.
+dosr-ai/.gitignore        text eol=lf

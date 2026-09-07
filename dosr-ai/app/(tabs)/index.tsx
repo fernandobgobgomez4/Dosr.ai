@@ -2,23 +2,33 @@
 // (App.jsx.txt:3948): reorderable sections (greeting / today / glance / log
 // button) driven by homeSections, the streak flame, scheduled-dose list, and
 // the dose-logging flow.
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import Animated, {
   Easing,
   FadeIn,
+  FadeInDown,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
 import { computeStreak, getScheduledToday, type Dose } from '../../lib/streak';
+import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
-import { fonts } from '../../lib/theme';
+import { fonts, TYPE } from '../../lib/theme';
+import { MOTION } from '../../lib/motion';
+import { emitTourEvent, isTourEventsActive } from '../../lib/tourEvents';
+import {
+  getTourTarget,
+  registerTourRemeasureHandler,
+  registerTourScrollHandler,
+  registerTourTarget,
+} from '../../lib/tourTargets';
+import { useTourFlags } from '../../lib/tourFlags';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { VerifyEmailBanner } from '../../components/VerifyEmailBanner';
 import { Icon } from '../../components/Icon';
@@ -29,8 +39,12 @@ import { LogModal, type LogModalPrefill } from '../../components/LogModal';
 import { useCelebrate } from '../../components/Celebration';
 
 // ISO-8601 week key — "YYYY-Www", used to dedupe distinct weeks tracked.
+// The Date.UTC normalization below is the standard ISO-week idiom (it makes the
+// week arithmetic DST-proof) — but it must be fed the date's LOCAL y/m/d, so the
+// input is parsed with parseLocalDate, not `new Date(dateStr)` (which would read
+// a stored 'YYYY-MM-DD' as UTC midnight and slide boundary doses a week over).
 function isoWeekKey(dateStr: string): string | null {
-  const d = new Date(dateStr);
+  const d = parseLocalDate(dateStr);
   if (isNaN(d.getTime())) return null;
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   const dayNum = t.getUTCDay() || 7;
@@ -43,22 +57,43 @@ function isoWeekKey(dateStr: string): string | null {
 const slotColor = (slot: string) =>
   slot === 'AM' ? '#fbbf24' : slot === 'PM' ? '#a78bfa' : slot === 'AM/PM' ? '#22d3ee' : '#71717a';
 
-// ── Log-dose button — the primary CTA, with a subtle pulse ───────────────────
+// ── Log-dose button — the primary CTA ────────────────────────────────────────
 function LogDoseButton({ onPress }: { onPress: () => void }) {
   const { colors } = useTheme();
-  const pulse = useSharedValue(0);
-  React.useEffect(() => {
-    pulse.value = withRepeat(
-      withTiming(1, { duration: 2400, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true,
-    );
-  }, [pulse]);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.018 * pulse.value }] }));
+  const press = useSharedValue(0);
+  // Accent glow that blooms when the button is pressed — the click feedback.
+  // Peak matches the TabBar center-button halo (0.34) so the one glow trick
+  // carries the same weight everywhere it appears.
+  const glowStyle = useAnimatedStyle(() => ({
+    opacity: 0.34 * press.value,
+    transform: [{ scale: 1 + 0.06 * press.value }],
+  }));
 
   return (
-    <Animated.View style={style}>
+    <View>
+      {/* Glow halo behind the button — extends past the edges, blooms on press. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          {
+            position: 'absolute',
+            left: -10,
+            right: -10,
+            top: -6,
+            bottom: -6,
+            borderRadius: 26,
+            backgroundColor: colors.em,
+          },
+          glowStyle,
+        ]}
+      />
       <Pressable
+        onPressIn={() => {
+          press.value = withTiming(1, { duration: 110, easing: Easing.out(Easing.quad) });
+        }}
+        onPressOut={() => {
+          press.value = withTiming(0, { duration: 360, easing: Easing.out(Easing.quad) });
+        }}
         onPress={() => {
           haptic('medium');
           onPress();
@@ -79,7 +114,7 @@ function LogDoseButton({ onPress }: { onPress: () => void }) {
           Log dose
         </Text>
       </Pressable>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -87,13 +122,69 @@ function LogDoseButton({ onPress }: { onPress: () => void }) {
 export default function HomeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { doses, protocols, userName, customCompounds, homeSections, addDose } = useAppData();
+  const { doses, protocols, userName, nickname, username, customCompounds, homeSections, addDose, setSiteLogs } =
+    useAppData();
   const celebrate = useCelebrate();
   const { reactMascot, say } = useMascot();
+  const { active: tutorialActive } = useTourFlags();
 
   const [showStreakDetail, setShowStreakDetail] = useState(false);
   const [showLog, setShowLog] = useState(false);
   const [logPrefill, setLogPrefill] = useState<LogModalPrefill>(null);
+
+  // ── Tour target wiring (tour revamp §4.2) ──────────────────────────────────
+  // Home sections are user-reorderable, so the three Home targets register
+  // measured window rects instead of assuming positions. Registration is a
+  // Map write behind an equality check — always on, so rects already exist
+  // the instant the tour starts. Re-measure on scroll is tour-gated.
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollYRef = useRef(0);
+  const streakWrapRef = useRef<View>(null);
+  const logdoseWrapRef = useRef<View>(null);
+  const stacksWrapRef = useRef<View>(null);
+
+  const measureTargets = useCallback(() => {
+    streakWrapRef.current?.measureInWindow((x, y, width, height) =>
+      registerTourTarget('home:streak', { x, y, width, height }),
+    );
+    logdoseWrapRef.current?.measureInWindow((x, y, width, height) =>
+      registerTourTarget('home:logdose', { x, y, width, height }),
+    );
+    stacksWrapRef.current?.measureInWindow((x, y, width, height) =>
+      registerTourTarget('home:stacks', { x, y, width, height }),
+    );
+  }, []);
+
+  // Auto-scroll: the tour asks Home to bring a target into view; the scroll
+  // fires onScroll, which re-measures, which updates the halo.
+  useEffect(() => {
+    registerTourScrollHandler('home', (id) => {
+      const rect = getTourTarget(id);
+      if (!rect || !scrollRef.current) return;
+      scrollRef.current.scrollTo({
+        y: Math.max(0, scrollYRef.current + rect.y - 140),
+        animated: true,
+      });
+    });
+    return () => registerTourScrollHandler('home', null);
+  }, []);
+
+  // Layout shifts (banner collapse, async sections) stale window rects
+  // without any onLayout — the overlay asks for a fresh measure per step.
+  useEffect(() => {
+    registerTourRemeasureHandler('home', measureTargets);
+    return () => registerTourRemeasureHandler('home', null);
+  }, [measureTargets]);
+
+  // Screen unmount — never leave a stale rect for the overlay to halo.
+  useEffect(
+    () => () => {
+      registerTourTarget('home:streak', null);
+      registerTourTarget('home:logdose', null);
+      registerTourTarget('home:stacks', null);
+    },
+    [],
+  );
 
   const streak = useMemo(() => computeStreak(doses), [doses]);
 
@@ -105,7 +196,7 @@ export default function HomeScreen() {
     : hour < 22 ? 'Good evening'
     : 'Late night';
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = localDateStr();
   const scheduled = useMemo(() => getScheduledToday(protocols), [protocols]);
 
   const loggedTodaySet = useMemo(
@@ -142,15 +233,33 @@ export default function HomeScreen() {
   }, [protocols, doses]);
 
   const openLog = (prefill: LogModalPrefill = null) => {
+    // Tour non-goal: the tour never creates data. While it runs, every
+    // Log-Dose entry point emits step 8's tap gate instead of opening the
+    // modal — the tap is the lesson, the modal would invite a real log.
+    if (isTourEventsActive()) {
+      emitTourEvent('target:tapped', { id: 'home:logdose' });
+      return;
+    }
     setLogPrefill(prefill);
     setShowLog(true);
   };
 
+  // The Mascot's Quick-Action FAB ("Log Dose") routes to / with ?openLog=1 so
+  // the LogModal opens from anywhere. Clear the param after firing so it doesn't
+  // re-open on re-mount (e.g. tab switch + back).
+  const params = useLocalSearchParams<{ openLog?: string }>();
+  useEffect(() => {
+    if (params.openLog === '1' && !showLog) {
+      openLog(null);
+      router.setParams({ openLog: undefined });
+    }
+  }, [params.openLog, showLog, router]);
+
   // Persist a logged dose, then fire the mascot reaction + celebration tiers
   // the web build ran inside addDose (App.jsx.txt:18559) — kept here since the
   // RN addDose stays pure. Tiers escalate: inline "+1" → toast → milestone modal.
-  const handleDoseSaved = (dose: Dose) => {
-    const tStr = new Date().toISOString().split('T')[0];
+  const handleDoseSaved = (dose: Dose & { siteId?: string }) => {
+    const tStr = localDateStr();
     const dosesToday = (doses || []).filter((x) => x.date === tStr).length;
     const scheduledToday = scheduled.length;
     const willBeFirstToday = dosesToday === 0 && dose.date === tStr;
@@ -159,7 +268,30 @@ export default function HomeScreen() {
     const newStreak = computeStreak([...(doses || []), dose]);
     const isMilestone = willBeFirstToday && [1, 7, 30, 90, 180, 365].includes(newStreak);
 
-    addDose(dose);
+    // Keep the synced dose record clean (no site column), and if a site was
+    // chosen, also record it on the Sites page so it shows as used + lands in
+    // that site's history.
+    const { siteId, ...doseRest } = dose;
+    // Store the site on the dose (synced via migration 0014) so it shows in the
+    // dose's own History row, and also log it to the Sites page below.
+    addDose({ ...doseRest, site: siteId });
+    if (siteId) {
+      setSiteLogs((prev) => [
+        ...prev,
+        {
+          id: `sl${Date.now()}`,
+          siteId,
+          compound: doseRest.peptide,
+          dose: `${doseRest.amount ?? ''}${doseRest.unit ?? ''}`.trim() || '—',
+          // SiteLog.date is an INSTANT (full ISO timestamp) — that's what the
+          // Sites screen writes and what daysSince() rotation math expects.
+          // Writing the dose's bare 'YYYY-MM-DD' here made a site logged through
+          // the dose flow read a day older ("Resting" instead of "Used today").
+          date: new Date().toISOString(),
+          route: doseRest.route ?? 'SubQ',
+        },
+      ]);
+    }
 
     // Mascot reaction — milestone wins, else a cheer.
     if (isMilestone) {
@@ -184,7 +316,7 @@ export default function HomeScreen() {
     }
 
     // Inline "+1" badge.
-    celebrate({ level: 'inline', title: '+1', emoji: '💉' });
+    celebrate({ level: 'inline', title: '+1', icon: 'vial' });
 
     // Toast — complete-the-day takes priority over first-of-day.
     if (willCompleteDay) {
@@ -192,14 +324,14 @@ export default function HomeScreen() {
         level: 'toast',
         title: 'Day complete!',
         body: 'All scheduled doses logged.',
-        emoji: '🔥',
+        icon: 'flame',
       });
     } else if (willBeFirstToday) {
       celebrate({
         level: 'toast',
         title: 'First dose logged',
         body: 'Streak alive for today.',
-        emoji: '✅',
+        icon: 'check',
       });
     }
 
@@ -209,76 +341,77 @@ export default function HomeScreen() {
         level: 'modal',
         title: `${newStreak}-day streak!`,
         body: 'You earned this. Keep showing up.',
-        emoji: '🔥',
+        icon: 'flame',
         confetti: true,
         dismissLabel: 'Onward',
       });
     }
   };
 
-  const kicker = {
-    fontSize: 11,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1.32,
-    textTransform: 'uppercase' as const,
-  };
+  const kicker = { ...TYPE.kicker, color: colors.mutedHi };
 
   // ── Section renderers ──────────────────────────────────────────────────────
   const renderGreeting = () => (
-    <View key="greeting" style={{ position: 'relative', paddingTop: 10, paddingBottom: 4 }}>
-      <View style={{ position: 'absolute', top: 0, right: 0, zIndex: 2 }}>
-        <StreakFlame count={streak} onPress={() => setShowStreakDetail(true)} />
-      </View>
-      <View style={{ alignItems: 'center', gap: 5 }}>
-        <Text
-          style={{
-            fontSize: 11,
-            color: colors.mutedHi,
-            fontWeight: '700',
-            fontFamily: fonts.bold,
-            letterSpacing: 1.54,
-            textTransform: 'uppercase',
-          }}
-        >
-          {greeting}
-        </Text>
-        <Text
-          style={{
-            fontSize: 32,
-            fontWeight: '800',
-            color: colors.white,
-            fontFamily: fonts.bold,
-            lineHeight: 33.6,
-            letterSpacing: -1.12,
-            textAlign: 'center',
-          }}
-        >
-          {userName || 'Friend'}
-        </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-          {(
-            [
-              [totalDosesLogged, 'doses'],
-              [weeksTracked, 'weeks'],
-              [cyclesCompleted, 'cycles'],
-            ] as [number, string][]
-          ).map(([v, label], i) => (
-            <View key={label} style={{ flexDirection: 'row', alignItems: 'center' }}>
-              {i > 0 && (
-                <Text style={{ fontSize: 10.5, color: colors.muted, fontFamily: fonts.mono }}> · </Text>
-              )}
-              <AnimatedNumber
-                value={v}
-                style={{ fontSize: 10.5, color: colors.muted, fontFamily: fonts.mono, fontWeight: '500' }}
-              />
-              <Text style={{ fontSize: 10.5, color: colors.muted, fontFamily: fonts.mono, fontWeight: '500' }}>
-                {' '}
-                {label}
-              </Text>
-            </View>
-          ))}
+    <View key="greeting" style={{ paddingTop: 10, paddingBottom: 4 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: 12,
+        }}
+      >
+        <View style={{ flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 5 }}>
+          <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>{greeting}</Text>
+          <Text
+            style={{
+              fontSize: 32,
+              fontWeight: '800',
+              color: colors.white,
+              fontFamily: fonts.bold,
+              lineHeight: 33.6,
+              letterSpacing: -1.12,
+            }}
+          >
+            {userName || nickname || username || 'Friend'}
+          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+            {(
+              [
+                [totalDosesLogged, 'doses'],
+                [weeksTracked, 'weeks'],
+                [cyclesCompleted, 'cycles'],
+              ] as [number, string][]
+            ).map(([v, label], i) => (
+              <View key={label} style={{ flexDirection: 'row', alignItems: 'center' }}>
+                {i > 0 && (
+                  <Text style={{ fontSize: 10.5, color: colors.muted, fontFamily: fonts.mono }}> · </Text>
+                )}
+                <AnimatedNumber
+                  value={v}
+                  style={{ fontSize: 10.5, color: colors.muted, fontFamily: fonts.mono, fontWeight: '500' }}
+                />
+                <Text style={{ fontSize: 10.5, color: colors.muted, fontFamily: fonts.mono, fontWeight: '500' }}>
+                  {' '}
+                  {label}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+        <View ref={streakWrapRef} onLayout={measureTargets} collapsable={false}>
+          <StreakFlame
+            count={streak}
+            onPress={() => {
+              // Step 7's tap gate — advance without opening the streak
+              // detail modal while the tour runs.
+              if (isTourEventsActive()) {
+                emitTourEvent('target:tapped', { id: 'home:streak' });
+                return;
+              }
+              setShowStreakDetail(true);
+            }}
+          />
         </View>
       </View>
     </View>
@@ -315,28 +448,32 @@ export default function HomeScreen() {
               </Text>
             </View>
           )}
-          <Pressable
-            onPress={() => {
-              haptic('light');
-              router.push('/more/stacks' as never);
-            }}
-            hitSlop={6}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
-          >
-            <Text
-              style={{
-                fontSize: 10.5,
-                color: colors.em,
-                fontWeight: '700',
-                fontFamily: fonts.bold,
-                letterSpacing: 0.63,
-                textTransform: 'uppercase',
+          <View ref={stacksWrapRef} onLayout={measureTargets} collapsable={false}>
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                router.push('/more/stacks' as never);
+                // Step 9's gate. Hard no-op while the tour is inactive.
+                emitTourEvent('nav:arrived', { pathname: '/more/stacks' });
               }}
+              hitSlop={6}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 9, minHeight: 40 }}
             >
-              Stacks
-            </Text>
-            <Icon name="chevR" size={11} color={colors.em} />
-          </Pressable>
+              <Text
+                style={{
+                  fontSize: 10.5,
+                  color: colors.em,
+                  fontWeight: '700',
+                  fontFamily: fonts.bold,
+                  letterSpacing: 0.63,
+                  textTransform: 'uppercase',
+                }}
+              >
+                Stacks
+              </Text>
+              <Icon name="chevR" size={11} color={colors.em} />
+            </Pressable>
+          </View>
         </View>
       </View>
 
@@ -354,9 +491,13 @@ export default function HomeScreen() {
             alignItems: 'center',
           }}
         >
-          <View style={{ marginBottom: 10 }}>
-            <Mascot pose="idle" size={84} />
-          </View>
+          {/* Hidden while the tour runs — the caption card's jar is the one
+              mascot on screen (TOUR_SPEC_V2 §2.1). */}
+          {!tutorialActive && (
+            <View style={{ marginBottom: 10 }}>
+              <Mascot pose="idle" size={84} />
+            </View>
+          )}
           <Text
             style={{
               fontSize: 13,
@@ -391,7 +532,7 @@ export default function HomeScreen() {
           {pendingScheduled.map((s, i) => (
             <Animated.View
               key={s.compound}
-              entering={FadeIn.duration(320).delay(i * 35)}
+              entering={FadeIn.duration(MOTION.duration.base).delay(i * MOTION.stagger)}
               style={{
                 backgroundColor: colors.card,
                 borderWidth: 1,
@@ -404,15 +545,6 @@ export default function HomeScreen() {
                 gap: 10,
               }}
             >
-              <View
-                style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 11,
-                  borderWidth: 1.5,
-                  borderColor: colors.border,
-                }}
-              />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text
                   style={{
@@ -467,13 +599,17 @@ export default function HomeScreen() {
                   haptic('light');
                   openLog({ compound: s.compound, dose: s.dose });
                 }}
+                hitSlop={6}
                 style={{
                   backgroundColor: colors.emDim,
                   borderWidth: 1,
                   borderColor: colors.emLine,
                   borderRadius: 8,
-                  paddingVertical: 6,
-                  paddingHorizontal: 10,
+                  paddingVertical: 9,
+                  paddingHorizontal: 14,
+                  minHeight: 40,
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.bold, color: colors.em }}>
@@ -485,7 +621,9 @@ export default function HomeScreen() {
           {completedScheduled.map((s, i) => (
             <Animated.View
               key={s.compound}
-              entering={FadeIn.duration(320).delay((pendingScheduled.length + i) * 35)}
+              entering={FadeIn.duration(MOTION.duration.base).delay(
+                (Math.min(pendingScheduled.length, MOTION.staggerCap) + i) * MOTION.stagger,
+              )}
               style={{
                 borderWidth: 1,
                 borderColor: colors.border,
@@ -498,25 +636,16 @@ export default function HomeScreen() {
                 opacity: 0.55,
               }}
             >
-              <View
-                style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 11,
-                  backgroundColor: colors.em,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="check" size={11} color="#000" strokeWidth={3} />
-              </View>
               <View style={{ flex: 1, minWidth: 0 }}>
+                {/* Same type as pending rows — the strikethrough + dimmed
+                    opacity already say "done"; weakening the weight too made
+                    the row read as broken rather than completed. */}
                 <Text
                   style={{
-                    fontSize: 12.5,
+                    fontSize: 13,
                     color: colors.text,
-                    fontWeight: '600',
-                    fontFamily: fonts.regular,
+                    fontWeight: '700',
+                    fontFamily: fonts.bold,
                     letterSpacing: -0.13,
                     textDecorationLine: 'line-through',
                   }}
@@ -554,18 +683,7 @@ export default function HomeScreen() {
         paddingHorizontal: 12,
       }}
     >
-      <Text
-        style={{
-          fontSize: 9.5,
-          color: colors.mutedHi,
-          fontWeight: '700',
-          fontFamily: fonts.bold,
-          letterSpacing: 0.95,
-          textTransform: 'uppercase',
-        }}
-      >
-        Pending
-      </Text>
+      <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>Pending</Text>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 5 }}>
         <AnimatedNumber
           value={pendingScheduled.length}
@@ -599,7 +717,12 @@ export default function HomeScreen() {
     if (id === 'greeting') return renderGreeting();
     if (id === 'today') return renderToday();
     if (id === 'glance') return renderGlance();
-    if (id === 'logbutton') return <LogDoseButton key="logbutton" onPress={() => openLog(null)} />;
+    if (id === 'logbutton')
+      return (
+        <View key="logbutton" ref={logdoseWrapRef} onLayout={measureTargets} collapsable={false}>
+          <LogDoseButton onPress={() => openLog(null)} />
+        </View>
+      );
     return null;
   };
 
@@ -607,9 +730,31 @@ export default function HomeScreen() {
     .filter((s) => s.visible !== false)
     .map((s) => s.id);
 
+  // A hidden/removed section takes its target with it — unregister so the
+  // tour's 2s fallback degrades that step instead of haloing a stale rect.
+  // (Answers the spec's open item: 'today' CAN be hidden, and the Stacks
+  // link lives inside it, as do 'greeting'/streak and 'logbutton'/Log Dose.)
+  const sectionsKey = orderedSections.join(',');
+  useEffect(() => {
+    if (!orderedSections.includes('greeting')) registerTourTarget('home:streak', null);
+    if (!orderedSections.includes('logbutton')) registerTourTarget('home:logdose', null);
+    if (!orderedSections.includes('today')) registerTourTarget('home:stacks', null);
+    measureTargets();
+    // orderedSections is fully represented by sectionsKey.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sectionsKey, measureTargets]);
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <ScrollView
+        ref={scrollRef}
+        onScroll={(e: { nativeEvent: { contentOffset: { y: number } } }) => {
+          scrollYRef.current = e.nativeEvent.contentOffset.y;
+          // Window-space rects go stale as the list scrolls; keep them fresh
+          // while the tour runs. Zero work for normal users.
+          if (tutorialActive) measureTargets();
+        }}
+        scrollEventThrottle={48}
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 18 }}
         showsVerticalScrollIndicator={false}
       >
@@ -623,7 +768,11 @@ export default function HomeScreen() {
             unverified email; auto-clears once verified. */}
         <VerifyEmailBanner />
 
-        {orderedSections.map((id) => renderSection(id))}
+        {orderedSections.map((id, i) => (
+          <Animated.View key={id} entering={FadeInDown.duration(360).delay(i * MOTION.stagger)}>
+            {renderSection(id)}
+          </Animated.View>
+        ))}
       </ScrollView>
 
       {showStreakDetail && (
@@ -638,6 +787,7 @@ export default function HomeScreen() {
         <LogModal
           prefill={logPrefill}
           customCompounds={customCompounds}
+          protocols={protocols}
           onClose={() => {
             setShowLog(false);
             setLogPrefill(null);

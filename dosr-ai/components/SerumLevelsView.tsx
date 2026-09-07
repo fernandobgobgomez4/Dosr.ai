@@ -2,7 +2,15 @@
 // SafeAreaView/header/scroll wrapper (the parent screen owns those). Ported
 // from the web build's PharmacokineticsScreen (App.jsx:9281).
 import React, { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import Svg, {
   Defs,
   Line,
@@ -16,6 +24,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { useAppData } from '../lib/AppDataContext';
 import { usePersistentState } from '../lib/storage';
 import { fonts } from '../lib/theme';
+import { haptic } from '../lib/haptics';
 import { LIBRARY } from '../lib/compounds';
 import { buildDoseSchedule, concentrationAt } from '../lib/pk';
 import { Icon } from './Icon';
@@ -46,19 +55,48 @@ const SAMPLES = 80;
 
 export function SerumLevelsView() {
   const { colors } = useTheme();
-  const { doses, protocols } = useAppData();
+  const { doses, protocols, weights } = useAppData();
 
-  // Weight is the only PK-specific user preference. Persisted in kg; converted
-  // to lb for display when the user's units are imperial.
-  const [weightKg, setWeightKg] = usePersistentState<number>('pkWeightKg', 82);
+  // Body weight that scales the PK model. null = no manual override — follow
+  // the user's latest LOGGED weight from the Progress screen automatically
+  // (that disconnect was why the old chip "made no sense": it showed a number
+  // unrelated to the weight you actually track). Manual override persists in kg.
+  const [weightOverrideKg, setWeightOverrideKg] = usePersistentState<number | null>(
+    'pkWeightKg',
+    null,
+  );
   const [unitSystem] = usePersistentState<string>('unitSystem', 'imperial');
-  const [showHealth, setShowHealth] = useState(false);
+  const [editingWeight, setEditingWeight] = useState(false);
+  const [draftWeight, setDraftWeight] = useState('');
   const [windowDays, setWindowDays] = useState<3 | 7 | 14>(7);
   const [activeCompound, setActiveCompound] = useState<string | null>(null);
 
+  const latestLoggedKg = useMemo(() => {
+    if (!weights || weights.length === 0) return null;
+    return [...weights].sort((a, b) => a.date.localeCompare(b.date))[weights.length - 1].kg;
+  }, [weights]);
+  const weightKg = weightOverrideKg ?? latestLoggedKg ?? 82;
+  const synced = weightOverrideKg == null && latestLoggedKg != null;
+
   const isImperial = unitSystem === 'imperial';
   const wUnit = isImperial ? 'lb' : 'kg';
-  const wDisplay = isImperial ? Math.round(weightKg * 2.20462) : weightKg;
+  const toDisplay = (kg: number) => (isImperial ? Math.round(kg * 2.20462) : Math.round(kg));
+  const wDisplay = toDisplay(weightKg);
+
+  const openWeightEditor = () => {
+    haptic('tick');
+    setDraftWeight(String(wDisplay));
+    setEditingWeight(true);
+  };
+  const saveWeight = () => {
+    const n = parseFloat(draftWeight.replace(',', '.'));
+    if (!isNaN(n) && n > 0) {
+      const kg = isImperial ? n / 2.20462 : n;
+      setWeightOverrideKg(Math.max(30, Math.min(300, Math.round(kg * 10) / 10)));
+      haptic('light');
+    }
+    setEditingWeight(false);
+  };
 
   // Build events + sample concentration curves whenever inputs change.
   const { events, compounds, samples, maxC } = useMemo(() => {
@@ -125,7 +163,9 @@ export function SerumLevelsView() {
         </Text>
       </View>
 
-      {/* Apple Health weight chip — sync button is cosmetic, just toggles label */}
+      {/* Body-weight chip — the real input that scales the serum-level model.
+          Tap Edit for an inline stepper. (No Apple Health sync: real HealthKit
+          is iOS-native work that needs a dev/EAS build — deferred, not faked.) */}
       <View
         style={{
           backgroundColor: colors.card,
@@ -144,14 +184,14 @@ export function SerumLevelsView() {
             width: 30,
             height: 30,
             borderRadius: 8,
-            backgroundColor: 'rgba(251,113,133,0.18)',
+            backgroundColor: colors.emDim,
             borderWidth: 1,
-            borderColor: 'rgba(251,113,133,0.32)',
+            borderColor: colors.emLine,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <Icon name="heart" size={14} color="#fb7185" />
+          <Icon name="trend" size={14} color={colors.em} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text
@@ -163,36 +203,136 @@ export function SerumLevelsView() {
               letterSpacing: -0.115,
             }}
           >
-            Weight · {wDisplay} {wUnit}
+            Body weight · {wDisplay} {wUnit}
           </Text>
           <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 1 }}>
-            {showHealth ? 'Synced from Apple Health' : 'Manual entry · tap to sync'}
+            {synced ? 'Synced from your logged weight' : 'Used to model your serum levels'}
           </Text>
         </View>
         <Pressable
-          onPress={() => setShowHealth(true)}
-          style={{
-            backgroundColor: showHealth ? 'rgba(251,113,133,0.12)' : colors.surface,
-            borderWidth: 1,
-            borderColor: showHealth ? 'rgba(251,113,133,0.32)' : colors.border,
-            borderRadius: 8,
-            paddingVertical: 6,
-            paddingHorizontal: 10,
-          }}
+          onPress={openWeightEditor}
+          hitSlop={6}
+          style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingVertical: 12, paddingHorizontal: 16, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Text
-            style={{
-              fontSize: 10.5,
-              fontWeight: '700',
-              fontFamily: fonts.bold,
-              color: showHealth ? '#fb7185' : colors.text,
-              letterSpacing: -0.105,
-            }}
-          >
-            {showHealth ? 'Synced' : 'Sync'}
-          </Text>
+          <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Edit</Text>
         </Pressable>
       </View>
+
+      {/* Body-weight editor — direct entry + a sync-back chip, instead of the
+          old one-pound-per-tap stepper. */}
+      {editingWeight && (
+        <Modal visible transparent animationType="slide" onRequestClose={() => setEditingWeight(false)}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+              <Pressable style={{ flex: 1 }} onPress={() => setEditingWeight(false)} />
+              <View
+                style={{
+                  backgroundColor: colors.surface,
+                  borderTopLeftRadius: 24,
+                  borderTopRightRadius: 24,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  paddingHorizontal: 20,
+                  paddingTop: 14,
+                  paddingBottom: 32,
+                  gap: 12,
+                }}
+              >
+                <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center' }} />
+                <View>
+                  <Text style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.45 }}>
+                    Body weight
+                  </Text>
+                  <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 2 }}>
+                    Scales the serum-level model. Heavier body, lower modelled concentration.
+                  </Text>
+                </View>
+
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    backgroundColor: colors.bg,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 11,
+                    paddingHorizontal: 14,
+                  }}
+                >
+                  <TextInput
+                    value={draftWeight}
+                    onChangeText={setDraftWeight}
+                    keyboardType="decimal-pad"
+                    autoFocus
+                    placeholder={String(wDisplay)}
+                    placeholderTextColor={colors.muted}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 14,
+                      fontSize: 22,
+                      fontWeight: '800',
+                      fontFamily: fonts.mono,
+                      color: colors.white,
+                      letterSpacing: -0.4,
+                    }}
+                  />
+                  <Text style={{ fontSize: 13, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>
+                    {wUnit}
+                  </Text>
+                </View>
+
+                {latestLoggedKg != null && (
+                  <Pressable
+                    onPress={() => {
+                      haptic('light');
+                      setWeightOverrideKg(null);
+                      setEditingWeight(false);
+                    }}
+                    hitSlop={6}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 7,
+                      backgroundColor: colors.emDim,
+                      borderWidth: 1,
+                      borderColor: colors.emLine,
+                      borderRadius: 11,
+                      paddingVertical: 12,
+                      minHeight: 44,
+                    }}
+                  >
+                    <Icon name="trend" size={14} color={colors.em} />
+                    <Text style={{ fontSize: 13, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                      Use my logged weight ({toDisplay(latestLoggedKg)} {wUnit})
+                    </Text>
+                  </Pressable>
+                )}
+
+                <Pressable
+                  onPress={saveWeight}
+                  style={{
+                    backgroundColor: colors.em,
+                    borderRadius: 12,
+                    paddingVertical: 16,
+                    minHeight: 52,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+                    Save
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
+      )}
 
       {events.length === 0 ? (
         <View
@@ -278,18 +418,19 @@ export function SerumLevelsView() {
                     <Pressable
                       key={d}
                       onPress={() => setWindowDays(d)}
+                      hitSlop={6}
                       style={{
                         backgroundColor: active ? colors.em : colors.surface,
                         borderWidth: 1,
                         borderColor: active ? 'transparent' : colors.border,
                         borderRadius: 7,
-                        paddingVertical: 4,
-                        paddingHorizontal: 8,
+                        paddingVertical: 9,
+                        paddingHorizontal: 12,
                       }}
                     >
                       <Text
                         style={{
-                          fontSize: 10,
+                          fontSize: 12.5,
                           fontWeight: '700',
                           fontFamily: fonts.mono,
                           color: active ? '#000' : colors.mutedHi,
@@ -364,7 +505,7 @@ export function SerumLevelsView() {
                   y={PAD_T - 4}
                   fontSize={8}
                   fill={colors.em}
-                  fontFamily="monospace"
+                  fontFamily="GeistMono-Regular"
                   textAnchor="middle"
                   fontWeight="700"
                 >
@@ -390,7 +531,7 @@ export function SerumLevelsView() {
                           y={H - 6}
                           fontSize={8}
                           fill={colors.mutedHi}
-                          fontFamily="monospace"
+                          fontFamily="GeistMono-Regular"
                           textAnchor="middle"
                         >
                           {d > 0 ? `+${d}d` : `${d}d`}
@@ -610,10 +751,6 @@ export function SerumLevelsView() {
           </View>
         </>
       )}
-      {/* Keep setter referenced so usePersistentState stays type-clean. The
-          weight is currently editable via the Profile screen; future work
-          will wire a direct stepper here. */}
-      {weightKg < 0 ? <Text onPress={() => setWeightKg(82)}>reset</Text> : null}
     </View>
   );
 }

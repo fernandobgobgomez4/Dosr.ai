@@ -2,11 +2,12 @@
 // the web build's <App> component held (App.jsx.txt:18470+). Each screen reads
 // what it needs via useAppData(); AsyncStorage persistence is handled by
 // usePersistentState. New fields are added here as screens are ported.
-import React, { createContext, useCallback, useContext, useMemo } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { usePersistentState } from './storage';
+import { localDateStr } from './dates';
 import type { Dose } from './streak';
 import type { SymptomEntry, CustomSymptom } from './symptoms';
-import type { WeightEntry, LiftSession, CustomExercise } from './lifts';
+import type { WeightEntry, LiftSession, CustomExercise, ProgressPhoto } from './lifts';
 import type { BloodworkDraw } from '../components/BloodworkUploadSheet';
 import type { SiteLog } from './sites';
 import { GOALS_DEFAULT, type FoodLog, type Goals, type Food } from './foods';
@@ -47,8 +48,9 @@ export type SocialPost = {
   id: string;
   authorId: string; // "self" — the only author until a friend backend exists
   body?: string;
-  image?: string;
-  attached?: string | null; // attached community-template id
+  image?: string; // legacy — kept for back-compat with rows written pre-0015
+  images?: string[]; // multi-image posts (up to 5). Prefer this over `image`.
+  attached?: string | null; // attached stack id (stringified Protocol.id) — pre-polish posts may still reference COMMUNITY_TEMPLATES ids and silently won't resolve
   likes: number;
   comments: number;
   time?: string;
@@ -121,6 +123,7 @@ type AppDataValue = {
   customCompounds: CustomCompound[];
   setCustomCompounds: (c: CustomCompound[]) => void; // whole-array replace, for cloud hydration
   addCustomCompound: (c: Omit<CustomCompound, 'id'> & { id?: number }) => void;
+  removeCustomCompound: (id: number) => void;
 
   posts: SocialPost[];
   setPosts: (p: SocialPost[]) => void; // whole-array replace, for cloud hydration
@@ -170,6 +173,8 @@ type AppDataValue = {
   setLiftSessions: React.Dispatch<React.SetStateAction<LiftSession[]>>;
   customExercises: CustomExercise[];
   setCustomExercises: React.Dispatch<React.SetStateAction<CustomExercise[]>>;
+  progressPhotos: ProgressPhoto[];
+  setProgressPhotos: React.Dispatch<React.SetStateAction<ProgressPhoto[]>>;
 
   // Labs / bloodwork (lifted from the Labs screen for cloud sync).
   bloodworkDraws: BloodworkDraw[];
@@ -190,6 +195,8 @@ type AppDataValue = {
   setNutritionGoals: React.Dispatch<React.SetStateAction<Goals>>;
   water: number;
   setWater: React.Dispatch<React.SetStateAction<number>>;
+  waterDate: string; // local day-key the `water` count belongs to ('' = never set)
+  setWaterDate: React.Dispatch<React.SetStateAction<string>>;
   foodFavorites: string[];
   setFoodFavorites: React.Dispatch<React.SetStateAction<string[]>>;
 
@@ -264,6 +271,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [customExercises, setCustomExercises, customExercisesHydrated] = usePersistentState<
     CustomExercise[]
   >('customExercises', []);
+  const [progressPhotos, setProgressPhotos, progressPhotosHydrated] = usePersistentState<
+    ProgressPhoto[]
+  >('progressPhotos', []);
   const [bloodworkDraws, setBloodworkDraws, bloodworkDrawsHydrated] = usePersistentState<
     BloodworkDraw[]
   >('bloodworkDraws', []);
@@ -281,7 +291,53 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     'nutritionGoals',
     GOALS_DEFAULT,
   );
-  const [water, setWater, waterHydrated] = usePersistentState<number>('water', 0);
+  // ── Water: a single daily counter that resets at LOCAL midnight ─────────────
+  // Deliberately NOT per-day history (no water log per date) — this is the
+  // minimum needed to stop the counter accumulating forever. `waterDate` is the
+  // local day-key the stored count belongs to; any read or write on a different
+  // day starts over at 0.
+  const [waterRaw, setWaterRaw, waterHydrated] = usePersistentState<number>('water', 0);
+  const [waterDate, setWaterDate, waterDateHydrated] = usePersistentState<string>('waterDate', '');
+
+  // Read side: a count from an earlier day reads as 0 immediately, without
+  // waiting for the normalizing effect below to commit.
+  const water = waterDate === localDateStr() ? waterRaw : 0;
+
+  // Keep the day-key readable from inside the setState updater without making
+  // setWater's identity depend on it (it would re-create on every day change).
+  const waterDateRef = useRef(waterDate);
+  useEffect(() => {
+    waterDateRef.current = waterDate;
+  }, [waterDate]);
+
+  // Normalize storage once hydrated so the stale count doesn't linger on disk
+  // (and so the cloud push mirrors the reset rather than yesterday's number).
+  useEffect(() => {
+    if (!waterHydrated || !waterDateHydrated) return;
+    const today = localDateStr();
+    if (waterDate === today) return;
+    waterDateRef.current = today;
+    setWaterDate(today);
+    if (waterRaw !== 0) setWaterRaw(0);
+  }, [waterHydrated, waterDateHydrated, waterDate, waterRaw, setWaterDate, setWaterRaw]);
+
+  const setWater = useCallback<React.Dispatch<React.SetStateAction<number>>>(
+    (action) => {
+      const today = localDateStr();
+      // Rolled over since the stored count was written (incl. the first-ever
+      // write, where waterDate is ''): the increment applies to a fresh 0.
+      const rolled = waterDateRef.current !== today;
+      if (rolled) {
+        waterDateRef.current = today;
+        setWaterDate(today);
+      }
+      setWaterRaw((prev) => {
+        const base = rolled ? 0 : prev;
+        return typeof action === 'function' ? (action as (p: number) => number)(base) : action;
+      });
+    },
+    [setWaterRaw, setWaterDate],
+  );
   const [foodFavorites, setFoodFavorites, foodFavoritesHydrated] = usePersistentState<string[]>(
     'foodFavorites',
     [],
@@ -321,7 +377,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   // ── Protocol actions ───────────────────────────────────────────────────────
   const addProtocol = useCallback(
     (p: Omit<Protocol, 'id'> & { id?: number }) => {
-      setProtocols((prev) => [...prev, { ...p, id: p.id ?? Date.now() }]);
+      // `p` is a full Protocol minus id; the index signature on Protocol makes
+      // Omit drop the required props from inference, so assert the known shape.
+      setProtocols((prev) => [...prev, { ...p, id: p.id ?? Date.now() } as Protocol]);
     },
     [setProtocols],
   );
@@ -365,8 +423,16 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const addCustomCompound = useCallback(
     (c: Omit<CustomCompound, 'id'> & { id?: number }) => {
-      setCustomCompounds((prev) => [...prev, { ...c, id: c.id ?? Date.now(), custom: true }]);
+      // Same index-signature caveat as addProtocol — assert the resolved shape.
+      setCustomCompounds((prev) => [
+        ...prev,
+        { ...c, id: c.id ?? Date.now(), custom: true } as CustomCompound,
+      ]);
     },
+    [setCustomCompounds],
+  );
+  const removeCustomCompound = useCallback(
+    (id: number) => setCustomCompounds((prev) => prev.filter((x) => x.id !== id)),
     [setCustomCompounds],
   );
 
@@ -485,6 +551,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       customCompounds,
       setCustomCompounds,
       addCustomCompound,
+      removeCustomCompound,
       posts,
       setPosts,
       addPost,
@@ -526,6 +593,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setLiftSessions,
       customExercises,
       setCustomExercises,
+      progressPhotos,
+      setProgressPhotos,
       bloodworkDraws,
       setBloodworkDraws,
       siteLogs,
@@ -540,6 +609,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setNutritionGoals,
       water,
       setWater,
+      waterDate,
+      setWaterDate,
       foodFavorites,
       setFoodFavorites,
       demographics,
@@ -563,6 +634,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         weightsHydrated &&
         liftSessionsHydrated &&
         customExercisesHydrated &&
+        progressPhotosHydrated &&
         bloodworkDrawsHydrated &&
         siteLogsHydrated &&
         restPeriodsHydrated &&
@@ -570,6 +642,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         nutritionCustomFoodsHydrated &&
         nutritionGoalsHydrated &&
         waterHydrated &&
+        waterDateHydrated &&
         foodFavoritesHydrated &&
         demographicsHydrated &&
         unitSystemHydrated &&
@@ -594,6 +667,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       customCompounds,
       setCustomCompounds,
       addCustomCompound,
+      removeCustomCompound,
       posts,
       setPosts,
       addPost,
@@ -635,6 +709,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setLiftSessions,
       customExercises,
       setCustomExercises,
+      progressPhotos,
+      setProgressPhotos,
       bloodworkDraws,
       setBloodworkDraws,
       siteLogs,
@@ -649,6 +725,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setNutritionGoals,
       water,
       setWater,
+      waterDate,
+      setWaterDate,
       foodFavorites,
       setFoodFavorites,
       demographics,
@@ -671,6 +749,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       weightsHydrated,
       liftSessionsHydrated,
       customExercisesHydrated,
+      progressPhotosHydrated,
       bloodworkDrawsHydrated,
       siteLogsHydrated,
       restPeriodsHydrated,

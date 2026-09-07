@@ -1,4 +1,4 @@
-// Custom bottom tab bar — five slots: Home · Social · More · Library · Profile.
+// Custom bottom tab bar — five slots: Home · Learn · More · Library · Profile.
 // All five tabs are flush. The More button is visually identical to the outer
 // four (no circle, no raise, same muted face icon).
 //
@@ -7,13 +7,12 @@
 // the button to a wedge, and wherever they release is where it navigates —
 // releasing on the button itself (no real drag) just closes. The visuals live
 // in the overlay (MoreWheel.tsx), which is non-interactive.
-import React, { useCallback, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, usePathname } from 'expo-router';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
-import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { fonts } from '../lib/theme';
@@ -26,17 +25,72 @@ import {
   WHEEL_ITEMS,
   type WheelLayout,
 } from './MoreWheel';
+import { sectorDir, setTransitionDir } from '../lib/transition';
+import { LEARN_TAB, SOCIAL_ENABLED, SOCIAL_PLACEHOLDER } from '../lib/featureFlags';
+import { emitTourEvent, isTourEventsActive } from '../lib/tourEvents';
+import { getTourFlags } from '../lib/tourFlags';
+import { registerTourRemeasureHandler, registerTourTarget } from '../lib/tourTargets';
 
-const BAR = 58;
+export const TAB_BAR_VISUAL_HEIGHT = 58;
 
-export function TabBar({ state, navigation }: BottomTabBarProps) {
+// What the second slot is, given the flags. Null = the slot is dropped and the
+// bar renders four tabs. Precedence matches the early-returns in
+// app/(tabs)/social.tsx, so the label can never describe a different screen
+// than the one the route renders.
+const SLOT_2: { label: string; icon: IconName } | null =
+  SOCIAL_ENABLED || SOCIAL_PLACEHOLDER
+    ? { label: 'Social', icon: 'users' }
+    : LEARN_TAB
+      ? { label: 'Learn', icon: 'cap' }
+      : null;
+
+// The bar's slot order, derived from the same SLOT_2 expression the render
+// uses — NOT hardcoded to 5 (defect 1). The tutorial positions its halo with:
+//   x = (TAB_SLOTS.indexOf(key) + 0.5) * (width / TAB_SLOT_COUNT)
+// indexOf === -1 means the slot doesn't exist under current flags (e.g.
+// 'social' on the 4-slot bar) and the step should degrade.
+// Must mirror the render order in the JSX below. The second slot keeps the
+// key 'social' even when the flags label it Learn — it's the same slot/route.
+export type TabSlotKey = 'home' | 'social' | 'more' | 'lib' | 'prof';
+export const TAB_SLOTS: readonly TabSlotKey[] = SLOT_2
+  ? ['home', 'social', 'more', 'lib', 'prof']
+  : ['home', 'more', 'lib', 'prof'];
+export const TAB_SLOT_COUNT = TAB_SLOTS.length;
+
+// Vertical centre of a slot's icon, measured down from the TOP of the bar.
+// Regular tabs: paddingTop 8 + 23pt icon → 19.5. The More button: paddingTop 2
+// + 38pt wrapper → 21. One hardcoded halo offset can't centre on both slot
+// types (defect 3); the tutorial computes per slot:
+//   centerY = screenH - insets.bottom - TAB_BAR_VISUAL_HEIGHT + value
+export const TAB_ICON_CENTER_FROM_TOP = {
+  tab: 8 + 23 / 2,
+  more: 2 + 38 / 2,
+} as const;
+
+// Routes that suppress the bar — startup / auth flow (mirrors MascotCorner).
+const HIDDEN_ROUTES = ['/disclaimer', '/onboarding', '/sign-in', '/sign-up'];
+
+export function TabBar() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const router = useRouter();
+  const pathname = usePathname();
   const wheel = useMoreWheel();
 
-  const activeName = state.routes[state.index]?.name;
+  // Map pathname → which bottom tab to highlight. Anything inside /more/* (or
+  // any other off-tab route) leaves no tab highlighted; the More button is
+  // always emphasized in green regardless.
+  const activeName =
+    pathname === '/'
+      ? 'index'
+      : pathname === '/social'
+        ? 'social'
+        : pathname === '/library'
+          ? 'library'
+          : pathname === '/profile'
+            ? 'profile'
+            : null;
 
   const layout = useMemo<WheelLayout>(
     () => computeWheelLayout(width, height, insets.bottom),
@@ -48,6 +102,10 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
   // a touch-and-release with no real movement resolves to "no sector" → close.
   const startRef = useRef<{ x: number; y: number } | null>(null);
   const lastHotRef = useRef(-1);
+  // True from the moment the finger lands until the wheel has been reset. It is
+  // what makes endWheel idempotent: the reset is fired from several termination
+  // paths, and only the first one that arrives does any work.
+  const gestureLiveRef = useRef(false);
 
   const sectorFor = useCallback(
     (x: number, y: number) => {
@@ -58,12 +116,36 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
     [layout],
   );
 
+  // Tour targets (steps 2/3/5 + 12): measured slot rects, never computed
+  // offsets — v1's computed tab positions are one of its confirmed bugs.
+  const moreSlotRef = useRef<View>(null);
+  const learnSlotRef = useRef<View>(null);
+  const measureTabTargets = useCallback(() => {
+    moreSlotRef.current?.measureInWindow((x, y, w, h) =>
+      registerTourTarget('tab:more', { x, y, width: w, height: h }),
+    );
+    learnSlotRef.current?.measureInWindow((x, y, w, h) =>
+      registerTourTarget('tab:learn', { x, y, width: w, height: h }),
+    );
+  }, []);
+  useEffect(() => {
+    registerTourRemeasureHandler('tab', measureTabTargets);
+    return () => {
+      registerTourRemeasureHandler('tab', null);
+      registerTourTarget('tab:more', null);
+      registerTourTarget('tab:learn', null);
+    };
+  }, [measureTabTargets]);
+
   const beginWheel = useCallback(
     (x: number, y: number) => {
       startRef.current = { x, y };
       lastHotRef.current = -1;
+      gestureLiveRef.current = true;
       haptic('light');
       wheel.open();
+      // Tour steps 3 + 5 fade the scrim out while the wheel is the focus.
+      emitTourEvent('wheel:opened');
     },
     [wheel],
   );
@@ -80,40 +162,103 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
     [sectorFor, wheel],
   );
 
+  // The one and only reset. Every termination path funnels here — a clean
+  // release, a failed or cancelled gesture, and a plain tap that never dragged.
+  // Close + full reset happen unconditionally, before the selection branch, so
+  // no outcome can leave the wheel stuck open. Safe to call more than once per
+  // gesture: after the first call `wasLive` is false and it does nothing.
   const endWheel = useCallback(
     (x: number, y: number) => {
-      const s = sectorFor(x, y);
+      const wasLive = gestureLiveRef.current;
+      const s = wasLive ? sectorFor(x, y) : -1;
       startRef.current = null;
       lastHotRef.current = -1;
+      gestureLiveRef.current = false;
       wheel.close();
+      if (wasLive) emitTourEvent('wheel:closed');
       if (s >= 0) {
         haptic('medium');
-        router.push(`/more/${WHEEL_ITEMS[s].route}` as never);
-      } else {
+        // Step 2 teaches the wheel without using it: a wedge release counts
+        // as the tap gate and must NOT navigate (the navigation lesson is
+        // steps 3 + 5). Synchronous flag read — no re-render dependency.
+        if (getTourFlags().suppressWheelNav) {
+          emitTourEvent('target:tapped', { id: 'tab:more' });
+          return;
+        }
+        // The destination flies in from the direction of the wedge picked
+        // (settings = up, history = right, labs = left, etc.).
+        const d = sectorDir(s);
+        setTransitionDir(d.dx, d.dy);
+        const route = WHEEL_ITEMS[s].route;
+        router.push(`/more/${route}` as never);
+        // Gated tour steps advance on this. The bus hard-no-ops while the
+        // tour is inactive, so this is zero-cost for normal users.
+        emitTourEvent('wheel:released', { route });
+      } else if (wasLive) {
         haptic('soft');
+        // A plain tap — or open-and-release on no wedge — on the More
+        // button: step 2's tap gate. No-op while the tour is inactive.
+        emitTourEvent('target:tapped', { id: 'tab:more' });
       }
     },
     [sectorFor, wheel, router],
   );
 
+  // The three handlers above are rebuilt whenever the wheel's state changes
+  // (they close over `wheel`). Feeding those straight to Gesture.Pan() handed
+  // GestureDetector a brand-new config on the very first frame of the touch and
+  // again on every wedge change, forcing RNGH to swap its UI-thread callbacks
+  // mid-gesture. Route them through a ref instead so the Gesture object below
+  // is built exactly once and is never churned while a finger is down.
+  const handlersRef = useRef({ beginWheel, trackWheel, endWheel });
+  handlersRef.current = { beginWheel, trackWheel, endWheel };
+
+  const onWheelBegin = useCallback((x: number, y: number) => {
+    handlersRef.current.beginWheel(x, y);
+  }, []);
+  const onWheelTrack = useCallback((x: number, y: number) => {
+    handlersRef.current.trackWheel(x, y);
+  }, []);
+  const onWheelEnd = useCallback((x: number, y: number) => {
+    handlersRef.current.endWheel(x, y);
+  }, []);
+
   // minDistance(0) so it activates the instant the finger touches the button.
+  //
+  // The reset is wired to onFinalize rather than onEnd, because RNGH skips
+  // onEnd when a gesture fails or is cancelled — which is exactly what a tap
+  // that never drags does. onTouchesUp/onTouchesCancelled are wired to the same
+  // handler as a second, independent delivery path: those arrive as touch
+  // events while onFinalize arrives as a state-change event, so losing one
+  // still resets the wheel. endWheel is idempotent (it no-ops once its live
+  // flag is cleared), so whichever lands first wins and the other does nothing.
   const morePan = useMemo(
     () =>
       Gesture.Pan()
         .minDistance(0)
         .onBegin((e) => {
           'worklet';
-          runOnJS(beginWheel)(e.absoluteX, e.absoluteY);
+          runOnJS(onWheelBegin)(e.absoluteX, e.absoluteY);
         })
         .onUpdate((e) => {
           'worklet';
-          runOnJS(trackWheel)(e.absoluteX, e.absoluteY);
+          runOnJS(onWheelTrack)(e.absoluteX, e.absoluteY);
+        })
+        .onTouchesUp((e) => {
+          'worklet';
+          const t = e.changedTouches[0];
+          if (t) runOnJS(onWheelEnd)(t.absoluteX, t.absoluteY);
+        })
+        .onTouchesCancelled((e) => {
+          'worklet';
+          const t = e.changedTouches[0];
+          if (t) runOnJS(onWheelEnd)(t.absoluteX, t.absoluteY);
         })
         .onFinalize((e) => {
           'worklet';
-          runOnJS(endWheel)(e.absoluteX, e.absoluteY);
+          runOnJS(onWheelEnd)(e.absoluteX, e.absoluteY);
         }),
-    [beginWheel, trackWheel, endWheel],
+    [onWheelBegin, onWheelTrack, onWheelEnd],
   );
 
   const tabButton = (
@@ -143,8 +288,12 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
     </Pressable>
   );
 
+  // Hide the bar during the startup / auth flow. Placed AFTER all hooks so
+  // rules-of-hooks isn't violated when the pathname changes.
+  if (HIDDEN_ROUTES.includes(pathname)) return null;
+
   return (
-    <View style={{ height: BAR + insets.bottom }}>
+    <View style={{ height: TAB_BAR_VISUAL_HEIGHT + insets.bottom }}>
       <View
         style={{
           position: 'absolute',
@@ -163,7 +312,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           left: 0,
           right: 0,
           bottom: 0,
-          height: BAR + insets.bottom,
+          height: TAB_BAR_VISUAL_HEIGHT + insets.bottom,
           paddingBottom: insets.bottom,
           flexDirection: 'row',
           alignItems: 'flex-start',
@@ -175,24 +324,48 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           'home',
           () => {
             haptic('light');
-            if (activeName !== 'index') navigation.navigate('index' as never);
+            if (activeName !== 'index') router.replace('/');
           },
           activeName === 'index',
         )}
-        {tabButton(
-          'social',
-          'Social',
-          'users',
-          () => {
-            haptic('light');
-            if (activeName !== 'social') navigation.navigate('social' as never);
-          },
-          activeName === 'social',
+        {SLOT_2 && (
+          <View
+            ref={learnSlotRef}
+            collapsable={false}
+            onLayout={measureTabTargets}
+            style={{ flex: 1 }}
+          >
+            {tabButton(
+              'social',
+              SLOT_2.label,
+              SLOT_2.icon,
+              () => {
+                haptic('light');
+                // Step 12's tap gate — during the tour the tap advances the
+                // step and must not navigate away from the step's route.
+                if (isTourEventsActive()) {
+                  emitTourEvent('target:tapped', { id: 'tab:learn' });
+                  return;
+                }
+                if (activeName !== 'social') router.replace('/social');
+              },
+              activeName === 'social',
+            )}
+          </View>
         )}
         {/* More — the signature button: a glowing green circular mascot icon,
             slightly larger than the flush tabs. Touch opens the wheel straight
             into drag mode; release picks or closes. (Glow is the approved
             exception for this core interactive element.) */}
+        {/* Measuring wrapper sits OUTSIDE the GestureDetector: RNGH manages
+            its child's ref, so a ref on that child never attaches (silent
+            measure failure — caught by the stage-4 walkthrough). */}
+        <View
+          ref={moreSlotRef}
+          collapsable={false}
+          onLayout={measureTabTargets}
+          style={{ flex: 1 }}
+        >
         <GestureDetector gesture={morePan}>
           <View
             style={{
@@ -244,13 +417,14 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
             </Text>
           </View>
         </GestureDetector>
+        </View>
         {tabButton(
           'library',
           'Library',
           'lib',
           () => {
             haptic('light');
-            if (activeName !== 'library') navigation.navigate('library' as never);
+            if (activeName !== 'library') router.replace('/library');
           },
           activeName === 'library',
         )}
@@ -260,7 +434,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           'user',
           () => {
             haptic('light');
-            if (activeName !== 'profile') navigation.navigate('profile' as never);
+            if (activeName !== 'profile') router.replace('/profile');
           },
           activeName === 'profile',
         )}

@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 
 .vercel
+
+# Deno lockfile for Supabase Edge Functions (generated locally)
+dosr-ai/deno.lock

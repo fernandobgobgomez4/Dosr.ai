@@ -4,6 +4,7 @@
 import type { Dose } from './streak';
 import type { Protocol, ProtocolItem } from './AppDataContext';
 import { LIBRARY } from './compounds';
+import { localDateStr } from './dates';
 
 // ── Parsers ──────────────────────────────────────────────────────────────────
 // Half-life strings: "~4h", "~30min", "~8d", "~13h", "~2wk" → hours.
@@ -76,7 +77,7 @@ export function buildDoseSchedule(
   // Real logged doses
   (loggedDoses || []).forEach((d) => {
     if (!d.peptide || !d.amount) return;
-    const todayStr = now.toISOString().split('T')[0];
+    const todayStr = localDateStr(now);
     const dt = new Date(`${d.date || todayStr}T${d.time || '08:00'}:00`);
     const ageHours = (now.getTime() - dt.getTime()) / 3600000;
     if (ageHours > daysBack * 24 || ageHours < -daysForward * 24) return;

@@ -8,7 +8,9 @@ import { Text, type StyleProp, type TextStyle } from 'react-native';
 type AnimatedNumberProps = {
   value: number;
   duration?: number;
-  format?: (n: number) => number;
+  // Return a string to control exact formatting (e.g. fixed decimals / trailing
+  // zeros); return a number for plain integer/decimal output. Defaults to round.
+  format?: (n: number) => number | string;
   style?: StyleProp<TextStyle>;
 };
 
@@ -18,13 +20,22 @@ export function AnimatedNumber({
   format = Math.round,
   style,
 }: AnimatedNumberProps) {
-  const [display, setDisplay] = useState(value);
+  // Initialise to the FORMATTED value — not the raw prop. Otherwise a static
+  // number (no count-up running) renders the raw float, e.g. 165 lb stored as
+  // kg and converted back shows "165.0108843537…". Formatting only kicked in
+  // during the tween before, so resting values leaked the full float.
+  const [display, setDisplay] = useState<number | string>(() => format(value));
   const fromRef = useRef(value);
 
   useEffect(() => {
     const from = fromRef.current;
     const to = value;
-    if (from === to) return;
+    // No change to tween — still make sure the resting display is formatted
+    // (covers first paint and any value that updates without animating).
+    if (from === to) {
+      setDisplay(format(value));
+      return;
+    }
 
     const t0 = Date.now();
     let raf: number;

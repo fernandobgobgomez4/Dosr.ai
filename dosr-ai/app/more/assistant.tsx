@@ -12,7 +12,9 @@
 // later is a one-spot change.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -21,6 +23,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useRouter } from 'expo-router';
 import Animated, {
   Easing,
   FadeIn,
@@ -32,16 +36,76 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
+import { useSession } from '../../lib/SessionContext';
+import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { usePersistentState } from '../../lib/storage';
 import { computeStreak } from '../../lib/streak';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { buildCoachReply, coachGreeting, type WeightEntry } from '../../lib/coachReply';
+import { EDUCATIONAL_DISCLAIMER } from '../../lib/disclaimers';
+import {
+  buildCoachReply,
+  buildCoachSuggestions,
+  coachGreeting,
+  type CoachContext,
+  type WeightEntry,
+} from '../../lib/coachReply';
+import { supabase } from '../../lib/supabase';
 import type { FoodLog, Goals } from '../../lib/foods';
 import type { LiftSession } from '../../lib/lifts';
 import type { Demographics } from '../../lib/demographics';
+import { deviceTimeZone, localDateStr } from '../../lib/dates';
 import { Mascot, type MascotPose } from '../../components/Mascot';
 import { Icon, type IconName } from '../../components/Icon';
+
+// Free-tier AI Coach allowance: messages per local calendar day. Paid users are
+// unlimited and are never counted. (Locked product spec — do not change.)
+const FREE_DAILY_LIMIT = 2;
+
+// Local calendar day as 'YYYY-MM-DD'. Uses the device's LOCAL date (not UTC) so
+// the daily cap resets at the user's own midnight, not UTC midnight.
+const todayStr = (d = new Date()) => localDateStr(d);
+
+// A prior conversation turn, in the shape the coach-reply Edge Function expects.
+type CoachTurn = { role: 'user' | 'assistant'; content: string };
+
+// Cloud coach: ask the coach-reply Edge Function (server-side Anthropic) for a
+// reply. Mirrors lib/scanBloodwork.ts's invoke pattern and never-throws contract.
+// Returns the reply string on success, or null on { reply: null }, any function
+// error, or a thrown exception — the caller then falls back to the on-device
+// buildCoachReply. NEVER throws.
+//
+// ⚠️ Only call this once the user has granted aiCoachConsent — it transmits the
+// message, conversation history, and full CoachContext to a third party.
+async function getCloudCoachReply(
+  text: string,
+  ctx: CoachContext,
+  history: CoachTurn[],
+): Promise<string | null> {
+  try {
+    const { data, error } = await supabase.functions.invoke('coach-reply', {
+      // The function runs on an always-UTC server, so it can't derive the user's
+      // calendar day itself — "doses today" would be wrong for every non-UTC
+      // user. Send the device's local day-key and IANA zone and let it use ours.
+      body: {
+        message: text,
+        history,
+        context: ctx,
+        localDate: localDateStr(),
+        timeZone: deviceTimeZone(),
+      },
+    });
+    if (error) {
+      console.warn('[coach-reply] edge function error:', error.message);
+      return null;
+    }
+    const reply = (data as { reply?: unknown })?.reply;
+    return typeof reply === 'string' && reply.trim().length > 0 ? reply : null;
+  } catch (e) {
+    console.warn('[coach-reply] call failed:', e instanceof Error ? e.message : e);
+    return null;
+  }
+}
 
 // Header-avatar component — accent-ringed circle hosting the mascot pose.
 function CoachAvatar({ size, pose }: { size: number; pose: MascotPose }) {
@@ -66,16 +130,9 @@ function CoachAvatar({ size, pose }: { size: number; pose: MascotPose }) {
   );
 }
 
-// Curated suggestion chips — verbatim from the web build's SUGGESTIONS list
-// (App.jsx:17884).
-const SUGGESTIONS: { l: string; icon: IconName }[] = [
-  { l: "What's my streak?", icon: 'flame' },
-  { l: 'Summarize my stack', icon: 'vial' },
-  { l: "How's my weight trending?", icon: 'trend' },
-  { l: 'When should I dose Ipamorelin?', icon: 'clock' },
-  { l: 'Am I hitting my calories?', icon: 'check' },
-  { l: 'Help me plan a deload', icon: 'spark' },
-];
+// Suggestion chips are generated per-user by buildCoachSuggestions() (see the
+// `suggestions` memo in the screen) — personalised to what's been logged, with
+// a shared default set for brand-new accounts.
 
 type Message = { id: string; role: 'user' | 'assistant'; text: string; ts: number };
 
@@ -112,8 +169,16 @@ function ThinkingDot({ delayMs }: { delayMs: number }) {
 
 export default function AssistantScreen() {
   const { colors } = useTheme();
+  const router = useRouter();
   // ── User context — what the coach knows about you ────────────────────────
   const { doses, protocols, userName } = useAppData();
+  // useSession() exposes `session` (not a bare userId); derive the id here.
+  // Null when signed out or before the session resolves — the persistence
+  // effects below guard on that.
+  const { session } = useSession();
+  const userId = session?.user?.id ?? null;
+  // Pro status + global paywall trigger for the free-tier daily message cap.
+  const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
   const [weights] = usePersistentState<WeightEntry[]>('weights_v2', []);
   const [liftSessions] = usePersistentState<LiftSession[]>('liftSessions_v2', []);
   const [nutritionLogs] = usePersistentState<FoodLog[]>('nutritionLogs', []);
@@ -122,7 +187,38 @@ export default function AssistantScreen() {
   const [unitSystem] = usePersistentState<string>('unitSystem', 'imperial');
   const streak = useMemo(() => computeStreak(doses), [doses]);
 
+  // ── Cloud-AI consent ────────────────────────────────────────────────────────
+  // The cloud coach sends the user's message + tracked data to Anthropic via the
+  // coach-reply Edge Function. That must NOT happen until the user explicitly
+  // agrees. Persisted under dosr_aiCoachConsent (the dosr_* prefix means account
+  // deletion wipes it, so a re-created account re-prompts). Trust the flag only
+  // once `consentHydrated` is true — mirrors the bloodwork scan-consent pattern.
+  const [aiCoachConsent, setAiCoachConsent, consentHydrated] =
+    usePersistentState<boolean>('aiCoachConsent', false);
+  const [showConsentModal, setShowConsentModal] = useState(false);
+  // The message the user tried to send before consenting, so "I Agree" can resume
+  // it without a second tap (mirrors bloodwork's pendingFromCamera).
+  const [pendingMessage, setPendingMessage] = useState<string | null>(null);
+
   const greeting = useMemo(() => coachGreeting(userName), [userName]);
+
+  // Personalised suggestion chips — recompute as the user's data changes.
+  const suggestions = useMemo(
+    () =>
+      buildCoachSuggestions({
+        userName,
+        protocols,
+        doses,
+        weights,
+        liftSessions,
+        nutritionLogs,
+        nutritionGoals,
+        streak,
+        demographics,
+        unitSystem,
+      }),
+    [userName, protocols, doses, weights, liftSessions, nutritionLogs, nutritionGoals, streak, demographics, unitSystem],
+  );
 
   const [draft, setDraft] = useState('');
   const [messages, setMessages] = useState<Message[]>(() => [
@@ -130,7 +226,17 @@ export default function AssistantScreen() {
   ]);
   const [thinking, setThinking] = useState(false);
   const [coachPose, setCoachPose] = useState<MascotPose>('happy');
+  // Free-tier daily message count for this user, date-stamped so it resets at
+  // local midnight. Loaded from AsyncStorage on mount (see effect below); only
+  // consulted/written for free users.
+  const [dailyCount, setDailyCount] = useState<{ date: string; count: number }>(() => ({
+    date: todayStr(),
+    count: 0,
+  }));
   const scrollRef = useRef<ScrollView>(null);
+  // Tracks which user's history has finished loading, so the save effect never
+  // writes one account's messages under another's key during an account switch.
+  const loadedForUid = useRef<string | null>(null);
 
   // If the userName lands after first render (hydration), refresh the seed
   // greeting in place — only as long as the user hasn't started chatting yet.
@@ -149,10 +255,105 @@ export default function AssistantScreen() {
     return () => clearTimeout(t);
   }, [messages.length, thinking]);
 
-  const send = (textOverride?: string) => {
-    const text = (textOverride ?? draft).trim();
-    if (!text || thinking) return;
+  // ── Local chat persistence (per-user, on-device only — no cloud sync) ─────
+  // Account deletion clears both this `aiCoach:${userId}` history key and the
+  // `dosr_aiCoachConsent` consent flag — handled in `handleDeleteAccount`
+  // (app/(tabs)/profile.tsx), which multiRemoves every `dosr_*` key plus the
+  // raw `aiCoach:${userId}` key. Clearing consent means a re-created account
+  // re-prompts before any data is sent to Anthropic.
+  //
+  // Load this user's saved history on mount / account switch.
+  useEffect(() => {
+    if (!userId) return; // wait for the session to resolve
+    let cancelled = false;
+    AsyncStorage.getItem(`aiCoach:${userId}`)
+      .then((raw) => {
+        if (cancelled || raw == null) return;
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setMessages(parsed as Message[]);
+          }
+        } catch {
+          // Corrupt payload — swallow and keep the seed greeting in place.
+        }
+      })
+      .catch(() => {
+        // Read failed — fall back to the in-memory seed greeting.
+      })
+      .finally(() => {
+        if (!cancelled) loadedForUid.current = userId;
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  // Persist on every change — but only once this user's load has finished
+  // (guards against cross-writing during an account switch), and never the
+  // lone seed greeting (so fresh sessions always greet until the user chats).
+  useEffect(() => {
+    if (!userId) return;
+    if (loadedForUid.current !== userId) return;
+    if (messages.length === 1 && messages[0].id === 'seed') return;
+    AsyncStorage.setItem(`aiCoach:${userId}`, JSON.stringify(messages.slice(-100))).catch(() => {});
+  }, [messages, userId]);
+
+  // ── Free-tier daily message count (per-user, on-device) ───────────────────
+  // Load this user's saved count on mount / account switch. A stored date that
+  // isn't today (stale day) is treated as 0 so the cap resets at local midnight.
+  useEffect(() => {
+    if (!userId) return; // wait for the session to resolve
+    let cancelled = false;
+    AsyncStorage.getItem(`aiCoachCount:${userId}`)
+      .then((raw) => {
+        if (cancelled || raw == null) return;
+        try {
+          const parsed = JSON.parse(raw) as { date?: string; count?: number };
+          const today = todayStr();
+          if (parsed?.date === today && typeof parsed.count === 'number') {
+            setDailyCount({ date: today, count: parsed.count });
+          } else {
+            // Stale day → reset to today / 0.
+            setDailyCount({ date: today, count: 0 });
+          }
+        } catch {
+          // Corrupt payload — keep the default (today / 0); never false-lock a user.
+        }
+      })
+      .catch(() => {
+        // Read failed — fall back to the in-memory default (today / 0).
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  // Actually send a message. ASSUMES consent is already granted — it does NOT
+  // re-check aiCoachConsent. Called from send() (consented path) and directly
+  // from the consent modal's "I Agree" (resume path); the latter must bypass the
+  // gate because setAiCoachConsent(true) hasn't committed to state yet (same
+  // reasoning as bloodwork's acceptScanConsent → startPhotoScan).
+  const deliverMessage = async (text: string) => {
+    // ── Free-tier daily cap: 2 messages per local day. Paid users are unlimited
+    // and never touch the counter. A stored date that isn't today counts as 0. ──
+    const today = todayStr();
+    const usedToday = !isPaid && dailyCount.date === today ? dailyCount.count : 0;
+    if (!isPaid && usedToday >= FREE_DAILY_LIMIT) {
+      // Out of free messages for today → open the paywall instead of sending.
+      presentPaywall();
+      return;
+    }
+
     haptic('light');
+    // Snapshot the prior turns BEFORE we append this one (setMessages is async,
+    // so `messages` here is still the pre-send array). Drop the canned seed
+    // greeting and cap the history so the payload stays bounded.
+    const history: CoachTurn[] = messages
+      .filter((m) => m.id !== 'seed')
+      .slice(-20)
+      .map((m) => ({ role: m.role, content: m.text }));
+
     const userMsg: Message = {
       id: `u${Date.now()}`,
       role: 'user',
@@ -163,37 +364,107 @@ export default function AssistantScreen() {
     setDraft('');
     setThinking(true);
     setCoachPose('thinking');
-    // Brief "thinking" delay before the grounded reply lands. The reply
-    // function is synchronous (local keyword + user-data logic). Swapping
-    // in an Anthropic API call later means turning this into an `await`
-    // against `buildCoachReply` — same signature.
-    const delay = 700 + Math.random() * 400;
-    setTimeout(() => {
-      const replyText = buildCoachReply(text, {
-        userName,
-        protocols,
-        doses,
-        weights,
-        liftSessions,
-        nutritionLogs,
-        nutritionGoals,
-        streak,
-        demographics,
-        unitSystem,
-      });
-      const reply: Message = {
-        id: `a${Date.now()}`,
-        role: 'assistant',
-        text: replyText,
-        ts: Date.now(),
-      };
-      setMessages((prev) => [...prev, reply]);
-      setThinking(false);
-      setCoachPose('happy');
-    }, delay);
+
+    // Count this message now that it's actually being sent — after the
+    // empty/in-flight guards AND the cap check (a blocked send never burns one).
+    // Free users only; paid users are never counted or persisted.
+    // entitlementsKnown guards the WRITE, not just the display: isPaid is false
+    // while the entitlement is still resolving, so without it a Pro user who
+    // sends during the cold-start window burns and persists a free-tier count
+    // that the tier they pay for is never supposed to touch.
+    if (entitlementsKnown && !isPaid) {
+      const next = { date: today, count: usedToday + 1 };
+      setDailyCount(next);
+      if (userId) {
+        AsyncStorage.setItem(`aiCoachCount:${userId}`, JSON.stringify(next)).catch(() => {});
+      }
+    }
+
+    const ctx: CoachContext = {
+      userName,
+      protocols,
+      doses,
+      weights,
+      liftSessions,
+      nutritionLogs,
+      nutritionGoals,
+      streak,
+      demographics,
+      unitSystem,
+    };
+
+    // Try the cloud coach first (real latency now replaces the old fake delay).
+    // On ANY failure it returns null and we fall back to the on-device reply, so
+    // the coach always answers — no error bubble, no empty reply.
+    const cloud = await getCloudCoachReply(text, ctx, history);
+    const replyText = cloud ?? buildCoachReply(text, ctx);
+
+    const reply: Message = {
+      id: `a${Date.now()}`,
+      role: 'assistant',
+      text: replyText,
+      ts: Date.now(),
+    };
+    setMessages((prev) => [...prev, reply]);
+    setThinking(false);
+    setCoachPose('happy');
+  };
+
+  const send = async (textOverride?: string) => {
+    const text = (textOverride ?? draft).trim();
+    if (!text || thinking) return;
+
+    // ── Cloud-AI consent gate ───────────────────────────────────────────────
+    // The cloud coach transmits the user's data to Anthropic. Until consent is
+    // granted (and hydrated), NEVER reach the function: stash the message and
+    // open the consent modal. This is the only entry point to deliverMessage
+    // from user input, so getCloudCoachReply is unreachable without consent.
+    if (!consentHydrated || !aiCoachConsent) {
+      setPendingMessage(text);
+      setShowConsentModal(true);
+      return;
+    }
+
+    await deliverMessage(text);
+  };
+
+  // "I Agree": record consent, close the modal, then resume the message the user
+  // originally tried to send — calling deliverMessage directly so we don't re-read
+  // the not-yet-committed consent flag through send()'s guard.
+  const acceptConsent = () => {
+    haptic('success');
+    setAiCoachConsent(true);
+    setShowConsentModal(false);
+    const pending = pendingMessage;
+    setPendingMessage(null);
+    if (pending) deliverMessage(pending);
+  };
+
+  // "Not now" / backdrop / onRequestClose: close WITHOUT granting consent and
+  // WITHOUT sending. The pending message is discarded; nothing leaves the device.
+  const dismissConsent = () => {
+    setShowConsentModal(false);
+    setPendingMessage(null);
   };
 
   const canSend = !!draft.trim() && !thinking;
+
+  // The input bar needs only its own breathing room. The TabBar is a FLOW
+  // element — a sibling below <RootStack/> in app/_layout.tsx whose outer View
+  // is TAB_BAR_VISUAL_HEIGHT + insets.bottom tall — so this screen is already
+  // laid out above it. Re-reserving that height here paid for the bar twice
+  // and left ~104px of dead space under the input.
+  const [kbVisible, setKbVisible] = useState(false);
+  useEffect(() => {
+    const showEv = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEv = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const s = Keyboard.addListener(showEv, () => setKbVisible(true));
+    const h = Keyboard.addListener(hideEv, () => setKbVisible(false));
+    return () => {
+      s.remove();
+      h.remove();
+    };
+  }, []);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
@@ -212,6 +483,24 @@ export default function AssistantScreen() {
             paddingBottom: 12,
           }}
         >
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              backgroundColor: colors.sub,
+              borderWidth: 1,
+              borderColor: colors.border,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
+          </Pressable>
           <CoachAvatar size={56} pose={thinking ? 'thinking' : coachPose} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text
@@ -364,7 +653,7 @@ export default function AssistantScreen() {
               contentContainerStyle={{ gap: 5, paddingRight: 4 }}
               keyboardShouldPersistTaps="handled"
             >
-              {SUGGESTIONS.map((s, i) => (
+              {suggestions.map((s, i) => (
                 <Animated.View key={s.l} entering={FadeIn.duration(280).delay(i * 30)}>
                   <Pressable
                     onPress={() => {
@@ -373,23 +662,24 @@ export default function AssistantScreen() {
                       send(s.l);
                     }}
                     disabled={thinking}
+                    hitSlop={6}
                     style={{
                       backgroundColor: colors.surface,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 14,
-                      paddingVertical: 6,
-                      paddingHorizontal: 10,
+                      paddingVertical: 9,
+                      paddingHorizontal: 12,
                       flexDirection: 'row',
                       alignItems: 'center',
                       gap: 5,
                       opacity: thinking ? 0.5 : 1,
                     }}
                   >
-                    <Icon name={s.icon} size={11} color={colors.mutedHi} />
+                    <Icon name={s.icon as IconName} size={11} color={colors.mutedHi} />
                     <Text
                       style={{
-                        fontSize: 11,
+                        fontSize: 12.5,
                         color: colors.text,
                         fontWeight: '600',
                         fontFamily: fonts.bold,
@@ -405,6 +695,21 @@ export default function AssistantScreen() {
           </View>
         )}
 
+        {/* Persistent disclaimer — visible the whole session, not just at the start */}
+        <Text
+          style={{
+            fontSize: 9.5,
+            color: colors.muted,
+            textAlign: 'center',
+            fontFamily: fonts.regular,
+            paddingHorizontal: 24,
+            paddingTop: 2,
+            paddingBottom: 6,
+          }}
+        >
+          {EDUCATIONAL_DISCLAIMER}
+        </Text>
+
         {/* ── Input bar ────────────────────────────────────────────── */}
         <View
           style={{
@@ -413,7 +718,7 @@ export default function AssistantScreen() {
             gap: 7,
             paddingHorizontal: 16,
             paddingTop: 6,
-            paddingBottom: 12,
+            paddingBottom: kbVisible ? 10 : 12,
             borderTopWidth: 1,
             borderTopColor: colors.sub,
             backgroundColor: colors.bg,
@@ -445,6 +750,7 @@ export default function AssistantScreen() {
           <Pressable
             onPress={() => send()}
             disabled={!canSend}
+            hitSlop={6}
             style={{
               width: 38,
               height: 38,
@@ -466,6 +772,122 @@ export default function AssistantScreen() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+
+      {/* ── Cloud-AI consent modal ─────────────────────────────────────────
+          Mirrors the bloodwork scan-consent bottom sheet. Gates every cloud
+          coach call: getCloudCoachReply is unreachable until "I Agree" sets
+          aiCoachConsent. */}
+      {showConsentModal && (
+        <Modal visible transparent animationType="slide" onRequestClose={dismissConsent}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+            {/* Backdrop tap = dismiss (NOT consent) */}
+            <Pressable style={{ flex: 1 }} onPress={dismissConsent} />
+            <View
+              style={{
+                backgroundColor: colors.surface,
+                borderTopLeftRadius: 24,
+                borderTopRightRadius: 24,
+                borderWidth: 1,
+                borderColor: colors.border,
+                paddingTop: 22,
+                paddingHorizontal: 20,
+                paddingBottom: 28,
+              }}
+            >
+              <View
+                style={{
+                  width: 40,
+                  height: 4,
+                  borderRadius: 2,
+                  backgroundColor: colors.border,
+                  alignSelf: 'center',
+                  marginBottom: 18,
+                }}
+              />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 12 }}>
+                <Icon name={'spark' as IconName} size={18} color={colors.em} strokeWidth={2} />
+                <Text
+                  style={{
+                    fontSize: 17,
+                    fontWeight: '800',
+                    color: colors.white,
+                    fontFamily: fonts.bold,
+                    letterSpacing: -0.3,
+                  }}
+                >
+                  AI Coach uses cloud AI
+                </Text>
+              </View>
+              <Text
+                style={{
+                  fontSize: 13,
+                  color: colors.text,
+                  fontFamily: fonts.regular,
+                  lineHeight: 20,
+                  marginBottom: 10,
+                }}
+              >
+                To answer your questions, the AI Coach sends your message and your relevant tracked
+                data — including your protocols, dose logs, body weight, training and nutrition logs,
+                streak, and basic profile details (age/sex/weight) — to Anthropic, a third-party AI
+                provider, through our secure server. Your conversation history is included so the
+                coach has context.
+              </Text>
+              <Text
+                style={{
+                  fontSize: 11.5,
+                  color: colors.mutedHi,
+                  fontFamily: fonts.regular,
+                  lineHeight: 17,
+                  marginBottom: 18,
+                }}
+              >
+                Your data is sent only to generate coach replies. You can keep using the rest of the
+                app without this.
+              </Text>
+              <Pressable
+                onPress={acceptConsent}
+                style={{
+                  backgroundColor: colors.em,
+                  borderRadius: 12,
+                  paddingVertical: 15,
+                  minHeight: 50,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 14.5,
+                    fontWeight: '800',
+                    color: '#000',
+                    fontFamily: fonts.bold,
+                    letterSpacing: -0.13,
+                  }}
+                >
+                  I Agree
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={dismissConsent}
+                style={{
+                  paddingVertical: 13,
+                  minHeight: 44,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginTop: 6,
+                }}
+              >
+                <Text
+                  style={{ fontSize: 13, fontWeight: '700', color: colors.mutedHi, fontFamily: fonts.bold }}
+                >
+                  Not now
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </Modal>
+      )}
     </SafeAreaView>
   );
 }

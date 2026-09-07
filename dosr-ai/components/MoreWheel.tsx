@@ -1,69 +1,91 @@
 // More wheel — radial tool launcher rendered as a full-screen overlay.
 //
-// Shape: a full circle of 9 colour-coded SVG wedges around a dark centre hub
-// that wears the mascot face inside a glowing green ring. Clockwise from top:
-// Settings · Calc · History · Sites · Safety · Progress · Labs · Food · AI Coach.
+// Shape: a full circle of 8 dark SVG wedges (#13131a bodies) around a dark
+// centre hub. Each tool's colour shows only as a thin neon outline + glow on its
+// wedge, matching the web build (src/App.jsx RadialMoreMenu). Clockwise from top:
+// Settings · Calc · History · Sites · Safety · Progress · Labs · Food.
+// (AI Coach is NOT on the wheel — the corner mascot opens it, like the web.)
 //
 // Interaction (the gesture itself lives on the More tab button — see
 // TabBar.tsx — so the whole thing is ONE fluid motion):
 //   1. Finger touches the More button → the wheel opens instantly (onPressIn).
-//   2. Drag toward a wedge → that wedge brightens + glows under the finger.
+//   2. Drag toward a wedge → that wedge tints, brightens its outline, glows, and
+//      pops outward with a bouncy spring under the finger.
 //   3. Release on a wedge → navigate. Release on the hub / More button with no
 //      real drag → close without navigating.
 //
-// Standing rules: solid/SVG-gradient fills, Geist fonts, Reanimated. GLOW is an
-// approved exception for THIS component only (a core interactive element).
+// Standing rules: solid/SVG fills, Geist fonts, Reanimated. GLOW is an approved
+// exception for THIS component only (a core interactive element).
 import React, {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../lib/ThemeContext';
 import { fonts } from '../lib/theme';
 import { Icon, type IconName } from './Icon';
 
-export type WheelItem = { route: string; l: string; sub: string; c: string; ic: IconName };
+export type WheelItem = { route: string; l: string; c: string; ic: IconName };
 
-// 9 tools, clockwise from top. Colours are a muted/earthy palette (kept a touch
-// dark on purpose) so the icon + label read brightly against their own wedge.
-// AI Coach lives here now (also still reachable via the corner mascot).
+// 8 tools, clockwise from top. Vibrant palette lifted from the web build so the
+// neon outline + glow read brightly against the dark wedge bodies.
 export const WHEEL_ITEMS: WheelItem[] = [
-  { route: 'settings',  l: 'Settings', sub: 'Units, accent, layout',             c: '#54c2b2', ic: 'face' },
-  { route: 'calc',      l: 'Calc',     sub: 'Recon, blend, convert, cost',       c: '#3fbf6a', ic: 'calc' },
-  { route: 'history',   l: 'History',  sub: 'Doses + calendar heatmap',          c: '#c2a23f', ic: 'check' },
-  { route: 'sites',     l: 'Sites',    sub: 'Body map, rotation, lipo warnings', c: '#8b8fd6', ic: 'body' },
-  { route: 'safety',    l: 'Safety',   sub: 'Symptoms + stack interactions',     c: '#dc8a6a', ic: 'warn' },
-  { route: 'progress',  l: 'Progress', sub: 'Body comp, weight, lifts',          c: '#8ccc4a', ic: 'trend' },
-  { route: 'labs',      l: 'Labs',     sub: 'Bloodwork + lab tracking',          c: '#d07a44', ic: 'droplet' },
-  { route: 'food',      l: 'Food',     sub: 'Macros, hydration, food log',       c: '#dd9138', ic: 'flame' },
-  { route: 'assistant', l: 'AI Coach', sub: 'Chat with your peptide coach',      c: '#3fc2c2', ic: 'spark' },
+  { route: 'settings', l: 'Settings', c: '#a78bfa', ic: 'face' },
+  { route: 'calc',     l: 'Calc',     c: '#10b981', ic: 'calc' },
+  { route: 'history',  l: 'History',  c: '#f59e0b', ic: 'check' },
+  { route: 'sites',    l: 'Sites',    c: '#a855f7', ic: 'body' },
+  { route: 'safety',   l: 'Safety',   c: '#fb7185', ic: 'warn' },
+  { route: 'progress', l: 'Progress', c: '#84cc16', ic: 'trend' },
+  { route: 'labs',     l: 'Labs',     c: '#ef4444', ic: 'droplet' },
+  { route: 'food',     l: 'Food',     c: '#f97316', ic: 'flame' },
 ];
 
 // ── Dial geometry ──────────────────────────────────────────────────────────
-const N = WHEEL_ITEMS.length; // 9
-const SECTOR_DEG = 360 / N; // 40° per wedge
-const GAP_DEG = 3; // thin dark separator between wedges
-const INNER_R = 58; // inner radius of the wedge ring
-const OUTER_R = 132; // outer radius
-const HUB_R = 48; // dark centre hub (cancel zone)
-const LABEL_R = 110; // label sits near the outer rim
-const ICON_R = 84; // icon sits between hub and label
-const GLOW_PAD = 24; // extra SVG canvas room for the glow bloom
+const N = WHEEL_ITEMS.length; // 8
+const SECTOR_DEG = 360 / N; // 45° per wedge
+// Full-size dial with big, easy-to-press tiles; pulled low (small bottom gap,
+// below) so it sits near the thumb for one-handed use.
+const INNER_R = 74; // inner radius of the wedge ring
+const OUTER_R = 168; // outer radius
+const HUB_R = 58; // dark centre hub (cancel zone) — hosts the mascot face
+const CONTENT_R = 121; // radius where each tile's icon+label stack is centred
+const GLOW_PAD = 26; // extra SVG canvas room for the glow bloom
 const SVG = (OUTER_R + GLOW_PAD) * 2; // square canvas
-const SVG_C = SVG / 2; // canvas centre (== wheel centre in local coords)
+export const SVG_C = SVG / 2; // canvas centre (== wheel centre in local coords)
+
+// Bouncy "pop" applied to the hot wedge — it lifts outward along its own
+// mid-angle and scales up, springing into place. Tight + snappy for response.
+const POP = 14; // outward travel in px
+const POP_SCALE = 0.08; // extra scale at full pop
+const POP_SPRING = { damping: 12, stiffness: 260, mass: 0.5 } as const;
+
+// Open/close springs. The dial "peeks" up into place on touch and springs back
+// down on release, so even an instant tap gets visible feedback.
+const OPEN_SPRING = { damping: 16, stiffness: 340, mass: 0.6 } as const;
+const CLOSE_SPRING = { damping: 22, stiffness: 300, mass: 0.55 } as const;
+const PEEK_LIFT = 14; // px the dial rises through as it opens
+// Hard backstop for the unmount: if the close spring is interrupted and never
+// reports completion, this still tears the overlay down.
+const CLOSE_SETTLE_MS = 450;
+// A tap is over in a handful of ms. Hold the wheel open at least this long so
+// the peek + spring-back is always seen, and so open/close can never collapse
+// into a single React batch (which would render nothing at all).
+const MIN_OPEN_MS = 150;
 
 // Hit-test band + a movement dead zone so a touch that never really drags
 // resolves to "no sector" (→ close, not navigate).
@@ -72,7 +94,7 @@ const HIT_OUTER = OUTER_R + 24;
 export const DRAG_THRESHOLD = 16;
 
 const TAB_BAR_VISIBLE = 58;
-const WHEEL_BOTTOM_GAP = 30; // gap between the dial's bottom and the tab bar top
+const WHEEL_BOTTOM_GAP = 8; // dial sits low, just above the tab bar, near the thumb
 
 export type WheelLayout = { cx: number; cy: number };
 
@@ -97,7 +119,7 @@ export function sectorAt(absX: number, absY: number, layout: WheelLayout): numbe
   const r = Math.hypot(dx, dy);
   if (r < HIT_INNER || r > HIT_OUTER) return -1;
   const ang = (Math.atan2(dy, dx) * 180) / Math.PI; // 0° = +x, +90° = down
-  let i = Math.round((ang + 90) / SECTOR_DEG); // wedge centres at -90 + i*40
+  let i = Math.round((ang + 90) / SECTOR_DEG); // wedge centres at -90 + i*SECTOR_DEG
   i = ((i % N) + N) % N;
   return i;
 }
@@ -121,24 +143,34 @@ function annular(ri: number, ro: number, a0: number, a1: number): string {
   );
 }
 
-const SECTORS = WHEEL_ITEMS.map((it, i) => {
+// No gap between wedges — adjacent wedges share an edge (their neon outlines
+// form the hairline between them, like the web build).
+//
+// Exported (with SVG_C above) so the tutorial can compute wedge screen
+// positions without duplicating the geometry:
+//   const { cx, cy } = computeWheelLayout(width, height, insets.bottom);
+//   const x = cx - SVG_C + SECTORS[i].cpx;
+//   const y = cy - SVG_C + SECTORS[i].cpy;
+export const SECTORS = WHEEL_ITEMS.map((it, i) => {
   const center = -90 + i * SECTOR_DEG;
-  const a0 = center - SECTOR_DEG / 2 + GAP_DEG / 2;
-  const a1 = center + SECTOR_DEG / 2 - GAP_DEG / 2;
-  const lab = polar(SVG_C, SVG_C, LABEL_R, center);
-  const ico = polar(SVG_C, SVG_C, ICON_R, center);
+  const a0 = center - SECTOR_DEG / 2;
+  const a1 = center + SECTOR_DEG / 2;
+  const cp = polar(SVG_C, SVG_C, CONTENT_R, center); // single icon+label anchor
+  const rad = (center * Math.PI) / 180;
   return {
     item: it,
     path: annular(INNER_R, OUTER_R, a0, a1),
-    // Two expanding, fading bloom layers behind the hot wedge → soft glow.
-    glow1: annular(INNER_R - 8, OUTER_R + 13, a0 - 2, a1 + 2),
-    glow2: annular(INNER_R - 14, OUTER_R + 22, a0 - 4, a1 + 4),
-    labX: lab.x,
-    labY: lab.y,
-    icoX: ico.x,
-    icoY: ico.y,
+    // Two expanding bloom layers behind the hot wedge → soft neon glow.
+    glow1: annular(INNER_R - 8, OUTER_R + 13, a0, a1),
+    glow2: annular(INNER_R - 14, OUTER_R + 22, a0, a1),
+    cpx: cp.x,
+    cpy: cp.y,
+    dirX: Math.cos(rad), // outward unit direction (pop + eye tracking)
+    dirY: Math.sin(rad),
   };
 });
+
+export type WheelSector = (typeof SECTORS)[number];
 
 // ── Context ──────────────────────────────────────────────────────────────────
 type MoreWheelValue = {
@@ -160,14 +192,44 @@ export function MoreWheelProvider({ children }: { children: React.ReactNode }) {
   const [active, setActive] = useState(false);
   const [hot, setHotState] = useState(-1);
 
+  // A quick tap can deliver begin+end within a few ms. Left alone, React
+  // coalesces setActive(true)+setActive(false) into "no change", bails out of
+  // rendering entirely, and the tap produces NO feedback — which is what the
+  // App Store reviewer saw. Holding the wheel open for MIN_OPEN_MS forces the
+  // open commit to land, so a tap always peeks and springs back.
+  const openedAtRef = useRef(0);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancelPendingClose = useCallback(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
   const open = useCallback(() => {
+    cancelPendingClose();
+    openedAtRef.current = Date.now();
     setHotState(-1);
     setActive(true);
-  }, []);
+  }, [cancelPendingClose]);
+
   const close = useCallback(() => {
-    setActive(false);
+    cancelPendingClose();
     setHotState(-1);
-  }, []);
+    const elapsed = Date.now() - openedAtRef.current;
+    if (elapsed >= MIN_OPEN_MS) {
+      setActive(false);
+      return;
+    }
+    closeTimerRef.current = setTimeout(() => {
+      closeTimerRef.current = null;
+      setActive(false);
+    }, MIN_OPEN_MS - elapsed);
+  }, [cancelPendingClose]);
+
+  useEffect(() => cancelPendingClose, [cancelPendingClose]);
+
   const setHot = useCallback((n: number) => setHotState(n), []);
 
   const value = useMemo<MoreWheelValue>(
@@ -180,55 +242,127 @@ export function MoreWheelProvider({ children }: { children: React.ReactNode }) {
 // ── Overlay (purely visual — the gesture lives on the More button) ───────────
 export function MoreWheelOverlay() {
   const { colors } = useTheme();
-  const { active, hot } = useMoreWheel();
+  const { active, hot, close } = useMoreWheel();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
   const [mounted, setMounted] = useState(false);
   const openness = useSharedValue(0);
 
+  // Pop animation for the hot wedge: pop = 0..1 amount, (dx,dy) = outward dir.
+  const pop = useSharedValue(0);
+  const dx = useSharedValue(0);
+  const dy = useSharedValue(0);
+
+  // Read inside the settle callback so an interrupted close (re-open mid
+  // spring-back) can't unmount a wheel that is open again.
+  const activeRef = useRef(active);
+  activeRef.current = active;
+
+  // `force` is the timeout path: it tears the overlay down on the sole
+  // condition that the wheel is closed. The spring path additionally checks
+  // that nothing has re-opened underneath it (openness climbing again), so a
+  // re-press mid spring-back doesn't unmount a wheel that's on its way up.
+  const settleClosed = useCallback((force: boolean) => {
+    if (activeRef.current) return;
+    if (!force && openness.value > 0.01) return;
+    setMounted(false);
+    // Wheel is fully down — clear every animated value so the next open
+    // always starts from a known-good state.
+    pop.value = 0;
+    dx.value = 0;
+    dy.value = 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (active) {
       setMounted(true);
-      openness.value = withTiming(1, { duration: 140, easing: Easing.out(Easing.quad) });
-    } else if (mounted) {
-      openness.value = withTiming(
-        0,
-        { duration: 100, easing: Easing.in(Easing.quad) },
-        (finished) => {
-          if (finished) runOnJS(setMounted)(false);
-        },
-      );
+      // Peek: spring up + expand into place, and keep following the hold.
+      openness.value = withSpring(1, OPEN_SPRING);
+      return;
     }
+    // Spring back closed. The unmount is driven by the spring's completion AND
+    // by a timeout: an interrupted spring reports finished === false, and if
+    // that were the only teardown path the full-screen scrim would be stranded
+    // on screen with pointerEvents disabled — i.e. a soft-locked app.
+    openness.value = withSpring(0, CLOSE_SPRING, () => {
+      runOnJS(settleClosed)(false);
+    });
+    pop.value = withTiming(0, { duration: 70, easing: Easing.in(Easing.quad) });
+    const t = setTimeout(() => settleClosed(true), CLOSE_SETTLE_MS);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
+
+  useEffect(() => {
+    if (hot >= 0) {
+      const s = SECTORS[hot];
+      dx.value = withSpring(s.dirX, POP_SPRING);
+      dy.value = withSpring(s.dirY, POP_SPRING);
+      pop.value = withSpring(1, POP_SPRING);
+    } else {
+      pop.value = withTiming(0, { duration: 70 });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hot]);
 
   const layout = useMemo(
     () => computeWheelLayout(width, height, insets.bottom),
     [width, height, insets.bottom],
   );
 
-  // Scale radiates from the dial centre (the group is centred on cx,cy).
+  // Scale radiates from the dial centre (the group is centred on cx,cy); the
+  // dial also lifts through PEEK_LIFT as it opens, so a press that never drags
+  // still reads as "peek up, fall back".
   const groupStyle = useAnimatedStyle(() => ({
     opacity: openness.value,
-    transform: [{ scale: 0.86 + 0.14 * openness.value }],
+    transform: [
+      { translateY: (1 - openness.value) * PEEK_LIFT },
+      { scale: 0.86 + 0.14 * openness.value },
+    ],
   }));
   const backdropStyle = useAnimatedStyle(() => ({ opacity: openness.value }));
+  // The hot wedge layer (wedge + icon + label) lifts outward and scales up.
+  const popStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: dx.value * POP * pop.value },
+      { translateY: dy.value * POP * pop.value },
+      { scale: 1 + POP_SCALE * pop.value },
+    ],
+  }));
 
   if (!mounted) return null;
 
   const hotItem = hot >= 0 ? WHEEL_ITEMS[hot] : null;
+  const hubAccent = hotItem ? hotItem.c : colors.em;
+  // Pupil offset — the mascot's eyes look toward the wedge under the finger.
+  const eyePx = hot >= 0 ? SECTORS[hot].dirX * 2.6 : 0;
+  const eyePy = hot >= 0 ? SECTORS[hot].dirY * 2.6 : 0;
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {/* Backdrop scrim — kept dark so the wheel reads vibrant against it. */}
-      <Animated.View
-        style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5,6,8,0.9)' }, backdropStyle]}
-      />
+    <View style={StyleSheet.absoluteFill} pointerEvents={active ? 'auto' : 'none'}>
+      {/* Backdrop scrim — kept dark so the wheel reads vibrant against it.
+          It is also the guaranteed escape: while the wheel is open, a tap
+          anywhere (backdrop, hub, or dial) closes it, so the overlay can never
+          strand the app even if a gesture fails to deliver its end. Everything
+          drawn above it is pointerEvents="none" so taps fall through to here.
+          It does NOT open the wheel — that stays hold·drag·release only. */}
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={close}
+        accessibilityRole="button"
+        accessibilityLabel="Close menu"
+      >
+        <Animated.View
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5,6,8,0.9)' }, backdropStyle]}
+        />
+      </Pressable>
 
-      {/* Hot-tool label, screen-top */}
+      {/* Hot-tool label, screen-top (name only — no description). */}
       {hotItem && (
         <View
+          pointerEvents="none"
           style={{
             position: 'absolute',
             top: insets.top + 56,
@@ -245,21 +379,12 @@ export function MoreWheelOverlay() {
               color: hotItem.c,
               fontFamily: fonts.bold,
               letterSpacing: -0.55,
+              textShadowColor: hotItem.c + '88',
+              textShadowOffset: { width: 0, height: 0 },
+              textShadowRadius: 14,
             }}
           >
             {hotItem.l}
-          </Text>
-          <Text
-            style={{
-              fontSize: 11.5,
-              color: colors.mutedHi,
-              fontFamily: fonts.regular,
-              marginTop: 4,
-              fontWeight: '500',
-              textAlign: 'center',
-            }}
-          >
-            {hotItem.sub}
           </Text>
         </View>
       )}
@@ -267,122 +392,142 @@ export function MoreWheelOverlay() {
       {/* Dial group — origin at the top-left of the SVG canvas; SVG + label
           overlays share these local coords so they line up exactly. */}
       <Animated.View
+        pointerEvents="none"
         style={[
           { position: 'absolute', left: layout.cx - SVG_C, top: layout.cy - SVG_C, width: SVG, height: SVG },
           groupStyle,
         ]}
       >
         <Svg width={SVG} height={SVG}>
-          <Defs>
-            {/* Glossy white sheen on the hot wedge, brightest near the inner edge. */}
-            <RadialGradient
-              id="hotSheen"
-              cx={SVG_C}
-              cy={SVG_C}
-              r={OUTER_R}
-              gradientUnits="userSpaceOnUse"
-            >
-              <Stop offset="0.45" stopColor="#ffffff" stopOpacity="0.22" />
-              <Stop offset="1" stopColor="#ffffff" stopOpacity="0" />
-            </RadialGradient>
-          </Defs>
+          {/* Dark wedge bodies — the accent shows only as a thin neon outline.
+              All 8 are drawn (incl. the hot one) so its socket stays filled
+              when the bright copy pops out above it. */}
+          {SECTORS.map((s) => (
+            <Path
+              key={s.item.route}
+              d={s.path}
+              fill="#13131a"
+              stroke={s.item.c}
+              strokeWidth={0.8}
+              strokeOpacity={0.42}
+            />
+          ))}
 
-          {/* Inactive wedges — each filled with its own colour (muted, slightly
-              dark), thin dark separators between them. */}
-          {SECTORS.map((s, i) =>
-            i === hot ? null : (
-              <Path
-                key={s.item.route}
-                d={s.path}
-                fill={s.item.c}
-                fillOpacity={0.42}
-                stroke="#0b0d0c"
-                strokeWidth={1.4}
-              />
-            ),
-          )}
-
-          {/* Hot wedge — glow bloom behind, then a bright fill + sheen on top. */}
-          {hotItem && (
-            <>
-              <Path d={SECTORS[hot].glow2} fill={hotItem.c} opacity={0.16} />
-              <Path d={SECTORS[hot].glow1} fill={hotItem.c} opacity={0.28} />
-              <Path d={SECTORS[hot].path} fill={hotItem.c} fillOpacity={0.97} />
-              <Path d={SECTORS[hot].path} fill="url(#hotSheen)" />
-            </>
-          )}
-
-          {/* Centre hub — green glow ring, dark disc, mascot face. */}
-          <Circle cx={SVG_C} cy={SVG_C} r={HUB_R + 11} fill={colors.em} opacity={0.07} />
-          <Circle cx={SVG_C} cy={SVG_C} r={HUB_R + 5} fill={colors.em} opacity={0.13} />
-          <Circle cx={SVG_C} cy={SVG_C} r={HUB_R} fill="#0b0d0c" stroke={colors.em} strokeWidth={2} />
-          <Circle cx={SVG_C - 6} cy={SVG_C - 3} r={2.1} fill="#e2e8e0" />
-          <Circle cx={SVG_C + 6} cy={SVG_C - 3} r={2.1} fill="#e2e8e0" />
+          {/* Centre hub — accent glow ring (tints to the hot tool), dark disc,
+              and the mascot's face. The pupils shift toward whichever wedge is
+              held, so the mascot "looks at" the option under your finger. */}
+          <Circle cx={SVG_C} cy={SVG_C} r={HUB_R + 13} fill={hubAccent} opacity={0.07} />
+          <Circle cx={SVG_C} cy={SVG_C} r={HUB_R + 6} fill={hubAccent} opacity={0.13} />
+          <Circle cx={SVG_C} cy={SVG_C} r={HUB_R} fill="#0b0d0c" stroke={hubAccent} strokeWidth={2} />
+          {/* eyes (sclera) — smaller, tighter face (dial + tiles stay full size) */}
+          <Circle cx={SVG_C - 11} cy={SVG_C - 6} r={4.8} fill="#e8ece8" />
+          <Circle cx={SVG_C + 11} cy={SVG_C - 6} r={4.8} fill="#e8ece8" />
+          {/* pupils — offset toward the held wedge */}
+          <Circle cx={SVG_C - 11 + eyePx} cy={SVG_C - 6 + eyePy} r={2.3} fill="#0b0d0c" />
+          <Circle cx={SVG_C + 11 + eyePx} cy={SVG_C - 6 + eyePy} r={2.3} fill="#0b0d0c" />
+          {/* smile — a touch happier when a tool is held */}
           <Path
-            d={`M ${SVG_C - 7} ${SVG_C + 3} Q ${SVG_C} ${SVG_C + 9} ${SVG_C + 7} ${SVG_C + 3}`}
-            stroke="#e2e8e0"
+            d={
+              hot >= 0
+                ? `M ${SVG_C - 8} ${SVG_C + 9} Q ${SVG_C} ${SVG_C + 16} ${SVG_C + 8} ${SVG_C + 9}`
+                : `M ${SVG_C - 7} ${SVG_C + 10} Q ${SVG_C} ${SVG_C + 14} ${SVG_C + 7} ${SVG_C + 10}`
+            }
+            stroke="#e8ece8"
             strokeWidth={2}
             strokeLinecap="round"
             fill="none"
           />
         </Svg>
 
-        {/* Icon (inner) + label (outer) overlays, one per wedge. */}
-        {SECTORS.map((s, i) => {
-          const isHot = i === hot;
-          const tint = isHot ? '#0a0a0e' : s.item.c;
-          return (
-            <React.Fragment key={s.item.route}>
-              <View
+        {/* Each tile is one icon-above-label stack, centred on the wedge's
+            mid-angle at CONTENT_R — so every tile has identical icon↔text
+            spacing. The hot one renders in the popped layer so it lifts. */}
+        {SECTORS.map((s, i) =>
+          i === hot ? null : (
+            <View
+              key={s.item.route}
+              style={{
+                position: 'absolute',
+                left: s.cpx - 38,
+                top: s.cpy - 25,
+                width: 76,
+                height: 50,
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 4,
+              }}
+            >
+              <Icon name={s.item.ic} size={26} color={s.item.c} strokeWidth={1.9} />
+              <Text
+                numberOfLines={1}
                 style={{
-                  position: 'absolute',
-                  left: s.icoX - 15,
-                  top: s.icoY - 15,
-                  width: 30,
-                  height: 30,
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  fontSize: 11.5,
+                  fontWeight: '800',
+                  fontFamily: fonts.bold,
+                  letterSpacing: -0.1,
+                  color: s.item.c,
+                  opacity: 0.85,
                 }}
               >
-                <Icon
-                  name={s.item.ic}
-                  size={21}
-                  color={tint}
-                  strokeWidth={isHot ? 2.4 : 1.9}
-                  filled={isHot}
-                />
-              </View>
-              <View
+                {s.item.l}
+              </Text>
+            </View>
+          ),
+        )}
+
+        {/* Hot wedge — glow bloom + tinted body + bright outline + icon + label,
+            all lifting outward together with the bouncy pop. */}
+        {hotItem && (
+          <Animated.View style={[StyleSheet.absoluteFill, popStyle]}>
+            <Svg width={SVG} height={SVG}>
+              <Path d={SECTORS[hot].glow2} fill={hotItem.c} opacity={0.18} />
+              <Path d={SECTORS[hot].glow1} fill={hotItem.c} opacity={0.3} />
+              <Path d={SECTORS[hot].path} fill={hotItem.c} fillOpacity={0.16} />
+              <Path
+                d={SECTORS[hot].path}
+                fill="none"
+                stroke={hotItem.c}
+                strokeWidth={1.8}
+                strokeOpacity={1}
+              />
+            </Svg>
+            <View
+              style={{
+                position: 'absolute',
+                left: SECTORS[hot].cpx - 38,
+                top: SECTORS[hot].cpy - 25,
+                width: 76,
+                height: 50,
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 4,
+              }}
+            >
+              <Icon name={hotItem.ic} size={28} color={hotItem.c} strokeWidth={2.4} filled />
+              <Text
+                numberOfLines={1}
                 style={{
-                  position: 'absolute',
-                  left: s.labX - 34,
-                  top: s.labY - 9,
-                  width: 68,
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  fontSize: 12,
+                  fontWeight: '800',
+                  fontFamily: fonts.bold,
+                  letterSpacing: -0.1,
+                  color: hotItem.c,
                 }}
               >
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    fontSize: 10.5,
-                    fontWeight: '800',
-                    fontFamily: fonts.bold,
-                    letterSpacing: -0.1,
-                    color: tint,
-                  }}
-                >
-                  {s.item.l}
-                </Text>
-              </View>
-            </React.Fragment>
-          );
-        })}
+                {hotItem.l}
+              </Text>
+            </View>
+          </Animated.View>
+        )}
       </Animated.View>
 
-      {/* Instruction text below the wheel. */}
-      {!hotItem && (
+      {/* Instruction text below the wheel. Gated on `active` so it vanishes
+          the instant the wheel starts closing — it used to sit at full
+          opacity through the whole close spring, leaving stray gray text on
+          screen for up to half a second after release. */}
+      {active && !hotItem && (
         <View
+          pointerEvents="none"
           style={{
             position: 'absolute',
             bottom: insets.bottom + TAB_BAR_VISIBLE + 16,

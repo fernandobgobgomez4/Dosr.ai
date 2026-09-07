@@ -14,10 +14,11 @@ import {
   View,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { runOnJS } from 'react-native-reanimated';
+import Animated, { runOnJS } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { fonts } from '../lib/theme';
+import { useSelectPop } from './SelectPop';
 import {
   ACTIVITY_FACTORS,
   GOAL_FACTORS,
@@ -94,6 +95,241 @@ function AgeSlider({
         />
       </View>
     </GestureDetector>
+  );
+}
+
+// ── Gender chip — ♂/♀ symbol + label; pops on select ─────────────────────────
+function GenderChip({
+  symbol,
+  label,
+  selected,
+  onPress,
+  colors,
+}: {
+  symbol: string;
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  colors: ReturnType<typeof useTheme>['colors'];
+}) {
+  const popStyle = useSelectPop(selected);
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        flex: 1,
+        backgroundColor: selected ? colors.em : colors.card,
+        borderWidth: 1,
+        borderColor: selected ? 'transparent' : colors.border,
+        borderRadius: 11,
+        paddingVertical: 12,
+        paddingHorizontal: 6,
+        minHeight: 44,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+      }}
+    >
+      <Animated.View
+        style={[
+          { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+          popStyle,
+        ]}
+      >
+        <Text style={{ fontSize: 15, color: selected ? '#000' : colors.text }}>{symbol}</Text>
+        <Text
+          style={{
+            fontSize: 12,
+            fontWeight: '800',
+            fontFamily: fonts.bold,
+            color: selected ? '#000' : colors.text,
+            letterSpacing: -0.12,
+          }}
+        >
+          {label}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+// ── Unit pill — single label (ft/cm, lb/kg); pops on select ───────────────────
+function UnitPill({
+  label,
+  selected,
+  onPress,
+  colors,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  colors: ReturnType<typeof useTheme>['colors'];
+}) {
+  const popStyle = useSelectPop(selected);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
+      style={{
+        backgroundColor: selected ? colors.em : 'transparent',
+        borderRadius: 5,
+        paddingVertical: 4,
+        paddingHorizontal: 9,
+      }}
+    >
+      <Animated.View style={popStyle}>
+        <Text
+          style={{
+            fontSize: 10,
+            fontWeight: '800',
+            fontFamily: fonts.mono,
+            letterSpacing: 0.4,
+            textTransform: 'uppercase',
+            color: selected ? '#000' : colors.mutedHi,
+          }}
+        >
+          {label}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+// ── Activity chip — label + sub + multiplier; pops on select ──────────────────
+function ActivityChip({
+  label,
+  sub,
+  mult,
+  selected,
+  onPress,
+  colors,
+}: {
+  label: string;
+  sub: string;
+  mult: number;
+  selected: boolean;
+  onPress: () => void;
+  colors: ReturnType<typeof useTheme>['colors'];
+}) {
+  const popStyle = useSelectPop(selected);
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        backgroundColor: selected ? colors.emDim : colors.card,
+        borderWidth: 1,
+        borderColor: selected ? colors.emLine : colors.border,
+        borderRadius: 10,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+      }}
+    >
+      <Animated.View
+        style={[
+          { flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+          popStyle,
+        ]}
+      >
+        <View style={{ flex: 1 }}>
+          <Text
+            style={{
+              fontSize: 13,
+              fontWeight: '700',
+              fontFamily: fonts.bold,
+              color: selected ? colors.em : colors.white,
+              letterSpacing: -0.13,
+            }}
+          >
+            {label}
+          </Text>
+          <Text
+            style={{
+              fontSize: 10.5,
+              color: colors.mutedHi,
+              marginTop: 1,
+              fontFamily: fonts.regular,
+              fontWeight: '500',
+            }}
+          >
+            {sub}
+          </Text>
+        </View>
+        <Text
+          style={{
+            fontSize: 10,
+            color: selected ? colors.em : colors.mutedHi,
+            fontFamily: fonts.mono,
+            fontWeight: '700',
+            letterSpacing: 0.5,
+          }}
+        >
+          ×{mult}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+// ── Goal chip — label + sub; pops on select ───────────────────────────────────
+function GoalChip({
+  label,
+  sub,
+  selected,
+  onPress,
+  colors,
+}: {
+  label: string;
+  sub: string;
+  selected: boolean;
+  onPress: () => void;
+  colors: ReturnType<typeof useTheme>['colors'];
+}) {
+  const popStyle = useSelectPop(selected);
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        flex: 1,
+        backgroundColor: selected ? colors.em : colors.card,
+        borderWidth: 1,
+        borderColor: selected ? 'transparent' : colors.border,
+        borderRadius: 11,
+        paddingVertical: 10,
+        paddingHorizontal: 6,
+        alignItems: 'center',
+      }}
+    >
+      <Animated.View style={[{ alignItems: 'center' }, popStyle]}>
+        <Text
+          style={{
+            fontSize: 12,
+            fontWeight: '800',
+            fontFamily: fonts.bold,
+            color: selected ? '#000' : colors.text,
+            letterSpacing: -0.18,
+          }}
+        >
+          {label}
+        </Text>
+        <Text
+          style={{
+            fontSize: 9,
+            fontWeight: '600',
+            fontFamily: fonts.regular,
+            color: selected ? '#000' : colors.mutedHi,
+            marginTop: 2,
+            opacity: selected ? 0.85 : 1,
+            textAlign: 'center',
+          }}
+        >
+          {sub}
+        </Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -257,13 +493,14 @@ export function DemographicsSheet({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 9,
-                    width: 32,
-                    height: 32,
+                    borderRadius: 10,
+                    width: 40,
+                    height: 40,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -335,7 +572,7 @@ export function DemographicsSheet({
                         lineHeight: 14.7,
                       }}
                     >
-                      You must be 18 or older to use DOSR.AI.
+                      You must be 18 or older to use DOSR-AI.
                     </Text>
                   </View>
                 )}
@@ -350,41 +587,16 @@ export function DemographicsSheet({
                       { id: 'male' as const, l: 'Male', e: '♂' },
                       { id: 'female' as const, l: 'Female', e: '♀' },
                     ]
-                  ).map((g) => {
-                    const sel = gender === g.id;
-                    return (
-                      <Pressable
-                        key={g.id}
-                        onPress={() => setGender(g.id)}
-                        style={{
-                          flex: 1,
-                          backgroundColor: sel ? colors.em : colors.card,
-                          borderWidth: 1,
-                          borderColor: sel ? 'transparent' : colors.border,
-                          borderRadius: 11,
-                          paddingVertical: 11,
-                          paddingHorizontal: 6,
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 6,
-                        }}
-                      >
-                        <Text style={{ fontSize: 15, color: sel ? '#000' : colors.text }}>{g.e}</Text>
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            fontWeight: '800',
-                            fontFamily: fonts.bold,
-                            color: sel ? '#000' : colors.text,
-                            letterSpacing: -0.12,
-                          }}
-                        >
-                          {g.l}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                  ).map((g) => (
+                    <GenderChip
+                      key={g.id}
+                      symbol={g.e}
+                      label={g.l}
+                      selected={gender === g.id}
+                      onPress={() => setGender(g.id)}
+                      colors={colors}
+                    />
+                  ))}
                 </View>
               </View>
 
@@ -410,34 +622,15 @@ export function DemographicsSheet({
                       padding: 3,
                     }}
                   >
-                    {(['ft', 'cm'] as const).map((u) => {
-                      const sel = heightUnit === u;
-                      return (
-                        <Pressable
-                          key={u}
-                          onPress={() => setHeightUnit(u)}
-                          style={{
-                            backgroundColor: sel ? colors.em : 'transparent',
-                            borderRadius: 5,
-                            paddingVertical: 4,
-                            paddingHorizontal: 9,
-                          }}
-                        >
-                          <Text
-                            style={{
-                              fontSize: 10,
-                              fontWeight: '800',
-                              fontFamily: fonts.mono,
-                              letterSpacing: 0.4,
-                              textTransform: 'uppercase',
-                              color: sel ? '#000' : colors.mutedHi,
-                            }}
-                          >
-                            {u}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
+                    {(['ft', 'cm'] as const).map((u) => (
+                      <UnitPill
+                        key={u}
+                        label={u}
+                        selected={heightUnit === u}
+                        onPress={() => setHeightUnit(u)}
+                        colors={colors}
+                      />
+                    ))}
                   </View>
                 </View>
                 {heightUnit === 'ft' ? (
@@ -502,34 +695,15 @@ export function DemographicsSheet({
                       padding: 3,
                     }}
                   >
-                    {(['lb', 'kg'] as const).map((u) => {
-                      const sel = weightUnit === u;
-                      return (
-                        <Pressable
-                          key={u}
-                          onPress={() => setWeightUnit(u)}
-                          style={{
-                            backgroundColor: sel ? colors.em : 'transparent',
-                            borderRadius: 5,
-                            paddingVertical: 4,
-                            paddingHorizontal: 9,
-                          }}
-                        >
-                          <Text
-                            style={{
-                              fontSize: 10,
-                              fontWeight: '800',
-                              fontFamily: fonts.mono,
-                              letterSpacing: 0.4,
-                              textTransform: 'uppercase',
-                              color: sel ? '#000' : colors.mutedHi,
-                            }}
-                          >
-                            {u}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
+                    {(['lb', 'kg'] as const).map((u) => (
+                      <UnitPill
+                        key={u}
+                        label={u}
+                        selected={weightUnit === u}
+                        onPress={() => setWeightUnit(u)}
+                        colors={colors}
+                      />
+                    ))}
                   </View>
                 </View>
                 <View style={numCard}>
@@ -554,62 +728,17 @@ export function DemographicsSheet({
                 <Text style={LS}>Activity level</Text>
                 <View style={{ gap: 6 }}>
                   {(Object.entries(ACTIVITY_FACTORS) as [ActivityId, (typeof ACTIVITY_FACTORS)[ActivityId]][]).map(
-                    ([id, a]) => {
-                      const sel = activity === id;
-                      return (
-                        <Pressable
-                          key={id}
-                          onPress={() => setActivity(id)}
-                          style={{
-                            backgroundColor: sel ? colors.emDim : colors.card,
-                            borderWidth: 1,
-                            borderColor: sel ? colors.emLine : colors.border,
-                            borderRadius: 10,
-                            paddingVertical: 10,
-                            paddingHorizontal: 12,
-                            flexDirection: 'row',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                          }}
-                        >
-                          <View style={{ flex: 1 }}>
-                            <Text
-                              style={{
-                                fontSize: 13,
-                                fontWeight: '700',
-                                fontFamily: fonts.bold,
-                                color: sel ? colors.em : colors.white,
-                                letterSpacing: -0.13,
-                              }}
-                            >
-                              {a.l}
-                            </Text>
-                            <Text
-                              style={{
-                                fontSize: 10.5,
-                                color: colors.mutedHi,
-                                marginTop: 1,
-                                fontFamily: fonts.regular,
-                                fontWeight: '500',
-                              }}
-                            >
-                              {a.sub}
-                            </Text>
-                          </View>
-                          <Text
-                            style={{
-                              fontSize: 10,
-                              color: sel ? colors.em : colors.mutedHi,
-                              fontFamily: fonts.mono,
-                              fontWeight: '700',
-                              letterSpacing: 0.5,
-                            }}
-                          >
-                            ×{a.v}
-                          </Text>
-                        </Pressable>
-                      );
-                    },
+                    ([id, a]) => (
+                      <ActivityChip
+                        key={id}
+                        label={a.l}
+                        sub={a.sub}
+                        mult={a.v}
+                        selected={activity === id}
+                        onPress={() => setActivity(id)}
+                        colors={colors}
+                      />
+                    ),
                   )}
                 </View>
               </View>
@@ -618,50 +747,16 @@ export function DemographicsSheet({
               <View style={{ marginBottom: 22 }}>
                 <Text style={LS}>Goal</Text>
                 <View style={{ flexDirection: 'row', gap: 7 }}>
-                  {(Object.entries(GOAL_FACTORS) as [GoalId, (typeof GOAL_FACTORS)[GoalId]][]).map(([id, g]) => {
-                    const sel = goalSel === id;
-                    return (
-                      <Pressable
-                        key={id}
-                        onPress={() => setGoalSel(id)}
-                        style={{
-                          flex: 1,
-                          backgroundColor: sel ? colors.em : colors.card,
-                          borderWidth: 1,
-                          borderColor: sel ? 'transparent' : colors.border,
-                          borderRadius: 11,
-                          paddingVertical: 10,
-                          paddingHorizontal: 6,
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            fontWeight: '800',
-                            fontFamily: fonts.bold,
-                            color: sel ? '#000' : colors.text,
-                            letterSpacing: -0.18,
-                          }}
-                        >
-                          {g.l}
-                        </Text>
-                        <Text
-                          style={{
-                            fontSize: 9,
-                            fontWeight: '600',
-                            fontFamily: fonts.regular,
-                            color: sel ? '#000' : colors.mutedHi,
-                            marginTop: 2,
-                            opacity: sel ? 0.85 : 1,
-                            textAlign: 'center',
-                          }}
-                        >
-                          {g.sub.split(' (')[0]}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                  {(Object.entries(GOAL_FACTORS) as [GoalId, (typeof GOAL_FACTORS)[GoalId]][]).map(([id, g]) => (
+                    <GoalChip
+                      key={id}
+                      label={g.l}
+                      sub={g.sub.split(' (')[0]}
+                      selected={goalSel === id}
+                      onPress={() => setGoalSel(id)}
+                      colors={colors}
+                    />
+                  ))}
                 </View>
               </View>
 
@@ -671,14 +766,16 @@ export function DemographicsSheet({
                 disabled={!valid}
                 style={{
                   backgroundColor: valid ? colors.em : colors.sub,
-                  paddingVertical: 13,
+                  paddingVertical: 16,
+                  minHeight: 52,
                   borderRadius: 11,
                   alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <Text
                   style={{
-                    fontSize: 13.5,
+                    fontSize: 15,
                     fontWeight: '800',
                     fontFamily: fonts.bold,
                     color: valid ? '#000' : colors.muted,

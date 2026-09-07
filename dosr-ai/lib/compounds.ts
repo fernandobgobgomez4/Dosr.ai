@@ -42,6 +42,7 @@ export const CATEGORIES: Category[] = [
   { id: 'medication', l: 'Medications', c: '#3b82f6' },
   { id: 'vitamin', l: 'Vitamins', c: '#84cc16' },
   { id: 'supplement', l: 'Supplements', c: '#06b6d4' },
+  { id: 'other', l: 'Other', c: '#71717a' },
 ];
 
 export const LIBRARY: Compound[] = [
@@ -88,6 +89,9 @@ export const LIBRARY: Compound[] = [
   { id: 14, name: 'Melanotan II', cat: 'peptide', cls: 'Melanocortin', hl: '~2h', risk: 'Medium', unit: 'mcg', route: 'SubQ',
     desc: 'Non-selective melanocortin receptor agonist. Used for tanning and appetite suppression. Titration is critical — nausea, dizziness, and flushing are universal on early doses.',
     mech: 'Agonist at MC1R (drives melanogenesis in skin for the tan), MC3R and MC4R (libido, appetite suppression, sympathetic tone). The non-selective receptor binding is why side effects are broad — and why pre-existing moles can darken or enlarge.' },
+  { id: 290, name: 'Melanotan I', cat: 'peptide', cls: 'Melanocortin', hl: '~1h', risk: 'Medium', unit: 'mcg', route: 'SubQ',
+    desc: 'α-melanocyte-stimulating hormone (α-MSH) analogue, more MC1R-selective than Melanotan II. The parent peptide of afamelanotide (Scenesse) — an FDA-approved implant for the rare photosensitivity disorder erythropoietic protoporphyria. Preferred over MT-II for tanning because the tighter MC1R selectivity brings far less of the MC4R-driven nausea, flushing, and libido effect.',
+    mech: 'Agonises the melanocortin-1 receptor (MC1R) on melanocytes, stimulating eumelanin synthesis — the same UV-independent tanning pathway as MT-II but with much greater MC1R selectivity, so appetite and sexual-arousal circuits (MC3R/MC4R) are engaged far less. Visible tanning does not confer proportional UV protection, so sunburn risk remains.' },
   { id: 15, name: 'Epithalon', cat: 'peptide', cls: 'Tetrapeptide', hl: '~1h', risk: 'Low', unit: 'mg', route: 'SubQ',
     desc: 'Russian-developed tetrapeptide (Ala-Glu-Asp-Gly) researched by the Khavinson group for longevity and pineal-gland function. Mainstream literature is sparse; Russian gerontology research has shown modest lifespan effects in animal models.',
     mech: 'Activates telomerase activity in somatic cells in vitro, slowing telomere shortening. Restores natural pineal melatonin rhythm and may improve circadian regulation. Most clinical signal comes from Russian gerontology trials, not Western RCTs.' },
@@ -267,7 +271,7 @@ export const LIBRARY: Compound[] = [
   { id: 125, name: 'Enclomiphene', cat: 'ai', cls: 'SERM', hl: '~10h', risk: 'Low', unit: 'mg', route: 'oral',
     desc: "Pure trans-isomer of clomid. Cleaner mood and vision side-effect profile because it lacks the zuclomiphene component that causes most of clomid's notable adverse effects.",
     mech: 'Selective estrogen receptor antagonist at the pituitary. Raises LH and FSH → increased endogenous testosterone production. Used as a TRT alternative in fertility-conscious or younger men who want to preserve their HPTA.' },
-  { id: 126, name: 'Raloxifene', cat: 'ai', cls: 'SERM', hl: '~32h', risk: 'Low', unit: 'mg', route: 'oral',
+  { id: 126, name: 'Raloxifene', cat: 'ai', cls: 'SERM', hl: '~32h', risk: 'Medium', unit: 'mg', route: 'oral',
     desc: 'SERM approved for osteoporosis prevention. Strong estrogen receptor antagonism specifically in breast tissue — useful for established gynecomastia where tamoxifen has failed.',
     mech: "Estrogen receptor antagonist at breast and uterine tissue, agonist at bone. The strong breast-tissue antagonism makes it better than Nolva for older, established gyno cases. Doesn't significantly affect the HPTA, so it isn't useful for PCT." },
 
@@ -460,6 +464,135 @@ export const LIBRARY: Compound[] = [
     desc: 'Endogenous polyamine that declines with age. Wheat-germ-derived extracts are the most studied for autophagy induction and lifespan support.',
     mech: 'Induces autophagy through inhibition of acetyltransferase EP300 — autophagy is the cellular cleanup process that maintains protein quality across the lifespan. Animal studies show robust lifespan extension; human data is suggestive but early.' },
 ];
+
+// Search aliases — alternate names a user is likely to type that a compound's
+// `name` doesn't already contain (brand names, gym slang, no-hyphen / alt
+// spellings, chemical synonyms). Keyed by exact compound name; folded into the
+// Library search alongside name + class. Not shown anywhere in the UI. Terms that
+// are already a substring of the name are omitted (the name search covers them).
+export const COMPOUND_ALIASES: Record<string, string[]> = {
+  // Peptides
+  'BPC-157': ['BPC', 'BPC157', 'Body Protection Compound'],
+  'TB-500': ['TB500', 'TB-4', 'TB4', 'Thymosin Beta-4'],
+  'CJC-1295 no DAC': ['CJC1295', 'Mod GRF 1-29', 'Modified GRF'],
+  'CJC-1295 DAC': ['CJC1295'],
+  Sermorelin: ['GRF 1-29', 'Geref'],
+  Tesamorelin: ['Egrifta'],
+  'HGH (Somatropin)': ['Human Growth Hormone', 'Growth Hormone'],
+  'IGF-1 LR3': ['IGF1', 'LR3', 'Long R3 IGF-1'],
+  'PT-141': ['Bremelanotide', 'Vyleesi'],
+  'Melanotan II': ['MT2', 'MT-2', 'MTII', 'Melanotan 2'],
+  'Melanotan I': ['MT1', 'MT-1', 'MTI', 'Melanotan 1', 'Afamelanotide', 'Scenesse'],
+  Epithalon: ['Epitalon', 'Epithalone'],
+  'AOD-9604': ['AOD'],
+  'GHK-Cu': ['GHK', 'Copper Peptide', 'Copper Tripeptide'],
+  Cagrilintide: ['Cagri'],
+  'Thymosin Alpha-1': ['Thymalfasin', 'Zadaxin'],
+
+  // SARMs
+  'Ostarine (MK-2866)': ['MK2866', 'Enobosarm', 'Ostabolic'],
+  'Ligandrol (LGD-4033)': ['LGD4033', 'Anabolicum'],
+  'RAD-140 (Testolone)': ['RAD140'],
+  'Cardarine (GW-501516)': ['GW501516', 'GW1516', 'Endurobol'],
+  'MK-677 (Ibutamoren)': ['MK677', 'Nutrobal'],
+  'Andarine (S4)': ['S-4', 'GTx-007'],
+  'SR9009 (Stenabolic)': ['SR-9009'],
+  S23: ['S-23'],
+
+  // Steroids
+  'Testosterone Cypionate': ['Test C', 'Test Cyp', 'Depo-Testosterone'],
+  'Testosterone Enanthate': ['Test E', 'Test Enanthate'],
+  'Testosterone Propionate': ['Test P', 'Test Prop'],
+  'Testosterone Undecanoate': ['Test U', 'Nebido', 'Aveed', 'Andriol'],
+  'Testosterone Suspension': ['Test Susp', 'Aquaviron'],
+  'Sustanon 250': ['Sust', 'Omnadren'],
+  'Trenbolone Acetate': ['Tren', 'Tren Ace', 'Finaplix'],
+  'Trenbolone Enanthate': ['Tren', 'Tren E'],
+  'Nandrolone Decanoate (Deca)': ['Deca-Durabolin', 'Deca Durabolin'],
+  'Nandrolone Phenylpropionate (NPP)': ['Durabolin'],
+  'Masteron (Drostanolone)': ['Drostanolone Propionate', 'Drostanolone Enanthate'],
+  'Primobolan (Methenolone)': ['Methenolone Enanthate', 'Methenolone Acetate'],
+  'Equipoise (Boldenone)': ['Boldenone Undecylenate'],
+  'Dianabol (Methandrostenolone)': ['Dbol', 'D-bol', 'Methandienone', 'Naposim'],
+  'Anadrol (Oxymetholone)': ['Drol', 'Anadrol-50', 'A-bombs'],
+  'Winstrol (Stanozolol)': ['Winny', 'Winnie', 'Stromba'],
+  Turinabol: ['Tbol', 'T-bol', 'Oral Turinabol'],
+  'Halotestin (Fluoxymesterone)': ['Halo'],
+  Superdrol: ['Methasterone', 'Methyldrostanolone'],
+  'DHB (1-Test Cyp)': ['Dihydroboldenone', '1-Testosterone'],
+
+  // GLP-1s
+  Semaglutide: ['Ozempic', 'Wegovy', 'Rybelsus'],
+  Tirzepatide: ['Mounjaro', 'Zepbound'],
+  Liraglutide: ['Victoza', 'Saxenda'],
+  Dulaglutide: ['Trulicity'],
+
+  // AIs / SERMs
+  Anastrozole: ['Arimidex', 'Adex'],
+  Exemestane: ['Aromasin'],
+  Letrozole: ['Femara'],
+  Tamoxifen: ['Nolvadex', 'Nolva'],
+  Clomiphene: ['Clomid'],
+  Raloxifene: ['Evista'],
+
+  // Prolactin
+  Cabergoline: ['Dostinex'],
+  Bromocriptine: ['Parlodel', 'Cycloset'],
+
+  // FGFR3
+  Vosoritide: ['Voxzogo'],
+  Infigratinib: ['Truseltiq'],
+  Erdafitinib: ['Balversa'],
+  Pemigatinib: ['Pemazyre'],
+  Futibatinib: ['Lytgobi'],
+
+  // Hormones
+  'Liothyronine (T3)': ['Cytomel'],
+  'Levothyroxine (T4)': ['Synthroid'],
+  'Insulin (Humalog)': ['Lispro'],
+  'Insulin (Humulin R)': ['Regular Insulin'],
+  Estradiol: ['Estrogen', 'E2', 'Oestradiol'],
+  DHEA: ['Dehydroepiandrosterone'],
+  HCG: ['Human Chorionic Gonadotropin', 'Pregnyl', 'Novarel', 'Ovidrel'],
+
+  // Medications
+  Metformin: ['Glucophage'],
+  Finasteride: ['Propecia', 'Proscar'],
+  Dutasteride: ['Avodart'],
+  Tadalafil: ['Cialis'],
+  Sildenafil: ['Viagra'],
+  Minoxidil: ['Rogaine'],
+  Modafinil: ['Provigil'],
+  Rapamycin: ['Sirolimus', 'Rapamune'],
+  Acarbose: ['Precose', 'Glucobay'],
+  Desmopressin: ['DDAVP'],
+  Telmisartan: ['Micardis'],
+  Lisinopril: ['Prinivil', 'Zestril'],
+
+  // Vitamins & minerals
+  'Vitamin D3': ['Cholecalciferol', 'Vit D'],
+  'Vitamin K2 (MK-7)': ['Menaquinone', 'Vit K'],
+  'Vitamin C': ['Ascorbic Acid', 'Vit C'],
+  'Vitamin B12': ['Cobalamin', 'Methylcobalamin'],
+  'Vitamin B6': ['Pyridoxine', 'P5P'],
+  'Folate (Methylated)': ['Folic Acid', 'Methylfolate', '5-MTHF', 'L-Methylfolate'],
+
+  // Supplements
+  'Omega-3 (EPA/DHA)': ['Fish Oil', 'Omega 3', 'Omega3'],
+  Ashwagandha: ['KSM-66', 'Withania'],
+  NAC: ['N-Acetylcysteine', 'N-Acetyl Cysteine', 'Acetylcysteine'],
+  TUDCA: ['Tauroursodeoxycholic Acid'],
+  'CoQ10 (Ubiquinol)': ['Coenzyme Q10', 'Ubiquinone'],
+  NMN: ['Nicotinamide Mononucleotide'],
+  'NR (Nicotinamide Riboside)': ['Niagen'],
+  'Tongkat Ali': ['Longjack', 'Eurycoma'],
+  'Alpha GPC': ['Alpha-GPC', 'Choline Alfoscerate'],
+  'Inositol (Myo)': ['Myo-Inositol', 'Myoinositol'],
+  'L-Carnitine': ['L-Carnitine L-Tartrate', 'Acetyl-L-Carnitine', 'ALCAR'],
+};
+
+// Alternate search terms for a catalogue compound (empty for customs / no aliases).
+export const compoundAliases = (name: string): string[] => COMPOUND_ALIASES[name] ?? [];
 
 // Lookup helpers.
 export const compoundByName = (name: string): Compound | undefined =>

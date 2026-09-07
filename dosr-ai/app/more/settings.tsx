@@ -1,5 +1,5 @@
 // Settings ("Personalize") — rebuilt 1:1 from the web original CustomizeScreen
-// (App.jsx:16357). Sections, in order: Units, Accent Color, Mascot, Home Layout.
+// (App.jsx:16357). Sections, in order: Units, Accent Color, Mascot.
 //
 // Faithful-conversion notes (approved substitutions for web CSS that has no
 // 1:1 React Native equivalent):
@@ -14,8 +14,8 @@
 //   - Fonts: Geist (regular/bold) for all text, Geist Mono for the unit
 //     sublabels. Only Regular + Bold Geist files are bundled, so the web's
 //     600/700/800 weights all use Geist-Bold.
-import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useEffect } from 'react';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -25,52 +25,65 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
-import { ACCENTS, fonts, type AccentKey, type Palette } from '../../lib/theme';
+import { ACCENTS, fonts, TYPE, type AccentKey, type Palette } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
 import { Icon } from '../../components/Icon';
-import Paywall from '../../components/Paywall';
+import { useRevenueCat } from '../../lib/RevenueCatContext';
+import { Toggle } from '../../components/Toggle';
+import { TimePickerField } from '../../components/TimePickerField';
+import { usePersistentState } from '../../lib/storage';
+import {
+  requestNotificationPermission,
+  scheduleDailyReminder,
+  cancelDailyReminder,
+} from '../../lib/notifications';
 
-// Hand-built 38x22 sliding-pill toggle — matches the web original's custom
-// toggle (App.jsx:16445). The knob slide + track/knob colors animate via a
-// Reanimated spring. `dim` mirrors the web's 0.6 opacity for required rows.
-function PillToggle({
-  on,
-  onToggle,
-  colors,
-  dim,
+// One accent swatch — selection ring + scale spring in, label brightens. The
+// spring's natural overshoot gives the pick a little pop; the app-wide color
+// wash itself is driven by ThemeContext when setAccentKey runs.
+function AccentSwatch({
+  base,
+  name,
+  sel,
+  onPress,
 }: {
-  on: boolean;
-  onToggle: () => void;
-  colors: Palette;
-  dim?: boolean;
+  base: string;
+  name: string;
+  sel: boolean;
+  onPress: () => void;
 }) {
-  const progress = useSharedValue(on ? 1 : 0);
+  const { colors } = useTheme();
+  const progress = useSharedValue(sel ? 1 : 0);
 
   useEffect(() => {
-    progress.value = withSpring(on ? 1 : 0, { damping: 15, stiffness: 210, mass: 0.6 });
-  }, [on, progress]);
+    progress.value = withSpring(sel ? 1 : 0, { damping: 13, stiffness: 240, mass: 0.6 });
+  }, [sel, progress]);
 
-  const trackStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(progress.value, [0, 1], [colors.sub, colors.em]),
-  }));
-  const knobStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: progress.value * 16 }],
-    backgroundColor: interpolateColor(progress.value, [0, 1], [colors.mutedHi, '#000']),
+  const circleStyle = useAnimatedStyle(() => ({
+    borderColor: interpolateColor(progress.value, [0, 1], ['rgba(255,255,255,0)', '#ffffff']),
+    transform: [{ scale: 1 + progress.value * 0.08 }],
   }));
 
   return (
-    <Pressable onPress={onToggle}>
+    <Pressable onPress={onPress} hitSlop={6} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
       <Animated.View
-        style={[{ width: 38, height: 22, borderRadius: 11, opacity: dim ? 0.6 : 1 }, trackStyle]}
+        style={[
+          { width: 38, height: 38, borderRadius: 19, backgroundColor: base, borderWidth: 2 },
+          circleStyle,
+        ]}
+      />
+      <Text
+        style={{
+          fontSize: 9.5,
+          fontFamily: fonts.bold,
+          color: sel ? colors.white : colors.mutedHi,
+          fontWeight: '700',
+          letterSpacing: 0.2,
+        }}
       >
-        <Animated.View
-          style={[
-            { position: 'absolute', top: 2, left: 2, width: 18, height: 18, borderRadius: 9 },
-            knobStyle,
-          ]}
-        />
-      </Animated.View>
+        {name}
+      </Text>
     </Pressable>
   );
 }
@@ -80,18 +93,7 @@ function SectionTitle({ text, colors }: { text: string; colors: Palette }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, marginBottom: 10 }}>
       <View style={{ width: 14, height: 1, backgroundColor: colors.em }} />
-      <Text
-        style={{
-          fontSize: 10,
-          fontFamily: fonts.bold,
-          color: colors.mutedHi,
-          fontWeight: '700',
-          letterSpacing: 1.2,
-          textTransform: 'uppercase',
-        }}
-      >
-        {text}
-      </Text>
+      <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>{text}</Text>
     </View>
   );
 }
@@ -105,48 +107,82 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { colors, accentKey, setAccentKey } = useTheme();
   const {
-    homeSections,
-    setHomeSections,
     unitSystem,
     setUnitSystem,
     mascotChatter,
     setMascotChatter,
   } = useAppData();
-  // Temporary dev-only QA entry point for the paywall (see __DEV__ row below).
-  const [showPaywall, setShowPaywall] = useState(false);
+  // Paywall access. `presentPaywall` opens the single app-wide <Paywall>
+  // rendered at the root; it drives both the production Upgrade row below
+  // (shown only to non-Pro users) and the __DEV__ QA preview row.
+  const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
 
-  // Required sections can't be hidden — toggling one keeps it visible.
-  const toggleVis = (id: string) =>
-    setHomeSections(
-      homeSections.map((s) => (s.id === id ? { ...s, visible: s.required || !s.visible } : s)),
-    );
+  // Daily reminder (local notification). Persisted under dosr_; the keys are
+  // auto-cleaned on account deletion via the dosr_ filter, so no extra cleanup.
+  const [reminderEnabled, setReminderEnabled] = usePersistentState<boolean>('reminderEnabled', false);
+  const [reminderTime, setReminderTime] = usePersistentState<string>('reminderTime', '09:00');
+
+  // TimePickerField outputs "HH:MM"; split into the numbers the scheduler wants.
+  const parseHHMM = (t: string): { hour: number; minute: number } => {
+    const [h, m] = (t || '').split(':').map((x) => parseInt(x, 10));
+    return { hour: Number.isFinite(h) ? h : 9, minute: Number.isFinite(m) ? m : 0 };
+  };
+
+  // Turning ON asks for permission FIRST and only enables if granted — the
+  // toggle never claims a reminder is on when it can't actually fire. Turning
+  // OFF cancels the scheduled reminder.
+  const handleToggleReminder = async () => {
+    if (!reminderEnabled) {
+      const granted = await requestNotificationPermission();
+      if (!granted) {
+        Alert.alert(
+          'Notifications are off',
+          'Enable them in your device Settings to use reminders.',
+        );
+        return; // keep the toggle OFF — no lying toggle
+      }
+      setReminderEnabled(true);
+      const { hour, minute } = parseHHMM(reminderTime);
+      await scheduleDailyReminder(hour, minute);
+    } else {
+      setReminderEnabled(false);
+      await cancelDailyReminder();
+    }
+  };
+
+  // Always store the new time; if the reminder is on, reschedule (the helper
+  // cancels-then-schedules, so reminders never stack).
+  const handleTimeChange = async (newTime: string) => {
+    setReminderTime(newTime);
+    if (reminderEnabled) {
+      const { hour, minute } = parseHHMM(newTime);
+      await scheduleDailyReminder(hour, minute);
+    }
+  };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 40, gap: 13 }}>
-        {/* Back button — app's standard back pattern (CompoundDetailView) */}
+      <View style={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 4 }}>
         <Pressable
           onPress={() => router.back()}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
           style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 5,
-            alignSelf: 'flex-start',
-            backgroundColor: colors.card,
+            width: 36,
+            height: 36,
+            borderRadius: 10,
+            backgroundColor: colors.sub,
             borderWidth: 1,
             borderColor: colors.border,
-            borderRadius: 10,
-            paddingVertical: 7,
-            paddingLeft: 8,
-            paddingRight: 12,
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
         >
-          <Icon name="chevL" size={14} color={colors.em} strokeWidth={2.4} />
-          <Text style={{ fontSize: 12, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
-            Back
-          </Text>
+          <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
         </Pressable>
-
+      </View>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 138, gap: 13 }}>
         {/* Header — centered per request (the web original is left-aligned) */}
         <View style={{ marginBottom: 2, alignItems: 'center' }}>
           <Text
@@ -176,6 +212,63 @@ export default function SettingsScreen() {
           </Text>
         </View>
 
+        {/* Upgrade — the always-available path to the paywall. Every other
+            trigger in the app is a usage gate (coach cap, history cutoff,
+            custom-compound cap, locked draws), so without this row a free user
+            who never hits a cap has no way to reach the purchase screen.
+            Hidden once the entitlement is active — never upsell an existing
+            Pro subscriber. Also withheld until entitlementsKnown, or that
+            promise breaks on cold start: isPaid is false while the entitlement
+            is still resolving, which flashed this upsell at paying users. */}
+        {entitlementsKnown && !isPaid && (
+          <View>
+            <SectionTitle text="Subscription" colors={colors} />
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                presentPaywall();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Upgrade to DOSR-AI Pro"
+              style={{
+                backgroundColor: colors.emDim,
+                borderWidth: 1,
+                borderColor: colors.emLine,
+                borderRadius: 14,
+                paddingVertical: 14,
+                paddingHorizontal: 14,
+                minHeight: 44,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1 }}>
+                <Icon name="spark" size={15} color={colors.em} strokeWidth={2} />
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.em }}
+                  >
+                    Upgrade to Pro
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 10.5,
+                      fontFamily: fonts.regular,
+                      color: colors.mutedHi,
+                      marginTop: 2,
+                      lineHeight: 15,
+                    }}
+                  >
+                    Unlimited coach messages, full history, and data export.
+                  </Text>
+                </View>
+              </View>
+              <Icon name="chevR" size={15} color={colors.em} strokeWidth={2.2} />
+            </Pressable>
+          </View>
+        )}
+
         {/* Developer — temporary QA entry point, dev builds only (never ships). */}
         {__DEV__ && (
           <View>
@@ -183,7 +276,7 @@ export default function SettingsScreen() {
             <Pressable
               onPress={() => {
                 haptic('light');
-                setShowPaywall(true);
+                presentPaywall();
               }}
               style={{
                 backgroundColor: colors.card,
@@ -197,11 +290,14 @@ export default function SettingsScreen() {
                 justifyContent: 'space-between',
               }}
             >
-              <Text
-                style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}
-              >
-                🧪 Preview Paywall (dev only)
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+                <Icon name="flask" size={15} color={colors.em} strokeWidth={2} />
+                <Text
+                  style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}
+                >
+                  Preview Paywall (dev only)
+                </Text>
+              </View>
               <Icon name="chevR" size={15} color={colors.muted} strokeWidth={2.2} />
             </Pressable>
           </View>
@@ -234,9 +330,11 @@ export default function SettingsScreen() {
                     flex: 1,
                     backgroundColor: sel ? colors.em : 'transparent',
                     borderRadius: 11,
-                    paddingVertical: 11,
+                    paddingVertical: 12,
                     paddingHorizontal: 6,
+                    minHeight: 44,
                     alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                 >
                   <Text
@@ -296,40 +394,103 @@ export default function SettingsScreen() {
             <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'space-between' }}>
               {(Object.keys(ACCENTS) as AccentKey[]).map((k) => {
                 const a = ACCENTS[k];
-                const sel = accentKey === k;
                 return (
-                  <Pressable
+                  <AccentSwatch
                     key={k}
-                    onPress={() => setAccentKey(k)}
-                    style={{ flex: 1, alignItems: 'center', gap: 6 }}
-                  >
-                    <View
-                      style={{
-                        width: 38,
-                        height: 38,
-                        borderRadius: 19,
-                        backgroundColor: a.base,
-                        borderWidth: 2,
-                        borderColor: sel ? '#fff' : 'transparent',
-                        transform: [{ scale: sel ? 1.05 : 1 }],
-                      }}
-                    />
-                    <Text
-                      style={{
-                        fontSize: 9.5,
-                        fontFamily: fonts.bold,
-                        color: sel ? colors.white : colors.mutedHi,
-                        fontWeight: '700',
-                        letterSpacing: 0.2,
-                      }}
-                    >
-                      {a.name}
-                    </Text>
-                  </Pressable>
+                    base={a.base}
+                    name={a.name}
+                    sel={accentKey === k}
+                    onPress={() => {
+                      haptic('light');
+                      // Pro feature: accent colors. Free users get the upsell instead
+                      // of the swap (the palette itself stays on their current accent).
+                      if (!isPaid) {
+                        presentPaywall();
+                        return;
+                      }
+                      setAccentKey(k);
+                    }}
+                  />
                 );
               })}
             </View>
           </View>
+        </View>
+
+        {/* Reminders */}
+        <View>
+          <SectionTitle text="Reminders" colors={colors} />
+          <View
+            style={{
+              backgroundColor: colors.card,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 14,
+              paddingVertical: 12,
+              paddingHorizontal: 13,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontFamily: fonts.bold,
+                  fontWeight: '700',
+                  color: colors.white,
+                  letterSpacing: -0.1,
+                }}
+              >
+                Daily reminder
+              </Text>
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontFamily: fonts.regular,
+                  color: colors.mutedHi,
+                  marginTop: 2,
+                  lineHeight: 16,
+                }}
+              >
+                A daily nudge to log your doses
+              </Text>
+            </View>
+            <Toggle on={reminderEnabled} onToggle={handleToggleReminder} />
+          </View>
+
+          {reminderEnabled && (
+            <View
+              style={{
+                backgroundColor: colors.card,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 14,
+                paddingVertical: 12,
+                paddingHorizontal: 13,
+                marginTop: 8,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontFamily: fonts.bold,
+                  fontWeight: '700',
+                  color: colors.white,
+                  letterSpacing: -0.1,
+                }}
+              >
+                Reminder time
+              </Text>
+              <View style={{ flex: 1 }}>
+                <TimePickerField value={reminderTime} onChange={handleTimeChange} />
+              </View>
+            </View>
+          )}
         </View>
 
         {/* Mascot */}
@@ -373,14 +534,7 @@ export default function SettingsScreen() {
                 callouts always show.
               </Text>
             </View>
-            <PillToggle
-              on={mascotChatter}
-              colors={colors}
-              onToggle={() => {
-                haptic('light');
-                setMascotChatter(!mascotChatter);
-              }}
-            />
+            <Toggle on={mascotChatter} onToggle={() => setMascotChatter(!mascotChatter)} />
           </View>
           <Text
             style={{
@@ -395,80 +549,7 @@ export default function SettingsScreen() {
           </Text>
         </View>
 
-        {/* Home Layout */}
-        <View>
-          <SectionTitle text="Home Layout" colors={colors} />
-          <Text
-            style={{
-              fontSize: 11,
-              fontFamily: fonts.regular,
-              color: colors.mutedHi,
-              marginBottom: 10,
-              lineHeight: 16,
-            }}
-          >
-            Toggle which sections show up on Home. Required sections always stay visible.
-          </Text>
-          <View style={{ gap: 6 }}>
-            {homeSections.map((s) => (
-              <View
-                key={s.id}
-                style={{
-                  backgroundColor: colors.card,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 11,
-                  paddingVertical: 10,
-                  paddingHorizontal: 12,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 10,
-                }}
-              >
-                <View style={{ flex: 1, opacity: s.visible ? 1 : 0.45 }}>
-                  <Text
-                    style={{
-                      fontSize: 13,
-                      fontFamily: fonts.bold,
-                      fontWeight: '700',
-                      color: colors.white,
-                      letterSpacing: -0.1,
-                    }}
-                  >
-                    {s.l}
-                    {s.required && (
-                      <Text
-                        style={{
-                          fontSize: 9,
-                          fontFamily: fonts.bold,
-                          color: colors.mutedHi,
-                          fontWeight: '600',
-                          letterSpacing: 0.5,
-                          textTransform: 'uppercase',
-                        }}
-                      >
-                        {'  required'}
-                      </Text>
-                    )}
-                  </Text>
-                  <Text
-                    style={{
-                      fontSize: 11,
-                      fontFamily: fonts.regular,
-                      color: colors.mutedHi,
-                      marginTop: 1,
-                    }}
-                  >
-                    {s.sub}
-                  </Text>
-                </View>
-                <PillToggle on={s.visible} dim={s.required} colors={colors} onToggle={() => toggleVis(s.id)} />
-              </View>
-            ))}
-          </View>
-        </View>
       </ScrollView>
-      {__DEV__ && <Paywall visible={showPaywall} onClose={() => setShowPaywall(false)} />}
     </SafeAreaView>
   );
 }

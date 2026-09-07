@@ -5,16 +5,24 @@ import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData, type Protocol } from '../../lib/AppDataContext';
+import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { Card, EmptyState, PrimaryButton, ScreenScroll, SectionLabel } from '../../components/ui';
 import { Icon } from '../../components/Icon';
 import { ListSkeleton } from '../../components/Skeleton';
+import { DatePickerField } from '../../components/DatePickerField';
+
+// Cycles can be planned ahead — let the picker reach a year into the future.
+const maxStartDate = () => {
+  const t = new Date();
+  return localDateStr(new Date(t.getFullYear() + 1, t.getMonth(), t.getDate()));
+};
 
 const DAY = 86400000;
-const todayISO = () => new Date().toISOString().split('T')[0];
+const todayISO = () => localDateStr();
 
 function fmt(date: string) {
-  const d = new Date(date);
+  const d = parseLocalDate(date);
   if (isNaN(d.getTime())) return '—';
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
@@ -36,7 +44,7 @@ function CycleCard({ stack }: { stack: Protocol }) {
   if (started && stack.startDate) {
     const startMs = new Date(stack.startDate).getTime();
     const endMs = startMs + weeks * 7 * DAY;
-    endLabel = fmt(new Date(endMs).toISOString().split('T')[0]);
+    endLabel = fmt(localDateStr(new Date(endMs)));
     const now = Date.now();
     daysElapsed = Math.max(0, Math.floor((now - startMs) / DAY));
     daysLeft = Math.max(0, Math.ceil((endMs - now) / DAY));
@@ -115,6 +123,7 @@ function CycleCard({ stack }: { stack: Protocol }) {
               haptic('soft');
               updateProtocol(stack.id, { startDate: undefined });
             }}
+            hitSlop={6}
             style={[styles.resetBtn, { borderColor: colors.border }]}
           >
             <Text style={[styles.resetText, { color: colors.muted }]}>Reset cycle</Text>
@@ -129,21 +138,20 @@ function CycleCard({ stack }: { stack: Protocol }) {
         </View>
       )}
 
-      <Modal visible={editOpen} transparent animationType="fade" onRequestClose={() => setEditOpen(false)}>
+      {/* Edit cycle — a bottom sheet like every other edit flow in the app
+          (this was the one remaining centered form dialog). */}
+      <Modal visible={editOpen} transparent animationType="slide" onRequestClose={() => setEditOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setEditOpen(false)}>
           <Pressable
-            style={[styles.editCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            style={[styles.editSheet, { backgroundColor: colors.surface, borderColor: colors.border }]}
             onPress={(e) => e.stopPropagation()}
           >
+            <View style={[styles.grabber, { backgroundColor: colors.border }]} />
             <Text style={[styles.editTitle, { color: colors.white }]}>Edit cycle</Text>
             <Text style={[styles.fieldLabel, { color: colors.mutedHi }]}>START DATE</Text>
-            <TextInput
-              value={draftStart}
-              onChangeText={setDraftStart}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor={colors.muted}
-              style={[styles.input, { backgroundColor: colors.bg, borderColor: colors.border, color: colors.white }]}
-            />
+            <View>
+              <DatePickerField value={draftStart} onChange={setDraftStart} maxDate={maxStartDate()} />
+            </View>
             <Text style={[styles.fieldLabel, { color: colors.mutedHi }]}>LENGTH (WEEKS)</Text>
             <TextInput
               value={draftWeeks}
@@ -173,7 +181,7 @@ export default function CycleScreen() {
   }
 
   return (
-    <ScreenScroll>
+    <ScreenScroll contentStyle={{ paddingBottom: 138 }}>
       {active.length > 0 && <SectionLabel>Active cycles</SectionLabel>}
       {protocols.length === 0 ? (
         <EmptyState
@@ -192,19 +200,28 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   name: { fontSize: 15, fontWeight: '800' },
   sub: { fontSize: 11.5, marginTop: 2 },
-  editBtn: { width: 30, height: 30, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  editBtn: { width: 36, height: 36, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 12, marginBottom: 10 },
   dateLabel: { fontSize: 9, fontWeight: '700', letterSpacing: 1 },
   dateValue: { fontSize: 13, fontWeight: '700', marginTop: 2 },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 4 },
   progressNote: { fontSize: 11.5, fontWeight: '600', marginTop: 7 },
-  resetBtn: { borderWidth: 1, borderRadius: 9, paddingVertical: 9, alignItems: 'center', marginTop: 10 },
-  resetText: { fontSize: 12, fontWeight: '700' },
+  resetBtn: { borderWidth: 1, borderRadius: 9, paddingVertical: 12, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
+  resetText: { fontSize: 14, fontWeight: '700' },
   notStarted: { fontSize: 12, lineHeight: 17 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', padding: 28 },
-  editCard: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 8 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' },
+  editSheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 32,
+    gap: 8,
+  },
+  grabber: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 10 },
   editTitle: { fontSize: 16, fontWeight: '800', marginBottom: 2 },
   fieldLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 14 },
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 14, fontSize: 14 },
 });

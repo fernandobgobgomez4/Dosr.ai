@@ -27,8 +27,19 @@ export const INTERACTIONS: Interaction[] = [
     title: '19-nor → prolactin elevation',
     detail:
       '19-nor compounds (tren, deca, NPP) raise prolactin. Bring cabergoline or P5P on hand and consider blood test ~4 weeks in.',
-    counter: 'Cabergoline 0.25mg twice weekly if symptomatic.',
+    counter: "Cabergoline is the usual option for 19-nor prolactin symptoms — a clinician can confirm whether it's appropriate for you and at what dose.",
     related: ['Trenbolone', 'Nandrolone', 'Cabergoline'],
+  },
+  {
+    id: 'pde5_nitrates',
+    severity: 'high',
+    match: (names) => names.some((n) => /Sildenafil|Tadalafil|Vardenafil|Avanafil/i.test(n)),
+    title: 'PDE5 inhibitor + nitrates — absolute contraindication',
+    detail:
+      'Combining a PDE5 inhibitor (sildenafil/tadalafil) with ANY nitrate or nitrite — prescription nitroglycerin, isosorbide mono-/dinitrate, OR recreational poppers/amyl nitrite — can cause life-threatening hypotension (FDA absolute contraindication). No nitrate is tracked in this app, so this is a standing warning whenever a PDE5 inhibitor is in your stack.',
+    counter:
+      'PDE5 inhibitors and nitrates — prescription nitroglycerin/isosorbide or recreational poppers/amyl nitrite — must never be combined; the drop in blood pressure can be life-threatening (a recognized contraindication). The recognized safety window is ≥24 hours after sildenafil and ≥48 hours after tadalafil before any nitrate, and anyone using nitrates or with heart disease should get medical guidance before a PDE5 inhibitor.',
+    related: ['Sildenafil', 'Tadalafil'],
   },
   {
     id: 'aas_lipids',
@@ -44,7 +55,7 @@ export const INTERACTIONS: Interaction[] = [
     detail:
       'Your latest HDL is below the reference floor. AAS (especially orals + tren) further crash HDL. Address lipids first.',
     counter:
-      'Add omega-3 (4g EPA+DHA), niacin (slow titrate), increase Zone 2 cardio. Recheck lipids in 6 weeks.',
+      'Omega-3, niacin, and Zone 2 cardio are commonly used to support lipids on AAS — a clinician can advise on supplements and amounts. Recheck lipids in ~6 weeks.',
     related: ['Trenbolone', 'Anavar', 'Winstrol'],
   },
   {
@@ -56,7 +67,7 @@ export const INTERACTIONS: Interaction[] = [
     title: 'Multiple 17α-alkylated orals',
     detail: 'Stacking two or more orals magnifies hepatotoxicity. Liver enzymes will rise.',
     counter:
-      'TUDCA 500mg daily + NAC 1200mg daily. Recheck ALT/AST/GGT mid-cycle. Avoid alcohol entirely.',
+      'TUDCA and NAC are often used for liver support during oral cycles — discuss appropriateness and dosing with a clinician. Recheck ALT/AST/GGT mid-cycle and avoid alcohol entirely.',
     related: ['TUDCA', 'NAC'],
   },
   {
@@ -70,7 +81,7 @@ export const INTERACTIONS: Interaction[] = [
     title: 'Testosterone without AI on standby',
     detail:
       'Most TRT/cycle users tolerate test fine without an AI, but having one available is wise if E2 symptoms appear.',
-    counter: "Have anastrozole 0.25mg or aromasin 12.5mg available. Don't dose blind — use bloods.",
+    counter: "An aromatase inhibitor like anastrozole or aromasin is what's typically kept on hand for E2 symptoms — let bloodwork and a clinician decide whether and how much to use, rather than dosing blind.",
     related: ['Anastrozole', 'Exemestane'],
   },
   {
@@ -85,7 +96,7 @@ export const INTERACTIONS: Interaction[] = [
     },
     title: 'GLP-1 + insulin',
     detail: "GLP-1 agonists potentiate insulin's hypoglycemic effect. Severe hypoglycemia risk.",
-    counter: 'Reduce insulin dose. Discuss with your prescriber. Carry rescue glucose.',
+    counter: "Because GLP-1s amplify insulin's effect, insulin needs often change — only your prescriber should adjust insulin dosing. Keep fast-acting glucose on hand for hypoglycemia.",
     related: [],
   },
   {
@@ -95,7 +106,7 @@ export const INTERACTIONS: Interaction[] = [
     title: 'Trenbolone — cardiovascular strain',
     detail:
       'Tren tanks cardio capacity, raises BP, and impairs endothelial function. Track BP weekly.',
-    counter: 'Telmisartan 40-80mg, citrulline malate, cardio. Stop tren if resting BP exceeds 140/90.',
+    counter: "Telmisartan and citrulline (plus cardio) are commonly used for blood-pressure support on tren — a clinician can advise whether an antihypertensive suits you. Check BP regularly and reconsider tren if resting BP reaches hypertensive range (around 140/90).",
     related: ['Telmisartan'],
   },
   {
@@ -104,7 +115,7 @@ export const INTERACTIONS: Interaction[] = [
     match: (names) => names.some((n) => /PT-141|Bremelanotide/i.test(n)),
     title: 'PT-141 — transient BP rise',
     detail: 'PT-141 causes brief but real blood pressure spikes. Caution if hypertensive.',
-    counter: 'Start at 0.5mg test dose. Avoid stacking with other vasoactive compounds same day.',
+    counter: "PT-141 can spike blood pressure, so a conservative initial amount is usually advised — a clinician can guide dosing. Avoid combining it with other vasoactive compounds the same day.",
     related: [],
   },
   {
@@ -114,7 +125,7 @@ export const INTERACTIONS: Interaction[] = [
     title: 'Modafinil — stimulant stacking',
     detail:
       'Combining modafinil with caffeine can cause overstimulation, anxiety, and tachycardia. Pre-workout stims compound this.',
-    counter: 'Halve caffeine intake on modafinil days.',
+    counter: 'Consider easing back on caffeine on modafinil days to avoid overstimulation, anxiety, and a racing heart.',
     related: [],
   },
   {
@@ -124,7 +135,7 @@ export const INTERACTIONS: Interaction[] = [
     title: 'Cabergoline — orthostatic hypotension',
     detail:
       'Caber lowers BP and can cause dizziness/nausea on first doses. Take with food before bed.',
-    counter: 'Start at 0.125mg. Hydrate. Take at night your first 2 doses.',
+    counter: "Cabergoline can cause first-dose dizziness, nausea, and lower blood pressure, so a low initial amount taken at night (and staying hydrated) is the usual approach — a clinician can confirm the right dose.",
     related: [],
   },
   {
@@ -139,7 +150,7 @@ export const INTERACTIONS: Interaction[] = [
     detail:
       'Finasteride only blocks 5-AR conversion of test → DHT. Direct DHT-derivatives bypass it entirely. Hair shedding may still occur.',
     counter:
-      'Topical antiandrogens (RU58841, pyrilutamide) have stronger evidence for hair retention during DHT-derivative cycles.',
+      'Topical antiandrogens such as RU58841 or pyrilutamide have more evidence for hair retention during DHT-derivative cycles — note these are unapproved research chemicals, so research and consult a professional before use.',
     related: [],
   },
   {
@@ -153,7 +164,7 @@ export const INTERACTIONS: Interaction[] = [
     title: 'Insulin + AAS — glucose volatility',
     detail:
       'AAS blunt insulin sensitivity differently per compound. Tren is the worst offender. Insulin dosing predictability suffers.',
-    counter: 'Test glucose more frequently (CGM ideal). Lower insulin doses on tren cycles.',
+    counter: "Monitor glucose more often (a CGM is ideal) — AAS, tren especially, blunt insulin sensitivity unpredictably; any insulin dose changes should come from your prescriber.",
     related: [],
   },
   {
@@ -163,7 +174,7 @@ export const INTERACTIONS: Interaction[] = [
     title: 'Hepatotoxic SARMs in stack',
     detail:
       'RAD-140, YK-11, and S23 have documented hepatotoxicity. LGD-4033 less so but still measurable.',
-    counter: 'TUDCA 500mg daily during cycle. Liver panel mid- and post-cycle.',
+    counter: "TUDCA is commonly used for liver support during hepatotoxic SARM cycles — a clinician can advise on appropriateness and dosing. Run a liver panel mid- and post-cycle.",
     related: ['TUDCA'],
   },
   {
@@ -177,7 +188,7 @@ export const INTERACTIONS: Interaction[] = [
     title: 'Timing: stimulant + sleep peptides',
     detail:
       "Modafinil's half-life is ~13h. Taking it after noon will fight your sleep peptide protocol.",
-    counter: 'Modafinil before 11am only. Sleep peptides 30-60 min pre-bed.',
+    counter: "Modafinil's long (~13h) half-life means later-day use fights sleep-peptide protocols, which are typically used shortly before bed — keeping modafinil to the morning avoids the clash.",
     related: [],
   },
   {
@@ -187,7 +198,7 @@ export const INTERACTIONS: Interaction[] = [
     title: 'T3 — protein turnover',
     detail:
       'T3 burns through muscle as readily as fat in a deficit. Always run with AAS or test base.',
-    counter: "Higher protein intake. Don't run T3 in a clean PCT or natty phase.",
+    counter: "T3 can burn muscle as readily as fat in a deficit, so it's generally used with an anabolic base and higher protein — using it during a clean PCT or natural phase is riskier; a clinician can advise.",
     related: [],
   },
   // ── Drug ↔ supplement ──
@@ -200,7 +211,7 @@ export const INTERACTIONS: Interaction[] = [
     detail:
       'Calcium, iron, and magnesium supplements bind T4 in the gut and crash absorption.',
     counter:
-      'Take T4 on an empty stomach. Separate any calcium/iron/Mg supplement by at least 4 hours.',
+      'Calcium, iron, and magnesium bind levothyroxine in the gut and cut absorption — taking T4 on an empty stomach and spacing those supplements several hours apart preserves its effect.',
     timingHours: 4,
     related: [],
   },
@@ -218,7 +229,7 @@ export const INTERACTIONS: Interaction[] = [
     title: "St. John's Wort + SSRI",
     detail:
       "St. John's Wort is serotonergic. Combined with an SSRI/MAOI you risk serotonin syndrome (high HR, agitation, hyperthermia).",
-    counter: 'Do not combine. Discontinue one and wait 2 weeks before starting the other.',
+    counter: "Don't combine St. John's Wort with an SSRI/MAOI — the serotonin-syndrome risk is serious. If switching between them, the recognized safety gap is about 2 weeks between stopping one and starting the other; manage this with your prescriber.",
     related: [],
   },
   {
@@ -244,7 +255,7 @@ export const INTERACTIONS: Interaction[] = [
     detail:
       'AAS — particularly orals and tren — crash HDL and raise LDL. EPA/DHA blunts the damage modestly.',
     counter:
-      "4 g combined EPA+DHA daily during cycle. Doesn't replace lifestyle/cardio, but measurable benefit on bloodwork.",
+      "Omega-3 (EPA/DHA) can modestly blunt the HDL/LDL hit from AAS — your bloodwork or a clinician can guide an appropriate amount. It supports, but doesn't replace, lifestyle and cardio.",
     related: ['Omega-3'],
   },
   {
@@ -270,7 +281,7 @@ export const INTERACTIONS: Interaction[] = [
     detail:
       'Melatonin can potentiate BP medications, occasionally producing morning hypotension or dizziness on standing.',
     counter:
-      'Start melatonin at 0.3-1 mg, not 5-10 mg. Hold rails when getting up at night for the first week.',
+      'Melatonin can add to blood-pressure medication and cause morning hypotension or dizziness — lower amounts are generally better tolerated than high ones, and a clinician can suggest an appropriate dose. Be careful standing up at night early on.',
     related: [],
   },
   // ── Timing ──
@@ -284,7 +295,7 @@ export const INTERACTIONS: Interaction[] = [
     detail:
       'Carbohydrates and fats blunt GH pulse from secretagogues. Insulin (post-meal) directly suppresses the pulse.',
     counter:
-      'Inject 30 min before food, or 2+ hours after a meal. Avoid carbs in the hour after dosing.',
+      "Carbs, fats, and post-meal insulin blunt the GH pulse from secretagogues, so they're typically used away from meals — well before or a couple hours after eating, with carbs limited shortly after.",
     timingHours: 2,
     related: [],
   },
@@ -296,7 +307,7 @@ export const INTERACTIONS: Interaction[] = [
     title: 'Timing: Modafinil cutoff',
     detail:
       "Modafinil's half-life is ~13 h. Dosing after noon will fight sleep onset and degrade quality.",
-    counter: 'Dose before 11 AM. Never within 12 h of bedtime.',
+    counter: 'With a ~13h half-life, modafinil taken later in the day degrades sleep — morning-only use, well clear of bedtime, avoids that.',
     timingHours: 12,
     related: [],
   },
@@ -307,7 +318,7 @@ export const INTERACTIONS: Interaction[] = [
     match: (names) => names.some((n) => /Levothyroxine|T4|Synthroid|T3|Liothyronine/i.test(n)),
     title: 'Timing: thyroid hormone & coffee',
     detail: 'Coffee reduces T4 absorption by up to 30% if taken too close to dosing.',
-    counter: 'Take thyroid hormone on waking. Wait 60 min before coffee or food.',
+    counter: 'Coffee can cut thyroid-hormone absorption by up to ~30% — taking it on waking and waiting about an hour before coffee or food preserves the dose.',
     timingHours: 1,
     related: [],
   },
@@ -323,7 +334,7 @@ export const INTERACTIONS: Interaction[] = [
     title: 'Timing: cabergoline dosing',
     detail:
       'Caber is most tolerable at night with food because of its hypotensive and nausea profile.',
-    counter: "Take cabergoline before bed, with a small snack. Don't dose pre-workout.",
+    counter: 'Cabergoline is usually better tolerated in the evening with a small snack, given its hypotensive and nausea profile — pre-workout timing tends to backfire.',
     related: [],
   },
   {
@@ -334,7 +345,7 @@ export const INTERACTIONS: Interaction[] = [
     title: 'Timing: sleep peptides',
     detail:
       'DSIP and similar sleep peptides act on the descending leg of cortisol — early evening dosing fights anxiety, late dosing fights insomnia.',
-    counter: "DSIP 30-60 min pre-bed. Don't co-dose with daytime stimulants.",
+    counter: 'Sleep peptides like DSIP act on the cortisol wind-down, so they are typically used shortly before bed and kept away from daytime stimulants.',
     timingHours: 1,
     related: [],
   },
@@ -345,7 +356,7 @@ export const INTERACTIONS: Interaction[] = [
     match: (names) => names.some((n) => /PT-141|Bremelanotide/i.test(n)),
     title: 'Timing: PT-141 onset',
     detail: 'PT-141 takes 2-4 hours to peak; nasal forms slightly faster.',
-    counter: 'Dose 2-4 h ahead of expected need. Avoid stacking same-day with other vasoactive compounds.',
+    counter: "PT-141 takes a few hours to peak, so it's used ahead of time rather than on demand — and not combined the same day with other vasoactive compounds.",
     timingHours: 4,
     related: [],
   },
@@ -361,22 +372,22 @@ export type Counter = { compound: string; reason: string };
 export const recommendCounters = (names: string[]): Counter[] => {
   const recs: Counter[] = [];
   if (names.some((n) => /Trenbolone|Nandrolone|Deca|NPP/i.test(n))) {
-    recs.push({ compound: 'Cabergoline', reason: 'Prolactin control on 19-nor cycles' });
+    recs.push({ compound: 'Cabergoline', reason: "Often used to manage prolactin elevation from 19-nor compounds — appropriateness and dosing are a clinician's call" });
   }
   if (names.some((n) => /Anadrol|Dianabol|Winstrol|Halotestin|Superdrol/i.test(n))) {
-    recs.push({ compound: 'TUDCA', reason: 'Liver protection during oral 17aa use' });
-    recs.push({ compound: 'NAC', reason: 'Glutathione precursor for liver/oxidative stress' });
+    recs.push({ compound: 'TUDCA', reason: 'Commonly used for liver support during oral 17-aa cycles; worth discussing with a clinician' });
+    recs.push({ compound: 'NAC', reason: 'A glutathione precursor often used for liver and oxidative-stress support' });
   }
   if (names.some((n) => /Testosterone|Sustanon/i.test(n)) && !names.some((n) => /HCG/i.test(n))) {
-    recs.push({ compound: 'HCG', reason: 'Maintain testicular size and fertility on TRT' });
+    recs.push({ compound: 'HCG', reason: 'Used on TRT to help maintain testicular size and fertility — guided by a prescriber' });
   }
   if (names.some((n) => /Trenbolone/i.test(n))) {
-    recs.push({ compound: 'Telmisartan', reason: 'BP and metabolic support during tren' });
+    recs.push({ compound: 'Telmisartan', reason: 'An antihypertensive sometimes used for BP and metabolic support on tren — a clinician decides if it fits' });
   }
   if (names.some((n) => /HGH \(Somatropin\)|MK-677|Ipamorelin/i.test(n))) {
     recs.push({
       compound: 'Metformin',
-      reason: 'Insulin sensitivity counter on GH-elevating compounds',
+      reason: 'Sometimes used to support insulin sensitivity with GH-elevating compounds; guided by a clinician',
     });
   }
   return recs;
@@ -385,7 +396,7 @@ export const recommendCounters = (names: string[]): Counter[] => {
 export const sevColor = (s: Severity) =>
   s === 'high' ? '#fb7185' : s === 'medium' ? '#fbbf24' : '#22d3ee';
 export const sevLabel = (s: Severity) =>
-  s === 'high' ? 'Caution' : s === 'medium' ? 'Watch' : 'Note';
+  s === 'high' ? 'Danger' : s === 'medium' ? 'Watch' : 'Note';
 export const sevDim = (s: Severity) =>
   s === 'high'
     ? 'rgba(251,113,133,0.12)'
@@ -520,7 +531,7 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
     concerns.push({
       title: '19-nor compound without prolactin management',
       detail:
-        'Trenbolone and Deca raise prolactin which can cause gyno, libido crash, and emotional volatility. Cabergoline 0.25-0.5mg twice weekly is the standard support. Have it on hand before you need it, not after symptoms appear.',
+        "Trenbolone and Deca raise prolactin, which can cause gyno, libido crash, and emotional volatility. Cabergoline is the compound commonly used to manage this — a clinician can advise whether it's appropriate and at what dose. It's worth sorting out before symptoms appear, not after.",
     });
   }
   if (compoundNames.includes('pt-141') && (hasTest || hasTren)) {

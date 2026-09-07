@@ -19,11 +19,16 @@ import Animated, { FadeIn, runOnJS, useAnimatedStyle, useSharedValue, withTiming
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '../lib/ThemeContext';
 import { useAppData } from '../lib/AppDataContext';
-import { usePersistentState } from '../lib/storage';
+import { useOnboarded } from '../lib/onboardingFlag';
+import { useSession } from '../lib/SessionContext';
+import { usePendingEmail } from '../lib/pendingEmail';
 import { fonts } from '../lib/theme';
 import { compoundByName } from '../lib/compounds';
 import { DosrLogo, DosrWordmark } from '../components/Brand';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
+import { Bounce } from '../components/Bounce';
+import { useSelectPop } from '../components/SelectPop';
+import { useWinFeedback } from '../components/winFeedback';
 
 // ── Data, ported verbatim from App.jsx.txt:14971+ ──────────────────────────
 const STARTER_PROTOCOLS: Record<string, { l: string; sub: string; cmpds: string[] }> = {
@@ -36,14 +41,14 @@ const STARTER_PROTOCOLS: Record<string, { l: string; sub: string; cmpds: string[
 };
 
 const GOAL_OPTIONS = [
-  { id: 'recovery', l: 'Recovery', e: '💪' },
-  { id: 'healing', l: 'Healing', e: '🩹' },
-  { id: 'gh', l: 'GH Optimization', e: '⚡' },
-  { id: 'cognition', l: 'Cognition', e: '🧠' },
-  { id: 'sleep', l: 'Sleep', e: '🌙' },
-  { id: 'longevity', l: 'Anti-aging', e: '✨' },
-  { id: 'composition', l: 'Body Comp', e: '🔥' },
-  { id: 'immune', l: 'Immune', e: '🛡️' },
+  { id: 'recovery', l: 'Recovery', ic: 'activity' as const },
+  { id: 'healing', l: 'Healing', ic: 'heart' as const },
+  { id: 'gh', l: 'GH Optimization', ic: 'spark' as const },
+  { id: 'cognition', l: 'Cognition', ic: 'eye' as const },
+  { id: 'sleep', l: 'Sleep', ic: 'clock' as const },
+  { id: 'longevity', l: 'Anti-aging', ic: 'star' as const },
+  { id: 'composition', l: 'Body Comp', ic: 'flame' as const },
+  { id: 'immune', l: 'Immune', ic: 'shield' as const },
 ];
 
 const COMMON_COMPOUNDS = [
@@ -53,14 +58,42 @@ const COMMON_COMPOUNDS = [
 ];
 
 const EXP_OPTIONS = [
-  { id: 'new', l: 'New to peptides', sub: 'Just researching or starting soon', e: '🌱' },
-  { id: 'some', l: 'Some experience', sub: 'Ran a cycle or two, learning the math', e: '📚' },
-  { id: 'adv', l: 'Advanced', sub: 'Multi-compound stacks, blends, blood work', e: '🎯' },
+  { id: 'new', l: 'New to peptides', sub: 'Just researching or starting soon', ic: 'spark' as const },
+  { id: 'some', l: 'Some experience', sub: 'Ran a cycle or two, learning the math', ic: 'book' as const },
+  { id: 'adv', l: 'Advanced', sub: 'Multi-compound stacks, blends, blood work', ic: 'badge' as const },
 ];
 
 const TOTAL = 7;
 
-type Demographics = { age: number; gender: string | null; heightCm: number; weightKg: number };
+// Bounds for the height/weight boxes, per unit. Wide enough for real users at
+// both ends — a 4'0" adult, a 250 lb bodybuilder — without accepting a typo
+// (a stray extra digit) as a body stat. Only ever applied on blur/submit;
+// clamping mid-keystroke is what made these fields impossible to edit.
+const FIELD_LIMITS = {
+  ft: { min: 4, max: 7 },
+  in: { min: 0, max: 11 },
+  cm: { min: 120, max: 250 },
+  lb: { min: 60, max: 500 },
+  kg: { min: 30, max: 225 },
+} as const;
+
+type FieldUnit = keyof typeof FIELD_LIMITS;
+
+// Strip anything that isn't a digit. Deliberately does NOT parse: the field
+// holds the raw string the user typed, INCLUDING '', so a box can actually be
+// emptied. number-pad still lets a paste (or an Android IME) deliver letters.
+const digitsOnly = (t: string) => t.replace(/[^0-9]/g, '');
+
+// Parse + clamp. null means "not filled in yet" so callers can tell an empty
+// box from a real number — the distinction the old `parseInt(t) || 5` erased.
+const readField = (raw: string, unit: FieldUnit): number | null => {
+  if (raw.trim() === '') return null;
+  const n = parseInt(raw, 10);
+  if (Number.isNaN(n)) return null;
+  const { min, max } = FIELD_LIMITS[unit];
+  return Math.min(max, Math.max(min, n));
+};
+
 type NutritionGoals = { cal: number; p: number; c: number; f: number; fib: number; water: number };
 
 // One progress pill in the header — the active step's pill widens to 18px.
@@ -151,11 +184,126 @@ function AgeSlider({
   );
 }
 
+// One ft/cm or lb/kg toggle button. Its own component so useSelectPop is called
+// once per button (not inside the unitToggle .map()), giving a scale-pop on the
+// false→true select transition. Outer Pressable + layout stay unchanged.
+function UnitButton({
+  unit,
+  selected,
+  onPick,
+}: {
+  unit: string;
+  selected: boolean;
+  onPick: (u: string) => void;
+}) {
+  const { colors } = useTheme();
+  const popStyle = useSelectPop(selected);
+  return (
+    <Pressable
+      onPress={() => onPick(unit)}
+      hitSlop={6}
+      style={{
+        backgroundColor: selected ? colors.em : 'transparent',
+        borderRadius: 5,
+        paddingVertical: 9,
+        paddingHorizontal: 12,
+      }}
+    >
+      <Animated.View style={popStyle}>
+        <Text
+          style={{
+            color: selected ? '#000' : colors.mutedHi,
+            fontSize: 10,
+            fontWeight: '800',
+            fontFamily: fonts.mono,
+            letterSpacing: 0.4,
+          }}
+        >
+          {unit.toUpperCase()}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+// One goal-selection chip. Its own component so useSelectPop is called once per
+// chip (not inside the goals .map()); the chip content scale-pops on select.
+function GoalChip({
+  goal,
+  selected,
+  onToggle,
+}: {
+  goal: { id: string; l: string; ic: IconName };
+  selected: boolean;
+  onToggle: (id: string) => void;
+}) {
+  const { colors } = useTheme();
+  const popStyle = useSelectPop(selected);
+  return (
+    <Pressable
+      onPress={() => onToggle(goal.id)}
+      style={{
+        flexBasis: '47%',
+        flexGrow: 1,
+        backgroundColor: selected ? colors.emDim : colors.card,
+        borderWidth: 1,
+        borderColor: selected ? colors.em : colors.border,
+        borderRadius: 13,
+        paddingVertical: 14,
+        paddingHorizontal: 12,
+        alignItems: 'center',
+      }}
+    >
+      <Animated.View style={[{ alignItems: 'center' }, popStyle]}>
+        <View
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: 11,
+            backgroundColor: selected ? colors.em : colors.sub,
+            borderWidth: 1,
+            borderColor: selected ? colors.em : colors.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon name={goal.ic} size={19} color={selected ? '#000' : colors.mutedHi} strokeWidth={2} />
+        </View>
+        <Text
+          style={{
+            fontSize: 12,
+            color: selected ? colors.em : colors.text,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            marginTop: 6,
+            letterSpacing: -0.12,
+          }}
+        >
+          {goal.l}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 export default function Onboarding() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { setUserName, nickname, addProtocol, setNutritionGoals, setDemographics } = useAppData();
-  const [, setOnboarded] = usePersistentState<boolean>('onboarded', false);
+  const { setUserName, nickname, protocols, addProtocol, setNutritionGoals, setDemographics } =
+    useAppData();
+  const { setOnboarded } = useOnboarded();
+  const { session } = useSession();
+  const [pendingEmail] = usePendingEmail();
+
+  // Where onboarding hands off. A signup pending email confirmation has no
+  // session, and this is the first moment the confirm prompt can be shown
+  // without the startup gate stealing the route: `username` is set (sign-up
+  // step 1) and `onboarded` has just been set true, so the gate falls through
+  // every branch. Anyone with a session goes straight Home — an unconfirmed
+  // signed-in user is caught by VerifyEmailBanner instead.
+  const handoffRoute = (): string =>
+    !session && pendingEmail ? '/verify-email' : '/';
+  const win = useWinFeedback();
 
   const [step, setStep] = useState(0);
   const [name, setName] = useState(nickname || '');
@@ -163,18 +311,50 @@ export default function Onboarding() {
   const [goals, setGoals] = useState<string[]>([]);
   const [current, setCurrent] = useState<string[]>([]);
   const [starter, setStarter] = useState<string | null>(null);
-  const [csvName] = useState('');
 
   // Demographics
   const [age, setAge] = useState(28);
   const [gender, setGender] = useState<string | null>(null);
+  // Height/weight are held as the RAW STRING being typed, not as numbers. A
+  // numeric state forces the box to re-render whatever the last parse produced,
+  // so backspacing to empty wrote the default straight back in — the field
+  // could never be cleared. Parsing and clamping happen on blur and on submit.
   const [heightUnit, setHeightUnit] = useState<'ft' | 'cm'>('ft');
-  const [heightFt, setHeightFt] = useState(5);
-  const [heightIn, setHeightIn] = useState(10);
-  const [heightCm, setHeightCm] = useState(178);
+  const [heightFt, setHeightFt] = useState('5');
+  const [heightIn, setHeightIn] = useState('10');
+  const [heightCm, setHeightCm] = useState('178');
   const [weightUnit, setWeightUnit] = useState<'lb' | 'kg'>('lb');
-  const [weightLb, setWeightLb] = useState(180);
-  const [weightKg, setWeightKg] = useState(82);
+  const [weightLb, setWeightLb] = useState('180');
+  const [weightKg, setWeightKg] = useState('82');
+
+  // Blur commits: normalize what's there (drop leading zeros, clamp into
+  // range), but leave an empty box empty — snapping a blank field back to a
+  // default on blur is the same silent overwrite, just later.
+  const commitField =
+    (raw: string, unit: FieldUnit, set: (v: string) => void) => () => {
+      const n = readField(raw, unit);
+      set(n === null ? '' : String(n));
+    };
+
+  // Resolved body stats in the units the app actually stores (cm/kg), or null
+  // while the active fields aren't usable yet. Inches left blank counts as 0 so
+  // a flat "6 ft" is a complete answer; feet itself is required.
+  const ftValue = readField(heightFt, 'ft');
+  const inValue = readField(heightIn, 'in');
+  const resolvedHeightCm =
+    heightUnit === 'ft'
+      ? ftValue === null
+        ? null
+        : Math.round((ftValue * 12 + (inValue ?? 0)) * 2.54)
+      : readField(heightCm, 'cm');
+  const resolvedWeightKg =
+    weightUnit === 'lb'
+      ? (() => {
+          const lb = readField(weightLb, 'lb');
+          return lb === null ? null : Math.round(lb / 2.205);
+        })()
+      : readField(weightKg, 'kg');
+  const bodyStatsReady = resolvedHeightCm !== null && resolvedWeightKg !== null;
 
   const next = () => setStep((s) => Math.min(TOTAL - 1, s + 1));
   const back = () => setStep((s) => Math.max(0, s - 1));
@@ -184,10 +364,10 @@ export default function Onboarding() {
   const toggleCmp = (n: string) =>
     setCurrent((c) => (c.includes(n) ? c.filter((x) => x !== n) : [...c, n]));
 
-  // Mifflin-St Jeor BMR → TDEE → macro targets.
-  const computeNutritionGoals = (): NutritionGoals => {
-    const cm = heightUnit === 'ft' ? Math.round((heightFt * 12 + heightIn) * 2.54) : heightCm;
-    const kg = weightUnit === 'lb' ? Math.round(weightLb / 2.205) : weightKg;
+  // Mifflin-St Jeor BMR → TDEE → macro targets. Takes the already-resolved
+  // cm/kg rather than re-deriving them, so it can't disagree with what finish()
+  // stores in demographics.
+  const computeNutritionGoals = (cm: number, kg: number): NutritionGoals => {
     const bmr =
       gender === 'female'
         ? 10 * kg + 6.25 * cm - 5 * age - 161
@@ -204,14 +384,21 @@ export default function Onboarding() {
   };
 
   const finish = () => {
-    const cm = heightUnit === 'ft' ? Math.round((heightFt * 12 + heightIn) * 2.54) : heightCm;
-    const kg = weightUnit === 'lb' ? Math.round(weightLb / 2.205) : weightKg;
+    // Step 2's Continue is gated on bodyStatsReady, so these are populated by
+    // the time finish() is reachable; the fallbacks are purely defensive and
+    // match the previous defaults.
+    const cm = resolvedHeightCm ?? 178;
+    const kg = resolvedWeightKg ?? 82;
     setUserName(name.trim());
     setDemographics({ age, gender: gender as 'male' | 'female' | null, heightCm: cm, weightKg: kg });
-    if (gender) setNutritionGoals(computeNutritionGoals());
+    if (gender) setNutritionGoals(computeNutritionGoals(cm, kg));
     // Seed Stack 1 with whatever the user is already running, or the starter.
+    // Skipped if a "Stack 1" already exists: finish() is reachable more than
+    // once (re-run onboarding, a redirect bouncing back into it), and each pass
+    // used to append another identical protocol.
     const compounds = current.length ? current : starter ? STARTER_PROTOCOLS[starter].cmpds : [];
-    if (compounds.length > 0) {
+    const hasStackOne = protocols.some((p) => p.name === 'Stack 1');
+    if (compounds.length > 0 && !hasStackOne) {
       const items = compounds.map((nm) => {
         const cmp = compoundByName(nm);
         const dose =
@@ -227,12 +414,18 @@ export default function Onboarding() {
       addProtocol({ name: 'Stack 1', items, startDate: new Date().toISOString() });
     }
     setOnboarded(true);
-    router.replace('/');
+    win.big({
+      title: 'Welcome to DOSR-AI!',
+      icon: 'spark',
+      confetti: true,
+      line: "You're all set — let's get started.",
+    });
+    router.replace(handoffRoute() as Parameters<typeof router.replace>[0]);
   };
 
   const onSkip = () => {
     setOnboarded(true);
-    router.replace('/');
+    router.replace(handoffRoute() as Parameters<typeof router.replace>[0]);
   };
 
   // ── Shared styles ──────────────────────────────────────────────────────────
@@ -289,13 +482,14 @@ export default function Onboarding() {
 
   // Accent-fill CTA — the web's gradient button reduced to a solid accent fill.
   const primaryBtn = (label: string, onPress: () => void, disabled = false, withArrow = false) => (
-    <Pressable
+    <Bounce
       onPress={onPress}
       disabled={disabled}
       style={{
         width: '100%',
         backgroundColor: disabled ? colors.sub : colors.em,
-        paddingVertical: 15,
+        paddingVertical: 16,
+        minHeight: 52,
         borderRadius: 13,
         flexDirection: 'row',
         alignItems: 'center',
@@ -305,7 +499,7 @@ export default function Onboarding() {
     >
       <Text
         style={{
-          fontSize: 14,
+          fontSize: 15,
           fontWeight: '800',
           fontFamily: fonts.bold,
           letterSpacing: -0.14,
@@ -317,7 +511,7 @@ export default function Onboarding() {
       {withArrow && (
         <Icon name="arrowR" size={16} color={disabled ? colors.muted : '#000'} strokeWidth={2.5} />
       )}
-    </Pressable>
+    </Bounce>
   );
 
   // Unit toggle (ft/cm, lb/kg).
@@ -333,33 +527,9 @@ export default function Onboarding() {
         padding: 3,
       }}
     >
-      {units.map((u) => {
-        const sel = selected === u;
-        return (
-          <Pressable
-            key={u}
-            onPress={() => onPick(u)}
-            style={{
-              backgroundColor: sel ? colors.em : 'transparent',
-              borderRadius: 5,
-              paddingVertical: 4,
-              paddingHorizontal: 9,
-            }}
-          >
-            <Text
-              style={{
-                color: sel ? '#000' : colors.mutedHi,
-                fontSize: 10,
-                fontWeight: '800',
-                fontFamily: fonts.mono,
-                letterSpacing: 0.4,
-              }}
-            >
-              {u.toUpperCase()}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {units.map((u) => (
+        <UnitButton key={u} unit={u} selected={selected === u} onPick={onPick} />
+      ))}
     </View>
   );
 
@@ -385,7 +555,15 @@ export default function Onboarding() {
           <Pressable
             onPress={back}
             disabled={step === 0}
-            style={{ padding: 6, opacity: step === 0 ? 0 : 1 }}
+            hitSlop={6}
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 10,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: step === 0 ? 0 : 1,
+            }}
           >
             <Icon name="chevL" size={18} color={colors.mutedHi} />
           </Pressable>
@@ -394,7 +572,16 @@ export default function Onboarding() {
               <StepDot key={i} index={i} step={step} />
             ))}
           </View>
-          <Pressable onPress={onSkip} style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
+          <Pressable
+            onPress={onSkip}
+            hitSlop={6}
+            style={{
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              minHeight: 44,
+              justifyContent: 'center',
+            }}
+          >
             <Text
               style={{
                 color: colors.mutedHi,
@@ -538,7 +725,20 @@ export default function Onboarding() {
                           gap: 13,
                         }}
                       >
-                        <Text style={{ fontSize: 22 }}>{o.e}</Text>
+                        <View
+                          style={{
+                            width: 38,
+                            height: 38,
+                            borderRadius: 10,
+                            backgroundColor: sel ? colors.em : colors.sub,
+                            borderWidth: 1,
+                            borderColor: sel ? colors.em : colors.border,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Icon name={o.ic} size={17} color={sel ? '#000' : colors.mutedHi} strokeWidth={2} />
+                        </View>
                         <View style={{ flex: 1 }}>
                           <Text
                             style={{
@@ -682,7 +882,7 @@ export default function Onboarding() {
                           lineHeight: 15.95,
                         }}
                       >
-                        You must be 18 or older to use DOSR.AI. Please adjust your age to
+                        You must be 18 or older to use DOSR-AI. Please adjust your age to
                         continue.
                       </Text>
                     </View>
@@ -702,6 +902,7 @@ export default function Onboarding() {
                         <Pressable
                           key={g.id}
                           onPress={() => setGender(g.id)}
+                          hitSlop={6}
                           style={{
                             flex: 1,
                             backgroundColor: sel ? colors.em : colors.card,
@@ -754,8 +955,13 @@ export default function Onboarding() {
                       <View style={numBox}>
                         <TextInput
                           keyboardType="number-pad"
-                          value={String(heightFt)}
-                          onChangeText={(t) => setHeightFt(parseInt(t, 10) || 5)}
+                          value={heightFt}
+                          onChangeText={(t) => setHeightFt(digitsOnly(t))}
+                          onBlur={commitField(heightFt, 'ft', setHeightFt)}
+                          selectTextOnFocus
+                          maxLength={1}
+                          placeholder="5"
+                          placeholderTextColor={colors.muted}
                           style={numInput}
                         />
                         <Text style={unitSuffix}>ft</Text>
@@ -763,8 +969,13 @@ export default function Onboarding() {
                       <View style={numBox}>
                         <TextInput
                           keyboardType="number-pad"
-                          value={String(heightIn)}
-                          onChangeText={(t) => setHeightIn(parseInt(t, 10) || 0)}
+                          value={heightIn}
+                          onChangeText={(t) => setHeightIn(digitsOnly(t))}
+                          onBlur={commitField(heightIn, 'in', setHeightIn)}
+                          selectTextOnFocus
+                          maxLength={2}
+                          placeholder="0"
+                          placeholderTextColor={colors.muted}
                           style={numInput}
                         />
                         <Text style={unitSuffix}>in</Text>
@@ -774,8 +985,13 @@ export default function Onboarding() {
                     <View style={numBox}>
                       <TextInput
                         keyboardType="number-pad"
-                        value={String(heightCm)}
-                        onChangeText={(t) => setHeightCm(parseInt(t, 10) || 178)}
+                        value={heightCm}
+                        onChangeText={(t) => setHeightCm(digitsOnly(t))}
+                        onBlur={commitField(heightCm, 'cm', setHeightCm)}
+                        selectTextOnFocus
+                        maxLength={3}
+                        placeholder="178"
+                        placeholderTextColor={colors.muted}
                         style={numInput}
                       />
                       <Text style={unitSuffix}>cm</Text>
@@ -800,8 +1016,13 @@ export default function Onboarding() {
                     <View style={numBox}>
                       <TextInput
                         keyboardType="number-pad"
-                        value={String(weightLb)}
-                        onChangeText={(t) => setWeightLb(parseInt(t, 10) || 180)}
+                        value={weightLb}
+                        onChangeText={(t) => setWeightLb(digitsOnly(t))}
+                        onBlur={commitField(weightLb, 'lb', setWeightLb)}
+                        selectTextOnFocus
+                        maxLength={3}
+                        placeholder="180"
+                        placeholderTextColor={colors.muted}
                         style={numInput}
                       />
                       <Text style={unitSuffix}>lb</Text>
@@ -810,8 +1031,13 @@ export default function Onboarding() {
                     <View style={numBox}>
                       <TextInput
                         keyboardType="number-pad"
-                        value={String(weightKg)}
-                        onChangeText={(t) => setWeightKg(parseInt(t, 10) || 82)}
+                        value={weightKg}
+                        onChangeText={(t) => setWeightKg(digitsOnly(t))}
+                        onBlur={commitField(weightKg, 'kg', setWeightKg)}
+                        selectTextOnFocus
+                        maxLength={3}
+                        placeholder="82"
+                        placeholderTextColor={colors.muted}
                         style={numInput}
                       />
                       <Text style={unitSuffix}>kg</Text>
@@ -849,7 +1075,45 @@ export default function Onboarding() {
                   </View>
                 )}
 
-                {primaryBtn('Continue', next, under18 || !gender)}
+                {/* Blank height/weight blocks Continue rather than being
+                    back-filled with a default — 5'10"/180 lb silently standing
+                    in for a real body stat would feed the whole TDEE/macro
+                    calculation. Says why, so the disabled button isn't a
+                    mystery. */}
+                {!under18 && !bodyStatsReady && (
+                  <View
+                    style={{
+                      backgroundColor: 'rgba(251,191,36,0.1)',
+                      borderWidth: 1,
+                      borderColor: 'rgba(251,191,36,0.3)',
+                      borderRadius: 10,
+                      paddingVertical: 10,
+                      paddingHorizontal: 12,
+                      marginBottom: 14,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <Icon name="warn" size={14} color="#fbbf24" />
+                    <Text
+                      style={{
+                        flex: 1,
+                        fontSize: 11.5,
+                        color: '#fbbf24',
+                        fontFamily: fonts.bold,
+                        fontWeight: '600',
+                        lineHeight: 16,
+                      }}
+                    >
+                      {heightUnit === 'ft'
+                        ? 'Enter your height (4–7 ft) and weight to continue.'
+                        : 'Enter your height (120–250 cm) and weight to continue.'}
+                    </Text>
+                  </View>
+                )}
+
+                {primaryBtn('Continue', next, under18 || !gender || !bodyStatsReady)}
               </View>
             )}
 
@@ -859,40 +1123,14 @@ export default function Onboarding() {
                 <Text style={stepTitle}>What are your goals?</Text>
                 <Text style={stepSub}>Select all that apply — we&apos;ll tailor your dashboard.</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
-                  {GOAL_OPTIONS.map((g) => {
-                    const sel = goals.includes(g.id);
-                    return (
-                      <Pressable
-                        key={g.id}
-                        onPress={() => toggleGoal(g.id)}
-                        style={{
-                          flexBasis: '47%',
-                          flexGrow: 1,
-                          backgroundColor: sel ? colors.emDim : colors.card,
-                          borderWidth: 1,
-                          borderColor: sel ? colors.em : colors.border,
-                          borderRadius: 13,
-                          paddingVertical: 14,
-                          paddingHorizontal: 12,
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Text style={{ fontSize: 26 }}>{g.e}</Text>
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            color: sel ? colors.em : colors.text,
-                            fontWeight: '700',
-                            fontFamily: fonts.bold,
-                            marginTop: 6,
-                            letterSpacing: -0.12,
-                          }}
-                        >
-                          {g.l}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                  {GOAL_OPTIONS.map((g) => (
+                    <GoalChip
+                      key={g.id}
+                      goal={g}
+                      selected={goals.includes(g.id)}
+                      onToggle={toggleGoal}
+                    />
+                  ))}
                 </View>
                 <Text
                   style={{
@@ -911,7 +1149,7 @@ export default function Onboarding() {
               </View>
             )}
 
-            {/* ── Step 4 — current compounds + CSV ─────────────────────── */}
+            {/* ── Step 4 — current compounds ───────────────────────────── */}
             {step === 4 && (
               <View>
                 <Text style={stepTitle}>Currently running anything?</Text>
@@ -925,6 +1163,7 @@ export default function Onboarding() {
                       <Pressable
                         key={n}
                         onPress={() => toggleCmp(n)}
+                        hitSlop={6}
                         style={{
                           backgroundColor: sel ? colors.emDim : colors.card,
                           borderWidth: 1,
@@ -948,58 +1187,6 @@ export default function Onboarding() {
                       </Pressable>
                     );
                   })}
-                </View>
-
-                {/* CSV import — web-only <input type="file">; the web build never
-                    used the result, so this is a visual-only no-op. */}
-                <View
-                  style={{
-                    marginTop: 24,
-                    paddingTop: 20,
-                    borderTopWidth: 1,
-                    borderTopColor: colors.border,
-                  }}
-                >
-                  <Text style={[fieldLabel, { marginBottom: 10 }]}>Or import from spreadsheet</Text>
-                  <Pressable
-                    onPress={() => {
-                      /* TODO: spreadsheet import — deferred (web used a browser file picker) */
-                    }}
-                    style={{
-                      width: '100%',
-                      backgroundColor: colors.card,
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                      borderStyle: 'dashed',
-                      borderRadius: 12,
-                      paddingVertical: 14,
-                      alignItems: 'center',
-                      gap: 5,
-                    }}
-                  >
-                    <Icon name="save" size={20} color={csvName ? colors.em : colors.mutedHi} />
-                    <Text
-                      style={{
-                        fontSize: 12.5,
-                        fontWeight: '700',
-                        fontFamily: fonts.bold,
-                        color: csvName ? colors.em : colors.text,
-                        letterSpacing: -0.125,
-                      }}
-                    >
-                      {csvName || 'Upload CSV'}
-                    </Text>
-                    <Text
-                      style={{
-                        fontSize: 10.5,
-                        color: colors.mutedHi,
-                        fontFamily: fonts.regular,
-                        fontWeight: '500',
-                      }}
-                    >
-                      name, dose, frequency, half-life
-                    </Text>
-                  </Pressable>
                 </View>
 
                 <View style={{ marginTop: 24 }}>{primaryBtn('Continue', next)}</View>

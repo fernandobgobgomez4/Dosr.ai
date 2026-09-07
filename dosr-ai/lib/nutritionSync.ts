@@ -112,7 +112,16 @@ export async function pushCustomFoods(userId: string, foods: Food[]): Promise<bo
 }
 
 // ── Prefs (goals + water + favorites; one jsonb doc per user) ────────────────
-export type NutritionPrefs = { goals: Goals | null; water: number | null; favorites: string[] };
+// `waterDate` is the LOCAL day-key (YYYY-MM-DD) the water count belongs to, so
+// the counter can reset at the user's midnight instead of running forever. Null
+// on rows written before migration 0022 — the client reads that as "not today"
+// and starts from 0.
+export type NutritionPrefs = {
+  goals: Goals | null;
+  water: number | null;
+  waterDate: string | null;
+  favorites: string[];
+};
 
 function reviveGoals(v: unknown): Goals | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
@@ -134,29 +143,32 @@ function reviveStringArray(v: unknown): string[] {
 export async function pullNutritionPrefs(userId: string): Promise<NutritionPrefs | null> {
   const { data, error } = await supabase
     .from('nutrition_prefs')
-    .select('goals, water, favorites')
+    .select('goals, water, water_date, favorites')
     .eq('user_id', userId)
     .maybeSingle();
   if (error) {
     console.warn('[nutritionSync] prefs pull failed:', error.message);
     return null;
   }
-  if (!data) return { goals: null, water: null, favorites: [] }; // no row yet
+  if (!data) return { goals: null, water: null, waterDate: null, favorites: [] }; // no row yet
   return {
     goals: reviveGoals(data.goals),
     water: typeof data.water === 'number' ? data.water : null,
+    waterDate: typeof data.water_date === 'string' ? data.water_date : null,
     favorites: reviveStringArray(data.favorites),
   };
 }
 
 export async function pushNutritionPrefs(
   userId: string,
-  prefs: { goals: Goals; water: number; favorites: string[] },
+  prefs: { goals: Goals; water: number; waterDate: string; favorites: string[] },
 ): Promise<boolean> {
   const { error } = await supabase.from('nutrition_prefs').upsert({
     user_id: userId,
     goals: prefs.goals,
     water: typeof prefs.water === 'number' ? prefs.water : 0,
+    // '' (never set locally) goes up as null so the column stays a real day-key.
+    water_date: prefs.waterDate || null,
     favorites: Array.isArray(prefs.favorites) ? prefs.favorites : [],
     updated_at: new Date().toISOString(),
   });

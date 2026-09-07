@@ -14,7 +14,13 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn, runOnJS } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  LinearTransition,
+  runOnJS,
+} from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, {
   Circle,
@@ -26,15 +32,21 @@ import Svg, {
   Stop,
   Text as SvgText,
 } from 'react-native-svg';
-import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { usePersistentState } from '../../lib/storage';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
 import { useMascot } from '../../components/Mascot';
+import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { Icon, type IconName } from '../../components/Icon';
+import { SignedImage } from '../../components/SignedImage';
+import { DatePickerField } from '../../components/DatePickerField';
+import { Bounce } from '../../components/Bounce';
+import { useSelectPop } from '../../components/SelectPop';
+import { MOTION } from '../../lib/motion';
 import {
   LIFT_EXERCISES,
   LIFT_EQUIP_LABEL,
@@ -47,12 +59,16 @@ import {
   type WeightEntry,
 } from '../../lib/lifts';
 import { useAppData } from '../../lib/AppDataContext';
+import { localDateStr, parseLocalDate } from '../../lib/dates';
 
-type ProgressPhoto = { id: string; dataUrl: string; date: string; weightKg: number | null };
+// v-next: flip true once the Social PostComposer is wired so progress photos can
+// be shared (see the TODO in the photo-card footer). Until then the "Share"
+// button is a no-op stub, so we don't render it.
+const SOCIAL_SHARE_ENABLED = false;
 
 const kgToLb = (kg: number) => kg * 2.20462;
 const lbToKg = (lb: number) => lb / 2.20462;
-const todayStr = () => new Date().toISOString().split('T')[0];
+const todayStr = () => localDateStr();
 
 // ── Weight chart — draggable line+area graph ─────────────────────────────────
 function WeightChart({
@@ -613,13 +629,14 @@ function CustomExerciseSheet({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: 9,
-                    width: 32,
-                    height: 32,
+                    width: 36,
+                    height: 36,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -660,13 +677,14 @@ function CustomExerciseSheet({
                       <Pressable
                         key={m}
                         onPress={() => setMuscle(m)}
+                        hitSlop={6}
                         style={{
                           backgroundColor: sel ? colors.emDim : colors.card,
                           borderWidth: 1,
                           borderColor: sel ? colors.emLine : colors.border,
                           borderRadius: 8,
-                          paddingVertical: 7,
-                          paddingHorizontal: 10,
+                          paddingVertical: 9,
+                          paddingHorizontal: 12,
                         }}
                       >
                         <Text
@@ -694,13 +712,14 @@ function CustomExerciseSheet({
                       <Pressable
                         key={eq.id}
                         onPress={() => setEquip(eq.id)}
+                        hitSlop={6}
                         style={{
                           flex: 1,
                           backgroundColor: sel ? colors.emDim : colors.card,
                           borderWidth: 1,
                           borderColor: sel ? colors.emLine : colors.border,
                           borderRadius: 8,
-                          paddingVertical: 8,
+                          paddingVertical: 10,
                           paddingHorizontal: 2,
                           alignItems: 'center',
                         }}
@@ -721,12 +740,14 @@ function CustomExerciseSheet({
                 </View>
               </View>
 
-              <Pressable
+              <Bounce
                 onPress={save}
                 disabled={!valid}
+                haptic={null}
                 style={{
                   backgroundColor: valid ? colors.em : colors.sub,
-                  paddingVertical: 13,
+                  paddingVertical: 16,
+                  minHeight: 52,
                   borderRadius: 11,
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -734,10 +755,10 @@ function CustomExerciseSheet({
                   gap: 7,
                 }}
               >
-                {valid && <Icon name="check" size={14} color="#000" strokeWidth={3} />}
+                {valid && <Icon name="check" size={15} color="#000" strokeWidth={3} />}
                 <Text
                   style={{
-                    fontSize: 13,
+                    fontSize: 15,
                     fontWeight: '800',
                     fontFamily: fonts.bold,
                     color: valid ? '#000' : colors.muted,
@@ -746,7 +767,7 @@ function CustomExerciseSheet({
                 >
                   Save exercise
                 </Text>
-              </Pressable>
+              </Bounce>
             </ScrollView>
           </View>
         </View>
@@ -946,13 +967,14 @@ function LogLiftSheet({
                 </View>
                 <Pressable
                   onPress={onClose}
+                  hitSlop={6}
                   style={{
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: 9,
-                    width: 30,
-                    height: 30,
+                    width: 36,
+                    height: 36,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -969,20 +991,22 @@ function LogLiftSheet({
                         setPickerOpen(false);
                         setSearch('');
                       }}
+                      hitSlop={6}
                       style={{
                         backgroundColor: colors.card,
                         borderWidth: 1,
                         borderColor: colors.border,
                         borderRadius: 8,
-                        paddingVertical: 7,
-                        paddingHorizontal: 9,
+                        paddingVertical: 12,
+                        paddingHorizontal: 16,
+                        minHeight: 44,
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 4,
+                        gap: 6,
                       }}
                     >
                       <Icon name="chevL" size={11} color={colors.mutedHi} />
-                      <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.mutedHi }}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.mutedHi }}>
                         Back
                       </Text>
                     </Pressable>
@@ -1002,18 +1026,19 @@ function LogLiftSheet({
                         <Pressable
                           key={f.id}
                           onPress={() => setEquipFilter(f.id)}
+                          hitSlop={6}
                           style={{
                             backgroundColor: sel ? colors.emDim : 'transparent',
                             borderWidth: 1,
                             borderColor: sel ? colors.emLine : colors.border,
                             borderRadius: 7,
-                            paddingVertical: 4,
-                            paddingHorizontal: 9,
+                            paddingVertical: 9,
+                            paddingHorizontal: 12,
                           }}
                         >
                           <Text
                             style={{
-                              fontSize: 10,
+                              fontSize: 12.5,
                               fontWeight: '700',
                               fontFamily: fonts.bold,
                               color: sel ? colors.em : colors.mutedHi,
@@ -1034,8 +1059,9 @@ function LogLiftSheet({
                         borderColor: colors.emLine,
                         borderStyle: 'dashed',
                         borderRadius: 9,
-                        paddingVertical: 10,
-                        paddingHorizontal: 11,
+                        paddingVertical: 12,
+                        paddingHorizontal: 16,
+                        minHeight: 44,
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -1043,7 +1069,7 @@ function LogLiftSheet({
                       }}
                     >
                       <Icon name="plus" size={13} color={colors.em} strokeWidth={2.5} />
-                      <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
                         Add custom exercise
                       </Text>
                     </Pressable>
@@ -1142,33 +1168,96 @@ function LogLiftSheet({
                 <View style={{ gap: 11 }}>
                   <Pressable
                     onPress={() => setPickerOpen(true)}
-                    style={[
-                      IS,
-                      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-                    ]}
+                    style={{
+                      backgroundColor: colors.cardHi,
+                      borderWidth: 1,
+                      borderColor: colors.emLine,
+                      borderRadius: 14,
+                      paddingVertical: 13,
+                      paddingLeft: 16,
+                      paddingRight: 12,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 11,
+                      overflow: 'hidden',
+                    }}
                   >
-                    <View style={{ gap: 1 }}>
-                      <Text style={{ fontWeight: '700', color: colors.white, fontSize: 13, fontFamily: fonts.bold }}>
+                    <View
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        top: 12,
+                        bottom: 12,
+                        width: 3,
+                        backgroundColor: colors.em,
+                        borderTopRightRadius: 2,
+                        borderBottomRightRadius: 2,
+                      }}
+                    />
+                    <View
+                      style={{
+                        width: 38,
+                        height: 38,
+                        borderRadius: 10,
+                        backgroundColor: colors.emDim,
+                        borderWidth: 1,
+                        borderColor: colors.emLine,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Icon name="trend" size={19} color={colors.em} strokeWidth={2} />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text
+                        style={{
+                          fontSize: 9.5,
+                          fontWeight: '700',
+                          fontFamily: fonts.bold,
+                          color: colors.em,
+                          letterSpacing: 1.05,
+                          textTransform: 'uppercase',
+                        }}
+                      >
+                        Exercise
+                      </Text>
+                      <Text
+                        style={{
+                          fontWeight: '800',
+                          color: colors.white,
+                          fontSize: 15.5,
+                          fontFamily: fonts.bold,
+                          letterSpacing: -0.23,
+                          marginTop: 1,
+                        }}
+                      >
                         {exercise?.l || 'Pick exercise'}
                       </Text>
                       {exercise && (
-                        <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
+                        <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 1 }}>
                           {exercise.muscle} · {LIFT_EQUIP_LABEL[exercise.equip] || exercise.equip}
                         </Text>
                       )}
                     </View>
-                    <Icon name="chevR" size={13} color={colors.mutedHi} />
+                    <View
+                      style={{
+                        backgroundColor: colors.surface,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        borderRadius: 9,
+                        paddingVertical: 7,
+                        paddingHorizontal: 11,
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
+                        Change
+                      </Text>
+                    </View>
                   </Pressable>
 
                   <View>
                     <Text style={LS}>Date</Text>
-                    <TextInput
-                      value={date}
-                      onChangeText={setDate}
-                      placeholder="YYYY-MM-DD"
-                      placeholderTextColor={colors.muted}
-                      style={IS}
-                    />
+                    <DatePickerField value={date} onChange={setDate} />
                   </View>
 
                   <View>
@@ -1188,18 +1277,22 @@ function LogLiftSheet({
                     <View style={{ gap: 5 }}>
                       {sets.map((s, i) => (
                         <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                          <Text
+                          <View
                             style={{
-                              fontSize: 10,
-                              color: colors.mutedHi,
-                              fontFamily: fonts.mono,
-                              fontWeight: '700',
-                              width: 24,
-                              textAlign: 'right',
+                              width: 22,
+                              height: 22,
+                              borderRadius: 11,
+                              backgroundColor: colors.emDim,
+                              borderWidth: 1,
+                              borderColor: colors.emLine,
+                              alignItems: 'center',
+                              justifyContent: 'center',
                             }}
                           >
-                            {i + 1}.
-                          </Text>
+                            <Text style={{ fontSize: 10, color: colors.em, fontFamily: fonts.mono, fontWeight: '800' }}>
+                              {i + 1}
+                            </Text>
+                          </View>
                           <TextInput
                             value={s.weight}
                             onChangeText={(v) => updateSet(i, 'weight', v)}
@@ -1227,13 +1320,14 @@ function LogLiftSheet({
                           />
                           <Pressable
                             onPress={() => removeSet(i)}
+                            hitSlop={8}
                             style={{
                               backgroundColor: colors.card,
                               borderWidth: 1,
                               borderColor: colors.border,
                               borderRadius: 7,
-                              paddingVertical: 7,
-                              paddingHorizontal: 8,
+                              paddingVertical: 9,
+                              paddingHorizontal: 9,
                             }}
                           >
                             <Icon name="x" size={11} color={colors.muted} />
@@ -1250,7 +1344,8 @@ function LogLiftSheet({
                         borderColor: colors.emLine,
                         borderStyle: 'dashed',
                         borderRadius: 9,
-                        paddingVertical: 8,
+                        paddingVertical: 12,
+                        minHeight: 44,
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -1258,7 +1353,7 @@ function LogLiftSheet({
                       }}
                     >
                       <Icon name="plus" size={11} color={colors.em} strokeWidth={2.4} />
-                      <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
                         Add set
                       </Text>
                     </Pressable>
@@ -1316,21 +1411,24 @@ function LogLiftSheet({
                     />
                   </View>
 
-                  <Pressable
+                  <Bounce
                     onPress={save}
                     disabled={!canSave}
+                    haptic={null}
                     style={{
                       backgroundColor: canSave ? colors.em : colors.card,
                       borderWidth: canSave ? 0 : 1,
                       borderColor: colors.border,
-                      paddingVertical: 13,
+                      paddingVertical: 16,
+                      minHeight: 52,
                       borderRadius: 11,
                       alignItems: 'center',
+                      justifyContent: 'center',
                     }}
                   >
                     <Text
                       style={{
-                        fontSize: 13,
+                        fontSize: 15,
                         fontWeight: '800',
                         fontFamily: fonts.bold,
                         color: canSave ? '#000' : colors.mutedHi,
@@ -1339,7 +1437,7 @@ function LogLiftSheet({
                     >
                       {canSave ? 'Save session' : 'Add at least one set'}
                     </Text>
-                  </Pressable>
+                  </Bounce>
                 </View>
               )}
             </ScrollView>
@@ -1452,13 +1550,14 @@ function WeightSheet({
               </View>
               <Pressable
                 onPress={onClose}
+                hitSlop={6}
                 style={{
                   backgroundColor: colors.sub,
                   borderWidth: 1,
                   borderColor: colors.border,
                   borderRadius: 9,
-                  width: 30,
-                  height: 30,
+                  width: 36,
+                  height: 36,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -1479,25 +1578,9 @@ function WeightSheet({
             >
               Date
             </Text>
-            <TextInput
-              value={date}
-              onChangeText={setDate}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor={colors.muted}
-              style={{
-                backgroundColor: colors.bg,
-                borderWidth: 1,
-                borderColor: colors.border,
-                borderRadius: 10,
-                paddingVertical: 11,
-                paddingHorizontal: 13,
-                color: colors.white,
-                fontSize: 14,
-                fontFamily: fonts.mono,
-                fontWeight: '600',
-                marginBottom: 10,
-              }}
-            />
+            <View style={{ marginBottom: 10 }}>
+              <DatePickerField value={date} onChange={setDate} />
+            </View>
             <TextInput
               value={draft}
               onChangeText={setDraft}
@@ -1520,22 +1603,25 @@ function WeightSheet({
                 textAlign: 'center',
               }}
             />
-            <Pressable
+            <Bounce
               onPress={submit}
               disabled={!valid}
+              haptic={null}
               style={{
                 marginTop: 12,
                 backgroundColor: valid ? colors.em : colors.card,
                 borderWidth: valid ? 0 : 1,
                 borderColor: colors.border,
-                paddingVertical: 13,
+                paddingVertical: 16,
+                minHeight: 52,
                 borderRadius: 11,
                 alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
               <Text
                 style={{
-                  fontSize: 13,
+                  fontSize: 15,
                   fontWeight: '800',
                   fontFamily: fonts.bold,
                   color: valid ? '#000' : colors.mutedHi,
@@ -1544,7 +1630,7 @@ function WeightSheet({
               >
                 {valid ? 'Save' : `Enter a ${weightUnit} value`}
               </Text>
-            </Pressable>
+            </Bounce>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -1552,26 +1638,93 @@ function WeightSheet({
   );
 }
 
+// ── Tracked-lift selector chip ───────────────────────────────────────────────
+// Extracted so useSelectPop is called once per chip (a hook can't run inside a
+// .map() loop). The outer Pressable + grid layout stay unchanged; only the
+// inner content scale-pops on the false→true select transition.
+function TrackedLiftChip({
+  summary,
+  selected,
+  weightUnit,
+  toDisplay,
+  onPress,
+}: {
+  summary: { ex: { id: string; l: string }; best1RM: number };
+  selected: boolean;
+  weightUnit: string;
+  toDisplay: (kg: number) => number;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const popStyle = useSelectPop(selected);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      style={{
+        width: '31.5%',
+        backgroundColor: selected ? colors.emDim : colors.card,
+        borderWidth: 1,
+        borderColor: selected ? colors.emLine : colors.border,
+        borderRadius: 9,
+        paddingVertical: 9,
+        paddingHorizontal: 8,
+        alignItems: 'center',
+        gap: 2,
+      }}
+    >
+      <Animated.View style={[{ alignItems: 'center', gap: 2 }, popStyle]}>
+        <Text
+          numberOfLines={2}
+          style={{
+            fontSize: 11,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            color: selected ? colors.em : colors.mutedHi,
+            textAlign: 'center',
+          }}
+        >
+          {summary.ex.l}
+        </Text>
+        <Text
+          style={{
+            fontSize: 10,
+            color: selected ? colors.em : colors.muted,
+            fontFamily: fonts.mono,
+            fontWeight: '600',
+            textAlign: 'center',
+          }}
+        >
+          {Math.round(toDisplay(summary.best1RM))}
+          {weightUnit}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 // ── Screen ───────────────────────────────────────────────────────────────────
 export default function ProgressScreen() {
   const { colors } = useTheme();
   const { say } = useMascot();
+  const router = useRouter();
 
   const [unitSystem] = usePersistentState<string>('unitSystem', 'imperial');
-  const [progressPhotos, setProgressPhotos] = usePersistentState<ProgressPhoto[]>(
-    'progressPhotos',
-    [],
-  );
-  // weights / liftSessions / customExercises live in AppDataContext now so the
-  // Supabase mirror can observe + sync them (same AsyncStorage keys as before).
-  const { weights, setWeights, liftSessions, setLiftSessions, customExercises, setCustomExercises } =
-    useAppData();
+  // weights / liftSessions / customExercises / progressPhotos live in AppDataContext
+  // now so the Supabase mirror can observe + sync them (same AsyncStorage keys as before).
+  const {
+    weights, setWeights, liftSessions, setLiftSessions, customExercises, setCustomExercises,
+    progressPhotos, setProgressPhotos,
+  } = useAppData();
 
   const [tab, setTab] = useState<'body' | 'lifts'>('body');
   const [probeIdx, setProbeIdx] = useState<number | null>(null);
   const [showWeightModal, setShowWeightModal] = useState(false);
   const [showLiftLog, setShowLiftLog] = useState(false);
   const [focusedExercise, setFocusedExercise] = useState('bench');
+  // Full-screen photo viewer — index into photosNewest, null = closed.
+  const [viewerIdx, setViewerIdx] = useState<number | null>(null);
+  const photosNewest = [...progressPhotos].reverse();
 
   const isImperial = unitSystem === 'imperial';
   const toDisplay = (kg: number) => (isImperial ? kgToLb(kg) : kg);
@@ -1711,11 +1864,32 @@ export default function ProgressScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 12 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 172, gap: 12 }}
         showsVerticalScrollIndicator={false}
       >
         {/* Screen header — centered per user request (web is left-aligned). */}
-        <View style={{ marginBottom: 2 }}>
+        <View style={{ position: 'relative', marginBottom: 2 }}>
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              backgroundColor: colors.sub,
+              borderWidth: 1,
+              borderColor: colors.border,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
+          </Pressable>
           <Text
             style={{
               fontSize: 11,
@@ -1766,12 +1940,14 @@ export default function ProgressScreen() {
               <Pressable
                 key={t.id}
                 onPress={() => setTab(t.id as 'body' | 'lifts')}
+                hitSlop={6}
                 style={{
                   flex: 1,
                   backgroundColor: active ? colors.em : 'transparent',
                   borderRadius: 8,
-                  paddingVertical: 7,
+                  paddingVertical: 12,
                   paddingHorizontal: 4,
+                  minHeight: 44,
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1803,7 +1979,8 @@ export default function ProgressScreen() {
           {tab === 'body' && (
             <>
               {/* Weight hero card */}
-              <View
+              <Animated.View
+                entering={FadeInDown.duration(360).delay(0)}
                 style={{
                   backgroundColor: colors.cardHi,
                   borderWidth: 1,
@@ -1834,21 +2011,35 @@ export default function ProgressScreen() {
                       }}
                     >
                       {probed
-                        ? new Date(probed.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                        ? parseLocalDate(probed.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
                         : 'Latest weight'}
                     </Text>
                     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5, marginTop: 3 }}>
-                      <Text
-                        style={{
-                          fontSize: 30,
-                          color: colors.white,
-                          fontWeight: '800',
-                          fontFamily: fonts.bold,
-                          letterSpacing: -0.9,
-                        }}
-                      >
-                        {hasWeights ? fmtW(probed ? probed.kg : (latestKg as number)) : '—'}
-                      </Text>
+                      {hasWeights ? (
+                        <AnimatedNumber
+                          value={toDisplay(probed ? probed.kg : (latestKg as number))}
+                          format={(n) => Math.round(n * 10) / 10}
+                          style={{
+                            fontSize: 30,
+                            color: colors.white,
+                            fontWeight: '800',
+                            fontFamily: fonts.bold,
+                            letterSpacing: -0.9,
+                          }}
+                        />
+                      ) : (
+                        <Text
+                          style={{
+                            fontSize: 30,
+                            color: colors.white,
+                            fontWeight: '800',
+                            fontFamily: fonts.bold,
+                            letterSpacing: -0.9,
+                          }}
+                        >
+                          —
+                        </Text>
+                      )}
                       <Text style={{ fontSize: 13, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
                         {weightUnit}
                       </Text>
@@ -1893,18 +2084,20 @@ export default function ProgressScreen() {
                       haptic('light');
                       setShowWeightModal(true);
                     }}
+                    hitSlop={6}
                     style={{
                       backgroundColor: colors.em,
                       borderRadius: 9,
-                      paddingVertical: 7,
-                      paddingHorizontal: 11,
+                      paddingVertical: 12,
+                      paddingHorizontal: 16,
+                      minHeight: 44,
                       flexDirection: 'row',
                       alignItems: 'center',
-                      gap: 4,
+                      gap: 6,
                     }}
                   >
                     <Icon name="plus" size={11} color="#000" strokeWidth={2.5} />
-                    <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.11 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.11 }}>
                       Log
                     </Text>
                   </Pressable>
@@ -1939,10 +2132,10 @@ export default function ProgressScreen() {
                     Drag across the line to scrub day-to-day
                   </Text>
                 )}
-              </View>
+              </Animated.View>
 
               {/* Progress photos */}
-              <View>
+              <Animated.View entering={FadeInDown.duration(360).delay(55)}>
                 {/* Centered per user request (web is a left/right row). */}
                 <View style={{ alignItems: 'center', marginBottom: 7 }}>
                   <Text
@@ -2027,30 +2220,35 @@ export default function ProgressScreen() {
                     </Text>
                     <Pressable
                       onPress={onAddPhoto}
+                      hitSlop={6}
                       style={{
                         marginTop: 11,
                         backgroundColor: colors.emDim,
                         borderWidth: 1,
                         borderColor: colors.emLine,
                         borderRadius: 9,
-                        paddingVertical: 7,
-                        paddingHorizontal: 13,
+                        paddingVertical: 12,
+                        paddingHorizontal: 16,
+                        minHeight: 44,
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 5,
+                        gap: 6,
                       }}
                     >
                       <Icon name="plus" size={11} color={colors.em} strokeWidth={2.4} />
-                      <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
                         Add photo
                       </Text>
                     </Pressable>
                   </View>
                 ) : (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                    {[...progressPhotos].reverse().map((p) => (
-                      <View
+                    {photosNewest.map((p, pi) => (
+                      <Animated.View
                         key={p.id}
+                        entering={FadeInDown.duration(MOTION.duration.base)}
+                        exiting={FadeOut.duration(MOTION.duration.fast)}
+                        layout={LinearTransition.springify()}
                         style={{
                           width: '48.5%',
                           backgroundColor: colors.card,
@@ -2060,11 +2258,19 @@ export default function ProgressScreen() {
                           overflow: 'hidden',
                         }}
                       >
-                        <Image
-                          source={{ uri: p.dataUrl }}
-                          style={{ width: '100%', aspectRatio: 1 }}
-                          contentFit="cover"
-                        />
+                        {/* Tap to open the full-screen viewer */}
+                        <Pressable
+                          onPress={() => {
+                            haptic('tick');
+                            setViewerIdx(pi);
+                          }}
+                        >
+                          <SignedImage
+                            path={p.dataUrl}
+                            style={{ width: '100%', aspectRatio: 1 }}
+                            contentFit="cover"
+                          />
+                        </Pressable>
                         <View style={{ paddingVertical: 7, paddingHorizontal: 9 }}>
                           <Text
                             style={{
@@ -2075,7 +2281,7 @@ export default function ProgressScreen() {
                               letterSpacing: -0.05,
                             }}
                           >
-                            {new Date(p.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                            {parseLocalDate(p.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                           </Text>
                           {p.weightKg != null && (
                             <Text style={{ fontSize: 9.5, color: colors.em, fontFamily: fonts.mono, fontWeight: '600', marginTop: 1 }}>
@@ -2084,24 +2290,29 @@ export default function ProgressScreen() {
                           )}
                         </View>
                         <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.sub }}>
-                          <Pressable
-                            // TODO: wire to the Social PostComposer once screen 4 (Social) is converted.
-                            onPress={() => haptic('light')}
-                            style={{
-                              flex: 1,
-                              paddingVertical: 7,
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: 4,
-                            }}
-                          >
-                            <Icon name="send" size={10} color={colors.em} strokeWidth={2.2} />
-                            <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
-                              Share
-                            </Text>
-                          </Pressable>
-                          <View style={{ width: 1, backgroundColor: colors.sub }} />
+                          {SOCIAL_SHARE_ENABLED && (
+                            <>
+                              <Pressable
+                                // TODO: wire to the Social PostComposer once screen 4 (Social) is converted.
+                                onPress={() => haptic('light')}
+                                style={{
+                                  flex: 1,
+                                  paddingVertical: 12,
+                                  minHeight: 44,
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: 4,
+                                }}
+                              >
+                                <Icon name="send" size={10} color={colors.em} strokeWidth={2.2} />
+                                <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                                  Share
+                                </Text>
+                              </Pressable>
+                              <View style={{ width: 1, backgroundColor: colors.sub }} />
+                            </>
+                          )}
                           <Pressable
                             onPress={() => {
                               haptic('medium');
@@ -2109,7 +2320,8 @@ export default function ProgressScreen() {
                             }}
                             style={{
                               flex: 1,
-                              paddingVertical: 7,
+                              paddingVertical: 12,
+                              minHeight: 44,
                               flexDirection: 'row',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -2122,7 +2334,7 @@ export default function ProgressScreen() {
                             </Text>
                           </Pressable>
                         </View>
-                      </View>
+                      </Animated.View>
                     ))}
                     {/* Add-another tile */}
                     <Pressable
@@ -2160,40 +2372,46 @@ export default function ProgressScreen() {
                     </Pressable>
                   </View>
                 )}
-              </View>
+              </Animated.View>
             </>
           )}
 
           {tab === 'lifts' && (
             <>
               {/* Log session CTA */}
-              <Pressable
-                onPress={() => {
-                  haptic('light');
-                  setShowLiftLog(true);
-                }}
-                style={{
-                  backgroundColor: colors.em,
-                  borderRadius: 11,
-                  paddingVertical: 12,
-                  paddingHorizontal: 14,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 7,
-                }}
-              >
-                <Icon name="plus" size={13} color="#000" strokeWidth={2.5} />
-                <Text style={{ fontSize: 12.5, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.125 }}>
-                  Log a lift
-                </Text>
-              </Pressable>
+              <Animated.View entering={FadeInDown.duration(360).delay(0)}>
+                <Pressable
+                  onPress={() => {
+                    haptic('light');
+                    setShowLiftLog(true);
+                  }}
+                  style={{
+                    backgroundColor: colors.em,
+                    borderRadius: 11,
+                    paddingVertical: 16,
+                    paddingHorizontal: 14,
+                    minHeight: 52,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 7,
+                  }}
+                >
+                  <Icon name="plus" size={15} color="#000" strokeWidth={2.5} />
+                  <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.125 }}>
+                    Log a lift
+                  </Text>
+                </Pressable>
+              </Animated.View>
 
-              <RepMaxCalc weightUnit={weightUnit} />
+              <Animated.View entering={FadeInDown.duration(360).delay(55)}>
+                <RepMaxCalc weightUnit={weightUnit} />
+              </Animated.View>
 
               {/* Focused exercise card */}
               {focused && focused.sessions.length > 0 && (
-                <View
+                <Animated.View
+                  entering={FadeInDown.duration(360).delay(110)}
                   style={{
                     backgroundColor: colors.cardHi,
                     borderWidth: 1,
@@ -2238,7 +2456,8 @@ export default function ProgressScreen() {
                         {focused.ex.l}
                       </Text>
                       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 5 }}>
-                        <Text
+                        <AnimatedNumber
+                          value={toDisplay(focused.best1RM)}
                           style={{
                             fontSize: 30,
                             color: colors.em,
@@ -2246,9 +2465,7 @@ export default function ProgressScreen() {
                             fontFamily: fonts.mono,
                             letterSpacing: -0.9,
                           }}
-                        >
-                          {Math.round(toDisplay(focused.best1RM))}
-                        </Text>
+                        />
                         <Text style={{ fontSize: 13, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
                           {weightUnit}
                         </Text>
@@ -2326,11 +2543,11 @@ export default function ProgressScreen() {
                       </View>
                     ))}
                   </View>
-                </View>
+                </Animated.View>
               )}
 
               {/* Exercise selector */}
-              <View>
+              <Animated.View entering={FadeInDown.duration(360).delay(165)}>
                 <Text style={[kicker, { marginBottom: 7, textAlign: 'center' }]}>Tracked lifts</Text>
                 {tracked.length === 0 ? (
                   <View
@@ -2375,61 +2592,26 @@ export default function ProgressScreen() {
                       gap: 5,
                     }}
                   >
-                    {tracked.map((s) => {
-                      const sel = s.ex.id === focusedExercise;
-                      return (
-                        <Pressable
-                          key={s.ex.id}
-                          onPress={() => {
-                            haptic('tick');
-                            setFocusedExercise(s.ex.id);
-                          }}
-                          style={{
-                            width: '31.5%',
-                            backgroundColor: sel ? colors.emDim : colors.card,
-                            borderWidth: 1,
-                            borderColor: sel ? colors.emLine : colors.border,
-                            borderRadius: 9,
-                            paddingVertical: 7,
-                            paddingHorizontal: 8,
-                            alignItems: 'center',
-                            gap: 2,
-                          }}
-                        >
-                          <Text
-                            numberOfLines={2}
-                            style={{
-                              fontSize: 11,
-                              fontWeight: '700',
-                              fontFamily: fonts.bold,
-                              color: sel ? colors.em : colors.mutedHi,
-                              textAlign: 'center',
-                            }}
-                          >
-                            {s.ex.l}
-                          </Text>
-                          <Text
-                            style={{
-                              fontSize: 10,
-                              color: sel ? colors.em : colors.muted,
-                              fontFamily: fonts.mono,
-                              fontWeight: '600',
-                              textAlign: 'center',
-                            }}
-                          >
-                            {Math.round(toDisplay(s.best1RM))}
-                            {weightUnit}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
+                    {tracked.map((s) => (
+                      <TrackedLiftChip
+                        key={s.ex.id}
+                        summary={s}
+                        selected={s.ex.id === focusedExercise}
+                        weightUnit={weightUnit}
+                        toDisplay={toDisplay}
+                        onPress={() => {
+                          haptic('tick');
+                          setFocusedExercise(s.ex.id);
+                        }}
+                      />
+                    ))}
                   </View>
                 )}
-              </View>
+              </Animated.View>
 
               {/* Recent sessions */}
               {liftSessions.length > 0 && (
-                <View>
+                <Animated.View entering={FadeInDown.duration(360).delay(220)}>
                   <Text style={[kicker, { marginBottom: 7, textAlign: 'center' }]}>Recent sessions</Text>
                   <View style={{ gap: 5 }}>
                     {[...liftSessions]
@@ -2442,8 +2624,11 @@ export default function ProgressScreen() {
                         const daysAgo = Math.round((Date.now() - new Date(s.date).getTime()) / 86400000);
                         const dayLabel = daysAgo === 0 ? 'Today' : daysAgo === 1 ? 'Yesterday' : `${daysAgo}d ago`;
                         return (
-                          <View
+                          <Animated.View
                             key={s.id}
+                            entering={FadeInDown.duration(MOTION.duration.base)}
+                            exiting={FadeOut.duration(MOTION.duration.fast)}
+                            layout={LinearTransition.springify()}
                             style={{
                               backgroundColor: colors.card,
                               borderWidth: 1,
@@ -2505,11 +2690,11 @@ export default function ProgressScreen() {
                                 {weightUnit}
                               </Text>
                             </View>
-                          </View>
+                          </Animated.View>
                         );
                       })}
                   </View>
-                </View>
+                </Animated.View>
               )}
             </>
           )}
@@ -2563,6 +2748,107 @@ export default function ProgressScreen() {
             }
           }}
         />
+      )}
+
+      {/* Full-screen progress-photo viewer — tap a grid photo to open; flip
+          through with the edge chevrons. */}
+      {viewerIdx != null && photosNewest[viewerIdx] && (
+        <Modal visible transparent animationType="fade" onRequestClose={() => setViewerIdx(null)}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.97)' }}>
+            <SignedImage
+              path={photosNewest[viewerIdx].dataUrl}
+              style={{ flex: 1 }}
+              contentFit="contain"
+            />
+
+            {/* Close */}
+            <Pressable
+              onPress={() => {
+                haptic('tick');
+                setViewerIdx(null);
+              }}
+              hitSlop={8}
+              style={{
+                position: 'absolute',
+                top: 54,
+                right: 18,
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                backgroundColor: 'rgba(255,255,255,0.1)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Icon name="x" size={16} color="#fff" strokeWidth={2.4} />
+            </Pressable>
+
+            {/* Prev / next — newest-first list, so "left" goes to the newer photo */}
+            {viewerIdx > 0 && (
+              <Pressable
+                onPress={() => {
+                  haptic('tick');
+                  setViewerIdx(viewerIdx - 1);
+                }}
+                hitSlop={10}
+                style={{
+                  position: 'absolute',
+                  left: 12,
+                  top: '50%',
+                  marginTop: -22,
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  backgroundColor: 'rgba(255,255,255,0.1)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="chevL" size={18} color="#fff" strokeWidth={2.4} />
+              </Pressable>
+            )}
+            {viewerIdx < photosNewest.length - 1 && (
+              <Pressable
+                onPress={() => {
+                  haptic('tick');
+                  setViewerIdx(viewerIdx + 1);
+                }}
+                hitSlop={10}
+                style={{
+                  position: 'absolute',
+                  right: 12,
+                  top: '50%',
+                  marginTop: -22,
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  backgroundColor: 'rgba(255,255,255,0.1)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="chevR" size={18} color="#fff" strokeWidth={2.4} />
+              </Pressable>
+            )}
+
+            {/* Caption — date, weight, position */}
+            <View style={{ position: 'absolute', left: 0, right: 0, bottom: 46, alignItems: 'center', gap: 3 }}>
+              <Text style={{ fontSize: 14, color: '#fff', fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.2 }}>
+                {parseLocalDate(photosNewest[viewerIdx].date).toLocaleDateString('en-US', {
+                  month: 'long',
+                  day: 'numeric',
+                  year: 'numeric',
+                })}
+              </Text>
+              <Text style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.7)', fontFamily: fonts.mono, fontWeight: '600' }}>
+                {photosNewest[viewerIdx].weightKg != null
+                  ? `${fmtW(photosNewest[viewerIdx].weightKg as number)} ${weightUnit} · `
+                  : ''}
+                {viewerIdx + 1} / {photosNewest.length}
+              </Text>
+            </View>
+          </View>
+        </Modal>
       )}
     </SafeAreaView>
   );

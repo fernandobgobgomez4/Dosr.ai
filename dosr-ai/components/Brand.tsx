@@ -1,4 +1,4 @@
-// Brand marks — the DOSR.AI logo and wordmark. Ported from App.jsx.txt:2348+.
+// Brand marks — the DOSR-AI logo and wordmark. Ported from App.jsx.txt:2348+.
 import React from 'react';
 import { Text } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
@@ -32,7 +32,7 @@ export function DosrLogo({
   );
 }
 
-// Uppercase "DOSR" with a mono lowercase ".ai" suffix in the accent color.
+// Uppercase "DOSR-AI" wordmark: "DOSR" in the base color, "-AI" in the accent color.
 export function DosrWordmark({
   size = 14,
   color = '#E8F0EA',
@@ -45,16 +45,7 @@ export function DosrWordmark({
   return (
     <Text style={{ fontSize: size, fontWeight: '700', color, letterSpacing: -size * 0.045 }}>
       DOSR
-      <Text
-        style={{
-          fontSize: size * 0.42,
-          fontWeight: '500',
-          color: accent,
-          // TODO: use the Geist Mono family once fonts are loaded via expo-font.
-        }}
-      >
-        {'  .ai'}
-      </Text>
+      <Text style={{ color: accent }}>-AI</Text>
     </Text>
   );
 }

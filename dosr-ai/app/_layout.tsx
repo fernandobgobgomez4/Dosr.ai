@@ -1,37 +1,86 @@
 // Root layout — error boundary, launch splash, providers, the top-level
 // stack, and a first-launch gate (disclaimer → onboarding).
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Stack, useRouter, usePathname } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
+import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../lib/ThemeContext';
 import { AppDataProvider } from '../lib/AppDataContext';
 import { SessionProvider, useSession } from '../lib/SessionContext';
-import { RevenueCatProvider } from '../lib/RevenueCatContext';
+import { RevenueCatProvider, useRevenueCat } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
-import { MascotProvider, MascotCorner } from '../components/Mascot';
+import { useOnboarded } from '../lib/onboardingFlag';
+import {
+  hasNotificationPermission,
+  scheduleDailyReminder,
+  cancelDailyReminder,
+} from '../lib/notifications';
+import { MascotProvider } from '../components/Mascot';
 import { GlossaryProvider } from '../components/Glossary';
 import { CelebrationProvider } from '../components/Celebration';
 import { MoreWheelProvider, MoreWheelOverlay } from '../components/MoreWheel';
-import { TutorialProvider, TutorialOverlay } from '../components/InteractiveTutorial';
+import { TourProvider, TourOverlay } from '../components/TourOverlay';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Splash } from '../components/Splash';
+import { TabBar } from '../components/TabBar';
+import Paywall from '../components/Paywall';
+import * as Sentry from '@sentry/react-native';
+
+// Crash + performance reporting. DSN is safe to embed in the client (it is sent
+// with every event); the secret SENTRY_AUTH_TOKEN used for source-map uploads
+// lives only in the build env, never here.
+Sentry.init({
+  dsn: 'https://473d3ee2cddc826f3471d4f6a7f9700c@o4511504708468736.ingest.us.sentry.io/4511504711483392',
+  enabled: true,
+  tracesSampleRate: 0.2,
+});
 
 function RootStack() {
   const { colors } = useTheme();
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="more" />
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.bg },
+        // animation left at the platform default — an explicit
+        // animation:'slide_from_right' triggered the SDK 54 / RN 0.81
+        // react-native-screens freeze regression (expo/expo #39587).
+      }}
+    >
+      {/* (tabs) and more do their own JS-layer directional transitions (the
+          viewport wrappers in their _layouts). The native push/pop animation
+          was running ON TOP of those — wedges whose JS direction disagreed
+          with the native slide looked glitchy/doubled. 'none' makes the JS
+          layer the single source of motion; it's the same setting the more
+          stack already uses internally, and unlike animated transitions it
+          can't hit the screens-freeze regression. Auth/onboarding keep the
+          native default (they have no JS wrapper). */}
+      <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
+      <Stack.Screen name="more" options={{ animation: 'none' }} />
       <Stack.Screen name="disclaimer" />
       <Stack.Screen name="onboarding" />
       <Stack.Screen name="sign-in" />
       <Stack.Screen name="sign-up" />
+      <Stack.Screen name="forgot-password" />
+      <Stack.Screen name="reset-password" />
+      <Stack.Screen name="auth-callback" />
     </Stack>
   );
 }
+
+// Public auth routes a signed-out user is allowed to sit on. The gate must not
+// bounce them back to /sign-in while they're on one of these — e.g. reaching
+// /forgot-password from the sign-in screen. (/auth-callback is handled separately
+// with an early return above, since it owns its own async forwarding.)
+const PUBLIC_AUTH_ROUTES = new Set([
+  '/sign-in',
+  '/sign-up',
+  '/forgot-password',
+  '/reset-password',
+]);
 
 // First-launch routing — session-aware. Once the local flags hydrate AND the
 // Supabase session has resolved (plus the profile pull, if signed in), route:
@@ -46,13 +95,24 @@ function RootStack() {
 // a signed-in user so `username` is populated first. Renders nothing.
 function StartupGate() {
   const router = useRouter();
-  const { session, loaded, profileReady } = useSession();
+  const pathname = usePathname();
+  const { session, loaded, profileReady, recoveryPending } = useSession();
   const [disclaimerAccepted, , disclaimerHydrated] = usePersistentState<boolean>(
     'disclaimerAccepted',
     false,
   );
   const [username, , usernameHydrated] = usePersistentState<string>('username', '');
-  const [onboarded, , onboardedHydrated] = usePersistentState<boolean>('onboarded', false);
+  // `onboarded` is per-user (see lib/onboardingFlag.ts). `deviceOnboarded` is
+  // the device-level "someone has onboarded here" marker — the right signal for
+  // the sign-in-vs-sign-up choice, which is asked precisely when there is no
+  // user to key on.
+  const { onboarded, hydrated: onboardedHydrated, deviceOnboarded } = useOnboarded();
+
+  // The redirect currently in flight. A replace() doesn't change `pathname`
+  // until navigation lands, so without this the effect can re-run on an
+  // unchanged pathname and fire the same replace again — that's what turned a
+  // single mis-evaluation into an infinite loop.
+  const lastTarget = useRef<string | null>(null);
 
   useEffect(() => {
     // Wait for local flags to hydrate and the auth session to resolve.
@@ -61,19 +121,47 @@ function StartupGate() {
     // If signed in, hold until the profile pull finishes so `username` is
     // populated before we judge whether sign-up is needed.
     if (session && !profileReady) return;
+    // /auth-callback owns its own forwarding (session or recoveryPending
+    // arriving async). Don't let the gate bounce a signed-out visit to
+    // sign-in while the deep-link URL is still being processed.
+    if (pathname === '/auth-callback') return;
+
+    // The in-flight redirect landed — release it, so the same target can be
+    // issued again later if it's legitimately needed (e.g. /sign-in after a
+    // second sign-out).
+    if (lastTarget.current === pathname) lastTarget.current = null;
+
+    // Never re-issue a replace to where we already are, or to a target whose
+    // navigation hasn't landed yet. Turns any mis-evaluation into a single hop
+    // instead of a loop.
+    const go = (to: string) => {
+      if (pathname === to || lastTarget.current === to) return;
+      lastTarget.current = to;
+      router.replace(to as Parameters<typeof router.replace>[0]);
+    };
 
     if (!disclaimerAccepted) {
-      router.replace('/disclaimer');
+      go('/disclaimer');
+    } else if (recoveryPending) {
+      go('/reset-password');
     } else if (!session && !username) {
       // Not authenticated: no Supabase session AND no locally-stored @handle.
       // A session alone is enough to pass this gate — a signed-in user is never
       // bounced here just for a missing handle (that was the sign-in loop). The
       // username fallback keeps a sign-up that's pending email confirmation
       // (no session yet, but handle already set) inside the app.
-      // onboarded ⇒ a returning signed-out user → sign-in; else new → sign-up.
-      router.replace(onboarded ? '/sign-in' : '/sign-up');
+      // deviceOnboarded ⇒ a returning signed-out user → sign-in; else new →
+      // sign-up. The device marker, not the per-user flag: with no session and
+      // no handle there is no user to look one up for.
+      //
+      // ...but only if they're not already sitting on a public auth route. A
+      // signed-out user navigating sign-in → /forgot-password (or /reset-password,
+      // /sign-up) is where they're meant to be; don't yank them back to /sign-in.
+      if (!PUBLIC_AUTH_ROUTES.has(pathname)) {
+        go(deviceOnboarded ? '/sign-in' : '/sign-up');
+      }
     } else if (!onboarded) {
-      router.replace('/onboarding');
+      go('/onboarding');
     }
     // else: authenticated (session or stored handle) + onboarded → stay.
   }, [
@@ -83,32 +171,62 @@ function StartupGate() {
     loaded,
     session,
     profileReady,
+    recoveryPending,
     disclaimerAccepted,
     username,
     onboarded,
+    deviceOnboarded,
+    pathname,
     router,
   ]);
 
   return null;
 }
 
-// Global floating mascot + speech bubble. Pinned once at the root so any
-// screen's say()/reactMascot() calls surface. Hidden during the startup flow
-// and on the AI Coach screen (which is itself the mascot). Tapping it opens
-// the coach.
-function GlobalMascot() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const hidden = ['/disclaimer', '/onboarding', '/sign-in', '/sign-up', '/more/assistant'];
-  return (
-    <MascotCorner
-      visible={!hidden.includes(pathname)}
-      onNavigateToCoach={() => router.push('/more/assistant')}
-    />
+// Re-arm the daily reminder on launch so a persisted reminderEnabled=true always
+// corresponds to an actually-scheduled OS notification (covers reinstall / OS-
+// cancellation drift). Launch-only — settings.tsx owns in-session rescheduling.
+// Reads the SAME persisted keys settings.tsx writes. Renders nothing.
+function ReminderRearm() {
+  const [reminderEnabled, setReminderEnabled, reminderEnabledHydrated] = usePersistentState<boolean>(
+    'reminderEnabled',
+    false,
   );
+  const [reminderTime, , reminderTimeHydrated] = usePersistentState<string>('reminderTime', '09:00');
+
+  useEffect(() => {
+    if (!reminderEnabledHydrated || !reminderTimeHydrated) return; // wait for BOTH to hydrate
+    if (!reminderEnabled) return; // nothing to re-arm
+    (async () => {
+      // NON-prompting check — a launch effect must never surface a permission
+      // prompt unbidden.
+      const granted = await hasNotificationPermission();
+      if (!granted) {
+        // Permission was revoked externally — honor the no-lying-toggle
+        // invariant: flip the persisted setting off and cancel any stale schedule.
+        setReminderEnabled(false);
+        await cancelDailyReminder();
+        return;
+      }
+      const [h, m] = reminderTime.split(':');
+      await scheduleDailyReminder(parseInt(h, 10), parseInt(m, 10)); // idempotent (cancel-then-schedule)
+    })();
+    // Launch-only: deps are the hydration flags, NOT reminderTime — settings.tsx
+    // owns in-session reschedule, so this fires once per launch after hydration.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reminderEnabledHydrated, reminderTimeHydrated]);
+
+  return null;
 }
 
-export default function RootLayout() {
+// The single app-wide paywall. Rendered inside <RevenueCatProvider>'s subtree so
+// it can read visibility from context; any screen opens it via presentPaywall().
+function RootPaywall() {
+  const { paywallVisible, dismissPaywall } = useRevenueCat();
+  return <Paywall visible={paywallVisible} onClose={dismissPaywall} />;
+}
+
+function RootLayout() {
   const [splashDone, setSplashDone] = useState(false);
 
   // Geist / Geist Mono — bundled in assets/fonts. Hold behind the native splash
@@ -132,14 +250,22 @@ export default function RootLayout() {
                   <GlossaryProvider>
                     <CelebrationProvider>
                       <MoreWheelProvider>
-                        <TutorialProvider>
+                        <TourProvider>
                           <StatusBar style="light" />
-                          <RootStack />
-                          <GlobalMascot />
+                          {/* RootStack wrapped in flex:1 so the native screen
+                              container always fills the column above the
+                              fixed-height TabBar — prevents a mis-sized/stale
+                              screen from overlapping the tappable area. */}
+                          <View style={{ flex: 1 }}>
+                            <RootStack />
+                          </View>
+                          <TabBar />
                           <MoreWheelOverlay />
-                          <TutorialOverlay />
+                          <TourOverlay />
+                          <RootPaywall />
                           <StartupGate />
-                        </TutorialProvider>
+                          <ReminderRearm />
+                        </TourProvider>
                       </MoreWheelProvider>
                     </CelebrationProvider>
                   </GlossaryProvider>
@@ -154,3 +280,6 @@ export default function RootLayout() {
     </ErrorBoundary>
   );
 }
+
+// Wrap the root so Sentry can capture touch/navigation context with errors.
+export default Sentry.wrap(RootLayout);

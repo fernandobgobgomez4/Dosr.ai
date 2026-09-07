@@ -1,0 +1,72 @@
+#!/bin/sh
+#
+# Reject staged files containing UTF-8-read-as-8-bit mojibake.
+#
+# History: commit 85f0c03 re-saved app/(tabs)/library.tsx through a cp1252
+# editor pass, double-encoding 185 sequences across 52 lines ("Stable peptide
+# A-circumflex-middot t-A-circumflex-half"). Repaired in 2369ac5. This stops
+# it recurring.
+#
+# Two round-trip variants exist and they produce DIFFERENT bytes:
+#   cp1252   byte 0x80 -> U+20AC  =>  em-dash becomes  C3 A2 E2 82 AC
+#   latin-1  byte 0x80 -> U+0080  =>  em-dash becomes  C3 A2 C2 80
+# cp1252 is the one that actually hit this repo; a guard on the latin-1 form
+# alone would have caught none of it. Both are checked.
+#
+# Patterns are built with printf octal escapes on purpose: this file stays
+# pure ASCII, so it can never match itself or be mangled by the same bug.
+#
+# Activate once per clone:  git config core.hooksPath .githooks
+# Emergency bypass:         git commit --no-verify
+
+set -u
+
+TMP="${TMPDIR:-/tmp}/mojibake-check.$$"
+trap 'rm -f "$TMP" "$TMP.bin"' EXIT
+
+P1=$(printf '\303\202')                # A-circumflex     : Latin-1 supp. lead, both variants
+P2=$(printf '\303\242\342\202\254')    # a-circumflex EUR : cp1252 round-trip
+P3=$(printf '\303\242\302\200')        # a-circumflex 80  : latin-1 round-trip
+
+# Git's own binary detection: binary blobs report "-" for added/deleted lines.
+git diff --cached --numstat --diff-filter=ACM \
+    | awk -F'\t' '$1 == "-" && $2 == "-" { print $3 }' > "$TMP.bin"
+
+# core.quotePath=false keeps non-ASCII paths literal; parens and spaces in
+# paths -- app/(tabs)/library.tsx -- survive plain "IFS= read -r".
+git -c core.quotePath=false diff --cached --name-only --diff-filter=ACM > "$TMP"
+
+fail=0
+# Redirect (not a pipe) so the loop runs in this shell and "fail" survives it.
+while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    grep -qxF -- "$f" "$TMP.bin" && continue
+
+    for pat in "$P1" "$P2" "$P3"; do
+        if git show ":$f" 2>/dev/null | grep -qaF -- "$pat"; then
+            if [ "$fail" -eq 0 ]; then
+                echo "" >&2
+                echo "COMMIT REJECTED: mojibake (double-encoded UTF-8) in staged files" >&2
+                echo "" >&2
+            fi
+            fail=1
+            printf '  %s\n' "$f" >&2
+            git show ":$f" 2>/dev/null | grep -naF -- "$pat" \
+                | head -3 | cut -c1-100 | sed 's/^/      /' >&2
+            break
+        fi
+    done
+done < "$TMP"
+
+if [ "$fail" -ne 0 ]; then
+    cat >&2 <<'MSG'
+
+  The file was almost certainly saved as cp1252/Latin-1 instead of UTF-8.
+  Re-save it as UTF-8 (no BOM) and stage it again.
+
+  Deliberate exception:  git commit --no-verify
+MSG
+    exit 1
+fi
+
+exit 0

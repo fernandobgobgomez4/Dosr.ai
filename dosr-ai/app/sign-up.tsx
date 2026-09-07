@@ -29,6 +29,8 @@ import Animated, {
 import { useTheme } from '../lib/ThemeContext';
 import { useAppData } from '../lib/AppDataContext';
 import { supabase } from '../lib/supabase';
+import { usePendingSignupUserId } from '../lib/onboardingFlag';
+import { usePendingEmail, useConfirmationSentAt } from '../lib/pendingEmail';
 import { getAuthRedirectUri } from '../lib/authDeepLink';
 import { haptic } from '../lib/haptics';
 import { fonts } from '../lib/theme';
@@ -81,6 +83,9 @@ export default function SignUp() {
   const { colors } = useTheme();
   const router = useRouter();
   const { setUsername, setNickname, setUsernameLastChanged } = useAppData();
+  const [, setPendingSignupUserId] = usePendingSignupUserId();
+  const [, setPendingEmail] = usePendingEmail();
+  const [, setConfirmSentAt] = useConfirmationSentAt();
 
   const [step, setStep] = useState(0); // 0 email/password, 1 handle/nickname
   const [email, setEmail] = useState('');
@@ -103,7 +108,7 @@ export default function SignUp() {
     if (!accountReady) return;
     setError('');
     setBusy(true);
-    const { error: authError } = await supabase.auth.signUp({
+    const { data, error: authError } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       // Confirmation email links back into the app via the dosrai:// scheme.
@@ -115,11 +120,31 @@ export default function SignUp() {
       setError(authError.message);
       return;
     }
+    // Email confirmation is on, so this returns a user but NO session. Keep the
+    // id: it's the only thing identifying this account until the user confirms,
+    // and it's what onboarding completion gets filed under in the meantime
+    // (lib/onboardingFlag.ts).
+    if (data.user?.id) setPendingSignupUserId(data.user.id);
+    // The address itself, kept for the whole pre-confirmation window: it is the
+    // only way to name the inbox or to call resend() before a session exists.
+    setPendingEmail(email.trim());
+    // signUp sends the first confirmation email itself, so Supabase's per-user
+    // interval starts NOW. Record it or the first Resend the user reaches —
+    // on /verify-email, after onboarding — would be enabled and fail.
+    setConfirmSentAt(Date.now());
     haptic('success');
     setStep(1);
   };
 
   // Step 1 → persist the handle/nickname locally and head into onboarding.
+  //
+  // The handle is written HERE, not after a later confirm step. Between
+  // signUp() and this write the device holds an account with no session and no
+  // username, which the startup gate reads as "not authenticated" and bounces
+  // to sign-in/sign-up — so every screen added between the two widens a
+  // lockout window. The confirm-email prompt therefore lives AFTER onboarding
+  // (see app/onboarding.tsx → /verify-email), where `username` is already set
+  // and the gate falls through.
   const finish = () => {
     if (!handleReady) return;
     haptic('success');
@@ -191,7 +216,8 @@ export default function SignUp() {
         style={{
           width: '100%',
           backgroundColor: off ? colors.sub : colors.em,
-          paddingVertical: 14,
+          paddingVertical: 16,
+          minHeight: 52,
           borderRadius: 13,
           flexDirection: 'row',
           alignItems: 'center',
@@ -202,7 +228,7 @@ export default function SignUp() {
         {busy && <Spinner size={14} color={colors.muted} />}
         <Text
           style={{
-            fontSize: 14,
+            fontSize: 15,
             fontWeight: '800',
             fontFamily: fonts.bold,
             letterSpacing: -0.14,
@@ -235,7 +261,14 @@ export default function SignUp() {
           <Pressable
             onPress={onBack}
             disabled={step === 0}
-            style={{ padding: 6, opacity: step === 0 ? 0 : 1 }}
+            hitSlop={6}
+            style={{
+              width: 36,
+              height: 36,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: step === 0 ? 0 : 1,
+            }}
           >
             <Icon name="chevL" size={18} color={colors.mutedHi} />
           </Pressable>
@@ -296,6 +329,9 @@ export default function SignUp() {
                   autoFocus
                   autoCapitalize="none"
                   keyboardType="email-address"
+                  textContentType="username"
+                  autoComplete="email"
+                  autoCorrect={false}
                   value={email}
                   onChangeText={setEmail}
                   placeholder="you@example.com"
@@ -307,6 +343,10 @@ export default function SignUp() {
                   <Text style={LS}>Password</Text>
                   <TextInput
                     secureTextEntry
+                    textContentType="newPassword"
+                    autoComplete="new-password"
+                    autoCapitalize="none"
+                    autoCorrect={false}
                     value={password}
                     onChangeText={setPassword}
                     placeholder="••••••••"
@@ -345,7 +385,8 @@ export default function SignUp() {
 
                 <Pressable
                   onPress={() => router.replace('/sign-in')}
-                  style={{ marginTop: 16 }}
+                  hitSlop={6}
+                  style={{ marginTop: 16, paddingVertical: 12, minHeight: 44, justifyContent: 'center' }}
                 >
                   <Text
                     style={{
@@ -393,6 +434,9 @@ export default function SignUp() {
                   <TextInput
                     autoFocus
                     autoCapitalize="none"
+                    textContentType="none"
+                    autoComplete="off"
+                    autoCorrect={false}
                     value={uname}
                     onChangeText={(t) => setUname(t.replace(/[^a-zA-Z0-9_]/g, ''))}
                     placeholder="your_handle"
@@ -416,6 +460,8 @@ export default function SignUp() {
                 <View style={{ marginTop: 16 }}>
                   <Text style={LS}>Nickname</Text>
                   <TextInput
+                    textContentType="nickname"
+                    autoComplete="name"
                     value={nick}
                     onChangeText={(t) => setNick(t.slice(0, 30))}
                     placeholder="What people call you"

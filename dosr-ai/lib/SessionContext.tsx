@@ -20,7 +20,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 import * as Linking from 'expo-linking';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
@@ -52,6 +52,8 @@ import {
   pushLiftSessions,
   pullCustomExercises,
   pushCustomExercises,
+  pullProgressPhotos,
+  pushProgressPhotos,
 } from './progressSync';
 import { pullBloodworkDraws, pushBloodworkDraws } from './bloodworkSync';
 import { pullSiteLogs, pushSiteLogs, pullRestPeriods, pushRestPeriods } from './sitesSync';
@@ -63,10 +65,12 @@ import {
   pullNutritionPrefs,
   pushNutritionPrefs,
 } from './nutritionSync';
+import { localDateStr } from './dates';
 import { pullDemographics, pushDemographics } from './demographicsSync';
 import { pullSettings, pushSettings } from './settingsSync';
 import { useTheme } from './ThemeContext';
 import { createSessionFromUrl } from './authDeepLink';
+import { usePendingEmail } from './pendingEmail';
 
 type SessionValue = {
   session: Session | null;
@@ -78,6 +82,11 @@ type SessionValue = {
   // Re-fetch the session from Supabase — used to pick up an email
   // confirmation the user just completed in their inbox.
   refreshSession: () => void;
+  // Set to true when a password-recovery deep link is processed. StartupGate
+  // routes to /reset-password while this is true; reset-password clears it
+  // via clearRecoveryPending() after a successful updateUser call.
+  recoveryPending: boolean;
+  clearRecoveryPending: () => void;
 };
 
 const SessionContext = createContext<SessionValue>({
@@ -86,6 +95,8 @@ const SessionContext = createContext<SessionValue>({
   profileReady: false,
   emailConfirmed: false,
   refreshSession: () => {},
+  recoveryPending: false,
+  clearRecoveryPending: () => {},
 });
 
 export const useSession = () => useContext(SessionContext);
@@ -172,6 +183,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setLiftSessions,
     customExercises,
     setCustomExercises,
+    progressPhotos,
+    setProgressPhotos,
     bloodworkDraws,
     setBloodworkDraws,
     siteLogs,
@@ -186,6 +199,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setNutritionGoals,
     water,
     setWater,
+    waterDate,
+    setWaterDate,
     foodFavorites,
     setFoodFavorites,
     demographics,
@@ -206,6 +221,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [profileReady, setProfileReady] = useState(false);
+  const [recoveryPending, setRecoveryPending] = useState(false);
+  const clearRecoveryPending = () => setRecoveryPending(false);
 
   // Snapshot of the last synced profile (JSON). The push effect skips when the
   // current values match this, so a pull-then-rerender doesn't echo a push.
@@ -225,6 +242,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [weightsSyncReady, setWeightsSyncReady] = useState(false);
   const [liftSessionsSyncReady, setLiftSessionsSyncReady] = useState(false);
   const [customExercisesSyncReady, setCustomExercisesSyncReady] = useState(false);
+  const [progressPhotosSyncReady, setProgressPhotosSyncReady] = useState(false);
   const [bloodworkSyncReady, setBloodworkSyncReady] = useState(false);
   const [siteLogsSyncReady, setSiteLogsSyncReady] = useState(false);
   const [restPeriodsSyncReady, setRestPeriodsSyncReady] = useState(false);
@@ -245,6 +263,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const weightsSnapshotRef = useRef('');
   const liftSessionsSnapshotRef = useRef('');
   const customExercisesSnapshotRef = useRef('');
+  const progressPhotosSnapshotRef = useRef('');
   const bloodworkSnapshotRef = useRef('');
   const siteLogsSnapshotRef = useRef('');
   const restPeriodsSnapshotRef = useRef('');
@@ -282,10 +301,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const incomingUrl = Linking.useURL();
   useEffect(() => {
     if (!incomingUrl) return;
-    createSessionFromUrl(incomingUrl).catch((e: unknown) => {
-      const msg = e instanceof Error ? e.message : String(e);
-      console.warn('[auth] deep-link sign-in failed:', msg);
-    });
+    createSessionFromUrl(incomingUrl)
+      .then((result) => {
+        if (result?.type === 'recovery') setRecoveryPending(true);
+      })
+      .catch((e: unknown) => {
+        const msg = e instanceof Error ? e.message : String(e);
+        console.warn('[auth] deep-link sign-in failed:', msg);
+      });
   }, [incomingUrl]);
 
   const userId = session?.user?.id ?? null;
@@ -394,6 +417,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setWeightsSyncReady(false);
       setLiftSessionsSyncReady(false);
       setCustomExercisesSyncReady(false);
+      setProgressPhotosSyncReady(false);
       setBloodworkSyncReady(false);
       setSiteLogsSyncReady(false);
       setRestPeriodsSyncReady(false);
@@ -414,6 +438,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       weightsSnapshotRef.current = '';
       liftSessionsSnapshotRef.current = '';
       customExercisesSnapshotRef.current = '';
+      progressPhotosSnapshotRef.current = '';
       bloodworkSnapshotRef.current = '';
       siteLogsSnapshotRef.current = '';
       restPeriodsSnapshotRef.current = '';
@@ -522,6 +547,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setCustomExercisesSyncReady(true);
     })();
     (async () => {
+      const cloud = await pullProgressPhotos(userId);
+      if (!active || !cloud) return;
+      const merged = mergeById(progressPhotos, cloud);
+      setProgressPhotos(merged);
+      const localOnly = progressPhotos.some((e) => !cloud.some((x) => x.id === e.id));
+      progressPhotosSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      setProgressPhotosSyncReady(true);
+    })();
+    (async () => {
       const cloud = await pullBloodworkDraws(userId);
       if (!active || !cloud) return;
       const merged = mergeById(bloodworkDraws, cloud);
@@ -570,7 +604,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullNutritionPrefs(userId);
       if (!active || !cloud) return;
       if (cloud.goals) setNutritionGoals(cloud.goals);
-      if (typeof cloud.water === 'number') setWater(cloud.water);
+      // Water is a TODAY-only counter: adopt the cloud value only when the cloud
+      // row was written on this same local day (another device, same day).
+      // A stale day-key — or null, on rows predating migration 0022 — means the
+      // count has expired, so leave the local (already-zeroed) value alone.
+      const today = localDateStr();
+      const cloudWaterIsToday = cloud.waterDate === today;
+      if (cloudWaterIsToday && typeof cloud.water === 'number') {
+        setWaterDate(today);
+        setWater(cloud.water);
+      }
       // Favorites are set-like — union local + cloud so neither side loses one.
       const mergedFavs = Array.from(new Set([...foodFavorites, ...cloud.favorites]));
       setFoodFavorites(mergedFavs);
@@ -578,10 +621,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const localOnly =
         !cloud.goals ||
         cloud.water == null ||
+        !cloudWaterIsToday ||
         foodFavorites.some((fav) => !cloud.favorites.includes(fav));
       nutritionPrefsSnapshotRef.current = localOnly
         ? ''
-        : JSON.stringify({ goals: cloud.goals, water: cloud.water, favorites: mergedFavs });
+        : JSON.stringify({
+            goals: cloud.goals,
+            water: cloud.water,
+            waterDate: cloud.waterDate,
+            favorites: mergedFavs,
+          });
       setNutritionPrefsSyncReady(true);
     })();
     (async () => {
@@ -796,6 +845,21 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(t);
   }, [userId, hydrated, customExercisesSyncReady, customExercises]);
 
+  // ── Mirror progress-photo edits up (debounced, echo-guarded, upload-once) ──
+  useEffect(() => {
+    if (!userId || !hydrated || !progressPhotosSyncReady) return;
+    const current = JSON.stringify(progressPhotos);
+    if (current === progressPhotosSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushProgressPhotos(userId, progressPhotos)
+        .then((ok) => {
+          if (ok) progressPhotosSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, progressPhotosSyncReady, progressPhotos]);
+
   // ── Mirror bloodwork-draw edits up (debounced, echo-guarded, replace-all) ──
   useEffect(() => {
     if (!userId || !hydrated || !bloodworkSyncReady) return;
@@ -874,17 +938,27 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror nutrition prefs (goals + water + favorites) up (jsonb upsert) ──
   useEffect(() => {
     if (!userId || !hydrated || !nutritionPrefsSyncReady) return;
-    const current = JSON.stringify({ goals: nutritionGoals, water, favorites: foodFavorites });
+    const current = JSON.stringify({
+      goals: nutritionGoals,
+      water,
+      waterDate,
+      favorites: foodFavorites,
+    });
     if (current === nutritionPrefsSnapshotRef.current) return;
     const t = setTimeout(() => {
-      pushNutritionPrefs(userId, { goals: nutritionGoals, water, favorites: foodFavorites })
+      pushNutritionPrefs(userId, {
+        goals: nutritionGoals,
+        water,
+        waterDate,
+        favorites: foodFavorites,
+      })
         .then((ok) => {
           if (ok) nutritionPrefsSnapshotRef.current = current;
         })
         .catch(() => {});
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, nutritionPrefsSyncReady, nutritionGoals, water, foodFavorites]);
+  }, [userId, hydrated, nutritionPrefsSyncReady, nutritionGoals, water, waterDate, foodFavorites]);
 
   // ── Mirror demographics up (debounced, echo-guarded, jsonb upsert) ────────
   useEffect(() => {
@@ -971,6 +1045,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // the user clicks the verification link. Null/absent → unconfirmed.
   const emailConfirmed = !!session?.user?.email_confirmed_at;
 
+  // Retire the pre-confirmation address once it has served its purpose. Held
+  // only to name the inbox and to feed resend() while there was no session to
+  // read the address from; a confirmed session supersedes it, and leaving it
+  // set would keep showing a prompt to someone who is already done.
+  const [pendingEmail, setPendingEmail] = usePendingEmail();
+  useEffect(() => {
+    if (emailConfirmed && pendingEmail) setPendingEmail('');
+  }, [emailConfirmed, pendingEmail, setPendingEmail]);
+
   // Pull a fresh session from Supabase. onAuthStateChange ('TOKEN_REFRESHED')
   // then updates `session` with the latest user (incl. email_confirmed_at).
   const refreshSession = () => {
@@ -981,17 +1064,63 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // session exists with an unconfirmed email, refresh so the banner clears
   // itself the moment the user comes back from verifying in their inbox.
   const unconfirmed = !!session && !emailConfirmed;
+  // Mirrored into a ref because the AppState handler below is registered ONCE
+  // and must never re-subscribe just because this flag flipped.
+  const unconfirmedRef = useRef(unconfirmed);
   useEffect(() => {
-    if (!unconfirmed) return;
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') supabase.auth.refreshSession();
-    });
-    return () => sub.remove();
+    unconfirmedRef.current = unconfirmed;
   }, [unconfirmed]);
 
+  // ── Token auto-refresh + foreground confirmation check ────────────────────
+  // A single AppState listener owns both.
+  //
+  // supabase-js renews the access token on a JS setInterval. The OS suspends
+  // JS timers while an app is backgrounded, so a session backgrounded past
+  // token expiry wakes with a dead token and no tick left to renew it — every
+  // authenticated request then goes out with only the anon key and the server
+  // rejects it (this is what broke the cloud AI coach). `autoRefreshToken: true`
+  // is not sufficient on React Native; the documented fix is to drive the
+  // refresher off foreground/background transitions, which is what this does.
+  //
+  // Registered with [] deps: exactly one subscription for the provider's life,
+  // so it can neither double-subscribe nor churn. Cleanup removes the listener
+  // AND stops the ticker, so nothing survives unmount.
+  useEffect(() => {
+    // Web: never. In a browser supabase-js already manages refresh via its own
+    // visibility-change callback — and startAutoRefresh() explicitly REMOVES
+    // that callback, so calling it here would replace working built-in
+    // behavior with an AppState that never meaningfully changes on web.
+    if (Platform.OS === 'web') return;
+
+    const apply = (state: AppStateStatus) => {
+      if (state === 'active') {
+        // Idempotent: the SDK clears any existing ticker before starting a new
+        // one, so repeated 'active' transitions can't stack timers.
+        supabase.auth.startAutoRefresh().catch(() => {});
+        // Pre-existing behavior, preserved verbatim — catch a confirmation the
+        // user just completed in their inbox.
+        if (unconfirmedRef.current) supabase.auth.refreshSession();
+      } else {
+        supabase.auth.stopAutoRefresh().catch(() => {});
+      }
+    };
+
+    // AppState only emits on CHANGE. A cold start already in the foreground
+    // never fires 'active', so without priming from the current state the
+    // refresher would stay dead until the first background round trip — i.e.
+    // the bug would survive first launch. Prime it.
+    apply(AppState.currentState);
+
+    const sub = AppState.addEventListener('change', apply);
+    return () => {
+      sub.remove();
+      supabase.auth.stopAutoRefresh().catch(() => {});
+    };
+  }, []);
+
   const value = useMemo<SessionValue>(
-    () => ({ session, loaded, profileReady, emailConfirmed, refreshSession }),
-    [session, loaded, profileReady, emailConfirmed],
+    () => ({ session, loaded, profileReady, emailConfirmed, refreshSession, recoveryPending, clearRecoveryPending }),
+    [session, loaded, profileReady, emailConfirmed, recoveryPending],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

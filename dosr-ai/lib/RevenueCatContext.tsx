@@ -14,7 +14,6 @@ import React, {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import { Platform } from 'react-native';
@@ -31,10 +30,30 @@ import { useSession } from './SessionContext';
 // matters (note the period + capitalization).
 const ENTITLEMENT_ID = 'Dosr.ai Pro';
 
-const apiKey = Constants.expoConfig?.extra?.revenueCatApiKey as string | undefined;
+// Until logIn() is called, RevenueCat identifies the device with an ID it
+// generates itself, and those IDs all carry this prefix. Verified against the
+// installed SDK, not assumed: @revenuecat/purchases-js documents the format as
+// `$RCAnonymousID:<UUID without dashes>` and defines the prefix as this exact
+// string. Needed because logOut() REJECTS when the current user is already
+// anonymous (PURCHASES_ERROR_CODE.LOG_OUT_ANONYMOUS_USER_ERROR).
+const ANONYMOUS_ID_PREFIX = '$RCAnonymousID:';
+
+function isAnonymousAppUserId(id: string | null | undefined): boolean {
+  return !id || id.startsWith(ANONYMOUS_ID_PREFIX);
+}
+
+// Real RevenueCat keys are platform-specific (appl_ for iOS, goog_ for Android),
+// so resolve the key by platform; fall back to the original single field if a
+// platform-specific one isn't set (keeps the current test-key setup working).
+const apiKey = ((Platform.OS === 'ios'
+  ? Constants.expoConfig?.extra?.revenueCatApiKeyIos
+  : Constants.expoConfig?.extra?.revenueCatApiKeyAndroid) ??
+  Constants.expoConfig?.extra?.revenueCatApiKey) as string | undefined;
 
 // Native module absent in Expo Go / web → skip all SDK calls there.
-const purchasesAvailable = Platform.OS !== 'web' && !!apiKey;
+// Skip RC init for a TEST key in a release/distribution build — RevenueCat hard-crashes that combo. Gates fall back to free tier. Real goog_/appl_ keys init normally; test key in dev (__DEV__) is fine.
+const isTestKeyInRelease = !!apiKey && apiKey.startsWith('test_') && !__DEV__;
+const purchasesAvailable = Platform.OS !== 'web' && !!apiKey && !isTestKeyInRelease;
 
 // Result of a purchase/restore so the UI can show real failure messages.
 // `cancelled` carries an empty message — the UI stays silent (user backed out).
@@ -79,11 +98,32 @@ function mapPurchaseError(e: unknown): {
 
 type RevenueCatValue = {
   isPaid: boolean;
+  // False until the entitlement state is actually known. `isPaid` collapses
+  // "free tier" and "not answered yet" into the same `false`, so a screen that
+  // renders a lock straight off `!isPaid` shows it to a paying subscriber
+  // during the cold-start window before customerInfo arrives. Gate any
+  // *rendered* lock/upsell on this; a lock is correct only once it's true.
+  // Action handlers (a tap that opens the paywall) don't need it — they can't
+  // fire before the user has had time to tap.
+  entitlementsKnown: boolean;
   offerings: PurchasesOfferings | null;
   customerInfo: CustomerInfo | null;
   loading: boolean;
+  // True when the offerings fetch failed, or succeeded with no current offering
+  // for this storefront. The paywall uses it to show an explicit error + Retry
+  // instead of a purchasable-looking screen with no prices (Guideline 3.1.2).
+  offeringsError: boolean;
+  // Re-fetch the offerings (Retry on the paywall's error state).
+  refreshOfferings: () => Promise<void>;
   purchasePackage: (pkg: PurchasesPackage) => Promise<PurchaseResult>;
   restorePurchases: () => Promise<PurchaseResult>;
+  // App-wide paywall visibility. A single <Paywall> is rendered at the root and
+  // reads `paywallVisible`; any screen opens it via presentPaywall(). Kept here
+  // (not as an imported component) so this file stays component-free — Paywall
+  // itself calls useRevenueCat(), so importing it would be a circular import.
+  paywallVisible: boolean;
+  presentPaywall: () => void;
+  dismissPaywall: () => void;
 };
 
 const RevenueCatContext = createContext<RevenueCatValue | null>(null);
@@ -93,48 +133,83 @@ function computeIsPaid(info: CustomerInfo | null): boolean {
 }
 
 export function RevenueCatProvider({ children }: { children: React.ReactNode }) {
-  const { session } = useSession();
+  const { session, loaded: sessionLoaded } = useSession();
   const userId = session?.user?.id ?? null;
 
   const [offerings, setOfferings] = useState<PurchasesOfferings | null>(null);
   const [customerInfo, setCustomerInfo] = useState<CustomerInfo | null>(null);
   const [loading, setLoading] = useState(true);
-  const configuredRef = useRef(false);
+  const [offeringsError, setOfferingsError] = useState(false);
+  const [entitlementsKnown, setEntitlementsKnown] = useState(false);
+  const [paywallVisible, setPaywallVisible] = useState(false);
+  // State, not a ref: the identify effect below has to WAIT for configure(),
+  // and a ref mutation triggers no re-render, so a ref would let that effect
+  // skip once and never retry.
+  const [configured, setConfigured] = useState(false);
 
-  // ── Configure the SDK once, then fetch initial state + subscribe to updates.
+  // Global paywall controls — the single root <Paywall> instance reacts to these.
+  const presentPaywall = useCallback(() => setPaywallVisible(true), []);
+  const dismissPaywall = useCallback(() => setPaywallVisible(false), []);
+
+  // ── Configure the SDK once, then fetch offerings + subscribe to updates.
+  // Customer info is NOT fetched here — the identify effect below owns it, so
+  // an anonymous read can't land after logIn() and clobber the identified
+  // customer.
   useEffect(() => {
     if (!purchasesAvailable) {
+      // No store connection here (Expo Go / web / test key in release). Treat it
+      // as an offerings error so the paywall never shows a priceless buy button.
+      setOfferingsError(true);
       setLoading(false);
+      // ⚠ LOAD-BEARING. In this branch customerInfo stays null FOREVER by
+      // design — the SDK is never configured, so nothing ever resolves the
+      // entitlement. "Free tier" IS the final answer here, so it is known, and
+      // must be marked so. Leave this out and every entitlementsKnown-gated
+      // lock below silently stops rendering in Expo Go / web / test-key builds
+      // — i.e. the whole free tier unlocks itself. That is a far worse bug than
+      // the cold-start flash this flag exists to fix.
+      setEntitlementsKnown(true);
       return;
     }
     let active = true;
     try {
       Purchases.configure({ apiKey: apiKey as string });
-      configuredRef.current = true;
+      setConfigured(true);
     } catch (e) {
       // Native module unavailable (Expo Go / web) — degrade gracefully.
       console.warn('[RevenueCat] configure failed; SDK unavailable here:', e);
+      setOfferingsError(true);
       setLoading(false);
+      // Same reasoning as the !purchasesAvailable branch above: configure()
+      // threw, so the identify effect never runs and customerInfo never
+      // resolves. Free tier is the final answer — mark it known or the locks
+      // never render.
+      setEntitlementsKnown(true);
       return;
     }
 
     const onUpdate = (info: CustomerInfo) => {
-      if (active) setCustomerInfo(info);
+      if (!active) return;
+      setCustomerInfo(info);
+      // Real customer info from the SDK — the entitlement is now known, even if
+      // this landed before the identify effect finished.
+      setEntitlementsKnown(true);
     };
     Purchases.addCustomerInfoUpdateListener(onUpdate);
 
     (async () => {
       try {
-        const info = await Purchases.getCustomerInfo();
-        if (active) setCustomerInfo(info);
-      } catch (e) {
-        console.warn('[RevenueCat] getCustomerInfo failed:', e);
-      }
-      try {
         const offs = await Purchases.getOfferings();
-        if (active) setOfferings(offs);
+        // A fetch that succeeds but carries no current offering (offering not
+        // configured, or not available in this storefront) is just as unusable
+        // as a failure — flag both.
+        if (active) {
+          setOfferings(offs);
+          setOfferingsError(!offs?.current);
+        }
       } catch (e) {
         console.warn('[RevenueCat] getOfferings failed:', e);
+        if (active) setOfferingsError(true);
       }
       if (active) setLoading(false);
     })();
@@ -150,26 +225,120 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   // ── Identify / de-identify the user with RevenueCat as the session changes.
+  //
+  // Gated on `configured` so it can never run before configure(), AND on
+  // `sessionLoaded` so it can't act on a session that hasn't resolved yet.
+  // The second gate is not belt-and-braces — without it this effect is WRONG:
+  // configure() is synchronous while Supabase reads its session asynchronously
+  // from AsyncStorage, so the first pass would always see userId === null while
+  // RevenueCat still holds the uid it persisted last launch, read that as
+  // "signed out while identified", and log a returning user OUT on every cold
+  // start. `loaded` means "auth resolved at least once" (null session included)
+  // and is never reset to false, so sign-out still de-identifies normally.
+  //
+  // The current RevenueCat app user ID is read FIRST and compared, because:
+  //   • auth events repeat (TOKEN_REFRESHED fires often) and a re-identify to
+  //     the ID we already hold is a pointless network round trip;
+  //   • logOut() rejects outright when the user is already anonymous, which is
+  //     the state of every launch that has no session.
+  //
+  // Also the single owner of `customerInfo` seeding — see the mount effect.
   useEffect(() => {
-    if (!purchasesAvailable || !configuredRef.current) return;
+    if (!purchasesAvailable || !configured || !sessionLoaded) return;
     let active = true;
+    // Every exit path from the async body below settles the entitlement — a
+    // resolved customer, or null on de-identify. Whatever the outcome, the
+    // question "is this user Pro?" has an answer afterwards, so this is the one
+    // place that flips entitlementsKnown.
+    const settle = (info: CustomerInfo | null) => {
+      if (!active) return;
+      setCustomerInfo(info);
+      setEntitlementsKnown(true);
+    };
     (async () => {
       try {
+        const currentId = await Purchases.getAppUserID();
+        if (!active) return;
+
         if (userId) {
+          // Already identified as this user (relaunch, token refresh, provider
+          // remount) — read the cached customer instead of re-issuing logIn.
+          if (currentId === userId) {
+            settle(await Purchases.getCustomerInfo());
+            return;
+          }
+          // logIn() FROM the anonymous state is what aliases an existing
+          // anonymous subscriber onto this uid rather than starting a fresh
+          // customer — so this path must never logOut() first. Its returned
+          // customerInfo is authoritative; no follow-up fetch to race with it.
           const { customerInfo: info } = await Purchases.logIn(userId);
-          if (active) setCustomerInfo(info);
-        } else {
-          const info = await Purchases.logOut();
-          if (active) setCustomerInfo(info);
+          settle(info);
+          return;
         }
+
+        // Signed out. Already anonymous → nothing to de-identify; just seed
+        // state so a purchase restored on this device still reads as Pro.
+        if (isAnonymousAppUserId(currentId)) {
+          settle(await Purchases.getCustomerInfo());
+          return;
+        }
+
+        try {
+          await Purchases.logOut();
+        } catch (e) {
+          // Benign if we raced into an anonymous state between the read above
+          // and here; any other failure is worth surfacing.
+          const code = String((e as { code?: unknown })?.code ?? '');
+          if (code !== String(PURCHASES_ERROR_CODE.LOG_OUT_ANONYMOUS_USER_ERROR)) {
+            console.warn('[RevenueCat] logOut failed:', e);
+          }
+        }
+        // Drop the previous customer outright either way — a signed-out user
+        // must not keep Pro-derived UI from the account that just left.
+        settle(null);
       } catch (e) {
-        console.warn('[RevenueCat] logIn/logOut failed:', e);
+        console.warn('[RevenueCat] identify failed:', e);
+        // Fail OPEN here, unlike the mount effect's degrade branches — this is
+        // the one path a genuine subscriber can land on. The likeliest way to
+        // reach it is logIn() rejecting on the network, which is exactly what a
+        // paying user hits on a bad connection.
+        //
+        // getCustomerInfo() reads RevenueCat's local customer-info cache, so it
+        // still returns a real entitlement offline. (The SDK ships
+        // invalidateCustomerInfoCache() specifically to clear what this call
+        // reads — you can't invalidate a cache nothing consults.) A subscriber
+        // recovers their actual status instead of being redacted.
+        try {
+          settle(await Purchases.getCustomerInfo());
+        } catch (cacheErr) {
+          // Nothing locally recoverable either. Deliberately leave
+          // entitlementsKnown FALSE so no lock renders at all: an unresolvable
+          // error should cost a little revenue from a free user, never lock a
+          // paying subscriber out of their own data for the session.
+          console.warn('[RevenueCat] cached customerInfo unavailable:', cacheErr);
+        }
       }
     })();
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [configured, sessionLoaded, userId]);
+
+  // Retry path for the paywall's error state. Mirrors the initial fetch above.
+  const refreshOfferings = useCallback(async () => {
+    if (!purchasesAvailable || !configured) {
+      setOfferingsError(true);
+      return;
+    }
+    try {
+      const offs = await Purchases.getOfferings();
+      setOfferings(offs);
+      setOfferingsError(!offs?.current);
+    } catch (e) {
+      console.warn('[RevenueCat] refreshOfferings failed:', e);
+      setOfferingsError(true);
+    }
+  }, [configured]);
 
   const purchasePackage = useCallback(async (pkg: PurchasesPackage): Promise<PurchaseResult> => {
     if (!purchasesAvailable) return { ok: false, reason: 'not_loaded', message: NOT_LOADED_MSG };
@@ -198,13 +367,31 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   const value = useMemo<RevenueCatValue>(
     () => ({
       isPaid: computeIsPaid(customerInfo),
+      entitlementsKnown,
       offerings,
       customerInfo,
       loading,
+      offeringsError,
+      refreshOfferings,
       purchasePackage,
       restorePurchases,
+      paywallVisible,
+      presentPaywall,
+      dismissPaywall,
     }),
-    [customerInfo, offerings, loading, purchasePackage, restorePurchases],
+    [
+      customerInfo,
+      entitlementsKnown,
+      offerings,
+      loading,
+      offeringsError,
+      refreshOfferings,
+      purchasePackage,
+      restorePurchases,
+      paywallVisible,
+      presentPaywall,
+      dismissPaywall,
+    ],
   );
 
   return <RevenueCatContext.Provider value={value}>{children}</RevenueCatContext.Provider>;
