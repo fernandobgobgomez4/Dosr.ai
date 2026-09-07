@@ -45,7 +45,7 @@ export default function ResetPassword() {
           <DosrLogo size={56} accent={colors.em} />
           <Text style={[styles.title, { color: colors.white }]}>Set new password</Text>
           <Text style={[styles.sub, { color: colors.mutedHi }]}>
-            Choose a new password for your DOSR.AI account.
+            Choose a new password for your DOSR-AI account.
           </Text>
         </View>
 

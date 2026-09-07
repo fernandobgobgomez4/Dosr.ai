@@ -229,7 +229,7 @@ export default function SettingsScreen() {
                 presentPaywall();
               }}
               accessibilityRole="button"
-              accessibilityLabel="Upgrade to Dosr.ai Pro"
+              accessibilityLabel="Upgrade to DOSR-AI Pro"
               style={{
                 backgroundColor: colors.emDim,
                 borderWidth: 1,

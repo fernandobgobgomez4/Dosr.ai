@@ -12,7 +12,7 @@ import { PrimaryButton } from '../components/ui';
 import { Icon } from '../components/Icon';
 
 const POINTS = [
-  'DOSR.AI is an informational and tracking tool only. It does not provide medical advice, diagnosis, or treatment.',
+  'DOSR-AI is an informational and tracking tool only. It does not provide medical advice, diagnosis, or treatment.',
   'Compound information — including dosing, benefits, side effects and studies — is observational and educational. It is not a prescription or a recommendation.',
   'Always consult a qualified, licensed healthcare professional before starting, stopping, or changing any compound, protocol, or medication.',
   'Many compounds in this app are research chemicals, not approved for human use, or carry serious health risks. You are solely responsible for your decisions.',
@@ -49,7 +49,7 @@ export default function DisclaimerScreen() {
         ))}
         <Text style={[styles.fine, { color: colors.muted }]}>
           By tapping &quot;I Agree&quot; you confirm you have read and understood this disclaimer
-          and accept full responsibility for how you use DOSR.AI.
+          and accept full responsibility for how you use DOSR-AI.
         </Text>
       </ScrollView>
 

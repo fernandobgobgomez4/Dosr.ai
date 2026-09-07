@@ -572,7 +572,7 @@ export function DemographicsSheet({
                         lineHeight: 14.7,
                       }}
                     >
-                      You must be 18 or older to use DOSR.AI.
+                      You must be 18 or older to use DOSR-AI.
                     </Text>
                   </View>
                 )}

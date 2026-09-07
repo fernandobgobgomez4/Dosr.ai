@@ -1529,7 +1529,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
           Compound: name.trim(),
           Category: category,
           Notes: notes.trim() || '(none provided)',
-          Source: 'DOSR.AI app · anonymous',
+          Source: 'DOSR-AI app · anonymous',
           _subject: `Compound request: ${name.trim()}`,
           _captcha: 'false',
           _template: 'table',
@@ -1565,7 +1565,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
       `Compound: ${name.trim() || '—'}\n` +
       `Category: ${category || '—'}\n` +
       `Notes: ${notes.trim() || '(none)'}\n\n` +
-      `Sent from the DOSR.AI app.`;
+      `Sent from the DOSR-AI app.`;
     const url = `mailto:fernandobgobgomez4@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     Linking.openURL(url).catch(() => {});
   };

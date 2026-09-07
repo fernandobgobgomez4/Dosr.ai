@@ -1,4 +1,4 @@
-// DOSR.AI — design tokens. Pure constants, no React, safe to import anywhere.
+// DOSR-AI — design tokens. Pure constants, no React, safe to import anywhere.
 
 export const C = {
   bg:        '#070709',

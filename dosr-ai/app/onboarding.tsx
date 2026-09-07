@@ -415,7 +415,7 @@ export default function Onboarding() {
     }
     setOnboarded(true);
     win.big({
-      title: 'Welcome to DOSR.AI!',
+      title: 'Welcome to DOSR-AI!',
       icon: 'spark',
       confetti: true,
       line: "You're all set — let's get started.",
@@ -882,7 +882,7 @@ export default function Onboarding() {
                           lineHeight: 15.95,
                         }}
                       >
-                        You must be 18 or older to use DOSR.AI. Please adjust your age to
+                        You must be 18 or older to use DOSR-AI. Please adjust your age to
                         continue.
                       </Text>
                     </View>

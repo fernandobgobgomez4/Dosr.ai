@@ -1,4 +1,4 @@
-// Mascot — the DOSR.AI character. Ported from the web build (App.jsx.txt:2400+):
+// Mascot — the DOSR-AI character. Ported from the web build (App.jsx.txt:2400+):
 //   - <Mascot> the SVG character with per-pose faces
 //   - <MascotProvider> / useMascot() the global pose + speech-bubble channel
 //   - <MascotCorner> the pinned bottom-left fixture

@@ -46,7 +46,7 @@ export default function SignIn() {
         <View style={styles.head}>
           <DosrLogo size={56} accent={colors.em} />
           <Text style={[styles.title, { color: colors.white }]}>Welcome back</Text>
-          <Text style={[styles.sub, { color: colors.mutedHi }]}>Sign in to your DOSR.AI account.</Text>
+          <Text style={[styles.sub, { color: colors.mutedHi }]}>Sign in to your DOSR-AI account.</Text>
         </View>
 
         <View style={{ gap: 12 }}>
