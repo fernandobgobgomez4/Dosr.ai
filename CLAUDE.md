@@ -323,6 +323,27 @@ purchase-test paths.
 
 ---
 
+## 🎓 Teach as you go (Fernando, 9/7)
+
+Fernando is learning by building, and the point of a session is not only the change but what he
+takes away from it. So when a piece of work completes or a milestone lands, **end with a short
+lesson, the way an instructor would** — not a wall of text, enough to get the idea:
+
+- **What was done**, in plain words, and **why that way** rather than the obvious alternative.
+- **The one concept underneath it** (e.g. what a runtime fingerprint is, why an OTA can only
+  reach builds with the same one, why `.gitignore` line endings changed it).
+- **One thing to remember** next time — the reusable takeaway, one line.
+- If a tool or command was run, say what to look at in its output and what "good" looks like.
+
+Keep it proportional: a copy fix gets three lines, a fingerprint investigation gets a paragraph.
+
+**Protect existing workflows.** Do not reroute or retire a working procedure (the fingerprint
+dance, the two-environment prompt flow, `eas` in Fernando's authed terminal, the release gate)
+because a newer path looks better. If a newer path makes an older one look outdated, **say so
+and let Fernando decide** — the old workflow stays in force until he confirms it is retired.
+Build new paths beside old ones, never over them.
+
+---
 ## Branches, Git & repo gotchas
 
 - Trunk: **`integration`**. Merging ≠ reaching users — only `eas update` does.
@@ -400,6 +421,8 @@ play.google.com/store/apps/details?id=com.dosrai.app
 8. **Don't manufacture code tasks.** Fixes, backlog, activation, revenue.
 9. **Keep this file current** (app lane); marketing lane keeps its own docs current.
 10. LLC/tax/equity/legal: framework only → recommend a professional.
+11. **Teach as you go** — close completed work with a short lesson (see the 🎓 section).
+12. **Don't retire a working workflow on your own** — flag it, Fernando decides (same section).
 
 ---
 
