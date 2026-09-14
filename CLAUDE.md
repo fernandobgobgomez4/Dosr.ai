@@ -3,7 +3,8 @@
 _Last updated: **2026-09-13 (recon session — the 1.0.2 native pair was BUILT 9/1 and this file
 never recorded it; the 9/7 spelling OTA reached only those two runtimes; SIX live runtimes now,
 not four; two JS-only fixes merged to `integration` and shipped to nobody; reconciled against
-Faro's vault, which was ahead on several points)**. **Future
+Faro's vault, which was ahead on several points. **9/14: Fernando confirmed 1.0.2 released to both
+stores.**)**. **Future
 Claude/session: read this file first — then check the lane note below.** It supersedes the
 2026-08-18 revision throughout, and `claude/DOSR-AI-Handoff-2026-08-22.md` where they differ. Paths
 are relative to the RN app root `dosr-ai/dosr-ai/` unless noted. Outer git root:
@@ -43,8 +44,8 @@ session? Ask Fernando which lane this is.
 
 | Surface | State |
 |---|---|
-| iOS App Store | **1.0.2 build 16 BUILT 9/1** (EAS `FINISHED`). **Whether Apple released it is not recorded — confirm in App Store Connect.** Previous: 1.0.1 build 13, Tour v2, 4 screenshots. |
-| Google Play | **1.0.2 versionCode 9 BUILT 9/1** (EAS `FINISHED`). **Release status not recorded — confirm in Play Console.** Previous: versionCode 6 (1.0.0 runtime), 177 countries. |
+| iOS App Store | **1.0.2 LIVE** (build 16, built 9/1, **released — confirmed by Fernando 9/14**). Previous: 1.0.1 build 13, Tour v2, 4 screenshots. |
+| Google Play | **1.0.2 LIVE** (versionCode 9, built 9/1, **released — confirmed by Fernando 9/14**), 177 countries. Previous: versionCode 6 on the 1.0.0 runtime. |
 | OTA | Last publish **9/7 — the DOSR-AI spelling fix, to the two 1.0.2 runtimes ONLY**. Before it: email confirmation 9/1, composer 8/25, both to the four legacy runtimes. **1.0.2 did not retire the old four — it added two. Six live runtimes.** |
 | Merged, NOT shipped | Two JS-only fixes have sat on `integration` since 9/13 and have reached **nobody**: per-account storage namespacing (`cc420f0`) and the numeric-input fix (`7b3240a`). |
 | Users | **37 accounts — 30 had NEVER confirmed their email.** The prompt that fixes this went live 9/1; **re-measure before quoting any activation number.** ~25 organic (store search only). **0 paying.** |
@@ -74,9 +75,9 @@ tells you what was *built* or *published*.** A doc that says "not shipped" prove
 | 16 | iOS | 1.0.2 | `0b28936ff1…` | `FINISHED` |
 | 9 | Android | 1.0.2 | `4f22459fa5…` | `FINISHED` |
 
-Builds 15 / 8 errored first; 16 / 9 are the good pair. **What EAS cannot say is whether they were
-submitted, approved and released.** The 9/7 commit message calls it "the live 1.0.2 build", which
-suggests yes — **confirm in both consoles and record the answer here.**
+Builds 15 / 8 errored first; 16 / 9 are the good pair. **Both were released to both stores —
+Fernando confirmed 9/14.** So 1.0.2 is the version new installs and store updates receive, and the
+four legacy runtimes are now a **shrinking tail**, not a standing audience.
 
 **What rode that build:** the RevenueCat bump to **10.8.1** (`8ecb1e3`, clears the Play flag on
 10.6.0 — **that deadline is met**), the version bump (`22f83cd`), the babel-preset-expo pin
@@ -257,9 +258,11 @@ pair) → publish → flip `app.json` to 1.0.0 (working tree only) → fingerpri
 1.0.0 pair) → publish → restore tree → verify via `eas update:list`. Ran clean 8/25 and 9/1, 4/4
 both times. **Never publish on a mismatch; never commit the flip or the asset restore.**
 
-**Decide per ship whether the legacy four are worth it.** Every user who updates from the store
-leaves them, they already missed the 9/7 spelling fix, and the dance doubles the work and the risk.
-Fernando's call, not a standing rule — the procedure above stays in force until he retires it.
+**Decide per ship whether the legacy four are worth it — and the case for dropping them got
+stronger on 9/14**, when 1.0.2 was confirmed live on both stores. Every install that updates moves
+to a 1.0.2 runtime, so the legacy four only hold users who have not updated since ~8/20. They
+already missed the 9/7 spelling fix. The dance doubles the work and the risk on every ship.
+**Fernando's call, not a standing rule** — the procedure above stays in force until he retires it.
 
 **Dev channel is exempt, but stale:** the newest dev build (build 14, 8/22) sits on the 1.0.1-era
 fingerprint `f609d1c0…`. **A fresh dev build is required before testing anything on today's
@@ -350,10 +353,10 @@ the never-run delete-account test on the same throwaway).
 
 ## 🎯 What to work on next — ranked (app/ops lane)
 
-0. **Confirm 1.0.2's store status, then ship the two merged fixes.** First: **is 1.0.2 actually
-   released** on the App Store and Play? EAS only proves it was built. Then ship `cc420f0` +
-   `7b3240a` — both JS-only, and `integration`'s fingerprint already matches the 1.0.2 runtimes,
-   so it is a plain `eas update`, no dance. **Two gates before you publish:** cut a fresh dev build
+0. **Ship the two merged fixes by OTA.** ✅ **1.0.2 is live on both stores** (confirmed by Fernando
+   9/14), so the audience is real and `integration`'s fingerprint already matches both 1.0.2
+   runtimes — a plain `eas update --branch production`, **no dance**. Ship `cc420f0` + `7b3240a`,
+   both JS-only. **Two gates before you publish:** cut a fresh dev build
    (the existing one is on the stale 1.0.1 fingerprint), and **test the namespacing migration on a
    device that already holds an account's data** — it rewrites every AsyncStorage key and performs
    a one-time claim. Highest-risk change in the repo. The numeric-input fix is low risk
