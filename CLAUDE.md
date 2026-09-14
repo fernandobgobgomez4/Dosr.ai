@@ -2,18 +2,30 @@
 
 _Last updated: **2026-09-13 (recon session — the 1.0.2 native pair was BUILT 9/1 and this file
 never recorded it; the 9/7 spelling OTA reached only those two runtimes; SIX live runtimes now,
-not four; two JS-only fixes merged to `integration` and shipped to nobody)**. **Future
+not four; two JS-only fixes merged to `integration` and shipped to nobody; reconciled against
+Faro's vault, which was ahead on several points)**. **Future
 Claude/session: read this file first — then check the lane note below.** It supersedes the
 2026-08-18 revision throughout, and `claude/DOSR-AI-Handoff-2026-08-22.md` where they differ. Paths
 are relative to the RN app root `dosr-ai/dosr-ai/` unless noted. Outer git root:
 `C:\Users\Fernando\Desktop\dosr-ai`._
 
-> ⚠️ **The `claude/` docs folder this file keeps pointing at DOES NOT EXIST** (checked 9/13 across
-> the whole `Desktop` tree, and in git history). `claude/MARKETING-LANE.md`,
-> `claude/aso-overhaul-1.0.2.md`, `claude/data-integrity-audit-2026-08-23.md` and
-> `claude/DOSR-AI-Handoff-2026-08-22.md` are all gone. Treat every `claude/...` reference below as
-> **a pointer to a lost document** until Fernando restores it. The ASO metadata is the painful one:
-> if it was never applied to the 1.0.2 listing, that plan is lost.
+> ⚠️ **The `claude/…` paths in this file are not repo files and never were.** Verified 9/13: no
+> `claude/` directory has ever been tracked in **any** of this repo's 25 local+remote refs, it is
+> not in `.gitignore`, and none exists anywhere on the machine. Those documents live in the **chat
+> lane** (Claude.ai project files); this file described them with repo-relative paths, which made
+> them look like something a session could open. **Nothing was lost to a sync failure** — look for
+> them where they were written. Earlier revisions of this warning called them "lost"; that was
+> wrong.
+>
+> **The real second source of truth is the vault.** `C:\Users\Fernando\Documents\claude-brain` —
+> its own git repo (`github.com/fernandobgobgomez4/claude-brain`, branch `master`), Obsidian root,
+> and **Faro's single source of truth**. It carries live Dosr pages that this file does not:
+> `WIKI/Dosr-AI/` (incl. `Organic-Marketing.md` + `Content-Ideas.md` — what the marketing lane
+> actually runs on, and the real home of the "MARKETING-LANE" pointer below), `WIKI/Queue.md` (the
+> shared Faro/desk work queue), `WIKI/Dosr-AI/Doc-Drift.md` (the standing ledger of exactly this
+> failure mode), and `MEMORY/week.md` + `MEMORY/core.md`, which Faro loads on every prompt.
+> **The vault is frequently AHEAD of this file** — on 9/13 it already knew the next version is
+> 1.0.3 and that Alex owns the adaptive icon. **Check it before trusting a status line here.**
 
 ## 🔀 SESSION LANES (agreed 8/25)
 
@@ -346,13 +358,15 @@ the never-run delete-account test on the same throwaway).
    device that already holds an account's data** — it rewrites every AsyncStorage key and performs
    a one-time claim. Highest-risk change in the repo. The numeric-input fix is low risk
    (tsc/eslint clean, Metro bundle verified at commit time).
-1. **Next native build — its reason is now the Android adaptive icon, not a deadline.** The Play
-   RC flag is **cleared** (10.8.1 shipped in 1.0.2), so **no clock is running**; give the build a
-   payload worth shipping. Basket: the **RGBA adaptive-icon foreground** (see open bugs), **ASO
-   metadata — but `claude/aso-overhaul-1.0.2.md` is missing**, so it must be reconstructed or
-   re-derived before it can ship, Library screenshot as a 5th store shot (marketing wants it too),
-   consider expo-secure-store. **`app.json` still reads `1.0.2`** — bump it before building.
-   Reunifying the six runtimes is a real secondary benefit: it ends the dance for good.
+1. **The next native build is 1.0.3, and its reason is the Android adaptive icon, not a deadline.**
+   The Play RC flag is **cleared** (10.8.1 shipped in 1.0.2), so **no clock is running**.
+   **`app.json` still reads `1.0.2`, which is already built — bump it to 1.0.3 or the build
+   collides.** The vault has said 1.0.3 since 9/10 and assigns the icon to **Alex (design)**
+   (`MEMORY/week.md`), so the asset is his, not a desk task. Basket: the **RGBA adaptive-icon
+   foreground** (see open bugs), the **ASO metadata — a chat-lane document, not a repo file**, so
+   pull it from the Claude.ai project before building or re-derive it, Library screenshot as a 5th
+   store shot (marketing wants it too), consider expo-secure-store. A real secondary benefit: it
+   reunifies the six runtimes and ends the dance for good.
 2. **Activation walkthrough + deletion test** (tasks #8 + old #5) — one throwaway account, one
    session. See Activation section for why this is now evidence-backed, not hunch.
 3. **Flip `COACH_ENTITLEMENT_ENFORCE`** — opportunistic on a real-traffic day (24h log
@@ -438,9 +452,26 @@ Build new paths beside old ones, never over them.
   was resolved 9/13 by fast-forwarding `integration` to `master`; `integration` is now ahead by the
   two 9/13 squashes and **`master` is behind again**. **Pick one trunk and write it here.** Until
   then, check both before assuming you have the latest code.
-- **Untracked `AGENTS.md` at the outer repo root** is a stale Codex-flavored copy of the 9/1
-  revision of this file, pointing at a `Codex/` folder that also does not exist. Not in git.
-  Delete it or reconcile it — do not let it become a second source of truth.
+- **🟡 OPEN PR #1 — a Faro crew pushed code to this repo.** Branch
+  `origin/faro/progress-edit-and-delete-lift` (`1f7ad1c`, one file: `app/more/progress.tsx`) adds
+  edit + delete + full history for lift sessions. Dispatched from the vault desk 9/10, typechecks
+  clean, **not merged into `integration`**. It is item one in `WIKI/Queue.md`. Review with
+  `npm run try -- Dosr.ai faro/progress-edit-and-delete-lift`. **Faro's crews can open PRs here —
+  expect branches this file did not create.**
+- **Remote has 7 branches with no local copy** (9/13): `build8-line`, `faro/progress-edit-and-
+  delete-lift`, `feat/tour-copy-pass`, `feat/tour-revamp`, `feat/tour-revamp-2`, and the 8/14 +
+  8/25 integration backups. `git fetch --all` before assuming you can see everything.
+- **`fix/brand-spelling-dosr-ai` is local-only** — never pushed, and it lives in the
+  `Desktop\dosr-ai-brand` worktree, not here. Its content is safe on `master`; the branch is not.
+- **Untracked `AGENTS.md` at the outer repo root is a FROZEN FORK of this file.** Created 9/4 by
+  copying the 9/1 revision and search-replacing Claude → Codex. It has not moved since, so Codex
+  sessions read a picture that predates the 9/7 spelling ship, the 1.0.2 build record and
+  everything on 9/13. Not in git, so nothing syncs it. **Either regenerate it from this file every
+  time this file changes, or delete it and point Codex at this one.** Do not let it drift further.
+- **A third copy of the app source sits on the Desktop**, in `Desktop\Dosr ai claude code
+  workspace\` (loose `app/`, `components/`, `lib/` folders beside the real website repo). It is
+  **not a clone** and edits there reach nothing. The only live checkouts are `Desktop\dosr-ai`
+  and its worktree `Desktop\dosr-ai-brand`.
 - Fernando = branch factory; Alex on `feat/*`; squash merges; 3-dot diffs; snapshot convention
   `backup/integration-YYYY-MM-DD` (used 8/25); never force-push integration.
 - **dosrai.com is a SEPARATE repo:** `Desktop\Dosr ai claude code workspace\dosrai-website`
@@ -505,7 +536,13 @@ play.google.com/store/apps/details?id=com.dosrai.app
 
 ## Session Protocol
 
-1. **Read this file first; route by lane** (marketing → `claude/MARKETING-LANE.md`).
+1. **Read this file first; route by lane.** Marketing lane → the vault's `WIKI/Dosr-AI/`
+   (`Organic-Marketing.md`, `Content-Ideas.md`), **not** the `claude/MARKETING-LANE.md` path this
+   file used to name — see the warning at the top.
+   **Then cross-check the vault** (`C:\Users\Fernando\Documents\claude-brain`): `MEMORY/week.md`
+   for this week, `WIKI/Queue.md` for the shared Faro/desk work queue, `WIKI/Dosr-AI/` for the
+   project pages. It is Faro's source of truth and is often ahead of this file. **If the two
+   disagree, say so to Fernando rather than silently picking one.**
 2. **Explain, don't just execute.** Two reasonable routes → say so, recommend one.
 3. **Recon before build** — including Claude's own prior-session claims.
 4. **Verify your tools, not just your conclusions** (the `information_schema` lesson).
