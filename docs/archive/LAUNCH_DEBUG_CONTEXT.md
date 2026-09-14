@@ -1,3 +1,10 @@
+> **ARCHIVED — historical record, do not trust for current status.**
+> Current as of **2026-08-19**. Debug notes from the 1.0.x launch push.
+>
+> For what is true now: code and build facts live in the repo root `CLAUDE.md`;
+> business and launch state lives in the vault at `WIKI/Dosr-AI/DOSR-AI.md`;
+> open work lives in the vault `WIKI/Queue.md`. Archived 2026-09-14.
+
 # Launch Debug Context — Tour Rebuild on Device
 
 **Written:** 2026-08-17, after a session rebuilding the tour (TOUR_SPEC_V2) and attempting to verify it on a physical iPhone.

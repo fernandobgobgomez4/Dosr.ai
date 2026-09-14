@@ -1,3 +1,10 @@
+> **ARCHIVED — historical record, do not trust for current status.**
+> Current as of **2026-06-30**. The June operating doc for the app. Superseded by the repo-root `CLAUDE.md`, which is maintained per-commit.
+>
+> For what is true now: code and build facts live in the repo root `CLAUDE.md`;
+> business and launch state lives in the vault at `WIKI/Dosr-AI/DOSR-AI.md`;
+> open work lives in the vault `WIKI/Queue.md`. Archived 2026-09-14.
+
 # DOSR-AI — Project Plan & Session Source of Truth
 
 _Last updated: 2026-06-29. **Future Claude: read this file first**, then the latest dated handoff (`DOSR-HANDOFF-2026-06-25.md`) for fine-grained current state. This file now lives **in-repo at the git root** (`CLAUDE530.md`) and is versioned. Paths are relative to the RN app root `dosr-ai/dosr-ai/` unless noted. Outer git root: `C:\Users\Fernando\Desktop\dosr-ai`._

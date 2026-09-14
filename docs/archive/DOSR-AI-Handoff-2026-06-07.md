@@ -1,3 +1,10 @@
+> **ARCHIVED — historical record, do not trust for current status.**
+> Current as of **2026-06-07**. A one-day session handoff, written to hand context to the next session.
+>
+> For what is true now: code and build facts live in the repo root `CLAUDE.md`;
+> business and launch state lives in the vault at `WIKI/Dosr-AI/DOSR-AI.md`;
+> open work lives in the vault `WIKI/Queue.md`. Archived 2026-09-14.
+
 # DOSR-AI — Session Handoff (2026-06-07)
 
 **For the next Claude chat: read this first to catch up.** Continues `CLAUDE530.md`
