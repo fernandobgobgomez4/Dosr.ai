@@ -36,7 +36,6 @@ import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
-import { usePersistentState } from '../../lib/storage';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
 import { useMascot } from '../../components/Mascot';
@@ -1709,12 +1708,12 @@ export default function ProgressScreen() {
   const { say } = useMascot();
   const router = useRouter();
 
-  const [unitSystem] = usePersistentState<string>('unitSystem', 'imperial');
-  // weights / liftSessions / customExercises / progressPhotos live in AppDataContext
-  // now so the Supabase mirror can observe + sync them (same AsyncStorage keys as before).
+  // weights / liftSessions / customExercises / progressPhotos / unitSystem live
+  // in AppDataContext now so the Supabase mirror can observe + sync them (same
+  // AsyncStorage keys as before).
   const {
     weights, setWeights, liftSessions, setLiftSessions, customExercises, setCustomExercises,
-    progressPhotos, setProgressPhotos,
+    progressPhotos, setProgressPhotos, unitSystem,
   } = useAppData();
 
   const [tab, setTab] = useState<'body' | 'lifts'>('body');

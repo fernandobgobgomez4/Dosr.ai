@@ -38,6 +38,7 @@ import {
 } from '../lib/bloodworkPanels';
 import { scanBloodworkPhoto } from '../lib/scanBloodwork';
 import { usePersistentState } from '../lib/storage';
+import { useLocalUserId, scopedKey } from '../lib/localUserId';
 import { localDateStr } from '../lib/dates';
 import { Icon } from './Icon';
 import { Mascot } from './Mascot';
@@ -161,17 +162,19 @@ export function BloodworkUploadSheet({
   // ── AI scan consent ────────────────────────────────────────────────────────
   // A lab image must NOT be sent to the scan-bloodwork Edge Function (which
   // forwards it to Anthropic) until the user explicitly agrees. Persisted under
-  // dosr_bloodworkScanConsent (auto-wiped on account deletion via the dosr_*
-  // cleanup, so a re-created account re-prompts). Trust the flag only once
-  // `consentHydrated` is true.
+  // dosr_bloodworkScanConsent:${userId} — a person's consent, not a device's,
+  // so a second account on a shared device gets its own prompt (auto-wiped on
+  // account deletion via the dosr_* cleanup too, so a re-created account
+  // re-prompts). Trust the flag only once `consentHydrated` is true.
   //
   // The consent UI renders INLINE inside this sheet (see the CONSENT stage
   // below), not as its own <Modal>. iOS refuses to present a second modal on
   // top of an already-presented one, so a sibling <Modal> silently never
   // appeared — which also dead-ended both photo buttons, since pickPhoto bails
   // as soon as it asks for consent.
+  const { userId } = useLocalUserId();
   const [bloodworkScanConsent, setBloodworkScanConsent, consentHydrated] =
-    usePersistentState<boolean>('bloodworkScanConsent', false);
+    usePersistentState<boolean>(scopedKey('bloodworkScanConsent', userId), false);
   const [showConsent, setShowConsent] = useState(false);
   // Which scan button (camera vs library) the user tapped, so "I Agree" can
   // proceed with that same action without a second tap.

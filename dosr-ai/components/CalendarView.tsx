@@ -8,14 +8,11 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
 import { useAppData } from '../lib/AppDataContext';
 import { useRevenueCat } from '../lib/RevenueCatContext';
-import { usePersistentState } from '../lib/storage';
 import { haptic } from '../lib/haptics';
 import { fonts, TYPE } from '../lib/theme';
 import { LIBRARY, CATEGORIES } from '../lib/compounds';
 import { localDateStr, shiftDays } from '../lib/dates';
 import { Icon } from './Icon';
-
-type WeightEntry = { date: string; kg: number };
 
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -40,11 +37,9 @@ function tintHex(cnt: number, accent: string, fallback: string): string {
 
 export function CalendarView() {
   const { colors } = useTheme();
-  const { doses } = useAppData();
+  const { doses, weights, unitSystem } = useAppData();
   const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
   const historyCutoff = useMemo(() => freeHistoryCutoff(), []);
-  const [weights] = usePersistentState<WeightEntry[]>('weights_v2', []);
-  const [unitSystem] = usePersistentState<string>('unitSystem', 'imperial');
 
   const today = new Date();
   const [shown, setShown] = useState<{ y: number; m: number }>({

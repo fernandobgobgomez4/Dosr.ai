@@ -36,16 +36,23 @@ export function clearPersistentCache() {
 }
 
 // Set instances don't survive JSON — tag them so they can be restored.
-function revive(parsed: any) {
+// Exported so the one-time legacy-data migration (lib/dataMigration.ts) can
+// read a flat key's raw JSON the same way a live instance of this hook would.
+export function revive(parsed: any) {
   if (parsed && parsed.__set === true && Array.isArray(parsed.values)) {
     return new Set(parsed.values);
   }
   return parsed;
 }
 
-function serialize(value: any) {
+export function serialize(value: any) {
   return value instanceof Set ? { __set: true, values: [...value] } : value;
 }
+
+// The prefix every usePersistentState key is stored under. Exported for the
+// same reason as revive/serialize above — the migration reads legacy flat
+// keys directly, outside any hook instance.
+export const STORAGE_PREFIX = PREFIX;
 
 export function usePersistentState<T>(key: string, initial: T) {
   const storageKey = PREFIX + key;
