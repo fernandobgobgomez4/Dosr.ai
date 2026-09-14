@@ -30,6 +30,7 @@ import {
   type NutritionGoals,
 } from '../lib/demographics';
 import { Icon } from './Icon';
+import { commitField, decimalInput, digitsOnly, readField } from '../lib/numericField';
 
 // ── Age slider — 0–100, draggable on Pan ─────────────────────────────────────
 function AgeSlider({
@@ -345,19 +346,24 @@ export function DemographicsSheet({
   const { colors } = useTheme();
   const [age, setAge] = useState<number>(initial?.age ?? 28);
   const [gender, setGender] = useState<Gender>(initial?.gender ?? null);
+  // Height/weight are held as the RAW STRING being typed, not as numbers. A
+  // numeric state forces the box to re-render whatever the last parse
+  // produced, so backspacing to empty (or typing "82.") wrote the default
+  // straight back in — the field could never be cleared or given a decimal.
+  // Parsing and clamping happen on blur, via readField/commitField.
   const [heightUnit, setHeightUnit] = useState<'ft' | 'cm'>('ft');
-  const [heightFt, setHeightFt] = useState<number>(
-    initial?.heightCm ? Math.floor(initial.heightCm / 2.54 / 12) : 5,
+  const [heightFt, setHeightFt] = useState<string>(
+    initial?.heightCm ? String(Math.floor(initial.heightCm / 2.54 / 12)) : '5',
   );
-  const [heightIn, setHeightIn] = useState<number>(
-    initial?.heightCm ? Math.round(initial.heightCm / 2.54) % 12 : 10,
+  const [heightIn, setHeightIn] = useState<string>(
+    initial?.heightCm ? String(Math.round(initial.heightCm / 2.54) % 12) : '10',
   );
-  const [heightCm, setHeightCm] = useState<number>(initial?.heightCm ?? 178);
+  const [heightCm, setHeightCm] = useState<string>(String(initial?.heightCm ?? 178));
   const [weightUnit, setWeightUnit] = useState<'lb' | 'kg'>('lb');
-  const [weightLb, setWeightLb] = useState<number>(
-    initial?.weightKg ? Math.round(initial.weightKg * 2.205) : 180,
+  const [weightLb, setWeightLb] = useState<string>(
+    initial?.weightKg ? String(Math.round(initial.weightKg * 2.205)) : '180',
   );
-  const [weightKg, setWeightKg] = useState<number>(initial?.weightKg ?? 82);
+  const [weightKg, setWeightKg] = useState<string>(String(initial?.weightKg ?? 82));
   const [activity, setActivity] = useState<ActivityId>(initial?.activity || 'moderate');
   const [goalSel, setGoalSel] = useState<GoalId>(initial?.goal || 'maintain');
 
@@ -366,9 +372,17 @@ export function DemographicsSheet({
   const save = () => {
     if (!valid) return;
     haptic('medium');
+    const ftValue = readField(heightFt, 'ft');
+    const inValue = readField(heightIn, 'in');
     const cm =
-      heightUnit === 'ft' ? Math.round((heightFt * 12 + heightIn) * 2.54) : heightCm;
-    const kg = weightUnit === 'lb' ? Math.round(weightLb / 2.205) : weightKg;
+      heightUnit === 'ft'
+        ? Math.round(((ftValue ?? 5) * 12 + (inValue ?? 0)) * 2.54)
+        : (readField(heightCm, 'cm') ?? 178);
+    const lbValue = readField(weightLb, 'lb');
+    const kg =
+      weightUnit === 'lb'
+        ? Math.round((lbValue ?? 180) / 2.205)
+        : (readField(weightKg, 'kg') ?? 82);
     const demo: Demographics = {
       age,
       gender,
@@ -434,6 +448,7 @@ export function DemographicsSheet({
             <ScrollView
               contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
             >
               <View
                 style={{
@@ -637,8 +652,9 @@ export function DemographicsSheet({
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <View style={numCard}>
                       <TextInput
-                        value={String(heightFt)}
-                        onChangeText={(v) => setHeightFt(parseInt(v, 10) || 5)}
+                        value={heightFt}
+                        onChangeText={(v) => setHeightFt(digitsOnly(v))}
+                        onBlur={commitField(heightFt, 'ft', setHeightFt)}
                         keyboardType="number-pad"
                         style={numInput}
                       />
@@ -648,8 +664,9 @@ export function DemographicsSheet({
                     </View>
                     <View style={numCard}>
                       <TextInput
-                        value={String(heightIn)}
-                        onChangeText={(v) => setHeightIn(parseInt(v, 10) || 0)}
+                        value={heightIn}
+                        onChangeText={(v) => setHeightIn(digitsOnly(v))}
+                        onBlur={commitField(heightIn, 'in', setHeightIn)}
                         keyboardType="number-pad"
                         style={numInput}
                       />
@@ -661,9 +678,10 @@ export function DemographicsSheet({
                 ) : (
                   <View style={numCard}>
                     <TextInput
-                      value={String(heightCm)}
-                      onChangeText={(v) => setHeightCm(parseInt(v, 10) || 178)}
-                      keyboardType="number-pad"
+                      value={heightCm}
+                      onChangeText={(v) => setHeightCm(decimalInput(v))}
+                      onBlur={commitField(heightCm, 'cm', setHeightCm)}
+                      keyboardType="decimal-pad"
                       style={numInput}
                     />
                     <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
@@ -708,13 +726,17 @@ export function DemographicsSheet({
                 </View>
                 <View style={numCard}>
                   <TextInput
-                    value={weightUnit === 'lb' ? String(weightLb) : String(weightKg)}
+                    value={weightUnit === 'lb' ? weightLb : weightKg}
                     onChangeText={(v) => {
-                      const n = parseInt(v, 10);
-                      if (weightUnit === 'lb') setWeightLb(isNaN(n) ? 180 : n);
-                      else setWeightKg(isNaN(n) ? 82 : n);
+                      if (weightUnit === 'lb') setWeightLb(digitsOnly(v));
+                      else setWeightKg(decimalInput(v));
                     }}
-                    keyboardType="number-pad"
+                    onBlur={commitField(
+                      weightUnit === 'lb' ? weightLb : weightKg,
+                      weightUnit,
+                      weightUnit === 'lb' ? setWeightLb : setWeightKg,
+                    )}
+                    keyboardType={weightUnit === 'lb' ? 'number-pad' : 'decimal-pad'}
                     style={numInput}
                   />
                   <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
