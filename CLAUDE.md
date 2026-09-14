@@ -1,12 +1,19 @@
 # DOSR-AI — Project Plan & Session Source of Truth
 
-_Last updated: **2026-09-01 (email-confirmation fix SHIPPED to all four production runtimes —
-the activation root cause is fixed at the source; splash/icon "shipped OTA" claim corrected —
-both native-only and still broken in production until 1.0.2)**. **Future
+_Last updated: **2026-09-13 (recon session — the 1.0.2 native pair was BUILT 9/1 and this file
+never recorded it; the 9/7 spelling OTA reached only those two runtimes; SIX live runtimes now,
+not four; two JS-only fixes merged to `integration` and shipped to nobody)**. **Future
 Claude/session: read this file first — then check the lane note below.** It supersedes the
 2026-08-18 revision throughout, and `claude/DOSR-AI-Handoff-2026-08-22.md` where they differ. Paths
 are relative to the RN app root `dosr-ai/dosr-ai/` unless noted. Outer git root:
 `C:\Users\Fernando\Desktop\dosr-ai`._
+
+> ⚠️ **The `claude/` docs folder this file keeps pointing at DOES NOT EXIST** (checked 9/13 across
+> the whole `Desktop` tree, and in git history). `claude/MARKETING-LANE.md`,
+> `claude/aso-overhaul-1.0.2.md`, `claude/data-integrity-audit-2026-08-23.md` and
+> `claude/DOSR-AI-Handoff-2026-08-22.md` are all gone. Treat every `claude/...` reference below as
+> **a pointer to a lost document** until Fernando restores it. The ASO metadata is the painful one:
+> if it was never applied to the 1.0.2 listing, that plan is lost.
 
 ## 🔀 SESSION LANES (agreed 8/25)
 
@@ -24,9 +31,10 @@ session? Ask Fernando which lane this is.
 
 | Surface | State |
 |---|---|
-| iOS App Store | **1.0.1 live** (build 13). Tour v2 baked in, 4 clean screenshots. |
-| Google Play | **versionCode 6 live** (1.0.0 runtime), 177 countries. |
-| OTA | **Email-confirmation fix delivered OTA to ALL FOUR live runtimes 9/1** (composer fix 8/25). The **brand splash did NOT ship and could not** — native asset, needs 1.0.2. Four runtimes remain until 1.0.2 unifies them. |
+| iOS App Store | **1.0.2 build 16 BUILT 9/1** (EAS `FINISHED`). **Whether Apple released it is not recorded — confirm in App Store Connect.** Previous: 1.0.1 build 13, Tour v2, 4 screenshots. |
+| Google Play | **1.0.2 versionCode 9 BUILT 9/1** (EAS `FINISHED`). **Release status not recorded — confirm in Play Console.** Previous: versionCode 6 (1.0.0 runtime), 177 countries. |
+| OTA | Last publish **9/7 — the DOSR-AI spelling fix, to the two 1.0.2 runtimes ONLY**. Before it: email confirmation 9/1, composer 8/25, both to the four legacy runtimes. **1.0.2 did not retire the old four — it added two. Six live runtimes.** |
+| Merged, NOT shipped | Two JS-only fixes have sat on `integration` since 9/13 and have reached **nobody**: per-account storage namespacing (`cc420f0`) and the numeric-input fix (`7b3240a`). |
 | Users | **37 accounts — 30 had NEVER confirmed their email.** The prompt that fixes this went live 9/1; **re-measure before quoting any activation number.** ~25 organic (store search only). **0 paying.** |
 | Coach | Works in production. Tuned prompt live. |
 | Entitlements | Deployed in **shadow mode** — both enforce flags OFF, logs accumulating. **Promo-grant flow verified working 8/25.** |
@@ -41,7 +49,53 @@ NOT ship**. **Business entity:** DOSR AI LLC (NC single-member LLC; EIN obtained
 
 ---
 
-## ✅ SHIPPED 2026-09-01 — email confirmation, live on all four production runtimes
+## 🆕 RECORDED 2026-09-13 — the 1.0.2 native pair (9/1) and the spelling OTA (9/7)
+
+**Reconstructed from EAS, not from memory — this file had no record of any of it.** That is the
+lesson, and it now sits in the Session Protocol: git tells you what was *committed*; **only EAS
+tells you what was *built* or *published*.** A doc that says "not shipped" proves nothing.
+
+**The 1.0.2 native build pair exists.** Cut 9/1 from `2c9af38`:
+
+| Build | Platform | Version | Runtime | Status |
+|---|---|---|---|---|
+| 16 | iOS | 1.0.2 | `0b28936ff1…` | `FINISHED` |
+| 9 | Android | 1.0.2 | `4f22459fa5…` | `FINISHED` |
+
+Builds 15 / 8 errored first; 16 / 9 are the good pair. **What EAS cannot say is whether they were
+submitted, approved and released.** The 9/7 commit message calls it "the live 1.0.2 build", which
+suggests yes — **confirm in both consoles and record the answer here.**
+
+**What rode that build:** the RevenueCat bump to **10.8.1** (`8ecb1e3`, clears the Play flag on
+10.6.0 — **that deadline is met**), the version bump (`22f83cd`), the babel-preset-expo pin
+(`2c9af38`), and — because `ab7b051` is an ancestor of it — **the brand splash asset**. The
+Android adaptive icon was **not** fixed and shipped broken; see open bugs.
+
+**9/7 — the DOSR-AI spelling OTA.** `a32adeb`, merged to **`master`** as `d5dbd59`. Every visible
+string read "DOSR.AI" or "Dosr.ai" — disclaimer, onboarding welcome, both age gates, sign-in,
+reset-password, the compound-request email, the settings upgrade label, and the wordmark itself.
+All now read **DOSR-AI**, wordmark keeping its two-tone look with "-AI" in the accent color.
+Deliberately untouched: the RevenueCat entitlement ID `Dosr.ai Pro` (a locked identifier for live
+subscribers, not display copy) and a Referer URL. **Published to the two 1.0.2 runtimes only** —
+groups `65f81d39` (iOS) and `d8bc118c` (Android). **The four legacy runtimes never got it and
+still show the old spelling.**
+
+**9/13 — merged, shipped to nobody.** `integration` was fast-forwarded to `master` (it had fallen
+5 behind), then two branches were rebased onto it and squash-merged:
+
+- **`cc420f0` — per-account storage namespacing.** AsyncStorage was never scoped by user, so a
+  second account on the same device inherited the first's doses, protocols and demographics.
+  Field-confirmed 8/31. It became a **cloud-corruption risk** rather than a display quirk once the
+  9/1 confirmation fix started pushing local state up the moment a new account confirms. All 34
+  fields now key on `${key}:${userId}`; `lib/dataMigration.ts` claims pre-namespacing data once,
+  by copy, never deleting, so a wrong claim is recoverable by hand.
+- **`7b3240a` — onboarding / About You numeric inputs.** One root cause in two files: parsing and
+  clamping on every keystroke instead of on blur. kg/cm decimals were unenterable; the About You
+  sheet snapped back to defaults mid-typing. Shared logic extracted to `lib/numericField.ts`.
+
+---
+
+## ✅ SHIPPED 2026-09-01 — email confirmation, OTA to the four legacy runtimes
 
 **Diagnosis.** 30 of 37 accounts never confirmed. Resend delivers fine (13/14; the bounce and
 suppression are Fernando's own addresses). Users ignore the email because **nothing in the app
@@ -165,23 +219,39 @@ change. Fernando explicitly deferred — do not resurface as urgent.
 
 ## ⚠️ THE FINGERPRINT SITUATION (read before ANY production `eas update`)
 
-**Still applies to every production OTA until 1.0.2 lands** — used successfully twice, 8/25 and
-9/1, 4/4 exact matches both times.
-`runtimeVersion.policy: fingerprint`; version bumps + brand-asset commit `ab7b051` forked four
-live runtimes:
+**Rewritten 9/13 — the dance is no longer the default path.** `runtimeVersion.policy: fingerprint`
+means any native-affecting change forks a new runtime, and an `eas update` reaches only installs
+whose fingerprint matches **exactly**. The 1.0.2 pair added two runtimes without retiring the four
+older ones, so **six are live**:
 
-| Live runtime | Platform | Version |
-|---|---|---|
-| `1290042160…` | iOS | 1.0.0 (store build 9 stragglers) |
-| `dcd5c6e8…` | iOS | 1.0.1 (current store) |
-| `a5a1e511…` | Android | 1.0.0 (Play v6 — current!) |
-| `b631334f…` | Android | 1.0.1 |
+| Live runtime | Platform | Version | Reached by a plain `eas update`? |
+|---|---|---|---|
+| `0b28936ff1…` | iOS | **1.0.2 (build 16)** | **YES — matches `integration` HEAD** |
+| `4f22459fa5…` | Android | **1.0.2 (vc 9)** | **YES — matches `integration` HEAD** |
+| `dcd5c6e8…` | iOS | 1.0.1 (build 13) | no — dance only |
+| `b631334f…` | Android | 1.0.1 (vc 7) | no — dance only |
+| `1290042160…` | iOS | 1.0.0 | no — dance only |
+| `a5a1e511…` | Android | 1.0.0 (Play v6) | no — dance only |
 
-**Procedure:** `git checkout ab7b051^ -- assets/images/` in working tree → fingerprint-check
-(`npx expo-updates fingerprint:generate`, expect 1.0.1 pair) → publish → flip `app.json` to 1.0.0
-(working tree only) → fingerprint-check (expect 1.0.0 pair) → publish → restore tree → verify via
-`eas update:list`. **Never publish on a mismatch; never commit the flip or asset restore.**
-Dev-channel publishes are exempt (dev build 14 = HEAD fingerprint `f609d1c0…` iOS).
+**Verified 9/13:** `npx expo-updates fingerprint:generate` on a clean `integration` returns
+`0b28936ff1f32b63d6a665434e256858863ac91d` (iOS) and `4f22459fa5fd494b9fc574294cb8a457b163ab50`
+(Android) — character-for-character the 1.0.2 build runtimes. **So a plain `eas update --branch
+production` from clean `integration` reaches 1.0.2 users with no dance at all.** That is how the
+9/7 spelling fix shipped.
+
+**The dance still exists, for the legacy four only:** `git checkout ab7b051^ -- assets/images/` in
+the working tree → fingerprint-check (`npx expo-updates fingerprint:generate`, expect the 1.0.1
+pair) → publish → flip `app.json` to 1.0.0 (working tree only) → fingerprint-check (expect the
+1.0.0 pair) → publish → restore tree → verify via `eas update:list`. Ran clean 8/25 and 9/1, 4/4
+both times. **Never publish on a mismatch; never commit the flip or the asset restore.**
+
+**Decide per ship whether the legacy four are worth it.** Every user who updates from the store
+leaves them, they already missed the 9/7 spelling fix, and the dance doubles the work and the risk.
+Fernando's call, not a standing rule — the procedure above stays in force until he retires it.
+
+**Dev channel is exempt, but stale:** the newest dev build (build 14, 8/22) sits on the 1.0.1-era
+fingerprint `f609d1c0…`. **A fresh dev build is required before testing anything on today's
+`integration`.**
 
 ---
 
@@ -229,6 +299,20 @@ the never-run delete-account test on the same throwaway).
 
 - **Fixed 8/23:** `profiles` FK + 25 orphaned rows (backup `backup.orphaned_profiles_20260823`,
   droppable once confirmed). All 28 user-scoped tables cascade.
+- **🔴 Open, native-only — the Android adaptive icon shipped BROKEN in 1.0.2.** Re-verified 9/13:
+  `assets/images/android-icon-foreground.png` still has **no alpha channel**
+  (`od -An -tu1 -j25 -N1` → `2`) and is still **byte-identical to `icon.png` and `icon-ios.png`**
+  (md5 `8a42094e…`). No commit anywhere fixes it. Android masks the foreground to a
+  circle/squircle, so an opaque full-bleed square gets cropped and the configured
+  `backgroundImage` / `monochromeImage` layers never appear. Fix = RGBA foreground, mark inset to
+  ~66% of the canvas, transparent elsewhere. **Needs a native build.**
+- **Likely fixed, unverified by eye — the brand splash.** `ab7b051` is an ancestor of `2c9af38`,
+  the commit 1.0.2 was built from, so build 16 / vc 9 should show the real splash rather than the
+  stock Expo three-circles placeholder; `splash-icon.png` does carry alpha (`6`). **Look at a
+  store install before closing this.**
+- **Open, untested — the namespacing migration** (`cc420f0`, merged 9/13, unshipped). It copies
+  rather than deletes, so flat legacy keys stay on disk and a wrong claim is recoverable by hand.
+  Still: test it on a device with existing data before any production OTA.
 - **Open:** `delete-account` never run in production (0 invocations). Apple 5.1.1(v). Test on a
   throwaway (with task #8's walkthrough).
 - **✅ RESOLVED 8/25 — RC promo grants work.** The 8/24 failure was a stale pre-identity anonymous
@@ -254,19 +338,21 @@ the never-run delete-account test on the same throwaway).
 
 ## 🎯 What to work on next — ranked (app/ops lane)
 
-0. **✅ DONE 9/1 — email confirmation shipped to all four runtimes.** Follow-ups, in order:
-   **(a)** field-verify the OTA lands on device (force-quit/relaunch); **(b)** in ~a week,
-   re-measure accounts confirmed, `dose_logs`, and active-7d — if they move, the old activation
-   numbers were undercounting sync visibility rather than proving onboarding is broken, and the
-   two explanations were never exclusive; **(c)** the remaining device passes listed in the
-   SHIPPED 9/1 section. Pairs naturally with the task #8 walkthrough on one throwaway account.
-1. **1.0.2 native build pair — the only real deadline** (Play flagged RC SDK 10.6.0, ~90-day
-   window from ~8/20). Basket: SDK → 10.6.2+, **ASO metadata from `claude/aso-overhaul-1.0.2.md`**
-   (name/subtitle/keywords/secondary category), **the native-only asset fixes — brand splash
-   (already committed in `ab7b051`) + the Android adaptive icon — both detailed in the 8/31
-   correction under SHIPPED 8/25**, Library
-   screenshot as 5th store shot (marketing wants it too), consider expo-secure-store. Reunifies
-   runtimes, ends the dance, and unblocks marketing's ASA-credit spend (task #7).
+0. **Confirm 1.0.2's store status, then ship the two merged fixes.** First: **is 1.0.2 actually
+   released** on the App Store and Play? EAS only proves it was built. Then ship `cc420f0` +
+   `7b3240a` — both JS-only, and `integration`'s fingerprint already matches the 1.0.2 runtimes,
+   so it is a plain `eas update`, no dance. **Two gates before you publish:** cut a fresh dev build
+   (the existing one is on the stale 1.0.1 fingerprint), and **test the namespacing migration on a
+   device that already holds an account's data** — it rewrites every AsyncStorage key and performs
+   a one-time claim. Highest-risk change in the repo. The numeric-input fix is low risk
+   (tsc/eslint clean, Metro bundle verified at commit time).
+1. **Next native build — its reason is now the Android adaptive icon, not a deadline.** The Play
+   RC flag is **cleared** (10.8.1 shipped in 1.0.2), so **no clock is running**; give the build a
+   payload worth shipping. Basket: the **RGBA adaptive-icon foreground** (see open bugs), **ASO
+   metadata — but `claude/aso-overhaul-1.0.2.md` is missing**, so it must be reconstructed or
+   re-derived before it can ship, Library screenshot as a 5th store shot (marketing wants it too),
+   consider expo-secure-store. **`app.json` still reads `1.0.2`** — bump it before building.
+   Reunifying the six runtimes is a real secondary benefit: it ends the dance for good.
 2. **Activation walkthrough + deletion test** (tasks #8 + old #5) — one throwaway account, one
    session. See Activation section for why this is now evidence-backed, not hunch.
 3. **Flip `COACH_ENTITLEMENT_ENFORCE`** — opportunistic on a real-traffic day (24h log
@@ -347,6 +433,14 @@ Build new paths beside old ones, never over them.
 ## Branches, Git & repo gotchas
 
 - Trunk: **`integration`**. Merging ≠ reaching users — only `eas update` does.
+- **🔀 OPEN QUESTION 9/13 — two branches have both acted as trunk this month.** The 9/7 spelling
+  work was merged into **`master`**, not `integration`, leaving integration 5 commits behind. That
+  was resolved 9/13 by fast-forwarding `integration` to `master`; `integration` is now ahead by the
+  two 9/13 squashes and **`master` is behind again**. **Pick one trunk and write it here.** Until
+  then, check both before assuming you have the latest code.
+- **Untracked `AGENTS.md` at the outer repo root** is a stale Codex-flavored copy of the 9/1
+  revision of this file, pointing at a `Codex/` folder that also does not exist. Not in git.
+  Delete it or reconcile it — do not let it become a second source of truth.
 - Fernando = branch factory; Alex on `feat/*`; squash merges; 3-dot diffs; snapshot convention
   `backup/integration-YYYY-MM-DD` (used 8/25); never force-push integration.
 - **dosrai.com is a SEPARATE repo:** `Desktop\Dosr ai claude code workspace\dosrai-website`
@@ -415,6 +509,11 @@ play.google.com/store/apps/details?id=com.dosrai.app
 2. **Explain, don't just execute.** Two reasonable routes → say so, recommend one.
 3. **Recon before build** — including Claude's own prior-session claims.
 4. **Verify your tools, not just your conclusions** (the `information_schema` lesson).
+   **Corollary, 9/13 — git ≠ shipped.** Git only knows what was *committed*. Whether something was
+   *built* or *published* lives in `eas build:list` / `eas update:list`. When this file claims
+   something did not ship, verify before believing it — on 9/13 it was wrong about an entire native
+   build pair. "Good" looks like a fingerprint generated from your branch matching a live runtime
+   string exactly.
 5. **One task at a time.** Explicit staging; diff-and-stop before commits.
 6. **Don't relitigate** locked decisions, parked items, the pricing hold.
 7. **Auth-gated work is a human's** — paste-ready prompts with hard stops.
