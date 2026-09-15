@@ -1837,8 +1837,13 @@ export default function ProgressScreen() {
     setProgressPhotos((prev) => prev.filter((p) => p.id !== id));
   };
 
+  // Built-ins plus the user's own lifts. Every id -> exercise lookup on this
+  // screen must go through this, not LIFT_EXERCISES — a custom lift missed by
+  // a lookup falls back to its raw `cu_<timestamp>` id and shows up as that.
+  const allLiftExercises = [...LIFT_EXERCISES, ...customExercises];
+
   // Per-exercise summaries for the Lifts tab.
-  const exerciseSummary = LIFT_EXERCISES.map((ex) => {
+  const exerciseSummary = allLiftExercises.map((ex) => {
     const exSessions = liftSessions.filter((s) => s.exerciseId === ex.id);
     if (exSessions.length === 0)
       return {
@@ -2632,7 +2637,7 @@ export default function ProgressScreen() {
                       .sort((a, b) => b.date.localeCompare(a.date))
                       .slice(0, showAllSessions ? undefined : 6)
                       .map((s) => {
-                        const ex = LIFT_EXERCISES.find((e) => e.id === s.exerciseId);
+                        const ex = allLiftExercises.find((e) => e.id === s.exerciseId);
                         const best = sessionBest1RM(s.sets);
                         const vol = sessionVolume(s.sets);
                         const daysAgo = Math.round((Date.now() - new Date(s.date).getTime()) / 86400000);
@@ -2817,7 +2822,7 @@ export default function ProgressScreen() {
             );
             setShowLiftLog(false);
             haptic('medium');
-            const allEx = [...LIFT_EXERCISES, ...customExercises];
+            const allEx = allLiftExercises;
             const ex = allEx.find((e) => e.id === session.exerciseId);
             if (newBest > priorBest && priorBest > 0) {
               const unit = isImperial ? 'lb' : 'kg';

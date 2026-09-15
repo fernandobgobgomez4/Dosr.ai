@@ -52,7 +52,7 @@ import {
 } from '../../lib/coachReply';
 import { supabase } from '../../lib/supabase';
 import type { FoodLog, Goals } from '../../lib/foods';
-import type { LiftSession } from '../../lib/lifts';
+import type { CustomExercise, LiftSession } from '../../lib/lifts';
 import type { Demographics } from '../../lib/demographics';
 import { deviceTimeZone, localDateStr } from '../../lib/dates';
 import { Mascot, type MascotPose } from '../../components/Mascot';
@@ -181,6 +181,7 @@ export default function AssistantScreen() {
   const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
   const [weights] = usePersistentState<WeightEntry[]>('weights_v2', []);
   const [liftSessions] = usePersistentState<LiftSession[]>('liftSessions_v2', []);
+  const [customExercises] = usePersistentState<CustomExercise[]>('customExercises', []);
   const [nutritionLogs] = usePersistentState<FoodLog[]>('nutritionLogs', []);
   const [nutritionGoals] = usePersistentState<Goals | null>('nutritionGoals', null);
   const [demographics] = usePersistentState<Demographics | null>('demographics', null);
@@ -211,13 +212,14 @@ export default function AssistantScreen() {
         doses,
         weights,
         liftSessions,
+        customExercises,
         nutritionLogs,
         nutritionGoals,
         streak,
         demographics,
         unitSystem,
       }),
-    [userName, protocols, doses, weights, liftSessions, nutritionLogs, nutritionGoals, streak, demographics, unitSystem],
+    [userName, protocols, doses, weights, liftSessions, customExercises, nutritionLogs, nutritionGoals, streak, demographics, unitSystem],
   );
 
   const [draft, setDraft] = useState('');
@@ -386,6 +388,7 @@ export default function AssistantScreen() {
       doses,
       weights,
       liftSessions,
+      customExercises,
       nutritionLogs,
       nutritionGoals,
       streak,

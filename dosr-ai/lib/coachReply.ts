@@ -35,7 +35,7 @@ import type { Dose } from './streak';
 import type { Protocol } from './AppDataContext';
 import type { FoodLog, Goals } from './foods';
 import { FOOD_DB } from './foods';
-import { LIFT_EXERCISES, type LiftSession } from './lifts';
+import { LIFT_EXERCISES, type LiftExercise, type LiftSession } from './lifts';
 import type { Demographics } from './demographics';
 import { localDateStr, shiftDays } from './dates';
 
@@ -47,6 +47,9 @@ export type CoachContext = {
   doses: Dose[];
   weights: WeightEntry[];
   liftSessions: LiftSession[];
+  // The user's own lifts. Optional so older callers still typecheck; without
+  // it a custom lift is named by its raw `cu_<timestamp>` id.
+  customExercises?: LiftExercise[];
   nutritionLogs: FoodLog[];
   nutritionGoals: Goals | null;
   streak: number;
@@ -250,7 +253,9 @@ export function buildCoachReply(text: string, ctx: CoachContext): string {
     if (!lastLift) {
       return "I don't see any lift sessions yet — log one on Progress → Lifts and I'll be able to comment on your training specifically.";
     }
-    const ex = LIFT_EXERCISES.find((e) => e.id === lastLift.exerciseId);
+    const ex = [...LIFT_EXERCISES, ...(ctx.customExercises || [])].find(
+      (e) => e.id === lastLift.exerciseId,
+    );
     const daysAgo = Math.round((now - new Date(lastLift.date).getTime()) / 86400000);
     const when = daysAgo === 0 ? 'today' : daysAgo === 1 ? 'yesterday' : `${daysAgo} days ago`;
     return `Last session: ${ex?.l || lastLift.exerciseId}, ${when}. ${lastLift.sets.length} sets logged. For a deload week: drop intensity ~30% (work weight only, not warm-ups), hold volume similar, keep protein at 1g/lb. Come back at week 6 fresh.`;
