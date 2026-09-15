@@ -47,7 +47,7 @@ import Svg, {
   Text as SvgText,
 } from 'react-native-svg';
 import { useTheme } from '../lib/ThemeContext';
-import { usePersistentState } from '../lib/storage';
+import { useAppData } from '../lib/AppDataContext';
 import { haptic } from '../lib/haptics';
 import { emitTourEvent, isTourEventsActive } from '../lib/tourEvents';
 import { registerTourRemeasureHandler, registerTourTarget } from '../lib/tourTargets';
@@ -571,7 +571,7 @@ export function MascotProvider({ children }: { children: React.ReactNode }) {
   const [pose, setPose] = useState<MascotPose>('idle');
   const [bubble, setBubble] = useState<MascotBubble | null>(null);
   // Settings toggle — when off, the mascot stays silent entirely.
-  const [mascotChatter] = usePersistentState<boolean>('mascotChatter', true);
+  const { mascotChatter } = useAppData();
 
   const poseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bubbleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

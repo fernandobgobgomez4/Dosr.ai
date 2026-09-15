@@ -39,6 +39,7 @@ import { useAppData } from '../../lib/AppDataContext';
 import { useSession } from '../../lib/SessionContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { usePersistentState } from '../../lib/storage';
+import { scopedKey } from '../../lib/localUserId';
 import { computeStreak } from '../../lib/streak';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
@@ -48,12 +49,8 @@ import {
   buildCoachSuggestions,
   coachGreeting,
   type CoachContext,
-  type WeightEntry,
 } from '../../lib/coachReply';
 import { supabase } from '../../lib/supabase';
-import type { FoodLog, Goals } from '../../lib/foods';
-import type { CustomExercise, LiftSession } from '../../lib/lifts';
-import type { Demographics } from '../../lib/demographics';
 import { deviceTimeZone, localDateStr } from '../../lib/dates';
 import { Mascot, type MascotPose } from '../../components/Mascot';
 import { Icon, type IconName } from '../../components/Icon';
@@ -171,7 +168,10 @@ export default function AssistantScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   // ── User context — what the coach knows about you ────────────────────────
-  const { doses, protocols, userName } = useAppData();
+  const {
+    doses, protocols, userName, weights, liftSessions, customExercises,
+    nutritionLogs, nutritionGoals, demographics, unitSystem,
+  } = useAppData();
   // useSession() exposes `session` (not a bare userId); derive the id here.
   // Null when signed out or before the session resolves — the persistence
   // effects below guard on that.
@@ -179,23 +179,20 @@ export default function AssistantScreen() {
   const userId = session?.user?.id ?? null;
   // Pro status + global paywall trigger for the free-tier daily message cap.
   const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
-  const [weights] = usePersistentState<WeightEntry[]>('weights_v2', []);
-  const [liftSessions] = usePersistentState<LiftSession[]>('liftSessions_v2', []);
-  const [customExercises] = usePersistentState<CustomExercise[]>('customExercises', []);
-  const [nutritionLogs] = usePersistentState<FoodLog[]>('nutritionLogs', []);
-  const [nutritionGoals] = usePersistentState<Goals | null>('nutritionGoals', null);
-  const [demographics] = usePersistentState<Demographics | null>('demographics', null);
-  const [unitSystem] = usePersistentState<string>('unitSystem', 'imperial');
   const streak = useMemo(() => computeStreak(doses), [doses]);
 
   // ── Cloud-AI consent ────────────────────────────────────────────────────────
   // The cloud coach sends the user's message + tracked data to Anthropic via the
   // coach-reply Edge Function. That must NOT happen until the user explicitly
-  // agrees. Persisted under dosr_aiCoachConsent (the dosr_* prefix means account
-  // deletion wipes it, so a re-created account re-prompts). Trust the flag only
-  // once `consentHydrated` is true — mirrors the bloodwork scan-consent pattern.
-  const [aiCoachConsent, setAiCoachConsent, consentHydrated] =
-    usePersistentState<boolean>('aiCoachConsent', false);
+  // agrees. Persisted under dosr_aiCoachConsent:${userId} — namespaced the same
+  // as aiCoach/aiCoachCount below (session-only: the coach already requires a
+  // confirmed account). The dosr_ prefix means account deletion wipes it, so a
+  // re-created account re-prompts. Trust the flag only once `consentHydrated`
+  // is true — mirrors the bloodwork scan-consent pattern.
+  const [aiCoachConsent, setAiCoachConsent, consentHydrated] = usePersistentState<boolean>(
+    scopedKey('aiCoachConsent', userId ?? ''),
+    false,
+  );
   const [showConsentModal, setShowConsentModal] = useState(false);
   // The message the user tried to send before consenting, so "I Agree" can resume
   // it without a second tap (mirrors bloodwork's pendingFromCamera).

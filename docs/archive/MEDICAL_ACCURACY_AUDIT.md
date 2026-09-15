@@ -1,3 +1,10 @@
+> **ARCHIVED — historical record, do not trust for current status.**
+> Current as of **2026-06-07**. A fact-check pass over the app's medical copy. Findings may already be fixed in the app.
+>
+> For what is true now: code and build facts live in the repo root `CLAUDE.md`;
+> business and launch state lives in the vault at `WIKI/Dosr-AI/DOSR-AI.md`;
+> open work lives in the vault `WIKI/Queue.md`. Archived 2026-09-14.
+
 # DOSR-AI — Medical Accuracy Audit
 
 **Audit type:** Automated, source-cross-referenced fact-check of the app's compound, interaction, lab-range, pharmacokinetic, nutrition, and protocol-template data.

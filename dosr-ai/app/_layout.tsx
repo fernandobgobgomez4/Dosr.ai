@@ -12,7 +12,8 @@ import { AppDataProvider } from '../lib/AppDataContext';
 import { SessionProvider, useSession } from '../lib/SessionContext';
 import { RevenueCatProvider, useRevenueCat } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
-import { useOnboarded } from '../lib/onboardingFlag';
+import { useOnboarded, usePendingSignupUserId } from '../lib/onboardingFlag';
+import { useLegacyDataMigration } from '../lib/dataMigration';
 import {
   hasNotificationPermission,
   scheduleDailyReminder,
@@ -101,7 +102,12 @@ function StartupGate() {
     'disclaimerAccepted',
     false,
   );
-  const [username, , usernameHydrated] = usePersistentState<string>('username', '');
+  // `username` is now namespaced per account (lib/AppDataContext.tsx), so it
+  // can no longer serve as "is there a pending signed-out identity on this
+  // device" — that's exactly what pendingSignupUserId already means, more
+  // precisely (it's the device-level marker, set on sign-up before any
+  // session exists).
+  const [pendingSignupUserId, , pendingSignupHydrated] = usePendingSignupUserId();
   // `onboarded` is per-user (see lib/onboardingFlag.ts). `deviceOnboarded` is
   // the device-level "someone has onboarded here" marker — the right signal for
   // the sign-in-vs-sign-up choice, which is asked precisely when there is no
@@ -116,7 +122,7 @@ function StartupGate() {
 
   useEffect(() => {
     // Wait for local flags to hydrate and the auth session to resolve.
-    if (!disclaimerHydrated || !usernameHydrated || !onboardedHydrated) return;
+    if (!disclaimerHydrated || !pendingSignupHydrated || !onboardedHydrated) return;
     if (!loaded) return;
     // If signed in, hold until the profile pull finishes so `username` is
     // populated before we judge whether sign-up is needed.
@@ -144,12 +150,13 @@ function StartupGate() {
       go('/disclaimer');
     } else if (recoveryPending) {
       go('/reset-password');
-    } else if (!session && !username) {
-      // Not authenticated: no Supabase session AND no locally-stored @handle.
-      // A session alone is enough to pass this gate — a signed-in user is never
-      // bounced here just for a missing handle (that was the sign-in loop). The
-      // username fallback keeps a sign-up that's pending email confirmation
-      // (no session yet, but handle already set) inside the app.
+    } else if (!session && !pendingSignupUserId) {
+      // Not authenticated: no Supabase session AND no locally-known pending
+      // identity. A session alone is enough to pass this gate — a signed-in
+      // user is never bounced here just for a missing pendingSignupUserId
+      // (that was the sign-in loop). The pendingSignupUserId fallback keeps a
+      // sign-up that's pending email confirmation (no session yet, but an id
+      // already persisted) inside the app.
       // deviceOnboarded ⇒ a returning signed-out user → sign-in; else new →
       // sign-up. The device marker, not the per-user flag: with no session and
       // no handle there is no user to look one up for.
@@ -166,20 +173,30 @@ function StartupGate() {
     // else: authenticated (session or stored handle) + onboarded → stay.
   }, [
     disclaimerHydrated,
-    usernameHydrated,
+    pendingSignupHydrated,
     onboardedHydrated,
     loaded,
     session,
     profileReady,
     recoveryPending,
     disclaimerAccepted,
-    username,
+    pendingSignupUserId,
     onboarded,
     deviceOnboarded,
     pathname,
     router,
   ]);
 
+  return null;
+}
+
+// One-time claim of pre-namespacing local data for whichever account this
+// device already knew about — see lib/dataMigration.ts for the full design
+// note. Must be mounted where useAppData() resolves (inside
+// <AppDataProvider>); does NOT need useSession() specifically, so it does
+// not need to sit inside <SessionProvider>. Renders nothing.
+function LegacyDataMigration() {
+  useLegacyDataMigration();
   return null;
 }
 
@@ -264,6 +281,7 @@ function RootLayout() {
                           <TourOverlay />
                           <RootPaywall />
                           <StartupGate />
+                          <LegacyDataMigration />
                           <ReminderRearm />
                         </TourProvider>
                       </MoreWheelProvider>

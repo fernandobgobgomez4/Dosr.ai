@@ -724,14 +724,27 @@ export default function ProfileScreen() {
         return; // do NOT proceed to local wipe / sign out
       }
 
-      // 2) Clear ALL local storage for this user. getAllKeys + filter catches
-      //    every dosr_-prefixed usePersistentState key plus the raw
-      //    aiCoach:${userId} chat-history key (written without the prefix).
+      // 2) Clear this user's local storage. getAllKeys + filter catches every
+      //    dosr_-prefixed usePersistentState key plus the raw aiCoach:${userId}
+      //    chat-history key (written without the prefix).
+      //
+      //    Namespaced keys (dosr_<field>:<uid>, see lib/localUserId.ts) belong
+      //    to ONE account — only remove this user's own. A blanket dosr_*
+      //    wipe (the pre-namespacing behavior) would also delete a DIFFERENT
+      //    account's data on a shared/reused device, which is the exact bug
+      //    namespacing exists to prevent. Flat keys (no `:` suffix — theme,
+      //    disclaimerAccepted, reminder settings, etc.) are device-level and
+      //    still wipe unconditionally, matching prior behavior.
       try {
         const allKeys = await AsyncStorage.getAllKeys();
-        const toRemove = allKeys.filter(
-          (k) => k.startsWith('dosr_') || k === `aiCoach:${userId}`,
-        );
+        const toRemove = allKeys.filter((k) => {
+          if (k === `aiCoach:${userId}`) return true;
+          if (!k.startsWith('dosr_')) return false;
+          const withoutPrefix = k.slice('dosr_'.length);
+          const colonIdx = withoutPrefix.lastIndexOf(':');
+          if (colonIdx === -1) return true; // device-level — wipe as before
+          return withoutPrefix.slice(colonIdx + 1) === userId; // namespaced — only this user's
+        });
         if (toRemove.length) await AsyncStorage.multiRemove(toRemove);
         // usePersistentState keeps a module-level value cache shared by every
         // mounted instance; wiping storage underneath it would leave the

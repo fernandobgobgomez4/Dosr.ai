@@ -4,6 +4,7 @@
 // usePersistentState. New fields are added here as screens are ported.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { usePersistentState } from './storage';
+import { useLocalUserId, scopedKey } from './localUserId';
 import { localDateStr } from './dates';
 import type { Dose } from './streak';
 import type { SymptomEntry, CustomSymptom } from './symptoms';
@@ -223,72 +224,81 @@ type AppDataValue = {
 const AppDataContext = createContext<AppDataValue | null>(null);
 
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
-  const [doses, setDoses, dosesHydrated] = usePersistentState<Dose[]>('doses', []);
+  // Every field below is namespaced per account — see lib/localUserId.ts and
+  // lib/dataMigration.ts for why, and how pre-namespacing local data is
+  // claimed for the right user on first launch after this shipped. `userId`
+  // starts '' (not yet hydrated) so early renders key against the shared
+  // `:_none` bucket; usePersistentState's dynamic-key support (see its own
+  // hydratedKeyRef comment) re-hydrates cleanly once the real id resolves.
+  const { userId, hydrated: userIdHydrated } = useLocalUserId();
+  const k = useCallback((base: string) => scopedKey(base, userId), [userId]);
+
+  const [doses, setDoses, dosesHydrated] = usePersistentState<Dose[]>(k('doses'), []);
   const [protocols, setProtocols, protocolsHydrated] = usePersistentState<Protocol[]>(
-    'protocols',
+    k('protocols'),
     [],
   );
   const [customCompounds, setCustomCompounds, customCompoundsHydrated] = usePersistentState<
     CustomCompound[]
-  >('customCompounds', []);
-  const [posts, setPosts, postsHydrated] = usePersistentState<SocialPost[]>('posts_v2', []);
+  >(k('customCompounds'), []);
+  const [posts, setPosts, postsHydrated] = usePersistentState<SocialPost[]>(k('posts_v2'), []);
   const [postComments, setPostComments, postCommentsHydrated] = usePersistentState<
     Record<string, PostComment[]>
-  >('comments_v2', {});
+  >(k('comments_v2'), {});
   const [socialFriends, setSocialFriends, socialFriendsHydrated] = usePersistentState<Set<string>>(
-    'socialFriends',
+    k('socialFriends'),
     new Set(),
   );
   const [socialThreads, setSocialThreads, socialThreadsHydrated] = usePersistentState<
     Record<string, ChatMessage[]>
-  >('socialThreads', {});
+  >(k('socialThreads'), {});
   const [symptomEntries, setSymptomEntries, symptomEntriesHydrated] = usePersistentState<
     SymptomEntry[]
-  >('symptomEntries', []);
+  >(k('symptomEntries'), []);
   const [customSymptoms, setCustomSymptoms, customSymptomsHydrated] = usePersistentState<
     CustomSymptom[]
-  >('customSymptoms', []);
-  const [userName, setUserName] = usePersistentState<string>('userName', '');
-  const [username, setUsername] = usePersistentState<string>('username', '');
+  >(k('customSymptoms'), []);
+  const [userName, setUserName] = usePersistentState<string>(k('userName'), '');
+  const [username, setUsername] = usePersistentState<string>(k('username'), '');
   const [usernameLastChanged, setUsernameLastChanged] = usePersistentState<number>(
-    'usernameLastChanged',
+    k('usernameLastChanged'),
     0,
   );
-  const [nickname, setNickname] = usePersistentState<string>('nickname', '');
-  const [bio, setBio] = usePersistentState<string>('bio', '');
-  const [profilePic, setProfilePic] = usePersistentState<string>('profilePic', '');
-  const [followersCount, setFollowersCount] = usePersistentState<number>('followersCount', 0);
-  const [followingCount, setFollowingCount] = usePersistentState<number>('followingCount', 0);
+  const [nickname, setNickname] = usePersistentState<string>(k('nickname'), '');
+  const [bio, setBio] = usePersistentState<string>(k('bio'), '');
+  const [profilePic, setProfilePic] = usePersistentState<string>(k('profilePic'), '');
+  const [followersCount, setFollowersCount] = usePersistentState<number>(k('followersCount'), 0);
+  const [followingCount, setFollowingCount] = usePersistentState<number>(k('followingCount'), 0);
   const [homeSections, setHomeSections] = usePersistentState<HomeSection[]>(
-    'homeSections',
+    k('homeSections'),
     HOME_SECTIONS_DEFAULT,
   );
-  const [weights, setWeights, weightsHydrated] = usePersistentState<WeightEntry[]>('weights_v2', []);
+  const [weights, setWeights, weightsHydrated] = usePersistentState<WeightEntry[]>(k('weights_v2'), []);
   const [liftSessions, setLiftSessions, liftSessionsHydrated] = usePersistentState<LiftSession[]>(
-    'liftSessions_v2',
+    k('liftSessions_v2'),
     [],
   );
   const [customExercises, setCustomExercises, customExercisesHydrated] = usePersistentState<
     CustomExercise[]
-  >('customExercises', []);
+  >(k('customExercises'), []);
   const [progressPhotos, setProgressPhotos, progressPhotosHydrated] = usePersistentState<
     ProgressPhoto[]
-  >('progressPhotos', []);
+  >(k('progressPhotos'), []);
   const [bloodworkDraws, setBloodworkDraws, bloodworkDrawsHydrated] = usePersistentState<
     BloodworkDraw[]
-  >('bloodworkDraws', []);
-  const [siteLogs, setSiteLogs, siteLogsHydrated] = usePersistentState<SiteLog[]>('siteLogs', []);
+  >(k('bloodworkDraws'), []);
+  const [siteLogs, setSiteLogs, siteLogsHydrated] = usePersistentState<SiteLog[]>(k('siteLogs'), []);
   const [restPeriods, setRestPeriods, restPeriodsHydrated] = usePersistentState<
     Record<string, number>
-  >('siteRestPeriods', {});
+  >(k('siteRestPeriods'), {});
   const [nutritionLogs, setNutritionLogs, nutritionLogsHydrated] = usePersistentState<FoodLog[]>(
-    'nutritionLogs',
+    k('nutritionLogs'),
     [],
   );
   const [nutritionCustomFoods, setNutritionCustomFoods, nutritionCustomFoodsHydrated] =
-    usePersistentState<Food[]>('nutritionCustomFoods', []);
+    usePersistentState<Food[]>(k('nutritionCustomFoods'), []);
   const [nutritionGoals, setNutritionGoals, nutritionGoalsHydrated] = usePersistentState<Goals>(
-    'nutritionGoals',
+    k('nutritionGoals'),
     GOALS_DEFAULT,
   );
   // ── Water: a single daily counter that resets at LOCAL midnight ─────────────
@@ -296,8 +306,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   // minimum needed to stop the counter accumulating forever. `waterDate` is the
   // local day-key the stored count belongs to; any read or write on a different
   // day starts over at 0.
-  const [waterRaw, setWaterRaw, waterHydrated] = usePersistentState<number>('water', 0);
-  const [waterDate, setWaterDate, waterDateHydrated] = usePersistentState<string>('waterDate', '');
+  const [waterRaw, setWaterRaw, waterHydrated] = usePersistentState<number>(k('water'), 0);
+  const [waterDate, setWaterDate, waterDateHydrated] = usePersistentState<string>(k('waterDate'), '');
 
   // Read side: a count from an earlier day reads as 0 immediately, without
   // waiting for the normalizing effect below to commit.
@@ -339,18 +349,18 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [setWaterRaw, setWaterDate],
   );
   const [foodFavorites, setFoodFavorites, foodFavoritesHydrated] = usePersistentState<string[]>(
-    'foodFavorites',
+    k('foodFavorites'),
     [],
   );
   const [demographics, setDemographics, demographicsHydrated] = usePersistentState<
     Demographics | null
-  >('demographics', null);
+  >(k('demographics'), null);
   const [unitSystem, setUnitSystem, unitSystemHydrated] = usePersistentState<string>(
-    'unitSystem',
+    k('unitSystem'),
     'imperial',
   );
   const [mascotChatter, setMascotChatter, mascotChatterHydrated] = usePersistentState<boolean>(
-    'mascotChatter',
+    k('mascotChatter'),
     true,
   );
 
@@ -624,6 +634,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       socialThreads,
       setSocialThreads,
       hydrated:
+        userIdHydrated &&
         dosesHydrated &&
         protocolsHydrated &&
         customCompoundsHydrated &&
@@ -651,6 +662,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         socialThreadsHydrated,
     }),
     [
+      userIdHydrated,
       doses,
       setDoses,
       addDose,

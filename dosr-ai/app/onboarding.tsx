@@ -24,6 +24,7 @@ import { useSession } from '../lib/SessionContext';
 import { usePendingEmail } from '../lib/pendingEmail';
 import { fonts } from '../lib/theme';
 import { compoundByName } from '../lib/compounds';
+import { commitField, decimalInput, digitsOnly, readField } from '../lib/numericField';
 import { DosrLogo, DosrWordmark } from '../components/Brand';
 import { Icon, type IconName } from '../components/Icon';
 import { Bounce } from '../components/Bounce';
@@ -64,35 +65,6 @@ const EXP_OPTIONS = [
 ];
 
 const TOTAL = 7;
-
-// Bounds for the height/weight boxes, per unit. Wide enough for real users at
-// both ends — a 4'0" adult, a 250 lb bodybuilder — without accepting a typo
-// (a stray extra digit) as a body stat. Only ever applied on blur/submit;
-// clamping mid-keystroke is what made these fields impossible to edit.
-const FIELD_LIMITS = {
-  ft: { min: 4, max: 7 },
-  in: { min: 0, max: 11 },
-  cm: { min: 120, max: 250 },
-  lb: { min: 60, max: 500 },
-  kg: { min: 30, max: 225 },
-} as const;
-
-type FieldUnit = keyof typeof FIELD_LIMITS;
-
-// Strip anything that isn't a digit. Deliberately does NOT parse: the field
-// holds the raw string the user typed, INCLUDING '', so a box can actually be
-// emptied. number-pad still lets a paste (or an Android IME) deliver letters.
-const digitsOnly = (t: string) => t.replace(/[^0-9]/g, '');
-
-// Parse + clamp. null means "not filled in yet" so callers can tell an empty
-// box from a real number — the distinction the old `parseInt(t) || 5` erased.
-const readField = (raw: string, unit: FieldUnit): number | null => {
-  if (raw.trim() === '') return null;
-  const n = parseInt(raw, 10);
-  if (Number.isNaN(n)) return null;
-  const { min, max } = FIELD_LIMITS[unit];
-  return Math.min(max, Math.max(min, n));
-};
 
 type NutritionGoals = { cal: number; p: number; c: number; f: number; fib: number; water: number };
 
@@ -326,15 +298,6 @@ export default function Onboarding() {
   const [weightUnit, setWeightUnit] = useState<'lb' | 'kg'>('lb');
   const [weightLb, setWeightLb] = useState('180');
   const [weightKg, setWeightKg] = useState('82');
-
-  // Blur commits: normalize what's there (drop leading zeros, clamp into
-  // range), but leave an empty box empty — snapping a blank field back to a
-  // default on blur is the same silent overwrite, just later.
-  const commitField =
-    (raw: string, unit: FieldUnit, set: (v: string) => void) => () => {
-      const n = readField(raw, unit);
-      set(n === null ? '' : String(n));
-    };
 
   // Resolved body stats in the units the app actually stores (cm/kg), or null
   // while the active fields aren't usable yet. Inches left blank counts as 0 so
@@ -600,6 +563,7 @@ export default function Onboarding() {
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 8, paddingBottom: 32 }}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
         >
           <Animated.View key={step} entering={FadeIn.duration(400)}>
             {/* ── Step 0 — welcome ─────────────────────────────────────── */}
@@ -984,12 +948,12 @@ export default function Onboarding() {
                   ) : (
                     <View style={numBox}>
                       <TextInput
-                        keyboardType="number-pad"
+                        keyboardType="decimal-pad"
                         value={heightCm}
-                        onChangeText={(t) => setHeightCm(digitsOnly(t))}
+                        onChangeText={(t) => setHeightCm(decimalInput(t))}
                         onBlur={commitField(heightCm, 'cm', setHeightCm)}
                         selectTextOnFocus
-                        maxLength={3}
+                        maxLength={6}
                         placeholder="178"
                         placeholderTextColor={colors.muted}
                         style={numInput}
@@ -1030,12 +994,12 @@ export default function Onboarding() {
                   ) : (
                     <View style={numBox}>
                       <TextInput
-                        keyboardType="number-pad"
+                        keyboardType="decimal-pad"
                         value={weightKg}
-                        onChangeText={(t) => setWeightKg(digitsOnly(t))}
+                        onChangeText={(t) => setWeightKg(decimalInput(t))}
                         onBlur={commitField(weightKg, 'kg', setWeightKg)}
                         selectTextOnFocus
-                        maxLength={3}
+                        maxLength={6}
                         placeholder="82"
                         placeholderTextColor={colors.muted}
                         style={numInput}

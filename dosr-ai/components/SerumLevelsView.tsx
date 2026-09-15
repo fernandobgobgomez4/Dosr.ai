@@ -23,6 +23,7 @@ import Svg, {
 import { useTheme } from '../lib/ThemeContext';
 import { useAppData } from '../lib/AppDataContext';
 import { usePersistentState } from '../lib/storage';
+import { useLocalUserId, scopedKey } from '../lib/localUserId';
 import { fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { LIBRARY } from '../lib/compounds';
@@ -55,17 +56,17 @@ const SAMPLES = 80;
 
 export function SerumLevelsView() {
   const { colors } = useTheme();
-  const { doses, protocols, weights } = useAppData();
+  const { doses, protocols, weights, unitSystem } = useAppData();
+  const { userId } = useLocalUserId();
 
   // Body weight that scales the PK model. null = no manual override — follow
   // the user's latest LOGGED weight from the Progress screen automatically
   // (that disconnect was why the old chip "made no sense": it showed a number
   // unrelated to the weight you actually track). Manual override persists in kg.
   const [weightOverrideKg, setWeightOverrideKg] = usePersistentState<number | null>(
-    'pkWeightKg',
+    scopedKey('pkWeightKg', userId),
     null,
   );
-  const [unitSystem] = usePersistentState<string>('unitSystem', 'imperial');
   const [editingWeight, setEditingWeight] = useState(false);
   const [draftWeight, setDraftWeight] = useState('');
   const [windowDays, setWindowDays] = useState<3 | 7 | 14>(7);

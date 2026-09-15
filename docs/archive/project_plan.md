@@ -1,3 +1,10 @@
+> **ARCHIVED — historical record, do not trust for current status.**
+> Current as of **2026-06-06**. The June feature plan. The app has since shipped 1.0.2 and moved to maintenance mode.
+>
+> For what is true now: code and build facts live in the repo root `CLAUDE.md`;
+> business and launch state lives in the vault at `WIKI/Dosr-AI/DOSR-AI.md`;
+> open work lives in the vault `WIKI/Queue.md`. Archived 2026-09-14.
+
 # DOSR-AI — Project Plan & Session Source of Truth
 
 _Last updated: 2026-05-23. **Future Claude: read this file first.** Paths are relative to the RN app root `dosr-ai/dosr-ai/` unless noted._

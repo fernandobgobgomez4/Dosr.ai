@@ -29,6 +29,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { usePersistentState } from '../../lib/storage';
+import { useLocalUserId, scopedKey } from '../../lib/localUserId';
 import { haptic } from '../../lib/haptics';
 import { useSelectPop } from '../../components/SelectPop';
 import { MOTION } from '../../lib/motion';
@@ -55,9 +56,6 @@ import { MALE_FRONT_PATHS, MALE_BACK_PATHS } from '../../lib/maleBody';
 import { FEMALE_FRONT_PATHS, FEMALE_BACK_PATHS } from '../../lib/femaleBody';
 
 const routeColor = (route: string) => (route === 'IM' ? '#a78bfa' : '#22d3ee');
-
-// Onboarding persists this under the `demographics` key; read for gender.
-type Demographics = { age: number; gender: string | null; heightCm: number; weightKg: number };
 
 // Body figure paths by gender, recoloured from the supplied line-art SVG and
 // normalised into viewBox 0 0 100 200. Female now uses the real FEMALE_* paths;
@@ -1030,12 +1028,12 @@ function SiteLogModal({
 export default function SiteTrackerScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  // siteLogs + restPeriods live in AppDataContext now so the Supabase mirror
-  // can observe + sync them (same AsyncStorage keys as before).
-  const { siteLogs, setSiteLogs, restPeriods, setRestPeriods } = useAppData();
+  // siteLogs + restPeriods + demographics live in AppDataContext now so the
+  // Supabase mirror can observe + sync them (same AsyncStorage keys as before).
+  const { siteLogs, setSiteLogs, restPeriods, setRestPeriods, demographics } = useAppData();
   // Body figure follows the user's gender (set in onboarding); default male.
-  const [demographics] = usePersistentState<Demographics | null>('demographics', null);
   const gender: 'male' | 'female' = demographics?.gender === 'female' ? 'female' : 'male';
+  const { userId } = useLocalUserId();
 
   const [view, setView] = useState<'front' | 'back'>('front');
   const [filter, setFilter] = useState('all');
@@ -1046,7 +1044,7 @@ export default function SiteTrackerScreen() {
   // User-placed dot positions — drag any dot in Adjust mode and it persists
   // here, overriding the catalogue defaults. Reset clears back to defaults.
   const [sitePos, setSitePos] = usePersistentState<Record<string, { x: number; y: number }>>(
-    'sitePosOverrides',
+    scopedKey('sitePosOverrides', userId),
     {},
   );
   const [adjusting, setAdjusting] = useState(false);
