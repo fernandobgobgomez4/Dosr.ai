@@ -168,8 +168,10 @@ export default function AssistantScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   // ── User context — what the coach knows about you ────────────────────────
-  const { doses, protocols, userName, weights, liftSessions, nutritionLogs, nutritionGoals, demographics, unitSystem } =
-    useAppData();
+  const {
+    doses, protocols, userName, weights, liftSessions, customExercises,
+    nutritionLogs, nutritionGoals, demographics, unitSystem,
+  } = useAppData();
   // useSession() exposes `session` (not a bare userId); derive the id here.
   // Null when signed out or before the session resolves — the persistence
   // effects below guard on that.
@@ -207,13 +209,14 @@ export default function AssistantScreen() {
         doses,
         weights,
         liftSessions,
+        customExercises,
         nutritionLogs,
         nutritionGoals,
         streak,
         demographics,
         unitSystem,
       }),
-    [userName, protocols, doses, weights, liftSessions, nutritionLogs, nutritionGoals, streak, demographics, unitSystem],
+    [userName, protocols, doses, weights, liftSessions, customExercises, nutritionLogs, nutritionGoals, streak, demographics, unitSystem],
   );
 
   const [draft, setDraft] = useState('');
@@ -382,6 +385,7 @@ export default function AssistantScreen() {
       doses,
       weights,
       liftSessions,
+      customExercises,
       nutritionLogs,
       nutritionGoals,
       streak,

@@ -112,6 +112,14 @@ export const LIFT_EXERCISES: LiftExercise[] = [
   { id: 'incpushup', l: 'Incline Push-up', cat: 'push', muscle: 'Chest', equip: 'bw' },
   { id: 'declpushup', l: 'Decline Push-up', cat: 'push', muscle: 'Chest', equip: 'bw' },
   { id: 'plyopush', l: 'Plyometric Push-up', cat: 'push', muscle: 'Chest', equip: 'bw' },
+  { id: 'inccabfly', l: 'Incline Cable Fly', cat: 'push', muscle: 'Chest', equip: 'cable' },
+  { id: 'incdbfly', l: 'Incline DB Fly', cat: 'push', muscle: 'Chest', equip: 'dumbbell' },
+  { id: 'floorpress', l: 'Floor Press', cat: 'push', muscle: 'Chest', equip: 'barbell' },
+  { id: 'landmpress', l: 'Landmine Press', cat: 'push', muscle: 'Chest', equip: 'barbell' },
+  { id: 'machincline', l: 'Machine Incline Press', cat: 'push', muscle: 'Chest', equip: 'machine' },
+  { id: 'smithincline', l: 'Smith Incline Press', cat: 'push', muscle: 'Chest', equip: 'machine' },
+  { id: 'machfly', l: 'Machine Fly', cat: 'push', muscle: 'Chest', equip: 'machine' },
+  { id: 'assistdip', l: 'Assisted Dip', cat: 'push', muscle: 'Chest', equip: 'machine' },
 
   // ── Push: Shoulders (extras) ─────────────────────────────────────────────
   { id: 'arnold', l: 'Arnold Press', cat: 'push', muscle: 'Shoulders', equip: 'dumbbell' },
@@ -125,6 +133,12 @@ export const LIFT_EXERCISES: LiftExercise[] = [
   { id: 'cabreardelt', l: 'Cable Rear Delt Fly', cat: 'pull', muscle: 'Shoulders', equip: 'cable' },
   { id: 'urow', l: 'Upright Row', cat: 'push', muscle: 'Shoulders', equip: 'barbell' },
   { id: 'cabupright', l: 'Cable Upright Row', cat: 'push', muscle: 'Shoulders', equip: 'cable' },
+  { id: 'landmohp', l: 'Landmine Shoulder Press', cat: 'push', muscle: 'Shoulders', equip: 'barbell' },
+  { id: 'yraise', l: 'Y-Raise', cat: 'push', muscle: 'Shoulders', equip: 'dumbbell' },
+  { id: 'extrot', l: 'Cable External Rotation', cat: 'push', muscle: 'Shoulders', equip: 'cable' },
+  { id: 'bnpress', l: 'Behind-the-Neck Press', cat: 'push', muscle: 'Shoulders', equip: 'barbell' },
+  { id: 'cubanpress', l: 'Cuban Press', cat: 'push', muscle: 'Shoulders', equip: 'dumbbell' },
+  { id: 'dbupright', l: 'DB Upright Row', cat: 'push', muscle: 'Shoulders', equip: 'dumbbell' },
 
   // ── Push: Triceps (extras) ───────────────────────────────────────────────
   { id: 'ropepush', l: 'Rope Pushdown', cat: 'push', muscle: 'Triceps', equip: 'cable' },
@@ -134,6 +148,10 @@ export const LIFT_EXERCISES: LiftExercise[] = [
   { id: 'dbskull', l: 'DB Skullcrusher', cat: 'push', muscle: 'Triceps', equip: 'dumbbell' },
   { id: 'benchdip', l: 'Bench Dip', cat: 'push', muscle: 'Triceps', equip: 'bw' },
   { id: 'singleohe', l: 'Single-arm Overhead Ext', cat: 'push', muscle: 'Triceps', equip: 'dumbbell' },
+  { id: 'revpushdown', l: 'Reverse-Grip Pushdown', cat: 'push', muscle: 'Triceps', equip: 'cable' },
+  { id: 'tatepress', l: 'Tate Press', cat: 'push', muscle: 'Triceps', equip: 'dumbbell' },
+  { id: 'dbohext', l: 'Overhead DB Extension', cat: 'push', muscle: 'Triceps', equip: 'dumbbell' },
+  { id: 'frenchpress', l: 'French Press', cat: 'push', muscle: 'Triceps', equip: 'barbell' },
 
   // ── Pull: Back (extras) ──────────────────────────────────────────────────
   { id: 'rackpull', l: 'Rack Pull', cat: 'pull', muscle: 'Back', equip: 'barbell' },
@@ -153,6 +171,14 @@ export const LIFT_EXERCISES: LiftExercise[] = [
   { id: 'trapbarsh', l: 'Trap Bar Shrug', cat: 'pull', muscle: 'Back', equip: 'barbell' },
   { id: 'backext', l: 'Back Extension', cat: 'pull', muscle: 'Back', equip: 'bw' },
   { id: 'hyperext', l: 'Weighted Hyperextension', cat: 'pull', muscle: 'Back', equip: 'bw' },
+  { id: 'straightarm', l: 'Straight-Arm Pulldown', cat: 'pull', muscle: 'Back', equip: 'cable' },
+  { id: 'sealrow', l: 'Seal Row', cat: 'pull', muscle: 'Back', equip: 'barbell' },
+  { id: 'landmrow', l: 'Landmine Row', cat: 'pull', muscle: 'Back', equip: 'barbell' },
+  { id: 'widepulldown', l: 'Wide-Grip Pulldown', cat: 'pull', muscle: 'Back', equip: 'cable' },
+  { id: 'machpullover', l: 'Machine Pullover', cat: 'pull', muscle: 'Back', equip: 'machine' },
+  { id: 'dbpullover', l: 'DB Pullover', cat: 'pull', muscle: 'Back', equip: 'dumbbell' },
+  { id: 'cabpullover', l: 'Cable Pullover', cat: 'pull', muscle: 'Back', equip: 'cable' },
+  { id: 'assistpullup', l: 'Assisted Pull-up', cat: 'pull', muscle: 'Back', equip: 'machine' },
 
   // ── Pull: Biceps (extras) ────────────────────────────────────────────────
   { id: 'incdbcurl', l: 'Incline DB Curl', cat: 'pull', muscle: 'Biceps', equip: 'dumbbell' },
@@ -164,6 +190,10 @@ export const LIFT_EXERCISES: LiftExercise[] = [
   { id: 'cabhammer', l: 'Cable Hammer Curl', cat: 'pull', muscle: 'Biceps', equip: 'cable' },
   { id: 'machcurl', l: 'Machine Curl', cat: 'pull', muscle: 'Biceps', equip: 'machine' },
   { id: 'reversecurl', l: 'Reverse Curl', cat: 'pull', muscle: 'Biceps', equip: 'barbell' },
+  { id: 'zottman', l: 'Zottman Curl', cat: 'pull', muscle: 'Biceps', equip: 'dumbbell' },
+  { id: 'bayesian', l: 'Bayesian Cable Curl', cat: 'pull', muscle: 'Biceps', equip: 'cable' },
+  { id: 'crossbody', l: 'Cross-body Hammer Curl', cat: 'pull', muscle: 'Biceps', equip: 'dumbbell' },
+  { id: 'bbpreacher', l: 'Barbell Preacher Curl', cat: 'pull', muscle: 'Biceps', equip: 'barbell' },
 
   // ── Legs (extras) ────────────────────────────────────────────────────────
   { id: 'sumosq', l: 'Sumo Squat', cat: 'legs', muscle: 'Quads', equip: 'barbell' },
@@ -187,6 +217,25 @@ export const LIFT_EXERCISES: LiftExercise[] = [
   { id: 'calfpress', l: 'Leg Press Calf Raise', cat: 'legs', muscle: 'Calves', equip: 'machine' },
   { id: 'donkeycalf', l: 'Donkey Calf Raise', cat: 'legs', muscle: 'Calves', equip: 'machine' },
   { id: 'sliedcalf', l: 'Single-leg Calf Raise', cat: 'legs', muscle: 'Calves', equip: 'bw' },
+  { id: 'barlunge', l: 'Barbell Lunge', cat: 'legs', muscle: 'Quads', equip: 'barbell' },
+  { id: 'beltsquat', l: 'Belt Squat', cat: 'legs', muscle: 'Quads', equip: 'machine' },
+  { id: 'zercher', l: 'Zercher Squat', cat: 'legs', muscle: 'Quads', equip: 'barbell' },
+  { id: 'pendulum', l: 'Pendulum Squat', cat: 'legs', muscle: 'Quads', equip: 'machine' },
+  { id: 'wallsit', l: 'Wall Sit', cat: 'legs', muscle: 'Quads', equip: 'bw' },
+  { id: 'seatedcurl', l: 'Seated Leg Curl', cat: 'legs', muscle: 'Hamstrings', equip: 'machine' },
+  { id: 'stiffleg', l: 'Stiff-Leg Deadlift', cat: 'legs', muscle: 'Hamstrings', equip: 'barbell' },
+  { id: 'pullthrough', l: 'Cable Pull-Through', cat: 'legs', muscle: 'Hamstrings', equip: 'cable' },
+  { id: 'dbrdl', l: 'DB Romanian Deadlift', cat: 'legs', muscle: 'Hamstrings', equip: 'dumbbell' },
+  { id: 'revhyper', l: 'Reverse Hyperextension', cat: 'legs', muscle: 'Hamstrings', equip: 'machine' },
+  { id: 'bbglutebridge', l: 'Barbell Glute Bridge', cat: 'legs', muscle: 'Glutes', equip: 'barbell' },
+  { id: 'curtsy', l: 'Curtsy Lunge', cat: 'legs', muscle: 'Glutes', equip: 'dumbbell' },
+  { id: 'frogpump', l: 'Frog Pump', cat: 'legs', muscle: 'Glutes', equip: 'barbell' },
+  { id: 'cabadduct', l: 'Cable Hip Abduction', cat: 'legs', muscle: 'Glutes', equip: 'cable' },
+  { id: 'smithhipthrust', l: 'Smith Hip Thrust', cat: 'legs', muscle: 'Glutes', equip: 'machine' },
+  { id: 'smithcalf', l: 'Smith Calf Raise', cat: 'legs', muscle: 'Calves', equip: 'machine' },
+  { id: 'tibraise', l: 'Tibialis Raise', cat: 'legs', muscle: 'Calves', equip: 'bw' },
+  { id: 'dbcalf', l: 'Seated DB Calf Raise', cat: 'legs', muscle: 'Calves', equip: 'dumbbell' },
+  { id: 'hackcalf', l: 'Hack Squat Calf Raise', cat: 'legs', muscle: 'Calves', equip: 'machine' },
 
   // ── Olympic / Power ──────────────────────────────────────────────────────
   { id: 'powerclean', l: 'Power Clean', cat: 'pull', muscle: 'Back', equip: 'barbell' },
@@ -205,6 +254,10 @@ export const LIFT_EXERCISES: LiftExercise[] = [
   { id: 'farmcarry', l: "Farmer's Carry", cat: 'pull', muscle: 'Forearms', equip: 'dumbbell' },
   { id: 'deadhang', l: 'Dead Hang', cat: 'pull', muscle: 'Forearms', equip: 'bw' },
   { id: 'platepinch', l: 'Plate Pinch', cat: 'pull', muscle: 'Forearms', equip: 'dumbbell' },
+  { id: 'wristroller', l: 'Wrist Roller', cat: 'pull', muscle: 'Forearms', equip: 'machine' },
+  { id: 'behindback', l: 'Behind-the-Back Wrist Curl', cat: 'pull', muscle: 'Forearms', equip: 'barbell' },
+  { id: 'suitcase', l: 'Suitcase Carry', cat: 'pull', muscle: 'Forearms', equip: 'dumbbell' },
+  { id: 'gripper', l: 'Hand Gripper', cat: 'pull', muscle: 'Forearms', equip: 'dumbbell' },
 
   // ── Core ─────────────────────────────────────────────────────────────────
   { id: 'plank', l: 'Plank', cat: 'core', muscle: 'Core', equip: 'bw' },
@@ -223,6 +276,13 @@ export const LIFT_EXERCISES: LiftExercise[] = [
   { id: 'pallof', l: 'Pallof Press', cat: 'core', muscle: 'Core', equip: 'cable' },
   { id: 'toes2bar', l: 'Toes to Bar', cat: 'core', muscle: 'Core', equip: 'bw' },
   { id: 'mtnclimber', l: 'Mountain Climber', cat: 'core', muscle: 'Core', equip: 'bw' },
+  { id: 'declsitup', l: 'Decline Sit-up', cat: 'core', muscle: 'Core', equip: 'bw' },
+  { id: 'revcrunch', l: 'Reverse Crunch', cat: 'core', muscle: 'Core', equip: 'bw' },
+  { id: 'dragonflag', l: 'Dragon Flag', cat: 'core', muscle: 'Core', equip: 'bw' },
+  { id: 'lsit', l: 'L-Sit', cat: 'core', muscle: 'Core', equip: 'bw' },
+  { id: 'landmtwist', l: 'Landmine Twist', cat: 'core', muscle: 'Core', equip: 'barbell' },
+  { id: 'sidebend', l: 'DB Side Bend', cat: 'core', muscle: 'Core', equip: 'dumbbell' },
+  { id: 'hangknee', l: 'Hanging Knee Raise', cat: 'core', muscle: 'Core', equip: 'bw' },
 
   // ── Conditioning (logged as duration in 'reps' field, no weight needed) ──
   { id: 'run', l: 'Running', cat: 'core', muscle: 'Cardio', equip: 'bw' },
@@ -238,6 +298,9 @@ export const LIFT_EXERCISES: LiftExercise[] = [
   { id: 'sprints', l: 'Sprints', cat: 'core', muscle: 'Cardio', equip: 'bw' },
   { id: 'sledpush', l: 'Sled Push', cat: 'core', muscle: 'Cardio', equip: 'machine' },
   { id: 'battlerope', l: 'Battle Ropes', cat: 'core', muscle: 'Cardio', equip: 'machine' },
+  { id: 'assaultbike', l: 'Assault Bike', cat: 'core', muscle: 'Cardio', equip: 'machine' },
+  { id: 'skierg', l: 'Ski Erg', cat: 'core', muscle: 'Cardio', equip: 'machine' },
+  { id: 'hiking', l: 'Hiking', cat: 'core', muscle: 'Cardio', equip: 'bw' },
 ];
 
 export const LIFT_EQUIP_LABEL: Record<string, string> = {

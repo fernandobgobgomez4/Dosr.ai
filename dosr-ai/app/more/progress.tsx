@@ -4,6 +4,7 @@
 // its RepMaxCalc, LogLiftModal and CustomExerciseModal.
 import React, { useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -789,24 +790,35 @@ function LogLiftSheet({
   unitSystem,
   customExercises,
   addCustomExercise,
+  initial,
   onClose,
   onSave,
 }: {
   unitSystem: string;
   customExercises: CustomExercise[];
   addCustomExercise: (ex: CustomExercise) => void;
+  initial?: LiftSession;
   onClose: () => void;
   onSave: (session: Omit<LiftSession, 'id'>) => void;
 }) {
   const { colors } = useTheme();
-  const [exerciseId, setExerciseId] = useState('bench');
-  const [date, setDate] = useState(todayStr());
-  const [sets, setSets] = useState<{ weight: string; reps: string }[]>([
-    { weight: '', reps: '' },
-    { weight: '', reps: '' },
-    { weight: '', reps: '' },
-  ]);
-  const [notes, setNotes] = useState('');
+  const [exerciseId, setExerciseId] = useState(initial?.exerciseId ?? 'bench');
+  const [date, setDate] = useState(initial?.date ?? todayStr());
+  const [sets, setSets] = useState<{ weight: string; reps: string }[]>(
+    initial
+      ? initial.sets.map((set) => ({
+          weight: set.weight
+            ? String(Math.round((unitSystem === 'imperial' ? kgToLb(set.weight) : set.weight) * 10) / 10)
+            : '',
+          reps: String(set.reps),
+        }))
+      : [
+          { weight: '', reps: '' },
+          { weight: '', reps: '' },
+          { weight: '', reps: '' },
+        ],
+  );
+  const [notes, setNotes] = useState(initial?.notes ?? '');
   const [search, setSearch] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [equipFilter, setEquipFilter] = useState('all');
@@ -1720,6 +1732,8 @@ export default function ProgressScreen() {
   const [probeIdx, setProbeIdx] = useState<number | null>(null);
   const [showWeightModal, setShowWeightModal] = useState(false);
   const [showLiftLog, setShowLiftLog] = useState(false);
+  const [editingSession, setEditingSession] = useState<LiftSession | null>(null);
+  const [showAllSessions, setShowAllSessions] = useState(false);
   const [focusedExercise, setFocusedExercise] = useState('bench');
   // Full-screen photo viewer — index into photosNewest, null = closed.
   const [viewerIdx, setViewerIdx] = useState<number | null>(null);
@@ -1822,8 +1836,13 @@ export default function ProgressScreen() {
     setProgressPhotos((prev) => prev.filter((p) => p.id !== id));
   };
 
+  // Built-ins plus the user's own lifts. Every id -> exercise lookup on this
+  // screen must go through this, not LIFT_EXERCISES — a custom lift missed by
+  // a lookup falls back to its raw `cu_<timestamp>` id and shows up as that.
+  const allLiftExercises = [...LIFT_EXERCISES, ...customExercises];
+
   // Per-exercise summaries for the Lifts tab.
-  const exerciseSummary = LIFT_EXERCISES.map((ex) => {
+  const exerciseSummary = allLiftExercises.map((ex) => {
     const exSessions = liftSessions.filter((s) => s.exerciseId === ex.id);
     if (exSessions.length === 0)
       return {
@@ -2615,9 +2634,9 @@ export default function ProgressScreen() {
                   <View style={{ gap: 5 }}>
                     {[...liftSessions]
                       .sort((a, b) => b.date.localeCompare(a.date))
-                      .slice(0, 6)
+                      .slice(0, showAllSessions ? undefined : 6)
                       .map((s) => {
-                        const ex = LIFT_EXERCISES.find((e) => e.id === s.exerciseId);
+                        const ex = allLiftExercises.find((e) => e.id === s.exerciseId);
                         const best = sessionBest1RM(s.sets);
                         const vol = sessionVolume(s.sets);
                         const daysAgo = Math.round((Date.now() - new Date(s.date).getTime()) / 86400000);
@@ -2635,64 +2654,122 @@ export default function ProgressScreen() {
                               borderRadius: 9,
                               paddingVertical: 9,
                               paddingHorizontal: 11,
+                              position: 'relative',
                             }}
                           >
-                            <View
-                              style={{
-                                flexDirection: 'row',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                marginBottom: 4,
+                            <Pressable
+                              onPress={() => {
+                                haptic('light');
+                                setEditingSession(s);
+                                setShowLiftLog(true);
                               }}
+                              style={{ paddingRight: 22 }}
                             >
-                              <Text
+                              <View
                                 style={{
-                                  fontSize: 12,
-                                  color: colors.white,
-                                  fontWeight: '700',
-                                  fontFamily: fonts.bold,
-                                  letterSpacing: -0.06,
+                                  flexDirection: 'row',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  marginBottom: 4,
                                 }}
                               >
-                                {ex?.l || s.exerciseId}
-                              </Text>
-                              <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
-                                {dayLabel}
-                              </Text>
-                            </View>
-                            <View style={{ flexDirection: 'row', gap: 5, flexWrap: 'wrap' }}>
-                              {s.sets.map((set, i) => (
-                                <View
-                                  key={i}
+                                <Text
                                   style={{
-                                    backgroundColor: colors.surface,
-                                    borderWidth: 1,
-                                    borderColor: colors.border,
-                                    paddingVertical: 2,
-                                    paddingHorizontal: 6,
-                                    borderRadius: 4,
+                                    fontSize: 12,
+                                    color: colors.white,
+                                    fontWeight: '700',
+                                    fontFamily: fonts.bold,
+                                    letterSpacing: -0.06,
                                   }}
                                 >
-                                  <Text style={{ fontSize: 10, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>
-                                    {Math.round(toDisplay(set.weight) * 10) / 10}×{set.reps}
-                                  </Text>
-                                </View>
-                              ))}
-                            </View>
-                            <View style={{ flexDirection: 'row', gap: 11, marginTop: 5 }}>
-                              <Text style={{ fontSize: 9.5, color: colors.em, fontFamily: fonts.mono, fontWeight: '700' }}>
-                                1RM est. {Math.round(toDisplay(best))}
-                                {weightUnit}
-                              </Text>
-                              <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
-                                vol {Math.round(toDisplay(vol))}
-                                {weightUnit}
-                              </Text>
-                            </View>
+                                  {ex?.l || s.exerciseId}
+                                </Text>
+                                <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
+                                  {dayLabel}
+                                </Text>
+                              </View>
+                              <View style={{ flexDirection: 'row', gap: 5, flexWrap: 'wrap' }}>
+                                {s.sets.map((set, i) => (
+                                  <View
+                                    key={i}
+                                    style={{
+                                      backgroundColor: colors.surface,
+                                      borderWidth: 1,
+                                      borderColor: colors.border,
+                                      paddingVertical: 2,
+                                      paddingHorizontal: 6,
+                                      borderRadius: 4,
+                                    }}
+                                  >
+                                    <Text style={{ fontSize: 10, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>
+                                      {Math.round(toDisplay(set.weight) * 10) / 10}×{set.reps}
+                                    </Text>
+                                  </View>
+                                ))}
+                              </View>
+                              <View style={{ flexDirection: 'row', gap: 11, marginTop: 5 }}>
+                                <Text style={{ fontSize: 9.5, color: colors.em, fontFamily: fonts.mono, fontWeight: '700' }}>
+                                  1RM est. {Math.round(toDisplay(best))}
+                                  {weightUnit}
+                                </Text>
+                                <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                                  vol {Math.round(toDisplay(vol))}
+                                  {weightUnit}
+                                </Text>
+                              </View>
+                            </Pressable>
+                            <Pressable
+                              onPress={() => {
+                                Alert.alert(
+                                  'Delete session?',
+                                  `${ex?.l || s.exerciseId} — ${dayLabel}`,
+                                  [
+                                    { text: 'Cancel', style: 'cancel' },
+                                    {
+                                      text: 'Delete',
+                                      style: 'destructive',
+                                      onPress: () => {
+                                        setLiftSessions((prev) => prev.filter((x) => x.id !== s.id));
+                                        haptic('light');
+                                      },
+                                    },
+                                  ],
+                                );
+                              }}
+                              hitSlop={8}
+                              style={{
+                                position: 'absolute',
+                                top: 8,
+                                right: 8,
+                                width: 20,
+                                height: 20,
+                                borderRadius: 5,
+                                backgroundColor: colors.surface,
+                                borderWidth: 1,
+                                borderColor: colors.border,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              <Icon name="x" size={11} color={colors.muted} />
+                            </Pressable>
                           </Animated.View>
                         );
                       })}
                   </View>
+                  {liftSessions.length > 6 && (
+                    <Pressable
+                      onPress={() => {
+                        haptic('tick');
+                        setShowAllSessions((v) => !v);
+                      }}
+                      style={{ marginTop: 8, alignItems: 'center' }}
+                    >
+                      <Text style={{ fontSize: 10.5, color: colors.em, fontFamily: fonts.bold, fontWeight: '700' }}>
+                        {showAllSessions ? 'Show recent' : `Show all ${liftSessions.length} sessions`}
+                      </Text>
+                    </Pressable>
+                  )}
                 </Animated.View>
               )}
             </>
@@ -2714,8 +2791,23 @@ export default function ProgressScreen() {
           unitSystem={unitSystem}
           customExercises={customExercises}
           addCustomExercise={addCustomExercise}
-          onClose={() => setShowLiftLog(false)}
+          initial={editingSession ?? undefined}
+          onClose={() => {
+            setShowLiftLog(false);
+            setEditingSession(null);
+          }}
           onSave={(session) => {
+            if (editingSession) {
+              // Editing an existing session — replace in place, keep the
+              // same id, skip the PR-detection mascot messages below.
+              setLiftSessions((prev) =>
+                prev.map((x) => (x.id === editingSession.id ? { id: editingSession.id, ...session } : x)),
+              );
+              setShowLiftLog(false);
+              setEditingSession(null);
+              haptic('medium');
+              return;
+            }
             // PR detection — compare the new session's best 1RM against the
             // prior max for the same exercise, then fire the mascot.
             const prior = liftSessions.filter((s) => s.exerciseId === session.exerciseId);
@@ -2729,7 +2821,7 @@ export default function ProgressScreen() {
             );
             setShowLiftLog(false);
             haptic('medium');
-            const allEx = [...LIFT_EXERCISES, ...customExercises];
+            const allEx = allLiftExercises;
             const ex = allEx.find((e) => e.id === session.exerciseId);
             if (newBest > priorBest && priorBest > 0) {
               const unit = isImperial ? 'lb' : 'kg';
