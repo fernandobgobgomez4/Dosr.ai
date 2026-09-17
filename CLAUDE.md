@@ -1,8 +1,8 @@
 # DOSR-AI — agent instructions and current state
 
-_Last updated **2026-09-14**. Shrunk from 586 lines to this on 9/14; the detail moved to `docs/`,
-nothing was deleted. Paths are relative to the RN app root `dosr-ai/dosr-ai/` unless noted; the
-outer git root is `C:\Users\Fernando\Desktop\dosr-ai`._
+_Last updated **2026-09-17** (Unshipped row recounted against `git log`). Shrunk from 586 lines to
+this on 9/14; the detail moved to `docs/`, nothing was deleted. Paths are relative to the RN app
+root `dosr-ai/dosr-ai/` unless noted; the outer git root is `C:\Users\Fernando\Desktop\dosr-ai`._
 
 **One home per fact.** Code, builds and OTA → this file. Business and launch state → the vault's
 `WIKI/Dosr-AI/DOSR-AI.md`. Work to be done → the vault's `WIKI/Queue.md`. Everything else in
@@ -23,7 +23,7 @@ marketing, Fernando fixes only what gets reported, no new feature work.
 | iOS / Android | **1.0.2 live** (build 16 / vc 9, built 9/1, confirmed released 9/14) |
 | Next build | **1.0.3** — reason is the Android adaptive icon, no deadline. **`app.json` still reads `1.0.2`; bump it or the build collides.** |
 | OTA | Last publish 9/7 (DOSR-AI spelling). `integration` HEAD matches both live 1.0.2 runtimes. |
-| Unshipped | `cc420f0` (per-account storage namespacing) + `7b3240a` (numeric inputs), merged 9/13, reached nobody. |
+| Unshipped | **Seven code commits since the 9/7 OTA, all JS-only — one `eas update` ships the lot.** `1f7ad1c` lift-session edit/delete + full history · `cc420f0` per-account storage namespacing (highest risk, gate below) · `7b3240a` numeric inputs · `865f3d2` custom lift names not `cu_` ids · `2c26897` catalogue 172→235 · `f231920` coach fallback notice · `a88b7f2` coach on Haiku 4.5. Reached nobody. |
 | Users | 37 accounts, 30 never confirmed their email. The fix shipped 9/1 — **re-measure before quoting activation.** 0 paying. |
 | Coach | Working in production. Entitlements in shadow mode, both enforce flags off. |
 
