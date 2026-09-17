@@ -131,7 +131,7 @@ function CoachAvatar({ size, pose }: { size: number; pose: MascotPose }) {
 // `suggestions` memo in the screen) — personalised to what's been logged, with
 // a shared default set for brand-new accounts.
 
-type Message = { id: string; role: 'user' | 'assistant'; text: string; ts: number };
+type Message = { id: string; role: 'user' | 'assistant'; text: string; ts: number; local?: boolean };
 
 // 3-dot pulsing "thinking" indicator. Each dot opacity-cycles 0.3 → 1 → 0.3
 // on a 1.2s loop, staggered 150ms apart — mirrors the web's CSS keyframe.
@@ -404,6 +404,7 @@ export default function AssistantScreen() {
       role: 'assistant',
       text: replyText,
       ts: Date.now(),
+      ...(cloud === null ? { local: true } : {}),
     };
     setMessages((prev) => [...prev, reply]);
     setThinking(false);
@@ -604,6 +605,18 @@ export default function AssistantScreen() {
                   >
                     {m.text}
                   </Text>
+                  {!isUser && m.local && (
+                    <Text
+                      style={{
+                        fontSize: 10.5,
+                        color: colors.muted,
+                        fontFamily: fonts.regular,
+                        marginTop: 5,
+                      }}
+                    >
+                      Answered on-device — the AI coach couldn&apos;t be reached. Ask again in a moment for a full reply.
+                    </Text>
+                  )}
                 </View>
               </Animated.View>
             );
