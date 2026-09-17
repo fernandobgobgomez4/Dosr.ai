@@ -40,9 +40,26 @@
 queued, creator outreach ready, paid parked with triggers.
 
 **Carried forward from 8/18:** P0-2 email verification — **✅ CLOSED 9/1**, shipped as `a7b8d4e`
-(prompt + resend, deliberately NOT an enforcement gate); P1-6 coach
-silent-fallback notice, still unverified; P1-4 rename the coach off "doc"/"doctor", still
-unverified.
+(prompt + resend, deliberately NOT an enforcement gate).
+
+**✅ P1-6 CLOSED 9/17 — coach silent-fallback notice, merged as `f231920`, NOT yet shipped.**
+Verified real first: `assistant.tsx` did `const replyText = cloud ?? buildCoachReply(text, ctx)`,
+so any `getCloudCoachReply` failure — edge function down, no network, **or the Anthropic prepaid
+balance hitting zero** — returned the local templated reply with nothing said. A Pro user got a
+thinner answer and no reason for it. The fallback `Message` now carries an optional `local: true`
+and renders one muted caption under the assistant bubble; the fallback behaviour itself is
+unchanged, so the coach still always answers. One file, JS-only, rides the next OTA with `cc420f0`
++ `7b3240a`. Opened by a Faro crew (PR #3); `npm run verify` caught a `react/no-unescaped-entities`
+failure on the apostrophe before review, fixed in the same branch. **Nobody sees it until
+`eas update --branch production` runs.**
+
+**✅ P1-4 CLOSED 9/17 — the coach never presents itself as a doctor.** Checked rather than assumed:
+`coach-reply/index.ts:153` carries the explicit hard rule ("NEVER claim or imply that you are a
+doctor, clinician, or medical authority"), and no surface names the coach "Doc". The three
+remaining "doctor" strings are deliberate safety copy and should stay — `app/disclaimer.tsx:19`
+(emergency direction), `lib/compoundDetails.ts:773` ("flag this to your doctor"),
+`lib/interactions.ts:584` ("needs a coach or doctor in the loop"). Reopen only if the original
+item meant something narrower than this.
 
 **✅ P0-3 CLOSED 8/30 — was stale, not a risk.** Both edge functions default to `claude-sonnet-5`,
 not the retired `claude-sonnet-4-6` (`supabase/functions/coach-reply/index.ts:58`,
