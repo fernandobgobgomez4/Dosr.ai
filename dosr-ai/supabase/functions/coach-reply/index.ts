@@ -55,7 +55,7 @@ function intEnv(name: string, fallback: number): number {
 }
 
 const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY') ?? '';
-const ANTHROPIC_MODEL = Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-sonnet-5';
+const ANTHROPIC_MODEL = Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-haiku-4-5-20251001';
 
 // Supabase secrets auto-injected into every deployed Edge Function — no new
 // secrets to set. The anon-key client only *reads* the caller's identity from
