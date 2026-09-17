@@ -614,7 +614,7 @@ export default function AssistantScreen() {
                         marginTop: 5,
                       }}
                     >
-                      Answered on-device — the AI coach couldn't be reached. Ask again in a moment for a full reply.
+                      Answered on-device — the AI coach couldn&apos;t be reached. Ask again in a moment for a full reply.
                     </Text>
                   )}
                 </View>
