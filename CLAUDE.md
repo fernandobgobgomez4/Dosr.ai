@@ -1,6 +1,6 @@
 # DOSR-AI — agent instructions and current state
 
-_Last updated **2026-09-17** (Unshipped row recounted against `git log`). Shrunk from 586 lines to
+_Last updated **2026-09-21** (coach-reply shipped; Unshipped row is app JS only). Shrunk from 586 lines to
 this on 9/14; the detail moved to `docs/`, nothing was deleted. Paths are relative to the RN app
 root `dosr-ai/dosr-ai/` unless noted; the outer git root is `C:\Users\Fernando\Desktop\dosr-ai`._
 
@@ -23,8 +23,8 @@ marketing, Fernando fixes only what gets reported, no new feature work.
 | iOS / Android | **1.0.2 live** (build 16 / vc 9, built 9/1, confirmed released 9/14) |
 | Next build | **1.0.3** — reason is the Android adaptive icon, no deadline. **`app.json` still reads `1.0.2`; bump it or the build collides.** |
 | OTA | Last publish 9/7 (DOSR-AI spelling). `integration` HEAD matches both live 1.0.2 runtimes. |
-| Unshipped | **Seven code commits since the 9/7 OTA, and they need TWO different deploys.** Six are app JS and ride one `eas update`: `1f7ad1c` lift-session edit/delete + full history · `cc420f0` per-account storage namespacing (highest risk, gate below) · `7b3240a` numeric inputs · `865f3d2` custom lift names not `cu_` ids · `2c26897` catalogue 172→235 · `f231920` coach fallback notice. The seventh, `a88b7f2` (coach on Haiku 4.5), is a **Deno edge function** — `eas update` does not carry it. Reached nobody. |
-| Edge functions | **`supabase/functions/**` never ships by OTA.** It needs `supabase functions deploy <name>`, which is a separate rung from `eas update` and easy to forget because the commit sits in the same tree. Pending: `coach-reply` (`a88b7f2`), so **production still answers on `claude-sonnet-5`**. That commit only moved the hardcoded fallback; `index.ts` reads `Deno.env.get('ANTHROPIC_MODEL')` first, so check that Supabase secret too or it overrides Haiku after the deploy. |
+| Unshipped | **Six app-JS commits since the 9/7 OTA, all riding one `eas update`:** `1f7ad1c` lift-session edit/delete + full history · `cc420f0` per-account storage namespacing (highest risk, gate below) · `7b3240a` numeric inputs · `865f3d2` custom lift names not `cu_` ids · `2c26897` catalogue 172→235 · `f231920` coach fallback notice. Reached nobody. (A seventh commit, `a88b7f2`, was an edge function and shipped separately on 9/21 — row below.) |
+| Edge functions | **`supabase/functions/**` never ships by OTA.** It needs `supabase functions deploy <name>`, a separate rung from `eas update` and easy to forget because the commit sits in the same tree. **Nothing pending.** `coach-reply` deployed 9/21 (v14, ACTIVE) carrying `a88b7f2`. The deploy alone was a no-op, though: `index.ts` reads `Deno.env.get('ANTHROPIC_MODEL')` before its own default, and that secret had been pinned to `claude-sonnet-5` since 7/22, so it overrode Haiku. Fixed the same day with `supabase secrets set ANTHROPIC_MODEL=claude-haiku-4-5-20251001`. **Production now answers on Haiku 4.5** (~$0.006/call, down from ~$0.012). The secret is deliberately left set rather than unset: pointing it back at `claude-sonnet-5` is an instant rollback, no redeploy. |
 | Users | 37 accounts, 30 never confirmed their email. The fix shipped 9/1 — **re-measure before quoting activation.** 0 paying. |
 | Coach | Working in production. Entitlements in shadow mode, both enforce flags off. |
 
