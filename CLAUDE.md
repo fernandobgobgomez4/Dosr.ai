@@ -46,8 +46,19 @@ plain `eas update --branch production` from a clean `integration`.** The legacy 
 runtimes were retired 9/14 (Fernando's call); the old multi-step dance is preserved in
 `docs/fingerprint-and-runtimes.md` and is not standing practice. Anything touching `app.json`
 native config, splash/icon assets, or the `version` string is a fingerprint input — it needs a
-real build and **cannot** be OTA'd, ever. The dev build is stale (build 14, 8/22, on the 1.0.1
-fingerprint): **cut a fresh one before testing anything against today's `integration`.**
+real build and **cannot** be OTA'd, ever. **The dev build is current again** — iOS build 16
+(`09da5f78`, 9/14, internal distribution, commit `596976a`) fingerprints `0b28936f…`, which is
+exactly today's `integration` and exactly the live 1.0.2 iOS runtime, so it can test `integration`
+as-is with no new build. The stale 8/22 build 14 on the 1.0.1 fingerprint is superseded. There is
+no matching **Android** dev build — the newest Android build is the 9/1 production one — so
+anything platform-specific on Android still needs a build cut.
+
+**Verify the fingerprint before every production OTA**, rather than trusting this file: compare
+`npx expo-updates fingerprint:generate --platform <ios|android>` against the runtime on the live
+build from `eas build:list`. Checked 9/21 and both matched (`0b28936f…` iOS, `4f22459f…` Android).
+Note the working tree must be clean first — icon and splash assets are `expoConfigExternalFile`
+fingerprint inputs, so an uncommitted icon silently changes the fingerprint and an OTA published
+from that tree reaches nobody.
 
 **Git.** Trunk is **`integration`** — decided 9/14, all work branches off it; `master` is behind
 and is a mirror only. Explicit `git add <path>`, never `git add .`; small single-purpose commits;
