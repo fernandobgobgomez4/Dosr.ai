@@ -31,6 +31,7 @@ import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { SerumLevelsView } from '../../components/SerumLevelsView';
 import { BloodworkUploadSheet, type BloodworkDraw } from '../../components/BloodworkUploadSheet';
 import { useWinFeedback } from '../../components/winFeedback';
+import { useToast } from '../../components/Toast';
 import { useSelectPop } from '../../components/SelectPop';
 import { MOTION } from '../../lib/motion';
 
@@ -919,6 +920,7 @@ function BloodworkView() {
   // observe + sync it (same AsyncStorage key as before).
   const { bloodworkDraws: draws, setBloodworkDraws: setDraws } = useAppData();
   const win = useWinFeedback();
+  const toast = useToast();
   const sortedDraws = useMemo(
     () => [...draws].sort((a, b) => (a.date || '').localeCompare(b.date || '')),
     [draws],
@@ -1712,6 +1714,7 @@ function BloodworkView() {
             setDraws((prev) => [...prev, { ...draw, id: Date.now() }]);
             setShowUpload(false);
             win.small({ title: 'Draw logged', icon: 'droplet' });
+            toast({ message: 'Bloodwork logged', icon: 'droplet' });
           }}
         />
       )}
@@ -1723,6 +1726,7 @@ function BloodworkView() {
             setDraws((prev) => [...prev, { ...draw, id: Date.now() }]);
             setShowManual(false);
             win.small({ title: 'Draw logged', icon: 'droplet' });
+            toast({ message: 'Bloodwork logged', icon: 'droplet' });
           }}
         />
       )}

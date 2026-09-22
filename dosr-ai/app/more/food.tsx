@@ -44,6 +44,7 @@ import { useSelectPop } from '../../components/SelectPop';
 import { MOTION } from '../../lib/motion';
 import { DemographicsSheet } from '../../components/DemographicsSheet';
 import { useWinFeedback } from '../../components/winFeedback';
+import { useToast } from '../../components/Toast';
 import { Bounce } from '../../components/Bounce';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { AnimatedBar } from '../../components/AnimatedBar';
@@ -1477,6 +1478,7 @@ export default function NutritionScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const win = useWinFeedback();
+  const toast = useToast();
   // Nutrition data lives in AppDataContext now so the Supabase mirror can
   // observe + sync it (same AsyncStorage keys as before).
   const {
@@ -1550,6 +1552,7 @@ export default function NutritionScreen() {
       { id: `n${Date.now()}`, date: viewDate, meal: activeMeal, foodId: food.id, servings },
     ]);
     setShowAdd(false);
+    toast({ message: 'Meal logged', icon: 'flame' });
 
     // Emotional feedback: routine "logged" win, upgraded to a milestone the
     // moment this entry pushes the day across the calorie goal for the first

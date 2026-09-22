@@ -43,6 +43,7 @@ import { useMascot } from '../../components/Mascot';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { Icon, type IconName } from '../../components/Icon';
 import { SignedImage } from '../../components/SignedImage';
+import { useToast } from '../../components/Toast';
 import { DatePickerField } from '../../components/DatePickerField';
 import { Bounce } from '../../components/Bounce';
 import { useSelectPop } from '../../components/SelectPop';
@@ -1718,6 +1719,7 @@ function TrackedLiftChip({
 export default function ProgressScreen() {
   const { colors } = useTheme();
   const { say } = useMascot();
+  const toast = useToast();
   const router = useRouter();
 
   // weights / liftSessions / customExercises / progressPhotos / unitSystem live
@@ -2820,6 +2822,7 @@ export default function ProgressScreen() {
               ),
             );
             setShowLiftLog(false);
+            toast({ message: 'Lift logged', icon: 'trend' });
             haptic('medium');
             const allEx = allLiftExercises;
             const ex = allEx.find((e) => e.id === session.exerciseId);

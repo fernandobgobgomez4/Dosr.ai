@@ -37,6 +37,7 @@ import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { StreakFlame, StreakDetailModal } from '../../components/StreakFlame';
 import { LogModal, type LogModalPrefill } from '../../components/LogModal';
 import { useCelebrate } from '../../components/Celebration';
+import { useToast } from '../../components/Toast';
 
 // ISO-8601 week key — "YYYY-Www", used to dedupe distinct weeks tracked.
 // The Date.UTC normalization below is the standard ISO-week idiom (it makes the
@@ -125,6 +126,7 @@ export default function HomeScreen() {
   const { doses, protocols, userName, nickname, username, customCompounds, homeSections, addDose, setSiteLogs } =
     useAppData();
   const celebrate = useCelebrate();
+  const toast = useToast();
   const { reactMascot, say } = useMascot();
   const { active: tutorialActive } = useTourFlags();
 
@@ -275,6 +277,7 @@ export default function HomeScreen() {
     // Store the site on the dose (synced via migration 0014) so it shows in the
     // dose's own History row, and also log it to the Sites page below.
     addDose({ ...doseRest, site: siteId });
+    toast({ message: 'Dose logged', icon: 'pill' });
     if (siteId) {
       setSiteLogs((prev) => [
         ...prev,

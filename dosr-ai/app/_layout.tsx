@@ -22,6 +22,7 @@ import {
 import { MascotProvider } from '../components/Mascot';
 import { GlossaryProvider } from '../components/Glossary';
 import { CelebrationProvider } from '../components/Celebration';
+import { ToastProvider } from '../components/Toast';
 import { MoreWheelProvider, MoreWheelOverlay } from '../components/MoreWheel';
 import { TourProvider, TourOverlay } from '../components/TourOverlay';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -265,27 +266,29 @@ function RootLayout() {
                 <RevenueCatProvider>
                 <MascotProvider>
                   <GlossaryProvider>
-                    <CelebrationProvider>
-                      <MoreWheelProvider>
-                        <TourProvider>
-                          <StatusBar style="light" />
-                          {/* RootStack wrapped in flex:1 so the native screen
-                              container always fills the column above the
-                              fixed-height TabBar — prevents a mis-sized/stale
-                              screen from overlapping the tappable area. */}
-                          <View style={{ flex: 1 }}>
-                            <RootStack />
-                          </View>
-                          <TabBar />
-                          <MoreWheelOverlay />
-                          <TourOverlay />
-                          <RootPaywall />
-                          <StartupGate />
-                          <LegacyDataMigration />
-                          <ReminderRearm />
-                        </TourProvider>
-                      </MoreWheelProvider>
-                    </CelebrationProvider>
+                    <ToastProvider>
+                      <CelebrationProvider>
+                        <MoreWheelProvider>
+                          <TourProvider>
+                            <StatusBar style="light" />
+                            {/* RootStack wrapped in flex:1 so the native screen
+                                container always fills the column above the
+                                fixed-height TabBar — prevents a mis-sized/stale
+                                screen from overlapping the tappable area. */}
+                            <View style={{ flex: 1 }}>
+                              <RootStack />
+                            </View>
+                            <TabBar />
+                            <MoreWheelOverlay />
+                            <TourOverlay />
+                            <RootPaywall />
+                            <StartupGate />
+                            <LegacyDataMigration />
+                            <ReminderRearm />
+                          </TourProvider>
+                        </MoreWheelProvider>
+                      </CelebrationProvider>
+                    </ToastProvider>
                   </GlossaryProvider>
                 </MascotProvider>
                 </RevenueCatProvider>
