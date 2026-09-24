@@ -1825,6 +1825,7 @@ export default function ProgressScreen() {
           unitSystem={unitSystem}
           customExercises={customExercises}
           addCustomExercise={addCustomExercise}
+          sessions={liftSessions}
           initial={editingSession ?? undefined}
           onClose={() => {
             setShowLiftLog(false);
