@@ -3,12 +3,12 @@
 // feedback the moment something good happens, without re-wiring three systems.
 //
 // Tiers (intensity: "a bit more than subtle, still premium"):
-//   - small      → routine wins (logged a dose/food/weight/symptom): success
-//                  haptic + a floating "+1"-style inline badge + a quick mascot
-//                  "happy". Light, instant, not interrupting.
+//   - small      → routine wins (logged a dose/food/weight/symptom): the Shutter
+//                  toast (the logo builds itself) + a quick mascot "happy". The
+//                  success haptic lands when the logo completes, not on the tap.
 //   - milestone  → earned wins (PR, daily goal hit, cycle complete, first-time
-//                  setup): success haptic + a top toast + mascot "cheering",
-//                  with an optional spoken line.
+//                  setup): the Ring → Shutter toast + mascot "cheering", with an
+//                  optional spoken line. Haptic on the ring closing.
 //   - big        → rare, screen-worthy wins (streak milestones): the full
 //                  Celebration modal + confetti + mascot "celebrating". Use
 //                  sparingly; Home's streak flow already owns this for streaks.
@@ -50,23 +50,22 @@ export function useWinFeedback() {
         });
       },
 
-      // Routine win — instant, light.
+      // Routine win — the Shutter toast. It fires the haptic itself, on the
+      // frame the logo completes.
       small(opts: WinOpts = {}) {
-        haptic('success');
         celebrate({
-          level: 'inline',
+          level: 'shutter',
           title: opts.title ?? 'Logged',
+          body: opts.body,
           icon: opts.icon,
-          anchor: opts.anchor,
         });
         reactMascot(opts.pose ?? 'happy', 1300);
       },
 
-      // Earned win — toast + cheer.
+      // Earned win — Ring → Shutter + cheer. Haptic fires as the ring closes.
       milestone(opts: WinOpts = {}) {
-        haptic('success');
         celebrate({
-          level: 'toast',
+          level: 'ring',
           title: opts.title ?? 'Nice work!',
           body: opts.body,
           icon: opts.icon,
