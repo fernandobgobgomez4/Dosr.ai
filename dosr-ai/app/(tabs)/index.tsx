@@ -315,24 +315,18 @@ export default function HomeScreen() {
       reactMascot('cheering', 1500);
     }
 
-    // Inline "+1" badge.
-    celebrate({ level: 'inline', title: '+1', icon: 'vial' });
-
-    // Toast — complete-the-day takes priority over first-of-day.
+    // Log confirmation. Milestones (day complete, then first dose of the day)
+    // get Ring → Shutter; every other dose gets the Shutter. Either fires the
+    // success haptic as the logo completes.
+    const doseLine = [`${doseRest.amount ?? ''}${doseRest.unit ?? ''}`.trim(), doseRest.peptide]
+      .filter(Boolean)
+      .join(' · ');
     if (willCompleteDay) {
-      celebrate({
-        level: 'toast',
-        title: 'Day complete!',
-        body: 'All scheduled doses logged.',
-        icon: 'flame',
-      });
+      celebrate({ level: 'ring', title: 'Day complete', body: 'All scheduled doses logged' });
     } else if (willBeFirstToday) {
-      celebrate({
-        level: 'toast',
-        title: 'First dose logged',
-        body: 'Streak alive for today.',
-        icon: 'check',
-      });
+      celebrate({ level: 'ring', title: 'First dose logged', body: doseLine || 'Streak alive for today' });
+    } else {
+      celebrate({ level: 'shutter', title: 'Dose logged', body: doseLine });
     }
 
     // Modal — streak milestones only.

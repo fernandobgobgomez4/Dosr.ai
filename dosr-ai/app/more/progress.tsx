@@ -47,6 +47,7 @@ import { DatePickerField } from '../../components/DatePickerField';
 import { Bounce } from '../../components/Bounce';
 import { useSelectPop } from '../../components/SelectPop';
 import { MOTION } from '../../lib/motion';
+import { useWinFeedback } from '../../components/winFeedback';
 import {
   LIFT_EXERCISES,
   estimate1RM,
@@ -752,6 +753,7 @@ function TrackedLiftChip({
 export default function ProgressScreen() {
   const { colors } = useTheme();
   const { say } = useMascot();
+  const win = useWinFeedback();
   const router = useRouter();
 
   // weights / liftSessions / customExercises / progressPhotos / unitSystem live
@@ -796,6 +798,7 @@ export default function ProgressScreen() {
     });
     const unit = isImperial ? 'lb' : 'kg';
     const fmt = (v: number) => (isImperial ? v * 2.20462 : v).toFixed(1);
+    win.small({ title: 'Weight logged', body: `${fmt(kg)} ${unit}` });
     if (!prior) {
       say(`Logged ${fmt(kg)} ${unit}. Few more days and I'll show you the trend.`, {
         duration: 5000,
@@ -860,6 +863,7 @@ export default function ProgressScreen() {
       ...prev,
       { id: `p_${Date.now()}`, dataUrl: uri, date: today, weightKg: latestKg },
     ]);
+    win.small({ title: 'Photo added', body: 'Progress photo saved' });
   };
 
   const removeProgressPhoto = (id: string) => {
@@ -1854,18 +1858,29 @@ export default function ProgressScreen() {
               ),
             );
             setShowLiftLog(false);
-            haptic('medium');
             const allEx = allLiftExercises;
             const ex = allEx.find((e) => e.id === session.exerciseId);
+            const liftName = ex?.l || session.exerciseId;
+            const setCount = `${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}`;
+            // Log confirmation: a PR gets Ring → Shutter, every other session the
+            // Shutter. Either owns the success haptic, on the frame it completes.
             if (newBest > priorBest && priorBest > 0) {
               const unit = isImperial ? 'lb' : 'kg';
               const fmt = (v: number) => (isImperial ? v * 2.20462 : v).toFixed(1);
+              win.milestone({
+                title: 'New PR',
+                body: `${liftName} · est. 1RM ${fmt(newBest)} ${unit}`,
+                pose: 'celebrating',
+              });
               say(`New PR on ${ex?.l || session.exerciseId} — est. 1RM ${fmt(newBest)} ${unit}.`, {
                 duration: 6000,
                 pose: 'celebrating',
                 urgent: true,
               });
-            } else if (priorBest === 0) {
+            } else {
+              win.small({ title: 'Lift logged', body: `${liftName} · ${setCount}` });
+            }
+            if (priorBest === 0) {
               say(
                 `First ${ex?.l || session.exerciseId} session logged. Few more and I'll show your trend.`,
                 { duration: 5000, pose: 'happy', urgent: true },
