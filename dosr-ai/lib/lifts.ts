@@ -16,7 +16,10 @@ export type LiftExercise = {
 // merged into the LogLift picker. Same shape as a built-in entry.
 export type CustomExercise = LiftExercise;
 
-export type LiftSet = { weight: number; reps: number };
+// `assist` is set only on assisted-machine sets (kg of counterweight). `weight`
+// is then the effective load, body weight minus assist, so every chart, 1RM
+// estimate and PR check reads "up = stronger" without a special case.
+export type LiftSet = { weight: number; reps: number; assist?: number };
 
 export type LiftSession = {
   id: string;

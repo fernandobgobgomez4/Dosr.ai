@@ -57,11 +57,17 @@ export async function pushWeights(userId: string, weights: WeightEntry[]): Promi
 }
 
 // ── Lift sessions ─────────────────────────────────────────────────────────────
+// Rebuilds each set from the `sets` jsonb. Every field LiftSet carries must be
+// listed here: push sends whole set objects, so a field left out would upload
+// fine and then vanish on the next pull (the assisted loader's `assist`).
 function reviveSets(v: unknown): LiftSet[] {
   if (!Array.isArray(v)) return [];
   return (v as unknown[]).map((s) => {
     const o = (s ?? {}) as Record<string, unknown>;
-    return { weight: numOr0(o.weight), reps: numOr0(o.reps) };
+    const set: LiftSet = { weight: numOr0(o.weight), reps: numOr0(o.reps) };
+    const assist = Number(o.assist);
+    if (o.assist != null && Number.isFinite(assist)) set.assist = assist;
+    return set;
   });
 }
 
