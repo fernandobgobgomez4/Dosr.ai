@@ -10,7 +10,7 @@ import { fonts } from '../../lib/theme';
 import { MACHINE_DRAWINGS } from '../../lib/machineDrawings';
 import type { MachineFamily } from '../../lib/liftLoaders';
 
-export function MachineDrawing({ family, name }: { family: MachineFamily; name: string }) {
+export function MachineDrawing({ family, name, caption = true }: { family: MachineFamily; name: string; caption?: boolean }) {
   const { colors } = useTheme();
   const d = MACHINE_DRAWINGS[family];
   const [, , w, h] = d.viewBox.split(' ').map(Number);
@@ -28,9 +28,11 @@ export function MachineDrawing({ family, name }: { family: MachineFamily; name: 
       >
         <SvgXml xml={xml} width="100%" height="100%" />
       </View>
-      <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center' }}>
-        {d.how}
-      </Text>
+      {caption && (
+        <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center' }}>
+          {d.how}
+        </Text>
+      )}
     </View>
   );
 }

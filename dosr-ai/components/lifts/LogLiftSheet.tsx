@@ -623,6 +623,35 @@ export function LogLiftSheet({
     onSave({ date, exerciseId, sets: validSets, notes });
   };
 
+  // Top right of every loader panel: PR pace when the set would beat your
+  // best, otherwise the set's estimated 1RM.
+  // One real step up on the loader in use: the next plate on a pin stack,
+  // otherwise the smallest pair of plates (5 lb / 2.5 kg).
+  const goStep = loader === 'stack' ? stack.step : step;
+  const noteEl = prPace ? (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: colors.em,
+        borderRadius: 999,
+        paddingVertical: 3,
+        paddingHorizontal: 8,
+      }}
+    >
+      <Icon name="star" size={10} color="#000" strokeWidth={2.6} />
+      <Text style={{ fontSize: 10, fontWeight: '800', fontFamily: fonts.bold, color: '#000' }}>PR pace</Text>
+    </View>
+  ) : builderEst > 0 ? (
+    <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>
+      est. 1RM {Math.round(toDisplay(builderEst))}
+      {weightUnit}
+    </Text>
+  ) : null;
+  const inPanel = onBar || onStack || onHorn || onRack;
+  const drawingEl = family ? <MachineDrawing family={family} name={exercise?.l ?? ''} caption={false} /> : null;
+
   const IS = {
     backgroundColor: colors.bg,
     borderWidth: 1,
@@ -1050,98 +1079,104 @@ export function LogLiftSheet({
                     <DatePickerField value={date} onChange={setDate} />
                   </View>
 
-                  {/* The set being built. The drawn loaders (plates, rack, pin)
-                      replace this weight field in the next phase; the rest stays. */}
-                  <View
-                    style={{
-                      backgroundColor: colors.card,
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                      borderRadius: 14,
-                      paddingVertical: 12,
-                      paddingHorizontal: 12,
-                      gap: 10,
-                    }}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  {/* The set being built. Barbell, dumbbell, pin-stack and
+                      plate-loaded lifts get their loader's own panel (boards
+                      6-9); anything else keeps the plain weight card. */}
+                  {inPanel ? (
+                    <View style={{ gap: 6 }}>
                       {onBar ? (
-                        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-                          <Text style={{ fontSize: 30, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>
-                            {Math.round(builderWeight * 100) / 100}
-                          </Text>
-                          <Text style={{ fontSize: 12, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
-                            {weightUnit} on the bar
-                          </Text>
-                        </View>
-                      ) : (
-                        <Text style={[LS, { marginBottom: 0 }]}>
-                          {onStack ? 'Pin stack' : onRack ? 'Dumbbells' : onHorn ? `${Math.round(builderWeight * 100) / 100} ${weightUnit} loaded` : isBodyweight ? 'Added weight' : 'Weight'}
-                        </Text>
-                      )}
-                      {prPace ? (
-                        <View
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 4,
-                            backgroundColor: colors.em,
-                            borderRadius: 999,
-                            paddingVertical: 3,
-                            paddingHorizontal: 8,
+                        <BarbellLoader
+                          unit={unitP}
+                          plates={plates}
+                          bar={bar}
+                          barOptions={barOptionsFor(exerciseId)}
+                          newestId={newestPlate}
+                          note={noteEl}
+                          onChange={(next, added) => {
+                            setPlates(next);
+                            setNewestPlate(added);
                           }}
+                          onBar={setBar}
+                        />
+                      ) : onStack ? (
+                        <StackLoader
+                          unit={unitP}
+                          pin={stack.pin}
+                          step={stack.step}
+                          addon={stack.addon}
+                          drawing={drawingEl}
+                          note={noteEl}
+                          onChange={setStack}
+                        />
+                      ) : onHorn ? (
+                        <HornLoader
+                          unit={unitP}
+                          plates={horn}
+                          newestId={newestPlate}
+                          sled={SLED}
+                          sledOn={sledOn}
+                          drawing={drawingEl}
+                          note={noteEl}
+                          onChange={(next, added) => {
+                            setHorn(next);
+                            setNewestPlate(added);
+                          }}
+                          onSled={setSledOn}
+                        />
+                      ) : (
+                        <DumbbellLoader
+                          unit={unitP}
+                          weight={parseFloat(weightText) || 0}
+                          note={noteEl}
+                          onChange={(w) => setWeightText(w > 0 ? String(w) : '')}
+                        />
+                      )}
+                      {(loader === 'barbell' || loader === 'stack' || loader === 'plates') && (
+                        <Pressable
+                          onPress={() => {
+                            haptic('tick');
+                            if (onBar || onStack || onHorn) {
+                              setWeightText(String(builderWeight));
+                              setTyped(true);
+                            } else {
+                              applyWeight(parseFloat(weightText) || 0);
+                            }
+                          }}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center' }}
                         >
-                          <Icon name="star" size={10} color="#000" strokeWidth={2.6} />
-                          <Text style={{ fontSize: 10, fontWeight: '800', fontFamily: fonts.bold, color: '#000' }}>PR pace</Text>
-                        </View>
-                      ) : builderEst > 0 ? (
-                        <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>
-                          est. 1RM {Math.round(toDisplay(builderEst))}
-                          {weightUnit}
-                        </Text>
-                      ) : null}
+                          <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>
+                            {onBar || onStack || onHorn
+                              ? 'Type the weight instead'
+                              : builderWeight > 0 && !canMake(exerciseId, builderWeight)
+                                ? `${builderWeight} ${weightUnit} can't be made ${loader === 'stack' ? 'on this stack' : 'from plates'}, so it's typed`
+                                : loader === 'stack'
+                                  ? 'Set it on the stack'
+                                  : loader === 'plates'
+                                    ? 'Load it on the horns'
+                                    : 'Load it on the bar'}
+                          </Text>
+                        </Pressable>
+                      )}
                     </View>
-                    {family && <MachineDrawing family={family} name={exercise?.l ?? ''} />}
-                    {onBar ? (
-                      <BarbellLoader
-                        unit={unitP}
-                        plates={plates}
-                        bar={bar}
-                        barOptions={barOptionsFor(exerciseId)}
-                        newestId={newestPlate}
-                        onChange={(next, added) => {
-                          setPlates(next);
-                          setNewestPlate(added);
-                        }}
-                        onBar={setBar}
-                      />
-                    ) : onStack ? (
-                      <StackLoader
-                        unit={unitP}
-                        pin={stack.pin}
-                        step={stack.step}
-                        addon={stack.addon}
-                        onChange={setStack}
-                      />
-                    ) : onHorn ? (
-                      <HornLoader
-                        unit={unitP}
-                        plates={horn}
-                        newestId={newestPlate}
-                        sled={SLED}
-                        sledOn={sledOn}
-                        onChange={(next, added) => {
-                          setHorn(next);
-                          setNewestPlate(added);
-                        }}
-                        onSled={setSledOn}
-                      />
-                    ) : onRack ? (
-                      <DumbbellLoader
-                        unit={unitP}
-                        weight={parseFloat(weightText) || 0}
-                        onChange={(w) => setWeightText(w > 0 ? String(w) : '')}
-                      />
-                    ) : (
+                  ) : (
+                    <View
+                      style={{
+                        backgroundColor: colors.card,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        borderRadius: 14,
+                        paddingVertical: 12,
+                        paddingHorizontal: 12,
+                        gap: 10,
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <Text style={[LS, { marginBottom: 0 }]}>{isBodyweight ? 'Added weight' : 'Weight'}</Text>
+                        {noteEl}
+                      </View>
+                      {family && <MachineDrawing family={family} name={exercise?.l ?? ''} />}
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
                         <Pressable onPress={() => nudgeWeight(-1)} accessibilityLabel={`${step} ${weightUnit} lighter`} style={stepBtn}>
                           <Text style={stepTxt}>−</Text>
@@ -1172,36 +1207,36 @@ export function LogLiftSheet({
                           <Text style={stepTxt}>+</Text>
                         </Pressable>
                       </View>
-                    )}
-                    {(loader === 'barbell' || loader === 'stack' || loader === 'plates') && (
-                      <Pressable
-                        onPress={() => {
-                          haptic('tick');
-                          if (onBar || onStack || onHorn) {
-                            setWeightText(String(builderWeight));
-                            setTyped(true);
-                          } else {
-                            applyWeight(parseFloat(weightText) || 0);
-                          }
-                        }}
-                        hitSlop={8}
-                        accessibilityRole="button"
-                        style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center' }}
-                      >
-                        <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>
-                          {onBar || onStack || onHorn
-                            ? 'Type the weight instead'
-                            : builderWeight > 0 && !canMake(exerciseId, builderWeight)
-                              ? `${builderWeight} ${weightUnit} can't be made ${loader === 'stack' ? 'on this stack' : 'from plates'}, so it's typed`
-                              : loader === 'stack'
-                                ? 'Set it on the stack'
-                                : loader === 'plates'
-                                  ? 'Load it on the horns'
-                                  : 'Load it on the bar'}
-                        </Text>
-                      </Pressable>
-                    )}
-                  </View>
+                      {(loader === 'barbell' || loader === 'stack' || loader === 'plates') && (
+                        <Pressable
+                          onPress={() => {
+                            haptic('tick');
+                            if (onBar || onStack || onHorn) {
+                              setWeightText(String(builderWeight));
+                              setTyped(true);
+                            } else {
+                              applyWeight(parseFloat(weightText) || 0);
+                            }
+                          }}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center' }}
+                        >
+                          <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>
+                            {onBar || onStack || onHorn
+                              ? 'Type the weight instead'
+                              : builderWeight > 0 && !canMake(exerciseId, builderWeight)
+                                ? `${builderWeight} ${weightUnit} can't be made ${loader === 'stack' ? 'on this stack' : 'from plates'}, so it's typed`
+                                : loader === 'stack'
+                                  ? 'Set it on the stack'
+                                  : loader === 'plates'
+                                    ? 'Load it on the horns'
+                                    : 'Load it on the bar'}
+                          </Text>
+                        </Pressable>
+                      )}
+                    </View>
+                  )}
 
                   {/* Last time — repeat it, or go one step up */}
                   {lastTime && lastTop && (
@@ -1243,7 +1278,7 @@ export function LogLiftSheet({
                       </Pressable>
                       {lastTop.weight > 0 && (
                         <Pressable
-                          onPress={() => load(Math.round((shown(lastTop.weight) + step) * 100) / 100, lastTop.reps)}
+                          onPress={() => load(Math.round((shown(lastTop.weight) + goStep) * 100) / 100, lastTop.reps)}
                           style={{
                             minHeight: 36,
                             paddingHorizontal: 10,
@@ -1255,7 +1290,7 @@ export function LogLiftSheet({
                           }}
                         >
                           <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.bold, color: colors.em }}>
-                            Go {Math.round((shown(lastTop.weight) + step) * 100) / 100} ↑
+                            Go {Math.round((shown(lastTop.weight) + goStep) * 100) / 100} ↑
                           </Text>
                         </Pressable>
                       )}

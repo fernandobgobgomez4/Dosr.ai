@@ -12,6 +12,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import type { PlateUnit } from '../../lib/plates';
+import { LoaderPanel, PanelDivider } from './LoaderPanel';
 
 export const STACK_STEPS: Record<PlateUnit, { step: number; count: number }[]> = {
   lb: [{ step: 10, count: 20 }, { step: 15, count: 16 }],
@@ -79,12 +80,16 @@ export function StackLoader({
   pin,
   step,
   addon,
+  drawing,
+  note,
   onChange,
 }: {
   unit: PlateUnit;
   pin: number;
   step: number;
   addon: number;
+  drawing?: React.ReactNode; // the machine, above the stack (pin-stack machines)
+  note?: React.ReactNode; // est. 1RM or PR pace
   onChange: (next: { pin: number; step: number; addon: number }) => void;
 }) {
   const { colors } = useTheme();
@@ -131,7 +136,14 @@ export function StackLoader({
   const kicker = { fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' as const, letterSpacing: 1, textTransform: 'uppercase' as const };
 
   return (
-    <View style={{ flexDirection: 'row', gap: 12 }}>
+    <LoaderPanel>
+    {drawing ? (
+      <>
+        {drawing}
+        <PanelDivider />
+      </>
+    ) : null}
+    <View style={{ flexDirection: 'row', gap: 12, padding: 12 }}>
       {/* The stack: drag the pin, or tap a plate */}
       <GestureDetector gesture={drag}>
         <View
@@ -170,6 +182,7 @@ export function StackLoader({
           <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono }}>
             plate {pin} of {count}
           </Text>
+          {note ? <View style={{ marginTop: 6, alignItems: 'flex-start' }}>{note}</View> : null}
         </View>
         <View style={{ gap: 5 }}>
           <Text style={kicker}>Add-on</Text>
@@ -178,7 +191,7 @@ export function StackLoader({
           </View>
         </View>
         <View style={{ gap: 5 }}>
-          <Text style={kicker}>Plate size</Text>
+          <Text style={kicker}>Stack</Text>
           <View style={{ flexDirection: 'row', gap: 4 }}>
             {STACK_STEPS[unit].map((s) =>
               chip(`${fmt(s.step)} ${unit}`, s.step === step, () =>
@@ -204,5 +217,6 @@ export function StackLoader({
         </View>
       </View>
     </View>
+    </LoaderPanel>
   );
 }
