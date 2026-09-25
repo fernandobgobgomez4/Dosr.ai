@@ -32,9 +32,11 @@ import {
 import { localDateStr } from '../../lib/dates';
 import { useAppData } from '../../lib/AppDataContext';
 import { routeFor, isSmith } from '../../lib/liftLoaders';
-import { BARS, barbellTotal, plateUnit, splitBarbell } from '../../lib/plates';
+import { BARS, barbellTotal, plateUnit, splitBarbell, splitPerSide } from '../../lib/plates';
 import { BarbellLoader, type LoadedPlate } from './BarbellLoader';
 import { DumbbellLoader } from './DumbbellLoader';
+import { HornLoader } from './HornLoader';
+import { MachineDrawing } from './MachineDrawing';
 import { StackLoader, STACK_ADDONS, STACK_STEPS, stackCount } from './StackLoader';
 
 const kgToLb = (kg: number) => kg * 2.20462;
@@ -426,13 +428,27 @@ export function LogLiftSheet({
     const st = stepFor(startEx);
     return (startW > 0 ? asStack(startW, st) : null) ?? { pin: 1, step: st, addon: 0 };
   });
+  // Plate-loaded machines: plates on one horn (the other matches), plus an
+  // optional sled weight that is logged but never counts toward a PR.
+  const SLED = unitP === 'lb' ? 100 : 45;
+  const asHorn = (total: number): LoadedPlate[] | null => {
+    if (!(total > 0)) return null;
+    const { plates: p, remainder } = splitPerSide(unitP, total / 2);
+    return remainder > 0.001 ? null : p.map((w) => ({ id: plateId.current++, w }));
+  };
+  const [horn, setHorn] = useState<LoadedPlate[]>(
+    () => (startW > 0 && loaderFor(startEx) === 'plates' ? asHorn(startW) : null) ?? [],
+  );
+  const [sledOn, setSledOn] = useState(false);
   // Can the current loader make this total exactly?
   const canMake = (id: string, w: number, b = bar) =>
     loaderFor(id) === 'barbell'
       ? asPlates(w, b) !== null
       : loaderFor(id) === 'stack'
         ? asStack(w, stepFor(id)) !== null
-        : true;
+        : loaderFor(id) === 'plates'
+          ? asHorn(w) !== null
+          : true;
   const [typed, setTyped] = useState(() => startW > 0 && !canMake(startEx, startW, barFor(startEx)));
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [search, setSearch] = useState('');
@@ -499,14 +515,19 @@ export function LogLiftSheet({
   const onBar = loader === 'barbell' && !typed;
   const onStack = loader === 'stack' && !typed;
   const onRack = loader === 'dumbbell';
+  const onHorn = loader === 'plates' && !typed;
+  const hornPlates = horn.reduce((sum, p) => sum + p.w, 0) * 2;
+  const family = routeFor(exById(exerciseId), machineSetups[exerciseId]?.loader).family;
   const builderWeight = onBar
     ? barbellTotal(bar, plates.map((p) => p.w))
     : onStack
       ? stack.pin * stack.step + stack.addon
-      : parseFloat(weightText);
+      : onHorn
+        ? hornPlates + (sledOn ? SLED : 0)
+        : parseFloat(weightText);
   const builderOk =
     reps > 0 &&
-    (onBar || onStack ? builderWeight > 0 : isBodyweight ? weightText.trim() === '' || !isNaN(builderWeight) : builderWeight > 0);
+    (onBar || onStack || onHorn ? builderWeight > 0 : isBodyweight ? weightText.trim() === '' || !isNaN(builderWeight) : builderWeight > 0);
   const builderSet = { weight: isNaN(builderWeight) ? 0 : builderWeight, reps };
 
   // PRs are judged against every other session of this exercise.
@@ -516,7 +537,9 @@ export function LogLiftSheet({
   );
   const est = (x: { weight: number; reps: number }) => estimate1RM(toKg(x.weight), x.reps);
   const builderEst = builderOk ? est(builderSet) : 0;
-  const prPace = priorBestKg > 0 && builderEst > priorBestKg;
+  // The sled is logged but never makes a PR: judge plate-loaded sets on plates.
+  const prEst = onHorn && sledOn ? est({ weight: hornPlates, reps }) : builderEst;
+  const prPace = priorBestKg > 0 && prEst > priorBestKg;
 
   const lastTime = lastSessionOf(exerciseId);
   const lastTop = topSet(lastTime);
@@ -535,6 +558,11 @@ export function LogLiftSheet({
       const next = w > 0 ? asStack(w, st) : { pin: 1, step: st, addon: 0 };
       if (next) setStack(next);
       setTyped(!next);
+    } else if (kind === 'plates') {
+      const h = w > 0 ? asHorn(w) : [];
+      if (h) setHorn(h);
+      setSledOn(false);
+      setTyped(!h);
     } else {
       setTyped(false);
     }
@@ -1047,7 +1075,7 @@ export function LogLiftSheet({
                         </View>
                       ) : (
                         <Text style={[LS, { marginBottom: 0 }]}>
-                          {onStack ? 'Pin stack' : onRack ? 'Dumbbells' : isBodyweight ? 'Added weight' : 'Weight'}
+                          {onStack ? 'Pin stack' : onRack ? 'Dumbbells' : onHorn ? `${Math.round(builderWeight * 100) / 100} ${weightUnit} loaded` : isBodyweight ? 'Added weight' : 'Weight'}
                         </Text>
                       )}
                       {prPace ? (
@@ -1072,6 +1100,7 @@ export function LogLiftSheet({
                         </Text>
                       ) : null}
                     </View>
+                    {family && <MachineDrawing family={family} name={exercise?.l ?? ''} />}
                     {onBar ? (
                       <BarbellLoader
                         unit={unitP}
@@ -1092,6 +1121,19 @@ export function LogLiftSheet({
                         step={stack.step}
                         addon={stack.addon}
                         onChange={setStack}
+                      />
+                    ) : onHorn ? (
+                      <HornLoader
+                        unit={unitP}
+                        plates={horn}
+                        newestId={newestPlate}
+                        sled={SLED}
+                        sledOn={sledOn}
+                        onChange={(next, added) => {
+                          setHorn(next);
+                          setNewestPlate(added);
+                        }}
+                        onSled={setSledOn}
                       />
                     ) : onRack ? (
                       <DumbbellLoader
@@ -1131,11 +1173,11 @@ export function LogLiftSheet({
                         </Pressable>
                       </View>
                     )}
-                    {(loader === 'barbell' || loader === 'stack') && (
+                    {(loader === 'barbell' || loader === 'stack' || loader === 'plates') && (
                       <Pressable
                         onPress={() => {
                           haptic('tick');
-                          if (onBar || onStack) {
+                          if (onBar || onStack || onHorn) {
                             setWeightText(String(builderWeight));
                             setTyped(true);
                           } else {
@@ -1147,13 +1189,15 @@ export function LogLiftSheet({
                         style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center' }}
                       >
                         <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>
-                          {onBar || onStack
+                          {onBar || onStack || onHorn
                             ? 'Type the weight instead'
                             : builderWeight > 0 && !canMake(exerciseId, builderWeight)
                               ? `${builderWeight} ${weightUnit} can't be made ${loader === 'stack' ? 'on this stack' : 'from plates'}, so it's typed`
                               : loader === 'stack'
                                 ? 'Set it on the stack'
-                                : 'Load it on the bar'}
+                                : loader === 'plates'
+                                  ? 'Load it on the horns'
+                                  : 'Load it on the bar'}
                         </Text>
                       </Pressable>
                     )}
