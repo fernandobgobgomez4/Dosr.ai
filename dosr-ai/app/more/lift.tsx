@@ -75,7 +75,8 @@ export default function LiftDetailScreen() {
   const lastPoint = all[all.length - 1];
   const prToday = lastPoint.pr && agoLabel(lastPoint.session.date) === 'today';
 
-  const ms = nextMilestone(summary, unitP, toDisplay);
+  // Bodyweight lifts log 0 kg, so a plate milestone means nothing for them.
+  const ms = summary.best > 0 ? nextMilestone(summary, unitP, toDisplay) : null;
   const isBarbell = routeFor(exercise).loader === 'barbell';
   const guides = [
     ...(range === 'all' && all.length > 1 ? [{ value: round(summary.first), label: `first · ${round(summary.first)}`, accent: false, below: true }] : []),
