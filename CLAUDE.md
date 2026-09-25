@@ -1,6 +1,6 @@
 # DOSR-AI — agent instructions and current state
 
-_Last updated **2026-09-21** (the six-commit OTA shipped; nothing unshipped). Shrunk from 586 lines to
+_Last updated **2026-09-25** (lifts rework + Tracked Lifts v2 + calc + toasts shipped as one OTA; nothing unshipped). Shrunk from 586 lines to
 this on 9/14; the detail moved to `docs/`, nothing was deleted. Paths are relative to the RN app
 root `dosr-ai/dosr-ai/` unless noted; the outer git root is `C:\Users\Fernando\Desktop\dosr-ai`._
 
@@ -22,8 +22,8 @@ marketing, Fernando fixes only what gets reported, no new feature work.
 |---|---|
 | iOS / Android | **1.0.2 live** (build 16 / vc 9, built 9/1, confirmed released 9/14) |
 | Next build | **1.0.3** — reason is the Android adaptive icon, no deadline. **`app.json` still reads `1.0.2`; bump it or the build collides.** |
-| OTA | **Last publish 9/21** — six commits, both platforms, from `78bc412`. iOS group `17401d31`, Android group `cb6f0369`. Published on runtimes `0b28936f…`/`4f22459f…`, verified equal to the live 1.0.2 builds before publishing. |
-| Unshipped | **Nothing.** The 9/21 OTA cleared the backlog that had been sitting since 9/7: `1f7ad1c` lift-session edit/delete + full history · `cc420f0` per-account storage namespacing · `7b3240a` numeric inputs · `865f3d2` custom lift names not `cu_` ids · `2c26897` catalogue 172→235 · `f231920` coach fallback notice. `cc420f0` was tested first on the `development` channel against a device holding an existing account's data — data survived, and a second account no longer inherited the first's. The one native item outstanding is the adaptive icon on branch `icon/adaptive-foreground-1.0.3`, which needs the 1.0.3 build. |
+| OTA | **Last publish 9/25** — `93fa940` (squash of `test/0924-combined`): Log a lift rework with visual loaders, Tracked Lifts v2 (`/more/lifts`, `/more/lift?id=`), calculator syringe-first, Shutter toasts. iOS group `41c22724`, Android group `121dcacc`, runtimes `0b28936f…`/`4f22459f…` verified equal to the live 1.0.2 builds first. Data change is additive only (new per-account key `machineSetups`, optional `assist` on sets). Tested on iOS dev channel only — no Android dev build. Rollback point: `backup/integration-2026-09-25` (`66cb76f`, the 9/21 OTA). |
+| Unshipped | **Nothing.** The one native item outstanding is the adaptive icon + 1.0.3 bump on `release/1.0.3-prep`, which needs the 1.0.3 build. |
 | Edge functions | **`supabase/functions/**` never ships by OTA.** It needs `supabase functions deploy <name>`, a separate rung from `eas update` and easy to forget because the commit sits in the same tree. **Nothing pending.** `coach-reply` deployed 9/21 (v14, ACTIVE) carrying `a88b7f2`. The deploy alone was a no-op, though: `index.ts` reads `Deno.env.get('ANTHROPIC_MODEL')` before its own default, and that secret had been pinned to `claude-sonnet-5` since 7/22, so it overrode Haiku. Fixed the same day with `supabase secrets set ANTHROPIC_MODEL=claude-haiku-4-5-20251001`. **Production now answers on Haiku 4.5** (~$0.006/call, down from ~$0.012). The secret is deliberately left set rather than unset: pointing it back at `claude-sonnet-5` is an instant rollback, no redeploy. |
 | Users | 37 accounts, 30 never confirmed their email. The fix shipped 9/1 — **re-measure before quoting activation.** 0 paying. |
 | Coach | Working in production. Entitlements in shadow mode, both enforce flags off. |
