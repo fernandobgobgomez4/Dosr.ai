@@ -1,0 +1,329 @@
+// One lift, your progress on it (canvas board 3, 2026-09-24): the estimated
+// 1RM you can drag through, your first log against now, pace, the next
+// round-number milestone (drawn as plates for barbell lifts) and recent
+// sessions. Reached from Tracked lifts or the New PR banner; ?id=<exerciseId>.
+import React, { useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import Svg, { Rect, Text as SvgText } from 'react-native-svg';
+import { useTheme } from '../../lib/ThemeContext';
+import { fonts } from '../../lib/theme';
+import { haptic } from '../../lib/haptics';
+import { Icon } from '../../components/Icon';
+import { useAppData } from '../../lib/AppDataContext';
+import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, sessionBest1RM, type LiftSession } from '../../lib/lifts';
+import { agoLabel, milestonePlates, nextMilestone, pacePerWeek, shortDate, summarise } from '../../lib/liftStats';
+import { BARS, plateUnit } from '../../lib/plates';
+import { routeFor } from '../../lib/liftLoaders';
+import { LiftScrubChart } from '../../components/lifts/LiftScrubChart';
+import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
+import { useWinFeedback } from '../../components/winFeedback';
+
+type Range = '4w' | '3m' | 'all';
+
+export default function LiftDetailScreen() {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const win = useWinFeedback();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { liftSessions, setLiftSessions, customExercises, setCustomExercises, unitSystem } = useAppData();
+  const isImperial = unitSystem === 'imperial';
+  const unit = isImperial ? 'lb' : 'kg';
+  const unitP = plateUnit(unitSystem);
+  const toDisplay = (kg: number) => (isImperial ? kg * 2.20462 : kg);
+  const round = (kg: number) => Math.round(toDisplay(kg));
+
+  const [range, setRange] = useState<Range>('all');
+  const [probe, setProbe] = useState<number | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [logging, setLogging] = useState(false);
+
+  const exercise = [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === id);
+  const summary = useMemo(() => (id ? summarise(liftSessions).get(id) : undefined), [liftSessions, id]);
+
+  const back = (
+    <Pressable
+      onPress={() => router.back()}
+      hitSlop={6}
+      accessibilityRole="button"
+      style={{ alignSelf: 'flex-start', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingVertical: 12, paddingLeft: 10, paddingRight: 14, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5 }}
+    >
+      <Icon name="chevL" size={14} color={colors.em} strokeWidth={2.4} />
+      <Text style={{ fontSize: 13, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Tracked lifts</Text>
+    </Pressable>
+  );
+
+  if (!summary || !exercise) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+        <View style={{ padding: 16, gap: 16 }}>
+          {back}
+          <Text style={{ color: colors.text, fontFamily: fonts.regular, textAlign: 'center' }}>No sessions logged for this lift yet.</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const all = summary.points;
+  const pts = range === '4w' ? all.filter((p) => Date.now() - new Date(p.session.date).getTime() <= 28 * 86400000) : range === '3m' ? all.filter((p) => Date.now() - new Date(p.session.date).getTime() <= 92 * 86400000) : all;
+  const shown = pts.length ? pts : all.slice(-1);
+  const active = probe != null && probe < shown.length ? probe : null;
+  const cur = shown[active ?? shown.length - 1];
+  const diff = cur.prev == null ? null : round(cur.best) - round(cur.prev);
+  const top = cur.session.sets.reduce((b, s) => (sessionBest1RM([s]) > sessionBest1RM([b]) ? s : b), cur.session.sets[0]);
+  const lastPoint = all[all.length - 1];
+  const prToday = lastPoint.pr && agoLabel(lastPoint.session.date) === 'today';
+
+  const ms = nextMilestone(summary, unitP, toDisplay);
+  const isBarbell = routeFor(exercise).loader === 'barbell';
+  const guides = [
+    ...(range === 'all' && all.length > 1 ? [{ value: round(summary.first), label: `first · ${round(summary.first)}`, accent: false, below: true }] : []),
+    ...(ms?.passed != null ? [{ value: ms.passed, label: `${ms.passed}${isBarbell ? '' : ` ${unit}`}`, accent: true }] : []),
+  ].filter((g) => g.value >= Math.min(...shown.map((p) => round(p.best))) - 12);
+
+  const pace = pacePerWeek(summary, toDisplay);
+  const recent = [...all].reverse().slice(0, showAll ? undefined : 3);
+
+  const save = (session: Omit<LiftSession, 'id'>) => {
+    const priorBest = summary.best;
+    const newBest = sessionBest1RM(session.sets);
+    setLiftSessions((prev) => [...prev, { id: `ls_${Date.now()}`, ...session }].sort((a, b) => a.date.localeCompare(b.date)));
+    setLogging(false);
+    if (session.exerciseId === exercise.id && newBest > priorBest) {
+      win.milestone({ title: 'New PR', body: `${exercise.l} · est. 1RM ${round(newBest)} ${unit}`, pose: 'celebrating' });
+    } else {
+      win.small({ title: 'Lift logged', body: `${exercise.l} · ${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}` });
+    }
+  };
+
+  const kicker = { fontSize: 10.5, color: colors.mutedHi, fontWeight: '700' as const, fontFamily: fonts.bold, letterSpacing: 1.2, textTransform: 'uppercase' as const };
+  const stat = (label: string, value: string, accent = false, last = false) => (
+    <View style={{ flex: 1, paddingVertical: 10, alignItems: 'center', borderRightWidth: last ? 0 : 1, borderRightColor: colors.border }}>
+      <Text style={{ fontSize: 9, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.72, textTransform: 'uppercase' }}>{label}</Text>
+      <Text style={{ fontSize: 13, color: accent ? colors.emHi : colors.white, fontWeight: '800', fontFamily: fonts.mono, marginTop: 3 }}>{value}</Text>
+    </View>
+  );
+
+  // Barbell milestone drawing: plates you've earned solid, plates to earn dashed.
+  const plates = ms && isBarbell ? milestonePlates(ms.target, ms.passed, unitP, BARS[unitP][0]) : null;
+  const plateW = (w: number) => (w >= (unitP === 'lb' ? 25 : 10) ? 11 : 8);
+  const plateH = (w: number) => (w >= (unitP === 'lb' ? 25 : 10) ? 48 : 34);
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 11, paddingBottom: 120 }}>
+        {back}
+
+        {/* Hero: the lift, your number, the chart */}
+        <View style={{ backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.border, borderRadius: 18, overflow: 'hidden' }}>
+          <View style={{ paddingTop: 16, paddingHorizontal: 16 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ fontSize: 10, color: colors.emHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1.2, textTransform: 'uppercase' }}>
+                {exercise.muscle} · {LIFT_EQUIP_LABEL[exercise.equip] ?? exercise.equip}
+              </Text>
+              {prToday && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: 999, paddingVertical: 3, paddingLeft: 6, paddingRight: 8 }}>
+                  <Icon name="star" size={10} color={colors.emHi} strokeWidth={2.4} />
+                  <Text style={{ fontSize: 9, color: colors.emHi, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: 0.5 }}>PR TODAY</Text>
+                </View>
+              )}
+            </View>
+            <Text style={{ fontSize: 24, fontWeight: '800', fontFamily: fonts.bold, color: colors.white, letterSpacing: -0.7, marginTop: 4 }}>{exercise.l}</Text>
+          </View>
+
+          <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: 4, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', minHeight: 64 }}>
+            <View>
+              <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                EST. 1RM · {active == null ? 'NOW' : shortDate(cur.session.date).toUpperCase()}
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 2 }}>
+                <Text style={{ fontSize: 40, lineHeight: 44, color: colors.white, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -1.6 }}>{round(cur.best)}</Text>
+                <Text style={{ fontSize: 13, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit}</Text>
+              </View>
+            </View>
+            <View style={{ alignItems: 'flex-end', gap: 4, paddingBottom: 4 }}>
+              {top && (
+                <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 6, paddingVertical: 3, paddingHorizontal: 7 }}>
+                  <Text style={{ fontSize: 11, color: colors.text, fontFamily: fonts.mono, fontWeight: '700' }}>
+                    top set {top.weight > 0 ? Math.round(toDisplay(top.weight) * 10) / 10 : 'bw'}×{top.reps}
+                  </Text>
+                </View>
+              )}
+              <Text style={{ fontSize: 11, fontFamily: fonts.mono, fontWeight: '700', color: diff != null && diff > 0 ? colors.emHi : colors.mutedHi }}>
+                {diff == null ? 'first log' : `${cur.pr ? 'PR ' : ''}${diff > 0 ? '+' : diff < 0 ? '−' : '±'}${Math.abs(diff)} vs prev`}
+              </Text>
+            </View>
+          </View>
+
+          <View style={{ paddingHorizontal: 8 }}>
+            <LiftScrubChart points={shown.map((p) => ({ value: round(p.best), pr: p.pr }))} guides={guides} active={active} onProbe={setProbe} />
+          </View>
+
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 2, paddingHorizontal: 16, paddingBottom: 14 }}>
+            <Text style={{ fontSize: 9.5, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>{shortDate(shown[0].session.date)}</Text>
+            <View style={{ flexDirection: 'row', gap: 4, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 9, padding: 3 }}>
+              {(
+                [
+                  ['4w', '4W'],
+                  ['3m', '3M'],
+                  ['all', 'All'],
+                ] as [Range, string][]
+              ).map(([rid, label]) => {
+                const sel = range === rid;
+                return (
+                  <Pressable
+                    key={rid}
+                    onPress={() => {
+                      haptic('tick');
+                      setRange(rid);
+                      setProbe(null);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: sel }}
+                    style={{ minHeight: 30, minWidth: 42, paddingHorizontal: 10, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? colors.em : 'transparent' }}
+                  >
+                    <Text style={{ fontSize: 10.5, fontWeight: '800', fontFamily: fonts.bold, color: sel ? '#000' : colors.mutedHi }}>{label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={{ fontSize: 9.5, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>{shortDate(shown[shown.length - 1].session.date)}</Text>
+          </View>
+
+          <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.border }}>
+            {stat(`Since ${shortDate(summary.firstDate)}`, `${summary.delta >= 0 ? '+' : '−'}${Math.abs(round(summary.delta))} ${unit}`, true)}
+            {stat('Pace', `${pace >= 0 ? '+' : '−'}${Math.abs(Math.round(pace * 10) / 10)}/wk`)}
+            {stat('Sessions', String(all.length), false, true)}
+          </View>
+        </View>
+
+        {/* Next milestone */}
+        {ms && (
+          <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, gap: 10 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <View style={{ flexShrink: 1 }}>
+                <Text style={kicker}>Next milestone</Text>
+                <Text style={{ fontSize: 17, color: colors.white, fontWeight: '800', fontFamily: fonts.bold, marginTop: 3 }}>
+                  {ms.target} {unit}
+                  {plates && (
+                    <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
+                      {'  '}· {[...plates.earned, ...plates.toEarn].join(' + ')} a side
+                    </Text>
+                  )}
+                </Text>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={{ fontSize: 11, color: colors.emHi, fontWeight: '800', fontFamily: fonts.mono }}>{Math.round(ms.toGo * 10) / 10} {unit}</Text>
+                <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>to go</Text>
+              </View>
+            </View>
+            {plates && (
+              <Svg width="100%" height={56} viewBox="0 0 330 56" accessibilityLabel={`Plates a side for ${ms.target} ${unit}`}>
+                <Rect x={10} y={26} width={310} height={4} rx={2} fill={colors.border} />
+                <Rect x={60} y={22} width={6} height={12} rx={1.5} fill={colors.muted} />
+                <Rect x={264} y={22} width={6} height={12} rx={1.5} fill={colors.muted} />
+                {[...plates.earned.map((w) => ({ w, earned: true })), ...plates.toEarn.map((w) => ({ w, earned: false }))].map((p, i, arr) => {
+                  const left = 68 + arr.slice(0, i).reduce((s, q) => s + plateW(q.w) + 2, 0);
+                  const right = 262 - arr.slice(0, i).reduce((s, q) => s + plateW(q.w) + 2, 0) - plateW(p.w);
+                  const h = plateH(p.w);
+                  const y = 28 - h / 2;
+                  return (
+                    <React.Fragment key={i}>
+                      {[left, right].map((x) =>
+                        p.earned ? (
+                          <Rect key={x} x={x} y={y} width={plateW(p.w)} height={h} rx={2.5} fill={colors.em} />
+                        ) : (
+                          <Rect key={x} x={x} y={y} width={plateW(p.w)} height={h} rx={2} fill="none" stroke={colors.em} strokeWidth={1.4} strokeDasharray="3 2.5" />
+                        ),
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+                <SvgText x={165} y={16} textAnchor="middle" fill={colors.mutedHi} fontSize={9} fontWeight="700" fontFamily={fonts.mono}>
+                  {plates.earned.join(' ')}
+                  {plates.toEarn.length ? ` · ${plates.toEarn.join(' ')} to earn` : ''}
+                </SvgText>
+              </Svg>
+            )}
+            <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
+              <View style={{ width: `${Math.max(3, Math.min(100, ms.progress * 100))}%`, height: '100%', borderRadius: 3, backgroundColor: colors.em }} />
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={{ fontSize: 10, fontFamily: fonts.mono, color: colors.mutedHi, fontWeight: '600' }}>
+                {ms.passed != null ? `${ms.passed} ✓ ${ms.passedOn ? shortDate(ms.passedOn) : ''}` : ''}
+              </Text>
+              {ms.weeksAway != null && (
+                <Text style={{ fontSize: 10, fontFamily: fonts.mono, color: colors.text, fontWeight: '600' }}>~{ms.weeksAway} wks at your pace</Text>
+              )}
+              <Text style={{ fontSize: 10, fontFamily: fonts.mono, color: colors.mutedHi, fontWeight: '600' }}>{ms.target}</Text>
+            </View>
+          </View>
+        )}
+
+        <Pressable
+          onPress={() => {
+            haptic('light');
+            setLogging(true);
+          }}
+          accessibilityRole="button"
+          style={{ minHeight: 52, borderRadius: 11, backgroundColor: colors.em, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+        >
+          <Icon name="plus" size={15} color="#000" strokeWidth={2.6} />
+          <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>Log {exercise.l}</Text>
+        </Pressable>
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+          <Text style={kicker}>Recent</Text>
+          {all.length > 3 && (
+            <Pressable onPress={() => setShowAll((v) => !v)} hitSlop={8} style={{ minHeight: 32, justifyContent: 'center' }}>
+              <Text style={{ fontSize: 11, color: colors.emHi, fontWeight: '700', fontFamily: fonts.bold }}>
+                {showAll ? 'Show recent' : `All ${all.length} sessions`}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+        <View style={{ gap: 5 }}>
+          {recent.map((p) => {
+            const d = p.prev == null ? null : round(p.best) - round(p.prev);
+            return (
+              <View key={p.session.id} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ width: 56 }}>
+                  <Text style={{ fontSize: 12, color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>{shortDate(p.session.date)}</Text>
+                  <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.mono }}>{agoLabel(p.session.date)}</Text>
+                </View>
+                <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+                  {p.session.sets.map((s, i) => (
+                    <View key={i} style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 4, paddingVertical: 2, paddingHorizontal: 5 }}>
+                      <Text style={{ fontSize: 10, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>
+                        {s.weight > 0 ? Math.round(toDisplay(s.weight) * 10) / 10 : 'bw'}×{s.reps}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={{ fontSize: 13, color: colors.white, fontWeight: '800', fontFamily: fonts.mono }}>{round(p.best)}</Text>
+                  <Text style={{ fontSize: 9.5, fontFamily: fonts.mono, fontWeight: '700', color: d != null && d > 0 ? colors.emHi : colors.mutedHi }}>
+                    {d == null ? 'first' : `${p.pr ? 'PR ' : ''}${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)}`}
+                  </Text>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      </ScrollView>
+
+      {logging && (
+        <LogLiftSheet
+          unitSystem={unitSystem}
+          customExercises={customExercises}
+          addCustomExercise={(ex) => setCustomExercises((prev) => [...prev, ex])}
+          sessions={liftSessions}
+          startExerciseId={exercise.id}
+          onClose={() => setLogging(false)}
+          onSave={save}
+        />
+      )}
+    </SafeAreaView>
+  );
+}

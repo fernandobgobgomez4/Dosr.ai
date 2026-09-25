@@ -1,0 +1,232 @@
+// Lift statistics for the Tracked Lifts screens (Lifts tab, Tracked lifts list,
+// lift detail; canvas boards 1-3, 2026-09-24). Pure functions over the stored
+// sessions — no React. Weights in and out are kg, as stored; screens convert.
+import { sessionBest1RM, sessionVolume, type LiftSession } from './lifts';
+import { localDateStr, parseLocalDate } from './dates';
+import { splitPerSide, type PlateUnit } from './plates';
+
+const DAY = 86400000;
+const byDate = (a: LiftSession, b: LiftSession) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+const validDate = (d: string) => /^\d{4}-\d{2}-\d{2}/.test(d);
+
+/** Whole days from `date` to today (0 = today). */
+export function daysAgo(date: string, today = localDateStr()): number {
+  if (!validDate(date)) return 0;
+  return Math.round((parseLocalDate(today).getTime() - parseLocalDate(date).getTime()) / DAY);
+}
+
+/** "today", "yesterday", "14d ago", or "Sep 3" once it is a month back. */
+export function agoLabel(date: string, today = localDateStr()): string {
+  if (!validDate(date)) return '';
+  const n = daysAgo(date, today);
+  if (n <= 0) return 'today';
+  if (n === 1) return 'yesterday';
+  if (n < 30) return `${n}d ago`;
+  return shortDate(date);
+}
+
+export function shortDate(date: string): string {
+  if (!validDate(date)) return '';
+  return parseLocalDate(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+export type LiftPoint = {
+  session: LiftSession;
+  best: number; // best estimated 1RM of the session, kg
+  pr: boolean; // beat every earlier session of this lift
+  prev: number | null; // previous session's best
+};
+
+export type LiftSummary = {
+  exerciseId: string;
+  points: LiftPoint[]; // oldest first
+  best: number;
+  first: number;
+  last: number;
+  delta: number; // last - first
+  stalling: boolean; // last of the latest four doesn't beat the three before it
+  lastDate: string;
+  firstDate: string;
+};
+
+/** One summary per exercise that has at least one session. */
+export function summarise(sessions: LiftSession[]): Map<string, LiftSummary> {
+  const groups = new Map<string, LiftSession[]>();
+  for (const s of sessions) {
+    if (!s.sets.length) continue;
+    const g = groups.get(s.exerciseId) ?? [];
+    g.push(s);
+    groups.set(s.exerciseId, g);
+  }
+  const out = new Map<string, LiftSummary>();
+  for (const [id, list] of groups) {
+    list.sort(byDate);
+    let running = 0;
+    const points = list.map((session, i) => {
+      const best = sessionBest1RM(session.sets);
+      const p: LiftPoint = { session, best, pr: i > 0 && best > running, prev: i > 0 ? sessionBest1RM(list[i - 1].sets) : null };
+      running = Math.max(running, best);
+      return p;
+    });
+    const bests = points.map((p) => p.best);
+    const recent = bests.slice(-4);
+    out.set(id, {
+      exerciseId: id,
+      points,
+      best: Math.max(...bests),
+      first: bests[0],
+      last: bests[bests.length - 1],
+      delta: bests[bests.length - 1] - bests[0],
+      stalling: recent.length === 4 && recent[3] <= Math.max(...recent.slice(0, 3)),
+      lastDate: list[list.length - 1].date,
+      firstDate: list[0].date,
+    });
+  }
+  return out;
+}
+
+/** Monday (local) of the week containing `date`. */
+function mondayOf(date: Date): Date {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const dow = (d.getDay() + 6) % 7; // Mon = 0
+  d.setDate(d.getDate() - dow);
+  return d;
+}
+
+export type WeekStats = { volume: number; lifts: number; days: number };
+
+/** This week (Monday on): volume moved (kg), distinct lifts, distinct days. */
+export function thisWeek(sessions: LiftSession[], today = localDateStr()): WeekStats {
+  const start = localDateStr(mondayOf(parseLocalDate(today)));
+  const week = sessions.filter((s) => validDate(s.date) && s.date >= start && s.date <= today);
+  return {
+    volume: week.reduce((sum, s) => sum + sessionVolume(s.sets), 0),
+    lifts: new Set(week.map((s) => s.exerciseId)).size,
+    days: new Set(week.map((s) => s.date)).size,
+  };
+}
+
+/**
+ * Consecutive weeks with at least one session, counting back from this week.
+ * An empty current week doesn't break the streak yet — it counts from last week.
+ */
+export function weekStreak(sessions: LiftSession[], today = localDateStr()): number {
+  const weeks = new Set(
+    sessions.filter((s) => validDate(s.date)).map((s) => localDateStr(mondayOf(parseLocalDate(s.date)))),
+  );
+  const cur = mondayOf(parseLocalDate(today));
+  if (!weeks.has(localDateStr(cur))) cur.setDate(cur.getDate() - 7);
+  let n = 0;
+  while (weeks.has(localDateStr(cur))) {
+    n++;
+    cur.setDate(cur.getDate() - 7);
+  }
+  return n;
+}
+
+/**
+ * The training calendar: `weeks` columns (oldest first) of seven days, Mon-Sun.
+ * Level 0 = rest, 1-3 = how much you moved that day relative to your biggest
+ * day in the window, -1 = a day that hasn't happened yet.
+ */
+export function trainingGrid(sessions: LiftSession[], weeks = 12, today = localDateStr()): { level: number; date: string; today: boolean }[][] {
+  const vol = new Map<string, number>();
+  for (const s of sessions) if (validDate(s.date)) vol.set(s.date, (vol.get(s.date) ?? 0) + sessionVolume(s.sets) + 1);
+  const start = mondayOf(parseLocalDate(today));
+  start.setDate(start.getDate() - 7 * (weeks - 1));
+  const cells: { level: number; date: string; today: boolean }[][] = [];
+  let max = 0;
+  const cursor = new Date(start);
+  for (let w = 0; w < weeks; w++) {
+    const col = [];
+    for (let d = 0; d < 7; d++) {
+      const ds = localDateStr(cursor);
+      const v = vol.get(ds) ?? 0;
+      max = Math.max(max, v);
+      col.push({ level: ds > today ? -1 : v, date: ds, today: ds === today });
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    cells.push(col);
+  }
+  return cells.map((col) =>
+    col.map((c) => ({ ...c, level: c.level <= 0 ? c.level : Math.min(3, Math.max(1, Math.ceil((c.level / max) * 3))) })),
+  );
+}
+
+/** The most recent PR session within `withinDays`, newest first. */
+export function latestPr(summaries: Map<string, LiftSummary>, withinDays = 14, today = localDateStr()) {
+  let bestHit: { exerciseId: string; point: LiftPoint } | null = null;
+  for (const s of summaries.values()) {
+    for (const p of s.points) {
+      if (!p.pr || daysAgo(p.session.date, today) > withinDays) continue;
+      if (!bestHit || p.session.date > bestHit.point.session.date) bestHit = { exerciseId: s.exerciseId, point: p };
+    }
+  }
+  return bestHit;
+}
+
+export function prsWithin(summaries: Map<string, LiftSummary>, days = 30, today = localDateStr()): number {
+  let n = 0;
+  for (const s of summaries.values()) for (const p of s.points) if (p.pr && daysAgo(p.session.date, today) <= days) n++;
+  return n;
+}
+
+// Round-number targets lifters actually chase. Barbell ones are plate loads.
+const MILESTONES: Record<PlateUnit, number[]> = {
+  lb: [95, 135, 185, 225, 275, 315, 365, 405, 455, 495, 545, 585, 635, 675, 725, 765, 815],
+  kg: [40, 60, 80, 100, 120, 140, 160, 180, 200, 220, 240, 260, 280, 300, 320],
+};
+
+export type Milestone = {
+  target: number; // display unit
+  passed: number | null; // the milestone already cleared
+  passedOn: string | null; // date it was first cleared
+  toGo: number;
+  progress: number; // 0..1 between passed and target
+  weeksAway: number | null; // at the current pace, if climbing
+};
+
+/** Next round-number target above the best, in the display unit. */
+export function nextMilestone(s: LiftSummary, unit: PlateUnit, toDisplay: (kg: number) => number): Milestone | null {
+  const best = toDisplay(s.best);
+  const list = MILESTONES[unit];
+  const target = list.find((m) => m > best + 0.01);
+  if (target == null) return null;
+  const passedList = list.filter((m) => m <= best + 0.01);
+  const passed = passedList.length ? passedList[passedList.length - 1] : null;
+  const hit = passed == null ? null : s.points.find((p) => toDisplay(p.best) >= passed - 0.01);
+  const weeks = Math.max(1 / 7, (parseLocalDate(s.lastDate).getTime() - parseLocalDate(s.firstDate).getTime()) / (7 * DAY));
+  const pace = s.points.length > 1 ? (toDisplay(s.last) - toDisplay(s.first)) / weeks : 0;
+  const toGo = target - best;
+  return {
+    target,
+    passed,
+    passedOn: hit ? hit.session.date : null,
+    toGo,
+    progress: passed == null ? best / target : (best - passed) / (target - passed),
+    weeksAway: pace > 0.05 ? Math.ceil(toGo / pace) : null,
+  };
+}
+
+/** Weekly pace of the estimated 1RM, display unit per week (0 with one session). */
+export function pacePerWeek(s: LiftSummary, toDisplay: (kg: number) => number): number {
+  if (s.points.length < 2) return 0;
+  const weeks = Math.max(1 / 7, (parseLocalDate(s.lastDate).getTime() - parseLocalDate(s.firstDate).getTime()) / (7 * DAY));
+  return (toDisplay(s.last) - toDisplay(s.first)) / weeks;
+}
+
+/** Plates a side for a barbell milestone: what you've earned, and what's left. */
+export function milestonePlates(target: number, passed: number | null, unit: PlateUnit, bar: number) {
+  const need = splitPerSide(unit, (target - bar) / 2).plates;
+  const have = passed == null ? [] : splitPerSide(unit, (passed - bar) / 2).plates;
+  const earned: number[] = [];
+  const pool = [...need];
+  for (const w of have) {
+    const i = pool.indexOf(w);
+    if (i >= 0) {
+      earned.push(w);
+      pool.splice(i, 1);
+    }
+  }
+  return { earned, toEarn: pool };
+}

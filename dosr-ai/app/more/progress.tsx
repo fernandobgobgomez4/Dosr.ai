@@ -45,12 +45,10 @@ import { Icon, type IconName } from '../../components/Icon';
 import { SignedImage } from '../../components/SignedImage';
 import { DatePickerField } from '../../components/DatePickerField';
 import { Bounce } from '../../components/Bounce';
-import { useSelectPop } from '../../components/SelectPop';
 import { MOTION } from '../../lib/motion';
 import { useWinFeedback } from '../../components/winFeedback';
 import {
   LIFT_EXERCISES,
-  estimate1RM,
   sessionVolume,
   sessionBest1RM,
   type CustomExercise,
@@ -60,6 +58,7 @@ import {
 import { useAppData } from '../../lib/AppDataContext';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
+import { ThisWeekHero, TrackedPreviewCard } from '../../components/lifts/LiftsOverview';
 
 // v-next: flip true once the Social PostComposer is wired so progress photos can
 // be shared (see the TODO in the photo-card footer). Until then the "Share"
@@ -188,59 +187,6 @@ function WeightChart({
         </Svg>
       </View>
     </GestureDetector>
-  );
-}
-
-// ── Lift 1RM chart — static line+area graph ──────────────────────────────────
-function LiftChart({ rms }: { rms: number[] }) {
-  const { colors } = useTheme();
-  const W = 320;
-  const H = 110;
-  const padL = 6;
-  const padR = 6;
-  const padT = 8;
-  const padB = 8;
-  const innerW = W - padL - padR;
-  const innerH = H - padT - padB;
-  const minR = Math.max(0, Math.min(...rms) - 5);
-  const maxR = Math.max(...rms) + 5;
-  const xFor = (i: number) => (rms.length <= 1 ? padL + innerW / 2 : padL + (i / (rms.length - 1)) * innerW);
-  const yFor = (r: number) =>
-    maxR === minR ? padT + innerH / 2 : padT + innerH - ((r - minR) / (maxR - minR)) * innerH;
-  const linePts = rms.map((r, i) => `${xFor(i).toFixed(1)},${yFor(r).toFixed(1)}`).join(' ');
-  const polyPts = `${xFor(0).toFixed(1)},${(padT + innerH).toFixed(1)} ${linePts} ${xFor(
-    rms.length - 1,
-  ).toFixed(1)},${(padT + innerH).toFixed(1)}`;
-
-  return (
-    <View style={{ width: '100%', aspectRatio: W / H, marginTop: 6 }}>
-      <Svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%">
-        <Defs>
-          <LinearGradient id="liftFill" x1="0%" y1="0%" x2="0%" y2="100%">
-            <Stop offset="0%" stopColor={colors.em} stopOpacity={0.4} />
-            <Stop offset="100%" stopColor={colors.em} stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
-        <Polygon points={polyPts} fill="url(#liftFill)" />
-        <Polyline
-          points={linePts}
-          fill="none"
-          stroke={colors.em}
-          strokeWidth={1.8}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-        {rms.map((r, i) => (
-          <Circle
-            key={i}
-            cx={xFor(i)}
-            cy={yFor(r)}
-            r={i === rms.length - 1 ? 3.5 : 2.5}
-            fill={colors.em}
-          />
-        ))}
-      </Svg>
-    </View>
   );
 }
 
@@ -684,71 +630,6 @@ function WeightSheet({
   );
 }
 
-// ── Tracked-lift selector chip ───────────────────────────────────────────────
-// Extracted so useSelectPop is called once per chip (a hook can't run inside a
-// .map() loop). The outer Pressable + grid layout stay unchanged; only the
-// inner content scale-pops on the false→true select transition.
-function TrackedLiftChip({
-  summary,
-  selected,
-  weightUnit,
-  toDisplay,
-  onPress,
-}: {
-  summary: { ex: { id: string; l: string }; best1RM: number };
-  selected: boolean;
-  weightUnit: string;
-  toDisplay: (kg: number) => number;
-  onPress: () => void;
-}) {
-  const { colors } = useTheme();
-  const popStyle = useSelectPop(selected);
-  return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={6}
-      style={{
-        width: '31.5%',
-        backgroundColor: selected ? colors.emDim : colors.card,
-        borderWidth: 1,
-        borderColor: selected ? colors.emLine : colors.border,
-        borderRadius: 9,
-        paddingVertical: 9,
-        paddingHorizontal: 8,
-        alignItems: 'center',
-        gap: 2,
-      }}
-    >
-      <Animated.View style={[{ alignItems: 'center', gap: 2 }, popStyle]}>
-        <Text
-          numberOfLines={2}
-          style={{
-            fontSize: 11,
-            fontWeight: '700',
-            fontFamily: fonts.bold,
-            color: selected ? colors.em : colors.mutedHi,
-            textAlign: 'center',
-          }}
-        >
-          {summary.ex.l}
-        </Text>
-        <Text
-          style={{
-            fontSize: 10,
-            color: selected ? colors.em : colors.muted,
-            fontFamily: fonts.mono,
-            fontWeight: '600',
-            textAlign: 'center',
-          }}
-        >
-          {Math.round(toDisplay(summary.best1RM))}
-          {weightUnit}
-        </Text>
-      </Animated.View>
-    </Pressable>
-  );
-}
-
 // ── Screen ───────────────────────────────────────────────────────────────────
 export default function ProgressScreen() {
   const { colors } = useTheme();
@@ -770,7 +651,6 @@ export default function ProgressScreen() {
   const [showLiftLog, setShowLiftLog] = useState(false);
   const [editingSession, setEditingSession] = useState<LiftSession | null>(null);
   const [showAllSessions, setShowAllSessions] = useState(false);
-  const [focusedExercise, setFocusedExercise] = useState('bench');
   // Full-screen photo viewer — index into photosNewest, null = closed.
   const [viewerIdx, setViewerIdx] = useState<number | null>(null);
   const photosNewest = [...progressPhotos].reverse();
@@ -878,35 +758,6 @@ export default function ProgressScreen() {
   // screen must go through this, not LIFT_EXERCISES — a custom lift missed by
   // a lookup falls back to its raw `cu_<timestamp>` id and shows up as that.
   const allLiftExercises = [...LIFT_EXERCISES, ...customExercises];
-
-  // Per-exercise summaries for the Lifts tab.
-  const exerciseSummary = allLiftExercises.map((ex) => {
-    const exSessions = liftSessions.filter((s) => s.exerciseId === ex.id);
-    if (exSessions.length === 0)
-      return {
-        ex,
-        sessions: [] as LiftSession[],
-        best1RM: 0,
-        lastDate: null as string | null,
-        totalVolume: 0,
-      };
-    const all1RMs = exSessions.flatMap((s) => s.sets.map((set) => estimate1RM(set.weight, set.reps)));
-    const best1RM = Math.max(0, ...all1RMs);
-    const lastDate = exSessions[exSessions.length - 1].date;
-    const totalVolume = exSessions.reduce((sum, s) => sum + sessionVolume(s.sets), 0);
-    return { ex, sessions: exSessions, best1RM, lastDate, totalVolume };
-  });
-  const tracked = exerciseSummary.filter((s) => s.sessions.length > 0);
-  const focused = exerciseSummary.find((s) => s.ex.id === focusedExercise) || tracked[0];
-
-  const detectPlateau = (sessions: LiftSession[]) => {
-    if (sessions.length < 4) return false;
-    const recent = sessions.slice(-4).map((s) => sessionBest1RM(s.sets));
-    const best = Math.max(...recent.slice(0, -1));
-    return recent[recent.length - 1] <= best;
-  };
-
-  const focusedRMs = focused?.sessions.map((s) => sessionBest1RM(s.sets)) || [];
 
   const kicker = {
     fontSize: 10,
@@ -1434,8 +1285,19 @@ export default function ProgressScreen() {
 
           {tab === 'lifts' && (
             <>
-              {/* Log session CTA */}
+              {/* This week: volume, the training calendar, streak, latest PR */}
               <Animated.View entering={FadeInDown.duration(360).delay(0)}>
+                <ThisWeekHero
+                  sessions={liftSessions}
+                  exercises={allLiftExercises}
+                  toDisplay={toDisplay}
+                  unit={weightUnit}
+                  onOpenLift={(id) => router.push({ pathname: '/more/lift', params: { id } })}
+                />
+              </Animated.View>
+
+              {/* Log session CTA */}
+              <Animated.View entering={FadeInDown.duration(360).delay(55)}>
                 <Pressable
                   onPress={() => {
                     haptic('light');
@@ -1460,209 +1322,18 @@ export default function ProgressScreen() {
                 </Pressable>
               </Animated.View>
 
-              <Animated.View entering={FadeInDown.duration(360).delay(55)}>
-                <RepMaxCalc weightUnit={weightUnit} />
+              {/* Tracked lifts: three most recent, opens the full list */}
+              <Animated.View entering={FadeInDown.duration(360).delay(110)}>
+                <TrackedPreviewCard
+                  sessions={liftSessions}
+                  exercises={allLiftExercises}
+                  toDisplay={toDisplay}
+                  onOpenList={() => router.push('/more/lifts')}
+                />
               </Animated.View>
 
-              {/* Focused exercise card */}
-              {focused && focused.sessions.length > 0 && (
-                <Animated.View
-                  entering={FadeInDown.duration(360).delay(110)}
-                  style={{
-                    backgroundColor: colors.cardHi,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: 14,
-                    paddingTop: 14,
-                    paddingHorizontal: 14,
-                    paddingBottom: 10,
-                  }}
-                >
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      alignItems: 'flex-start',
-                      marginBottom: 8,
-                    }}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        style={{
-                          fontSize: 10,
-                          color: colors.mutedHi,
-                          fontWeight: '700',
-                          fontFamily: fonts.bold,
-                          letterSpacing: 1,
-                          textTransform: 'uppercase',
-                        }}
-                      >
-                        {focused.ex.muscle} · 1RM est.
-                      </Text>
-                      <Text
-                        style={{
-                          fontSize: 24,
-                          color: colors.white,
-                          fontWeight: '800',
-                          fontFamily: fonts.bold,
-                          letterSpacing: -0.72,
-                          marginTop: 3,
-                        }}
-                      >
-                        {focused.ex.l}
-                      </Text>
-                      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 5 }}>
-                        <AnimatedNumber
-                          value={toDisplay(focused.best1RM)}
-                          style={{
-                            fontSize: 30,
-                            color: colors.em,
-                            fontWeight: '800',
-                            fontFamily: fonts.mono,
-                            letterSpacing: -0.9,
-                          }}
-                        />
-                        <Text style={{ fontSize: 13, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
-                          {weightUnit}
-                        </Text>
-                      </View>
-                    </View>
-                    {detectPlateau(focused.sessions) && (
-                      <View
-                        style={{
-                          backgroundColor: 'rgba(251,191,36,0.1)',
-                          borderWidth: 1,
-                          borderColor: 'rgba(251,191,36,0.3)',
-                          paddingVertical: 4,
-                          paddingHorizontal: 7,
-                          borderRadius: 5,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 9,
-                            color: '#fbbf24',
-                            fontWeight: '800',
-                            fontFamily: fonts.bold,
-                            letterSpacing: 0.54,
-                            textTransform: 'uppercase',
-                          }}
-                        >
-                          Stalling
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                  {focusedRMs.length > 1 && <LiftChart rms={focusedRMs} />}
-                  <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
-                    {[
-                      { l: 'Sessions', v: String(focused.sessions.length) },
-                      {
-                        l: 'Last',
-                        v: focused.lastDate
-                          ? `${Math.round((Date.now() - new Date(focused.lastDate).getTime()) / 86400000)}d`
-                          : '—',
-                      },
-                      {
-                        l: `Volume ${weightUnit}`,
-                        v: Math.round(toDisplay(focused.totalVolume)).toLocaleString(),
-                      },
-                    ].map((s) => (
-                      <View
-                        key={s.l}
-                        style={{
-                          flex: 1,
-                          backgroundColor: colors.surface,
-                          borderWidth: 1,
-                          borderColor: colors.border,
-                          borderRadius: 8,
-                          paddingVertical: 7,
-                          paddingHorizontal: 6,
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 9,
-                            color: colors.mutedHi,
-                            fontWeight: '700',
-                            fontFamily: fonts.bold,
-                            letterSpacing: 0.72,
-                            textTransform: 'uppercase',
-                          }}
-                        >
-                          {s.l}
-                        </Text>
-                        <Text style={{ fontSize: 13, color: colors.white, fontWeight: '800', fontFamily: fonts.mono, marginTop: 3 }}>
-                          {s.v}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                </Animated.View>
-              )}
-
-              {/* Exercise selector */}
               <Animated.View entering={FadeInDown.duration(360).delay(165)}>
-                <Text style={[kicker, { marginBottom: 7, textAlign: 'center' }]}>Tracked lifts</Text>
-                {tracked.length === 0 ? (
-                  <View
-                    style={{
-                      backgroundColor: colors.card,
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                      borderStyle: 'dashed',
-                      borderRadius: 12,
-                      paddingVertical: 18,
-                      paddingHorizontal: 16,
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Text
-                      style={{ fontSize: 12, color: colors.text, fontWeight: '600', fontFamily: fonts.regular, textAlign: 'center' }}
-                    >
-                      Log a lift and I&apos;ll track your numbers here.
-                    </Text>
-                    <Text
-                      style={{
-                        fontSize: 10.5,
-                        color: colors.mutedHi,
-                        marginTop: 3,
-                        fontFamily: fonts.regular,
-                        lineHeight: 15.75,
-                        textAlign: 'center',
-                      }}
-                    >
-                      Tap &quot;Log a lift&quot; above whenever you&apos;re done with a set.
-                    </Text>
-                  </View>
-                ) : (
-                  // Centered 3-up tile grid (user request): a single tracked
-                  // lift centers; up to three sit per row, then wrap to a new
-                  // row. justifyContent centers any partial last row too.
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      flexWrap: 'wrap',
-                      justifyContent: 'center',
-                      gap: 5,
-                    }}
-                  >
-                    {tracked.map((s) => (
-                      <TrackedLiftChip
-                        key={s.ex.id}
-                        summary={s}
-                        selected={s.ex.id === focusedExercise}
-                        weightUnit={weightUnit}
-                        toDisplay={toDisplay}
-                        onPress={() => {
-                          haptic('tick');
-                          setFocusedExercise(s.ex.id);
-                        }}
-                      />
-                    ))}
-                  </View>
-                )}
+                <RepMaxCalc weightUnit={weightUnit} />
               </Animated.View>
 
               {/* Recent sessions */}
