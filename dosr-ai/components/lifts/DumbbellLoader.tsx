@@ -1,12 +1,13 @@
-// DumbbellLoader — pick dumbbells off a rack. Design approved 2026-09-24
-// (canvas board 7), refined the same day on the phone: the drawn pair's heads
-// grow with the weight on a spring, but only every 10 lb (5 kg), and within a
-// narrow range so 20s already look like real dumbbells. The rack is a strip of
-// every weight you scroll through; it centres on whatever you pick. The
-// weight is per hand, as the app has always stored dumbbell sets.
+// DumbbellLoader — pick dumbbells off a rack. Layout follows the approved
+// board 7 (one panel: "Each hand" header, the drawn pair, a divider, the rack),
+// with Fernando's changes from the phone the same day: the heads change size
+// only every 10 lb (5 kg) and within a narrow range, so 20s already look like
+// real dumbbells; the rack is a strip of every weight you scroll through, and
+// it centres on whatever you pick. The weight is per hand, as the app has
+// always stored dumbbell sets.
 //
 // Controlled: the sheet owns the weight (display unit, per dumbbell).
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import Svg, { Rect } from 'react-native-svg';
@@ -14,6 +15,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import type { PlateUnit } from '../../lib/plates';
+import { LoaderHeader, LoaderPanel, PanelDivider } from './LoaderPanel';
 
 // `tier`: the size only steps up every 10 lb / 5 kg, so neighbours look the same.
 const RACK: Record<PlateUnit, { min: number; max: number; step: number; tier: number; big: number }> = {
@@ -27,10 +29,12 @@ const fmt = (n: number) => String(Math.round(n * 100) / 100);
 export function DumbbellLoader({
   unit,
   weight,
+  note,
   onChange,
 }: {
   unit: PlateUnit;
   weight: number; // per hand, display unit; 0 = not picked yet
+  note?: React.ReactNode; // est. 1RM or PR pace, top right
   onChange: (w: number) => void;
 }) {
   const { colors } = useTheme();
@@ -43,7 +47,6 @@ export function DumbbellLoader({
     onChange(Math.round(clamp(w) * 100) / 100);
   };
 
-  // Heads grow with the weight; springy, like the lab.
   // A narrow range: light dumbbells still look like dumbbells, heavy ones a
   // little bigger, never cartoonish.
   const scaleFor = (w: number) => 0.84 + size(w) * 0.3;
@@ -60,7 +63,7 @@ export function DumbbellLoader({
     (_, i) => Math.round((R.min + i * R.step) * 100) / 100,
   );
   const rack = useRef<ScrollView>(null);
-  const [rackW, setRackW] = React.useState(0);
+  const [rackW, setRackW] = useState(0);
   useEffect(() => {
     if (!rackW || !weight) return;
     const i = Math.round((clamp(weight) - R.min) / R.step);
@@ -98,7 +101,28 @@ export function DumbbellLoader({
   );
 
   return (
-    <View style={{ gap: 10 }}>
+    <LoaderPanel>
+      <LoaderHeader
+        label="Each hand"
+        value={
+          <TextInput
+            value={weight ? fmt(weight) : ''}
+            onChangeText={(t) => {
+              const v = parseFloat(t);
+              onChange(isNaN(v) ? 0 : Math.min(R.max, v));
+            }}
+            keyboardType="decimal-pad"
+            placeholder="0"
+            placeholderTextColor={colors.muted}
+            accessibilityLabel={`Dumbbell weight in ${unit}, each hand`}
+            style={{ width: Math.max(1, (weight ? fmt(weight) : '0').length) * 23 + 4, fontSize: 36, lineHeight: 42, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, paddingVertical: 0, letterSpacing: -1.2 }}
+          />
+        }
+        unit={unit}
+        detail={weight ? `${fmt(weight * 2)} ${unit} in hand · 2 × ${fmt(weight)}` : 'tap a dumbbell below'}
+        right={note}
+      />
+
       {/* The pair, drawn: a faded back dumbbell behind the front one */}
       <View accessible accessibilityLabel={weight ? `A pair of ${fmt(weight)} ${unit} dumbbells` : 'No dumbbells picked'} style={{ height: 118, alignSelf: 'stretch' }}>
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, transform: [{ translateX: 14 }, { translateY: -8 }], opacity: 0.55 }}>
@@ -116,37 +140,14 @@ export function DumbbellLoader({
         {head('R')}
       </View>
 
-      {/* Per-hand weight, typeable */}
-      <View style={{ alignItems: 'center' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 5 }}>
-        <TextInput
-          value={weight ? fmt(weight) : ''}
-          onChangeText={(t) => {
-            const v = parseFloat(t);
-            onChange(isNaN(v) ? 0 : Math.min(R.max, v));
-          }}
-          keyboardType="decimal-pad"
-          placeholder="0"
-          placeholderTextColor={colors.muted}
-          accessibilityLabel={`Dumbbell weight in ${unit}, each hand`}
-          style={{ width: 84, textAlign: 'center', fontSize: 30, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, paddingVertical: 0 }}
-        />
-        <Text style={{ fontSize: 12, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit} each</Text>
-      </View>
-      {weight ? (
-        <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 2 }}>
-          {fmt(weight * 2)} {unit} in hand
-        </Text>
-      ) : null}
-      </View>
-
+      <PanelDivider />
       {/* The rack: every weight, scroll to it or tap */}
       <ScrollView
         ref={rack}
         horizontal
         showsHorizontalScrollIndicator={false}
         onLayout={(e) => setRackW(e.nativeEvent.layout.width)}
-        contentContainerStyle={{ gap: SLOT_GAP, paddingVertical: 2 }}
+        contentContainerStyle={{ gap: SLOT_GAP, padding: 10 }}
         snapToInterval={SLOT_W + SLOT_GAP}
         decelerationRate="fast"
       >
@@ -186,6 +187,6 @@ export function DumbbellLoader({
           );
         })}
       </ScrollView>
-    </View>
+    </LoaderPanel>
   );
 }

@@ -1,19 +1,21 @@
-// HornLoader — plate-loaded machines (Leg Press, Hack Squat, T-Bar Row…): the
-// machine drawing sits above, and this strip loads one horn in side view with
-// the same plates and buttons as the barbell (canvas board 9). One tap puts a
-// plate on each horn. Optional sled weight; a PR is judged on plates alone
-// (the sheet handles that), so counting the sled never manufactures one.
+// HornLoader — plate-loaded machines (Leg Press, Hack Squat, T-Bar Row…),
+// laid out as the approved board 9: one panel with a "Loaded" header (sled
+// switch and est. 1RM on the right), the machine drawing, a divider, then
+// "Each horn" with its plate chips, one horn in side view, the plate tiles and
+// Undo / Strip horns. One tap puts a plate on each horn. The sled is logged
+// but a PR is judged on plates alone (the sheet handles that).
 //
 // Controlled, like BarbellLoader: the sheet owns the plates on one horn.
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Animated, { Keyframe, Easing } from 'react-native-reanimated';
-import Svg, { Circle, Rect } from 'react-native-svg';
+import Svg, { Rect } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { HORN_ROOM, PLATES, plateFits, plateSpec, type PlateUnit } from '../../lib/plates';
 import type { LoadedPlate } from './BarbellLoader';
+import { LoaderHeader, LoaderPanel, MiniSegment, PanelActions, PanelDivider, PlateChips, PlateTiles, panelPad } from './LoaderPanel';
 
 const BOX_W = 358;
 const BOX_H = 124;
@@ -34,6 +36,8 @@ export function HornLoader({
   newestId,
   sled,
   sledOn,
+  drawing,
+  note,
   onChange,
   onSled,
 }: {
@@ -42,6 +46,8 @@ export function HornLoader({
   newestId: number | null;
   sled: number;
   sledOn: boolean;
+  drawing?: React.ReactNode; // the machine, under the header
+  note?: React.ReactNode; // est. 1RM or PR pace
   onChange: (next: LoadedPlate[], added: number | null) => void;
   onSled: (on: boolean) => void;
 }) {
@@ -52,6 +58,8 @@ export function HornLoader({
   const weights = plates.map((p) => p.w);
   const smallest = PLATES[unit][PLATES[unit].length - 1].weight;
   const full = !plateFits(unit, weights, smallest, HORN_ROOM);
+  const total = weights.reduce((a, b) => a + b, 0) * 2 + (sledOn ? sled : 0);
+  const newestIdx = sorted.findIndex((p) => p.id === newestId);
 
   const add = (w: number) => {
     if (!plateFits(unit, weights, w, HORN_ROOM)) {
@@ -66,8 +74,7 @@ export function HornLoader({
   let cum = 0;
   const laid = sorted.map((p) => {
     const spec = plateSpec(unit, p.w);
-    // Machines take full-size plates too; draw them a touch smaller than on
-    // the bar so a stack of 45s still fits the strip.
+    // A touch smaller than on the bar so a stack of 45s still fits the strip.
     const t = spec?.thickness ?? 6;
     const R = Math.min(spec?.halfHeight ?? 20, 50);
     const at = cum;
@@ -76,34 +83,35 @@ export function HornLoader({
   });
 
   return (
-    <View style={{ gap: 10 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <LoaderPanel>
+      <LoaderHeader
+        label="Loaded"
+        value={fmt(total)}
+        unit={unit}
+        detail={sledOn ? `plates ${fmt(total - sled)} + sled ${fmt(sled)}` : undefined}
+        right={
+          <>
+            <MiniSegment
+              options={[
+                { value: 'off', label: 'Plates only' },
+                { value: 'on', label: `+ sled ${fmt(sled)}` },
+              ]}
+              value={sledOn ? 'on' : 'off'}
+              onChange={(v) => onSled(v === 'on')}
+            />
+            {note}
+          </>
+        }
+      />
+      {drawing}
+
+      <PanelDivider />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingTop: 10 }}>
         <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>
           Each horn
         </Text>
-        <Pressable
-          onPress={() => {
-            haptic('tick');
-            onSled(!sledOn);
-          }}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: sledOn }}
-          style={{
-            minHeight: 30,
-            paddingHorizontal: 9,
-            borderRadius: 8,
-            justifyContent: 'center',
-            borderWidth: 1,
-            borderColor: sledOn ? colors.emLine : colors.border,
-            backgroundColor: sledOn ? colors.emDim : 'transparent',
-          }}
-        >
-          <Text style={{ fontSize: 10.5, fontFamily: fonts.bold, fontWeight: '700', color: sledOn ? colors.em : colors.mutedHi }}>
-            {sledOn ? `+ sled ${fmt(sled)} ${unit}` : 'Plates only'}
-          </Text>
-        </Pressable>
+        {sorted.length > 0 && <PlateChips label="" weights={sorted.map((p) => fmt(p.w))} newest={newestIdx >= 0 ? newestIdx : undefined} />}
       </View>
-
       <View
         onLayout={(e) => setBoxW(e.nativeEvent.layout.width)}
         accessible
@@ -170,63 +178,20 @@ export function HornLoader({
         )}
       </View>
 
-      <View style={{ flexDirection: 'row', gap: 5 }}>
-        {PLATES[unit].map((spec) => {
-          const d = Math.round(16 + (spec.halfHeight / 57) * 26);
-          return (
-            <Pressable
-              key={spec.weight}
-              onPress={() => add(spec.weight)}
-              accessibilityRole="button"
-              accessibilityLabel={`Add one ${fmt(spec.weight)} ${unit} plate to each horn`}
-              style={({ pressed }) => ({
-                flex: 1,
-                height: 72,
-                borderRadius: 10,
-                backgroundColor: colors.card,
-                borderWidth: 1,
-                borderColor: colors.border,
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 4,
-                transform: [{ scale: pressed ? 0.95 : 1 }],
-              })}
-            >
-              <View style={{ height: 44, justifyContent: 'center', alignItems: 'center' }}>
-                <Svg width={d} height={d} viewBox="0 0 40 40">
-                  <Circle cx={20} cy={20} r={19} fill="#26262d" stroke="#44444f" strokeWidth={1.4} />
-                  <Circle cx={20} cy={20} r={16.5} fill="none" stroke={colors.em} strokeWidth={1.6} />
-                  <Circle cx={20} cy={20} r={13.5} fill="none" stroke="#1a1a20" strokeWidth={2} />
-                  <Circle cx={20} cy={20} r={5} fill="#8a8a94" />
-                  <Circle cx={20} cy={20} r={2.6} fill="#0e0e11" />
-                </Svg>
-              </View>
-              <Text style={{ fontSize: 12, fontFamily: fonts.mono, fontWeight: '800', color: colors.white }}>{fmt(spec.weight)}</Text>
-            </Pressable>
-          );
-        })}
+      <View style={panelPad}>
+        <PlateTiles
+          plates={PLATES[unit].map((p) => ({ weight: p.weight, halfHeight: p.halfHeight }))}
+          unit={unit}
+          label={(w) => `Add one ${w} plate to each horn`}
+          onAdd={add}
+        />
+        <PanelActions
+          actions={[
+            { label: 'Undo', onPress: () => onChange(plates.slice(0, -1), null), disabled: plates.length === 0 },
+            { label: 'Strip horns', onPress: () => onChange([], null), disabled: plates.length === 0 },
+          ]}
+        />
       </View>
-
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
-        {[
-          { l: 'Undo', on: () => onChange(plates.slice(0, -1), null) },
-          { l: 'Strip horns', on: () => onChange([], null) },
-        ].map((b) => (
-          <Pressable
-            key={b.l}
-            onPress={() => {
-              if (!plates.length) return;
-              haptic('light');
-              b.on();
-            }}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: plates.length === 0 }}
-            style={{ minHeight: 36, paddingHorizontal: 14, borderRadius: 8, borderWidth: 1, borderColor: colors.border, justifyContent: 'center', opacity: plates.length ? 1 : 0.45 }}
-          >
-            <Text style={{ fontSize: 11.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.mutedHi }}>{b.l}</Text>
-          </Pressable>
-        ))}
-      </View>
-    </View>
+    </LoaderPanel>
   );
 }
