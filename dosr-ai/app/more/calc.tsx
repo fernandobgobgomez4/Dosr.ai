@@ -328,6 +328,21 @@ function ReconCalc({
 
   return (
     <View style={{ gap: 12 }}>
+      {/* Visual syringe */}
+      <Animated.View
+        entering={stagger(2)}
+        style={{
+          backgroundColor: colors.card,
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: 12,
+          paddingVertical: 12,
+          paddingHorizontal: 14,
+        }}
+      >
+        <SyringeSVG mlDraw={mlDraw} mlMax={activeS.mLMax} label={activeS.l} />
+      </Animated.View>
+
       {/* Inputs */}
       <View>
         <Text style={LS}>Vial Strength</Text>
@@ -698,21 +713,6 @@ function ReconCalc({
             );
           })}
         </View>
-      </Animated.View>
-
-      {/* Visual syringe */}
-      <Animated.View
-        entering={stagger(2)}
-        style={{
-          backgroundColor: colors.card,
-          borderWidth: 1,
-          borderColor: colors.border,
-          borderRadius: 12,
-          paddingVertical: 12,
-          paddingHorizontal: 14,
-        }}
-      >
-        <SyringeSVG mlDraw={mlDraw} mlMax={activeS.mLMax} label={activeS.l} />
       </Animated.View>
     </View>
   );
