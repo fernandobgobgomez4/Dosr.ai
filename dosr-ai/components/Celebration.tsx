@@ -1,7 +1,11 @@
-// Celebration system — three escalating tiers fired from anywhere via context:
+// Celebration system — escalating tiers fired from anywhere via context:
 //   - inline:  a floating "+1" badge that rises off an anchor point
-//   - toast:   a top banner
+//   - shutter: the log confirmation — the logo builds itself (ShutterToast)
+//   - ring:    the milestone confirmation — a ring fills, then the logo bursts open
+//   - toast:   a plain top banner (kept for non-log messages)
 //   - modal:   a full-screen card with the mascot + confetti
+// Only the newest shutter/ring shows: a fresh log replaces the last one rather
+// than stacking.
 // Ported from the web build (App.jsx.txt:3744+). Mount <CelebrationProvider>
 // once near the root; descendants call useCelebrate()(event).
 import React, {
@@ -29,8 +33,9 @@ import { Mascot } from './Mascot';
 import { Sparkles } from './Sparkles';
 import { SuccessCheck } from './SuccessCheck';
 import { Icon, type IconName } from './Icon';
+import { ShutterToast, SHUTTER_LIFETIME } from './ShutterToast';
 
-export type CelebrationLevel = 'inline' | 'toast' | 'modal';
+export type CelebrationLevel = 'inline' | 'shutter' | 'ring' | 'toast' | 'modal';
 
 export type CelebrationEvent = {
   level: CelebrationLevel;
@@ -49,6 +54,8 @@ type QueuedEvent = CelebrationEvent & { id: string; lifetime: number };
 
 const CELEBRATION_LIFETIME: Record<CelebrationLevel, number> = {
   inline: 1200,
+  shutter: SHUTTER_LIFETIME.shutter,
+  ring: SHUTTER_LIFETIME.ring,
   toast: 3000,
   modal: 4500,
 };
@@ -145,6 +152,7 @@ function CelebrationToast({
   const inlineItems = queue.filter((e) => e.level === 'inline');
   const toastItems = queue.filter((e) => e.level === 'toast');
   const modalItem = queue.find((e) => e.level === 'modal');
+  const shutterItem = [...queue].reverse().find((e) => e.level === 'shutter' || e.level === 'ring');
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -152,6 +160,16 @@ function CelebrationToast({
       {inlineItems.map((e) => (
         <InlineBadge key={e.id} event={e} />
       ))}
+
+      {/* Log confirmation — keyed by id so each new log replays from the start */}
+      {shutterItem && (
+        <ShutterToast
+          key={shutterItem.id}
+          variant={shutterItem.level === 'ring' ? 'ring' : 'shutter'}
+          title={shutterItem.title || 'Logged'}
+          body={shutterItem.body}
+        />
+      )}
 
       {/* Top toast stack */}
       <View style={styles.toastStack} pointerEvents="box-none">

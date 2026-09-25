@@ -9,6 +9,7 @@ import { localDateStr } from './dates';
 import type { Dose } from './streak';
 import type { SymptomEntry, CustomSymptom } from './symptoms';
 import type { WeightEntry, LiftSession, CustomExercise, ProgressPhoto } from './lifts';
+import type { MachineSetups } from './liftLoaders';
 import type { BloodworkDraw } from '../components/BloodworkUploadSheet';
 import type { SiteLog } from './sites';
 import { GOALS_DEFAULT, type FoodLog, type Goals, type Food } from './foods';
@@ -174,6 +175,10 @@ type AppDataValue = {
   setLiftSessions: React.Dispatch<React.SetStateAction<LiftSession[]>>;
   customExercises: CustomExercise[];
   setCustomExercises: React.Dispatch<React.SetStateAction<CustomExercise[]>>;
+  // Per-machine memory for the Log a lift loaders: named settings (seat, feet…),
+  // the user's loader override, stack step and Smith bar. Device-local for v1.
+  machineSetups: MachineSetups;
+  setMachineSetups: React.Dispatch<React.SetStateAction<MachineSetups>>;
   progressPhotos: ProgressPhoto[];
   setProgressPhotos: React.Dispatch<React.SetStateAction<ProgressPhoto[]>>;
 
@@ -281,6 +286,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [customExercises, setCustomExercises, customExercisesHydrated] = usePersistentState<
     CustomExercise[]
   >(k('customExercises'), []);
+  const [machineSetups, setMachineSetups, machineSetupsHydrated] = usePersistentState<MachineSetups>(
+    k('machineSetups'),
+    {},
+  );
   const [progressPhotos, setProgressPhotos, progressPhotosHydrated] = usePersistentState<
     ProgressPhoto[]
   >(k('progressPhotos'), []);
@@ -603,6 +612,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setLiftSessions,
       customExercises,
       setCustomExercises,
+      machineSetups,
+      setMachineSetups,
       progressPhotos,
       setProgressPhotos,
       bloodworkDraws,
@@ -645,6 +656,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         weightsHydrated &&
         liftSessionsHydrated &&
         customExercisesHydrated &&
+        machineSetupsHydrated &&
         progressPhotosHydrated &&
         bloodworkDrawsHydrated &&
         siteLogsHydrated &&
@@ -721,6 +733,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setLiftSessions,
       customExercises,
       setCustomExercises,
+      machineSetups,
+      setMachineSetups,
       progressPhotos,
       setProgressPhotos,
       bloodworkDraws,
@@ -761,6 +775,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       weightsHydrated,
       liftSessionsHydrated,
       customExercisesHydrated,
+      machineSetupsHydrated,
       progressPhotosHydrated,
       bloodworkDrawsHydrated,
       siteLogsHydrated,

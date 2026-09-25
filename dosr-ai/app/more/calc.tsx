@@ -328,156 +328,6 @@ function ReconCalc({
 
   return (
     <View style={{ gap: 12 }}>
-      {/* Result card */}
-      <Animated.View
-        entering={stagger(0)}
-        style={{
-          backgroundColor: colors.cardHi,
-          borderWidth: 1,
-          borderColor: colors.emLine,
-          borderRadius: 16,
-          paddingTop: 20,
-          paddingHorizontal: 18,
-          paddingBottom: 16,
-          alignItems: 'center',
-        }}
-      >
-        <Text
-          style={{
-            fontSize: 10,
-            color: colors.em,
-            fontWeight: '700',
-            fontFamily: fonts.bold,
-            letterSpacing: 1.2,
-            textTransform: 'uppercase',
-            marginBottom: 4,
-          }}
-        >
-          Draw Volume
-        </Text>
-        {valid ? (
-          <AnimatedNumber
-            value={mlDraw}
-            format={(n) => n.toFixed(3)}
-            style={{
-              fontSize: 50,
-              fontWeight: '800',
-              color: colors.white,
-              fontFamily: fonts.bold,
-              letterSpacing: -2,
-            }}
-          />
-        ) : (
-          <Text
-            style={{
-              fontSize: 50,
-              fontWeight: '800',
-              color: colors.white,
-              fontFamily: fonts.bold,
-              letterSpacing: -2,
-            }}
-          >
-            —
-          </Text>
-        )}
-        <Text
-          style={{ fontSize: 11, color: colors.mutedHi, marginTop: 4, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: 0.66 }}
-        >
-          mL per dose
-        </Text>
-        {valid && (
-          <View
-            style={{
-              marginTop: 10,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              paddingVertical: 5,
-              paddingHorizontal: 12,
-              borderRadius: 8,
-              backgroundColor: colors.emDim,
-              borderWidth: 1,
-              borderColor: colors.emLine,
-            }}
-          >
-            <Text style={{ fontSize: 11, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>
-              <AnimatedNumber value={concPerMl / 1000} format={(n) => n.toFixed(2)} /> mg/mL
-            </Text>
-            <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: colors.em }} />
-            <Text style={{ fontSize: 11, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>
-              <AnimatedNumber value={concPerMl} /> mcg/mL
-            </Text>
-          </View>
-        )}
-      </Animated.View>
-
-      {/* Syringe selector */}
-      <Animated.View entering={stagger(1)}>
-        <Text style={LS}>Choose syringe</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {allSyr.map((s) => {
-            const sel = activeSyr === s.id;
-            const display =
-              s.units !== undefined
-                ? `${valid ? s.units.toFixed(s.units < 10 ? 2 : 1) : '—'} u`
-                : `${valid ? mlDraw.toFixed(3) : '—'} mL`;
-            return (
-              <Pressable
-                key={s.id}
-                onPress={() => setActiveSyr(s.id)}
-                style={{
-                  width: '48.5%',
-                  backgroundColor: sel ? colors.emDim : colors.card,
-                  borderWidth: 1,
-                  borderColor: sel ? colors.em : !s.fits && valid ? colors.redLine : colors.border,
-                  borderRadius: 10,
-                  paddingVertical: 9,
-                  paddingHorizontal: 11,
-                  opacity: !s.fits && valid ? 0.55 : 1,
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 10,
-                    color: sel ? colors.em : colors.mutedHi,
-                    fontWeight: '700',
-                    fontFamily: fonts.bold,
-                    letterSpacing: 0.4,
-                    marginBottom: 2,
-                  }}
-                >
-                  {s.l}
-                </Text>
-                <Text
-                  style={{
-                    fontSize: 14,
-                    color: colors.white,
-                    fontWeight: '700',
-                    fontFamily: fonts.mono,
-                  }}
-                >
-                  {display}
-                </Text>
-                {s.dif && (
-                  <Text
-                    style={{
-                      fontSize: 8,
-                      color: colors.amber,
-                      fontWeight: '600',
-                      fontFamily: fonts.regular,
-                      letterSpacing: 0.32,
-                      marginTop: 1,
-                    }}
-                  >
-                    different calibration
-                  </Text>
-                )}
-              </Pressable>
-            );
-          })}
-        </View>
-      </Animated.View>
-
       {/* Visual syringe */}
       <Animated.View
         entering={stagger(2)}
@@ -714,6 +564,156 @@ function ReconCalc({
           </View>
         </View>
       )}
+
+      {/* Result card */}
+      <Animated.View
+        entering={stagger(0)}
+        style={{
+          backgroundColor: colors.cardHi,
+          borderWidth: 1,
+          borderColor: colors.emLine,
+          borderRadius: 16,
+          paddingTop: 20,
+          paddingHorizontal: 18,
+          paddingBottom: 16,
+          alignItems: 'center',
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 10,
+            color: colors.em,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            letterSpacing: 1.2,
+            textTransform: 'uppercase',
+            marginBottom: 4,
+          }}
+        >
+          Draw Volume
+        </Text>
+        {valid ? (
+          <AnimatedNumber
+            value={mlDraw}
+            format={(n) => n.toFixed(3)}
+            style={{
+              fontSize: 50,
+              fontWeight: '800',
+              color: colors.white,
+              fontFamily: fonts.bold,
+              letterSpacing: -2,
+            }}
+          />
+        ) : (
+          <Text
+            style={{
+              fontSize: 50,
+              fontWeight: '800',
+              color: colors.white,
+              fontFamily: fonts.bold,
+              letterSpacing: -2,
+            }}
+          >
+            —
+          </Text>
+        )}
+        <Text
+          style={{ fontSize: 11, color: colors.mutedHi, marginTop: 4, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: 0.66 }}
+        >
+          mL per dose
+        </Text>
+        {valid && (
+          <View
+            style={{
+              marginTop: 10,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              paddingVertical: 5,
+              paddingHorizontal: 12,
+              borderRadius: 8,
+              backgroundColor: colors.emDim,
+              borderWidth: 1,
+              borderColor: colors.emLine,
+            }}
+          >
+            <Text style={{ fontSize: 11, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>
+              <AnimatedNumber value={concPerMl / 1000} format={(n) => n.toFixed(2)} /> mg/mL
+            </Text>
+            <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: colors.em }} />
+            <Text style={{ fontSize: 11, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>
+              <AnimatedNumber value={concPerMl} /> mcg/mL
+            </Text>
+          </View>
+        )}
+      </Animated.View>
+
+      {/* Syringe selector */}
+      <Animated.View entering={stagger(1)}>
+        <Text style={LS}>Choose syringe</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {allSyr.map((s) => {
+            const sel = activeSyr === s.id;
+            const display =
+              s.units !== undefined
+                ? `${valid ? s.units.toFixed(s.units < 10 ? 2 : 1) : '—'} u`
+                : `${valid ? mlDraw.toFixed(3) : '—'} mL`;
+            return (
+              <Pressable
+                key={s.id}
+                onPress={() => setActiveSyr(s.id)}
+                style={{
+                  width: '48.5%',
+                  backgroundColor: sel ? colors.emDim : colors.card,
+                  borderWidth: 1,
+                  borderColor: sel ? colors.em : !s.fits && valid ? colors.redLine : colors.border,
+                  borderRadius: 10,
+                  paddingVertical: 9,
+                  paddingHorizontal: 11,
+                  opacity: !s.fits && valid ? 0.55 : 1,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 10,
+                    color: sel ? colors.em : colors.mutedHi,
+                    fontWeight: '700',
+                    fontFamily: fonts.bold,
+                    letterSpacing: 0.4,
+                    marginBottom: 2,
+                  }}
+                >
+                  {s.l}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 14,
+                    color: colors.white,
+                    fontWeight: '700',
+                    fontFamily: fonts.mono,
+                  }}
+                >
+                  {display}
+                </Text>
+                {s.dif && (
+                  <Text
+                    style={{
+                      fontSize: 8,
+                      color: colors.amber,
+                      fontWeight: '600',
+                      fontFamily: fonts.regular,
+                      letterSpacing: 0.32,
+                      marginTop: 1,
+                    }}
+                  >
+                    different calibration
+                  </Text>
+                )}
+              </Pressable>
+            );
+          })}
+        </View>
+      </Animated.View>
     </View>
   );
 }

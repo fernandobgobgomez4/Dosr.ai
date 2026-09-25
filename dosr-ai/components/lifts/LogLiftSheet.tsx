@@ -1,0 +1,1539 @@
+// Log a lift — the bottom sheet for logging or editing one lift session, plus
+// the custom-exercise sheet it opens. Moved out of app/more/progress.tsx
+// (2026-09-24). The picker leads with Recent; sets are built one at a time
+// (weight, centred reps, Add set) with Last time, Go ↑ and live PR pace.
+import React, { useRef, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useTheme } from '../../lib/ThemeContext';
+import { haptic } from '../../lib/haptics';
+import { fonts } from '../../lib/theme';
+import { Icon } from '../Icon';
+import { DatePickerField } from '../DatePickerField';
+import { Bounce } from '../Bounce';
+import {
+  LIFT_EXERCISES,
+  LIFT_EQUIP_LABEL,
+  estimate1RM,
+  sessionVolume,
+  sessionBest1RM,
+  type CustomExercise,
+  type LiftSession,
+  type LiftSet,
+} from '../../lib/lifts';
+import { localDateStr } from '../../lib/dates';
+import { useAppData } from '../../lib/AppDataContext';
+import { routeFor } from '../../lib/liftLoaders';
+import { barsFor, barbellTotal, plateUnit, splitBarbell, splitPerSide } from '../../lib/plates';
+import { BarbellLoader, type LoadedPlate } from './BarbellLoader';
+import { DumbbellLoader } from './DumbbellLoader';
+import { HornLoader } from './HornLoader';
+import { MachineDrawing } from './MachineDrawing';
+import { StackLoader, STACK_ADDONS, STACK_STEPS, stackCount } from './StackLoader';
+
+const kgToLb = (kg: number) => kg * 2.20462;
+const lbToKg = (lb: number) => lb / 2.20462;
+const todayStr = () => localDateStr();
+
+// ── Custom exercise bottom sheet ─────────────────────────────────────────────
+const MUSCLES = [
+  'Chest', 'Shoulders', 'Triceps', 'Back', 'Biceps', 'Forearms', 'Quads',
+  'Hamstrings', 'Glutes', 'Calves', 'Core', 'Cardio', 'Other',
+];
+const EQUIPS = [
+  { id: 'barbell', l: 'Barbell' },
+  { id: 'dumbbell', l: 'Dumbbell' },
+  { id: 'machine', l: 'Machine' },
+  { id: 'cable', l: 'Cable' },
+  { id: 'bw', l: 'Bodyweight' },
+];
+
+function CustomExerciseSheet({
+  onClose,
+  onSave,
+}: {
+  onClose: () => void;
+  onSave: (ex: CustomExercise) => void;
+}) {
+  const { colors } = useTheme();
+  const [name, setName] = useState('');
+  const [muscle, setMuscle] = useState('Chest');
+  const [equip, setEquip] = useState('barbell');
+  const valid = name.trim().length >= 2;
+
+  const muscleToCat = (m: string) =>
+    ['Chest', 'Shoulders', 'Triceps'].includes(m)
+      ? 'push'
+      : ['Back', 'Biceps', 'Forearms'].includes(m)
+        ? 'pull'
+        : ['Quads', 'Hamstrings', 'Glutes', 'Calves'].includes(m)
+          ? 'legs'
+          : 'core';
+
+  const save = () => {
+    if (!valid) return;
+    haptic('medium');
+    onSave({
+      id: `cu_${Date.now()}`,
+      l: name.trim(),
+      cat: muscleToCat(muscle),
+      muscle,
+      equip,
+    });
+  };
+
+  const labelStyle = {
+    fontSize: 10,
+    color: colors.mutedHi,
+    fontWeight: '700' as const,
+    fontFamily: fonts.bold,
+    letterSpacing: 1,
+    textTransform: 'uppercase' as const,
+    marginBottom: 6,
+  };
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+          <Pressable style={{ flex: 1 }} onPress={onClose} />
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderWidth: 1,
+              borderColor: colors.border,
+              maxHeight: '85%',
+            }}
+          >
+            <ScrollView
+              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View
+                style={{
+                  width: 40,
+                  height: 4,
+                  borderRadius: 2,
+                  backgroundColor: colors.border,
+                  alignSelf: 'center',
+                  marginBottom: 16,
+                }}
+              />
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  marginBottom: 18,
+                }}
+              >
+                <View>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      color: colors.mutedHi,
+                      fontWeight: '600',
+                      fontFamily: fonts.bold,
+                      letterSpacing: 1.1,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    Custom
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 22,
+                      fontWeight: '800',
+                      color: colors.white,
+                      fontFamily: fonts.bold,
+                      letterSpacing: -0.55,
+                      marginTop: 2,
+                    }}
+                  >
+                    Add exercise
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={onClose}
+                  hitSlop={6}
+                  style={{
+                    backgroundColor: colors.sub,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 9,
+                    width: 36,
+                    height: 36,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="x" size={14} color={colors.muted} />
+                </Pressable>
+              </View>
+
+              <View style={{ marginBottom: 14 }}>
+                <Text style={labelStyle}>Exercise name</Text>
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="e.g. Cable Pullover, Trap Bar Carry"
+                  placeholderTextColor={colors.muted}
+                  autoFocus
+                  style={{
+                    backgroundColor: colors.bg,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 10,
+                    paddingVertical: 11,
+                    paddingHorizontal: 13,
+                    color: colors.white,
+                    fontSize: 13.5,
+                    fontFamily: fonts.regular,
+                    fontWeight: '500',
+                  }}
+                />
+              </View>
+
+              <View style={{ marginBottom: 14 }}>
+                <Text style={labelStyle}>Muscle group</Text>
+                <View style={{ flexDirection: 'row', gap: 5, flexWrap: 'wrap' }}>
+                  {MUSCLES.map((m) => {
+                    const sel = muscle === m;
+                    return (
+                      <Pressable
+                        key={m}
+                        onPress={() => setMuscle(m)}
+                        hitSlop={6}
+                        style={{
+                          backgroundColor: sel ? colors.emDim : colors.card,
+                          borderWidth: 1,
+                          borderColor: sel ? colors.emLine : colors.border,
+                          borderRadius: 8,
+                          paddingVertical: 9,
+                          paddingHorizontal: 12,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 11.5,
+                            fontWeight: '700',
+                            fontFamily: fonts.bold,
+                            color: sel ? colors.em : colors.text,
+                          }}
+                        >
+                          {m}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={{ marginBottom: 18 }}>
+                <Text style={labelStyle}>Equipment</Text>
+                <View style={{ flexDirection: 'row', gap: 5 }}>
+                  {EQUIPS.map((eq) => {
+                    const sel = equip === eq.id;
+                    return (
+                      <Pressable
+                        key={eq.id}
+                        onPress={() => setEquip(eq.id)}
+                        hitSlop={6}
+                        style={{
+                          flex: 1,
+                          backgroundColor: sel ? colors.emDim : colors.card,
+                          borderWidth: 1,
+                          borderColor: sel ? colors.emLine : colors.border,
+                          borderRadius: 8,
+                          paddingVertical: 10,
+                          paddingHorizontal: 2,
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: '700',
+                            fontFamily: fonts.bold,
+                            color: sel ? colors.em : colors.text,
+                          }}
+                        >
+                          {eq.l}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <Bounce
+                onPress={save}
+                disabled={!valid}
+                haptic={null}
+                style={{
+                  backgroundColor: valid ? colors.em : colors.sub,
+                  paddingVertical: 16,
+                  minHeight: 52,
+                  borderRadius: 11,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 7,
+                }}
+              >
+                {valid && <Icon name="check" size={15} color="#000" strokeWidth={3} />}
+                <Text
+                  style={{
+                    fontSize: 15,
+                    fontWeight: '800',
+                    fontFamily: fonts.bold,
+                    color: valid ? '#000' : colors.muted,
+                    letterSpacing: -0.13,
+                  }}
+                >
+                  Save exercise
+                </Text>
+              </Bounce>
+            </ScrollView>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+// ── Log lift bottom sheet ────────────────────────────────────────────────────
+const EQUIP_FILTERS = [
+  { id: 'all', l: 'All' },
+  { id: 'barbell', l: 'Barbell' },
+  { id: 'dumbbell', l: 'Dumbbell' },
+  { id: 'machine', l: 'Machine' },
+  { id: 'cable', l: 'Cable' },
+  { id: 'bw', l: 'Bodyweight' },
+];
+
+export function LogLiftSheet({
+  unitSystem,
+  customExercises,
+  addCustomExercise,
+  sessions,
+  initial,
+  startExerciseId,
+  onClose,
+  onSave,
+}: {
+  unitSystem: string;
+  customExercises: CustomExercise[];
+  addCustomExercise: (ex: CustomExercise) => void;
+  // Every logged session, for Recent, Last time, "n× logged" and PR checks.
+  sessions: LiftSession[];
+  initial?: LiftSession;
+  // Open straight on this lift (the lift detail's "Log <lift>" button).
+  startExerciseId?: string;
+  onClose: () => void;
+  onSave: (session: Omit<LiftSession, 'id'>) => void;
+}) {
+  const { colors } = useTheme();
+  const { machineSetups, setMachineSetups } = useAppData();
+  const isImperial = unitSystem === 'imperial';
+  const unitP = plateUnit(unitSystem);
+  const weightUnit = isImperial ? 'lb' : 'kg';
+  // One tap of the weight stepper and "Go ↑": the smallest pair of plates.
+  const step = isImperial ? 5 : 2.5;
+  const toDisplay = (kg: number) => (isImperial ? kgToLb(kg) : kg);
+  const toKg = (display: number) => (isImperial ? lbToKg(display) : display);
+  const shown = (kg: number) => Math.round(toDisplay(kg) * 10) / 10;
+
+  // Sessions other than the one being edited: what "before" means.
+  const history = sessions.filter((s) => s.id !== initial?.id);
+  const byNewest = (a: LiftSession, b: LiftSession) =>
+    b.date.localeCompare(a.date) || b.id.localeCompare(a.id);
+  const lastSessionOf = (id: string) => history.filter((s) => s.exerciseId === id).sort(byNewest)[0];
+  // The set that best shows the session: highest estimated 1RM.
+  const topSet = (s: LiftSession | undefined) =>
+    s?.sets.reduce<LiftSet | undefined>(
+      (best, x) => (!best || estimate1RM(x.weight, x.reps) > estimate1RM(best.weight, best.reps) ? x : best),
+      undefined,
+    );
+  const fmtSet = (x: LiftSet) => (x.weight > 0 ? `${shown(x.weight)}×${x.reps}` : `bw×${x.reps}`);
+
+  const [exerciseId, setExerciseId] = useState(initial?.exerciseId ?? startExerciseId ?? history.slice().sort(byNewest)[0]?.exerciseId ?? 'bench');
+  const [date, setDate] = useState(initial?.date ?? todayStr());
+  // Committed sets, in display units.
+  const [sets, setSets] = useState<{ weight: number; reps: number }[]>(
+    initial ? initial.sets.map((x) => ({ weight: shown(x.weight), reps: x.reps })) : [],
+  );
+  // The set being built. Starts from the last set logged, or last time's top set.
+  const seed = (id: string) => {
+    const t = topSet(lastSessionOf(id));
+    return { weight: t && t.weight > 0 ? String(shown(t.weight)) : '', reps: t?.reps ?? 8 };
+  };
+  const firstSeed = initial?.sets.length
+    ? { weight: String(shown(initial.sets[initial.sets.length - 1].weight) || ''), reps: initial.sets[initial.sets.length - 1].reps }
+    : seed(initial?.exerciseId ?? exerciseId);
+  const [weightText, setWeightText] = useState(firstSeed.weight === '0' ? '' : firstSeed.weight);
+  const [reps, setReps] = useState(firstSeed.reps);
+
+  // ── Loaders ────────────────────────────────────────────────────────────────
+  // Which loader an exercise opens (lib/liftLoaders). Barbell and Smith lifts
+  // load plates on a drawn bar; the rest keep the weight field until their
+  // loaders land.
+  const exById = (id: string) =>
+    LIFT_EXERCISES.find((e) => e.id === id) ?? customExercises.find((e) => e.id === id);
+  const loaderFor = (id: string) => routeFor(exById(id), machineSetups[id]?.loader).loader;
+  const barOptionsFor = (id: string) => barsFor(id, unitP);
+  // The bar this exercise used last time, if it's one this unit offers.
+  const barFor = (id: string) => {
+    const saved = machineSetups[id]?.bar;
+    return saved != null && barOptionsFor(id).includes(saved) ? saved : barOptionsFor(id)[0];
+  };
+  const plateId = useRef(1);
+  // A total as plates on `bar`, or null when real plates can't make it exactly.
+  const asPlates = (total: number, b: number): LoadedPlate[] | null => {
+    if (!(total >= b)) return null;
+    const { plates: p, remainder } = splitBarbell(unitP, total, b);
+    return remainder > 0.001 ? null : p.map((w) => ({ id: plateId.current++, w }));
+  };
+  const startEx = initial?.exerciseId ?? exerciseId;
+  const startW = parseFloat(firstSeed.weight) || 0;
+  const [bar, setBar] = useState(() => barFor(startEx));
+  const [plates, setPlates] = useState<LoadedPlate[]>(
+    () => (startW > 0 ? asPlates(startW, barFor(startEx)) : null) ?? [],
+  );
+  const [newestPlate, setNewestPlate] = useState<number | null>(null);
+  // "Type it": an odd weight, or a preference, switches the bar off for this set.
+  // Pin stacks (cables, selectorised machines): the plate size is remembered
+  // per machine; a total becomes a pin position plus an add-on.
+  const stepFor = (id: string) => {
+    const saved = machineSetups[id]?.stackStep;
+    return STACK_STEPS[unitP].some((x) => x.step === saved) ? (saved as number) : STACK_STEPS[unitP][0].step;
+  };
+  const asStack = (total: number, step: number) => {
+    for (const addon of STACK_ADDONS[unitP]) {
+      const pin = (total - addon) / step;
+      if (Math.abs(pin - Math.round(pin)) < 1e-6 && pin >= 1 && pin <= stackCount(unitP, step)) {
+        return { pin: Math.round(pin), step, addon };
+      }
+    }
+    return null;
+  };
+  const [stack, setStack] = useState(() => {
+    const st = stepFor(startEx);
+    return (startW > 0 ? asStack(startW, st) : null) ?? { pin: 1, step: st, addon: 0 };
+  });
+  // Plate-loaded machines: plates on one horn (the other matches), plus an
+  // optional sled weight that is logged but never counts toward a PR.
+  const SLED = unitP === 'lb' ? 100 : 45;
+  const asHorn = (total: number): LoadedPlate[] | null => {
+    if (!(total > 0)) return null;
+    const { plates: p, remainder } = splitPerSide(unitP, total / 2);
+    return remainder > 0.001 ? null : p.map((w) => ({ id: plateId.current++, w }));
+  };
+  const [horn, setHorn] = useState<LoadedPlate[]>(
+    () => (startW > 0 && loaderFor(startEx) === 'plates' ? asHorn(startW) : null) ?? [],
+  );
+  const [sledOn, setSledOn] = useState(false);
+  // Can the current loader make this total exactly?
+  const canMake = (id: string, w: number, b = bar) =>
+    loaderFor(id) === 'barbell'
+      ? asPlates(w, b) !== null
+      : loaderFor(id) === 'stack'
+        ? asStack(w, stepFor(id)) !== null
+        : loaderFor(id) === 'plates'
+          ? asHorn(w) !== null
+          : true;
+  const [typed, setTyped] = useState(() => startW > 0 && !canMake(startEx, startW, barFor(startEx)));
+  const [notes, setNotes] = useState(initial?.notes ?? '');
+  const [search, setSearch] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [equipFilter, setEquipFilter] = useState('all');
+  const [showCustom, setShowCustom] = useState(false);
+
+  const allExercises = [
+    ...LIFT_EXERCISES,
+    ...customExercises.map((e) => ({ ...e, custom: true })),
+  ];
+  const exercise = allExercises.find((e) => e.id === exerciseId);
+  const matches = (e: { l: string; muscle: string; equip: string }) => {
+    if (equipFilter !== 'all' && e.equip !== equipFilter) return false;
+    if (!search) return true;
+    const q = search.toLowerCase();
+    return (
+      e.l.toLowerCase().includes(q) ||
+      e.muscle.toLowerCase().includes(q) ||
+      (LIFT_EQUIP_LABEL[e.equip] || '').toLowerCase().includes(q)
+    );
+  };
+  const filteredExercises = allExercises.filter(matches);
+  const loggedCount = history.reduce<Record<string, number>>((acc, s) => {
+    acc[s.exerciseId] = (acc[s.exerciseId] ?? 0) + 1;
+    return acc;
+  }, {});
+
+  // Recent: the latest session per exercise, newest first, top four — so a lift
+  // you do every week is one tap away without searching or scrolling.
+  const recent: { ex: (typeof allExercises)[number]; last: LiftSession }[] = [];
+  for (const s of history.slice().sort(byNewest)) {
+    if (recent.length >= 4) break;
+    if (recent.some((r) => r.ex.id === s.exerciseId)) continue;
+    const ex = allExercises.find((e) => e.id === s.exerciseId);
+    if (ex && matches(ex)) recent.push({ ex, last: s });
+  }
+  const ago = (d: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}/.test(d)) return '';
+    const days = Math.round(
+      (new Date(`${todayStr()}T00:00:00`).getTime() - new Date(`${d}T00:00:00`).getTime()) / 86400000,
+    );
+    return days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? `${days}d ago` : d.slice(5).replace('-', '/');
+  };
+
+  const pickExercise = (id: string) => {
+    setExerciseId(id);
+    setPickerOpen(false);
+    setSearch('');
+    // A new log starts the builder from this lift's last top set.
+    const b = barFor(id);
+    setBar(b);
+    if (!initial && sets.length === 0) {
+      const s = seed(id);
+      setReps(s.reps);
+      applyWeight(parseFloat(s.weight) || 0, id, b);
+    } else {
+      applyWeight(onBar ? barbellTotal(bar, plates.map((p) => p.w)) : parseFloat(weightText) || 0, id, b);
+    }
+  };
+
+  const isBodyweight = exercise?.equip === 'bw';
+  const loader = loaderFor(exerciseId);
+  const onBar = loader === 'barbell' && !typed;
+  const onStack = loader === 'stack' && !typed;
+  const onRack = loader === 'dumbbell';
+  const onHorn = loader === 'plates' && !typed;
+  const hornPlates = horn.reduce((sum, p) => sum + p.w, 0) * 2;
+  const family = routeFor(exById(exerciseId), machineSetups[exerciseId]?.loader).family;
+  const builderWeight = onBar
+    ? barbellTotal(bar, plates.map((p) => p.w))
+    : onStack
+      ? stack.pin * stack.step + stack.addon
+      : onHorn
+        ? hornPlates + (sledOn ? SLED : 0)
+        : parseFloat(weightText);
+  const builderOk =
+    reps > 0 &&
+    (onBar || onStack || onHorn ? builderWeight > 0 : isBodyweight ? weightText.trim() === '' || !isNaN(builderWeight) : builderWeight > 0);
+  const builderSet = { weight: isNaN(builderWeight) ? 0 : builderWeight, reps };
+
+  // PRs are judged against every other session of this exercise.
+  const priorBestKg = Math.max(
+    0,
+    ...history.filter((s) => s.exerciseId === exerciseId).map((s) => sessionBest1RM(s.sets)),
+  );
+  const est = (x: { weight: number; reps: number }) => estimate1RM(toKg(x.weight), x.reps);
+  const builderEst = builderOk ? est(builderSet) : 0;
+  // The sled is logged but never makes a PR: judge plate-loaded sets on plates.
+  const prEst = onHorn && sledOn ? est({ weight: hornPlates, reps }) : builderEst;
+  const prPace = priorBestKg > 0 && prEst > priorBestKg;
+
+  const lastTime = lastSessionOf(exerciseId);
+  const lastTop = topSet(lastTime);
+  // Sets the builder's weight for the current (or given) lift: as plates when
+  // the lift is on a bar and real plates make it, otherwise as a typed number.
+  function applyWeight(w: number, id = exerciseId, b = bar) {
+    setWeightText(w > 0 ? String(w) : '');
+    setNewestPlate(null);
+    const kind = loaderFor(id);
+    if (kind === 'barbell') {
+      const p = w > 0 ? asPlates(w, b) : [];
+      if (p) setPlates(p);
+      setTyped(!p);
+    } else if (kind === 'stack') {
+      const st = stepFor(id);
+      const next = w > 0 ? asStack(w, st) : { pin: 1, step: st, addon: 0 };
+      if (next) setStack(next);
+      setTyped(!next);
+    } else if (kind === 'plates') {
+      const h = w > 0 ? asHorn(w) : [];
+      if (h) setHorn(h);
+      setSledOn(false);
+      setTyped(!h);
+    } else {
+      setTyped(false);
+    }
+  }
+  const load = (w: number, r: number) => {
+    haptic('tick');
+    applyWeight(w);
+    setReps(r);
+  };
+  const nudgeWeight = (dir: 1 | -1) => {
+    haptic('tick');
+    const next = Math.max(0, Math.round(((isNaN(builderWeight) ? 0 : builderWeight) + dir * step) * 100) / 100);
+    setWeightText(next > 0 ? String(next) : '');
+  };
+  const addSet = () => {
+    if (!builderOk) return;
+    haptic('light');
+    setSets((prev) => [...prev, builderSet]);
+  };
+  const removeSet = (i: number) => setSets((prev) => prev.filter((_, idx) => idx !== i));
+
+  // Saving with nothing added but a valid set in the builder logs that set, so
+  // "Save" never silently drops what's on screen.
+  const toSave = sets.length > 0 ? sets : builderOk ? [builderSet] : [];
+  const validSets: LiftSet[] = toSave.map((x) => ({
+    weight: parseFloat(toKg(x.weight).toFixed(2)),
+    reps: x.reps,
+  }));
+  const canSave = validSets.length > 0;
+  const previewBest = sessionBest1RM(validSets);
+  const previewVol = sessionVolume(validSets);
+  // A PR tag on each committed set that beats everything before it.
+  let running = priorBestKg;
+  const setRows = sets.map((x) => {
+    const e = est(x);
+    const pr = priorBestKg > 0 && e > running;
+    running = Math.max(running, e);
+    return { ...x, pr };
+  });
+
+  const save = () => {
+    if (!canSave) return;
+    haptic('success');
+    // Remember the bar for next time when it isn't the standard one (a lighter
+    // bar, or a Smith machine's).
+    if (loader === 'barbell' && (bar !== barOptionsFor(exerciseId)[0] || machineSetups[exerciseId]?.bar != null)) {
+      setMachineSetups((prev) => ({
+        ...prev,
+        [exerciseId]: { ...prev[exerciseId], settings: prev[exerciseId]?.settings ?? {}, bar, updatedAt: new Date().toISOString() },
+      }));
+    }
+    if (loader === 'stack' && (stack.step !== STACK_STEPS[unitP][0].step || machineSetups[exerciseId]?.stackStep != null)) {
+      setMachineSetups((prev) => ({
+        ...prev,
+        [exerciseId]: { ...prev[exerciseId], settings: prev[exerciseId]?.settings ?? {}, stackStep: stack.step, updatedAt: new Date().toISOString() },
+      }));
+    }
+    onSave({ date, exerciseId, sets: validSets, notes });
+  };
+
+  // Top right of every loader panel: PR pace when the set would beat your
+  // best, otherwise the set's estimated 1RM.
+  // One real step up on the loader in use: the next plate on a pin stack,
+  // otherwise the smallest pair of plates (5 lb / 2.5 kg).
+  const goStep = loader === 'stack' ? stack.step : step;
+  const noteEl = prPace ? (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: colors.em,
+        borderRadius: 999,
+        paddingVertical: 3,
+        paddingHorizontal: 8,
+      }}
+    >
+      <Icon name="star" size={10} color="#000" strokeWidth={2.6} />
+      <Text style={{ fontSize: 10, fontWeight: '800', fontFamily: fonts.bold, color: '#000' }}>PR pace</Text>
+    </View>
+  ) : builderEst > 0 ? (
+    <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>
+      est. 1RM {Math.round(toDisplay(builderEst))}
+      {weightUnit}
+    </Text>
+  ) : null;
+  const inPanel = onBar || onStack || onHorn || onRack;
+  const drawingEl = family ? <MachineDrawing family={family} name={exercise?.l ?? ''} caption={false} /> : null;
+
+  const IS = {
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 9,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    color: colors.white,
+    fontSize: 13,
+    fontFamily: fonts.regular,
+    fontWeight: '500' as const,
+  };
+  const LS = {
+    fontSize: 10,
+    color: colors.mutedHi,
+    fontWeight: '700' as const,
+    fontFamily: fonts.bold,
+    letterSpacing: 1,
+    textTransform: 'uppercase' as const,
+    marginBottom: 5,
+  };
+  const stepBtn = {
+    width: 52,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  };
+  const stepTxt = { fontSize: 22, color: colors.white, fontFamily: fonts.bold, fontWeight: '700' as const };
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+          <Pressable style={{ flex: 1 }} onPress={onClose} />
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderWidth: 1,
+              borderColor: colors.border,
+              maxHeight: '92%',
+            }}
+          >
+            <ScrollView
+              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View
+                style={{
+                  width: 40,
+                  height: 4,
+                  borderRadius: 2,
+                  backgroundColor: colors.border,
+                  alignSelf: 'center',
+                  marginBottom: 16,
+                }}
+              />
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  marginBottom: 14,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      color: colors.mutedHi,
+                      fontWeight: '600',
+                      fontFamily: fonts.bold,
+                      letterSpacing: 1.1,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {initial ? 'Edit lift' : 'Log lift'}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 19,
+                      fontWeight: '800',
+                      color: colors.white,
+                      fontFamily: fonts.bold,
+                      letterSpacing: -0.475,
+                      marginTop: 2,
+                    }}
+                  >
+                    {pickerOpen ? 'Choose exercise' : exercise?.l || 'Pick an exercise'}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={onClose}
+                  hitSlop={6}
+                  accessibilityLabel="Close"
+                  style={{
+                    backgroundColor: colors.sub,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 9,
+                    width: 36,
+                    height: 36,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="x" size={13} color={colors.muted} />
+                </Pressable>
+              </View>
+
+              {pickerOpen ? (
+                <>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 9 }}>
+                    <Pressable
+                      onPress={() => {
+                        setPickerOpen(false);
+                        setSearch('');
+                      }}
+                      hitSlop={6}
+                      style={{
+                        backgroundColor: colors.card,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        borderRadius: 8,
+                        paddingVertical: 12,
+                        paddingHorizontal: 16,
+                        minHeight: 44,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <Icon name="chevL" size={11} color={colors.mutedHi} />
+                      <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.mutedHi }}>
+                        Back
+                      </Text>
+                    </Pressable>
+                    <TextInput
+                      value={search}
+                      onChangeText={setSearch}
+                      placeholder="Search exercises, muscle, equipment…"
+                      placeholderTextColor={colors.muted}
+                      style={[IS, { flex: 1, paddingVertical: 9 }]}
+                    />
+                  </View>
+
+                  {/* Equipment filters: an even 3 × 2 grid */}
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+                    {EQUIP_FILTERS.map((f) => {
+                      const sel = equipFilter === f.id;
+                      return (
+                        <Pressable
+                          key={f.id}
+                          onPress={() => setEquipFilter(f.id)}
+                          style={{
+                            flexBasis: '31%',
+                            flexGrow: 1,
+                            minHeight: 40,
+                            backgroundColor: sel ? colors.em : colors.card,
+                            borderWidth: 1,
+                            borderColor: sel ? colors.em : colors.border,
+                            borderRadius: 8,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 12.5,
+                              fontWeight: '700',
+                              fontFamily: fonts.bold,
+                              color: sel ? '#000' : colors.mutedHi,
+                            }}
+                          >
+                            {f.l}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+
+                  {/* Recent: the lifts you actually do, first */}
+                  {recent.length > 0 && (
+                    <View style={{ marginBottom: 12 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 7 }}>
+                        <Icon name="clock" size={11} color={colors.em} strokeWidth={2.4} />
+                        <Text style={[LS, { color: colors.em, marginBottom: 0 }]}>Recent</Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                        {recent.map(({ ex, last }, i) => {
+                          const t = topSet(last);
+                          return (
+                            <Pressable
+                              key={ex.id}
+                              onPress={() => pickExercise(ex.id)}
+                              style={{
+                                flexBasis: '47%',
+                                flexGrow: 1,
+                                minHeight: 72,
+                                backgroundColor: colors.card,
+                                borderWidth: 1,
+                                borderColor: i === 0 && !search && equipFilter === 'all' ? colors.emLine : colors.border,
+                                borderRadius: 12,
+                                paddingVertical: 10,
+                                paddingHorizontal: 11,
+                                justifyContent: 'space-between',
+                                gap: 6,
+                              }}
+                            >
+                              <Text
+                                numberOfLines={2}
+                                style={{ fontSize: 12.5, fontWeight: '800', fontFamily: fonts.bold, color: colors.white }}
+                              >
+                                {ex.l}
+                              </Text>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                                {t ? (
+                                  <View
+                                    style={{
+                                      backgroundColor: colors.surface,
+                                      borderWidth: 1,
+                                      borderColor: colors.border,
+                                      borderRadius: 5,
+                                      paddingVertical: 2,
+                                      paddingHorizontal: 6,
+                                    }}
+                                  >
+                                    <Text style={{ fontSize: 11, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>
+                                      {fmtSet(t)}
+                                    </Text>
+                                  </View>
+                                ) : (
+                                  <View />
+                                )}
+                                <Text style={{ fontSize: 9.5, fontFamily: fonts.mono, color: colors.mutedHi }}>
+                                  {ago(last.date)}
+                                </Text>
+                              </View>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  )}
+
+                  <Text style={LS}>
+                    {equipFilter === 'all' ? 'All exercises' : EQUIP_FILTERS.find((f) => f.id === equipFilter)?.l}
+                  </Text>
+                  <View style={{ gap: 5 }}>
+                    <Pressable
+                      onPress={() => setShowCustom(true)}
+                      style={{
+                        backgroundColor: colors.emDim,
+                        borderWidth: 1,
+                        borderColor: colors.emLine,
+                        borderStyle: 'dashed',
+                        borderRadius: 9,
+                        paddingVertical: 12,
+                        paddingHorizontal: 16,
+                        minHeight: 44,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <Icon name="plus" size={13} color={colors.em} strokeWidth={2.5} />
+                      <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                        Add custom exercise
+                      </Text>
+                    </Pressable>
+                    {filteredExercises.map((e) => {
+                      const isSel = e.id === exerciseId;
+                      const n = loggedCount[e.id] ?? 0;
+                      return (
+                        <Pressable
+                          key={e.id}
+                          onPress={() => pickExercise(e.id)}
+                          style={{
+                            backgroundColor: colors.card,
+                            borderWidth: 1,
+                            borderColor: isSel ? colors.emLine : colors.border,
+                            borderRadius: 9,
+                            paddingVertical: 9,
+                            paddingHorizontal: 11,
+                            minHeight: 44,
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                          }}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                              <Text
+                                style={{
+                                  fontSize: 12,
+                                  color: colors.white,
+                                  fontWeight: '700',
+                                  fontFamily: fonts.bold,
+                                  letterSpacing: -0.06,
+                                }}
+                              >
+                                {e.l}
+                              </Text>
+                              {e.custom && (
+                                <View
+                                  style={{
+                                    backgroundColor: 'rgba(167,139,250,0.15)',
+                                    borderWidth: 1,
+                                    borderColor: 'rgba(167,139,250,0.35)',
+                                    paddingVertical: 1,
+                                    paddingHorizontal: 5,
+                                    borderRadius: 3,
+                                  }}
+                                >
+                                  <Text
+                                    style={{
+                                      fontSize: 8,
+                                      color: colors.violet,
+                                      fontWeight: '700',
+                                      fontFamily: fonts.bold,
+                                      letterSpacing: 0.48,
+                                    }}
+                                  >
+                                    CUSTOM
+                                  </Text>
+                                </View>
+                              )}
+                            </View>
+                            <Text
+                              style={{
+                                fontSize: 10,
+                                color: colors.mutedHi,
+                                fontFamily: fonts.mono,
+                                marginTop: 1,
+                                fontWeight: '500',
+                              }}
+                            >
+                              {e.muscle} · {LIFT_EQUIP_LABEL[e.equip] || e.equip}
+                            </Text>
+                          </View>
+                          {n > 0 && (
+                            <Text style={{ fontSize: 9.5, color: colors.em, fontFamily: fonts.mono, fontWeight: '700' }}>
+                              {n}× logged
+                            </Text>
+                          )}
+                          {isSel && <Icon name="check" size={13} color={colors.em} strokeWidth={2.5} />}
+                        </Pressable>
+                      );
+                    })}
+                    {filteredExercises.length === 0 && (
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          color: colors.mutedHi,
+                          textAlign: 'center',
+                          paddingVertical: 24,
+                          fontFamily: fonts.regular,
+                        }}
+                      >
+                        No exercises match &quot;{search}&quot;
+                      </Text>
+                    )}
+                  </View>
+                </>
+              ) : (
+                <View style={{ gap: 12 }}>
+                  <Pressable
+                    onPress={() => setPickerOpen(true)}
+                    style={{
+                      backgroundColor: colors.cardHi,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      borderRadius: 12,
+                      paddingVertical: 11,
+                      paddingHorizontal: 12,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                    }}
+                  >
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text
+                        style={{
+                          fontWeight: '800',
+                          color: colors.white,
+                          fontSize: 14,
+                          fontFamily: fonts.bold,
+                          letterSpacing: -0.2,
+                        }}
+                      >
+                        {exercise?.l || 'Pick exercise'}
+                      </Text>
+                      {exercise && (
+                        <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 1 }}>
+                          {exercise.muscle} · {LIFT_EQUIP_LABEL[exercise.equip] || exercise.equip}
+                        </Text>
+                      )}
+                    </View>
+                    <View
+                      style={{
+                        backgroundColor: colors.emDim,
+                        borderWidth: 1,
+                        borderColor: colors.emLine,
+                        borderRadius: 8,
+                        minHeight: 34,
+                        paddingHorizontal: 12,
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Text style={{ fontSize: 11.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                        Change
+                      </Text>
+                    </View>
+                  </Pressable>
+
+                  <View>
+                    <Text style={LS}>Date</Text>
+                    <DatePickerField value={date} onChange={setDate} />
+                  </View>
+
+                  {/* The set being built. Barbell, dumbbell, pin-stack and
+                      plate-loaded lifts get their loader's own panel (boards
+                      6-9); anything else keeps the plain weight card. */}
+                  {inPanel ? (
+                    <View style={{ gap: 6 }}>
+                      {onBar ? (
+                        <BarbellLoader
+                          unit={unitP}
+                          plates={plates}
+                          bar={bar}
+                          barOptions={barOptionsFor(exerciseId)}
+                          newestId={newestPlate}
+                          note={noteEl}
+                          onChange={(next, added) => {
+                            setPlates(next);
+                            setNewestPlate(added);
+                          }}
+                          onBar={setBar}
+                        />
+                      ) : onStack ? (
+                        <StackLoader
+                          unit={unitP}
+                          pin={stack.pin}
+                          step={stack.step}
+                          addon={stack.addon}
+                          drawing={drawingEl}
+                          note={noteEl}
+                          onChange={setStack}
+                        />
+                      ) : onHorn ? (
+                        <HornLoader
+                          unit={unitP}
+                          plates={horn}
+                          newestId={newestPlate}
+                          sled={SLED}
+                          sledOn={sledOn}
+                          drawing={drawingEl}
+                          note={noteEl}
+                          onChange={(next, added) => {
+                            setHorn(next);
+                            setNewestPlate(added);
+                          }}
+                          onSled={setSledOn}
+                        />
+                      ) : (
+                        <DumbbellLoader
+                          unit={unitP}
+                          weight={parseFloat(weightText) || 0}
+                          note={noteEl}
+                          onChange={(w) => setWeightText(w > 0 ? String(w) : '')}
+                        />
+                      )}
+                      {(loader === 'barbell' || loader === 'stack' || loader === 'plates') && (
+                        <Pressable
+                          onPress={() => {
+                            haptic('tick');
+                            if (onBar || onStack || onHorn) {
+                              setWeightText(String(builderWeight));
+                              setTyped(true);
+                            } else {
+                              applyWeight(parseFloat(weightText) || 0);
+                            }
+                          }}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center' }}
+                        >
+                          <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>
+                            {onBar || onStack || onHorn
+                              ? 'Type the weight instead'
+                              : builderWeight > 0 && !canMake(exerciseId, builderWeight)
+                                ? `${builderWeight} ${weightUnit} can't be made ${loader === 'stack' ? 'on this stack' : 'from plates'}, so it's typed`
+                                : loader === 'stack'
+                                  ? 'Set it on the stack'
+                                  : loader === 'plates'
+                                    ? 'Load it on the horns'
+                                    : 'Load it on the bar'}
+                          </Text>
+                        </Pressable>
+                      )}
+                    </View>
+                  ) : (
+                    <View
+                      style={{
+                        backgroundColor: colors.card,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        borderRadius: 14,
+                        paddingVertical: 12,
+                        paddingHorizontal: 12,
+                        gap: 10,
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <Text style={[LS, { marginBottom: 0 }]}>{isBodyweight ? 'Added weight' : 'Weight'}</Text>
+                        {noteEl}
+                      </View>
+                      {family && <MachineDrawing family={family} name={exercise?.l ?? ''} />}
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+                        <Pressable onPress={() => nudgeWeight(-1)} accessibilityLabel={`${step} ${weightUnit} lighter`} style={stepBtn}>
+                          <Text style={stepTxt}>−</Text>
+                        </Pressable>
+                        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
+                          <TextInput
+                            value={weightText}
+                            onChangeText={setWeightText}
+                            keyboardType="decimal-pad"
+                            placeholder={isBodyweight ? 'bw' : '0'}
+                            placeholderTextColor={colors.muted}
+                            accessibilityLabel={`Weight in ${weightUnit}`}
+                            style={{
+                              minWidth: 90,
+                              textAlign: 'center',
+                              fontSize: 34,
+                              fontWeight: '800',
+                              fontFamily: fonts.mono,
+                              color: colors.white,
+                              paddingVertical: 0,
+                            }}
+                          />
+                          <Text style={{ fontSize: 13, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                            {weightUnit}
+                          </Text>
+                        </View>
+                        <Pressable onPress={() => nudgeWeight(1)} accessibilityLabel={`${step} ${weightUnit} heavier`} style={stepBtn}>
+                          <Text style={stepTxt}>+</Text>
+                        </Pressable>
+                      </View>
+                      {(loader === 'barbell' || loader === 'stack' || loader === 'plates') && (
+                        <Pressable
+                          onPress={() => {
+                            haptic('tick');
+                            if (onBar || onStack || onHorn) {
+                              setWeightText(String(builderWeight));
+                              setTyped(true);
+                            } else {
+                              applyWeight(parseFloat(weightText) || 0);
+                            }
+                          }}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center' }}
+                        >
+                          <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>
+                            {onBar || onStack || onHorn
+                              ? 'Type the weight instead'
+                              : builderWeight > 0 && !canMake(exerciseId, builderWeight)
+                                ? `${builderWeight} ${weightUnit} can't be made ${loader === 'stack' ? 'on this stack' : 'from plates'}, so it's typed`
+                                : loader === 'stack'
+                                  ? 'Set it on the stack'
+                                  : loader === 'plates'
+                                    ? 'Load it on the horns'
+                                    : 'Load it on the bar'}
+                          </Text>
+                        </Pressable>
+                      )}
+                    </View>
+                  )}
+
+                  {/* Last time — repeat it, or go one step up */}
+                  {lastTime && lastTop && (
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 8,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        borderStyle: 'dashed',
+                        borderRadius: 12,
+                        paddingVertical: 8,
+                        paddingLeft: 12,
+                        paddingRight: 8,
+                      }}
+                    >
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={[LS, { marginBottom: 1 }]}>Last time · {ago(lastTime.date)}</Text>
+                        <Text numberOfLines={1} style={{ fontSize: 11.5, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>
+                          {lastTime.sets.map(fmtSet).join(' · ')}
+                        </Text>
+                      </View>
+                      <Pressable
+                        onPress={() => load(shown(lastTop.weight), lastTop.reps)}
+                        style={{
+                          minHeight: 36,
+                          paddingHorizontal: 10,
+                          borderRadius: 8,
+                          backgroundColor: colors.card,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
+                          {lastTop.weight > 0 ? `Load ${shown(lastTop.weight)}` : `Load ×${lastTop.reps}`}
+                        </Text>
+                      </Pressable>
+                      {lastTop.weight > 0 && (
+                        <Pressable
+                          onPress={() => load(Math.round((shown(lastTop.weight) + goStep) * 100) / 100, lastTop.reps)}
+                          style={{
+                            minHeight: 36,
+                            paddingHorizontal: 10,
+                            borderRadius: 8,
+                            backgroundColor: colors.emDim,
+                            borderWidth: 1,
+                            borderColor: colors.emLine,
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.bold, color: colors.em }}>
+                            Go {Math.round((shown(lastTop.weight) + goStep) * 100) / 100} ↑
+                          </Text>
+                        </Pressable>
+                      )}
+                    </View>
+                  )}
+
+                  {/* Reps: label centred above a centred stepper */}
+                  <View style={{ alignItems: 'center', gap: 6 }}>
+                    <Text style={[LS, { marginBottom: 0 }]}>Reps</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                      <Pressable
+                        onPress={() => {
+                          haptic('tick');
+                          setReps((r) => Math.max(1, r - 1));
+                        }}
+                        accessibilityLabel="One less rep"
+                        style={stepBtn}
+                      >
+                        <Text style={stepTxt}>−</Text>
+                      </Pressable>
+                      <Text
+                        style={{
+                          width: 84,
+                          textAlign: 'center',
+                          fontSize: 34,
+                          fontWeight: '800',
+                          fontFamily: fonts.mono,
+                          color: colors.white,
+                        }}
+                      >
+                        {reps}
+                      </Text>
+                      <Pressable
+                        onPress={() => {
+                          haptic('tick');
+                          setReps((r) => Math.min(100, r + 1));
+                        }}
+                        accessibilityLabel="One more rep"
+                        style={stepBtn}
+                      >
+                        <Text style={stepTxt}>+</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+
+                  <Pressable
+                    onPress={addSet}
+                    disabled={!builderOk}
+                    style={{
+                      minHeight: 48,
+                      borderRadius: 11,
+                      borderWidth: 1.5,
+                      borderColor: builderOk ? colors.em : colors.border,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Icon name="plus" size={13} color={builderOk ? colors.em : colors.muted} strokeWidth={2.6} />
+                    <Text
+                      style={{
+                        fontSize: 14,
+                        fontWeight: '800',
+                        fontFamily: fonts.bold,
+                        color: builderOk ? colors.em : colors.muted,
+                      }}
+                    >
+                      {builderOk
+                        ? `Add set · ${builderSet.weight > 0 ? builderSet.weight : 'bw'} × ${reps}`
+                        : isBodyweight
+                          ? 'Add set'
+                          : `Enter a weight in ${weightUnit}`}
+                    </Text>
+                  </Pressable>
+
+                  {setRows.length > 0 && (
+                    <View style={{ gap: 5 }}>
+                      {setRows.map((x, i) => (
+                        <Pressable
+                          key={i}
+                          onPress={() => load(x.weight, x.reps)}
+                          accessibilityHint="Loads this set into the builder"
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 9,
+                            minHeight: 42,
+                            backgroundColor: colors.card,
+                            borderWidth: 1,
+                            borderColor: colors.border,
+                            borderRadius: 10,
+                            paddingLeft: 10,
+                            paddingRight: 4,
+                          }}
+                        >
+                          <View
+                            style={{
+                              width: 22,
+                              height: 22,
+                              borderRadius: 11,
+                              backgroundColor: colors.emDim,
+                              borderWidth: 1,
+                              borderColor: colors.emLine,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Text style={{ fontSize: 10, color: colors.em, fontFamily: fonts.mono, fontWeight: '800' }}>
+                              {i + 1}
+                            </Text>
+                          </View>
+                          <Text style={{ flex: 1, fontSize: 13, color: colors.white, fontFamily: fonts.mono, fontWeight: '800' }}>
+                            {x.weight > 0 ? x.weight : 'bw'} × {x.reps}
+                          </Text>
+                          {x.pr && (
+                            <View
+                              style={{
+                                backgroundColor: colors.emDim,
+                                borderWidth: 1,
+                                borderColor: colors.emLine,
+                                borderRadius: 4,
+                                paddingVertical: 1,
+                                paddingHorizontal: 5,
+                              }}
+                            >
+                              <Text style={{ fontSize: 8.5, color: colors.em, fontFamily: fonts.bold, fontWeight: '800' }}>PR</Text>
+                            </View>
+                          )}
+                          <Pressable
+                            onPress={() => removeSet(i)}
+                            hitSlop={6}
+                            accessibilityLabel={`Remove set ${i + 1}`}
+                            style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
+                          >
+                            <Icon name="x" size={11} color={colors.muted} />
+                          </Pressable>
+                        </Pressable>
+                      ))}
+                    </View>
+                  )}
+
+                  {validSets.length > 0 && (
+                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                      {[
+                        { l: '1RM est.', v: `${Math.round(toDisplay(previewBest))}${weightUnit}`, c: colors.em },
+                        { l: 'Volume', v: `${Math.round(toDisplay(previewVol))}${weightUnit}`, c: colors.white },
+                        { l: 'Sets', v: String(validSets.length), c: colors.white },
+                      ].map((t) => (
+                        <View
+                          key={t.l}
+                          style={{
+                            flex: 1,
+                            backgroundColor: colors.card,
+                            borderWidth: 1,
+                            borderColor: colors.border,
+                            borderRadius: 9,
+                            paddingVertical: 9,
+                            paddingHorizontal: 10,
+                            alignItems: 'center',
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 9,
+                              color: colors.mutedHi,
+                              fontWeight: '700',
+                              fontFamily: fonts.bold,
+                              letterSpacing: 0.72,
+                              textTransform: 'uppercase',
+                            }}
+                          >
+                            {t.l}
+                          </Text>
+                          <Text style={{ fontSize: 14, color: t.c, fontWeight: '800', fontFamily: fonts.mono, marginTop: 3 }}>
+                            {t.v}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+
+                  <View>
+                    <Text style={LS}>Notes (optional)</Text>
+                    <TextInput
+                      value={notes}
+                      onChangeText={setNotes}
+                      placeholder="How did it feel? RPE, form notes…"
+                      placeholderTextColor={colors.muted}
+                      multiline
+                      style={[IS, { minHeight: 56, textAlignVertical: 'top' }]}
+                    />
+                  </View>
+
+                  <Bounce
+                    onPress={save}
+                    disabled={!canSave}
+                    haptic={null}
+                    style={{
+                      backgroundColor: canSave ? colors.em : colors.card,
+                      borderWidth: canSave ? 0 : 1,
+                      borderColor: colors.border,
+                      paddingVertical: 16,
+                      minHeight: 52,
+                      borderRadius: 11,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 15,
+                        fontWeight: '800',
+                        fontFamily: fonts.bold,
+                        color: canSave ? '#000' : colors.mutedHi,
+                        letterSpacing: -0.13,
+                      }}
+                    >
+                      {canSave
+                        ? `Save session · ${validSets.length} ${validSets.length === 1 ? 'set' : 'sets'}`
+                        : 'Add at least one set'}
+                    </Text>
+                  </Bounce>
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+
+      {showCustom && (
+        <CustomExerciseSheet
+          onClose={() => setShowCustom(false)}
+          onSave={(ex) => {
+            addCustomExercise(ex);
+            setShowCustom(false);
+            pickExercise(ex.id);
+          }}
+        />
+      )}
+    </Modal>
+  );
+}
