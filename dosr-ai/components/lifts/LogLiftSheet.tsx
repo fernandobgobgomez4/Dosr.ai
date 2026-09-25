@@ -34,6 +34,8 @@ import { useAppData } from '../../lib/AppDataContext';
 import { routeFor, isSmith } from '../../lib/liftLoaders';
 import { BARS, barbellTotal, plateUnit, splitBarbell } from '../../lib/plates';
 import { BarbellLoader, type LoadedPlate } from './BarbellLoader';
+import { DumbbellLoader } from './DumbbellLoader';
+import { StackLoader, STACK_ADDONS, STACK_STEPS, stackCount } from './StackLoader';
 
 const kgToLb = (kg: number) => kg * 2.20462;
 const lbToKg = (lb: number) => lb / 2.20462;
@@ -405,9 +407,33 @@ export function LogLiftSheet({
   );
   const [newestPlate, setNewestPlate] = useState<number | null>(null);
   // "Type it": an odd weight, or a preference, switches the bar off for this set.
-  const [typed, setTyped] = useState(
-    () => loaderFor(startEx) === 'barbell' && startW > 0 && asPlates(startW, barFor(startEx)) === null,
-  );
+  // Pin stacks (cables, selectorised machines): the plate size is remembered
+  // per machine; a total becomes a pin position plus an add-on.
+  const stepFor = (id: string) => {
+    const saved = machineSetups[id]?.stackStep;
+    return STACK_STEPS[unitP].some((x) => x.step === saved) ? (saved as number) : STACK_STEPS[unitP][0].step;
+  };
+  const asStack = (total: number, step: number) => {
+    for (const addon of STACK_ADDONS[unitP]) {
+      const pin = (total - addon) / step;
+      if (Math.abs(pin - Math.round(pin)) < 1e-6 && pin >= 1 && pin <= stackCount(unitP, step)) {
+        return { pin: Math.round(pin), step, addon };
+      }
+    }
+    return null;
+  };
+  const [stack, setStack] = useState(() => {
+    const st = stepFor(startEx);
+    return (startW > 0 ? asStack(startW, st) : null) ?? { pin: 1, step: st, addon: 0 };
+  });
+  // Can the current loader make this total exactly?
+  const canMake = (id: string, w: number, b = bar) =>
+    loaderFor(id) === 'barbell'
+      ? asPlates(w, b) !== null
+      : loaderFor(id) === 'stack'
+        ? asStack(w, stepFor(id)) !== null
+        : true;
+  const [typed, setTyped] = useState(() => startW > 0 && !canMake(startEx, startW, barFor(startEx)));
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [search, setSearch] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -471,10 +497,16 @@ export function LogLiftSheet({
   const isBodyweight = exercise?.equip === 'bw';
   const loader = loaderFor(exerciseId);
   const onBar = loader === 'barbell' && !typed;
-  const builderWeight = onBar ? barbellTotal(bar, plates.map((p) => p.w)) : parseFloat(weightText);
+  const onStack = loader === 'stack' && !typed;
+  const onRack = loader === 'dumbbell';
+  const builderWeight = onBar
+    ? barbellTotal(bar, plates.map((p) => p.w))
+    : onStack
+      ? stack.pin * stack.step + stack.addon
+      : parseFloat(weightText);
   const builderOk =
     reps > 0 &&
-    (onBar ? builderWeight > 0 : isBodyweight ? weightText.trim() === '' || !isNaN(builderWeight) : builderWeight > 0);
+    (onBar || onStack ? builderWeight > 0 : isBodyweight ? weightText.trim() === '' || !isNaN(builderWeight) : builderWeight > 0);
   const builderSet = { weight: isNaN(builderWeight) ? 0 : builderWeight, reps };
 
   // PRs are judged against every other session of this exercise.
@@ -493,13 +525,18 @@ export function LogLiftSheet({
   function applyWeight(w: number, id = exerciseId, b = bar) {
     setWeightText(w > 0 ? String(w) : '');
     setNewestPlate(null);
-    if (loaderFor(id) !== 'barbell') return;
-    const p = w > 0 ? asPlates(w, b) : [];
-    if (p) {
-      setPlates(p);
-      setTyped(false);
+    const kind = loaderFor(id);
+    if (kind === 'barbell') {
+      const p = w > 0 ? asPlates(w, b) : [];
+      if (p) setPlates(p);
+      setTyped(!p);
+    } else if (kind === 'stack') {
+      const st = stepFor(id);
+      const next = w > 0 ? asStack(w, st) : { pin: 1, step: st, addon: 0 };
+      if (next) setStack(next);
+      setTyped(!next);
     } else {
-      setTyped(true);
+      setTyped(false);
     }
   }
   const load = (w: number, r: number) => {
@@ -547,6 +584,12 @@ export function LogLiftSheet({
       setMachineSetups((prev) => ({
         ...prev,
         [exerciseId]: { ...prev[exerciseId], settings: prev[exerciseId]?.settings ?? {}, bar, updatedAt: new Date().toISOString() },
+      }));
+    }
+    if (loader === 'stack' && (stack.step !== STACK_STEPS[unitP][0].step || machineSetups[exerciseId]?.stackStep != null)) {
+      setMachineSetups((prev) => ({
+        ...prev,
+        [exerciseId]: { ...prev[exerciseId], settings: prev[exerciseId]?.settings ?? {}, stackStep: stack.step, updatedAt: new Date().toISOString() },
       }));
     }
     onSave({ date, exerciseId, sets: validSets, notes });
@@ -1003,7 +1046,9 @@ export function LogLiftSheet({
                           </Text>
                         </View>
                       ) : (
-                        <Text style={[LS, { marginBottom: 0 }]}>{isBodyweight ? 'Added weight' : 'Weight'}</Text>
+                        <Text style={[LS, { marginBottom: 0 }]}>
+                          {onStack ? 'Pin stack' : onRack ? 'Dumbbells' : isBodyweight ? 'Added weight' : 'Weight'}
+                        </Text>
                       )}
                       {prPace ? (
                         <View
@@ -1040,6 +1085,20 @@ export function LogLiftSheet({
                         }}
                         onBar={setBar}
                       />
+                    ) : onStack ? (
+                      <StackLoader
+                        unit={unitP}
+                        pin={stack.pin}
+                        step={stack.step}
+                        addon={stack.addon}
+                        onChange={setStack}
+                      />
+                    ) : onRack ? (
+                      <DumbbellLoader
+                        unit={unitP}
+                        weight={parseFloat(weightText) || 0}
+                        onChange={(w) => setWeightText(w > 0 ? String(w) : '')}
+                      />
                     ) : (
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
                         <Pressable onPress={() => nudgeWeight(-1)} accessibilityLabel={`${step} ${weightUnit} lighter`} style={stepBtn}>
@@ -1072,11 +1131,11 @@ export function LogLiftSheet({
                         </Pressable>
                       </View>
                     )}
-                    {loader === 'barbell' && (
+                    {(loader === 'barbell' || loader === 'stack') && (
                       <Pressable
                         onPress={() => {
                           haptic('tick');
-                          if (onBar) {
+                          if (onBar || onStack) {
                             setWeightText(String(builderWeight));
                             setTyped(true);
                           } else {
@@ -1088,11 +1147,13 @@ export function LogLiftSheet({
                         style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center' }}
                       >
                         <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>
-                          {onBar
+                          {onBar || onStack
                             ? 'Type the weight instead'
-                            : builderWeight > 0 && asPlates(builderWeight, bar) === null
-                              ? `${builderWeight} ${weightUnit} can't be made from plates, so it's typed`
-                              : 'Load it on the bar'}
+                            : builderWeight > 0 && !canMake(exerciseId, builderWeight)
+                              ? `${builderWeight} ${weightUnit} can't be made ${loader === 'stack' ? 'on this stack' : 'from plates'}, so it's typed`
+                              : loader === 'stack'
+                                ? 'Set it on the stack'
+                                : 'Load it on the bar'}
                         </Text>
                       </Pressable>
                     )}
