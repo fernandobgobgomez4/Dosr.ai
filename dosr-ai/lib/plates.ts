@@ -45,6 +45,18 @@ export const BARS: Record<PlateUnit, number[]> = {
   kg: [20, 15],
 };
 
+// EZ-bar lifts use the short curl bar instead (2026-09-25): 15 or 10 lb.
+export const EZ_BARS: Record<PlateUnit, number[]> = {
+  lb: [15, 10],
+  kg: [7, 5],
+};
+export const EZ_BAR_LIFTS = new Set(['ezcurl', 'skullcr', 'bbpreacher']);
+
+// The bars the loader offers for a lift, default first. A Smith machine adds
+// "No bar" for people who log the plates alone.
+export const barsFor = (exerciseId: string, unit: PlateUnit): number[] =>
+  EZ_BAR_LIFTS.has(exerciseId) ? EZ_BARS[unit] : exerciseId.startsWith('smith') ? [...BARS[unit], 0] : BARS[unit];
+
 // Room on one sleeve (barbell) or one horn (plate-loaded machine), in the same
 // SVG units as PlateSpec.thickness. 1 unit of gap sits between plates.
 export const SLEEVE_ROOM = 97;

@@ -31,8 +31,8 @@ import {
 } from '../../lib/lifts';
 import { localDateStr } from '../../lib/dates';
 import { useAppData } from '../../lib/AppDataContext';
-import { routeFor, isSmith } from '../../lib/liftLoaders';
-import { BARS, barbellTotal, plateUnit, splitBarbell, splitPerSide } from '../../lib/plates';
+import { routeFor } from '../../lib/liftLoaders';
+import { barsFor, barbellTotal, plateUnit, splitBarbell, splitPerSide } from '../../lib/plates';
 import { BarbellLoader, type LoadedPlate } from './BarbellLoader';
 import { DumbbellLoader } from './DumbbellLoader';
 import { HornLoader } from './HornLoader';
@@ -391,11 +391,11 @@ export function LogLiftSheet({
   const exById = (id: string) =>
     LIFT_EXERCISES.find((e) => e.id === id) ?? customExercises.find((e) => e.id === id);
   const loaderFor = (id: string) => routeFor(exById(id), machineSetups[id]?.loader).loader;
-  const barOptionsFor = (id: string) => (isSmith(id) ? [...BARS[unitP], 0] : BARS[unitP]);
+  const barOptionsFor = (id: string) => barsFor(id, unitP);
   // The bar this exercise used last time, if it's one this unit offers.
   const barFor = (id: string) => {
     const saved = machineSetups[id]?.bar;
-    return saved != null && barOptionsFor(id).includes(saved) ? saved : BARS[unitP][0];
+    return saved != null && barOptionsFor(id).includes(saved) ? saved : barOptionsFor(id)[0];
   };
   const plateId = useRef(1);
   // A total as plates on `bar`, or null when real plates can't make it exactly.
@@ -611,7 +611,7 @@ export function LogLiftSheet({
     haptic('success');
     // Remember the bar for next time when it isn't the standard one (a lighter
     // bar, or a Smith machine's).
-    if (loader === 'barbell' && (bar !== BARS[unitP][0] || machineSetups[exerciseId]?.bar != null)) {
+    if (loader === 'barbell' && (bar !== barOptionsFor(exerciseId)[0] || machineSetups[exerciseId]?.bar != null)) {
       setMachineSetups((prev) => ({
         ...prev,
         [exerciseId]: { ...prev[exerciseId], settings: prev[exerciseId]?.settings ?? {}, bar, updatedAt: new Date().toISOString() },

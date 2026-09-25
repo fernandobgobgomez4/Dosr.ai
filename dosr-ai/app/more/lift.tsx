@@ -6,7 +6,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import Svg, { Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Rect } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
@@ -14,7 +14,7 @@ import { Icon } from '../../components/Icon';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, sessionBest1RM, type LiftSession } from '../../lib/lifts';
 import { agoLabel, milestonePlates, nextMilestone, pacePerWeek, shortDate, summarise } from '../../lib/liftStats';
-import { BARS, plateUnit } from '../../lib/plates';
+import { barsFor, plateUnit } from '../../lib/plates';
 import { routeFor } from '../../lib/liftLoaders';
 import { LiftScrubChart } from '../../components/lifts/LiftScrubChart';
 import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
@@ -106,7 +106,7 @@ export default function LiftDetailScreen() {
   );
 
   // Barbell milestone drawing: plates you've earned solid, plates to earn dashed.
-  const plates = ms && isBarbell ? milestonePlates(ms.target, ms.passed, unitP, BARS[unitP][0]) : null;
+  const plates = ms && isBarbell ? milestonePlates(ms.target, ms.passed, unitP, barsFor(exercise.id, unitP)[0]) : null;
   const plateW = (w: number) => (w >= (unitP === 'lb' ? 25 : 10) ? 11 : 8);
   const plateH = (w: number) => (w >= (unitP === 'lb' ? 25 : 10) ? 48 : 34);
 
@@ -219,7 +219,7 @@ export default function LiftDetailScreen() {
               </View>
             </View>
             {plates && (
-              <Svg width="100%" height={56} viewBox="0 0 330 56" accessibilityLabel={`Plates a side for ${ms.target} ${unit}`}>
+              <Svg width="100%" height={52} viewBox="0 2 330 52" accessibilityLabel={`Plates a side for ${ms.target} ${unit}`}>
                 <Rect x={10} y={26} width={310} height={4} rx={2} fill={colors.border} />
                 <Rect x={60} y={22} width={6} height={12} rx={1.5} fill={colors.muted} />
                 <Rect x={264} y={22} width={6} height={12} rx={1.5} fill={colors.muted} />
@@ -240,11 +240,13 @@ export default function LiftDetailScreen() {
                     </React.Fragment>
                   );
                 })}
-                <SvgText x={165} y={16} textAnchor="middle" fill={colors.mutedHi} fontSize={9} fontWeight="700" fontFamily={fonts.mono}>
-                  {plates.earned.join(' ')}
-                  {plates.toEarn.length ? ` · ${plates.toEarn.join(' ')} to earn` : ''}
-                </SvgText>
               </Svg>
+            )}
+            {plates && (
+              <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono, textAlign: 'center', marginTop: -4 }}>
+                {plates.earned.length ? `${plates.earned.join(' ')} on` : 'Empty bar'}
+                {plates.toEarn.length ? ` · ${plates.toEarn.join(' ')} to earn` : ''}
+              </Text>
             )}
             <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
               <View style={{ width: `${Math.max(3, Math.min(100, ms.progress * 100))}%`, height: '100%', borderRadius: 3, backgroundColor: colors.em }} />
