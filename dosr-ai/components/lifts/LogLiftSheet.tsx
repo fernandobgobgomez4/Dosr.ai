@@ -328,6 +328,7 @@ export function LogLiftSheet({
   addCustomExercise,
   sessions,
   initial,
+  startExerciseId,
   onClose,
   onSave,
 }: {
@@ -337,6 +338,8 @@ export function LogLiftSheet({
   // Every logged session, for Recent, Last time, "n× logged" and PR checks.
   sessions: LiftSession[];
   initial?: LiftSession;
+  // Open straight on this lift (the lift detail's "Log <lift>" button).
+  startExerciseId?: string;
   onClose: () => void;
   onSave: (session: Omit<LiftSession, 'id'>) => void;
 }) {
@@ -364,7 +367,7 @@ export function LogLiftSheet({
     );
   const fmtSet = (x: LiftSet) => (x.weight > 0 ? `${shown(x.weight)}×${x.reps}` : `bw×${x.reps}`);
 
-  const [exerciseId, setExerciseId] = useState(initial?.exerciseId ?? history.slice().sort(byNewest)[0]?.exerciseId ?? 'bench');
+  const [exerciseId, setExerciseId] = useState(initial?.exerciseId ?? startExerciseId ?? history.slice().sort(byNewest)[0]?.exerciseId ?? 'bench');
   const [date, setDate] = useState(initial?.date ?? todayStr());
   // Committed sets, in display units.
   const [sets, setSets] = useState<{ weight: number; reps: number }[]>(
