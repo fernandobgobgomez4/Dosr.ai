@@ -249,12 +249,13 @@ export function BarbellLoader({
                 borderWidth: 1,
                 borderColor: colors.border,
                 alignItems: 'center',
-                justifyContent: 'flex-end',
-                gap: 5,
-                paddingBottom: 7,
+                justifyContent: 'center',
+                gap: 4,
                 transform: [{ scale: pressed ? 0.95 : 1 }],
               })}
             >
+              {/* Every disc centred on one line; only the size changes. */}
+              <View style={{ height: 44, justifyContent: 'center', alignItems: 'center' }}>
               <Svg width={d} height={d} viewBox="0 0 40 40">
                 <Circle cx={20} cy={20} r={19} fill="#26262d" stroke="#44444f" strokeWidth={1.4} />
                 <Circle cx={20} cy={20} r={16.5} fill="none" stroke={colors.em} strokeWidth={1.6} />
@@ -262,6 +263,7 @@ export function BarbellLoader({
                 <Circle cx={20} cy={20} r={5} fill="#8a8a94" />
                 <Circle cx={20} cy={20} r={2.6} fill="#0e0e11" />
               </Svg>
+              </View>
               <Text style={{ fontSize: 12, fontFamily: fonts.mono, fontWeight: '800', color: colors.white }}>{fmt(spec.weight)}</Text>
             </Pressable>
           );
