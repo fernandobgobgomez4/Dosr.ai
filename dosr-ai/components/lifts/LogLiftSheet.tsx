@@ -2,7 +2,7 @@
 // the custom-exercise sheet it opens. Moved out of app/more/progress.tsx
 // (2026-09-24). The picker leads with Recent; sets are built one at a time
 // (weight, centred reps, Add set) with Last time, Go ↑ and live PR pace.
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -30,6 +30,10 @@ import {
   type LiftSet,
 } from '../../lib/lifts';
 import { localDateStr } from '../../lib/dates';
+import { useAppData } from '../../lib/AppDataContext';
+import { routeFor, isSmith } from '../../lib/liftLoaders';
+import { BARS, barbellTotal, plateUnit, splitBarbell } from '../../lib/plates';
+import { BarbellLoader, type LoadedPlate } from './BarbellLoader';
 
 const kgToLb = (kg: number) => kg * 2.20462;
 const lbToKg = (lb: number) => lb / 2.20462;
@@ -333,7 +337,9 @@ export function LogLiftSheet({
   onSave: (session: Omit<LiftSession, 'id'>) => void;
 }) {
   const { colors } = useTheme();
+  const { machineSetups, setMachineSetups } = useAppData();
   const isImperial = unitSystem === 'imperial';
+  const unitP = plateUnit(unitSystem);
   const weightUnit = isImperial ? 'lb' : 'kg';
   // One tap of the weight stepper and "Go ↑": the smallest pair of plates.
   const step = isImperial ? 5 : 2.5;
@@ -370,6 +376,38 @@ export function LogLiftSheet({
     : seed(initial?.exerciseId ?? exerciseId);
   const [weightText, setWeightText] = useState(firstSeed.weight === '0' ? '' : firstSeed.weight);
   const [reps, setReps] = useState(firstSeed.reps);
+
+  // ── Loaders ────────────────────────────────────────────────────────────────
+  // Which loader an exercise opens (lib/liftLoaders). Barbell and Smith lifts
+  // load plates on a drawn bar; the rest keep the weight field until their
+  // loaders land.
+  const exById = (id: string) =>
+    LIFT_EXERCISES.find((e) => e.id === id) ?? customExercises.find((e) => e.id === id);
+  const loaderFor = (id: string) => routeFor(exById(id), machineSetups[id]?.loader).loader;
+  const barOptionsFor = (id: string) => (isSmith(id) ? [...BARS[unitP], 0] : BARS[unitP]);
+  // The bar this exercise used last time, if it's one this unit offers.
+  const barFor = (id: string) => {
+    const saved = machineSetups[id]?.bar;
+    return saved != null && barOptionsFor(id).includes(saved) ? saved : BARS[unitP][0];
+  };
+  const plateId = useRef(1);
+  // A total as plates on `bar`, or null when real plates can't make it exactly.
+  const asPlates = (total: number, b: number): LoadedPlate[] | null => {
+    if (!(total >= b)) return null;
+    const { plates: p, remainder } = splitBarbell(unitP, total, b);
+    return remainder > 0.001 ? null : p.map((w) => ({ id: plateId.current++, w }));
+  };
+  const startEx = initial?.exerciseId ?? exerciseId;
+  const startW = parseFloat(firstSeed.weight) || 0;
+  const [bar, setBar] = useState(() => barFor(startEx));
+  const [plates, setPlates] = useState<LoadedPlate[]>(
+    () => (startW > 0 ? asPlates(startW, barFor(startEx)) : null) ?? [],
+  );
+  const [newestPlate, setNewestPlate] = useState<number | null>(null);
+  // "Type it": an odd weight, or a preference, switches the bar off for this set.
+  const [typed, setTyped] = useState(
+    () => loaderFor(startEx) === 'barbell' && startW > 0 && asPlates(startW, barFor(startEx)) === null,
+  );
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [search, setSearch] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -419,17 +457,24 @@ export function LogLiftSheet({
     setPickerOpen(false);
     setSearch('');
     // A new log starts the builder from this lift's last top set.
+    const b = barFor(id);
+    setBar(b);
     if (!initial && sets.length === 0) {
       const s = seed(id);
-      setWeightText(s.weight);
       setReps(s.reps);
+      applyWeight(parseFloat(s.weight) || 0, id, b);
+    } else {
+      applyWeight(onBar ? barbellTotal(bar, plates.map((p) => p.w)) : parseFloat(weightText) || 0, id, b);
     }
   };
 
   const isBodyweight = exercise?.equip === 'bw';
-  const builderWeight = parseFloat(weightText);
+  const loader = loaderFor(exerciseId);
+  const onBar = loader === 'barbell' && !typed;
+  const builderWeight = onBar ? barbellTotal(bar, plates.map((p) => p.w)) : parseFloat(weightText);
   const builderOk =
-    reps > 0 && (isBodyweight ? weightText.trim() === '' || !isNaN(builderWeight) : builderWeight > 0);
+    reps > 0 &&
+    (onBar ? builderWeight > 0 : isBodyweight ? weightText.trim() === '' || !isNaN(builderWeight) : builderWeight > 0);
   const builderSet = { weight: isNaN(builderWeight) ? 0 : builderWeight, reps };
 
   // PRs are judged against every other session of this exercise.
@@ -443,9 +488,23 @@ export function LogLiftSheet({
 
   const lastTime = lastSessionOf(exerciseId);
   const lastTop = topSet(lastTime);
+  // Sets the builder's weight for the current (or given) lift: as plates when
+  // the lift is on a bar and real plates make it, otherwise as a typed number.
+  function applyWeight(w: number, id = exerciseId, b = bar) {
+    setWeightText(w > 0 ? String(w) : '');
+    setNewestPlate(null);
+    if (loaderFor(id) !== 'barbell') return;
+    const p = w > 0 ? asPlates(w, b) : [];
+    if (p) {
+      setPlates(p);
+      setTyped(false);
+    } else {
+      setTyped(true);
+    }
+  }
   const load = (w: number, r: number) => {
     haptic('tick');
-    setWeightText(w > 0 ? String(w) : '');
+    applyWeight(w);
     setReps(r);
   };
   const nudgeWeight = (dir: 1 | -1) => {
@@ -482,6 +541,14 @@ export function LogLiftSheet({
   const save = () => {
     if (!canSave) return;
     haptic('success');
+    // Remember the bar for next time when it isn't the standard one (a lighter
+    // bar, or a Smith machine's).
+    if (loader === 'barbell' && (bar !== BARS[unitP][0] || machineSetups[exerciseId]?.bar != null)) {
+      setMachineSetups((prev) => ({
+        ...prev,
+        [exerciseId]: { ...prev[exerciseId], settings: prev[exerciseId]?.settings ?? {}, bar, updatedAt: new Date().toISOString() },
+      }));
+    }
     onSave({ date, exerciseId, sets: validSets, notes });
   };
 
@@ -926,7 +993,18 @@ export function LogLiftSheet({
                     }}
                   >
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <Text style={[LS, { marginBottom: 0 }]}>{isBodyweight ? 'Added weight' : 'Weight'}</Text>
+                      {onBar ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
+                          <Text style={{ fontSize: 30, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>
+                            {Math.round(builderWeight * 100) / 100}
+                          </Text>
+                          <Text style={{ fontSize: 12, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                            {weightUnit} on the bar
+                          </Text>
+                        </View>
+                      ) : (
+                        <Text style={[LS, { marginBottom: 0 }]}>{isBodyweight ? 'Added weight' : 'Weight'}</Text>
+                      )}
                       {prPace ? (
                         <View
                           style={{
@@ -949,36 +1027,75 @@ export function LogLiftSheet({
                         </Text>
                       ) : null}
                     </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
-                      <Pressable onPress={() => nudgeWeight(-1)} accessibilityLabel={`${step} ${weightUnit} lighter`} style={stepBtn}>
-                        <Text style={stepTxt}>−</Text>
-                      </Pressable>
-                      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-                        <TextInput
-                          value={weightText}
-                          onChangeText={setWeightText}
-                          keyboardType="decimal-pad"
-                          placeholder={isBodyweight ? 'bw' : '0'}
-                          placeholderTextColor={colors.muted}
-                          accessibilityLabel={`Weight in ${weightUnit}`}
-                          style={{
-                            minWidth: 90,
-                            textAlign: 'center',
-                            fontSize: 34,
-                            fontWeight: '800',
-                            fontFamily: fonts.mono,
-                            color: colors.white,
-                            paddingVertical: 0,
-                          }}
-                        />
-                        <Text style={{ fontSize: 13, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
-                          {weightUnit}
-                        </Text>
+                    {onBar ? (
+                      <BarbellLoader
+                        unit={unitP}
+                        plates={plates}
+                        bar={bar}
+                        barOptions={barOptionsFor(exerciseId)}
+                        newestId={newestPlate}
+                        onChange={(next, added) => {
+                          setPlates(next);
+                          setNewestPlate(added);
+                        }}
+                        onBar={setBar}
+                      />
+                    ) : (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+                        <Pressable onPress={() => nudgeWeight(-1)} accessibilityLabel={`${step} ${weightUnit} lighter`} style={stepBtn}>
+                          <Text style={stepTxt}>−</Text>
+                        </Pressable>
+                        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
+                          <TextInput
+                            value={weightText}
+                            onChangeText={setWeightText}
+                            keyboardType="decimal-pad"
+                            placeholder={isBodyweight ? 'bw' : '0'}
+                            placeholderTextColor={colors.muted}
+                            accessibilityLabel={`Weight in ${weightUnit}`}
+                            style={{
+                              minWidth: 90,
+                              textAlign: 'center',
+                              fontSize: 34,
+                              fontWeight: '800',
+                              fontFamily: fonts.mono,
+                              color: colors.white,
+                              paddingVertical: 0,
+                            }}
+                          />
+                          <Text style={{ fontSize: 13, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                            {weightUnit}
+                          </Text>
+                        </View>
+                        <Pressable onPress={() => nudgeWeight(1)} accessibilityLabel={`${step} ${weightUnit} heavier`} style={stepBtn}>
+                          <Text style={stepTxt}>+</Text>
+                        </Pressable>
                       </View>
-                      <Pressable onPress={() => nudgeWeight(1)} accessibilityLabel={`${step} ${weightUnit} heavier`} style={stepBtn}>
-                        <Text style={stepTxt}>+</Text>
+                    )}
+                    {loader === 'barbell' && (
+                      <Pressable
+                        onPress={() => {
+                          haptic('tick');
+                          if (onBar) {
+                            setWeightText(String(builderWeight));
+                            setTyped(true);
+                          } else {
+                            applyWeight(parseFloat(weightText) || 0);
+                          }
+                        }}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center' }}
+                      >
+                        <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>
+                          {onBar
+                            ? 'Type the weight instead'
+                            : builderWeight > 0 && asPlates(builderWeight, bar) === null
+                              ? `${builderWeight} ${weightUnit} can't be made from plates, so it's typed`
+                              : 'Load it on the bar'}
+                        </Text>
                       </Pressable>
-                    </View>
+                    )}
                   </View>
 
                   {/* Last time — repeat it, or go one step up */}
