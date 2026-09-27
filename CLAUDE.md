@@ -1,6 +1,6 @@
 # DOSR-AI — agent instructions and current state
 
-_Last updated **2026-09-25** (lifts rework + Tracked Lifts v2 + calc + toasts shipped as one OTA; nothing unshipped). Shrunk from 586 lines to
+_Last updated **2026-09-27** (reinstall-onboarding fix merged, unshipped). Shrunk from 586 lines to
 this on 9/14; the detail moved to `docs/`, nothing was deleted. Paths are relative to the RN app
 root `dosr-ai/dosr-ai/` unless noted; the outer git root is `C:\Users\Fernando\Desktop\dosr-ai`._
 
@@ -23,7 +23,7 @@ marketing, Fernando fixes only what gets reported, no new feature work.
 | iOS / Android | **1.0.2 live** (build 16 / vc 9, built 9/1, confirmed released 9/14) |
 | Next build | **1.0.3** — reason is the Android adaptive icon, no deadline. **`app.json` still reads `1.0.2`; bump it or the build collides.** |
 | OTA | **Last publish 9/25** — `93fa940` (squash of `test/0924-combined`): Log a lift rework with visual loaders, Tracked Lifts v2 (`/more/lifts`, `/more/lift?id=`), calculator syringe-first, Shutter toasts. iOS group `41c22724`, Android group `121dcacc`, runtimes `0b28936f…`/`4f22459f…` verified equal to the live 1.0.2 builds first. Data change is additive only (new per-account key `machineSetups`, optional `assist` on sets). Tested on iOS dev channel only — no Android dev build. Rollback point: `backup/integration-2026-09-25` (`66cb76f`, the 9/21 OTA). |
-| Unshipped | **Nothing.** The one native item outstanding is the adaptive icon + 1.0.3 bump on `release/1.0.3-prep`, which needs the 1.0.3 build. |
+| Unshipped | **`0a55a92` (9/27), JS only:** onboarding completion mirrored to `user_metadata.onboarded` so a reinstall or new phone skips onboarding. Not device-tested yet: sign in, delete, reinstall, open twice, sign in. Ships with the next `eas update`; a reinstall's first launch runs the embedded bundle, so full coverage needs 1.0.3 built from this. The one native item outstanding is the adaptive icon + 1.0.3 bump on `release/1.0.3-prep`, which needs the 1.0.3 build. |
 | Edge functions | **`supabase/functions/**` never ships by OTA.** It needs `supabase functions deploy <name>`, a separate rung from `eas update` and easy to forget because the commit sits in the same tree. **Nothing pending.** `coach-reply` deployed 9/21 (v14, ACTIVE) carrying `a88b7f2`. The deploy alone was a no-op, though: `index.ts` reads `Deno.env.get('ANTHROPIC_MODEL')` before its own default, and that secret had been pinned to `claude-sonnet-5` since 7/22, so it overrode Haiku. Fixed the same day with `supabase secrets set ANTHROPIC_MODEL=claude-haiku-4-5-20251001`. **Production now answers on Haiku 4.5** (~$0.006/call, down from ~$0.012). The secret is deliberately left set rather than unset: pointing it back at `claude-sonnet-5` is an instant rollback, no redeploy. |
 | Users | 37 accounts, 30 never confirmed their email. The fix shipped 9/1 — **re-measure before quoting activation.** 0 paying. |
 | Coach | Working in production. Entitlements in shadow mode, both enforce flags off. |
