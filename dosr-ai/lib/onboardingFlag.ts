@@ -18,9 +18,19 @@
 // vs sign-up for a signed-out visitor (which is not a per-user question — there
 // is no user yet), and it seeds the one-time migration below. It is never
 // cleared on sign-out.
-import { useCallback, useEffect } from 'react';
+//
+// SERVER COPY. Everything above lives on the device, so deleting the app or
+// moving to a new phone wiped it and sent a returning account back through
+// onboarding. Completion is also mirrored to the auth user's metadata
+// (`user_metadata.onboarded`): it arrives with every session, so no extra
+// fetch, no table and no migration. The local flag stays the fast path; the
+// metadata is only what a fresh install has to go on. Any device that already
+// knows the account is onboarded backfills the metadata, which covers every
+// account that onboarded before this existed, once it opens this build.
+import { useCallback, useEffect, useRef } from 'react';
 import { usePersistentState } from './storage';
 import { useSession } from './SessionContext';
+import { supabase } from './supabase';
 
 // Key used when no user id is known at all — signed out, or a signup that
 // predates `pendingSignupUserId`. Its value is not what `onboarded` reports in
@@ -93,11 +103,44 @@ export function useOnboarded() {
     setMigration('done');
   }, [hydrated, migration, sessionUserId, createdHere, userOnboarded, setUserOnboarded, setMigration]);
 
+  // The server copy — see the header. Only a live session carries it.
+  const serverOnboarded = session?.user?.user_metadata?.onboarded === true;
+  const locallyOnboarded = userOnboarded || inheritsLegacy;
+
+  // Fresh install of an onboarded account: cache the server's answer locally,
+  // device marker included, so a later sign-out offers sign-in, not sign-up.
+  useEffect(() => {
+    if (!hydrated || !sessionUserId || !serverOnboarded || userOnboarded) return;
+    setUserOnboarded(true);
+    if (!deviceOnboarded) setDeviceOnboarded(true);
+  }, [
+    hydrated,
+    sessionUserId,
+    serverOnboarded,
+    userOnboarded,
+    deviceOnboarded,
+    setUserOnboarded,
+    setDeviceOnboarded,
+  ]);
+
+  // Backfill the server copy from this device. Attempted once per account per
+  // app run; a failure (offline) just retries next launch. A signup finished
+  // before email confirmation has no session yet and lands here once it has.
+  const backfilledFor = useRef('');
+  useEffect(() => {
+    if (!hydrated || !sessionUserId || serverOnboarded || !locallyOnboarded) return;
+    if (backfilledFor.current === sessionUserId) return;
+    backfilledFor.current = sessionUserId;
+    supabase.auth.updateUser({ data: { onboarded: true } }).then(({ error }) => {
+      if (error) console.warn('[onboarding] server flag write failed:', error.message);
+    });
+  }, [hydrated, sessionUserId, serverOnboarded, locallyOnboarded]);
+
   // No user id at all → the device marker is all there is to go on. Reporting
   // false there would re-run onboarding for anyone mid-signup on the previous
   // build, so prefer the marker: re-showing onboarding is recoverable, but this
   // path has no per-user key to record the recovery in.
-  const onboarded = userId ? userOnboarded || inheritsLegacy : deviceOnboarded;
+  const onboarded = userId ? locallyOnboarded || serverOnboarded : deviceOnboarded;
 
   const setOnboarded = useCallback(
     (v: boolean) => {
