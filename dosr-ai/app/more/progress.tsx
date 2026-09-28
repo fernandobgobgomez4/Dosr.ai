@@ -645,7 +645,9 @@ export default function ProgressScreen() {
     progressPhotos, setProgressPhotos, unitSystem,
   } = useAppData();
 
-  const [tab, setTab] = useState<'body' | 'lifts'>('body');
+  // Lifts is the tab people come here for, so it's first and where Progress
+  // opens (cofounder feedback 2026-09-28). Nothing routes here expecting Body.
+  const [tab, setTab] = useState<'body' | 'lifts'>('lifts');
   const [probeIdx, setProbeIdx] = useState<number | null>(null);
   const [showWeightModal, setShowWeightModal] = useState(false);
   const [showLiftLog, setShowLiftLog] = useState(false);
@@ -839,8 +841,8 @@ export default function ProgressScreen() {
           }}
         >
           {[
-            { id: 'body', l: 'Body', ic: 'body' as IconName },
             { id: 'lifts', l: 'Lifts', ic: 'vial' as IconName },
+            { id: 'body', l: 'Body', ic: 'body' as IconName },
           ].map((t) => {
             const active = tab === t.id;
             return (
