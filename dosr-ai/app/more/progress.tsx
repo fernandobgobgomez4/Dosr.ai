@@ -1,5 +1,5 @@
 // Progress — body-weight trend with drag-to-scrub chart, progress photos,
-// and a Lifts tab (1RM tracking, plateau detection, rep-max calculator).
+// and a Lifts tab (top-weight tracking, plateau detection, rep-max calculator).
 // Ported fresh from the web build's ProgressScreen (App.jsx.txt:16782) plus
 // its RepMaxCalc, LogLiftModal and CustomExerciseModal.
 import React, { useState } from 'react';
@@ -50,7 +50,7 @@ import { useWinFeedback } from '../../components/winFeedback';
 import {
   LIFT_EXERCISES,
   sessionVolume,
-  sessionBest1RM,
+  sessionTopWeight,
   type CustomExercise,
   type LiftSession,
   type WeightEntry,
@@ -1346,7 +1346,7 @@ export default function ProgressScreen() {
                       .slice(0, showAllSessions ? undefined : 6)
                       .map((s) => {
                         const ex = allLiftExercises.find((e) => e.id === s.exerciseId);
-                        const best = sessionBest1RM(s.sets);
+                        const top = sessionTopWeight(s.sets);
                         const vol = sessionVolume(s.sets);
                         const daysAgo = Math.round((Date.now() - new Date(s.date).getTime()) / 86400000);
                         const dayLabel = daysAgo === 0 ? 'Today' : daysAgo === 1 ? 'Yesterday' : `${daysAgo}d ago`;
@@ -1418,8 +1418,7 @@ export default function ProgressScreen() {
                               </View>
                               <View style={{ flexDirection: 'row', gap: 11, marginTop: 5 }}>
                                 <Text style={{ fontSize: 9.5, color: colors.em, fontFamily: fonts.mono, fontWeight: '700' }}>
-                                  1RM est. {Math.round(toDisplay(best))}
-                                  {weightUnit}
+                                  top {top > 0 ? `${Math.round(toDisplay(top) * 10) / 10}${weightUnit}` : 'bw'}
                                 </Text>
                                 <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
                                   vol {Math.round(toDisplay(vol))}
@@ -1518,12 +1517,12 @@ export default function ProgressScreen() {
               haptic('medium');
               return;
             }
-            // PR detection — compare the new session's best 1RM against the
-            // prior max for the same exercise, then fire the mascot.
+            // PR detection — a PR is a heavier top weight than any earlier
+            // session of the same exercise (was est. 1RM until 2026-09-28).
             const prior = liftSessions.filter((s) => s.exerciseId === session.exerciseId);
             const priorBest =
-              prior.length > 0 ? Math.max(...prior.map((s) => sessionBest1RM(s.sets))) : 0;
-            const newBest = sessionBest1RM(session.sets);
+              prior.length > 0 ? Math.max(...prior.map((s) => sessionTopWeight(s.sets))) : 0;
+            const newBest = sessionTopWeight(session.sets);
             setLiftSessions((prev) =>
               [...prev, { id: `ls_${Date.now()}`, ...session }].sort((a, b) =>
                 a.date.localeCompare(b.date),
@@ -1541,10 +1540,10 @@ export default function ProgressScreen() {
               const fmt = (v: number) => (isImperial ? v * 2.20462 : v).toFixed(1);
               win.milestone({
                 title: 'New PR',
-                body: `${liftName} · est. 1RM ${fmt(newBest)} ${unit}`,
+                body: `${liftName} · ${fmt(newBest)} ${unit}`,
                 pose: 'celebrating',
               });
-              say(`New PR on ${ex?.l || session.exerciseId} — est. 1RM ${fmt(newBest)} ${unit}.`, {
+              say(`New PR on ${ex?.l || session.exerciseId} — ${fmt(newBest)} ${unit}.`, {
                 duration: 6000,
                 pose: 'celebrating',
                 urgent: true,
@@ -1552,7 +1551,7 @@ export default function ProgressScreen() {
             } else {
               win.small({ title: 'Lift logged', body: `${liftName} · ${setCount}` });
             }
-            if (priorBest === 0) {
+            if (prior.length === 0) {
               say(
                 `First ${ex?.l || session.exerciseId} session logged. Few more and I'll show your trend.`,
                 { duration: 5000, pose: 'happy', urgent: true },

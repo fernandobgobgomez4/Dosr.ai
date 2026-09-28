@@ -1,7 +1,11 @@
 // Lift statistics for the Tracked Lifts screens (Lifts tab, Tracked lifts list,
 // lift detail; canvas boards 1-3, 2026-09-24). Pure functions over the stored
 // sessions — no React. Weights in and out are kg, as stored; screens convert.
-import { sessionBest1RM, sessionVolume, type LiftSession } from './lifts';
+//
+// A lift's progress is the weight you actually moved: each session's heaviest
+// set (cofounder feedback 2026-09-28; it was estimated 1RM before). A lift only
+// ever logged at body weight tracks its most reps instead.
+import { sessionTopWeight, sessionVolume, type LiftSession, type LiftSet } from './lifts';
 import { localDateStr, parseLocalDate } from './dates';
 import { splitPerSide, type PlateUnit } from './plates';
 
@@ -32,13 +36,18 @@ export function shortDate(date: string): string {
 
 export type LiftPoint = {
   session: LiftSession;
-  best: number; // best estimated 1RM of the session, kg
+  best: number; // the session's top weight, kg (most reps for a 'reps' lift)
   pr: boolean; // beat every earlier session of this lift
   prev: number | null; // previous session's best
 };
 
+// 'reps' when every set of the lift was at body weight (weight 0): its weight
+// would chart flat at zero, so reps are what move.
+export type LiftMetric = 'weight' | 'reps';
+
 export type LiftSummary = {
   exerciseId: string;
+  metric: LiftMetric;
   points: LiftPoint[]; // oldest first
   best: number;
   first: number;
@@ -48,6 +57,30 @@ export type LiftSummary = {
   lastDate: string;
   firstDate: string;
 };
+
+/** A session's value on a lift's chart: its top weight (kg), or its most reps. */
+export const sessionValue = (sets: LiftSet[], metric: LiftMetric): number =>
+  metric === 'reps' ? Math.max(0, ...sets.map((s) => s.reps || 0)) : sessionTopWeight(sets);
+
+/** A summary's value in the unit it's shown in: weight converted, reps as they are. */
+export const shownValue = (s: Pick<LiftSummary, 'metric'>, v: number, toDisplay: (kg: number) => number): number =>
+  s.metric === 'reps' ? v : toDisplay(v);
+
+/**
+ * A session's sets, compactly: "200 lb · 3×8" when every set matched,
+ * "200 lb · 8/6/5" at one weight, otherwise "200×8 · 185×8".
+ */
+export function setsLabel(sets: LiftSet[], toDisplay: (kg: number) => number, unit: string): string {
+  if (!sets.length) return '';
+  const w = (kg: number) => (kg > 0 ? String(Math.round(toDisplay(kg) * 10) / 10) : 'bw');
+  if (sets.every((s) => w(s.weight) === w(sets[0].weight))) {
+    const head = sets[0].weight > 0 ? `${w(sets[0].weight)} ${unit}` : 'bw';
+    if (sets.length === 1) return `${head} × ${sets[0].reps}`;
+    const sameReps = sets.every((s) => s.reps === sets[0].reps);
+    return `${head} · ${sameReps ? `${sets.length}×${sets[0].reps}` : sets.map((s) => s.reps).join('/')}`;
+  }
+  return sets.map((s) => `${w(s.weight)}×${s.reps}`).join(' · ');
+}
 
 /** One summary per exercise that has at least one session. */
 export function summarise(sessions: LiftSession[]): Map<string, LiftSummary> {
@@ -61,10 +94,11 @@ export function summarise(sessions: LiftSession[]): Map<string, LiftSummary> {
   const out = new Map<string, LiftSummary>();
   for (const [id, list] of groups) {
     list.sort(byDate);
+    const metric: LiftMetric = list.some((s) => sessionTopWeight(s.sets) > 0) ? 'weight' : 'reps';
     let running = 0;
     const points = list.map((session, i) => {
-      const best = sessionBest1RM(session.sets);
-      const p: LiftPoint = { session, best, pr: i > 0 && best > running, prev: i > 0 ? sessionBest1RM(list[i - 1].sets) : null };
+      const best = sessionValue(session.sets, metric);
+      const p: LiftPoint = { session, best, pr: i > 0 && best > running, prev: i > 0 ? sessionValue(list[i - 1].sets, metric) : null };
       running = Math.max(running, best);
       return p;
     });
@@ -72,6 +106,7 @@ export function summarise(sessions: LiftSession[]): Map<string, LiftSummary> {
     const recent = bests.slice(-4);
     out.set(id, {
       exerciseId: id,
+      metric,
       points,
       best: Math.max(...bests),
       first: bests[0],
@@ -155,11 +190,11 @@ export function trainingGrid(sessions: LiftSession[], weeks = 12, today = localD
 
 /** The most recent PR session within `withinDays`, newest first. */
 export function latestPr(summaries: Map<string, LiftSummary>, withinDays = 14, today = localDateStr()) {
-  let bestHit: { exerciseId: string; point: LiftPoint } | null = null;
+  let bestHit: { exerciseId: string; metric: LiftMetric; point: LiftPoint } | null = null;
   for (const s of summaries.values()) {
     for (const p of s.points) {
       if (!p.pr || daysAgo(p.session.date, today) > withinDays) continue;
-      if (!bestHit || p.session.date > bestHit.point.session.date) bestHit = { exerciseId: s.exerciseId, point: p };
+      if (!bestHit || p.session.date > bestHit.point.session.date) bestHit = { exerciseId: s.exerciseId, metric: s.metric, point: p };
     }
   }
   return bestHit;
@@ -186,15 +221,16 @@ export type Milestone = {
   weeksAway: number | null; // at the current pace, if climbing
 };
 
-/** Next round-number target above the best, in the display unit. */
+/** Next round-number target above the heaviest weight, in the display unit. */
 export function nextMilestone(s: LiftSummary, unit: PlateUnit, toDisplay: (kg: number) => number): Milestone | null {
+  // Stored kg round-trips a typed 185 lb to 184.99, so compare to within 0.05.
   const best = toDisplay(s.best);
   const list = MILESTONES[unit];
-  const target = list.find((m) => m > best + 0.01);
+  const target = list.find((m) => m > best + 0.05);
   if (target == null) return null;
-  const passedList = list.filter((m) => m <= best + 0.01);
+  const passedList = list.filter((m) => m <= best + 0.05);
   const passed = passedList.length ? passedList[passedList.length - 1] : null;
-  const hit = passed == null ? null : s.points.find((p) => toDisplay(p.best) >= passed - 0.01);
+  const hit = passed == null ? null : s.points.find((p) => toDisplay(p.best) >= passed - 0.05);
   const weeks = Math.max(1 / 7, (parseLocalDate(s.lastDate).getTime() - parseLocalDate(s.firstDate).getTime()) / (7 * DAY));
   const pace = s.points.length > 1 ? (toDisplay(s.last) - toDisplay(s.first)) / weeks : 0;
   const toGo = target - best;
@@ -208,7 +244,7 @@ export function nextMilestone(s: LiftSummary, unit: PlateUnit, toDisplay: (kg: n
   };
 }
 
-/** Weekly pace of the estimated 1RM, display unit per week (0 with one session). */
+/** Weekly change in top weight (reps for a 'reps' lift), display unit per week (0 with one session). */
 export function pacePerWeek(s: LiftSummary, toDisplay: (kg: number) => number): number {
   if (s.points.length < 2) return 0;
   const weeks = Math.max(1 / 7, (parseLocalDate(s.lastDate).getTime() - parseLocalDate(s.firstDate).getTime()) / (7 * DAY));

@@ -1,4 +1,5 @@
-// LiftScrubChart — the lift detail's estimated-1RM chart (canvas board 3). Drag
+// LiftScrubChart — the lift detail's chart of the weight you moved, one point
+// per session (canvas board 3; top weight since 2026-09-28, was est. 1RM). Drag
 // across it to read any session (like the Body chart); let go and it returns to
 // "now". Filled dots are new bests; guide lines mark your first log and the last
 // round-number milestone you cleared.
@@ -25,11 +26,13 @@ export function LiftScrubChart({
   points,
   guides,
   active,
+  label,
   onProbe,
 }: {
   points: ChartPoint[]; // display unit, oldest first
   guides: ChartGuide[];
   active: number | null; // probed index, or null for "now"
+  label: string; // what the points are, for screen readers ("Top weight")
   onProbe: (i: number | null) => void;
 }) {
   const { colors } = useTheme();
@@ -83,7 +86,7 @@ export function LiftScrubChart({
       <View
         onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}
         accessible
-        accessibilityLabel="Estimated 1RM by session. Drag to read any session."
+        accessibilityLabel={`${label} by session. Drag to read any session.`}
         style={{ width: '100%', aspectRatio: W / H }}
       >
         <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`}>

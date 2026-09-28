@@ -329,3 +329,14 @@ export const sessionVolume = (sets: LiftSet[]): number =>
 // Best 1RM estimate from a set list.
 export const sessionBest1RM = (sets: LiftSet[]): number =>
   Math.max(0, ...sets.map((s) => estimate1RM(s.weight, s.reps)));
+
+// The heaviest weight moved in a set list (kg): what a lift's history charts and
+// what a PR has to beat. 0 for a bodyweight-only session.
+export const sessionTopWeight = (sets: LiftSet[]): number => Math.max(0, ...sets.map((s) => s.weight || 0));
+
+// The session's top set: its heaviest, and the most reps at that weight.
+export const topSetOf = (sets: LiftSet[]): LiftSet | undefined =>
+  sets.reduce<LiftSet | undefined>(
+    (best, x) => (!best || x.weight > best.weight || (x.weight === best.weight && x.reps > best.reps) ? x : best),
+    undefined,
+  );

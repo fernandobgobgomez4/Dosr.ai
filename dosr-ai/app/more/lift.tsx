@@ -1,7 +1,8 @@
-// One lift, your progress on it (canvas board 3, 2026-09-24): the estimated
-// 1RM you can drag through, your first log against now, pace, the next
-// round-number milestone (drawn as plates for barbell lifts) and recent
-// sessions. Reached from Tracked lifts or the New PR banner; ?id=<exerciseId>.
+// One lift, your progress on it (canvas board 3, 2026-09-24): the weight you
+// moved each session (its top set) to drag through, your first log against
+// now, pace, the next round-number milestone (drawn as plates for barbell
+// lifts) and recent sessions. Reached from Tracked lifts or the New PR banner;
+// ?id=<exerciseId>.
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,8 +13,18 @@ import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { Icon } from '../../components/Icon';
 import { useAppData } from '../../lib/AppDataContext';
-import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, sessionBest1RM, type LiftSession } from '../../lib/lifts';
-import { agoLabel, milestonePlates, nextMilestone, pacePerWeek, shortDate, summarise } from '../../lib/liftStats';
+import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, type LiftSession } from '../../lib/lifts';
+import {
+  agoLabel,
+  milestonePlates,
+  nextMilestone,
+  pacePerWeek,
+  sessionValue,
+  setsLabel,
+  shortDate,
+  shownValue,
+  summarise,
+} from '../../lib/liftStats';
 import { barsFor, plateUnit } from '../../lib/plates';
 import { routeFor } from '../../lib/liftLoaders';
 import { LiftScrubChart } from '../../components/lifts/LiftScrubChart';
@@ -32,7 +43,8 @@ export default function LiftDetailScreen() {
   const unit = isImperial ? 'lb' : 'kg';
   const unitP = plateUnit(unitSystem);
   const toDisplay = (kg: number) => (isImperial ? kg * 2.20462 : kg);
-  const round = (kg: number) => Math.round(toDisplay(kg));
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(r1(n))}`;
 
   const [range, setRange] = useState<Range>('all');
   const [probe, setProbe] = useState<number | null>(null);
@@ -65,34 +77,37 @@ export default function LiftDetailScreen() {
     );
   }
 
+  // Weights show to the 0.1 (202.5 lb); a body-weight-only lift shows reps.
+  const byReps = summary.metric === 'reps';
+  const val = (v: number) => r1(shownValue(summary, v, toDisplay));
+  const vUnit = byReps ? 'reps' : unit;
   const all = summary.points;
   const pts = range === '4w' ? all.filter((p) => Date.now() - new Date(p.session.date).getTime() <= 28 * 86400000) : range === '3m' ? all.filter((p) => Date.now() - new Date(p.session.date).getTime() <= 92 * 86400000) : all;
   const shown = pts.length ? pts : all.slice(-1);
   const active = probe != null && probe < shown.length ? probe : null;
   const cur = shown[active ?? shown.length - 1];
-  const diff = cur.prev == null ? null : round(cur.best) - round(cur.prev);
-  const top = cur.session.sets.reduce((b, s) => (sessionBest1RM([s]) > sessionBest1RM([b]) ? s : b), cur.session.sets[0]);
+  const diff = cur.prev == null ? null : val(cur.best) - val(cur.prev);
   const lastPoint = all[all.length - 1];
   const prToday = lastPoint.pr && agoLabel(lastPoint.session.date) === 'today';
 
   // Bodyweight lifts log 0 kg, so a plate milestone means nothing for them.
-  const ms = summary.best > 0 ? nextMilestone(summary, unitP, toDisplay) : null;
+  const ms = !byReps && summary.best > 0 ? nextMilestone(summary, unitP, toDisplay) : null;
   const isBarbell = routeFor(exercise).loader === 'barbell';
   const guides = [
-    ...(range === 'all' && all.length > 1 ? [{ value: round(summary.first), label: `first · ${round(summary.first)}`, accent: false, below: true }] : []),
+    ...(range === 'all' && all.length > 1 ? [{ value: val(summary.first), label: `first · ${val(summary.first)}`, accent: false, below: true }] : []),
     ...(ms?.passed != null ? [{ value: ms.passed, label: `${ms.passed}${isBarbell ? '' : ` ${unit}`}`, accent: true }] : []),
-  ].filter((g) => g.value >= Math.min(...shown.map((p) => round(p.best))) - 12);
+  ].filter((g) => g.value >= Math.min(...shown.map((p) => val(p.best))) - 12);
 
-  const pace = pacePerWeek(summary, toDisplay);
+  const pace = pacePerWeek(summary, byReps ? (v) => v : toDisplay);
   const recent = [...all].reverse().slice(0, showAll ? undefined : 3);
 
   const save = (session: Omit<LiftSession, 'id'>) => {
     const priorBest = summary.best;
-    const newBest = sessionBest1RM(session.sets);
+    const newBest = sessionValue(session.sets, summary.metric);
     setLiftSessions((prev) => [...prev, { id: `ls_${Date.now()}`, ...session }].sort((a, b) => a.date.localeCompare(b.date)));
     setLogging(false);
     if (session.exerciseId === exercise.id && newBest > priorBest) {
-      win.milestone({ title: 'New PR', body: `${exercise.l} · est. 1RM ${round(newBest)} ${unit}`, pose: 'celebrating' });
+      win.milestone({ title: 'New PR', body: `${exercise.l} · ${val(newBest)} ${vUnit}`, pose: 'celebrating' });
     } else {
       win.small({ title: 'Lift logged', body: `${exercise.l} · ${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}` });
     }
@@ -136,29 +151,34 @@ export default function LiftDetailScreen() {
           <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: 4, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', minHeight: 64 }}>
             <View>
               <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
-                EST. 1RM · {active == null ? 'NOW' : shortDate(cur.session.date).toUpperCase()}
+                {byReps ? 'MOST REPS' : 'TOP WEIGHT'} · {active == null ? 'NOW' : shortDate(cur.session.date).toUpperCase()}
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 2 }}>
-                <Text style={{ fontSize: 40, lineHeight: 44, color: colors.white, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -1.6 }}>{round(cur.best)}</Text>
-                <Text style={{ fontSize: 13, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit}</Text>
+                <Text style={{ fontSize: 40, lineHeight: 44, color: colors.white, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -1.6 }}>{val(cur.best)}</Text>
+                <Text style={{ fontSize: 13, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{vUnit}</Text>
               </View>
             </View>
-            <View style={{ alignItems: 'flex-end', gap: 4, paddingBottom: 4 }}>
-              {top && (
-                <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 6, paddingVertical: 3, paddingHorizontal: 7 }}>
-                  <Text style={{ fontSize: 11, color: colors.text, fontFamily: fonts.mono, fontWeight: '700' }}>
-                    top set {top.weight > 0 ? Math.round(toDisplay(top.weight) * 10) / 10 : 'bw'}×{top.reps}
-                  </Text>
-                </View>
-              )}
+            <View style={{ flexShrink: 1, maxWidth: '58%', alignItems: 'flex-end', gap: 4, paddingBottom: 4 }}>
+              {/* The session's sets, so a scrub reads "SEP 20 · 185 lb · 3×8" */}
+              <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 6, paddingVertical: 3, paddingHorizontal: 7 }}>
+                <Text numberOfLines={2} style={{ fontSize: 11, color: colors.text, fontFamily: fonts.mono, fontWeight: '700', textAlign: 'right' }}>
+                  {setsLabel(cur.session.sets, toDisplay, unit)}
+                </Text>
+              </View>
               <Text style={{ fontSize: 11, fontFamily: fonts.mono, fontWeight: '700', color: diff != null && diff > 0 ? colors.emHi : colors.mutedHi }}>
-                {diff == null ? 'first log' : `${cur.pr ? 'PR ' : ''}${diff > 0 ? '+' : diff < 0 ? '−' : '±'}${Math.abs(diff)} vs prev`}
+                {diff == null ? 'first log' : `${cur.pr ? 'PR ' : ''}${signed(diff)} vs prev`}
               </Text>
             </View>
           </View>
 
           <View style={{ paddingHorizontal: 8 }}>
-            <LiftScrubChart points={shown.map((p) => ({ value: round(p.best), pr: p.pr }))} guides={guides} active={active} onProbe={setProbe} />
+            <LiftScrubChart
+              points={shown.map((p) => ({ value: val(p.best), pr: p.pr }))}
+              guides={guides}
+              active={active}
+              label={byReps ? 'Most reps' : 'Top weight'}
+              onProbe={setProbe}
+            />
           </View>
 
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 2, paddingHorizontal: 16, paddingBottom: 14 }}>
@@ -193,8 +213,8 @@ export default function LiftDetailScreen() {
           </View>
 
           <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.border }}>
-            {stat(`Since ${shortDate(summary.firstDate)}`, `${summary.delta >= 0 ? '+' : '−'}${Math.abs(round(summary.delta))} ${unit}`, true)}
-            {stat('Pace', `${pace >= 0 ? '+' : '−'}${Math.abs(Math.round(pace * 10) / 10)}/wk`)}
+            {stat(`Since ${shortDate(summary.firstDate)}`, `${signed(val(summary.last) - val(summary.first))} ${vUnit}`, true)}
+            {stat('Pace', `${pace >= 0 ? '+' : '−'}${Math.abs(r1(pace))}/wk`)}
             {stat('Sessions', String(all.length), false, true)}
           </View>
         </View>
@@ -288,7 +308,7 @@ export default function LiftDetailScreen() {
         </View>
         <View style={{ gap: 5 }}>
           {recent.map((p) => {
-            const d = p.prev == null ? null : round(p.best) - round(p.prev);
+            const d = p.prev == null ? null : val(p.best) - val(p.prev);
             return (
               <View key={p.session.id} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={{ width: 56 }}>
@@ -305,9 +325,9 @@ export default function LiftDetailScreen() {
                   ))}
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={{ fontSize: 13, color: colors.white, fontWeight: '800', fontFamily: fonts.mono }}>{round(p.best)}</Text>
+                  <Text style={{ fontSize: 13, color: colors.white, fontWeight: '800', fontFamily: fonts.mono }}>{val(p.best)}</Text>
                   <Text style={{ fontSize: 9.5, fontFamily: fonts.mono, fontWeight: '700', color: d != null && d > 0 ? colors.emHi : colors.mutedHi }}>
-                    {d == null ? 'first' : `${p.pr ? 'PR ' : ''}${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)}`}
+                    {d == null ? 'first' : `${p.pr ? 'PR ' : ''}${signed(d)}`}
                   </Text>
                 </View>
               </View>
