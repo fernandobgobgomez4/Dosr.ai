@@ -39,7 +39,7 @@ import { BarbellLoader, type LoadedPlate } from './BarbellLoader';
 import { DumbbellLoader } from './DumbbellLoader';
 import { HornLoader } from './HornLoader';
 import { MachineDrawing } from './MachineDrawing';
-import { StackLoader, STACK_ADDONS, STACK_STEPS, stackCount } from './StackLoader';
+import { StackLoader, STACK_STEPS, stackFor } from './StackLoader';
 
 const kgToLb = (kg: number) => kg * 2.20462;
 const lbToKg = (lb: number) => lb / 2.20462;
@@ -414,20 +414,12 @@ export function LogLiftSheet({
   const [newestPlate, setNewestPlate] = useState<number | null>(null);
   // "Type it": an odd weight, or a preference, switches the bar off for this set.
   // Pin stacks (cables, selectorised machines): the plate size is remembered
-  // per machine; a total becomes a pin position plus an add-on.
+  // per machine; a total becomes a pin position plus add-ons.
   const stepFor = (id: string) => {
     const saved = machineSetups[id]?.stackStep;
     return STACK_STEPS[unitP].some((x) => x.step === saved) ? (saved as number) : STACK_STEPS[unitP][0].step;
   };
-  const asStack = (total: number, step: number) => {
-    for (const addon of STACK_ADDONS[unitP]) {
-      const pin = (total - addon) / step;
-      if (Math.abs(pin - Math.round(pin)) < 1e-6 && pin >= 1 && pin <= stackCount(unitP, step)) {
-        return { pin: Math.round(pin), step, addon };
-      }
-    }
-    return null;
-  };
+  const asStack = (total: number, step: number) => stackFor(unitP, total, step);
   const [stack, setStack] = useState(() => {
     const st = stepFor(startEx);
     return (startW > 0 ? asStack(startW, st) : null) ?? { pin: 1, step: st, addon: 0 };
