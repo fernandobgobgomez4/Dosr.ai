@@ -1,5 +1,5 @@
 // Progress — body-weight trend with drag-to-scrub chart, progress photos,
-// and a Lifts tab (1RM tracking, plateau detection, rep-max calculator).
+// and a Lifts tab (top-weight tracking, plateau detection, rep-max calculator).
 // Ported fresh from the web build's ProgressScreen (App.jsx.txt:16782) plus
 // its RepMaxCalc, LogLiftModal and CustomExerciseModal.
 import React, { useState } from 'react';
@@ -51,6 +51,7 @@ import {
   LIFT_EXERCISES,
   sessionVolume,
   sessionBest1RM,
+  sessionTopWeight,
   type CustomExercise,
   type LiftSession,
   type WeightEntry,
@@ -645,7 +646,9 @@ export default function ProgressScreen() {
     progressPhotos, setProgressPhotos, unitSystem,
   } = useAppData();
 
-  const [tab, setTab] = useState<'body' | 'lifts'>('body');
+  // Lifts is the tab people come here for, so it's first and where Progress
+  // opens (cofounder feedback 2026-09-28). Nothing routes here expecting Body.
+  const [tab, setTab] = useState<'body' | 'lifts'>('lifts');
   const [probeIdx, setProbeIdx] = useState<number | null>(null);
   const [showWeightModal, setShowWeightModal] = useState(false);
   const [showLiftLog, setShowLiftLog] = useState(false);
@@ -839,8 +842,8 @@ export default function ProgressScreen() {
           }}
         >
           {[
-            { id: 'body', l: 'Body', ic: 'body' as IconName },
             { id: 'lifts', l: 'Lifts', ic: 'vial' as IconName },
+            { id: 'body', l: 'Body', ic: 'body' as IconName },
           ].map((t) => {
             const active = tab === t.id;
             return (
@@ -1346,7 +1349,7 @@ export default function ProgressScreen() {
                       .slice(0, showAllSessions ? undefined : 6)
                       .map((s) => {
                         const ex = allLiftExercises.find((e) => e.id === s.exerciseId);
-                        const best = sessionBest1RM(s.sets);
+                        const top = sessionTopWeight(s.sets);
                         const vol = sessionVolume(s.sets);
                         const daysAgo = Math.round((Date.now() - new Date(s.date).getTime()) / 86400000);
                         const dayLabel = daysAgo === 0 ? 'Today' : daysAgo === 1 ? 'Yesterday' : `${daysAgo}d ago`;
@@ -1418,8 +1421,7 @@ export default function ProgressScreen() {
                               </View>
                               <View style={{ flexDirection: 'row', gap: 11, marginTop: 5 }}>
                                 <Text style={{ fontSize: 9.5, color: colors.em, fontFamily: fonts.mono, fontWeight: '700' }}>
-                                  1RM est. {Math.round(toDisplay(best))}
-                                  {weightUnit}
+                                  top {top > 0 ? `${Math.round(toDisplay(top) * 10) / 10}${weightUnit}` : 'bw'}
                                 </Text>
                                 <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
                                   vol {Math.round(toDisplay(vol))}

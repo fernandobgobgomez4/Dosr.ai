@@ -14,6 +14,7 @@ import {
   agoLabel,
   latestPr,
   prsWithin,
+  shownValue,
   summarise,
   thisWeek,
   trainingGrid,
@@ -21,6 +22,8 @@ import {
 } from '../../lib/liftStats';
 
 const num = (n: number) => Math.round(n).toLocaleString('en-US');
+// Lift weights keep their half plates: 202.5, not 203.
+const fmt1 = (n: number) => String(Math.round(n * 10) / 10);
 
 export function ThisWeekHero({
   sessions,
@@ -41,6 +44,9 @@ export function ThisWeekHero({
     return { week: thisWeek(sessions), streak: weekStreak(sessions), grid: trainingGrid(sessions, 12), pr: latestPr(summaries, 14) };
   }, [sessions]);
   const prEx = pr ? exercises.find((e) => e.id === pr.exerciseId) : undefined;
+  // A body-weight-only lift's PR is reps, not weight.
+  const prReps = pr?.metric === 'reps';
+  const prVal = (v: number) => (prReps ? num(v) : fmt1(toDisplay(v)));
   const shade = (level: number) =>
     level < 0 ? 'transparent' : level === 0 ? colors.border : level === 1 ? `${colors.em}52` : level === 2 ? `${colors.em}9e` : colors.em;
   const kicker = { fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' as const, letterSpacing: 1.2, textTransform: 'uppercase' as const };
@@ -160,12 +166,13 @@ export function ThisWeekHero({
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Text style={{ fontSize: 17, color: colors.white, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -0.4 }}>
-              {num(toDisplay(pr.point.best))}
-              <Text style={{ fontSize: 10, color: colors.mutedHi }}>{unit}</Text>
+              {prVal(pr.point.best)}
+              <Text style={{ fontSize: 10, color: colors.mutedHi }}>{prReps ? ' reps' : unit}</Text>
             </Text>
-            {pr.point.prev != null && (
+            {/* A reps PR at the same weight has no weight gain to show */}
+            {pr.point.prev != null && pr.point.best > pr.point.prev && (
               <Text style={{ fontSize: 10, color: colors.emHi, fontWeight: '700', fontFamily: fonts.mono }}>
-                +{num(toDisplay(pr.point.best - pr.point.prev))} vs last
+                +{prVal(pr.point.best - pr.point.prev)} vs last
               </Text>
             )}
           </View>
@@ -234,11 +241,11 @@ export function TrackedPreviewCard({
           </Text>
           <Sparkline values={s.points.map((p) => p.best)} width={54} height={18} stalling={s.stalling} />
           <Text style={{ width: 50, textAlign: 'right', fontSize: 12.5, color: colors.white, fontWeight: '800', fontFamily: fonts.mono }}>
-            {Math.round(toDisplay(s.best))}
+            {fmt1(shownValue(s, s.best, toDisplay))}
           </Text>
           <Text style={{ width: 38, textAlign: 'right', fontSize: 10, color: s.stalling ? colors.mutedHi : colors.emHi, fontWeight: '700', fontFamily: fonts.mono }}>
             {s.delta >= 0 ? '+' : '−'}
-            {Math.abs(Math.round(toDisplay(s.delta)))}
+            {fmt1(Math.abs(shownValue(s, s.delta, toDisplay)))}
           </Text>
         </View>
       ))}

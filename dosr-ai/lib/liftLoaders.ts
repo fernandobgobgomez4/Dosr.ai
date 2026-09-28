@@ -6,6 +6,7 @@
 // exercises are routed one by one; everything else routes by its equipment.
 
 import type { LiftExercise } from './lifts';
+import { barsFor, type PlateUnit } from './plates';
 
 export type LoaderKind =
   | 'barbell' // plates on a drawn bar (also Smith, with its own bar weight)
@@ -154,14 +155,28 @@ export const setupFieldsFor = (family: MachineFamily | undefined): SetupField[] 
  * What a machine remembers, per exercise id. `loader` is set only when the
  * user overrode the routing with the type switch; `settings` holds the named
  * values; `stackStep` is the pin-stack plate size for this machine (display
- * unit), `bar` the Smith bar weight. Stored per account, device-local for v1.
+ * unit), `bar` the last bar used for this lift (a chip or a Custom weight) in
+ * `barUnit`. Stored per account, device-local for v1.
  */
 export type MachineSetup = {
   loader?: LoaderKind;
   settings: Record<string, number | string>;
   stackStep?: number;
   bar?: number;
+  barUnit?: PlateUnit; // set since 2026-09-28; older saves were always a chip
   updatedAt: string;
 };
 
 export type MachineSetups = Record<string, MachineSetup>;
+
+/**
+ * The bar to preselect for a barbell lift: the last one used for it, custom
+ * included, when it was saved in this unit; otherwise the standard bar.
+ */
+export function rememberedBar(exerciseId: string, unit: PlateUnit, setup?: MachineSetup): number {
+  const options = barsFor(exerciseId, unit);
+  const saved = setup?.bar;
+  if (saved == null || !(saved >= 0)) return options[0];
+  const sameUnit = setup?.barUnit ? setup.barUnit === unit : options.includes(saved);
+  return sameUnit ? saved : options[0];
+}

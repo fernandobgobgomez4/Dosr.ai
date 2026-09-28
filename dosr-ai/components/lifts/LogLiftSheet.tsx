@@ -25,19 +25,20 @@ import {
   estimate1RM,
   sessionVolume,
   sessionBest1RM,
+  topSetOf,
   type CustomExercise,
   type LiftSession,
   type LiftSet,
 } from '../../lib/lifts';
 import { localDateStr } from '../../lib/dates';
 import { useAppData } from '../../lib/AppDataContext';
-import { routeFor } from '../../lib/liftLoaders';
+import { rememberedBar, routeFor } from '../../lib/liftLoaders';
 import { barsFor, barbellTotal, plateUnit, splitBarbell, splitPerSide } from '../../lib/plates';
 import { BarbellLoader, type LoadedPlate } from './BarbellLoader';
 import { DumbbellLoader } from './DumbbellLoader';
 import { HornLoader } from './HornLoader';
 import { MachineDrawing } from './MachineDrawing';
-import { StackLoader, STACK_ADDONS, STACK_STEPS, stackCount } from './StackLoader';
+import { StackLoader, STACK_STEPS, stackFor } from './StackLoader';
 
 const kgToLb = (kg: number) => kg * 2.20462;
 const lbToKg = (lb: number) => lb / 2.20462;
@@ -331,6 +332,7 @@ export function LogLiftSheet({
   startExerciseId,
   onClose,
   onSave,
+  onDelete,
 }: {
   unitSystem: string;
   customExercises: CustomExercise[];
@@ -342,6 +344,8 @@ export function LogLiftSheet({
   startExerciseId?: string;
   onClose: () => void;
   onSave: (session: Omit<LiftSession, 'id'>) => void;
+  // Editing only: offers "Delete session" under Save (the caller confirms).
+  onDelete?: () => void;
 }) {
   const { colors } = useTheme();
   const { machineSetups, setMachineSetups } = useAppData();
@@ -359,12 +363,8 @@ export function LogLiftSheet({
   const byNewest = (a: LiftSession, b: LiftSession) =>
     b.date.localeCompare(a.date) || b.id.localeCompare(a.id);
   const lastSessionOf = (id: string) => history.filter((s) => s.exerciseId === id).sort(byNewest)[0];
-  // The set that best shows the session: highest estimated 1RM.
-  const topSet = (s: LiftSession | undefined) =>
-    s?.sets.reduce<LiftSet | undefined>(
-      (best, x) => (!best || estimate1RM(x.weight, x.reps) > estimate1RM(best.weight, best.reps) ? x : best),
-      undefined,
-    );
+  // The set that best shows the session: its heaviest.
+  const topSet = (s: LiftSession | undefined) => (s ? topSetOf(s.sets) : undefined);
   const fmtSet = (x: LiftSet) => (x.weight > 0 ? `${shown(x.weight)}×${x.reps}` : `bw×${x.reps}`);
 
   const [exerciseId, setExerciseId] = useState(initial?.exerciseId ?? startExerciseId ?? history.slice().sort(byNewest)[0]?.exerciseId ?? 'bench');
@@ -392,11 +392,9 @@ export function LogLiftSheet({
     LIFT_EXERCISES.find((e) => e.id === id) ?? customExercises.find((e) => e.id === id);
   const loaderFor = (id: string) => routeFor(exById(id), machineSetups[id]?.loader).loader;
   const barOptionsFor = (id: string) => barsFor(id, unitP);
-  // The bar this exercise used last time, if it's one this unit offers.
-  const barFor = (id: string) => {
-    const saved = machineSetups[id]?.bar;
-    return saved != null && barOptionsFor(id).includes(saved) ? saved : barOptionsFor(id)[0];
-  };
+  // The bar this exercise used last time (a chip or a custom weight), if it
+  // was saved in this unit.
+  const barFor = (id: string) => rememberedBar(id, unitP, machineSetups[id]);
   const plateId = useRef(1);
   // A total as plates on `bar`, or null when real plates can't make it exactly.
   const asPlates = (total: number, b: number): LoadedPlate[] | null => {
@@ -413,20 +411,12 @@ export function LogLiftSheet({
   const [newestPlate, setNewestPlate] = useState<number | null>(null);
   // "Type it": an odd weight, or a preference, switches the bar off for this set.
   // Pin stacks (cables, selectorised machines): the plate size is remembered
-  // per machine; a total becomes a pin position plus an add-on.
+  // per machine; a total becomes a pin position plus add-ons.
   const stepFor = (id: string) => {
     const saved = machineSetups[id]?.stackStep;
     return STACK_STEPS[unitP].some((x) => x.step === saved) ? (saved as number) : STACK_STEPS[unitP][0].step;
   };
-  const asStack = (total: number, step: number) => {
-    for (const addon of STACK_ADDONS[unitP]) {
-      const pin = (total - addon) / step;
-      if (Math.abs(pin - Math.round(pin)) < 1e-6 && pin >= 1 && pin <= stackCount(unitP, step)) {
-        return { pin: Math.round(pin), step, addon };
-      }
-    }
-    return null;
-  };
+  const asStack = (total: number, step: number) => stackFor(unitP, total, step);
   const [stack, setStack] = useState(() => {
     const st = stepFor(startEx);
     return (startW > 0 ? asStack(startW, st) : null) ?? { pin: 1, step: st, addon: 0 };
@@ -610,11 +600,11 @@ export function LogLiftSheet({
     if (!canSave) return;
     haptic('success');
     // Remember the bar for next time when it isn't the standard one (a lighter
-    // bar, or a Smith machine's).
+    // or custom bar, or a Smith machine's).
     if (loader === 'barbell' && (bar !== barOptionsFor(exerciseId)[0] || machineSetups[exerciseId]?.bar != null)) {
       setMachineSetups((prev) => ({
         ...prev,
-        [exerciseId]: { ...prev[exerciseId], settings: prev[exerciseId]?.settings ?? {}, bar, updatedAt: new Date().toISOString() },
+        [exerciseId]: { ...prev[exerciseId], settings: prev[exerciseId]?.settings ?? {}, bar, barUnit: unitP, updatedAt: new Date().toISOString() },
       }));
     }
     if (loader === 'stack' && (stack.step !== STACK_STEPS[unitP][0].step || machineSetups[exerciseId]?.stackStep != null)) {
@@ -648,8 +638,7 @@ export function LogLiftSheet({
     </View>
   ) : builderEst > 0 ? (
     <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>
-      est. 1RM {Math.round(toDisplay(builderEst))}
-      {weightUnit}
+      est. 1RM {Math.round(toDisplay(builderEst))} {weightUnit}
     </Text>
   ) : null;
   const inPanel = onBar || onStack || onHorn || onRack;
@@ -1439,8 +1428,8 @@ export function LogLiftSheet({
                   {validSets.length > 0 && (
                     <View style={{ flexDirection: 'row', gap: 6 }}>
                       {[
-                        { l: '1RM est.', v: `${Math.round(toDisplay(previewBest))}${weightUnit}`, c: colors.em },
-                        { l: 'Volume', v: `${Math.round(toDisplay(previewVol))}${weightUnit}`, c: colors.white },
+                        { l: '1RM est.', v: `${Math.round(toDisplay(previewBest))} ${weightUnit}`, c: colors.em },
+                        { l: 'Volume', v: `${Math.round(toDisplay(previewVol))} ${weightUnit}`, c: colors.white },
                         { l: 'Sets', v: String(validSets.length), c: colors.white },
                       ].map((t) => (
                         <View
@@ -1517,6 +1506,16 @@ export function LogLiftSheet({
                         : 'Add at least one set'}
                     </Text>
                   </Bounce>
+                  {initial && onDelete && (
+                    <Pressable
+                      onPress={onDelete}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      style={{ alignSelf: 'center', minHeight: 36, paddingHorizontal: 14, justifyContent: 'center' }}
+                    >
+                      <Text style={{ fontSize: 12, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>Delete session</Text>
+                    </Pressable>
+                  )}
                 </View>
               )}
             </ScrollView>

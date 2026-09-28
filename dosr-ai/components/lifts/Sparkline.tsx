@@ -1,4 +1,4 @@
-// Sparkline — a lift's estimated-1RM trend in a few pixels. Progress is drawn in
+// Sparkline — a lift's top-weight trend in a few pixels. Progress is drawn in
 // the accent; a stall never gets a second hue (it would vanish under the Amber
 // or Crimson accents): it goes grey with a dashed flat tail (canvas board 4).
 import React from 'react';

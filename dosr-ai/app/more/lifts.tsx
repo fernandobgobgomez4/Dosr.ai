@@ -1,4 +1,4 @@
-// Tracked lifts — every lift you've logged, with its estimated-1RM trend
+// Tracked lifts — every lift you've logged, with its top-weight trend
 // (canvas board 2, 2026-09-24). Reached from the Tracked lifts card on
 // Progress › Lifts; each row opens the lift's detail.
 import React, { useMemo, useState } from 'react';
@@ -12,7 +12,7 @@ import { Icon } from '../../components/Icon';
 import { Sparkline } from '../../components/lifts/Sparkline';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES } from '../../lib/lifts';
-import { agoLabel, prsWithin, summarise } from '../../lib/liftStats';
+import { agoLabel, prsWithin, shownValue, summarise } from '../../lib/liftStats';
 
 type Sort = 'recent' | 'improved' | 'az';
 
@@ -110,12 +110,15 @@ export default function TrackedLiftsScreen() {
           <View style={{ gap: 6 }}>
             {sorted.map((s) => {
               const e = ex(s.exerciseId);
+              // Top weight, or most reps for a lift only ever done at body weight.
+              const v = (x: number) => Math.round(shownValue(s, x, toDisplay) * 10) / 10;
+              const vUnit = s.metric === 'reps' ? ' reps' : unit;
               return (
                 <Pressable
                   key={s.exerciseId}
                   onPress={() => router.push({ pathname: '/more/lift', params: { id: s.exerciseId } })}
                   accessibilityRole="button"
-                  accessibilityLabel={`${e?.l ?? s.exerciseId}, best ${Math.round(toDisplay(s.best))} ${unit}${s.stalling ? ', stalling' : ''}`}
+                  accessibilityLabel={`${e?.l ?? s.exerciseId}, best ${v(s.best)}${vUnit === unit ? ` ${unit}` : vUnit}${s.stalling ? ', stalling' : ''}`}
                   style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 }}
                 >
                   <View style={{ flex: 1, gap: 3, minWidth: 0 }}>
@@ -140,12 +143,12 @@ export default function TrackedLiftsScreen() {
                   <Sparkline values={s.points.map((p) => p.best)} width={64} height={26} stalling={s.stalling} />
                   <View style={{ alignItems: 'flex-end', minWidth: 58 }}>
                     <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, letterSpacing: -0.4 }}>
-                      {Math.round(toDisplay(s.best))}
-                      <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '600' }}>{unit}</Text>
+                      {v(s.best)}
+                      <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '600' }}>{vUnit}</Text>
                     </Text>
                     <Text style={{ fontSize: 10, fontWeight: '700', fontFamily: fonts.mono, color: s.stalling ? colors.mutedHi : colors.emHi }}>
                       {s.delta >= 0 ? '+' : '−'}
-                      {Math.abs(Math.round(toDisplay(s.delta)))}
+                      {Math.abs(Math.round((v(s.last) - v(s.first)) * 10) / 10)}
                     </Text>
                   </View>
                 </Pressable>
@@ -155,7 +158,7 @@ export default function TrackedLiftsScreen() {
         )}
 
         <Text style={{ fontSize: 10.5, color: colors.mutedHi, textAlign: 'center', lineHeight: 16, marginTop: 2, fontFamily: fonts.regular }}>
-          1RM estimated from your best set each session. Tap a lift for the full story.
+          Each lift tracks the heaviest weight you moved each session. Tap a lift for the full story.
         </Text>
       </ScrollView>
     </SafeAreaView>
