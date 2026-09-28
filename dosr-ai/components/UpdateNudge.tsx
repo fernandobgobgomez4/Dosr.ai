@@ -1,0 +1,239 @@
+// Store-update prompt — asks people on an old store build to install the new
+// one, because OTAs stop reaching a build once a newer one ships. Driven
+// entirely by public.app_release (see lib/appRelease.ts); with the row's mode
+// 'off' this renders nothing and costs one small query per launch.
+//
+//   nudge → a bottom sheet over a dim scrim. "Not now" hides it for a day
+//           (per target version, so a later release asks again straight away).
+//   block → the same card, full screen, no way past it. For a broken build.
+//
+// Mounted once in app/_layout.tsx and held until the launch splash is gone,
+// so it never appears underneath or on top of the brand animation.
+import React, { useEffect, useState } from 'react';
+import { Linking, Modal, Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { useTheme } from '../lib/ThemeContext';
+import { fonts, TYPE } from '../lib/theme';
+import { MOTION } from '../lib/motion';
+import { haptic } from '../lib/haptics';
+import { usePersistentState } from '../lib/storage';
+import { fetchPendingRelease, storeUrls, type PendingRelease } from '../lib/appRelease';
+import { DosrLogo } from './Brand';
+import { Icon } from './Icon';
+
+const SNOOZE_MS = 24 * 60 * 60 * 1000;
+
+type Snooze = { version: string; until: number };
+
+const DEFAULT_COPY =
+  'This version has everything built in, and future improvements reach you the moment you open the app. It only takes a minute.';
+const BLOCK_COPY =
+  'This version of DOSR-AI is no longer supported. Update from the store to keep going — your data stays right where it is.';
+
+async function openStore() {
+  for (const url of storeUrls) {
+    try {
+      await Linking.openURL(url);
+      return;
+    } catch {
+      // market:// fails on a device without the Play Store — try the web URL.
+    }
+  }
+}
+
+export function UpdateNudge({ ready }: { ready: boolean }) {
+  const [release, setRelease] = useState<PendingRelease | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+  const [snooze, setSnooze, snoozeHydrated] = usePersistentState<Snooze | null>(
+    'updateNudgeSnooze',
+    null,
+  );
+
+  // One check per launch. Fails open: null means nothing to show.
+  useEffect(() => {
+    let alive = true;
+    fetchPendingRelease().then((r) => {
+      if (alive) setRelease(r);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (!ready || !release || !snoozeHydrated || dismissed) return null;
+  const snoozed =
+    release.mode === 'nudge' &&
+    snooze?.version === release.latestVersion &&
+    snooze.until > Date.now();
+  if (snoozed) return null;
+
+  const onLater = () => {
+    haptic('light');
+    setSnooze({ version: release.latestVersion, until: Date.now() + SNOOZE_MS });
+    setDismissed(true);
+  };
+
+  return <UpdateCard release={release} onLater={release.mode === 'nudge' ? onLater : null} />;
+}
+
+// Split from the gate above so it can be rendered directly (previews, tests).
+export function UpdateCard({
+  release,
+  onLater,
+}: {
+  release: PendingRelease;
+  onLater: (() => void) | null;
+}) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const block = release.mode === 'block';
+
+  const scrim = useSharedValue(0);
+  const rise = useSharedValue(block ? 0 : 60);
+  const fade = useSharedValue(0);
+  const turn = useSharedValue(-60);
+
+  useEffect(() => {
+    scrim.value = withTiming(1, { duration: MOTION.duration.base });
+    rise.value = withSpring(0, MOTION.spring.soft);
+    fade.value = withTiming(1, { duration: MOTION.duration.base });
+    // The shutter settles into place — one slow turn, then still.
+    turn.value = withDelay(
+      120,
+      withTiming(0, { duration: 1100, easing: Easing.out(Easing.cubic) }),
+    );
+    haptic('light');
+  }, [scrim, rise, fade, turn]);
+
+  const scrimStyle = useAnimatedStyle(() => ({ opacity: scrim.value * 0.72 }));
+  const cardStyle = useAnimatedStyle(() => ({
+    opacity: fade.value,
+    transform: [{ translateY: rise.value }],
+  }));
+  const logoStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}deg` }] }));
+
+  const body = release.message ?? (block ? BLOCK_COPY : DEFAULT_COPY);
+
+  return (
+    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={onLater ?? (() => {})}>
+      <View style={{ flex: 1, justifyContent: block ? 'center' : 'flex-end' }}>
+        <Animated.View
+          style={[
+            { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: block ? colors.bg : '#000' },
+            block ? null : scrimStyle,
+          ]}
+        >
+          {onLater && <Pressable style={{ flex: 1 }} onPress={onLater} accessibilityLabel="Not now" />}
+        </Animated.View>
+
+        <Animated.View
+          style={[
+            {
+              marginHorizontal: 12,
+              marginBottom: block ? 0 : Math.max(insets.bottom, 12),
+              paddingHorizontal: 22,
+              paddingTop: 26,
+              paddingBottom: 18,
+              borderRadius: 26,
+              backgroundColor: colors.card,
+              borderWidth: 1,
+              borderColor: colors.border,
+              alignItems: 'center',
+            },
+            cardStyle,
+          ]}
+        >
+          <View
+            style={{
+              width: 78,
+              height: 78,
+              borderRadius: 39,
+              backgroundColor: colors.emDim,
+              borderWidth: 1,
+              borderColor: colors.emLine,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Animated.View style={logoStyle}>
+              <DosrLogo size={50} accent={colors.em} />
+            </Animated.View>
+          </View>
+
+          <Text style={{ ...TYPE.kicker, color: colors.em, marginTop: 18 }}>
+            {block ? 'Update required' : `Version ${release.latestVersion}`}
+          </Text>
+          <Text
+            style={{
+              fontSize: 23,
+              fontWeight: '800',
+              fontFamily: fonts.bold,
+              color: colors.white,
+              letterSpacing: -0.6,
+              textAlign: 'center',
+              marginTop: 6,
+            }}
+          >
+            {block ? 'Time to update' : 'A fresh DOSR-AI is ready'}
+          </Text>
+          <Text
+            style={{
+              fontSize: 14,
+              fontFamily: fonts.regular,
+              color: colors.mutedHi,
+              lineHeight: 21,
+              textAlign: 'center',
+              marginTop: 8,
+              maxWidth: 310,
+            }}
+          >
+            {body}
+          </Text>
+
+          <Pressable
+            onPress={() => {
+              haptic('medium');
+              openStore();
+            }}
+            style={({ pressed }) => ({
+              marginTop: 22,
+              alignSelf: 'stretch',
+              height: 52,
+              borderRadius: 16,
+              backgroundColor: colors.em,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              opacity: pressed ? 0.85 : 1,
+              transform: [{ scale: pressed ? 0.98 : 1 }],
+            })}
+          >
+            <Text style={{ fontSize: 15.5, fontWeight: '700', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.2 }}>
+              Update now
+            </Text>
+            <Icon name="arrowR" size={16} color="#000" strokeWidth={2.6} />
+          </Pressable>
+
+          {onLater ? (
+            <Pressable onPress={onLater} hitSlop={8} style={{ paddingVertical: 14, paddingHorizontal: 24 }}>
+              <Text style={{ fontSize: 14, fontFamily: fonts.regular, fontWeight: '600', color: colors.mutedHi }}>
+                Not now
+              </Text>
+            </Pressable>
+          ) : (
+            <View style={{ height: 14 }} />
+          )}
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+}

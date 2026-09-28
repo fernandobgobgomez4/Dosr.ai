@@ -28,6 +28,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Splash } from '../components/Splash';
 import { TabBar } from '../components/TabBar';
 import Paywall from '../components/Paywall';
+import { UpdateNudge } from '../components/UpdateNudge';
 import * as Sentry from '@sentry/react-native';
 
 // Crash + performance reporting. DSN is safe to embed in the client (it is sent
@@ -280,6 +281,7 @@ function RootLayout() {
                           <MoreWheelOverlay />
                           <TourOverlay />
                           <RootPaywall />
+                          <UpdateNudge ready={splashDone} />
                           <StartupGate />
                           <LegacyDataMigration />
                           <ReminderRearm />
