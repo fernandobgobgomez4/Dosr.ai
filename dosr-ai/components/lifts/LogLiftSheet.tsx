@@ -642,8 +642,7 @@ export function LogLiftSheet({
     </View>
   ) : builderEst > 0 ? (
     <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>
-      est. 1RM {Math.round(toDisplay(builderEst))}
-      {weightUnit}
+      est. 1RM {Math.round(toDisplay(builderEst))} {weightUnit}
     </Text>
   ) : null;
   const inPanel = onBar || onStack || onHorn || onRack;
@@ -1433,8 +1432,8 @@ export function LogLiftSheet({
                   {validSets.length > 0 && (
                     <View style={{ flexDirection: 'row', gap: 6 }}>
                       {[
-                        { l: '1RM est.', v: `${Math.round(toDisplay(previewBest))}${weightUnit}`, c: colors.em },
-                        { l: 'Volume', v: `${Math.round(toDisplay(previewVol))}${weightUnit}`, c: colors.white },
+                        { l: '1RM est.', v: `${Math.round(toDisplay(previewBest))} ${weightUnit}`, c: colors.em },
+                        { l: 'Volume', v: `${Math.round(toDisplay(previewVol))} ${weightUnit}`, c: colors.white },
                         { l: 'Sets', v: String(validSets.length), c: colors.white },
                       ].map((t) => (
                         <View
