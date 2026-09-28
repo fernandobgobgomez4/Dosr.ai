@@ -39,10 +39,11 @@ export const PLATES: Record<PlateUnit, PlateSpec[]> = {
   ],
 };
 
-// Standard bar first; the second is the lighter option the loader offers.
+// Standard bar first, then the lighter bars gyms stock (they vary by gym,
+// 2026-09-28). The loader adds "Custom" after these for anything else.
 export const BARS: Record<PlateUnit, number[]> = {
-  lb: [45, 35],
-  kg: [20, 15],
+  lb: [45, 35, 25, 15],
+  kg: [20, 15, 10, 7],
 };
 
 // EZ-bar lifts use the short curl bar instead (2026-09-25): 15 or 10 lb.
@@ -53,7 +54,7 @@ export const EZ_BARS: Record<PlateUnit, number[]> = {
 export const EZ_BAR_LIFTS = new Set(['ezcurl', 'skullcr', 'bbpreacher']);
 
 // The bars the loader offers for a lift, default first. A Smith machine adds
-// "No bar" for people who log the plates alone.
+// "No bar" for people who log the plates alone. Custom is not in this list.
 export const barsFor = (exerciseId: string, unit: PlateUnit): number[] =>
   EZ_BAR_LIFTS.has(exerciseId) ? EZ_BARS[unit] : exerciseId.startsWith('smith') ? [...BARS[unit], 0] : BARS[unit];
 
@@ -101,6 +102,9 @@ export function splitPerSide(unit: PlateUnit, perSide: number): { plates: number
   }
   return { plates, remainder: left / 100 };
 }
+
+// The heaviest bar the Custom field accepts (trap bars run 55-75 lb).
+export const MAX_CUSTOM_BAR: Record<PlateUnit, number> = { lb: 150, kg: 70 };
 
 /** Barbell total → plates per side, given the bar. */
 export function splitBarbell(unit: PlateUnit, total: number, bar: number) {

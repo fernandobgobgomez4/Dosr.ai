@@ -25,8 +25,8 @@ import {
   shownValue,
   summarise,
 } from '../../lib/liftStats';
-import { barsFor, plateUnit } from '../../lib/plates';
-import { routeFor } from '../../lib/liftLoaders';
+import { plateUnit } from '../../lib/plates';
+import { rememberedBar, routeFor } from '../../lib/liftLoaders';
 import { LiftScrubChart } from '../../components/lifts/LiftScrubChart';
 import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
 import { useWinFeedback } from '../../components/winFeedback';
@@ -38,7 +38,7 @@ export default function LiftDetailScreen() {
   const router = useRouter();
   const win = useWinFeedback();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { liftSessions, setLiftSessions, customExercises, setCustomExercises, unitSystem } = useAppData();
+  const { liftSessions, setLiftSessions, customExercises, setCustomExercises, unitSystem, machineSetups } = useAppData();
   const isImperial = unitSystem === 'imperial';
   const unit = isImperial ? 'lb' : 'kg';
   const unitP = plateUnit(unitSystem);
@@ -147,8 +147,9 @@ export default function LiftDetailScreen() {
     </View>
   );
 
-  // Barbell milestone drawing: plates you've earned solid, plates to earn dashed.
-  const plates = ms && isBarbell ? milestonePlates(ms.target, ms.passed, unitP, barsFor(exercise.id, unitP)[0]) : null;
+  // Barbell milestone drawing: plates you've earned solid, plates to earn
+  // dashed, on the bar you last used for this lift.
+  const plates = ms && isBarbell ? milestonePlates(ms.target, ms.passed, unitP, rememberedBar(exercise.id, unitP, machineSetups[exercise.id])) : null;
   const plateW = (w: number) => (w >= (unitP === 'lb' ? 25 : 10) ? 11 : 8);
   const plateH = (w: number) => (w >= (unitP === 'lb' ? 25 : 10) ? 48 : 34);
 

@@ -33,7 +33,7 @@ import {
 } from '../../lib/lifts';
 import { localDateStr } from '../../lib/dates';
 import { useAppData } from '../../lib/AppDataContext';
-import { routeFor } from '../../lib/liftLoaders';
+import { rememberedBar, routeFor } from '../../lib/liftLoaders';
 import { barsFor, barbellTotal, plateUnit, splitBarbell, splitPerSide } from '../../lib/plates';
 import { BarbellLoader, type LoadedPlate } from './BarbellLoader';
 import { DumbbellLoader } from './DumbbellLoader';
@@ -393,11 +393,9 @@ export function LogLiftSheet({
     LIFT_EXERCISES.find((e) => e.id === id) ?? customExercises.find((e) => e.id === id);
   const loaderFor = (id: string) => routeFor(exById(id), machineSetups[id]?.loader).loader;
   const barOptionsFor = (id: string) => barsFor(id, unitP);
-  // The bar this exercise used last time, if it's one this unit offers.
-  const barFor = (id: string) => {
-    const saved = machineSetups[id]?.bar;
-    return saved != null && barOptionsFor(id).includes(saved) ? saved : barOptionsFor(id)[0];
-  };
+  // The bar this exercise used last time (a chip or a custom weight), if it
+  // was saved in this unit.
+  const barFor = (id: string) => rememberedBar(id, unitP, machineSetups[id]);
   const plateId = useRef(1);
   // A total as plates on `bar`, or null when real plates can't make it exactly.
   const asPlates = (total: number, b: number): LoadedPlate[] | null => {
@@ -606,11 +604,11 @@ export function LogLiftSheet({
     if (!canSave) return;
     haptic('success');
     // Remember the bar for next time when it isn't the standard one (a lighter
-    // bar, or a Smith machine's).
+    // or custom bar, or a Smith machine's).
     if (loader === 'barbell' && (bar !== barOptionsFor(exerciseId)[0] || machineSetups[exerciseId]?.bar != null)) {
       setMachineSetups((prev) => ({
         ...prev,
-        [exerciseId]: { ...prev[exerciseId], settings: prev[exerciseId]?.settings ?? {}, bar, updatedAt: new Date().toISOString() },
+        [exerciseId]: { ...prev[exerciseId], settings: prev[exerciseId]?.settings ?? {}, bar, barUnit: unitP, updatedAt: new Date().toISOString() },
       }));
     }
     if (loader === 'stack' && (stack.step !== STACK_STEPS[unitP][0].step || machineSetups[exerciseId]?.stackStep != null)) {

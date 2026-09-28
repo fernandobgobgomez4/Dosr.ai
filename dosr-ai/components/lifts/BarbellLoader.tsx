@@ -5,11 +5,13 @@
 // heaviest plates nearest the collar. No bumper colours, no glow.
 //
 // Controlled: the Log a lift sheet owns `plates` (one side, display unit) and
-// `bar`; this draws them and reports changes. The drawing is an SVG bar in a
-// 358×150 design box with the plates as native Views laid over it, so each new
-// plate can slide on by itself at full frame rate.
+// `bar`; this draws them and reports changes. The bar row offers the unit's
+// bars plus Custom, a typed weight for the bar your gym has (2026-09-28).
+// The drawing is an SVG bar in a 358×150 design box with the plates as native
+// Views laid over it, so each new plate can slide on by itself at full frame
+// rate.
 import React, { useState } from 'react';
-import { Text, View, type LayoutChangeEvent } from 'react-native';
+import { Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import Animated, {
   Keyframe,
   useAnimatedStyle,
@@ -24,6 +26,7 @@ import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { LoaderHeader, LoaderPanel, MiniSegment, PanelActions, PanelDivider, PlateChips, PlateTiles, panelPad } from './LoaderPanel';
 import {
+  MAX_CUSTOM_BAR,
   PLATES,
   SLEEVE_ROOM,
   plateFits,
@@ -50,6 +53,7 @@ const SLIDE_LEFT = slideFrom(-34);
 const SLIDE_RIGHT = slideFrom(34);
 
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
+const CUSTOM = -1; // the Custom chip's value in the bar segment
 
 export function BarbellLoader({
   unit,
@@ -73,6 +77,17 @@ export function BarbellLoader({
   const { colors } = useTheme();
   const [boxW, setBoxW] = useState(BOX_W);
   const k = boxW / BOX_W;
+  // Custom bar: open when tapped, or when the bar in use isn't one of the chips
+  // (a remembered custom bar). The field keeps what's typed; a valid number
+  // becomes the bar straight away.
+  const [customTapped, setCustomTapped] = useState(false);
+  const [customText, setCustomText] = useState<string | null>(null);
+  const isCustom = customTapped || !barOptions.includes(bar);
+  const typeBar = (t: string) => {
+    setCustomText(t);
+    const v = parseFloat(t.replace(',', '.'));
+    if (Number.isFinite(v) && v > 0 && v <= MAX_CUSTOM_BAR[unit]) onBar(Math.round(v * 100) / 100);
+  };
 
   // The bar dips a little as a pair lands.
   const dip = useSharedValue(0);
@@ -187,16 +202,7 @@ export function BarbellLoader({
             `empty ${fmt(bar)} ${unit} bar`
           )
         }
-        right={
-          <>
-            <MiniSegment
-              options={barOptions.map((b) => ({ value: b, label: b === 0 ? 'No bar' : `${fmt(b)} ${unit} bar` }))}
-              value={bar}
-              onChange={onBar}
-            />
-            {note}
-          </>
-        }
+        right={note}
       />
 
       {/* The bar, drawn edge to edge */}
@@ -237,6 +243,62 @@ export function BarbellLoader({
 
       <PanelDivider />
       <View style={panelPad}>
+        {/* The bar: the unit's bars, then Custom for whatever your gym has.
+            Down here with the controls, so the Custom field opening never
+            moves the drawing. */}
+        <View style={{ gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>
+              Bar
+            </Text>
+            <MiniSegment
+              options={[
+                ...barOptions.map((b) => ({ value: b, label: b === 0 ? 'No bar' : fmt(b) })),
+                { value: CUSTOM, label: 'Custom' },
+              ]}
+              value={isCustom ? CUSTOM : bar}
+              onChange={(v) => {
+                if (v === CUSTOM) {
+                  setCustomTapped(true);
+                  return;
+                }
+                setCustomTapped(false);
+                setCustomText(null);
+                onBar(v);
+              }}
+            />
+          </View>
+          {isCustom && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <TextInput
+                value={customText ?? (barOptions.includes(bar) ? '' : fmt(bar))}
+                onChangeText={typeBar}
+                keyboardType="decimal-pad"
+                placeholder={fmt(bar)}
+                placeholderTextColor={colors.muted}
+                autoFocus={customTapped}
+                selectTextOnFocus
+                accessibilityLabel={`Bar weight in ${unit}`}
+                style={{
+                  width: 76,
+                  minHeight: 36,
+                  backgroundColor: colors.bg,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 9,
+                  paddingVertical: 6,
+                  paddingHorizontal: 10,
+                  color: colors.white,
+                  fontSize: 14,
+                  fontFamily: fonts.mono,
+                  fontWeight: '700',
+                  textAlign: 'center',
+                }}
+              />
+              <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit} bar</Text>
+            </View>
+          )}
+        </View>
         <PlateTiles
           plates={PLATES[unit].map((p) => ({ weight: p.weight, halfHeight: p.halfHeight }))}
           unit={unit}
