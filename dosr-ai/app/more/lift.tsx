@@ -1,10 +1,10 @@
 // One lift, your progress on it (canvas board 3, 2026-09-24): the weight you
 // moved each session (its top set) to drag through, your first log against
 // now, pace, the next round-number milestone (drawn as plates for barbell
-// lifts) and recent sessions. Reached from Tracked lifts or the New PR banner;
-// ?id=<exerciseId>.
+// lifts) and its sessions, each tappable to edit or delete in the Log a lift
+// sheet. Reached from Tracked lifts or the New PR banner; ?id=<exerciseId>.
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Svg, { Rect } from 'react-native-svg';
@@ -50,6 +50,8 @@ export default function LiftDetailScreen() {
   const [probe, setProbe] = useState<number | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [logging, setLogging] = useState(false);
+  // A past session open in the Log a lift sheet for editing.
+  const [editing, setEditing] = useState<LiftSession | null>(null);
 
   const exercise = [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === id);
   const summary = useMemo(() => (id ? summarise(liftSessions).get(id) : undefined), [liftSessions, id]);
@@ -111,6 +113,30 @@ export default function LiftDetailScreen() {
     } else {
       win.small({ title: 'Lift logged', body: `${exercise.l} · ${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}` });
     }
+  };
+
+  // Same edit and delete as Progress › Recent sessions: replace in place,
+  // keeping the id; the chart and stats recompute from the new list.
+  const saveEdit = (session: Omit<LiftSession, 'id'>) => {
+    if (!editing) return;
+    const editId = editing.id;
+    setLiftSessions((prev) => prev.map((x) => (x.id === editId ? { id: editId, ...session } : x)).sort((a, b) => a.date.localeCompare(b.date)));
+    setEditing(null);
+    haptic('medium');
+  };
+  const deleteSession = (s: LiftSession) => {
+    Alert.alert('Delete session?', `${exercise.l} — ${shortDate(s.date)}`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          setLiftSessions((prev) => prev.filter((x) => x.id !== s.id));
+          setEditing(null);
+          haptic('light');
+        },
+      },
+    ]);
   };
 
   const kicker = { fontSize: 10.5, color: colors.mutedHi, fontWeight: '700' as const, fontFamily: fonts.bold, letterSpacing: 1.2, textTransform: 'uppercase' as const };
@@ -297,7 +323,7 @@ export default function LiftDetailScreen() {
         </Pressable>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
-          <Text style={kicker}>Recent</Text>
+          <Text style={kicker}>Sessions · tap to edit</Text>
           {all.length > 3 && (
             <Pressable onPress={() => setShowAll((v) => !v)} hitSlop={8} style={{ minHeight: 32, justifyContent: 'center' }}>
               <Text style={{ fontSize: 11, color: colors.emHi, fontWeight: '700', fontFamily: fonts.bold }}>
@@ -310,7 +336,16 @@ export default function LiftDetailScreen() {
           {recent.map((p) => {
             const d = p.prev == null ? null : val(p.best) - val(p.prev);
             return (
-              <View key={p.session.id} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Pressable
+                key={p.session.id}
+                onPress={() => {
+                  haptic('light');
+                  setEditing(p.session);
+                }}
+                accessibilityRole="button"
+                accessibilityHint="Opens this session to edit or delete"
+                style={({ pressed }) => ({ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingVertical: 10, paddingLeft: 11, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.7 : 1 })}
+              >
                 <View style={{ width: 56 }}>
                   <Text style={{ fontSize: 12, color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>{shortDate(p.session.date)}</Text>
                   <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.mono }}>{agoLabel(p.session.date)}</Text>
@@ -330,21 +365,28 @@ export default function LiftDetailScreen() {
                     {d == null ? 'first' : `${p.pr ? 'PR ' : ''}${signed(d)}`}
                   </Text>
                 </View>
-              </View>
+                <Icon name="chevR" size={12} color={colors.muted} />
+              </Pressable>
             );
           })}
         </View>
       </ScrollView>
 
-      {logging && (
+      {(logging || editing) && (
         <LogLiftSheet
+          key={editing?.id ?? 'new'}
           unitSystem={unitSystem}
           customExercises={customExercises}
           addCustomExercise={(ex) => setCustomExercises((prev) => [...prev, ex])}
           sessions={liftSessions}
+          initial={editing ?? undefined}
           startExerciseId={exercise.id}
-          onClose={() => setLogging(false)}
-          onSave={save}
+          onClose={() => {
+            setLogging(false);
+            setEditing(null);
+          }}
+          onSave={editing ? saveEdit : save}
+          onDelete={editing ? () => deleteSession(editing) : undefined}
         />
       )}
     </SafeAreaView>

@@ -333,6 +333,7 @@ export function LogLiftSheet({
   startExerciseId,
   onClose,
   onSave,
+  onDelete,
 }: {
   unitSystem: string;
   customExercises: CustomExercise[];
@@ -344,6 +345,8 @@ export function LogLiftSheet({
   startExerciseId?: string;
   onClose: () => void;
   onSave: (session: Omit<LiftSession, 'id'>) => void;
+  // Editing only: offers "Delete session" under Save (the caller confirms).
+  onDelete?: () => void;
 }) {
   const { colors } = useTheme();
   const { machineSetups, setMachineSetups } = useAppData();
@@ -1518,6 +1521,16 @@ export function LogLiftSheet({
                         : 'Add at least one set'}
                     </Text>
                   </Bounce>
+                  {initial && onDelete && (
+                    <Pressable
+                      onPress={onDelete}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      style={{ alignSelf: 'center', minHeight: 36, paddingHorizontal: 14, justifyContent: 'center' }}
+                    >
+                      <Text style={{ fontSize: 12, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>Delete session</Text>
+                    </Pressable>
+                  )}
                 </View>
               )}
             </ScrollView>
