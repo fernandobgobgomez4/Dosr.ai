@@ -169,7 +169,8 @@ export function ThisWeekHero({
               {prVal(pr.point.best)}
               <Text style={{ fontSize: 10, color: colors.mutedHi }}>{prReps ? ' reps' : unit}</Text>
             </Text>
-            {pr.point.prev != null && (
+            {/* A reps PR at the same weight has no weight gain to show */}
+            {pr.point.prev != null && pr.point.best > pr.point.prev && (
               <Text style={{ fontSize: 10, color: colors.emHi, fontWeight: '700', fontFamily: fonts.mono }}>
                 +{prVal(pr.point.best - pr.point.prev)} vs last
               </Text>

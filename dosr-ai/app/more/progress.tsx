@@ -50,6 +50,7 @@ import { useWinFeedback } from '../../components/winFeedback';
 import {
   LIFT_EXERCISES,
   sessionVolume,
+  sessionBest1RM,
   sessionTopWeight,
   type CustomExercise,
   type LiftSession,
@@ -1519,12 +1520,12 @@ export default function ProgressScreen() {
               haptic('medium');
               return;
             }
-            // PR detection — a PR is a heavier top weight than any earlier
-            // session of the same exercise (was est. 1RM until 2026-09-28).
+            // PR detection — compare the new session's best 1RM against the
+            // prior max for the same exercise, then fire the mascot.
             const prior = liftSessions.filter((s) => s.exerciseId === session.exerciseId);
             const priorBest =
-              prior.length > 0 ? Math.max(...prior.map((s) => sessionTopWeight(s.sets))) : 0;
-            const newBest = sessionTopWeight(session.sets);
+              prior.length > 0 ? Math.max(...prior.map((s) => sessionBest1RM(s.sets))) : 0;
+            const newBest = sessionBest1RM(session.sets);
             setLiftSessions((prev) =>
               [...prev, { id: `ls_${Date.now()}`, ...session }].sort((a, b) =>
                 a.date.localeCompare(b.date),
@@ -1542,10 +1543,10 @@ export default function ProgressScreen() {
               const fmt = (v: number) => (isImperial ? v * 2.20462 : v).toFixed(1);
               win.milestone({
                 title: 'New PR',
-                body: `${liftName} · ${fmt(newBest)} ${unit}`,
+                body: `${liftName} · est. 1RM ${fmt(newBest)} ${unit}`,
                 pose: 'celebrating',
               });
-              say(`New PR on ${ex?.l || session.exerciseId} — ${fmt(newBest)} ${unit}.`, {
+              say(`New PR on ${ex?.l || session.exerciseId} — est. 1RM ${fmt(newBest)} ${unit}.`, {
                 duration: 6000,
                 pose: 'celebrating',
                 urgent: true,
@@ -1553,7 +1554,7 @@ export default function ProgressScreen() {
             } else {
               win.small({ title: 'Lift logged', body: `${liftName} · ${setCount}` });
             }
-            if (prior.length === 0) {
+            if (priorBest === 0) {
               say(
                 `First ${ex?.l || session.exerciseId} session logged. Few more and I'll show your trend.`,
                 { duration: 5000, pose: 'happy', urgent: true },

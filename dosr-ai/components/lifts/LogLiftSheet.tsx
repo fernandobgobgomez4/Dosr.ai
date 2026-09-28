@@ -25,7 +25,6 @@ import {
   estimate1RM,
   sessionVolume,
   sessionBest1RM,
-  sessionTopWeight,
   topSetOf,
   type CustomExercise,
   type LiftSession,
@@ -524,19 +523,16 @@ export function LogLiftSheet({
     (onBar || onStack || onHorn ? builderWeight > 0 : isBodyweight ? weightText.trim() === '' || !isNaN(builderWeight) : builderWeight > 0);
   const builderSet = { weight: isNaN(builderWeight) ? 0 : builderWeight, reps };
 
-  // PRs are judged against every other session of this exercise: a PR is a
-  // heavier top weight than you've logged before (was est. 1RM to 2026-09-28).
+  // PRs are judged against every other session of this exercise.
   const priorBestKg = Math.max(
     0,
-    ...history.filter((s) => s.exerciseId === exerciseId).map((s) => sessionTopWeight(s.sets)),
+    ...history.filter((s) => s.exerciseId === exerciseId).map((s) => sessionBest1RM(s.sets)),
   );
   const est = (x: { weight: number; reps: number }) => estimate1RM(toKg(x.weight), x.reps);
-  // Kg as it will be stored, so re-logging last time's weight never reads as heavier.
-  const asStoredKg = (display: number) => parseFloat(toKg(display).toFixed(2));
   const builderEst = builderOk ? est(builderSet) : 0;
   // The sled is logged but never makes a PR: judge plate-loaded sets on plates.
-  const prKg = builderOk ? asStoredKg(onHorn && sledOn ? hornPlates : builderSet.weight) : 0;
-  const prPace = priorBestKg > 0 && prKg > priorBestKg;
+  const prEst = onHorn && sledOn ? est({ weight: hornPlates, reps }) : builderEst;
+  const prPace = priorBestKg > 0 && prEst > priorBestKg;
 
   const lastTime = lastSessionOf(exerciseId);
   const lastTop = topSet(lastTime);
@@ -594,7 +590,7 @@ export function LogLiftSheet({
   // A PR tag on each committed set that beats everything before it.
   let running = priorBestKg;
   const setRows = sets.map((x) => {
-    const e = asStoredKg(x.weight);
+    const e = est(x);
     const pr = priorBestKg > 0 && e > running;
     running = Math.max(running, e);
     return { ...x, pr };

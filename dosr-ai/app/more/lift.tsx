@@ -13,13 +13,13 @@ import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { Icon } from '../../components/Icon';
 import { useAppData } from '../../lib/AppDataContext';
-import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, type LiftSession } from '../../lib/lifts';
+import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, sessionBest1RM, type LiftSession } from '../../lib/lifts';
 import {
   agoLabel,
   milestonePlates,
   nextMilestone,
   pacePerWeek,
-  sessionValue,
+
   setsLabel,
   shortDate,
   shownValue,
@@ -104,12 +104,12 @@ export default function LiftDetailScreen() {
   const recent = [...all].reverse().slice(0, showAll ? undefined : 3);
 
   const save = (session: Omit<LiftSession, 'id'>) => {
-    const priorBest = summary.best;
-    const newBest = sessionValue(session.sets, summary.metric);
+    const priorBest = summary.best1RM;
+    const newBest = sessionBest1RM(session.sets);
     setLiftSessions((prev) => [...prev, { id: `ls_${Date.now()}`, ...session }].sort((a, b) => a.date.localeCompare(b.date)));
     setLogging(false);
     if (session.exerciseId === exercise.id && newBest > priorBest) {
-      win.milestone({ title: 'New PR', body: `${exercise.l} · ${val(newBest)} ${vUnit}`, pose: 'celebrating' });
+      win.milestone({ title: 'New PR', body: `${exercise.l} · est. 1RM ${Math.round(toDisplay(newBest))} ${unit}`, pose: 'celebrating' });
     } else {
       win.small({ title: 'Lift logged', body: `${exercise.l} · ${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}` });
     }

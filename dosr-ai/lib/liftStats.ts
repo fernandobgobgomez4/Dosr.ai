@@ -5,7 +5,7 @@
 // A lift's progress is the weight you actually moved: each session's heaviest
 // set (cofounder feedback 2026-09-28; it was estimated 1RM before). A lift only
 // ever logged at body weight tracks its most reps instead.
-import { sessionTopWeight, sessionVolume, type LiftSession, type LiftSet } from './lifts';
+import { sessionBest1RM, sessionTopWeight, sessionVolume, type LiftSession, type LiftSet } from './lifts';
 import { localDateStr, parseLocalDate } from './dates';
 import { splitPerSide, type PlateUnit } from './plates';
 
@@ -37,7 +37,9 @@ export function shortDate(date: string): string {
 export type LiftPoint = {
   session: LiftSession;
   best: number; // the session's top weight, kg (most reps for a 'reps' lift)
-  pr: boolean; // beat every earlier session of this lift
+  // A new best estimated 1RM, so more reps at the same weight counts too
+  // (owner's call 2026-09-28): the chart plots weight, the dot marks the PR.
+  pr: boolean;
   prev: number | null; // previous session's best
 };
 
@@ -50,6 +52,7 @@ export type LiftSummary = {
   metric: LiftMetric;
   points: LiftPoint[]; // oldest first
   best: number;
+  best1RM: number; // best estimated 1RM of any session, kg: what a PR must beat
   first: number;
   last: number;
   delta: number; // last - first
@@ -98,8 +101,9 @@ export function summarise(sessions: LiftSession[]): Map<string, LiftSummary> {
     let running = 0;
     const points = list.map((session, i) => {
       const best = sessionValue(session.sets, metric);
-      const p: LiftPoint = { session, best, pr: i > 0 && best > running, prev: i > 0 ? sessionValue(list[i - 1].sets, metric) : null };
-      running = Math.max(running, best);
+      const e1rm = sessionBest1RM(session.sets);
+      const p: LiftPoint = { session, best, pr: i > 0 && e1rm > running, prev: i > 0 ? sessionValue(list[i - 1].sets, metric) : null };
+      running = Math.max(running, e1rm);
       return p;
     });
     const bests = points.map((p) => p.best);
@@ -109,6 +113,7 @@ export function summarise(sessions: LiftSession[]): Map<string, LiftSummary> {
       metric,
       points,
       best: Math.max(...bests),
+      best1RM: running,
       first: bests[0],
       last: bests[bests.length - 1],
       delta: bests[bests.length - 1] - bests[0],
