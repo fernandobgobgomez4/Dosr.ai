@@ -16,7 +16,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
-import { computeStreak, getScheduledToday, type Dose } from '../../lib/streak';
+import { getScheduledToday, STREAK_MILESTONES, type Dose } from '../../lib/streak';
+import { useStreak } from '../../lib/useStreak';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { fonts, TYPE } from '../../lib/theme';
@@ -186,7 +187,7 @@ export default function HomeScreen() {
     [],
   );
 
-  const streak = useMemo(() => computeStreak(doses), [doses]);
+  const { streak, streakWith } = useStreak();
 
   const hour = new Date().getHours();
   const greeting =
@@ -265,8 +266,10 @@ export default function HomeScreen() {
     const willBeFirstToday = dosesToday === 0 && dose.date === tStr;
     const willCompleteDay =
       scheduledToday > 0 && dose.date === tStr && dosesToday + 1 >= scheduledToday;
-    const newStreak = computeStreak([...(doses || []), dose]);
-    const isMilestone = willBeFirstToday && [1, 7, 30, 90, 180, 365].includes(newStreak);
+    const newStreak = streakWith(dose);
+    // A milestone is the dose that carries the streak onto a new tier. (A meal
+    // or lift logged earlier today may already have kept today alive.)
+    const isMilestone = newStreak > streak && STREAK_MILESTONES.includes(newStreak);
 
     // Keep the synced dose record clean (no site column), and if a site was
     // chosen, also record it on the Sites page so it shows as used + lands in

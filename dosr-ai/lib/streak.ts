@@ -1,7 +1,7 @@
 // Streak + schedule helpers — pure functions, no React. Ported from the web
 // build (App.jsx.txt:3523+, 3871+).
 import type { Protocol } from './AppDataContext';
-import { localDateStr } from './dates';
+import { localDateStr, parseLocalDate } from './dates';
 
 export type Dose = {
   id: number;
@@ -23,41 +23,130 @@ export type StreakTier = {
   next: number | null;
 };
 
-// Milestone tiers: 1d / 7d / 1mo / 3mo / 6mo / 1yr.
+// Milestone tiers: 1d / 3d / 1wk / 2wk / 1mo / 2mo. Short on purpose: a new
+// user sees two colour changes in their first week (decided 2026-09-29; was
+// 1/7/30/90/180/365, which put the top tier a year away).
 export const STREAK_TIERS: StreakTier[] = [
   { min: 0, max: 0, label: 'Ember', next: 1 },
-  { min: 1, max: 6, label: 'Spark', next: 7 },
-  { min: 7, max: 29, label: 'Burning', next: 30 },
-  { min: 30, max: 89, label: 'Blazing', next: 90 },
-  { min: 90, max: 179, label: 'Inferno', next: 180 },
-  { min: 180, max: 364, label: 'White hot', next: 365 },
-  { min: 365, max: Infinity, label: 'Plasma', next: null },
+  { min: 1, max: 2, label: 'Spark', next: 3 },
+  { min: 3, max: 6, label: 'Burning', next: 7 },
+  { min: 7, max: 13, label: 'Blazing', next: 14 },
+  { min: 14, max: 29, label: 'Inferno', next: 30 },
+  { min: 30, max: 59, label: 'White hot', next: 60 },
+  { min: 60, max: Infinity, label: 'Plasma', next: null },
 ];
+
+// The streak counts that earn a celebration: the start of every tier.
+export const STREAK_MILESTONES = STREAK_TIERS.filter((t) => t.min > 0).map((t) => t.min);
 
 export const streakTier = (n: number): StreakTier =>
   STREAK_TIERS.find((t) => n >= t.min && n <= t.max) || STREAK_TIERS[0];
 
-// Day-based streak: consecutive days (ending today, or yesterday if no dose
-// today yet) with at least one dose logged. Returns 0 if the last logged day
-// is older than yesterday.
-export function computeStreak(doses: Dose[]): number {
-  if (!doses || doses.length === 0) return 0;
-  const dateSet = new Set(doses.map((d) => d.date).filter(Boolean));
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+// How many days a dose of this frequency may take before it is overdue:
+// its interval, plus a day's grace for anything less often than daily (a
+// weekly shot taken a day late keeps the streak; a skipped one breaks it).
+// null = no due date (as needed, or a frequency we can't read).
+function doseWindow(freq: ProtocolItemFreq): number | null {
+  if (freq && typeof freq === 'object') {
+    if (freq.type === 'interval') return 1;
+    if (freq.type === 'weekday') {
+      const n = Array.isArray(freq.days) ? freq.days.length : 0;
+      return n > 0 ? Math.ceil(7 / n) + (n < 7 ? 1 : 0) : null;
+    }
+    return null;
+  }
+  const f = String(freq || 'Daily').toLowerCase().trim();
+  if (['daily', '1x daily', 'am daily', 'pm daily', '2x daily', '3x daily'].includes(f)) return 1;
+  if (f === 'every other day' || f === 'eod') return 3;
+  if (f === '3x weekly') return 4;
+  if (f === '2x weekly') return 5;
+  if (f === 'weekly') return 8;
+  if (f === 'bi-weekly' || f === 'biweekly') return 15;
+  if (f === 'monthly') return 32;
+  return null;
+}
+type ProtocolItemFreq = Protocol['items'][number]['freq'];
+
+const dayKey = (s: string | null | undefined): string | null => {
+  if (!s) return null;
+  const d = parseLocalDate(s);
+  return isNaN(d.getTime()) ? null : localDateStr(d);
+};
+const addDays = (key: string, n: number): string => {
+  const d = parseLocalDate(key);
+  d.setDate(d.getDate() + n);
+  return localDateStr(d);
+};
+
+export type StreakExtras = {
+  // Active stacks; each scheduled compound must not go overdue.
+  protocols?: Protocol[];
+  // Dates of every other kind of log (meals, lifts, weigh-ins, symptoms,
+  // sites, water), as day keys or ISO instants.
+  activity?: (string | null | undefined)[];
+};
+
+// Day-based streak: consecutive days (ending today, or yesterday if today
+// doesn't count yet) that were "kept". A day is kept when:
+//   1. something was logged that day (a dose or any other log), and
+//   2. no scheduled compound was overdue that day (see doseWindow).
+// With no protocols and no other activity this is exactly the old rule:
+// consecutive days with a dose.
+export function computeStreak(doses: Dose[], extras: StreakExtras = {}): number {
   // LOCAL date keys throughout (localDateStr, never toISOString) — a UTC key
   // would shift to the previous/next calendar day in some timezones and
   // miscount whether "today" has a dose, which stopped the streak counting at
   // all in those zones.
-  const cursor = new Date(today);
-  if (!dateSet.has(localDateStr(cursor))) {
-    cursor.setDate(cursor.getDate() - 1);
-    if (!dateSet.has(localDateStr(cursor))) return 0;
-  }
+  const active = new Set<string>();
+  const dosedOn = new Map<string, Set<string>>(); // compound (lowercase) → days
+  const firstDose = new Map<string, string>();
+  (doses || []).forEach((d) => {
+    const k = dayKey(d.date);
+    if (!k) return;
+    active.add(k);
+    const c = (d.peptide || '').toLowerCase().trim();
+    if (!dosedOn.has(c)) dosedOn.set(c, new Set());
+    dosedOn.get(c)!.add(k);
+    if (!firstDose.has(c) || k < firstDose.get(c)!) firstDose.set(c, k);
+  });
+  (extras.activity || []).forEach((s) => {
+    const k = dayKey(s);
+    if (k) active.add(k);
+  });
+  if (active.size === 0) return 0;
+
+  // Each scheduled compound, with the window its dose must land in and the
+  // span it applies to. A compound with no known start is only held to its
+  // schedule from its first logged dose, so an old stack never breaks a streak.
+  const due = (extras.protocols || []).flatMap((p) =>
+    (p.items || []).flatMap((it) => {
+      const window = doseWindow(it.freq);
+      if (!window) return [];
+      const compound = (it.compound || '').toLowerCase().trim();
+      const start = dayKey(it.startDate) ?? dayKey(p.startDate) ?? firstDose.get(compound) ?? null;
+      if (!start) return [];
+      const end =
+        dayKey(it.endDate) ?? (p.weeks && dayKey(p.startDate) ? addDays(dayKey(p.startDate)!, p.weeks * 7) : null);
+      return [{ compound, window, start, end }];
+    }),
+  );
+  const overdue = (day: string) =>
+    due.some(({ compound, window, start, end }) => {
+      if (end && day > end) return false;
+      // still inside the first window after starting: nothing is due yet
+      if (addDays(start, window - 1) > day) return false;
+      const days = dosedOn.get(compound);
+      for (let i = 0; i < window; i++) if (days?.has(addDays(day, -i))) return false;
+      return true;
+    });
+  const kept = (day: string) => active.has(day) && !overdue(day);
+
+  let cursor = localDateStr();
+  if (!kept(cursor)) cursor = addDays(cursor, -1);
   let count = 0;
-  while (dateSet.has(localDateStr(cursor))) {
+  while (count < 3650 && kept(cursor)) {
     count++;
-    cursor.setDate(cursor.getDate() - 1);
+    cursor = addDays(cursor, -1);
   }
   return count;
 }

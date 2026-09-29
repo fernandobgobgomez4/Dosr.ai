@@ -46,7 +46,7 @@ import { useAppData } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
 import { uploadImage } from '../../lib/storageUploads';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
-import { computeStreak } from '../../lib/streak';
+import { useStreak } from '../../lib/useStreak';
 import { haptic } from '../../lib/haptics';
 import { supabase } from '../../lib/supabase';
 import { Icon, type IconName } from '../../components/Icon';
@@ -640,7 +640,7 @@ export default function ProfileScreen() {
     });
   }, []);
 
-  const streak = computeStreak(doses);
+  const { streak } = useStreak();
   const displayName = nickname || userName || 'Friend';
   const initials = displayName
     .split(' ')
@@ -662,11 +662,11 @@ export default function ProfileScreen() {
   // tints when unlocked.
   const badges: { ic: IconName; l: string; unlocked: boolean; c: string }[] = [
     { ic: 'spark', l: '1 Day', unlocked: streak >= 1, c: colors.em },
-    { ic: 'flame', l: '7 Days', unlocked: streak >= 7, c: colors.amber },
-    { ic: 'star', l: '1 Month', unlocked: streak >= 30, c: colors.cyan },
-    { ic: 'badge', l: '3 Months', unlocked: streak >= 90, c: colors.violet },
-    { ic: 'flame', l: '6 Months', unlocked: streak >= 180, c: '#fb7185' },
-    { ic: 'shield', l: '1 Year', unlocked: streak >= 365, c: colors.em },
+    { ic: 'flame', l: '3 Days', unlocked: streak >= 3, c: colors.amber },
+    { ic: 'star', l: '1 Week', unlocked: streak >= 7, c: colors.cyan },
+    { ic: 'badge', l: '2 Weeks', unlocked: streak >= 14, c: colors.violet },
+    { ic: 'flame', l: '1 Month', unlocked: streak >= 30, c: '#fb7185' },
+    { ic: 'shield', l: '2 Months', unlocked: streak >= 60, c: colors.em },
   ];
 
   const doSignOut = async () => {

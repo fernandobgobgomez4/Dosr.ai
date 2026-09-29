@@ -1,37 +1,54 @@
-// Streak flame — six-tier SVG flame counter + the detail sheet. Ported from
-// the web build (App.jsx.txt:3560+). CSS flicker becomes a Reanimated loop;
-// the 365-tier plasma motes render static for now (TODO).
-import React, { useEffect } from 'react';
+// Streak flame — the Signature flame + the detail sheet.
+//
+// The flame is one unbroken pen stroke: it starts at the logo's dot, runs
+// round the flame and back into its heart, like an artist signing (Ember Lab,
+// claude.ai/artifact/5mz7KvZq3hFBTsWjnK5cca, concept C). Dormant (no streak)
+// is the same stroke as a faint pencil line, with the dot waiting in ember
+// orange and a slow ping. The first kept day inks the stroke in.
+//
+// One drawing, two states, so neither can drift from the other. Flat colours
+// only (no gradient, no glow, per engineering-conventions); every animation is
+// a transform, an opacity or a dash offset, all on the UI thread.
+import React, { useEffect, useRef } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
+  useAnimatedProps,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useTheme } from '../lib/ThemeContext';
 import { streakTier } from '../lib/streak';
 import { Sparkles } from './Sparkles';
 import { AnimatedNumber } from './AnimatedNumber';
 
-type Palette = { core: string; mid: string; glow: string; num: string };
+// The signature, in a 100×100 box. It starts at the dot (50,86) and ends at
+// (51.2,82.2), inside the flame's heart. SIG_LEN is its measured length (279).
+const SIG =
+  'M50 86 C38 86 30.5 76 30.5 63 C30.5 49 41 42.5 44.5 30 C46.6 38 50.5 41.5 55 43.2 C55 33 53 24 57.5 14 C64 27 72 40 72 58 C72 75 62 86 50 86 C44 86 40 81 40 74.5 C40 66.5 47 62 50 53.5 C53.4 61.5 58.5 66 58.5 73.5 C58.5 79 55 82.2 51.2 82.2';
+const SIG_LEN = 280;
+const EMBER = '#c2410c';
 
-const PALETTES: Record<number, Palette> = {
-  0: { core: '#3a3a44', mid: '#2a2a30', glow: 'transparent', num: '#6a6a72' },
-  1: { core: '#fbbf24', mid: '#f97316', glow: 'rgba(251,146,60,0.45)', num: '#fff7ed' },
-  7: { core: '#fbbf24', mid: '#dc2626', glow: 'rgba(220,38,38,0.55)', num: '#fef2f2' },
-  30: { core: '#fde047', mid: '#b91c1c', glow: 'rgba(220,38,38,0.75)', num: '#ffffff' },
-  90: { core: '#fde68a', mid: '#ea580c', glow: 'rgba(234,88,12,0.75)', num: '#fff7ed' },
-  180: { core: '#dbeafe', mid: '#3b82f6', glow: 'rgba(59,130,246,0.7)', num: '#eff6ff' },
-  365: { core: '#c4b5fd', mid: '#6366f1', glow: 'rgba(168,85,247,0.75)', num: '#f5f3ff' },
+// Ink per tier, keyed by tier.min. The light theme gets deeper inks so the
+// line holds on white. `num` colours the day count under the flame.
+type Ink = { line: string; heart: string; num: string };
+const INKS: Record<number, { dark: Ink; light: Ink }> = {
+  1: { dark: { line: '#fb923c', heart: '#fed7aa', num: '#fff7ed' }, light: { line: '#f97316', heart: '#f97316', num: '#9a3412' } },
+  3: { dark: { line: '#f97316', heart: '#fcd34d', num: '#fff7ed' }, light: { line: '#ea580c', heart: '#ea580c', num: '#9a3412' } },
+  7: { dark: { line: '#ef4444', heart: '#fde047', num: '#fef2f2' }, light: { line: '#dc2626', heart: '#dc2626', num: '#991b1b' } },
+  14: { dark: { line: '#dc2626', heart: '#fde68a', num: '#fef2f2' }, light: { line: '#b91c1c', heart: '#b91c1c', num: '#7f1d1d' } },
+  30: { dark: { line: '#60a5fa', heart: '#eff6ff', num: '#eff6ff' }, light: { line: '#2563eb', heart: '#2563eb', num: '#1e3a8a' } },
+  // A two-month streak earns the brand's own mint.
+  60: { dark: { line: '#5be49b', heart: '#e8f0ea', num: '#ecfdf5' }, light: { line: '#059669', heart: '#059669', num: '#065f46' } },
 };
 
-const OUTER_FLAME =
-  'M28 4 C22 14, 14 18, 14 30 C14 42, 20 50, 28 50 C36 50, 42 42, 42 30 C42 24, 38 22, 36 18 C34 22, 32 22, 30 18 C29 14, 28 10, 28 4 Z';
-const INNER_FLAME =
-  'M28 18 C25 24, 22 28, 22 36 C22 42, 25 46, 28 46 C31 46, 34 42, 34 36 C34 30, 32 26, 28 18 Z';
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const EASE_INK = Easing.bezier(0.65, 0, 0.35, 1);
 
 export function StreakFlame({
   count = 0,
@@ -42,26 +59,44 @@ export function StreakFlame({
   size?: number;
   onPress?: () => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, themeKey } = useTheme();
+  const reduced = useReducedMotion();
   const tier = streakTier(count);
-  const pal = PALETTES[tier.min];
-  const dim = tier.min === 0;
-  const uid = `flame_${tier.min}`;
+  const lit = count > 0;
+  const light = themeKey === 'light';
+  const ink = lit ? INKS[tier.min]?.[light ? 'light' : 'dark'] : null;
+  const pencil = light ? '#d6d6dc' : '#2e2e37';
 
-  // Flicker loop — replaces the web build's CSS keyframes. The zero-state
-  // (dim) flame breathes opacity instead of flickering, so it reads as
-  // "waiting to be lit" rather than broken.
-  const flicker = useSharedValue(0);
+  // inked: 0 = pencil only, 1 = fully inked. Lighting up while on screen draws
+  // the stroke in; mounting already lit shows it drawn.
+  const inked = useSharedValue(lit ? 1 : 0);
+  const wasLit = useRef(lit);
   useEffect(() => {
-    flicker.value = withRepeat(
-      withTiming(1, { duration: dim ? 2200 : 1500, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true,
-    );
-  }, [dim, flicker]);
-  const flameStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: dim ? 0 : -1.5 * flicker.value }],
-    opacity: dim ? 0.45 + 0.4 * flicker.value : 1,
+    if (lit && !wasLit.current) {
+      inked.value = 0;
+      inked.value = reduced ? 1 : withTiming(1, { duration: 1250, easing: EASE_INK });
+    } else {
+      inked.value = lit ? 1 : 0;
+    }
+    wasLit.current = lit;
+  }, [lit, reduced, inked]);
+  const strokeProps = useAnimatedProps(() => ({ strokeDashoffset: SIG_LEN * (1 - inked.value) }));
+
+  // Lit: a slow sway about the flame's base. Dormant: the dot pings.
+  const loop = useSharedValue(0);
+  useEffect(() => {
+    loop.value = 0;
+    if (reduced) return;
+    loop.value = lit
+      ? withRepeat(withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.ease) }), -1, true)
+      : withRepeat(withTiming(1, { duration: 2800, easing: Easing.out(Easing.ease) }), -1, false);
+  }, [lit, reduced, loop]);
+  const swayStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${lit ? -1.4 + 2.8 * loop.value : 0}deg` }],
+  }));
+  const pingProps = useAnimatedProps(() => ({
+    r: 3.4 * (0.6 + 1.8 * loop.value),
+    opacity: 0.9 * (1 - loop.value),
   }));
 
   return (
@@ -70,24 +105,36 @@ export function StreakFlame({
       accessibilityLabel={`${count}-day streak — ${tier.label}`}
       style={{ alignItems: 'center' }}
     >
-      <Animated.View style={[{ width: size, height: size }, flameStyle]}>
-        <Svg width={size} height={size} viewBox="0 0 56 56">
-          <Defs>
-            <RadialGradient id={uid} cx="50%" cy="65%" r="55%">
-              <Stop offset="0%" stopColor={pal.core} stopOpacity={dim ? 0 : 1} />
-              <Stop offset="65%" stopColor={pal.mid} stopOpacity={dim ? 0 : 0.95} />
-              <Stop offset="100%" stopColor={pal.mid} stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <Path
-            d={OUTER_FLAME}
-            fill={dim ? 'none' : `url(#${uid})`}
-            stroke={dim ? '#4a4a52' : pal.mid}
-            strokeWidth={dim ? 1.5 : 0}
-            strokeLinejoin="round"
-          />
-          {!dim && <Path d={INNER_FLAME} fill={pal.core} opacity={0.9} />}
-          {tier.min === 365 && <Circle cx={28} cy={34} r={6} fill={pal.core} opacity={0.55} />}
+      <Animated.View style={[{ width: size, height: size, transformOrigin: '50% 86%' }, swayStyle]}>
+        <Svg width={size} height={size} viewBox="0 0 100 100">
+          {/* the pencil line: the whole signature, faint, waiting to be inked */}
+          {!lit && (
+            <Path d={SIG} fill="none" stroke={pencil} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" />
+          )}
+          {ink && (
+            <>
+              <AnimatedPath
+                d={SIG}
+                fill="none"
+                stroke={ink.line}
+                strokeWidth={3.4}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeDasharray={[SIG_LEN, SIG_LEN]}
+                animatedProps={strokeProps}
+              />
+              <Circle cx={51.2} cy={82.2} r={2.1} fill={ink.heart} />
+              <Circle cx={50} cy={86} r={3.6} fill={ink.heart} />
+            </>
+          )}
+          {!lit && (
+            <>
+              {!reduced && (
+                <AnimatedCircle cx={50} cy={86} fill="none" stroke={EMBER} strokeWidth={1.2} animatedProps={pingProps} />
+              )}
+              <Circle cx={50} cy={86} r={3.4} fill={EMBER} />
+            </>
+          )}
         </Svg>
       </Animated.View>
       {count === 0 ? (
@@ -101,7 +148,7 @@ export function StreakFlame({
         <View style={styles.countRow}>
           <AnimatedNumber
             value={count}
-            style={[styles.countNum, { color: pal.num }]}
+            style={[styles.countNum, { color: ink?.num ?? colors.white }]}
           />
           <Text style={[styles.countUnit, { color: colors.mutedHi }]}>
             {count === 1 ? 'day' : 'days'}
