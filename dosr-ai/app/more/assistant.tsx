@@ -40,7 +40,7 @@ import { useSession } from '../../lib/SessionContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { usePersistentState } from '../../lib/storage';
 import { scopedKey } from '../../lib/localUserId';
-import { computeStreak } from '../../lib/streak';
+import { useStreak } from '../../lib/useStreak';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { EDUCATIONAL_DISCLAIMER } from '../../lib/disclaimers';
@@ -179,7 +179,7 @@ export default function AssistantScreen() {
   const userId = session?.user?.id ?? null;
   // Pro status + global paywall trigger for the free-tier daily message cap.
   const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
-  const streak = useMemo(() => computeStreak(doses), [doses]);
+  const { streak } = useStreak();
 
   // ── Cloud-AI consent ────────────────────────────────────────────────────────
   // The cloud coach sends the user's message + tracked data to Anthropic via the
