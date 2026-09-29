@@ -15,7 +15,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 import Animated, {
   FadeIn,
   FadeInDown,
@@ -53,19 +53,43 @@ import { useWinFeedback } from '../../components/winFeedback';
 import { Bounce } from '../../components/Bounce';
 import { LIBRARY } from '../../lib/compounds';
 import { MALE_FRONT_PATHS, MALE_BACK_PATHS } from '../../lib/maleBody';
-import { FEMALE_FRONT_PATHS, FEMALE_BACK_PATHS } from '../../lib/femaleBody';
+import {
+  FEMALE_FRONT_PATHS,
+  FEMALE_BACK_PATHS,
+  FEMALE_FRONT_LINES,
+  FEMALE_FRONT_FILLS,
+  FEMALE_BACK_LINES,
+  FEMALE_BACK_FILLS,
+  FEMALE_FRONT_FACE,
+  FEMALE_FACE_CLIP_Y,
+} from '../../lib/femaleBody';
 
 const routeColor = (route: string) => (route === 'IM' ? '#a78bfa' : '#22d3ee');
 
 // Body figure paths by gender, recoloured from the supplied line-art SVG and
-// normalised into viewBox 0 0 100 200. Female now uses the real FEMALE_* paths;
-// both genders render with fillRule="evenodd" on the <Path> below (required for
-// the female combined path, harmless for the male).
+// normalised into viewBox 0 0 100 200. The male paths are filled line art
+// (fillRule="evenodd" makes the lines); the female paths are a bare outline and
+// are stroked instead — filling them draws a solid silhouette (femaleBody.ts).
 const FIGURE: Record<'male' | 'female', { front: string[]; back: string[] }> = {
   male: { front: MALE_FRONT_PATHS, back: MALE_BACK_PATHS },
   female: { front: FEMALE_FRONT_PATHS, back: FEMALE_BACK_PATHS },
 };
+// The hand-drawn female detail that sits on the outline (femaleBody.ts).
+const FEMALE_DETAIL: Record<'front' | 'back', { lines: string[]; fills: string[] }> = {
+  front: { lines: FEMALE_FRONT_LINES, fills: FEMALE_FRONT_FILLS },
+  back: { lines: FEMALE_BACK_LINES, fills: FEMALE_BACK_FILLS },
+};
 const FIGURE_FILL = '#7c7c86';
+
+// The female figure's shoulders are narrower than the male's, so the catalogue
+// spots for these four dots sit off her outline. Her defaults, before any
+// position the user dragged in Adjust mode.
+const FEMALE_SITE_DEFAULTS: Record<string, { x: number; y: number }> = {
+  'delt-l': { x: 32.4, y: 46.4 },
+  'delt-r': { x: 67.6, y: 46.4 },
+  'shoulder-l': { x: 30.8, y: 52.8 },
+  'shoulder-r': { x: 69.2, y: 52.8 },
+};
 
 // True now that a real female silhouette exists and FIGURE.female points at
 // FEMALE_*_PATHS. When false, female users get a neutral notice in place of the
@@ -233,9 +257,35 @@ function BodyMap({
       )}
       <Svg width="100%" height="100%" viewBox="0 0 100 200">
         {/* Line-art body figure — recoloured for the dark theme */}
-        {figure.map((d, i) => (
-          <Path key={i} d={d} fill={FIGURE_FILL} fillRule="evenodd" />
-        ))}
+        {gender === 'female' && !femalePlaceholder ? (
+          <>
+            {figure.map((d, i) => (
+              <Path key={`o${i}`} d={d} fill="none" stroke={FIGURE_FILL} strokeWidth={0.55} strokeLinejoin="round" />
+            ))}
+            {view === 'front' && (
+              <>
+                {/* The face outline carries the male hair's outline above the
+                    hairline; clip it away, the bun covers the rest. */}
+                <Defs>
+                  <ClipPath id="femaleFace">
+                    <Rect x={0} y={FEMALE_FACE_CLIP_Y} width={100} height={40} />
+                  </ClipPath>
+                </Defs>
+                <G clipPath="url(#femaleFace)">
+                  <Path d={FEMALE_FRONT_FACE} fill={FIGURE_FILL} fillRule="evenodd" />
+                </G>
+              </>
+            )}
+            {FEMALE_DETAIL[view].lines.map((d, i) => (
+              <Path key={`l${i}`} d={d} fill="none" stroke={FIGURE_FILL} strokeWidth={0.38} strokeLinecap="round" />
+            ))}
+            {FEMALE_DETAIL[view].fills.map((d, i) => (
+              <Path key={`f${i}`} d={d} fill={FIGURE_FILL} fillRule="evenodd" />
+            ))}
+          </>
+        ) : (
+          figure.map((d, i) => <Path key={i} d={d} fill={FIGURE_FILL} fillRule="evenodd" />)
+        )}
 
         {!editing &&
           shown.map((s) => {
@@ -1050,10 +1100,11 @@ export default function SiteTrackerScreen() {
   const [adjusting, setAdjusting] = useState(false);
   const positionedSites = useMemo(
     () =>
-      INJECTION_SITES.map((s) =>
-        sitePos[s.id] ? { ...s, x: sitePos[s.id].x, y: sitePos[s.id].y } : s,
-      ),
-    [sitePos],
+      INJECTION_SITES.map((s) => {
+        const pos = sitePos[s.id] ?? (gender === 'female' ? FEMALE_SITE_DEFAULTS[s.id] : undefined);
+        return pos ? { ...s, x: pos.x, y: pos.y } : s;
+      }),
+    [sitePos, gender],
   );
   const moveSite = (id: string, x: number, y: number) =>
     setSitePos((prev) => ({ ...prev, [id]: { x, y } }));
