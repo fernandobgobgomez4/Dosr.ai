@@ -1009,8 +1009,8 @@ function BloodworkView() {
 
   return (
     <View style={{ gap: 12 }}>
-      {/* Action row: Upload pinned to the right */}
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+      {/* Action row: Upload centered */}
+      <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
         <Pressable
           onPress={() => {
             haptic('light');
@@ -1168,12 +1168,10 @@ function BloodworkView() {
           {/* ── OVERVIEW ─────────────────────────────────────────────── */}
           {tab === 'overview' && (
             <>
-              {/* Draw selector — horizontal scroll of draw chips */}
+              {/* Draw selector — centered chips that wrap into rows */}
               <Animated.View entering={FadeInDown.duration(360).delay(0)}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 6, paddingBottom: 2 }}
+              <View
+                style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, paddingBottom: 2 }}
               >
                 {sortedDraws.map((d, i) => {
                   const locked = i < lockBefore;
@@ -1216,7 +1214,7 @@ function BloodworkView() {
                     />
                   );
                 })}
-              </ScrollView>
+              </View>
               </Animated.View>
 
               {/* Free-tier wall affordance — only when older draws are actually locked. */}
