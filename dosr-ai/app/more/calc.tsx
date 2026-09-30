@@ -18,6 +18,8 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
+import { usePersistentState } from '../../lib/storage';
+import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 import { Icon, type IconName } from '../../components/Icon';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 
@@ -1797,9 +1799,15 @@ export default function CalcScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const [tab, setTab] = useState('recon');
-  // Presets live in the shell so they survive switching tabs (web parity).
-  // Not persisted across app restarts — matches the web build.
-  const [presets, setPresets] = useState<Preset[]>([]);
+  // Presets live in the shell so they survive switching tabs, and persist per
+  // account so they survive leaving the screen (tester report 9/30: saved
+  // presets vanished on navigating away). Scoped key, so account deletion
+  // wipes them with the rest of this user's local data.
+  const { userId } = useLocalUserId();
+  const [presets, setPresets] = usePersistentState<Preset[]>(
+    scopedKey('reconPresets', userId),
+    [],
+  );
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
