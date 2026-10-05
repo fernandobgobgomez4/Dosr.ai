@@ -1388,7 +1388,7 @@ function BloodworkView() {
                         letterSpacing: -0.195,
                       }}
                     >
-                      AI Insights
+                      Insights
                     </Text>
                     <Text
                       style={{
