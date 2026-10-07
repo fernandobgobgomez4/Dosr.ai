@@ -1,7 +1,8 @@
-// Calculator — 5 dosing tools ported fresh from the web build's CalcScreen
-// (App.jsx.txt:5375–6118): Reconstitution, Blend, Convert, Premixed, Cost.
-// Unit <select> dropdowns become inline segmented controls on mobile.
-import React, { useState } from 'react';
+// Calculator — ported from the web build's CalcScreen (App.jsx.txt:5375–6118),
+// reorganised 10/07: Reconstitution and Premixed up top, Cost built into both,
+// Blend and Convert under More tools. Unit <select> dropdowns become inline
+// segmented controls on mobile.
+import React, { useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -12,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, Line, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
@@ -114,162 +115,249 @@ function Seg({
   );
 }
 
-// Syringe barrel graphic — ported from the web build's SyringeSVG.
-function SyringeSVG({ mlDraw, mlMax, label }: { mlDraw: number; mlMax: number; label: string }) {
+// ── Syringes ───────────────────────────────────────────────────────────────
+// Real barrel markings, so the drawing can be held up against the syringe in
+// your hand. Insulin syringes are named by concentration (U-100 = 100 units per
+// mL) and sized by capacity: a 0.3 mL U-100 holds 30 units. There is no U-50 or
+// U-30 — the old labels mixed the two up, which is the classic syringe error.
+// `step` is the smallest mark; `mid` and `label` count steps between the longer
+// and the numbered marks.
+type SyringeSpec = {
+  id: string;
+  name: string;
+  detail: string;
+  perMl: number | null; // units per mL; null = a plain mL-scale syringe
+  cap: number; // full scale, in units (or mL)
+  step: number;
+  mid?: number;
+  label: number;
+  dif?: boolean;
+};
+
+const SYRINGES: SyringeSpec[] = [
+  { id: 'u100', name: 'U-100 · 1 mL', detail: '100 units', perMl: 100, cap: 100, step: 2, label: 5 },
+  { id: 'u50', name: 'U-100 · 0.5 mL', detail: '50 units', perMl: 100, cap: 50, step: 1, mid: 5, label: 10 },
+  { id: 'u30', name: 'U-100 · 0.3 mL', detail: '30 units', perMl: 100, cap: 30, step: 1, mid: 5, label: 5 },
+  { id: 'u40', name: 'U-40 · 1 mL', detail: '40 units', perMl: 40, cap: 40, step: 1, mid: 5, label: 10, dif: true },
+  { id: '1ml', name: '1 mL', detail: '0.01 mL marks', perMl: null, cap: 1, step: 0.01, mid: 5, label: 10 },
+  { id: '3ml', name: '3 mL', detail: '0.1 mL marks', perMl: null, cap: 3, step: 0.1, label: 5 },
+  { id: '5ml', name: '5 mL', detail: '0.2 mL marks', perMl: null, cap: 5, step: 0.2, label: 5 },
+];
+
+// What the barrel reads for a draw of `ml`: units on an insulin syringe, mL otherwise.
+const readingOf = (s: SyringeSpec, ml: number) => (s.perMl ? ml * s.perMl : ml);
+
+function fmtReading(s: SyringeSpec, v: number) {
+  if (!s.perMl) return v.toFixed(2);
+  const whole = Math.round(v);
+  return Math.abs(v - whole) < 0.05 ? String(whole) : v.toFixed(1);
+}
+
+// Whether a reading lands on a printed mark, and if not, which two it falls between.
+function markFit(s: SyringeSpec, v: number): { on: true } | { on: false; lo: string; hi: string } {
+  const k = v / s.step;
+  if (Math.abs(k - Math.round(k)) < 0.1) return { on: true };
+  const dec = s.perMl ? 0 : 2;
+  return { on: false, lo: (Math.floor(k) * s.step).toFixed(dec), hi: (Math.ceil(k) * s.step).toFixed(dec) };
+}
+
+// The syringe, drawn needle-left so the scale reads left to right from 0, with
+// the stopper sitting exactly on the draw.
+function SyringeSVG({ spec, mlDraw }: { spec: SyringeSpec; mlDraw: number }) {
   const { colors } = useTheme();
-  if (!mlDraw || mlDraw <= 0 || !mlMax) return null;
-  const fillPct = Math.min(100, (mlDraw / mlMax) * 100);
-  const overFill = mlDraw > mlMax;
-  const W = 280;
-  const barrelX = 24;
-  const barrelW = 200;
-  const barrelY = 20;
-  const barrelH = 22;
-  const drawW = (fillPct / 100) * barrelW;
+  const reading = readingOf(spec, mlDraw);
+  const over = reading > spec.cap + 1e-9;
+  const frac = Math.max(0, Math.min(1, reading / spec.cap));
+  const L = 58; // the 0 mark, at the needle end of the barrel
+  const R = 290; // the full-scale mark
+  const top = 34;
+  const bot = 62;
+  const steps = Math.round(spec.cap / spec.step);
+  const xAt = (i: number) => L + (i / steps) * (R - L);
+  const fillX = L + frac * (R - L);
+  const rodEnd = R + 22 + frac * 20;
+  const ticks = Array.from({ length: steps + 1 }, (_, i) => i);
+  const labelText = (i: number) => {
+    const v = i * spec.step;
+    return spec.perMl ? String(Math.round(v)) : String(parseFloat(v.toFixed(2)));
+  };
 
   return (
-    <View style={{ width: '100%', marginTop: 6 }}>
-      <View
-        style={{
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 6,
-        }}
-      >
-        <Text
-          style={{
-            fontSize: 10,
-            color: colors.mutedHi,
-            fontWeight: '700',
-            fontFamily: fonts.bold,
-            letterSpacing: 0.8,
-            textTransform: 'uppercase',
-          }}
-        >
-          {label}
-        </Text>
-        <Text
-          style={{
-            fontSize: 10,
-            color: overFill ? colors.red : colors.em,
-            fontWeight: '700',
-            fontFamily: fonts.mono,
-            letterSpacing: 0.5,
-          }}
-        >
-          {overFill ? 'exceeds capacity' : `fills ${Math.round(fillPct)}%`}
-        </Text>
-      </View>
-      <View style={{ width: '100%', aspectRatio: 280 / 56 }}>
-        <Svg viewBox="0 0 280 56" width="100%" height="100%">
-          <Defs>
-            <LinearGradient id="syringeFill" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={colors.emHi} stopOpacity={0.9} />
-              <Stop offset="1" stopColor={colors.em} stopOpacity={0.5} />
-            </LinearGradient>
-          </Defs>
-          {/* Plunger flange + rod */}
-          <Rect x={0} y={14} width={6} height={34} rx={1.5} fill={colors.borderHi} />
-          <Rect x={6} y={26} width={18} height={10} fill={colors.muted} />
-          {/* Barrel */}
-          <Rect
-            x={barrelX}
-            y={barrelY}
-            width={barrelW}
-            height={barrelH}
-            rx={2}
-            fill={colors.bg}
-            stroke={colors.borderHi}
-            strokeWidth={1}
-          />
-          {/* Fill */}
-          {!overFill && (
-            <Rect
-              x={barrelX}
-              y={barrelY + 1}
-              width={drawW}
-              height={barrelH - 2}
-              rx={1.5}
-              fill="url(#syringeFill)"
+    <View style={{ width: '100%', aspectRatio: 340 / 92 }}>
+      <Svg viewBox="0 0 340 92" width="100%" height="100%">
+        {/* Needle + hub */}
+        <Line x1={4} y1={48} x2={40} y2={48} stroke={colors.mutedHi} strokeWidth={1.4} />
+        <Rect x={40} y={42} width={14} height={12} rx={2} fill={colors.borderHi} />
+        {/* Barrel */}
+        <Rect x={54} y={top} width={R - 48} height={bot - top} rx={4} fill={colors.bg} stroke={colors.borderHi} strokeWidth={1.2} />
+        {/* Liquid, from the needle end to the stopper */}
+        {frac > 0 && (
+          <Rect x={L} y={top + 2} width={fillX - L} height={bot - top - 4} fill={over ? colors.red : colors.em} opacity={0.4} />
+        )}
+        {/* Stopper, plunger rod, thumb press */}
+        <Rect x={fillX} y={top + 1.5} width={7} height={bot - top - 3} rx={1.5} fill={colors.mutedHi} />
+        <Rect x={fillX + 7} y={46} width={rodEnd - fillX - 7} height={4} fill={colors.muted} />
+        <Rect x={rodEnd} y={36} width={5} height={24} rx={1.5} fill={colors.muted} />
+        {/* Finger flange */}
+        <Rect x={R + 6} y={26} width={4} height={44} rx={1.5} fill={colors.borderHi} />
+        {/* Marks */}
+        {ticks.map((i) => {
+          const big = i % spec.label === 0;
+          const mid = !big && spec.mid !== undefined && i % spec.mid === 0;
+          return (
+            <Line
+              key={i}
+              x1={xAt(i)}
+              y1={top}
+              x2={xAt(i)}
+              y2={top + (big ? 11 : mid ? 8 : 5)}
+              stroke={colors.mutedHi}
+              strokeWidth={big ? 1.1 : 0.7}
             />
-          )}
-          {overFill && (
-            <Rect
-              x={barrelX}
-              y={barrelY + 1}
-              width={barrelW - 2}
-              height={barrelH - 2}
-              rx={1.5}
-              fill="rgba(239,68,68,0.35)"
-            />
-          )}
-          {/* Tick marks */}
-          {Array.from({ length: 11 }, (_, i) => i).map((i) => {
-            const x = barrelX + (i / 10) * barrelW;
-            const tall = i % 5 === 0;
-            return (
-              <Line
-                key={i}
-                x1={x}
-                y1={barrelY - 2}
-                x2={x}
-                y2={barrelY + (tall ? -7 : -4)}
-                stroke={colors.mutedHi}
-                strokeWidth={1}
-              />
-            );
-          })}
-          <SvgText x={barrelX} y={barrelY - 9} fontSize={7} fill={colors.muted} fontFamily="GeistMono-Regular" textAnchor="middle">
-            0
-          </SvgText>
-          <SvgText
-            x={barrelX + barrelW / 2}
-            y={barrelY - 9}
-            fontSize={7}
-            fill={colors.muted}
-            fontFamily="GeistMono-Regular"
-            textAnchor="middle"
-          >
-            {(mlMax / 2).toFixed(mlMax < 1 ? 2 : 1)}
-          </SvgText>
-          <SvgText
-            x={barrelX + barrelW}
-            y={barrelY - 9}
-            fontSize={7}
-            fill={colors.muted}
-            fontFamily="GeistMono-Regular"
-            textAnchor="middle"
-          >
-            {String(mlMax)}
-          </SvgText>
-          {/* Draw line indicator */}
-          {!overFill && drawW > 0 && (
-            <>
-              <Line
-                x1={barrelX + drawW}
-                y1={barrelY - 3}
-                x2={barrelX + drawW}
-                y2={barrelY + barrelH + 3}
-                stroke={colors.emHi}
-                strokeWidth={1.5}
-              />
-              <Circle cx={barrelX + drawW} cy={barrelY + barrelH + 6} r={2} fill={colors.emHi} />
-            </>
-          )}
-          {/* Needle */}
-          <Rect x={barrelX + barrelW} y={barrelY + barrelH / 2 - 2} width={14} height={4} fill={colors.borderHi} />
-          <Line
-            x1={barrelX + barrelW + 14}
-            y1={barrelY + barrelH / 2}
-            x2={W - 6}
-            y2={barrelY + barrelH / 2}
-            stroke={colors.muted}
-            strokeWidth={1.5}
-          />
-        </Svg>
-      </View>
+          );
+        })}
+        {ticks
+          .filter((i) => i % spec.label === 0)
+          .map((i) => (
+            <SvgText key={`l${i}`} x={xAt(i)} y={top - 5} fontSize={9} fill={colors.mutedHi} fontFamily="GeistMono-Regular" textAnchor="middle">
+              {labelText(i)}
+            </SvgText>
+          ))}
+        {/* The draw line */}
+        {frac > 0 && !over && (
+          <>
+            <Line x1={fillX} y1={top - 2} x2={fillX} y2={bot + 6} stroke={colors.emHi} strokeWidth={1.6} />
+            <SvgText x={fillX} y={bot + 18} fontSize={10} fontWeight="700" fill={colors.emHi} fontFamily="GeistMono-Regular" textAnchor="middle">
+              {fmtReading(spec, reading)}
+            </SvgText>
+          </>
+        )}
+      </Svg>
     </View>
+  );
+}
+
+// ── Cost ───────────────────────────────────────────────────────────────────
+// Was its own tab at the far end of the strip, where nobody found it, and it
+// re-asked every Reconstitution input. Now a card under the answer that reads
+// doses-per-vial from whichever calculator it sits in.
+type CostInputs = { price: string; perWeek: string; cycleWeeks: string };
+const COST_DEFAULT: CostInputs = { price: '', perWeek: '7', cycleWeeks: '8' };
+
+function CostCard({
+  dosesPerVial,
+  cost,
+  setCost,
+}: {
+  dosesPerVial: number;
+  cost: CostInputs;
+  setCost: (c: CostInputs) => void;
+}) {
+  const { colors } = useTheme();
+  const { IS, LS } = useCalcStyles();
+  const price = parseFloat(cost.price);
+  const dosesPerWeek = parseFloat(cost.perWeek);
+  const cycleWeeks = parseFloat(cost.cycleWeeks);
+  const valid = price > 0 && dosesPerVial > 0;
+  const costPerDose = valid ? price / dosesPerVial : 0;
+  const costPerWeek = dosesPerWeek > 0 ? costPerDose * dosesPerWeek : 0;
+  const costPerMonth = costPerWeek * 4.33;
+  const costPerCycle = cycleWeeks > 0 ? costPerWeek * cycleWeeks : 0;
+  const daysPerVial = dosesPerVial > 0 && dosesPerWeek > 0 ? dosesPerVial / (dosesPerWeek / 7) : 0;
+  const inputStyle = [IS, { paddingVertical: 9, paddingHorizontal: 10 }];
+
+  const stats = [
+    { l: 'Per dose', v: `$${costPerDose.toFixed(2)}`, c: colors.white },
+    { l: 'Per month', v: `$${costPerMonth.toFixed(0)}`, c: colors.em },
+    { l: 'Per week', v: `$${costPerWeek.toFixed(2)}`, c: colors.cyan },
+    { l: 'Per cycle', v: costPerCycle > 0 ? `$${costPerCycle.toFixed(0)}` : '—', c: colors.violet },
+  ];
+
+  return (
+    <Animated.View
+      entering={stagger(3)}
+      style={{
+        backgroundColor: colors.card,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 14,
+        paddingVertical: 14,
+        paddingHorizontal: 14,
+        gap: 12,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+          <Icon name="chart" size={14} color={colors.em} />
+          <Text style={{ fontSize: 13, color: colors.white, fontWeight: '800', fontFamily: fonts.bold }}>Cost</Text>
+        </View>
+        {dosesPerVial > 0 && (
+          <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+            {dosesPerVial} doses/vial
+            {daysPerVial > 0 ? ` · lasts ${Math.round(daysPerVial)}d` : ''}
+          </Text>
+        )}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1.2 }}>
+          <Text style={LS}>Vial price $</Text>
+          <TextInput
+            value={cost.price}
+            onChangeText={(v) => setCost({ ...cost, price: v })}
+            placeholder="45"
+            placeholderTextColor={colors.muted}
+            keyboardType="decimal-pad"
+            style={inputStyle}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={LS}>Doses/wk</Text>
+          <TextInput
+            value={cost.perWeek}
+            onChangeText={(v) => setCost({ ...cost, perWeek: v })}
+            placeholderTextColor={colors.muted}
+            keyboardType="decimal-pad"
+            style={inputStyle}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={LS}>Cycle wks</Text>
+          <TextInput
+            value={cost.cycleWeeks}
+            onChangeText={(v) => setCost({ ...cost, cycleWeeks: v })}
+            placeholderTextColor={colors.muted}
+            keyboardType="decimal-pad"
+            style={inputStyle}
+          />
+        </View>
+      </View>
+      {valid ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+          {stats.map((s) => (
+            <View
+              key={s.l}
+              style={{
+                flexGrow: 1,
+                flexBasis: '45%',
+                backgroundColor: colors.bg,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 10,
+                paddingVertical: 9,
+                paddingHorizontal: 11,
+              }}
+            >
+              <Text style={{ ...LS, marginBottom: 2 }}>{s.l}</Text>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: s.c, fontFamily: fonts.bold, letterSpacing: -0.3 }}>{s.v}</Text>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 16 }}>
+          Enter what you paid for the vial to see cost per dose, per month and per cycle.
+        </Text>
+      )}
+    </Animated.View>
   );
 }
 
@@ -283,27 +371,33 @@ type Preset = {
   doseUnit: string;
 };
 
+type ReconInputs = Omit<Preset, 'name'>;
+const RECON_DEFAULT: ReconInputs = { vialSize: '10', vialUnit: 'mg', bac: '2', dose: '250', doseUnit: 'mcg' };
+
 function ReconCalc({
+  userId,
   presets,
   savePreset,
   deletePreset,
+  cost,
+  setCost,
 }: {
+  userId: string;
   presets: Preset[];
   savePreset: (p: Preset) => void;
   deletePreset: (i: number) => void;
+  cost: CostInputs;
+  setCost: (c: CostInputs) => void;
 }) {
   const { colors } = useTheme();
   const { IS, LS } = useCalcStyles();
-  const [r, setR] = useState({
-    vialSize: '10',
-    vialUnit: 'mg',
-    bac: '2',
-    dose: '250',
-    doseUnit: 'mcg',
-    name: '',
-  });
+  // The last inputs and syringe are kept, so coming back shows your vial
+  // instead of resetting to the defaults.
+  const [r, setR] = usePersistentState<ReconInputs>(scopedKey('reconLast', userId), RECON_DEFAULT);
+  const [syrId, setSyrId] = usePersistentState<string>(scopedKey('reconSyringe', userId), 'u100');
+  const [name, setName] = useState('');
   const [showSave, setShowSave] = useState(false);
-  const [activeSyr, setActiveSyr] = useState('u100');
+  const set = (k: keyof ReconInputs, v: string) => setR({ ...r, [k]: v });
 
   const vialMcg = parseFloat(r.vialSize) * (r.vialUnit === 'mg' ? 1000 : 1);
   const doseMcg = parseFloat(r.dose) * (r.doseUnit === 'mg' ? 1000 : 1);
@@ -311,38 +405,175 @@ function ReconCalc({
   const valid = vialMcg > 0 && doseMcg > 0 && bacMl > 0;
   const concPerMl = valid ? vialMcg / bacMl : 0;
   const mlDraw = valid ? doseMcg / concPerMl : 0;
-  const u100 = mlDraw * 100;
-  const u40 = mlDraw * 40;
+  const dosesPerVial = valid ? Math.floor(vialMcg / doseMcg) : 0;
 
-  const syringes = [
-    { id: 'u100', l: 'U-100 (1 mL)', units: u100, mLMax: 1.0, fits: mlDraw <= 1.0, dif: false },
-    { id: 'u50', l: 'U-50 (0.5 mL)', units: u100, mLMax: 0.5, fits: mlDraw <= 0.5, dif: false },
-    { id: 'u40', l: 'U-40 (1 mL)', units: u40, mLMax: 1.0, fits: mlDraw <= 1.0, dif: true },
-    { id: 'u30', l: 'U-30 (0.3 mL)', units: u100, mLMax: 0.3, fits: mlDraw <= 0.3, dif: false },
-  ];
-  const reg = [
-    { id: '1ml', l: '1 mL syringe', units: undefined, mLMax: 1.0, fits: mlDraw <= 1.0, dif: false },
-    { id: '3ml', l: '3 mL syringe', units: undefined, mLMax: 3.0, fits: mlDraw <= 3.0, dif: false },
-    { id: '5ml', l: '5 mL syringe', units: undefined, mLMax: 5.0, fits: mlDraw <= 5.0, dif: false },
-  ];
-  const allSyr = [...syringes, ...reg];
-  const activeS = allSyr.find((s) => s.id === activeSyr) || syringes[0];
+  const spec = SYRINGES.find((s) => s.id === syrId) ?? SYRINGES[0];
+  const reading = readingOf(spec, mlDraw);
+  const fits = reading <= spec.cap + 1e-9;
+  const fit = markFit(spec, reading);
+  const bigNum = { fontSize: 54, fontWeight: '800' as const, color: colors.white, fontFamily: fonts.bold, letterSpacing: -2 };
+
+  const chip = (sel: boolean) => ({
+    backgroundColor: sel ? colors.emDim : colors.card,
+    borderWidth: 1,
+    borderColor: sel ? colors.emLine : colors.border,
+    borderRadius: 9,
+    paddingVertical: 8,
+    paddingLeft: 11,
+    paddingRight: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 6,
+  });
 
   return (
     <View style={{ gap: 12 }}>
-      {/* Visual syringe */}
+      {/* Presets: one row of chips, so saving more never pushes the answer down */}
+      <View>
+        <Text style={LS}>Your presets</Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginHorizontal: -16 }}
+          contentContainerStyle={{ gap: 6, paddingHorizontal: 16 }}
+          keyboardShouldPersistTaps="handled"
+        >
+          {presets.map((p, i) => (
+            <Pressable
+              key={i}
+              onPress={() => {
+                haptic('light');
+                setR({ vialSize: p.vialSize, vialUnit: p.vialUnit, bac: p.bac, dose: p.dose, doseUnit: p.doseUnit });
+              }}
+              style={chip(false)}
+            >
+              <Text style={{ fontSize: 12, color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>{p.name}</Text>
+              <Pressable
+                onPress={() => deletePreset(i)}
+                hitSlop={8}
+                accessibilityLabel={`Delete preset ${p.name}`}
+                style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Icon name="x" size={11} color={colors.muted} />
+              </Pressable>
+            </Pressable>
+          ))}
+          <Pressable onPress={() => setShowSave((s) => !s)} style={chip(showSave)}>
+            <Icon name="save" size={12} color={colors.em} />
+            <Text style={{ fontSize: 12, color: colors.em, fontWeight: '700', fontFamily: fonts.bold, paddingRight: 4 }}>
+              Save current
+            </Text>
+          </Pressable>
+        </ScrollView>
+        {showSave && (
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              placeholder="Name it, e.g. BPC-157 10mg"
+              placeholderTextColor={colors.muted}
+              autoFocus
+              style={[IS, { flex: 1, fontFamily: fonts.regular }]}
+            />
+            <Pressable
+              disabled={!name || !valid}
+              onPress={() => {
+                if (!name || !valid) return;
+                haptic('success');
+                savePreset({ name, ...r });
+                setShowSave(false);
+                setName('');
+              }}
+              style={{
+                backgroundColor: name && valid ? colors.em : colors.sub,
+                paddingHorizontal: 18,
+                borderRadius: 9,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={{ color: name && valid ? '#000' : colors.muted, fontSize: 14, fontWeight: '800', fontFamily: fonts.bold }}>
+                Save
+              </Text>
+            </Pressable>
+          </View>
+        )}
+      </View>
+
+      {/* The answer, first: the mark to draw to on the syringe in your hand */}
       <Animated.View
-        entering={stagger(2)}
+        entering={stagger(0)}
         style={{
-          backgroundColor: colors.card,
+          backgroundColor: colors.cardHi,
           borderWidth: 1,
-          borderColor: colors.border,
-          borderRadius: 12,
-          paddingVertical: 12,
+          borderColor: valid && !fits ? colors.redLine : colors.emLine,
+          borderRadius: 16,
+          paddingTop: 16,
           paddingHorizontal: 14,
+          paddingBottom: 14,
+          alignItems: 'center',
         }}
       >
-        <SyringeSVG mlDraw={mlDraw} mlMax={activeS.mLMax} label={activeS.l} />
+        <Text
+          style={{
+            fontSize: 10,
+            color: colors.em,
+            fontWeight: '700',
+            fontFamily: fonts.bold,
+            letterSpacing: 1.2,
+            textTransform: 'uppercase',
+          }}
+        >
+          Draw to
+        </Text>
+        {valid ? (
+          <AnimatedNumber value={reading} format={(n) => fmtReading(spec, n)} style={bigNum} />
+        ) : (
+          <Text style={bigNum}>—</Text>
+        )}
+        <Text style={{ fontSize: 12, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: 0.4 }}>
+          {spec.perMl ? `units on a ${spec.name}` : `mL on a ${spec.name} syringe`}
+          {valid && spec.perMl ? `  ·  ${mlDraw.toFixed(3)} mL` : ''}
+        </Text>
+
+        <View style={{ width: '100%', marginTop: 8 }}>
+          <SyringeSVG spec={spec} mlDraw={mlDraw} />
+        </View>
+
+        {valid && !fits && (
+          <Text style={{ fontSize: 11.5, color: colors.red, fontFamily: fonts.regular, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
+            More than this syringe holds. Pick a bigger one below.
+          </Text>
+        )}
+        {valid && fits && !fit.on && (
+          <Text style={{ fontSize: 11.5, color: colors.amber, fontFamily: fonts.regular, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
+            Falls between the {fit.lo} and {fit.hi} marks.
+          </Text>
+        )}
+        {spec.dif && (
+          <Text style={{ fontSize: 11, color: colors.amber, fontFamily: fonts.regular, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
+            U-40 marks are a different scale from U-100. Match the syringe in your hand.
+          </Text>
+        )}
+        {valid && (
+          <View style={{ flexDirection: 'row', gap: 6, marginTop: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+            {[`${(concPerMl / 1000).toFixed(2)} mg/mL`, `${Math.round(concPerMl)} mcg/mL`, `${dosesPerVial} doses/vial`].map((t) => (
+              <View
+                key={t}
+                style={{
+                  paddingVertical: 4,
+                  paddingHorizontal: 10,
+                  borderRadius: 7,
+                  backgroundColor: colors.emDim,
+                  borderWidth: 1,
+                  borderColor: colors.emLine,
+                }}
+              >
+                <Text style={{ fontSize: 10.5, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>{t}</Text>
+              </View>
+            ))}
+          </View>
+        )}
       </Animated.View>
 
       {/* Inputs */}
@@ -351,7 +582,7 @@ function ReconCalc({
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <TextInput
             value={r.vialSize}
-            onChangeText={(v) => setR({ ...r, vialSize: v })}
+            onChangeText={(v) => set('vialSize', v)}
             placeholder="10"
             placeholderTextColor={colors.muted}
             keyboardType="decimal-pad"
@@ -360,7 +591,7 @@ function ReconCalc({
           <Seg
             flex={1.3}
             value={r.vialUnit}
-            onChange={(v) => setR({ ...r, vialUnit: v })}
+            onChange={(v) => set('vialUnit', v)}
             options={[
               { v: 'mg', l: 'mg' },
               { v: 'mcg', l: 'mcg' },
@@ -373,7 +604,7 @@ function ReconCalc({
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <TextInput
             value={r.bac}
-            onChangeText={(v) => setR({ ...r, bac: v })}
+            onChangeText={(v) => set('bac', v)}
             placeholder="2"
             placeholderTextColor={colors.muted}
             keyboardType="decimal-pad"
@@ -390,9 +621,7 @@ function ReconCalc({
               borderRadius: 9,
             }}
           >
-            <Text style={{ color: colors.mutedHi, fontSize: 13, fontFamily: fonts.regular, fontWeight: '600' }}>
-              mL
-            </Text>
+            <Text style={{ color: colors.mutedHi, fontSize: 13, fontFamily: fonts.regular, fontWeight: '600' }}>mL</Text>
           </View>
         </View>
       </View>
@@ -401,7 +630,7 @@ function ReconCalc({
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <TextInput
             value={r.dose}
-            onChangeText={(v) => setR({ ...r, dose: v })}
+            onChangeText={(v) => set('dose', v)}
             placeholder="250"
             placeholderTextColor={colors.muted}
             keyboardType="decimal-pad"
@@ -410,7 +639,7 @@ function ReconCalc({
           <Seg
             flex={1.3}
             value={r.doseUnit}
-            onChange={(v) => setR({ ...r, doseUnit: v })}
+            onChange={(v) => set('doseUnit', v)}
             options={[
               { v: 'mcg', l: 'mcg' },
               { v: 'mg', l: 'mg' },
@@ -419,303 +648,48 @@ function ReconCalc({
         </View>
       </View>
 
-      {/* Save preset */}
-      <Pressable
-        onPress={() => setShowSave((s) => !s)}
-        style={{
-          backgroundColor: colors.card,
-          borderWidth: 1,
-          borderColor: colors.border,
-          paddingVertical: 12,
-          minHeight: 44,
-          borderRadius: 10,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 6,
-        }}
-      >
-        <Icon name="save" size={13} color={colors.em} />
-        <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', fontFamily: fonts.bold }}>
-          Save preset
-        </Text>
-      </Pressable>
-      {showSave && (
-        <View
-          style={{
-            backgroundColor: colors.card,
-            borderWidth: 1,
-            borderColor: colors.emLine,
-            borderRadius: 12,
-            paddingVertical: 12,
-            paddingHorizontal: 14,
-            gap: 10,
-          }}
-        >
-          <View>
-            <Text style={LS}>Compound name</Text>
-            <TextInput
-              value={r.name}
-              onChangeText={(v) => setR({ ...r, name: v })}
-              placeholder="e.g. BPC-157 10mg"
-              placeholderTextColor={colors.muted}
-              style={[IS, { fontFamily: fonts.regular }]}
-            />
-          </View>
-          <Pressable
-            disabled={!r.name || !valid}
-            onPress={() => {
-              if (!r.name || !valid) return;
-              haptic('success');
-              savePreset({
-                name: r.name,
-                vialSize: r.vialSize,
-                vialUnit: r.vialUnit,
-                bac: r.bac,
-                dose: r.dose,
-                doseUnit: r.doseUnit,
-              });
-              setShowSave(false);
-              setR({ ...r, name: '' });
-            }}
-            style={{
-              backgroundColor: r.name && valid ? colors.em : colors.sub,
-              paddingVertical: 16,
-              minHeight: 52,
-              borderRadius: 9,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Text
-              style={{
-                color: r.name && valid ? '#000' : colors.muted,
-                fontSize: 15,
-                fontWeight: '800',
-                fontFamily: fonts.bold,
-                letterSpacing: -0.12,
-              }}
-            >
-              Save
-            </Text>
-          </Pressable>
-        </View>
-      )}
-
-      {/* Saved presets */}
-      {presets.length > 0 && (
-        <View>
-          <Text style={LS}>Saved presets</Text>
-          <View style={{ gap: 7 }}>
-            {presets.map((p, i) => (
-              <View
-                key={i}
-                style={{
-                  backgroundColor: colors.card,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 11,
-                  paddingVertical: 10,
-                  paddingHorizontal: 12,
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
-                <Pressable
-                  style={{ flex: 1 }}
-                  onPress={() => {
-                    haptic('light');
-                    setR({ ...p, name: '' });
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 13,
-                      color: colors.white,
-                      fontWeight: '700',
-                      fontFamily: fonts.bold,
-                      letterSpacing: -0.13,
-                    }}
-                  >
-                    {p.name}
-                  </Text>
-                  <Text
-                    style={{
-                      fontSize: 10.5,
-                      color: colors.mutedHi,
-                      fontFamily: fonts.mono,
-                      fontWeight: '500',
-                      marginTop: 1,
-                    }}
-                  >
-                    {p.vialSize}
-                    {p.vialUnit} · {p.bac}mL bac · {p.dose}
-                    {p.doseUnit}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => deletePreset(i)}
-                  hitSlop={6}
-                  style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <Icon name="x" size={13} color={colors.muted} />
-                </Pressable>
-              </View>
-            ))}
-          </View>
-        </View>
-      )}
-
-      {/* Result card */}
-      <Animated.View
-        entering={stagger(0)}
-        style={{
-          backgroundColor: colors.cardHi,
-          borderWidth: 1,
-          borderColor: colors.emLine,
-          borderRadius: 16,
-          paddingTop: 20,
-          paddingHorizontal: 18,
-          paddingBottom: 16,
-          alignItems: 'center',
-        }}
-      >
-        <Text
-          style={{
-            fontSize: 10,
-            color: colors.em,
-            fontWeight: '700',
-            fontFamily: fonts.bold,
-            letterSpacing: 1.2,
-            textTransform: 'uppercase',
-            marginBottom: 4,
-          }}
-        >
-          Draw Volume
-        </Text>
-        {valid ? (
-          <AnimatedNumber
-            value={mlDraw}
-            format={(n) => n.toFixed(3)}
-            style={{
-              fontSize: 50,
-              fontWeight: '800',
-              color: colors.white,
-              fontFamily: fonts.bold,
-              letterSpacing: -2,
-            }}
-          />
-        ) : (
-          <Text
-            style={{
-              fontSize: 50,
-              fontWeight: '800',
-              color: colors.white,
-              fontFamily: fonts.bold,
-              letterSpacing: -2,
-            }}
-          >
-            —
-          </Text>
-        )}
-        <Text
-          style={{ fontSize: 11, color: colors.mutedHi, marginTop: 4, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: 0.66 }}
-        >
-          mL per dose
-        </Text>
-        {valid && (
-          <View
-            style={{
-              marginTop: 10,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              paddingVertical: 5,
-              paddingHorizontal: 12,
-              borderRadius: 8,
-              backgroundColor: colors.emDim,
-              borderWidth: 1,
-              borderColor: colors.emLine,
-            }}
-          >
-            <Text style={{ fontSize: 11, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>
-              <AnimatedNumber value={concPerMl / 1000} format={(n) => n.toFixed(2)} /> mg/mL
-            </Text>
-            <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: colors.em }} />
-            <Text style={{ fontSize: 11, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>
-              <AnimatedNumber value={concPerMl} /> mcg/mL
-            </Text>
-          </View>
-        )}
-      </Animated.View>
-
       {/* Syringe selector */}
       <Animated.View entering={stagger(1)}>
-        <Text style={LS}>Choose syringe</Text>
+        <Text style={LS}>Your syringe</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {allSyr.map((s) => {
-            const sel = activeSyr === s.id;
-            const display =
-              s.units !== undefined
-                ? `${valid ? s.units.toFixed(s.units < 10 ? 2 : 1) : '—'} u`
-                : `${valid ? mlDraw.toFixed(3) : '—'} mL`;
+          {SYRINGES.map((s) => {
+            const sel = spec.id === s.id;
+            const v = readingOf(s, mlDraw);
+            const ok = v <= s.cap + 1e-9;
             return (
               <Pressable
                 key={s.id}
-                onPress={() => setActiveSyr(s.id)}
+                onPress={() => {
+                  haptic('light');
+                  setSyrId(s.id);
+                }}
                 style={{
                   width: '48.5%',
                   backgroundColor: sel ? colors.emDim : colors.card,
                   borderWidth: 1,
-                  borderColor: sel ? colors.em : !s.fits && valid ? colors.redLine : colors.border,
+                  borderColor: sel ? colors.em : !ok && valid ? colors.redLine : colors.border,
                   borderRadius: 10,
                   paddingVertical: 9,
                   paddingHorizontal: 11,
-                  opacity: !s.fits && valid ? 0.55 : 1,
+                  opacity: !ok && valid ? 0.55 : 1,
                 }}
               >
-                <Text
-                  style={{
-                    fontSize: 10,
-                    color: sel ? colors.em : colors.mutedHi,
-                    fontWeight: '700',
-                    fontFamily: fonts.bold,
-                    letterSpacing: 0.4,
-                    marginBottom: 2,
-                  }}
-                >
-                  {s.l}
+                <Text style={{ fontSize: 10.5, color: sel ? colors.em : colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
+                  {s.name}
                 </Text>
-                <Text
-                  style={{
-                    fontSize: 14,
-                    color: colors.white,
-                    fontWeight: '700',
-                    fontFamily: fonts.mono,
-                  }}
-                >
-                  {display}
+                <Text style={{ fontSize: 14, color: colors.white, fontWeight: '700', fontFamily: fonts.mono, marginTop: 2 }}>
+                  {valid ? `${fmtReading(s, v)} ${s.perMl ? 'u' : 'mL'}` : '—'}
                 </Text>
-                {s.dif && (
-                  <Text
-                    style={{
-                      fontSize: 8,
-                      color: colors.amber,
-                      fontWeight: '600',
-                      fontFamily: fonts.regular,
-                      letterSpacing: 0.32,
-                      marginTop: 1,
-                    }}
-                  >
-                    different calibration
-                  </Text>
-                )}
+                <Text style={{ fontSize: 9, color: s.dif ? colors.amber : colors.muted, fontFamily: fonts.regular, fontWeight: '600', marginTop: 1 }}>
+                  {s.dif ? 'different scale' : s.detail}
+                </Text>
               </Pressable>
             );
           })}
         </View>
       </Animated.View>
+
+      <CostCard dosesPerVial={dosesPerVial} cost={cost} setCost={setCost} />
     </View>
   );
 }
@@ -1291,7 +1265,6 @@ function ConvertCalc() {
               onChange={(v) => setIns({ ...ins, syr: v })}
               options={[
                 { v: 'u100', l: 'U-100' },
-                { v: 'u50', l: 'U-50' },
                 { v: 'u40', l: 'U-40' },
               ]}
             />
@@ -1331,7 +1304,7 @@ const PREMIX_QUICK = [
   { l: 'Mounjaro 5mg', conc: '5', concUnit: 'mg', dose: '2.5', doseUnit: 'mg', vialSize: '3' },
 ];
 
-function PremixCalc() {
+function PremixCalc({ cost, setCost }: { cost: CostInputs; setCost: (c: CostInputs) => void }) {
   const { colors } = useTheme();
   const { IS, LS } = useCalcStyles();
   const [p, setP] = useState({
@@ -1518,296 +1491,41 @@ function PremixCalc() {
           style={IS}
         />
       </View>
-    </View>
-  );
-}
-
-// ── Cost ───────────────────────────────────────────────────────────────────
-function CostCalc() {
-  const { colors } = useTheme();
-  const { IS, LS } = useCalcStyles();
-  const [c, setC] = useState({
-    price: '45',
-    vialSize: '10',
-    vialUnit: 'mg',
-    bac: '2',
-    dose: '250',
-    doseUnit: 'mcg',
-    perWeek: '7',
-    cycleWeeks: '8',
-  });
-
-  const vialMcg = parseFloat(c.vialSize) * (c.vialUnit === 'mg' ? 1000 : 1);
-  const doseMcg = parseFloat(c.dose) * (c.doseUnit === 'mg' ? 1000 : 1);
-  const bacMl = parseFloat(c.bac);
-  const price = parseFloat(c.price);
-  const valid = vialMcg > 0 && doseMcg > 0 && bacMl > 0 && price > 0;
-
-  const dosesPerVial = valid ? Math.floor(vialMcg / doseMcg) : 0;
-  const costPerDose = valid && dosesPerVial > 0 ? price / dosesPerVial : 0;
-  const dosesPerWeek = parseFloat(c.perWeek);
-  const cycleWeeks = parseFloat(c.cycleWeeks);
-  const costPerWeek = costPerDose * dosesPerWeek;
-  const costPerMonth = costPerWeek * 4.33;
-  const costPerCycle = costPerWeek * cycleWeeks;
-  const dosesPerDay = dosesPerWeek / 7;
-  const daysPerVial = dosesPerVial > 0 && dosesPerDay > 0 ? dosesPerVial / dosesPerDay : 0;
-
-  return (
-    <View style={{ gap: 12 }}>
-      {/* Hero */}
-      <Animated.View
-        entering={stagger(0)}
-        style={{
-          backgroundColor: colors.cardHi,
-          borderWidth: 1,
-          borderColor: colors.emLine,
-          borderRadius: 16,
-          paddingTop: 18,
-          paddingHorizontal: 16,
-          paddingBottom: 14,
-          flexDirection: 'row',
-          gap: 14,
-        }}
-      >
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text
-            style={{
-              fontSize: 9.5,
-              color: colors.mutedHi,
-              fontWeight: '700',
-              fontFamily: fonts.bold,
-              letterSpacing: 1,
-              textTransform: 'uppercase',
-            }}
-          >
-            Per Dose
-          </Text>
-          <Text
-            style={{ fontSize: 30, fontWeight: '800', color: colors.white, marginTop: 4, fontFamily: fonts.bold, letterSpacing: -0.9 }}
-          >
-            {valid ? (
-              <>
-                {'$'}
-                <AnimatedNumber value={costPerDose} format={(n) => n.toFixed(2)} />
-              </>
-            ) : (
-              '—'
-            )}
-          </Text>
-        </View>
-        <View
-          style={{ flex: 1, alignItems: 'center', borderLeftWidth: 1, borderLeftColor: colors.border, paddingLeft: 14 }}
-        >
-          <Text
-            style={{
-              fontSize: 9.5,
-              color: colors.mutedHi,
-              fontWeight: '700',
-              fontFamily: fonts.bold,
-              letterSpacing: 1,
-              textTransform: 'uppercase',
-            }}
-          >
-            Per Month
-          </Text>
-          <Text
-            style={{ fontSize: 30, fontWeight: '800', color: colors.em, marginTop: 4, fontFamily: fonts.bold, letterSpacing: -0.9 }}
-          >
-            {valid ? (
-              <>
-                {'$'}
-                <AnimatedNumber value={costPerMonth} />
-              </>
-            ) : (
-              '—'
-            )}
-          </Text>
-        </View>
-      </Animated.View>
-
-      {/* Detail row */}
-      <Animated.View entering={stagger(1)} style={{ flexDirection: 'row', gap: 7 }}>
-        {[
-          { l: 'Per Week', v: valid ? `$${costPerWeek.toFixed(2)}` : '—', c: colors.cyan },
-          { l: 'Per Cycle', v: valid ? `$${costPerCycle.toFixed(0)}` : '—', c: colors.violet },
-          { l: 'Vial lasts', v: valid && daysPerVial > 0 ? `${Math.round(daysPerVial)}d` : '—', c: colors.amber },
-        ].map((s) => (
-          <View
-            key={s.l}
-            style={{
-              flex: 1,
-              backgroundColor: colors.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: 11,
-              paddingVertical: 10,
-              paddingHorizontal: 8,
-              alignItems: 'center',
-            }}
-          >
-            <Text
-              style={{
-                fontSize: 9,
-                color: colors.mutedHi,
-                fontWeight: '700',
-                fontFamily: fonts.bold,
-                letterSpacing: 0.9,
-                textTransform: 'uppercase',
-              }}
-            >
-              {s.l}
-            </Text>
-            <Text style={{ fontSize: 15, fontWeight: '800', color: s.c, marginTop: 4, fontFamily: fonts.bold, letterSpacing: -0.3 }}>
-              {s.v}
-            </Text>
-          </View>
-        ))}
-      </Animated.View>
-
-      {valid && (
-        <Animated.View
-          entering={stagger(2)}
-          style={{
-            backgroundColor: colors.card,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 11,
-            paddingVertical: 10,
-            paddingHorizontal: 14,
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-          }}
-        >
-          <Text
-            style={{
-              fontSize: 11,
-              color: colors.mutedHi,
-              fontWeight: '600',
-              fontFamily: fonts.regular,
-              letterSpacing: 0.44,
-              textTransform: 'uppercase',
-            }}
-          >
-            Doses per vial
-          </Text>
-          <Text style={{ fontSize: 14, color: colors.white, fontWeight: '800', fontFamily: fonts.mono }}>
-            <AnimatedNumber value={dosesPerVial} />
-          </Text>
-        </Animated.View>
-      )}
-
-      <View>
-        <Text style={LS}>Product Price ($)</Text>
-        <TextInput
-          value={c.price}
-          onChangeText={(v) => setC({ ...c, price: v })}
-          keyboardType="decimal-pad"
-          placeholderTextColor={colors.muted}
-          style={IS}
-        />
-      </View>
-      <View>
-        <Text style={LS}>Vial Strength</Text>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TextInput
-            value={c.vialSize}
-            onChangeText={(v) => setC({ ...c, vialSize: v })}
-            keyboardType="decimal-pad"
-            placeholderTextColor={colors.muted}
-            style={[IS, { flex: 2 }]}
-          />
-          <Seg
-            flex={1.3}
-            value={c.vialUnit}
-            onChange={(v) => setC({ ...c, vialUnit: v })}
-            options={[
-              { v: 'mg', l: 'mg' },
-              { v: 'mcg', l: 'mcg' },
-            ]}
-          />
-        </View>
-      </View>
-      <View>
-        <Text style={LS}>Bac Water (mL)</Text>
-        <TextInput
-          value={c.bac}
-          onChangeText={(v) => setC({ ...c, bac: v })}
-          keyboardType="decimal-pad"
-          placeholderTextColor={colors.muted}
-          style={IS}
-        />
-      </View>
-      <View>
-        <Text style={LS}>Target Dose</Text>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TextInput
-            value={c.dose}
-            onChangeText={(v) => setC({ ...c, dose: v })}
-            keyboardType="decimal-pad"
-            placeholderTextColor={colors.muted}
-            style={[IS, { flex: 2 }]}
-          />
-          <Seg
-            flex={1.3}
-            value={c.doseUnit}
-            onChange={(v) => setC({ ...c, doseUnit: v })}
-            options={[
-              { v: 'mcg', l: 'mcg' },
-              { v: 'mg', l: 'mg' },
-            ]}
-          />
-        </View>
-      </View>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <View style={{ flex: 1 }}>
-          <Text style={LS}>Doses / week</Text>
-          <TextInput
-            value={c.perWeek}
-            onChangeText={(v) => setC({ ...c, perWeek: v })}
-            keyboardType="decimal-pad"
-            placeholderTextColor={colors.muted}
-            style={IS}
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={LS}>Cycle (weeks)</Text>
-          <TextInput
-            value={c.cycleWeeks}
-            onChangeText={(v) => setC({ ...c, cycleWeeks: v })}
-            keyboardType="decimal-pad"
-            placeholderTextColor={colors.muted}
-            style={IS}
-          />
-        </View>
-      </View>
+      <CostCard dosesPerVial={dosesPerVial} cost={cost} setCost={setCost} />
     </View>
   );
 }
 
 // ── Shell ──────────────────────────────────────────────────────────────────
-const TABS: { id: string; l: string; ic: IconName }[] = [
-  { id: 'recon', l: 'Reconstitution', ic: 'vial' },
-  { id: 'blend', l: 'Blend', ic: 'flask' },
-  { id: 'convert', l: 'Convert', ic: 'calc' },
-  { id: 'premix', l: 'Premixed', ic: 'droplet' },
-  { id: 'cost', l: 'Cost', ic: 'chart' },
+// One calculator, not five tabs: "Mix a vial" (Reconstitution) and "Already
+// mixed" (Premixed) up top, Cost built into both, Blend and Convert under
+// More tools. The old side-scrolling strip hid Cost at the far end.
+type Mode = 'recon' | 'premix' | 'blend' | 'convert';
+
+const MORE_TOOLS: { id: Mode; l: string; d: string; ic: IconName }[] = [
+  { id: 'blend', l: 'Blend', d: 'Several compounds in one vial', ic: 'flask' },
+  { id: 'convert', l: 'Convert', d: 'mg ↔ mcg, IU, mL ↔ units', ic: 'calc' },
 ];
 
 export default function CalcScreen() {
   const { colors } = useTheme();
+  const { LS } = useCalcStyles();
   const router = useRouter();
-  const [tab, setTab] = useState('recon');
-  // Presets live in the shell so they survive switching tabs, and persist per
-  // account so they survive leaving the screen (tester report 9/30: saved
-  // presets vanished on navigating away). Scoped key, so account deletion
-  // wipes them with the rest of this user's local data.
+  const scrollRef = useRef<ScrollView>(null);
+  const [mode, setMode] = useState<Mode>('recon');
+  // Presets persist per account so they survive leaving the screen (tester
+  // report 9/30: saved presets vanished on navigating away). Scoped keys, so
+  // account deletion wipes them with the rest of this user's local data.
   const { userId } = useLocalUserId();
-  const [presets, setPresets] = usePersistentState<Preset[]>(
-    scopedKey('reconPresets', userId),
-    [],
-  );
+  const [presets, setPresets] = usePersistentState<Preset[]>(scopedKey('reconPresets', userId), []);
+  const [cost, setCost] = usePersistentState<CostInputs>(scopedKey('calcCost', userId), COST_DEFAULT);
+
+  const go = (m: Mode) => {
+    haptic('light');
+    setMode(m);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  };
+  const tool = MORE_TOOLS.find((t) => t.id === mode);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
@@ -1816,6 +1534,7 @@ export default function CalcScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 138 }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -1823,10 +1542,10 @@ export default function CalcScreen() {
           {/* Header */}
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 13 }}>
             <Pressable
-              onPress={() => router.back()}
+              onPress={() => (tool ? go('recon') : router.back())}
               hitSlop={6}
               accessibilityRole="button"
-              accessibilityLabel="Go back"
+              accessibilityLabel={tool ? 'Back to calculator' : 'Go back'}
               style={{
                 width: 36,
                 height: 36,
@@ -1851,7 +1570,7 @@ export default function CalcScreen() {
                   textTransform: 'uppercase',
                 }}
               >
-                Tools
+                {tool ? 'Calculator' : 'Tools'}
               </Text>
               <Text
                 style={{
@@ -1864,76 +1583,68 @@ export default function CalcScreen() {
                   letterSpacing: -0.84,
                 }}
               >
-                Calculator
+                {tool ? tool.l : 'Calculator'}
               </Text>
             </View>
           </View>
 
-          {/* Tab strip */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={{ marginHorizontal: -16, marginBottom: 13 }}
-            contentContainerStyle={{ gap: 6, paddingHorizontal: 16 }}
-          >
-            {TABS.map((t) => {
-              const active = tab === t.id;
-              return (
-                <Pressable
-                  key={t.id}
-                  onPress={() => {
-                    haptic('light');
-                    setTab(t.id);
-                  }}
-                  hitSlop={6}
-                  style={{
-                    backgroundColor: active ? colors.em : colors.card,
-                    borderWidth: 1,
-                    borderColor: active ? 'transparent' : colors.border,
-                    borderRadius: 11,
-                    paddingVertical: 12,
-                    minHeight: 44,
-                    paddingLeft: 11,
-                    paddingRight: 14,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 7,
-                  }}
-                >
-                  <Icon
-                    name={t.ic}
-                    size={14}
-                    color={active ? '#000' : colors.mutedHi}
-                    strokeWidth={active ? 2.2 : 1.8}
-                    filled={active}
-                  />
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: '700',
-                      fontFamily: fonts.bold,
-                      letterSpacing: -0.12,
-                      color: active ? '#000' : colors.mutedHi,
-                    }}
-                  >
-                    {t.l}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          {!tool && (
+            <View style={{ marginBottom: 13 }}>
+              <Seg
+                value={mode}
+                onChange={(v) => go(v as Mode)}
+                options={[
+                  { v: 'recon', l: 'Mix a vial' },
+                  { v: 'premix', l: 'Already mixed' },
+                ]}
+              />
+            </View>
+          )}
 
-          {tab === 'recon' && (
+          {mode === 'recon' && (
             <ReconCalc
+              userId={userId}
               presets={presets}
               savePreset={(p) => setPresets((s) => [...s, p])}
               deletePreset={(i) => setPresets((s) => s.filter((_, j) => j !== i))}
+              cost={cost}
+              setCost={setCost}
             />
           )}
-          {tab === 'blend' && <BlendCalc />}
-          {tab === 'convert' && <ConvertCalc />}
-          {tab === 'premix' && <PremixCalc />}
-          {tab === 'cost' && <CostCalc />}
+          {mode === 'premix' && <PremixCalc cost={cost} setCost={setCost} />}
+          {mode === 'blend' && <BlendCalc />}
+          {mode === 'convert' && <ConvertCalc />}
+
+          {/* More tools */}
+          {!tool && (
+            <View style={{ marginTop: 20 }}>
+              <Text style={LS}>More tools</Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {MORE_TOOLS.map((t) => (
+                  <Pressable
+                    key={t.id}
+                    onPress={() => go(t.id)}
+                    style={{
+                      flex: 1,
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      borderRadius: 12,
+                      paddingVertical: 12,
+                      paddingHorizontal: 12,
+                      gap: 6,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                      <Icon name={t.ic} size={14} color={colors.em} />
+                      <Text style={{ fontSize: 13, color: colors.white, fontWeight: '800', fontFamily: fonts.bold }}>{t.l}</Text>
+                    </View>
+                    <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 15 }}>{t.d}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
