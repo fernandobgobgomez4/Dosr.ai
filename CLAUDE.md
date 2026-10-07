@@ -1,6 +1,6 @@
 # DOSR-AI — agent instructions and current state
 
-_Last updated **2026-09-28** (9/28 production OTA: cofounder lift feedback, update prompt, reinstall fix). Shrunk from 586 lines to
+_Last updated **2026-10-07** (1.0.3 live on both stores, the 9/30 OTA, today's open branches). Shrunk from 586 lines to
 this on 9/14; the detail moved to `docs/`, nothing was deleted. Paths are relative to the RN app
 root `dosr-ai/dosr-ai/` unless noted; the outer git root is `C:\Users\Fernando\Desktop\dosr-ai`._
 
@@ -15,15 +15,19 @@ two disagree, say so to Fernando rather than silently picking one.
 
 ## Current state
 
-**Live on both stores, post-launch, pre-revenue.** Maintenance mode since 9/13: Alex owns
-marketing, Fernando fixes only what gets reported, no new feature work.
+**Live on both stores, post-launch, pre-revenue.** Alex owns marketing. Maintenance mode ran
+9/13 → 1.0.3; since 10/07 Fernando is doing feature and polish work again (calculator, Log Dose /
+Sites rework), each on its own branch until he has tested it.
 
 | Surface | State |
 |---|---|
-| iOS / Android | **1.0.2 live** (build 16 / vc 9, built 9/1, confirmed released 9/14) |
-| Next build | **1.0.3**, ready to build: `release/1.0.3-prep` merged 9/29 (`a1d7f2d`, adaptive icon + `app.json` 1.0.3), on top of the body map and streak rework. **From `a1d7f2d` on, `integration` is on the 1.0.3 fingerprint and cannot OTA the live 1.0.2 installs.** A 1.0.2 hotfix publishes from `backup/integration-2026-09-29` (`e6c172a`, the last 1.0.2-runtime commit). |
-| OTA | **Last publish 9/28** — `2840369` (squash of `test/0928-combined`, tested on the iOS dev build as group `8e68e820`): lift history charts top weight per session (PRs still est.-1RM, so more reps counts), edit/delete sessions from `/more/lift`, cable add-ons stack + 300 lb / 135 kg stacks, bar chips 45/35/25/15/Custom remembered per lift (`machineSetups`), Progress opens on Lifts, "137 lb" spacing, the store-update prompt (`components/UpdateNudge.tsx`, nudge mode chosen, SILENT until migration 0025 is applied and `app_release` is switched on), and the `0a55a92` reinstall-onboarding fix. iOS group `fe608647`, Android group `85d960d4`, runtimes `0b28936f…`/`4f22459f…` verified equal to the live 1.0.2 builds first. Rollback point: `backup/integration-2026-09-28` (`ac0c7c8`, the 9/25 OTA + docs). Android not device-tested. Published by Fernando by hand (production deploys stay a human step). |
-| Unshipped | **JS on `integration`, merged 9/29, not published:** `c511885` female body map (face, hair, athletic detail, female shoulder-dot defaults) and the streak rework + Signature flame (any log keeps the streak, overdue doses break it, tiers 1/3/7/14/30/60, `lib/useStreak.ts`). Not yet phone-tested; both ride 1.0.3 or an OTA. Migration `0025_app_release.sql` is NOT applied: run it in the SQL editor around the 1.0.3 release, and only raise `latest_version` after 1.0.3 is live in that store. The one native item outstanding is the adaptive icon + 1.0.3 bump on `release/1.0.3-prep`, which needs the 1.0.3 build. |
+| iOS / Android | **1.0.3 live** — approved on both stores 10/02: iOS build 17 (`28f8371a`), Play vc 10 (`1d2ad2cc`), production profile, built 9/30 from `af50340`. Runtimes `610cae38…` (iOS) / `ad2dffeb…` (Android). Store name now "DOSR-AI". 1.0.2 (build 16 / vc 9) installs remain until users update. |
+| Fingerprints | `integration` has been on the **1.0.3 fingerprint** since `a1d7f2d` (9/29), so a production OTA from it reaches 1.0.3 installs only. A 1.0.2 hotfix publishes from `backup/integration-2026-09-29` (`e6c172a`, the last 1.0.2-runtime commit). |
+| Update prompt | Migration `0025_app_release.sql` **applied** (10/02, Fernando, SQL editor); both `app_release` rows set to `latest_version` 1.0.3, mode **nudge**. 1.0.2 users got `UpdateNudge` in the 9/28 OTA, so they are now asked to update. |
+| OTA | **Last publish 9/30** — `1fb7652` (1.0.3 TestFlight feedback): recon presets persist per user (`usePersistentState`, scoped key, wiped by account deletion); labs Upload button centered, draw chips wrap. Production branch, 1.0.3 runtimes only: iOS group `b7c45544`, Android `f47e4f82`. At the time only Fernando's TestFlight phone ran 1.0.3, so it doubled as a zero-risk TestFlight patch; 1.0.3 store installs get it on launch. (Group ids from session notes; confirm with `eas update:list` if it matters.) |
+| Open branches (10/07) | **Pushed, NOT merged, NOT shipped — waiting on Fernando's phone test:** `fix/wheel-stack-depth` (More wheel replaces instead of stacking from a tool screen; stack stays tab + one tool) · `feat/calc-rework` (one screen: Powder vial / Liquid vial, Cost card built into both, Blend + Convert under More tools, answer-first "Draw to N units", real per-syringe marks, fake "U-50/U-30" labels fixed, "C4 bold" syringe with a reading lens, TYPE scale) · `fix/labs-insights-label` (10/05, rule-based "AI Insights" → "Insights"). Premixed quick presets keep their example doses — Fernando's explicit call 10/07 despite the 1.4.2 / no-dose-directives risk; do not relitigate. |
+| Previous OTA | **9/28** — `2840369` (squash of `test/0928-combined`, tested on the iOS dev build as group `8e68e820`): lift history charts top weight per session (PRs still est.-1RM, so more reps counts), edit/delete sessions from `/more/lift`, cable add-ons stack + 300 lb / 135 kg stacks, bar chips 45/35/25/15/Custom remembered per lift (`machineSetups`), Progress opens on Lifts, "137 lb" spacing, the store-update prompt (`components/UpdateNudge.tsx`, nudge mode chosen, SILENT until migration 0025 is applied and `app_release` is switched on), and the `0a55a92` reinstall-onboarding fix. iOS group `fe608647`, Android group `85d960d4`, runtimes `0b28936f…`/`4f22459f…` verified equal to the live 1.0.2 builds first. Rollback point: `backup/integration-2026-09-28` (`ac0c7c8`, the 9/25 OTA + docs). Android not device-tested. Published by Fernando by hand (production deploys stay a human step). |
+| Shipped in 1.0.3 | `c511885` female body map, the streak rework + Signature flame (`1339b65`; any log keeps the streak, overdue doses break it, tiers 1/3/7/14/30/60, `lib/useStreak.ts`), adaptive icon + version bump (`a1d7f2d`). **Nothing on `integration` is unshipped** as of 10/07 (HEAD `1fb7652`, published 9/30). |
 | Edge functions | **`supabase/functions/**` never ships by OTA.** It needs `supabase functions deploy <name>`, a separate rung from `eas update` and easy to forget because the commit sits in the same tree. **Nothing pending.** `coach-reply` deployed 9/21 (v14, ACTIVE) carrying `a88b7f2`. The deploy alone was a no-op, though: `index.ts` reads `Deno.env.get('ANTHROPIC_MODEL')` before its own default, and that secret had been pinned to `claude-sonnet-5` since 7/22, so it overrode Haiku. Fixed the same day with `supabase secrets set ANTHROPIC_MODEL=claude-haiku-4-5-20251001`. **Production now answers on Haiku 4.5** (~$0.006/call, down from ~$0.012). The secret is deliberately left set rather than unset: pointing it back at `claude-sonnet-5` is an instant rollback, no redeploy. |
 | Users | 37 accounts, 30 never confirmed their email. The fix shipped 9/1 — **re-measure before quoting activation.** 0 paying. |
 | Coach | Working in production. Entitlements in shadow mode, both enforce flags off. |
@@ -46,16 +50,18 @@ plain `eas update --branch production` from a clean `integration`.** The legacy 
 runtimes were retired 9/14 (Fernando's call); the old multi-step dance is preserved in
 `docs/fingerprint-and-runtimes.md` and is not standing practice. Anything touching `app.json`
 native config, splash/icon assets, or the `version` string is a fingerprint input — it needs a
-real build and **cannot** be OTA'd, ever. **The dev build is current again** — iOS build 16
-(`09da5f78`, 9/14, internal distribution, commit `596976a`) fingerprints `0b28936f…`, which is
-exactly today's `integration` and exactly the live 1.0.2 iOS runtime, so it can test `integration`
-as-is with no new build. The stale 8/22 build 14 on the 1.0.1 fingerprint is superseded. There is
-no matching **Android** dev build — the newest Android build is the 9/1 production one — so
-anything platform-specific on Android still needs a build cut.
+real build and **cannot** be OTA'd, ever. **No dev build matches `integration` any more** (since
+1.0.3): iOS dev build 16 (`09da5f78`, 9/14) is on the 1.0.2 fingerprint `0b28936f…`. Fernando also
+reports the dev-client tunnel has never worked reliably for him, and Expo Go can't run the app
+(RevenueCat + custom native code). **Ways to check a JS change today:** the Expo web build
+(`npx expo start --web`, then `/more/<screen>`) for layout and logic — it is how the 10/07
+calculator work was checked; a new `eas build --profile development` on the 1.0.3 fingerprint
+for on-device testing (his call, it's a build). There is no matching Android dev build either.
 
 **Verify the fingerprint before every production OTA**, rather than trusting this file: compare
 `npx expo-updates fingerprint:generate --platform <ios|android>` against the runtime on the live
-build from `eas build:list`. Checked 9/21 and both matched (`0b28936f…` iOS, `4f22459f…` Android).
+build from `eas build:list`. Checked 9/21 on 1.0.2 (`0b28936f…` iOS, `4f22459f…` Android); the 1.0.3
+builds are `610cae38…` / `ad2dffeb…`.
 Note the working tree must be clean first — icon and splash assets are `expoConfigExternalFile`
 fingerprint inputs, so an uncommitted icon silently changes the fingerprint and an OTA published
 from that tree reaches nobody.
