@@ -17,7 +17,7 @@ import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { fonts, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { usePersistentState } from '../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
@@ -44,15 +44,8 @@ function useCalcStyles() {
     fontFamily: fonts.mono,
     fontWeight: '500' as const,
   };
-  const LS = {
-    fontSize: 10,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase' as const,
-    marginBottom: 6,
-  };
+  // The app-wide kicker style (lib/theme.ts TYPE), so labels match every other screen.
+  const LS = { ...TYPE.kicker, color: colors.mutedHi, marginBottom: 6 };
   return { IS, LS };
 }
 
@@ -289,7 +282,7 @@ function CostCard({
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
           <Icon name="chart" size={14} color={colors.em} />
-          <Text style={{ fontSize: 13, color: colors.white, fontWeight: '800', fontFamily: fonts.bold }}>Cost</Text>
+          <Text style={{ ...TYPE.rowTitle, color: colors.white }}>Cost</Text>
         </View>
         {dosesPerVial > 0 && (
           <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
@@ -1599,7 +1592,7 @@ export default function CalcScreen() {
                 ]}
               />
               <Text
-                style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 7, textAlign: 'center' }}
+                style={{ ...TYPE.caption, fontSize: 11.5, color: colors.mutedHi, marginTop: 7, textAlign: 'center' }}
               >
                 {mode === 'recon'
                   ? 'A powder you mix with water yourself.'
@@ -1644,9 +1637,9 @@ export default function CalcScreen() {
                   >
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                       <Icon name={t.ic} size={14} color={colors.em} />
-                      <Text style={{ fontSize: 13, color: colors.white, fontWeight: '800', fontFamily: fonts.bold }}>{t.l}</Text>
+                      <Text style={{ ...TYPE.rowTitle, color: colors.white }}>{t.l}</Text>
                     </View>
-                    <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 15 }}>{t.d}</Text>
+                    <Text style={{ ...TYPE.caption, fontSize: 11, color: colors.mutedHi }}>{t.d}</Text>
                   </Pressable>
                 ))}
               </View>
