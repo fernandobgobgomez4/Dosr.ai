@@ -1497,8 +1497,8 @@ function PremixCalc({ cost, setCost }: { cost: CostInputs; setCost: (c: CostInpu
 }
 
 // ── Shell ──────────────────────────────────────────────────────────────────
-// One calculator, not five tabs: "Mix a vial" (Reconstitution) and "Already
-// mixed" (Premixed) up top, Cost built into both, Blend and Convert under
+// One calculator, not five tabs: "Powder vial" (Reconstitution) and "Liquid
+// vial" (Premixed) up top, named for what's in your hand, Cost built into both, Blend and Convert under
 // More tools. The old side-scrolling strip hid Cost at the far end.
 type Mode = 'recon' | 'premix' | 'blend' | 'convert';
 
@@ -1594,10 +1594,17 @@ export default function CalcScreen() {
                 value={mode}
                 onChange={(v) => go(v as Mode)}
                 options={[
-                  { v: 'recon', l: 'Mix a vial' },
-                  { v: 'premix', l: 'Already mixed' },
+                  { v: 'recon', l: 'Powder vial' },
+                  { v: 'premix', l: 'Liquid vial' },
                 ]}
               />
+              <Text
+                style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 7, textAlign: 'center' }}
+              >
+                {mode === 'recon'
+                  ? 'A powder you mix with water yourself.'
+                  : 'Comes as a liquid, strength printed on the label.'}
+              </Text>
             </View>
           )}
 
