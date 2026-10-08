@@ -17,6 +17,7 @@ import Animated, {
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
 import { getScheduledToday, STREAK_MILESTONES, type Dose } from '../../lib/streak';
+import { siteLogIdForDose } from '../../lib/sites';
 import { useStreak } from '../../lib/useStreak';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
@@ -277,12 +278,14 @@ export default function HomeScreen() {
     const { siteId, ...doseRest } = dose;
     // Store the site on the dose (synced via migration 0014) so it shows in the
     // dose's own History row, and also log it to the Sites page below.
-    addDose({ ...doseRest, site: siteId });
+    // One id ties both records, so the Sites page can edit the dose with its entry.
+    const doseId = Date.now();
+    addDose({ ...doseRest, id: doseId, site: siteId });
     if (siteId) {
       setSiteLogs((prev) => [
         ...prev,
         {
-          id: `sl${Date.now()}`,
+          id: siteLogIdForDose(doseId),
           siteId,
           compound: doseRest.peptide,
           dose: `${doseRest.amount ?? ''}${doseRest.unit ?? ''}`.trim() || '—',
