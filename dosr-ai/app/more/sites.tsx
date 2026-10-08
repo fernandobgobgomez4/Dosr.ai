@@ -533,7 +533,7 @@ function SelectedSiteCard({
               const older = history[history.indexOf(log) + 1];
               const da = daysSince(log.date);
               const gap = older ? Math.round((d.getTime() - new Date(older.date).getTime()) / 86400000) : null;
-              const right = i === 0 ? (da === 0 ? 'today' : `${da}d ago`) : gap !== null ? `+${gap}d` : '';
+              const right = i === 0 ? (da === 0 ? 'today' : `${da}d ago`) : gap !== null ? `+${gap}d` : 'first';
               return (
                 <View
                   key={log.id}
