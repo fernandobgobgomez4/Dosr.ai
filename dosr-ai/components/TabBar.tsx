@@ -187,10 +187,19 @@ export function TabBar() {
         }
         // The destination flies in from the direction of the wedge picked
         // (settings = up, history = right, labs = left, etc.).
-        const d = sectorDir(s);
-        setTransitionDir(d.dx, d.dy);
         const route = WHEEL_ITEMS[s].route;
-        router.push(`/more/${route}` as never);
+        const target = `/more/${route}`;
+        // From a tab, push: back returns to it. From a tool screen, replace:
+        // pushing stacked every hop (Sites → Calc → Labs → …) with no limit,
+        // and every stacked screen stayed mounted and re-rendered on each log.
+        // Replacing keeps it to the tab + one tool (+ one drill-in such as
+        // lifts → lift). Re-picking the open tool doesn't navigate.
+        if (pathname !== target) {
+          const d = sectorDir(s);
+          setTransitionDir(d.dx, d.dy);
+          if (pathname.startsWith('/more/')) router.replace(target as never);
+          else router.push(target as never);
+        }
         // Gated tour steps advance on this. The bus hard-no-ops while the
         // tour is inactive, so this is zero-cost for normal users.
         emitTourEvent('wheel:released', { route });
@@ -201,7 +210,7 @@ export function TabBar() {
         emitTourEvent('target:tapped', { id: 'tab:more' });
       }
     },
-    [sectorFor, wheel, router],
+    [sectorFor, wheel, router, pathname],
   );
 
   // The three handlers above are rebuilt whenever the wheel's state changes
