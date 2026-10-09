@@ -91,6 +91,40 @@ export const SITE_STATE_LABEL: Record<SiteState, string> = {
   overused: 'Overused (30d)',
 };
 
+// ── Site entry ↔ dose link ───────────────────────────────────────────────────
+// A dose logged with a site writes two records: the dose (synced, `doses`) and
+// a site entry (synced, `site_logs`). Editing one entry has to update both.
+// site_logs has no dose column, so the link rides in the entry's own id, which
+// already round-trips through sync as `local_id` — no migration needed.
+export const siteLogIdForDose = (doseId: number) => `sl-d${doseId}`;
+
+export function doseIdOfSiteLog(id: string): number | null {
+  const m = /^sl-d(\d+)$/.exec(id);
+  return m ? Number(m[1]) : null;
+}
+
+/** The local calendar day (YYYY-MM-DD) of an instant, the format doses use. */
+export function localDayOf(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * The dose behind a site entry: by the id link for entries made since the link
+ * existed; for older ones, the single dose with the same site, day and
+ * compound. Ambiguous or missing → undefined, and only the entry is edited.
+ */
+export function linkedDose<D extends { id: number; peptide: string; date: string; site?: string }>(
+  log: SiteLog,
+  doses: D[],
+): D | undefined {
+  const id = doseIdOfSiteLog(log.id);
+  if (id !== null) return doses.find((d) => d.id === id);
+  const day = localDayOf(log.date);
+  const hits = doses.filter((d) => d.site === log.siteId && d.date === day && d.peptide === log.compound);
+  return hits.length === 1 ? hits[0] : undefined;
+}
+
 export function daysSince(iso: string): number {
   // Difference in LOCAL calendar days (0 = same day = "today", 1 = yesterday,
   // …) so "Used today" / "Resting" colour-code by the actual calendar day and
