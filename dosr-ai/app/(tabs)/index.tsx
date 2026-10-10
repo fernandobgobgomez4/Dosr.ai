@@ -17,7 +17,7 @@ import Animated, {
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
 import { getScheduledToday, STREAK_MILESTONES, type Dose } from '../../lib/streak';
-import { siteLogIdForDose } from '../../lib/sites';
+import { useRecordDose } from '../../lib/useRecordDose';
 import { useStreak } from '../../lib/useStreak';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
@@ -124,8 +124,9 @@ function LogDoseButton({ onPress }: { onPress: () => void }) {
 export default function HomeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { doses, protocols, userName, nickname, username, customCompounds, homeSections, addDose, setSiteLogs } =
+  const { doses, protocols, userName, nickname, username, customCompounds, homeSections } =
     useAppData();
+  const recordDose = useRecordDose();
   const celebrate = useCelebrate();
   const { reactMascot, say } = useMascot();
   const { active: tutorialActive } = useTourFlags();
@@ -272,32 +273,8 @@ export default function HomeScreen() {
     // or lift logged earlier today may already have kept today alive.)
     const isMilestone = newStreak > streak && STREAK_MILESTONES.includes(newStreak);
 
-    // Keep the synced dose record clean (no site column), and if a site was
-    // chosen, also record it on the Sites page so it shows as used + lands in
-    // that site's history.
-    const { siteId, ...doseRest } = dose;
-    // Store the site on the dose (synced via migration 0014) so it shows in the
-    // dose's own History row, and also log it to the Sites page below.
-    // One id ties both records, so the Sites page can edit the dose with its entry.
-    const doseId = Date.now();
-    addDose({ ...doseRest, id: doseId, site: siteId });
-    if (siteId) {
-      setSiteLogs((prev) => [
-        ...prev,
-        {
-          id: siteLogIdForDose(doseId),
-          siteId,
-          compound: doseRest.peptide,
-          dose: `${doseRest.amount ?? ''}${doseRest.unit ?? ''}`.trim() || '—',
-          // SiteLog.date is an INSTANT (full ISO timestamp) — that's what the
-          // Sites screen writes and what daysSince() rotation math expects.
-          // Writing the dose's bare 'YYYY-MM-DD' here made a site logged through
-          // the dose flow read a day older ("Resting" instead of "Used today").
-          date: new Date().toISOString(),
-          route: doseRest.route ?? 'SubQ',
-        },
-      ]);
-    }
+    // The dose, plus its entry on the Sites map when a site was chosen.
+    recordDose(dose);
 
     // Mascot reaction — milestone wins, else a cheer.
     if (isMilestone) {
@@ -324,7 +301,7 @@ export default function HomeScreen() {
     // Log confirmation. Milestones (day complete, then first dose of the day)
     // get Ring → Shutter; every other dose gets the Shutter. Either fires the
     // success haptic as the logo completes.
-    const doseLine = [`${doseRest.amount ?? ''}${doseRest.unit ?? ''}`.trim(), doseRest.peptide]
+    const doseLine = [`${dose.amount ?? ''}${dose.unit ?? ''}`.trim(), dose.peptide]
       .filter(Boolean)
       .join(' · ');
     if (willCompleteDay) {
