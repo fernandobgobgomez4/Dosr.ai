@@ -2,7 +2,7 @@
 // reorganised 10/07: Reconstitution and Premixed up top, Cost built into both,
 // Blend and Convert under More tools. Unit <select> dropdowns become inline
 // segmented controls on mobile.
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -14,12 +14,13 @@ import {
 import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { ClipPath, Defs, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH, heroGlow } from '../../lib/depth';
 import { fonts, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
+import { MOTION } from '../../lib/motion';
 import { usePersistentState } from '../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 import { Icon, type IconName } from '../../components/Icon';
@@ -289,6 +290,205 @@ function SyringeSVG({ spec, mlDraw }: { spec: SyringeSpec; mlDraw: number }) {
   );
 }
 
+// ── Layout A pieces (10/12) ────────────────────────────────────────────────
+// Picked from the layout canvas: the inputs share one compact card (label ·
+// number · unit per row), syringes are one swipeable row inside the answer,
+// Cost folds to a single line, and the answer pins to the top while a number
+// is being typed, because the keyboard otherwise hides it.
+
+// One input row: label on the left, the number, then its unit control.
+function InputRow({
+  label,
+  first,
+  trailing,
+  trailingWidth = 96,
+  ...input
+}: {
+  label: string;
+  first?: boolean;
+  trailing: React.ReactNode;
+  trailingWidth?: number;
+} & React.ComponentProps<typeof TextInput>) {
+  const { colors } = useTheme();
+  const { IS } = useCalcStyles();
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingVertical: 7,
+        paddingHorizontal: 12,
+        borderTopWidth: first ? 0 : 1,
+        borderTopColor: colors.sub,
+      }}
+    >
+      <Text style={{ flex: 1, fontSize: 13, fontWeight: '600', color: colors.text, fontFamily: fonts.bold }} numberOfLines={1}>
+        {label}
+      </Text>
+      <TextInput
+        keyboardType="decimal-pad"
+        placeholderTextColor={colors.muted}
+        {...input}
+        style={[IS, { width: 84, textAlign: 'right', fontSize: 15, paddingVertical: 9, paddingHorizontal: 10 }]}
+      />
+      <View style={{ width: trailingWidth }}>{trailing}</View>
+    </View>
+  );
+}
+
+// A fixed unit next to an input ("mL"), sized like a Seg.
+function UnitTag({ children }: { children: string }) {
+  const { colors } = useTheme();
+  return (
+    <Text style={{ color: colors.mutedHi, fontSize: 13, fontWeight: '600', fontFamily: fonts.regular, paddingLeft: 10 }}>
+      {children}
+    </Text>
+  );
+}
+
+// The card the input rows share; `header` sits above the first row.
+function InputCard({ header, children }: { header?: React.ReactNode; children: React.ReactNode }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={{
+        backgroundColor: colors.card,
+        ...CARD_DEPTH,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 14,
+        paddingVertical: 4,
+      }}
+    >
+      {header}
+      {children}
+    </View>
+  );
+}
+
+// Every syringe in one swipeable row, each showing what it would read.
+// Ones too small for the dose fade, but can still be picked.
+function SyringeRow({
+  mlDraw,
+  valid,
+  value,
+  onChange,
+}: {
+  mlDraw: number;
+  valid: boolean;
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={{ alignSelf: 'stretch', marginHorizontal: -14, marginTop: 10 }}
+      contentContainerStyle={{ gap: 6, paddingHorizontal: 14 }}
+    >
+      {SYRINGES.map((s) => {
+        const sel = s.id === value;
+        const v = readingOf(s, mlDraw);
+        const ok = v <= s.cap + 1e-9;
+        return (
+          <Pressable
+            key={s.id}
+            onPress={() => {
+              haptic('light');
+              onChange(s.id);
+            }}
+            accessibilityLabel={`${s.name} syringe`}
+            style={{
+              backgroundColor: sel ? colors.emDim : colors.bg,
+              borderWidth: 1,
+              borderColor: sel ? colors.em : !ok && valid ? colors.redLine : colors.border,
+              borderRadius: 8,
+              paddingVertical: 6,
+              paddingHorizontal: 10,
+              opacity: !ok && valid && !sel ? 0.55 : 1,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 10.5,
+                fontWeight: '700',
+                fontFamily: fonts.bold,
+                color: sel ? colors.em : s.dif ? colors.amber : colors.mutedHi,
+              }}
+            >
+              {s.name}
+            </Text>
+            <Text style={{ fontSize: 12.5, color: colors.white, fontWeight: '700', fontFamily: fonts.mono, marginTop: 1 }}>
+              {valid ? `${fmtReading(s, v)} ${s.perMl ? 'u' : 'mL'}` : '—'}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+// What the pinned answer shows. `frac` fills its little barrel; leave it out
+// where there is no syringe drawing (Liquid vial).
+type PinInfo = { text: string; unit: string; frac?: number; over: boolean };
+
+// Reports the answer to the screen while one of this calculator's inputs is
+// focused, and clears it when typing stops or the calculator unmounts.
+function usePin(setPin: (p: PinInfo | null) => void, typing: boolean, info: PinInfo | null) {
+  const key = info ? `${info.text}|${info.unit}|${info.frac ?? ''}|${info.over}` : '';
+  useEffect(() => {
+    setPin(typing ? info : null);
+    // `key` stands in for `info`, which is a new object every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typing, key, setPin]);
+  useEffect(() => () => setPin(null), [setPin]);
+}
+
+// The slim answer bar pinned over the top of the page while typing.
+function PinnedAnswer({ pin }: { pin: PinInfo }) {
+  const { colors } = useTheme();
+  return (
+    <Animated.View
+      entering={FadeIn.duration(MOTION.duration.fast)}
+      exiting={FadeOut.duration(MOTION.duration.fast)}
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        top: 8,
+        left: 16,
+        right: 16,
+        zIndex: 5,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        backgroundColor: colors.cardHi,
+        borderWidth: 1,
+        borderColor: pin.over ? colors.redLine : colors.emLine,
+        ...heroGlow(pin.over ? colors.red : colors.em),
+        borderRadius: 14,
+        paddingVertical: 10,
+        paddingHorizontal: 14,
+      }}
+    >
+      <Text style={{ fontSize: 10, color: colors.em, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1.2, textTransform: 'uppercase' }}>
+        Draw to
+      </Text>
+      <Text style={{ fontSize: 28, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -1 }}>
+        {pin.text}
+        <Text style={{ fontSize: 13, color: colors.mutedHi, letterSpacing: 0 }}> {pin.unit}</Text>
+      </Text>
+      {pin.frac !== undefined && (
+        <View style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: colors.borderHi, overflow: 'hidden' }}>
+          <View style={{ width: `${Math.round(pin.frac * 100)}%`, height: 10, backgroundColor: pin.over ? colors.red : colors.em }} />
+        </View>
+      )}
+    </Animated.View>
+  );
+}
+
 // ── Cost ───────────────────────────────────────────────────────────────────
 // Was its own tab at the far end of the strip, where nobody found it, and it
 // re-asked every Reconstitution input. Now a card under the answer that reads
@@ -307,6 +507,9 @@ function CostCard({
 }) {
   const { colors } = useTheme();
   const { IS, LS } = useCalcStyles();
+  // Folded to one line by default (layout A, 10/12): per dose and per month
+  // are what people check; the inputs and the other two numbers open on tap.
+  const [open, setOpen] = useState(false);
   const price = parseFloat(cost.price);
   const dosesPerWeek = parseFloat(cost.perWeek);
   const cycleWeeks = parseFloat(cost.cycleWeeks);
@@ -334,81 +537,103 @@ function CostCard({
         borderWidth: 1,
         borderColor: colors.border,
         borderRadius: 14,
-        paddingVertical: 14,
-        paddingHorizontal: 14,
-        gap: 12,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-          <Icon name="chart" size={14} color={colors.em} />
-          <Text style={{ ...TYPE.rowTitle, color: colors.white }}>Cost</Text>
-        </View>
-        {dosesPerVial > 0 && (
-          <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
-            {dosesPerVial} doses/vial
-            {daysPerVial > 0 ? ` · lasts ${Math.round(daysPerVial)}d` : ''}
+      <Pressable
+        feel="dim"
+        onPress={() => {
+          haptic('light');
+          setOpen((o) => !o);
+        }}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, paddingHorizontal: 14 }}
+      >
+        <Icon name="chart" size={14} color={colors.em} />
+        <Text style={{ ...TYPE.rowTitle, color: colors.white, flex: 1 }}>Cost</Text>
+        {open ? (
+          dosesPerVial > 0 && (
+            <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+              {dosesPerVial} doses/vial
+              {daysPerVial > 0 ? ` · lasts ${Math.round(daysPerVial)}d` : ''}
+            </Text>
+          )
+        ) : valid ? (
+          <Text style={{ fontSize: 13, color: colors.white, fontFamily: fonts.mono, fontWeight: '700' }}>
+            ${costPerDose.toFixed(2)}
+            <Text style={{ color: colors.mutedHi, fontWeight: '600' }}> /dose  </Text>
+            <Text style={{ color: colors.em }}>${costPerMonth.toFixed(0)}</Text>
+            <Text style={{ color: colors.mutedHi, fontWeight: '600' }}> /mo</Text>
           </Text>
+        ) : (
+          <Text style={{ fontSize: 12, color: colors.em, fontFamily: fonts.bold, fontWeight: '700' }}>Add vial price</Text>
         )}
-      </View>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <View style={{ flex: 1.2 }}>
-          <Text style={LS}>Vial price $</Text>
-          <TextInput
-            value={cost.price}
-            onChangeText={(v) => setCost({ ...cost, price: v })}
-            placeholder="45"
-            placeholderTextColor={colors.muted}
-            keyboardType="decimal-pad"
-            style={inputStyle}
-          />
+        <View style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }}>
+          <Icon name="chevR" size={13} color={colors.muted} />
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={LS}>Doses/wk</Text>
-          <TextInput
-            value={cost.perWeek}
-            onChangeText={(v) => setCost({ ...cost, perWeek: v })}
-            placeholderTextColor={colors.muted}
-            keyboardType="decimal-pad"
-            style={inputStyle}
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={LS}>Cycle wks</Text>
-          <TextInput
-            value={cost.cycleWeeks}
-            onChangeText={(v) => setCost({ ...cost, cycleWeeks: v })}
-            placeholderTextColor={colors.muted}
-            keyboardType="decimal-pad"
-            style={inputStyle}
-          />
-        </View>
-      </View>
-      {valid ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-          {stats.map((s) => (
-            <View
-              key={s.l}
-              style={{
-                flexGrow: 1,
-                flexBasis: '45%',
-                backgroundColor: colors.bg,
-                borderWidth: 1,
-                borderColor: colors.border,
-                borderRadius: 10,
-                paddingVertical: 9,
-                paddingHorizontal: 11,
-              }}
-            >
-              <Text style={{ ...LS, marginBottom: 2 }}>{s.l}</Text>
-              <Text style={{ fontSize: 17, fontWeight: '800', color: s.c, fontFamily: fonts.bold, letterSpacing: -0.3 }}>{s.v}</Text>
+      </Pressable>
+      {open && (
+        <View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 12 }}>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1.2 }}>
+              <Text style={LS}>Vial price $</Text>
+              <TextInput
+                value={cost.price}
+                onChangeText={(v) => setCost({ ...cost, price: v })}
+                placeholder="45"
+                placeholderTextColor={colors.muted}
+                keyboardType="decimal-pad"
+                style={inputStyle}
+              />
             </View>
-          ))}
+            <View style={{ flex: 1 }}>
+              <Text style={LS}>Doses/wk</Text>
+              <TextInput
+                value={cost.perWeek}
+                onChangeText={(v) => setCost({ ...cost, perWeek: v })}
+                placeholderTextColor={colors.muted}
+                keyboardType="decimal-pad"
+                style={inputStyle}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={LS}>Cycle wks</Text>
+              <TextInput
+                value={cost.cycleWeeks}
+                onChangeText={(v) => setCost({ ...cost, cycleWeeks: v })}
+                placeholderTextColor={colors.muted}
+                keyboardType="decimal-pad"
+                style={inputStyle}
+              />
+            </View>
+          </View>
+          {valid ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+              {stats.map((s) => (
+                <View
+                  key={s.l}
+                  style={{
+                    flexGrow: 1,
+                    flexBasis: '45%',
+                    backgroundColor: colors.bg,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 10,
+                    paddingVertical: 9,
+                    paddingHorizontal: 11,
+                  }}
+                >
+                  <Text style={{ ...LS, marginBottom: 2 }}>{s.l}</Text>
+                  <Text style={{ fontSize: 17, fontWeight: '800', color: s.c, fontFamily: fonts.bold, letterSpacing: -0.3 }}>{s.v}</Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 16 }}>
+              Enter what you paid for the vial to see cost per dose, per month and per cycle.
+            </Text>
+          )}
         </View>
-      ) : (
-        <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 16 }}>
-          Enter what you paid for the vial to see cost per dose, per month and per cycle.
-        </Text>
       )}
     </Animated.View>
   );
@@ -434,6 +659,7 @@ function ReconCalc({
   deletePreset,
   cost,
   setCost,
+  setPin,
 }: {
   userId: string;
   presets: Preset[];
@@ -441,6 +667,7 @@ function ReconCalc({
   deletePreset: (i: number) => void;
   cost: CostInputs;
   setCost: (c: CostInputs) => void;
+  setPin: (p: PinInfo | null) => void;
 }) {
   const { colors } = useTheme();
   const { IS, LS } = useCalcStyles();
@@ -479,80 +706,19 @@ function ReconCalc({
     gap: 6,
   });
 
+  // Pin the answer to the top while a number is being typed.
+  const [typing, setTyping] = useState(false);
+  usePin(
+    setPin,
+    typing,
+    valid
+      ? { text: fmtReading(spec, reading), unit: spec.perMl ? 'units' : 'mL', frac: Math.max(0, Math.min(1, reading / spec.cap)), over: !fits }
+      : null,
+  );
+  const focus = { onFocus: () => setTyping(true), onBlur: () => setTyping(false) };
+
   return (
     <View style={{ gap: 12 }}>
-      {/* Presets: one row of chips, so saving more never pushes the answer down */}
-      <View>
-        <Text style={LS}>Your presets</Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ marginHorizontal: -16 }}
-          contentContainerStyle={{ gap: 6, paddingHorizontal: 16 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          {presets.map((p, i) => (
-            <Pressable
-              key={i}
-              onPress={() => {
-                haptic('light');
-                setR({ vialSize: p.vialSize, vialUnit: p.vialUnit, bac: p.bac, dose: p.dose, doseUnit: p.doseUnit });
-              }}
-              style={chip(false)}
-            >
-              <Text style={{ fontSize: 12, color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>{p.name}</Text>
-              <Pressable
-                onPress={() => deletePreset(i)}
-                hitSlop={8}
-                accessibilityLabel={`Delete preset ${p.name}`}
-                style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Icon name="x" size={11} color={colors.muted} />
-              </Pressable>
-            </Pressable>
-          ))}
-          <Pressable onPress={() => setShowSave((s) => !s)} style={chip(showSave)}>
-            <Icon name="save" size={12} color={colors.em} />
-            <Text style={{ fontSize: 12, color: colors.em, fontWeight: '700', fontFamily: fonts.bold, paddingRight: 4 }}>
-              Save current
-            </Text>
-          </Pressable>
-        </ScrollView>
-        {showSave && (
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              placeholder="Name it, e.g. BPC-157 10mg"
-              placeholderTextColor={colors.muted}
-              autoFocus
-              style={[IS, { flex: 1, fontFamily: fonts.regular }]}
-            />
-            <Pressable
-              disabled={!name || !valid}
-              onPress={() => {
-                if (!name || !valid) return;
-                haptic('success');
-                savePreset({ name, ...r });
-                setShowSave(false);
-                setName('');
-              }}
-              style={{
-                backgroundColor: name && valid ? colors.em : colors.sub,
-                paddingHorizontal: 18,
-                borderRadius: 9,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text style={{ color: name && valid ? '#000' : colors.muted, fontSize: 14, fontWeight: '800', fontFamily: fonts.bold }}>
-                Save
-              </Text>
-            </Pressable>
-          </View>
-        )}
-      </View>
-
       {/* The answer, first: the mark to draw to on the syringe in your hand */}
       <Animated.View
         entering={stagger(0)}
@@ -563,9 +729,9 @@ function ReconCalc({
           // The screen's hero: the answer glows, red when it won't fit.
           ...heroGlow(valid && !fits ? colors.red : colors.em),
           borderRadius: 16,
-          paddingTop: 16,
+          paddingTop: 14,
           paddingHorizontal: 14,
-          paddingBottom: 14,
+          paddingBottom: 12,
           alignItems: 'center',
         }}
       >
@@ -581,23 +747,31 @@ function ReconCalc({
         >
           Draw to
         </Text>
-        {valid ? (
-          <AnimatedNumber value={reading} format={(n) => fmtReading(spec, n)} style={bigNum} />
-        ) : (
-          <Text style={bigNum}>—</Text>
-        )}
-        <Text style={{ fontSize: 12, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: 0.4 }}>
-          {spec.perMl ? `units on a ${spec.name}` : `mL on a ${spec.name} syringe`}
-          {valid && spec.perMl ? `  ·  ${mlDraw.toFixed(3)} mL` : ''}
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+          {valid ? (
+            <AnimatedNumber value={reading} format={(n) => fmtReading(spec, n)} style={bigNum} />
+          ) : (
+            <Text style={bigNum}>—</Text>
+          )}
+          <Text style={{ fontSize: 18, fontWeight: '700', color: colors.mutedHi, fontFamily: fonts.bold }}>
+            {spec.perMl ? 'units' : 'mL'}
+          </Text>
+        </View>
+        <Text style={{ fontSize: 12, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: 0.3, textAlign: 'center' }}>
+          {valid
+            ? [spec.perMl ? `${mlDraw.toFixed(3)} mL` : null, `${(concPerMl / 1000).toFixed(2)} mg/mL`, `${dosesPerVial} doses/vial`]
+                .filter(Boolean)
+                .join('  ·  ')
+            : `on a ${spec.name} syringe`}
         </Text>
 
-        <View style={{ width: '100%', marginTop: 8 }}>
+        <View style={{ width: '100%', marginTop: 4 }}>
           <SyringeSVG spec={spec} mlDraw={mlDraw} />
         </View>
 
         {valid && !fits && (
           <Text style={{ fontSize: 11.5, color: colors.red, fontFamily: fonts.regular, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
-            More than this syringe holds. Pick a bigger one below.
+            More than this syringe holds. Pick a bigger one.
           </Text>
         )}
         {valid && fits && !fit.on && (
@@ -610,138 +784,132 @@ function ReconCalc({
             U-40 marks are a different scale from U-100. Match the syringe in your hand.
           </Text>
         )}
-        {valid && (
-          <View style={{ flexDirection: 'row', gap: 6, marginTop: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-            {[`${(concPerMl / 1000).toFixed(2)} mg/mL`, `${Math.round(concPerMl)} mcg/mL`, `${dosesPerVial} doses/vial`].map((t) => (
-              <View
-                key={t}
-                style={{
-                  paddingVertical: 4,
-                  paddingHorizontal: 10,
-                  borderRadius: 7,
-                  backgroundColor: colors.emDim,
-                  borderWidth: 1,
-                  borderColor: colors.emLine,
-                }}
-              >
-                <Text style={{ fontSize: 10.5, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>{t}</Text>
-              </View>
-            ))}
-          </View>
-        )}
+
+        <SyringeRow mlDraw={mlDraw} valid={valid} value={spec.id} onChange={setSyrId} />
       </Animated.View>
 
-      {/* Inputs */}
-      <View>
-        <Text style={LS}>Vial Strength</Text>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TextInput
+      {/* Inputs: one card, presets in its header */}
+      <Animated.View entering={stagger(1)}>
+        <InputCard
+          header={
+            <View style={{ paddingTop: 6, paddingBottom: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12 }}>
+                <Text style={{ ...LS, marginBottom: 0 }}>Your vial</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                  style={{ flex: 1 }}
+                  contentContainerStyle={{ gap: 6, paddingRight: 12 }}
+                >
+                  {presets.map((p, i) => (
+                    <Pressable
+                      key={i}
+                      onPress={() => {
+                        haptic('light');
+                        setR({ vialSize: p.vialSize, vialUnit: p.vialUnit, bac: p.bac, dose: p.dose, doseUnit: p.doseUnit });
+                      }}
+                      style={chip(false)}
+                    >
+                      <Text style={{ fontSize: 12, color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>{p.name}</Text>
+                      <Pressable
+                        onPress={() => deletePreset(i)}
+                        hitSlop={8}
+                        accessibilityLabel={`Delete preset ${p.name}`}
+                        style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}
+                      >
+                        <Icon name="x" size={11} color={colors.muted} />
+                      </Pressable>
+                    </Pressable>
+                  ))}
+                  <Pressable onPress={() => setShowSave((s) => !s)} style={chip(showSave)}>
+                    <Icon name="save" size={12} color={colors.em} />
+                    <Text style={{ fontSize: 12, color: colors.em, fontWeight: '700', fontFamily: fonts.bold, paddingRight: 4 }}>
+                      Save
+                    </Text>
+                  </Pressable>
+                </ScrollView>
+              </View>
+              {showSave && (
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, paddingHorizontal: 12 }}>
+                  <TextInput
+                    value={name}
+                    onChangeText={setName}
+                    placeholder="Name it, e.g. BPC-157 10mg"
+                    placeholderTextColor={colors.muted}
+                    autoFocus
+                    style={[IS, { flex: 1, fontFamily: fonts.regular }]}
+                  />
+                  <Pressable
+                    disabled={!name || !valid}
+                    onPress={() => {
+                      if (!name || !valid) return;
+                      haptic('success');
+                      savePreset({ name, ...r });
+                      setShowSave(false);
+                      setName('');
+                    }}
+                    style={{
+                      backgroundColor: name && valid ? colors.em : colors.sub,
+                      paddingHorizontal: 18,
+                      borderRadius: 9,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text style={{ color: name && valid ? '#000' : colors.muted, fontSize: 14, fontWeight: '800', fontFamily: fonts.bold }}>
+                      Save
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+          }
+        >
+          <InputRow
+            first
+            label="Vial strength"
             value={r.vialSize}
             onChangeText={(v) => set('vialSize', v)}
             placeholder="10"
-            placeholderTextColor={colors.muted}
-            keyboardType="decimal-pad"
-            style={[IS, { flex: 2 }]}
+            {...focus}
+            trailing={
+              <Seg
+                value={r.vialUnit}
+                onChange={(v) => set('vialUnit', v)}
+                options={[
+                  { v: 'mg', l: 'mg' },
+                  { v: 'mcg', l: 'mcg' },
+                ]}
+              />
+            }
           />
-          <Seg
-            flex={1.3}
-            value={r.vialUnit}
-            onChange={(v) => set('vialUnit', v)}
-            options={[
-              { v: 'mg', l: 'mg' },
-              { v: 'mcg', l: 'mcg' },
-            ]}
-          />
-        </View>
-      </View>
-      <View>
-        <Text style={LS}>Bacteriostatic Water</Text>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TextInput
+          <InputRow
+            label="Water added"
             value={r.bac}
             onChangeText={(v) => set('bac', v)}
             placeholder="2"
-            placeholderTextColor={colors.muted}
-            keyboardType="decimal-pad"
-            style={[IS, { flex: 2 }]}
+            {...focus}
+            trailing={<UnitTag>mL</UnitTag>}
           />
-          <View
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: colors.bg,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: 9,
-            }}
-          >
-            <Text style={{ color: colors.mutedHi, fontSize: 13, fontFamily: fonts.regular, fontWeight: '600' }}>mL</Text>
-          </View>
-        </View>
-      </View>
-      <View>
-        <Text style={LS}>Target Dose</Text>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TextInput
+          <InputRow
+            label="Dose"
             value={r.dose}
             onChangeText={(v) => set('dose', v)}
             placeholder="250"
-            placeholderTextColor={colors.muted}
-            keyboardType="decimal-pad"
-            style={[IS, { flex: 2 }]}
+            {...focus}
+            trailing={
+              <Seg
+                value={r.doseUnit}
+                onChange={(v) => set('doseUnit', v)}
+                options={[
+                  { v: 'mcg', l: 'mcg' },
+                  { v: 'mg', l: 'mg' },
+                ]}
+              />
+            }
           />
-          <Seg
-            flex={1.3}
-            value={r.doseUnit}
-            onChange={(v) => set('doseUnit', v)}
-            options={[
-              { v: 'mcg', l: 'mcg' },
-              { v: 'mg', l: 'mg' },
-            ]}
-          />
-        </View>
-      </View>
-
-      {/* Syringe selector */}
-      <Animated.View entering={stagger(1)}>
-        <Text style={LS}>Your syringe</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {SYRINGES.map((s) => {
-            const sel = spec.id === s.id;
-            const v = readingOf(s, mlDraw);
-            const ok = v <= s.cap + 1e-9;
-            return (
-              <Pressable
-                key={s.id}
-                onPress={() => {
-                  haptic('light');
-                  setSyrId(s.id);
-                }}
-                style={{
-                  width: '48.5%',
-                  backgroundColor: sel ? colors.emDim : colors.card,
-                  borderWidth: 1,
-                  borderColor: sel ? colors.em : !ok && valid ? colors.redLine : colors.border,
-                  borderRadius: 10,
-                  paddingVertical: 9,
-                  paddingHorizontal: 11,
-                  opacity: !ok && valid ? 0.55 : 1,
-                }}
-              >
-                <Text style={{ fontSize: 10.5, color: sel ? colors.em : colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
-                  {s.name}
-                </Text>
-                <Text style={{ fontSize: 14, color: colors.white, fontWeight: '700', fontFamily: fonts.mono, marginTop: 2 }}>
-                  {valid ? `${fmtReading(s, v)} ${s.perMl ? 'u' : 'mL'}` : '—'}
-                </Text>
-                <Text style={{ fontSize: 9, color: s.dif ? colors.amber : colors.muted, fontFamily: fonts.regular, fontWeight: '600', marginTop: 1 }}>
-                  {s.dif ? 'different scale' : s.detail}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        </InputCard>
       </Animated.View>
 
       <CostCard dosesPerVial={dosesPerVial} cost={cost} setCost={setCost} />
@@ -1361,9 +1529,17 @@ const PREMIX_QUICK = [
   { l: 'Mounjaro 5mg', conc: '5', concUnit: 'mg', dose: '2.5', doseUnit: 'mg', vialSize: '3' },
 ];
 
-function PremixCalc({ cost, setCost }: { cost: CostInputs; setCost: (c: CostInputs) => void }) {
+function PremixCalc({
+  cost,
+  setCost,
+  setPin,
+}: {
+  cost: CostInputs;
+  setCost: (c: CostInputs) => void;
+  setPin: (p: PinInfo | null) => void;
+}) {
   const { colors } = useTheme();
-  const { IS, LS } = useCalcStyles();
+  const { LS } = useCalcStyles();
   const [p, setP] = useState({
     conc: '250',
     concUnit: 'mg',
@@ -1386,47 +1562,25 @@ function PremixCalc({ cost, setCost }: { cost: CostInputs; setCost: (c: CostInpu
     { v: 'g', l: 'g' },
   ];
 
+  // Pin the answer to the top while a number is being typed.
+  const [typing, setTyping] = useState(false);
+  usePin(setPin, typing, valid ? { text: mlDraw.toFixed(3), unit: 'mL', over: false } : null);
+  const focus = { onFocus: () => setTyping(true), onBlur: () => setTyping(false) };
+
   return (
     <View style={{ gap: 12 }}>
-      {/* Quick presets */}
-      <Animated.View entering={stagger(0)}>
-        <Text style={LS}>Common Premixed</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-          {PREMIX_QUICK.map((q) => (
-            <Pressable
-              key={q.l}
-              onPress={() => setP({ conc: q.conc, concUnit: q.concUnit, dose: q.dose, doseUnit: q.doseUnit, vialSize: q.vialSize })}
-              hitSlop={6}
-              style={{
-                backgroundColor: 'rgba(34,211,238,0.08)',
-                borderWidth: 1,
-                borderColor: 'rgba(34,211,238,0.3)',
-                paddingVertical: 9,
-                paddingHorizontal: 12,
-                borderRadius: 8,
-              }}
-            >
-              <Text
-                style={{ color: colors.cyan, fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.44 }}
-              >
-                {q.l}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      </Animated.View>
-
       {/* Hero */}
       <Animated.View
-        entering={stagger(1)}
+        entering={stagger(0)}
         style={{
           backgroundColor: colors.cardHi,
           borderWidth: 1,
           borderColor: colors.emLine,
+          ...heroGlow(colors.em),
           borderRadius: 16,
-          paddingTop: 20,
+          paddingTop: 16,
           paddingHorizontal: 16,
-          paddingBottom: 16,
+          paddingBottom: 14,
           alignItems: 'center',
         }}
       >
@@ -1443,111 +1597,93 @@ function PremixCalc({ cost, setCost }: { cost: CostInputs; setCost: (c: CostInpu
         >
           Draw Volume
         </Text>
-        {valid ? (
-          <AnimatedNumber
-            value={mlDraw}
-            format={(n) => n.toFixed(3)}
-            style={{ fontSize: 50, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -2 }}
-          />
-        ) : (
-          <Text
-            style={{ fontSize: 50, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -2 }}
-          >
-            —
-          </Text>
-        )}
-        <Text style={{ fontSize: 11, color: colors.mutedHi, marginTop: 4, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: 0.66 }}>
-          mL per dose
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+          {valid ? (
+            <AnimatedNumber
+              value={mlDraw}
+              format={(n) => n.toFixed(3)}
+              style={{ fontSize: 50, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -2 }}
+            />
+          ) : (
+            <Text style={{ fontSize: 50, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -2 }}>—</Text>
+          )}
+          <Text style={{ fontSize: 18, fontWeight: '700', color: colors.mutedHi, fontFamily: fonts.bold }}>mL</Text>
+        </View>
         {valid && (
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 11 }}>
-            <View
-              style={{
-                backgroundColor: colors.emDim,
-                borderWidth: 1,
-                borderColor: colors.emLine,
-                paddingVertical: 4,
-                paddingHorizontal: 11,
-                borderRadius: 7,
-              }}
-            >
-              <Text style={{ fontSize: 10.5, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>
-                <AnimatedNumber value={mlDraw * 100} format={(n) => n.toFixed(1)} /> u on U-100
-              </Text>
-            </View>
-            {dosesPerVial > 0 && (
-              <View
-                style={{
-                  backgroundColor: colors.emDim,
-                  borderWidth: 1,
-                  borderColor: colors.emLine,
-                  paddingVertical: 4,
-                  paddingHorizontal: 11,
-                  borderRadius: 7,
-                }}
-              >
-                <Text style={{ fontSize: 10.5, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>
-                  <AnimatedNumber value={dosesPerVial} /> doses/vial
-                </Text>
-              </View>
-            )}
-          </View>
+          <Text style={{ fontSize: 12, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: 0.3, textAlign: 'center' }}>
+            {(mlDraw * 100).toFixed(1)} u on a U-100
+            {dosesPerVial > 0 ? `  ·  ${dosesPerVial} doses/vial` : ''}
+          </Text>
         )}
       </Animated.View>
 
-      <View>
-        <Text style={LS}>Concentration</Text>
-        <View style={{ flexDirection: 'row', gap: 7, alignItems: 'center' }}>
-          <TextInput
+      {/* Inputs: one card, common premixed vials in its header */}
+      <Animated.View entering={stagger(1)}>
+        <InputCard
+          header={
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12, paddingTop: 6, paddingBottom: 4 }}>
+              <Text style={{ ...LS, marginBottom: 0 }}>Common</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                style={{ flex: 1 }}
+                contentContainerStyle={{ gap: 6, paddingRight: 12 }}
+              >
+                {PREMIX_QUICK.map((q) => (
+                  <Pressable
+                    key={q.l}
+                    onPress={() => {
+                      haptic('light');
+                      setP({ conc: q.conc, concUnit: q.concUnit, dose: q.dose, doseUnit: q.doseUnit, vialSize: q.vialSize });
+                    }}
+                    hitSlop={6}
+                    style={{
+                      backgroundColor: 'rgba(34,211,238,0.08)',
+                      borderWidth: 1,
+                      borderColor: 'rgba(34,211,238,0.3)',
+                      paddingVertical: 7,
+                      paddingHorizontal: 11,
+                      borderRadius: 8,
+                    }}
+                  >
+                    <Text style={{ color: colors.cyan, fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.44 }}>
+                      {q.l}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          }
+        >
+          <InputRow
+            first
+            label="Strength per mL"
             value={p.conc}
             onChangeText={(v) => setP({ ...p, conc: v })}
-            keyboardType="decimal-pad"
-            placeholderTextColor={colors.muted}
-            style={[IS, { flex: 2 }]}
+            {...focus}
+            trailingWidth={124}
+            trailing={<Seg value={p.concUnit} onChange={(v) => setP({ ...p, concUnit: v })} options={unitOpts} />}
           />
-          <Seg flex={2.4} value={p.concUnit} onChange={(v) => setP({ ...p, concUnit: v })} options={unitOpts} />
-          <Text style={{ color: colors.mutedHi, fontSize: 13, fontWeight: '600', fontFamily: fonts.regular }}>per</Text>
-          <View
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: colors.bg,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: 9,
-              paddingVertical: 11,
-            }}
-          >
-            <Text style={{ color: colors.mutedHi, fontSize: 13, fontFamily: fonts.regular, fontWeight: '600' }}>
-              mL
-            </Text>
-          </View>
-        </View>
-      </View>
-      <View>
-        <Text style={LS}>Target Dose</Text>
-        <View style={{ flexDirection: 'row', gap: 7 }}>
-          <TextInput
+          <InputRow
+            label="Dose"
             value={p.dose}
             onChangeText={(v) => setP({ ...p, dose: v })}
-            keyboardType="decimal-pad"
-            placeholderTextColor={colors.muted}
-            style={[IS, { flex: 2 }]}
+            {...focus}
+            trailingWidth={124}
+            trailing={<Seg value={p.doseUnit} onChange={(v) => setP({ ...p, doseUnit: v })} options={unitOpts} />}
           />
-          <Seg flex={2} value={p.doseUnit} onChange={(v) => setP({ ...p, doseUnit: v })} options={unitOpts} />
-        </View>
-      </View>
-      <View>
-        <Text style={LS}>Vial Size (mL)</Text>
-        <TextInput
-          value={p.vialSize}
-          onChangeText={(v) => setP({ ...p, vialSize: v })}
-          keyboardType="decimal-pad"
-          placeholderTextColor={colors.muted}
-          style={IS}
-        />
-      </View>
+          <InputRow
+            label="Vial size"
+            value={p.vialSize}
+            onChangeText={(v) => setP({ ...p, vialSize: v })}
+            {...focus}
+            trailingWidth={124}
+            trailing={<UnitTag>mL</UnitTag>}
+          />
+        </InputCard>
+      </Animated.View>
+
       <CostCard dosesPerVial={dosesPerVial} cost={cost} setCost={setCost} />
     </View>
   );
@@ -1576,6 +1712,8 @@ export default function CalcScreen() {
   const { userId } = useLocalUserId();
   const [presets, setPresets] = usePersistentState<Preset[]>(scopedKey('reconPresets', userId), []);
   const [cost, setCost] = usePersistentState<CostInputs>(scopedKey('calcCost', userId), COST_DEFAULT);
+  // The answer pinned over the page while a number is being typed.
+  const [pin, setPin] = useState<PinInfo | null>(null);
 
   const go = (m: Mode) => {
     haptic('light');
@@ -1597,7 +1735,7 @@ export default function CalcScreen() {
           showsVerticalScrollIndicator={false}
         >
           {/* Header */}
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 13 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
             <Pressable
               onPress={() => (tool ? go('recon') : router.back())}
               hitSlop={6}
@@ -1617,27 +1755,27 @@ export default function CalcScreen() {
               <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
             </Pressable>
             <View>
+              {tool && (
+                <Text
+                  style={{
+                    fontSize: 11,
+                    color: colors.mutedHi,
+                    fontWeight: '600',
+                    fontFamily: fonts.bold,
+                    letterSpacing: 1.1,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  Calculator
+                </Text>
+              )}
               <Text
                 style={{
-                  fontSize: 11,
-                  color: colors.mutedHi,
-                  fontWeight: '600',
-                  fontFamily: fonts.bold,
-                  letterSpacing: 1.1,
-                  textTransform: 'uppercase',
-                }}
-              >
-                {tool ? 'Calculator' : 'Tools'}
-              </Text>
-              <Text
-                style={{
-                  fontSize: 28,
+                  fontSize: 24,
                   fontWeight: '800',
                   color: colors.white,
                   fontFamily: fonts.bold,
-                  lineHeight: 30.8,
-                  marginTop: 3,
-                  letterSpacing: -0.84,
+                  letterSpacing: -0.7,
                 }}
               >
                 {tool ? tool.l : 'Calculator'}
@@ -1646,7 +1784,7 @@ export default function CalcScreen() {
           </View>
 
           {!tool && (
-            <View style={{ marginBottom: 13 }}>
+            <View style={{ marginBottom: 12 }}>
               <Seg
                 value={mode}
                 onChange={(v) => go(v as Mode)}
@@ -1655,13 +1793,6 @@ export default function CalcScreen() {
                   { v: 'premix', l: 'Liquid vial' },
                 ]}
               />
-              <Text
-                style={{ ...TYPE.caption, fontSize: 11.5, color: colors.mutedHi, marginTop: 7, textAlign: 'center' }}
-              >
-                {mode === 'recon'
-                  ? 'A powder you mix with water yourself.'
-                  : 'Comes as a liquid, strength printed on the label.'}
-              </Text>
             </View>
           )}
 
@@ -1673,44 +1804,43 @@ export default function CalcScreen() {
               deletePreset={(i) => setPresets((s) => s.filter((_, j) => j !== i))}
               cost={cost}
               setCost={setCost}
+              setPin={setPin}
             />
           )}
-          {mode === 'premix' && <PremixCalc cost={cost} setCost={setCost} />}
+          {mode === 'premix' && <PremixCalc cost={cost} setCost={setCost} setPin={setPin} />}
           {mode === 'blend' && <BlendCalc />}
           {mode === 'convert' && <ConvertCalc />}
 
-          {/* More tools */}
+          {/* More tools, one line */}
           {!tool && (
-            <View style={{ marginTop: 20 }}>
-              <Text style={LS}>More tools</Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {MORE_TOOLS.map((t) => (
-                  <Pressable
-                    key={t.id}
-                    onPress={() => go(t.id)}
-                    style={{
-                      flex: 1,
-                      backgroundColor: colors.card,
-                      ...CARD_DEPTH,
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                      borderRadius: 12,
-                      paddingVertical: 12,
-                      paddingHorizontal: 12,
-                      gap: 6,
-                    }}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                      <Icon name={t.ic} size={14} color={colors.em} />
-                      <Text style={{ ...TYPE.rowTitle, color: colors.white }}>{t.l}</Text>
-                    </View>
-                    <Text style={{ ...TYPE.caption, fontSize: 11, color: colors.mutedHi }}>{t.d}</Text>
-                  </Pressable>
-                ))}
-              </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 }}>
+              <Text style={{ ...LS, marginBottom: 0, flex: 1 }}>More tools</Text>
+              {MORE_TOOLS.map((t) => (
+                <Pressable
+                  key={t.id}
+                  onPress={() => go(t.id)}
+                  accessibilityLabel={`${t.l}: ${t.d}`}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    backgroundColor: colors.card,
+                    ...CARD_DEPTH,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 10,
+                    paddingVertical: 9,
+                    paddingHorizontal: 12,
+                  }}
+                >
+                  <Icon name={t.ic} size={13} color={colors.em} />
+                  <Text style={{ ...TYPE.rowTitle, fontSize: 13, color: colors.white }}>{t.l}</Text>
+                </Pressable>
+              ))}
             </View>
           )}
         </ScrollView>
+        {pin && <PinnedAnswer pin={pin} />}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
