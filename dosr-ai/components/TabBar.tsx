@@ -8,7 +8,8 @@
 // releasing on the button itself (no real drag) just closes. The visuals live
 // in the overlay (MoreWheel.tsx), which is non-interactive.
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Text, useWindowDimensions, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, usePathname } from 'expo-router';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
