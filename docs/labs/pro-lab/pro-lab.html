@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>DOSR-AI Pro Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -162,19 +163,45 @@
   .modal2 .pw-sub { margin-top: -4px; }
   .pw-foot { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 9px 0 13px; border-top: 1px solid var(--p-line); font-size: 11px; color: var(--p-muted); background: var(--p-bg); }
   .pw-foot b { font-weight: 700; color: var(--acc); text-decoration: underline; }
-  .pw-entry { gap: 5px; }
-  .pw-entry .lockline { display: flex; align-items: center; gap: 6px; margin-top: 4px; padding-top: 7px; border-top: 1px dashed var(--p-line-strong); font: 500 9.5px var(--mono); letter-spacing: .08em; color: var(--p-muted); }
-  .pw-entry .lockline svg { width: 11px; height: 11px; stroke: var(--p-muted); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-  .pw-entry .lockline b { color: var(--p-text); font-weight: 700; }
-  .ledger { display: grid; }
-  .lg { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 11px; border-top: 1px solid var(--p-line); }
-  .lg:first-child { border-top: 0; }
-  .lg i { width: 26px; height: 26px; border-radius: 8px; background: var(--acc-dim); display: grid; place-items: center; }
-  .lg i svg { width: 13px; height: 13px; stroke: var(--acc); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .lg .t { font-weight: 700; font-size: 12.5px; color: var(--p-white); }
-  .lg .w { font: 500 9px var(--mono); color: var(--p-muted); letter-spacing: .06em; margin-top: 1px; }
-  .lg .fp { text-align: right; font: 500 10px var(--mono); color: var(--p-faint); line-height: 1.25; white-space: nowrap; }
-  .lg .fp b { display: block; color: var(--acc); font-weight: 700; font-size: 11px; }
+  /* The rail: one line that runs from today's entry, through the day-30
+     lock, into the stops Pro opens. The welcome screen stacks cards; this
+     is a timeline. It draws itself top to bottom when the sheet opens. */
+  .rail { display: grid; padding: 2px 0 0 4px; }
+  .rs { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; position: relative; padding: 5px 0 7px; --i: 0; }
+  .rs::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; width: 2px; background: var(--p-track); transform-origin: top; transform: scaleY(0); transition: transform .42s cubic-bezier(.22,1,.36,1) calc(var(--i) * 85ms + 160ms); }
+  .rs-today::before { top: 16px; }
+  .rs-ghost::before { background: repeating-linear-gradient(to bottom, var(--p-track) 0 4px, transparent 4px 8px); }
+  .rs-pro::before { background: var(--acc); box-shadow: 0 0 10px -2px var(--acc-glow); }
+  .rs-pro:last-child::before { bottom: 50%; }
+  .rs > * { opacity: 0; transform: translateY(6px); transition: opacity .32s ease-out calc(var(--i) * 85ms + 220ms), transform .32s cubic-bezier(.22,1,.36,1) calc(var(--i) * 85ms + 220ms); }
+  .modal2.open .rs::before { transform: scaleY(1); }
+  .modal2.open .rs > * { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .rs::before, .rs > * { transition: none; transform: none; opacity: 1; } }
+  .rn { position: relative; height: 100%; }
+  .rn i { position: absolute; left: 9px; top: 8px; translate: -50% 0; display: block; }
+  .rn .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 3px var(--p-bg), 0 0 14px -1px var(--acc-glow); top: 6px; }
+  .rn .tick { width: 6px; height: 6px; border-radius: 50%; background: var(--p-track); top: 9px; }
+  .rn .gate { width: 10px; height: 10px; border: 2px solid var(--p-muted); background: var(--p-bg); transform: rotate(45deg); top: 8px; }
+  .rn .stop { width: 8px; height: 8px; border-radius: 50%; background: var(--p-bg); border: 2px solid var(--acc); top: 9px; }
+  .rb { min-width: 0; display: grid; gap: 2px; }
+  .rk { font: 500 9.5px var(--mono); letter-spacing: .12em; color: var(--p-muted); }
+  .rs-today .rk { color: var(--acc); }
+  .rt { font-size: 15px; font-weight: 800; letter-spacing: -0.02em; color: var(--p-white); line-height: 1.15; }
+  .rt span { font: 700 12px var(--mono); color: var(--acc); margin-left: 6px; }
+  .rm { font: 500 9.5px var(--mono); letter-spacing: .06em; color: var(--p-muted); }
+  .rs-today svg { width: 58%; height: auto; display: block; overflow: visible; margin-top: 3px; }
+  .rs-ghost { padding: 2px 0 10px; }
+  .rs-ghost .rm { color: var(--p-faint); }
+  .rs-gate .rt { font-size: 13.5px; color: var(--p-text); }
+  .rs-gate .rm b { color: var(--p-text); font-weight: 700; }
+  .rs-pro { padding: 6px 0; }
+  .rs-pro .rb { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+  .rs-pro .t { font-weight: 700; font-size: 12.5px; color: var(--p-white); }
+  .rs-pro .w { font: 500 9px var(--mono); color: var(--p-muted); letter-spacing: .06em; margin-top: 1px; }
+  .rs-pro .fp { text-align: right; font: 500 9.5px var(--mono); color: var(--p-faint); line-height: 1.25; white-space: nowrap; }
+  .rs-pro .fp b { display: block; color: var(--acc); font-weight: 700; font-size: 11px; }
+  .rs-head { padding: 10px 0 2px; }
+  .rs-head .rk { color: var(--acc); }
   .modal2 .plans { margin-top: 2px; }
   .modal2 .cta { margin-top: 2px; flex: none; }
   .modal2 .pw-legal { margin-top: 0; }
@@ -504,14 +531,22 @@
           <div class="pw-scroll" id="pw2-scroll">
             <div class="pw-h" data-copy="paywall2.headline">Keep every entry.</div>
             <div class="pw-sub" data-copy="paywall2.sub"></div>
-            <div class="card entry pw-entry">
-              <div class="top"><span class="dash" data-copy="entry.label">Entry #1</span><span class="when" data-copy="entry.when">OCT 12 · 7:42 PM</span></div>
-              <div class="what"><b data-copy="entry.compound">BPC-157</b><span data-copy="entry.dose">250 mcg</span></div>
-              <div class="how" data-copy="entry.how">LEFT DELT · DRAWN TO 5 U ON A U-100</div>
-              <svg id="syringe4" viewBox="0 0 300 44" aria-hidden="true"></svg>
-              <div class="lockline"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span id="pw2-lock"></span></div>
+            <div class="rail" id="rail">
+              <div class="rs rs-today" style="--i:0"><div class="rn"><i class="dot"></i></div><div class="rb">
+                <div class="rk" data-copy="paywall2.todayLabel">ENTRY #1 · TODAY · 7:42 PM</div>
+                <div class="rt"><b data-copy="entry.compound">BPC-157</b><span data-copy="entry.dose">250 mcg</span></div>
+                <div class="rm" data-copy="paywall2.todayMeta">LEFT DELT · DRAWN TO 5 U ON A U-100</div>
+                <svg id="syringe4" viewBox="0 0 300 44" aria-hidden="true"></svg>
+              </div></div>
+              <div class="rs rs-ghost" style="--i:1"><div class="rn"><i class="tick"></i></div><div class="rb"><div class="rm" data-copy="paywall2.ghost">ENTRIES #2 → #30 · ONE A DAY</div></div></div>
+              <div class="rs rs-gate" style="--i:2"><div class="rn"><i class="gate"></i></div><div class="rb">
+                <div class="rk" data-copy="paywall2.gateLabel">DAY 30 · NOV 11</div>
+                <div class="rt" data-copy="paywall2.gate">Free history stops here.</div>
+                <div class="rm" id="pw2-lock"></div>
+              </div></div>
+              <div class="rs rs-pro rs-head" style="--i:3"><div class="rn"><i class="stop"></i></div><div class="rb"><div class="rk" data-copy="paywall2.proLabel">PRO KEEPS GOING</div></div></div>
+              <div id="stations" style="display:contents"></div>
             </div>
-            <div class="card ledger" id="ledger"></div>
             <div class="plans">
               <button type="button" class="plan on" id="plan-annual2"><span class="radio"></span><span><span class="pn"><span data-copy="paywall.annual">DOSR Pro Annual</span><span class="badge" data-copy="paywall.badge">BEST VALUE</span></span><span class="pp" style="display:block"><span data-copy="paywall.annualPrice">[price]</span> / year</span></span></button>
               <button type="button" class="plan" id="plan-monthly2"><span class="radio"></span><span><span class="pn" data-copy="paywall.monthly">DOSR Pro Monthly</span><span class="pp" style="display:block"><span data-copy="paywall.monthlyPrice">[price]</span> / month</span></span></button>
@@ -689,9 +724,10 @@
       </ul>
       <h2 style="margin-top:8px">The personal paywall</h2>
       <ul class="list">
-        <li><strong>Entry #1 is on the sheet.</strong> The dose they logged ten seconds ago, as a logbook page with the syringe drawn to the mark. The paywall is about <em>their</em> log, not a feature list.</li>
-        <li><strong>One true deadline.</strong> Free history is the last 30 days (<code>FREE_HISTORY_DAYS</code>), so Entry #1 locks on a real date. The card says that date. Nothing else on the sheet is urgency.</li>
-        <li><strong>Every row is free → Pro</strong>, with its real number and where it lives: Coach 2 a day, 2 stacks and 5 custom compounds, 3 bloodwork draws, the accent picker, CSV and JSON export. If a gate changes in code, the row changes.</li>
+        <li><strong>It is a rail, not a card stack.</strong> The welcome screen celebrates with cards; this sheet is one line that runs from today's entry, through the day-30 lock, into the stops Pro opens. It draws itself top to bottom as the sheet lands, one light haptic as it starts. Same type, same accent, same syringe; a different shape.</li>
+        <li><strong>Entry #1 is the first stop.</strong> The dose they logged ten seconds ago, with the syringe drawn to the mark, then entries #2 to #30 pencilled as a dashed stretch. The paywall is about <em>their</em> log, not a feature list.</li>
+        <li><strong>One true deadline, as a gate on the rail.</strong> Free history is the last 30 days (<code>FREE_HISTORY_DAYS</code>), so Entry #1 locks on a real date. The rail turns accent after it: Pro keeps going. Nothing else on the sheet is urgency.</li>
+        <li><strong>Every stop is free → Pro</strong>, with its real number and where it lives: Coach 2 a day, 2 stacks and 5 custom compounds, 3 bloodwork draws, the accent picker, CSV and JSON export. If a gate changes in code, the row changes.</li>
         <li><strong>3.1.2 untouched.</strong> The subscription titles, billing period, price per period and the Terms and Privacy links (pinned under the scroll) are exactly the shipped ones. The CTA still carries the live trial and price.</li>
         <li><strong>Not promised yet:</strong> the app icon. It needs the native build, so the row says accent colour only until 1.0.4 ships.</li>
         <li><strong>Where it opens from matters.</strong> After the first dose it has Entry #1 to show. From Settings or a lock it would not, so the component falls back to the shipped layout when there is no entry yet.</li>
@@ -995,9 +1031,16 @@ window.DOSR = (() => {
     //   Bloodwork draws 3 · accent picker · CSV + JSON export.
     paywall2: {
       eyebrow: "Entry #1 · {TIME}",
-      headline: "Keep every entry.",
-      sub: "Free shows your last 30 days. Pro keeps the whole log open, and opens the rest of the app.",
-      lockline: "FREE KEEPS 30 DAYS · <b>LOCKS {CUTOFF}</b>",
+      headline: "Keep the log going.",
+      sub: "Free shows your last 30 days. Pro keeps every entry, and opens the rest.",
+      todayLabel: "ENTRY #1 · TODAY · {TIME}",
+      todayMeta: "{SITE} · DRAWN TO {DRAW} ON A {SYRINGE}",
+      ghost: "ENTRIES #2 → #30 · ONE A DAY",
+      gateLabel: "DAY 30 · {CUTOFF}",
+      gate: "Free history stops here.",
+      gateMeta: "ENTRY #1 LOCKS ON FREE · <b>PRO KEEPS IT</b>",
+      proLabel: "PRO KEEPS GOING",
+      // [title, where it lives, free, Pro, icon]. Every number is a shipped gate.
       rows: [
         ["Coach", "MORE › COACH", "2 a day", "Unlimited", "coach"],
         ["History", "MORE › HISTORY", "Last 30 days", "Every entry", "history"],
@@ -1006,6 +1049,7 @@ window.DOSR = (() => {
         ["Accent color", "SETTINGS", "Emerald", "5 to pick from", "accent"],
         ["Export", "PROFILE › EXPORT", "—", "CSV & JSON", "export"],
       ],
+      cta: "Keep the log going — 1-week free trial, then {price}/year",
       legal: "Cancel anytime in Settings. Auto-renews until canceled.",
       terms: "Terms of Use", privacy: "Privacy Policy",
     },
@@ -1261,9 +1305,9 @@ window.DOSR = (() => {
     document.querySelectorAll("[data-copy]").forEach((el) => { const s = get(el.dataset.copy); if (typeof s === "string") el.textContent = fill(s); });
     $("pw-feats").innerHTML = COPY.paywall.features.map((f) => `<div class="feat"><i><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span>${esc(fill(f))}</span></div>`).join("");
     ["syringe", "syringe2", "syringe3", "syringe4"].forEach((id) => syringe($(id), COPY.entry.drawUnits));
-    $("ledger").innerHTML = COPY.paywall2.rows.map(([t, w, free, pro, ic]) => `<div class="lg"><i><svg viewBox="0 0 24 24">${ICONS[ic] || ICONS.coach}</svg></i><span><div class="t">${esc(fill(t))}</div><div class="w">${esc(fill(w))}</div></span><span class="fp">${esc(fill(free))}<b>${esc(fill(pro))}</b></span></div>`).join("");
-    $("pw2-lock").innerHTML = fill(COPY.paywall2.lockline);
-    $("buy2").textContent = fill(COPY.paywall.cta).replace("/year", $("plan-monthly2").classList.contains("on") ? "/mo" : "/year");
+    $("stations").innerHTML = COPY.paywall2.rows.map(([t, w, free, pro], i) => `<div class="rs rs-pro" style="--i:${i + 4}"><div class="rn"><i class="stop"></i></div><div class="rb"><span><div class="t">${esc(fill(t))}</div><div class="w">${esc(fill(w))}</div></span><span class="fp">${esc(fill(free))}<b>${esc(fill(pro))}</b></span></div></div>`).join("");
+    $("pw2-lock").innerHTML = fill(COPY.paywall2.gateMeta);
+    $("buy2").textContent = fill(COPY.paywall2.cta).replace("/year", $("plan-monthly2").classList.contains("on") ? "/mo" : "/year");
     $("story-name").hidden = !$("story-showname").checked;
     $("pro-chip").textContent = fill(COPY.end.chip);
     barbell($("barbell"), COPY.lift.plates);
@@ -1327,8 +1371,8 @@ window.DOSR = (() => {
     $("pending-n").textContent = yes ? "0" : "1"; $("pending-u").textContent = yes ? "DOSES" : "DOSE"; $("pending-t").textContent = yes ? "All done for today" : "remaining today";
   }
   // The real modal uses animationType="slide": a full-screen slide, no dim.
-  const openModal = async () => { modalOpen = true; openEl = whichModal(); $("pw2-scroll").scrollTop = 0; await anim(openEl, [{ transform: "translateY(102%)" }, { transform: "translateY(0)" }], 360, EASE.out); };
-  const closeModal = async () => { modalOpen = false; const el = openEl || whichModal(); openEl = null; await anim(el, [{ transform: "translateY(0)" }, { transform: "translateY(102%)" }], 300, EASE.in); };
+  const openModal = async () => { modalOpen = true; openEl = whichModal(); $("pw2-scroll").scrollTop = 0; modal2.classList.remove("open"); await anim(openEl, [{ transform: "translateY(102%)" }, { transform: "translateY(0)" }], 360, EASE.out); if (openEl === modal2) { hap(phoneA, "tick"); modal2.classList.add("open"); } };
+  const closeModal = async () => { modalOpen = false; const el = openEl || whichModal(); openEl = null; await anim(el, [{ transform: "translateY(0)" }, { transform: "translateY(102%)" }], 300, EASE.in); modal2.classList.remove("open"); };
   async function logDose() {
     const run = ++runA;
     if (modalOpen) await closeModal();
@@ -1352,8 +1396,8 @@ window.DOSR = (() => {
   $("plan-monthly").addEventListener("click", () => { $("plan-monthly").classList.add("on"); $("plan-annual").classList.remove("on"); $("buy").textContent = fill(COPY.paywall.cta).replace("/year", "/mo"); });
   $("buy").addEventListener("click", () => { closeModal(); unlock(); });
   $("pw2-close").addEventListener("click", () => closeModal());
-  $("plan-annual2").addEventListener("click", () => { $("plan-annual2").classList.add("on"); $("plan-monthly2").classList.remove("on"); $("buy2").textContent = fill(COPY.paywall.cta); });
-  $("plan-monthly2").addEventListener("click", () => { $("plan-monthly2").classList.add("on"); $("plan-annual2").classList.remove("on"); $("buy2").textContent = fill(COPY.paywall.cta).replace("/year", "/mo"); });
+  $("plan-annual2").addEventListener("click", () => { $("plan-annual2").classList.add("on"); $("plan-monthly2").classList.remove("on"); $("buy2").textContent = fill(COPY.paywall2.cta); });
+  $("plan-monthly2").addEventListener("click", () => { $("plan-monthly2").classList.add("on"); $("plan-annual2").classList.remove("on"); $("buy2").textContent = fill(COPY.paywall2.cta).replace("/year", "/mo"); });
   $("buy2").addEventListener("click", () => { closeModal(); unlock(); });
   // Personal <-> Shipped: swap the open sheet in place so the two can be compared
   $("pwmode").addEventListener("click", async (e) => { const b = e.target.closest("button"); if (!b || b.dataset.v === state.paywall) return; const was = modalOpen; if (was) await closeModal(); state.paywall = b.dataset.v; paint(); if (was) await openModal(); });
