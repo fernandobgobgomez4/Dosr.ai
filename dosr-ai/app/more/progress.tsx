@@ -37,6 +37,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
+import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
 import { useMascot } from '../../components/Mascot';
@@ -216,6 +217,7 @@ function RepMaxCalc({ weightUnit }: { weightUnit: string }) {
     <View
       style={{
         backgroundColor: colors.card,
+        ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
         borderRadius: 13,
@@ -835,6 +837,7 @@ export default function ProgressScreen() {
             flexDirection: 'row',
             gap: 4,
             backgroundColor: colors.card,
+            ...CARD_DEPTH,
             padding: 4,
             borderRadius: 11,
             borderWidth: 1,
@@ -1081,6 +1084,7 @@ export default function ProgressScreen() {
                   <View
                     style={{
                       backgroundColor: colors.card,
+                      ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderStyle: 'dashed',
@@ -1162,6 +1166,7 @@ export default function ProgressScreen() {
                         style={{
                           width: '48.5%',
                           backgroundColor: colors.card,
+                          ...CARD_DEPTH,
                           borderWidth: 1,
                           borderColor: colors.border,
                           borderRadius: 11,
@@ -1253,6 +1258,7 @@ export default function ProgressScreen() {
                         width: '48.5%',
                         aspectRatio: 1,
                         backgroundColor: colors.card,
+                        ...CARD_DEPTH,
                         borderWidth: 1,
                         borderColor: colors.border,
                         borderStyle: 'dashed',

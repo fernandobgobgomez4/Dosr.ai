@@ -21,6 +21,7 @@ import Svg, {
   G,
 } from 'react-native-svg';
 import { useTheme } from '../lib/ThemeContext';
+import { CARD_DEPTH } from '../lib/depth';
 import { useAppData } from '../lib/AppDataContext';
 import { usePersistentState } from '../lib/storage';
 import { useLocalUserId, scopedKey } from '../lib/localUserId';
@@ -170,6 +171,7 @@ export function SerumLevelsView() {
       <View
         style={{
           backgroundColor: colors.card,
+          ...CARD_DEPTH,
           borderWidth: 1,
           borderColor: colors.border,
           borderRadius: 11,
@@ -339,6 +341,7 @@ export function SerumLevelsView() {
         <View
           style={{
             backgroundColor: colors.card,
+            ...CARD_DEPTH,
             borderWidth: 1,
             borderColor: colors.border,
             borderStyle: 'dashed',
@@ -383,6 +386,7 @@ export function SerumLevelsView() {
           <View
             style={{
               backgroundColor: colors.card,
+              ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
               borderRadius: 14,

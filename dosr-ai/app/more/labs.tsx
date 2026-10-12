@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
+import { CARD_DEPTH } from '../../lib/depth';
 import { useAppData } from '../../lib/AppDataContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { haptic } from '../../lib/haptics';
@@ -95,6 +96,7 @@ function ActionTile({
       style={{
         flex: 1,
         backgroundColor: colors.card,
+        ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
         borderRadius: 12,
@@ -163,6 +165,7 @@ function FlaggedMarkerCard({
     <View
       style={{
         backgroundColor: colors.card,
+        ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: `${color}55`,
         borderRadius: 11,
@@ -593,6 +596,7 @@ function ComparePicker({
       style={{
         flex: 1,
         backgroundColor: colors.card,
+        ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
         borderRadius: 11,
@@ -688,6 +692,7 @@ function CompareRow({
     <View
       style={{
         backgroundColor: colors.card,
+        ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
         borderRadius: 11,
@@ -827,6 +832,7 @@ function InsightCard({ marker, value }: { marker: EnrichedMarker; value: number 
     <View
       style={{
         backgroundColor: colors.card,
+        ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: `${color}55`,
         borderRadius: 13,
@@ -1049,6 +1055,7 @@ function BloodworkView() {
           flexDirection: 'row',
           gap: 4,
           backgroundColor: colors.card,
+          ...CARD_DEPTH,
           padding: 4,
           borderRadius: 11,
           borderWidth: 1,
@@ -1094,6 +1101,7 @@ function BloodworkView() {
         <View
           style={{
             backgroundColor: colors.card,
+            ...CARD_DEPTH,
             borderWidth: 1,
             borderColor: colors.border,
             borderStyle: 'dashed',
@@ -1187,6 +1195,7 @@ function BloodworkView() {
                         }}
                         style={{
                           backgroundColor: colors.card,
+                          ...CARD_DEPTH,
                           borderWidth: 1,
                           borderColor: colors.border,
                           borderRadius: 10,
@@ -1450,6 +1459,7 @@ function BloodworkView() {
                     key={panel.id}
                     style={{
                       backgroundColor: colors.card,
+                      ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 14,
@@ -1615,6 +1625,7 @@ function BloodworkView() {
               <View
                 style={{
                   backgroundColor: colors.card,
+                  ...CARD_DEPTH,
                   borderWidth: 1,
                   borderColor: colors.border,
                   borderRadius: 14,
@@ -1802,6 +1813,7 @@ export default function LabsScreen() {
             flexDirection: 'row',
             gap: 4,
             backgroundColor: colors.card,
+            ...CARD_DEPTH,
             padding: 4,
             borderRadius: 11,
             borderWidth: 1,

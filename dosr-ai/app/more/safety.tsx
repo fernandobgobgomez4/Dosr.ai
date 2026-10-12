@@ -24,6 +24,7 @@ import Animated, {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
+import { CARD_DEPTH } from '../../lib/depth';
 import { useAppData } from '../../lib/AppDataContext';
 import { localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import type { Dose } from '../../lib/streak';
@@ -497,6 +498,7 @@ function LogSymptomSheet({
                           style={{
                             width: '48.5%',
                             backgroundColor: colors.card,
+                            ...CARD_DEPTH,
                             borderWidth: 1,
                             borderColor: colors.border,
                             borderRadius: 11,
@@ -557,6 +559,7 @@ function LogSymptomSheet({
                     onPress={() => setStep('custom')}
                     style={{
                       backgroundColor: colors.card,
+                      ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderStyle: 'dashed',
@@ -658,6 +661,7 @@ function LogSymptomSheet({
                   <View
                     style={{
                       backgroundColor: colors.card,
+                      ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 12,
@@ -916,6 +920,7 @@ function SymptomDetailSheet({
                   style={{
                     flex: 1,
                     backgroundColor: colors.card,
+                    ...CARD_DEPTH,
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: 10,
@@ -948,6 +953,7 @@ function SymptomDetailSheet({
               <View
                 style={{
                   backgroundColor: colors.card,
+                  ...CARD_DEPTH,
                   borderWidth: 1,
                   borderColor: colors.border,
                   borderRadius: 12,
@@ -1143,6 +1149,7 @@ function ClearConfirmSheet({
               style={{
                 flex: 1,
                 backgroundColor: colors.card,
+                ...CARD_DEPTH,
                 borderWidth: 1,
                 borderColor: colors.border,
                 paddingVertical: 12,
@@ -1329,6 +1336,7 @@ export default function SymptomsScreen() {
             flexDirection: 'row',
             gap: 4,
             backgroundColor: colors.card,
+            ...CARD_DEPTH,
             padding: 4,
             borderRadius: 11,
             borderWidth: 1,
@@ -1405,6 +1413,7 @@ export default function SymptomsScreen() {
             <View
               style={{
                 backgroundColor: colors.card,
+                ...CARD_DEPTH,
                 borderWidth: 1,
                 borderColor: colors.border,
                 borderStyle: 'dashed',
@@ -1444,6 +1453,7 @@ export default function SymptomsScreen() {
                       style={{
                         width: '48.5%',
                         backgroundColor: colors.card,
+                        ...CARD_DEPTH,
                         borderWidth: 1,
                         borderColor: colors.border,
                         borderRadius: 11,
@@ -1626,6 +1636,7 @@ export default function SymptomsScreen() {
                         onPress={() => setOpenDetail(sym.id)}
                         style={{
                           backgroundColor: colors.card,
+                          ...CARD_DEPTH,
                           borderWidth: 1,
                           borderColor: colors.border,
                           borderRadius: 12,
@@ -1694,6 +1705,7 @@ export default function SymptomsScreen() {
                   <View
                     style={{
                       backgroundColor: colors.card,
+                      ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderStyle: 'dashed',
@@ -1724,6 +1736,7 @@ export default function SymptomsScreen() {
                         onPress={() => setOpenDetail(sym.id)}
                         style={{
                           backgroundColor: colors.card,
+                          ...CARD_DEPTH,
                           borderWidth: 1,
                           borderColor: colors.border,
                           borderRadius: 11,

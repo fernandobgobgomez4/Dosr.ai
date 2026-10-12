@@ -33,6 +33,7 @@ import { SignedImage } from '../../components/SignedImage';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../../lib/ThemeContext';
+import { CARD_DEPTH } from '../../lib/depth';
 import { useAppData, type ChatMessage } from '../../lib/AppDataContext';
 import { uploadImage } from '../../lib/storageUploads';
 import { haptic } from '../../lib/haptics';
@@ -89,6 +90,7 @@ function TypingDots() {
           flexDirection: 'row',
           gap: 5,
           backgroundColor: colors.card,
+          ...CARD_DEPTH,
           borderWidth: 1,
           borderColor: colors.border,
           borderRadius: 18,
@@ -591,6 +593,7 @@ export default function MessageThreadScreen() {
                           hitSlop={6}
                           style={{
                             backgroundColor: colors.card,
+                            ...CARD_DEPTH,
                             borderWidth: 1,
                             borderColor: colors.emLine,
                             borderRadius: 11,
@@ -702,6 +705,7 @@ export default function MessageThreadScreen() {
             hitSlop={4}
             style={{
               backgroundColor: colors.card,
+              ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
               borderRadius: 22,

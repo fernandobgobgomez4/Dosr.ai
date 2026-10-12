@@ -29,6 +29,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../lib/ThemeContext';
+import { CARD_DEPTH } from '../lib/depth';
 import { haptic } from '../lib/haptics';
 import { fonts } from '../lib/theme';
 import {
@@ -504,6 +505,7 @@ export function BloodworkUploadSheet({
                     onPress={pickFile}
                     style={{
                       backgroundColor: colors.card,
+                      ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.emLine,
                       borderStyle: 'dashed',
@@ -564,6 +566,7 @@ export function BloodworkUploadSheet({
                       style={{
                         flex: 1,
                         backgroundColor: colors.card,
+                        ...CARD_DEPTH,
                         borderWidth: 1,
                         borderColor: colors.border,
                         borderRadius: 12,
@@ -585,6 +588,7 @@ export function BloodworkUploadSheet({
                       style={{
                         flex: 1,
                         backgroundColor: colors.card,
+                        ...CARD_DEPTH,
                         borderWidth: 1,
                         borderColor: colors.border,
                         borderRadius: 12,
@@ -607,6 +611,7 @@ export function BloodworkUploadSheet({
                     onPress={startManual}
                     style={{
                       backgroundColor: colors.card,
+                      ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 12,
@@ -673,6 +678,7 @@ export function BloodworkUploadSheet({
                       paddingVertical: 10,
                       paddingHorizontal: 12,
                       backgroundColor: colors.card,
+                      ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 11,
@@ -999,6 +1005,7 @@ export function BloodworkUploadSheet({
                           paddingVertical: 9,
                           paddingHorizontal: 11,
                           backgroundColor: colors.card,
+                          ...CARD_DEPTH,
                           borderWidth: 1,
                           borderColor: colors.border,
                           borderRadius: 11,

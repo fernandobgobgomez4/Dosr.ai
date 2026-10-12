@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
+import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { useSelectPop } from '../../components/SelectPop';
 import { fonts } from '../../lib/theme';
@@ -92,6 +93,7 @@ function SiteSummaryStat({ label, count, color }: { label: string; count: number
       style={{
         flex: 1,
         backgroundColor: colors.card,
+        ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
         borderRadius: 11,
@@ -1040,6 +1042,7 @@ export default function SiteTrackerScreen() {
                   flexDirection: 'row',
                   gap: 3,
                   backgroundColor: colors.card,
+                  ...CARD_DEPTH,
                   padding: 4,
                   borderRadius: 10,
                   borderWidth: 1,
@@ -1079,6 +1082,7 @@ export default function SiteTrackerScreen() {
                   flexDirection: 'row',
                   gap: 3,
                   backgroundColor: colors.card,
+                  ...CARD_DEPTH,
                   padding: 4,
                   borderRadius: 10,
                   borderWidth: 1,

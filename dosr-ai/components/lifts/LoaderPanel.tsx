@@ -8,6 +8,7 @@ import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Pressable } from '../Pressable';
 import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
+import { CARD_DEPTH } from '../../lib/depth';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 
@@ -128,6 +129,7 @@ export function PlateTiles({
               height: 72,
               borderRadius: 10,
               backgroundColor: colors.card,
+              ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
               alignItems: 'center',

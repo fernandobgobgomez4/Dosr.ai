@@ -16,6 +16,15 @@ import { useMemo } from 'react';
 import type { ViewStyle } from 'react-native';
 import { useTheme } from './ThemeContext';
 
+// The light and shadow alone, with no colors: spread right after a card's
+// `backgroundColor: colors.card` so the card's own border and selected-state
+// colors still win. This is how most screens' inline cards take the depth.
+export const CARD_DEPTH: ViewStyle = {
+  experimental_backgroundImage:
+    'linear-gradient(180deg, rgba(255,255,255,0.045) 0%, rgba(255,255,255,0.012) 55%, rgba(0,0,0,0.05) 100%)',
+  boxShadow: 'inset 0px 1px 0px rgba(255,255,255,0.05), 0px 6px 18px rgba(0,0,0,0.4)',
+};
+
 export function useDepth(): { card: ViewStyle; hero: ViewStyle } {
   const { colors, accent } = useTheme();
   return useMemo(
@@ -23,9 +32,7 @@ export function useDepth(): { card: ViewStyle; hero: ViewStyle } {
       card: {
         backgroundColor: colors.card,
         borderColor: '#23232b',
-        experimental_backgroundImage:
-          'linear-gradient(180deg, rgba(255,255,255,0.045) 0%, rgba(255,255,255,0.012) 55%, rgba(0,0,0,0.05) 100%)',
-        boxShadow: 'inset 0px 1px 0px rgba(255,255,255,0.05), 0px 6px 18px rgba(0,0,0,0.4)',
+        ...CARD_DEPTH,
       },
       hero: {
         backgroundColor: colors.card,

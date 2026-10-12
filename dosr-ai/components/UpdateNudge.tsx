@@ -22,6 +22,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
+import { CARD_DEPTH } from '../lib/depth';
 import { fonts, TYPE } from '../lib/theme';
 import { MOTION } from '../lib/motion';
 import { haptic } from '../lib/haptics';
@@ -145,6 +146,7 @@ export function UpdateCard({
               paddingBottom: 18,
               borderRadius: 26,
               backgroundColor: colors.card,
+              ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
               alignItems: 'center',

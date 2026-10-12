@@ -18,6 +18,7 @@ import { useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../../lib/ThemeContext';
+import { CARD_DEPTH } from '../../lib/depth';
 import { useAppData } from '../../lib/AppDataContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { haptic } from '../../lib/haptics';
@@ -477,6 +478,7 @@ function CSVImportSheet({
                 <View
                   style={{
                     backgroundColor: colors.card,
+                    ...CARD_DEPTH,
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: 11,
@@ -668,6 +670,7 @@ function CSVImportSheet({
                     style={{
                       flex: 1,
                       backgroundColor: colors.card,
+                      ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 11,
@@ -834,6 +837,7 @@ export default function DoseLogScreen() {
             flexDirection: 'row',
             gap: 4,
             backgroundColor: colors.card,
+            ...CARD_DEPTH,
             padding: 4,
             borderRadius: 11,
             borderWidth: 1,
@@ -884,6 +888,7 @@ export default function DoseLogScreen() {
               style={{
                 flex: 1,
                 backgroundColor: colors.card,
+                ...CARD_DEPTH,
                 borderWidth: 1,
                 borderColor: colors.border,
                 borderRadius: 11,
@@ -917,6 +922,7 @@ export default function DoseLogScreen() {
           <View
             style={{
               backgroundColor: colors.card,
+              ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
               borderStyle: 'dashed',
@@ -984,6 +990,7 @@ export default function DoseLogScreen() {
                         key={d.id}
                         style={{
                           backgroundColor: colors.card,
+                          ...CARD_DEPTH,
                           borderWidth: 1,
                           borderColor: colors.border,
                           borderRadius: 11,
@@ -1069,6 +1076,7 @@ export default function DoseLogScreen() {
                       layout={LinearTransition.springify()}
                       style={{
                         backgroundColor: colors.card,
+                        ...CARD_DEPTH,
                         borderWidth: 1,
                         borderColor: colors.border,
                         borderRadius: 11,

@@ -17,6 +17,7 @@ import Svg, { ClipPath, Defs, G, Line, Path, Rect, Text as SvgText } from 'react
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
+import { CARD_DEPTH } from '../../lib/depth';
 import { fonts, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { usePersistentState } from '../../lib/storage';
@@ -329,6 +330,7 @@ function CostCard({
       entering={stagger(3)}
       style={{
         backgroundColor: colors.card,
+        ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
         borderRadius: 14,
@@ -1078,6 +1080,7 @@ function ConvertCalc() {
           flexDirection: 'row',
           gap: 5,
           backgroundColor: colors.card,
+          ...CARD_DEPTH,
           padding: 4,
           borderRadius: 11,
           borderWidth: 1,
@@ -1323,6 +1326,7 @@ function ConvertCalc() {
           <View
             style={{
               backgroundColor: colors.card,
+              ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.amberLine,
               borderRadius: 10,
@@ -1685,6 +1689,7 @@ export default function CalcScreen() {
                     style={{
                       flex: 1,
                       backgroundColor: colors.card,
+                      ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 12,
