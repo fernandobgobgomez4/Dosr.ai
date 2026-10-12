@@ -194,14 +194,22 @@
   .rs-ghost .rm { color: var(--p-faint); }
   .rs-gate .rt { font-size: 13.5px; color: var(--p-text); }
   .rs-gate .rm b { color: var(--p-text); font-weight: 700; }
-  .rs-pro { padding: 6px 0; }
-  .rs-pro .rb { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
-  .rs-pro .t { font-weight: 700; font-size: 12.5px; color: var(--p-white); }
-  .rs-pro .w { font: 500 9px var(--mono); color: var(--p-muted); letter-spacing: .06em; margin-top: 1px; }
-  .rs-pro .fp { text-align: right; font: 500 9.5px var(--mono); color: var(--p-faint); line-height: 1.25; white-space: nowrap; }
-  .rs-pro .fp b { display: block; color: var(--acc); font-weight: 700; font-size: 11px; }
-  .rs-head { padding: 10px 0 2px; }
-  .rs-head .rk { color: var(--acc); }
+  .rs-gate:last-child::before { bottom: 50%; }
+  /* What Pro opens: six small drawings of the app's own objects, each showing
+     the free cap and the Pro state. No rows, no list. */
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .tile { background: var(--p-card); border: 1px solid var(--p-line); border-radius: 12px; padding: 9px 9px 8px; display: grid; gap: 5px; align-content: start; opacity: 0; transform: translateY(6px); transition: opacity .32s ease-out calc(var(--i) * 70ms + 520ms), transform .32s cubic-bezier(.22,1,.36,1) calc(var(--i) * 70ms + 520ms); }
+  .modal2.open .tile { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .tile { transition: none; transform: none; opacity: 1; } }
+  .tile .art { height: 32px; display: flex; align-items: center; }
+  .tile .art svg { height: 32px; width: 100%; overflow: visible; display: block; }
+  .tile .art text { font-family: var(--mono); font-weight: 700; }
+  .tile .tt { font-weight: 700; font-size: 11.5px; color: var(--p-white); letter-spacing: -0.01em; line-height: 1.1; margin-top: 2px; }
+  .tile .tf { font: 500 8.5px var(--mono); color: var(--p-faint); letter-spacing: .05em; line-height: 1.3; }
+  .tile .tf b { color: var(--acc); font-weight: 700; }
+  .pro-opens { display: flex; justify-content: space-between; align-items: baseline; margin-top: 2px; }
+  .pro-opens .dash { color: var(--acc); }
+  .pro-opens span:last-child { font: 500 9px var(--mono); color: var(--p-faint); letter-spacing: .08em; }
   .modal2 .plans { margin-top: 2px; }
   .modal2 .cta { margin-top: 2px; flex: none; }
   .modal2 .pw-legal { margin-top: 0; }
@@ -544,9 +552,9 @@
                 <div class="rt" data-copy="paywall2.gate">Free history stops here.</div>
                 <div class="rm" id="pw2-lock"></div>
               </div></div>
-              <div class="rs rs-pro rs-head" style="--i:3"><div class="rn"><i class="stop"></i></div><div class="rb"><div class="rk" data-copy="paywall2.proLabel">PRO KEEPS GOING</div></div></div>
-              <div id="stations" style="display:contents"></div>
             </div>
+            <div class="pro-opens"><span class="dash" data-copy="paywall2.proLabel">What Pro opens</span><span data-copy="paywall2.proNote">GREY = FREE · COLOR = PRO</span></div>
+            <div class="tiles" id="tiles"></div>
             <div class="plans">
               <button type="button" class="plan on" id="plan-annual2"><span class="radio"></span><span><span class="pn"><span data-copy="paywall.annual">DOSR Pro Annual</span><span class="badge" data-copy="paywall.badge">BEST VALUE</span></span><span class="pp" style="display:block"><span data-copy="paywall.annualPrice">[price]</span> / year</span></span></button>
               <button type="button" class="plan" id="plan-monthly2"><span class="radio"></span><span><span class="pn" data-copy="paywall.monthly">DOSR Pro Monthly</span><span class="pp" style="display:block"><span data-copy="paywall.monthlyPrice">[price]</span> / month</span></span></button>
@@ -724,10 +732,10 @@
       </ul>
       <h2 style="margin-top:8px">The personal paywall</h2>
       <ul class="list">
-        <li><strong>It is a rail, not a card stack.</strong> The welcome screen celebrates with cards; this sheet is one line that runs from today's entry, through the day-30 lock, into the stops Pro opens. It draws itself top to bottom as the sheet lands, one light haptic as it starts. Same type, same accent, same syringe; a different shape.</li>
+        <li><strong>It is a rail, not a card stack.</strong> The welcome screen celebrates with cards; this sheet is one line that runs from today's entry, through the pencilled month, to the day-30 lock, with what Pro opens drawn underneath. It draws itself top to bottom as the sheet lands, one light haptic as it starts. Same type, same accent, same syringe; a different shape.</li>
         <li><strong>Entry #1 is the first stop.</strong> The dose they logged ten seconds ago, with the syringe drawn to the mark, then entries #2 to #30 pencilled as a dashed stretch. The paywall is about <em>their</em> log, not a feature list.</li>
-        <li><strong>One true deadline, as a gate on the rail.</strong> Free history is the last 30 days (<code>FREE_HISTORY_DAYS</code>), so Entry #1 locks on a real date. The rail turns accent after it: Pro keeps going. Nothing else on the sheet is urgency.</li>
-        <li><strong>Every stop is free → Pro</strong>, with its real number and where it lives: Coach 2 a day, 2 stacks and 5 custom compounds, 3 bloodwork draws, the accent picker, CSV and JSON export. If a gate changes in code, the row changes.</li>
+        <li><strong>One true deadline, as a gate on the rail.</strong> Free history is the last 30 days (<code>FREE_HISTORY_DAYS</code>), so Entry #1 locks on a real date. The rail ends at that gate; what Pro opens sits under it. Nothing else on the sheet is urgency.</li>
+        <li><strong>No feature list.</strong> What Pro opens is six small drawings of the app's own objects, grey for the free cap and accent for Pro: two Coach replies used and the next one open, 30 days of history dots and the days beyond them, two stack chips and a third, three bloodwork vials and a fourth, the real five-colour palette, the two export files. One word under each. The numbers are the shipped gates (Coach 2 a day, 2 stacks, 5 custom compounds, 3 draws, 30 days).</li>
         <li><strong>3.1.2 untouched.</strong> The subscription titles, billing period, price per period and the Terms and Privacy links (pinned under the scroll) are exactly the shipped ones. The CTA still carries the live trial and price.</li>
         <li><strong>Not promised yet:</strong> the app icon. It needs the native build, so the row says accent colour only until 1.0.4 ships.</li>
         <li><strong>Where it opens from matters.</strong> After the first dose it has Entry #1 to show. From Settings or a lock it would not, so the component falls back to the shipped layout when there is no entry yet.</li>
@@ -1039,15 +1047,17 @@ window.DOSR = (() => {
       gateLabel: "DAY 30 · {CUTOFF}",
       gate: "Free history stops here.",
       gateMeta: "ENTRY #1 LOCKS ON FREE · <b>PRO KEEPS IT</b>",
-      proLabel: "PRO KEEPS GOING",
-      // [title, where it lives, free, Pro, icon]. Every number is a shipped gate.
-      rows: [
-        ["Coach", "MORE › COACH", "2 a day", "Unlimited", "coach"],
-        ["History", "MORE › HISTORY", "Last 30 days", "Every entry", "history"],
-        ["Stacks & compounds", "LIBRARY · STACKS", "2 · 5 custom", "Unlimited", "stack"],
-        ["Bloodwork", "MORE › LABS", "3 draws", "Unlimited", "labs"],
-        ["Accent color", "SETTINGS", "Emerald", "5 to pick from", "accent"],
-        ["Export", "PROFILE › EXPORT", "—", "CSV & JSON", "export"],
+      proLabel: "What Pro opens",
+      proNote: "GREY = FREE · COLOR = PRO",
+      // Six tiles, one per shipped gate: [key, title, caption]. The drawing
+      // for each key is in ART below; grey is the free cap, accent is Pro.
+      tiles: [
+        ["coach", "Coach", "2 A DAY · <b>NO LIMIT</b>"],
+        ["history", "History", "30 DAYS · <b>ALL OF IT</b>"],
+        ["stacks", "Stacks", "2 · 5 CUSTOM · <b>NO LIMIT</b>"],
+        ["labs", "Bloodwork", "3 DRAWS · <b>NO LIMIT</b>"],
+        ["accent", "Accent", "EMERALD · <b>5 COLORS</b>"],
+        ["export", "Export", "<b>CSV & JSON</b>"],
       ],
       cta: "Keep the log going — 1-week free trial, then {price}/year",
       legal: "Cancel anytime in Settings. Auto-renews until canceled.",
@@ -1204,6 +1214,24 @@ window.DOSR = (() => {
     accent: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" style="fill:var(--acc);stroke:none"/>',
   };
 
+  // The six "What Pro opens" drawings. Grey = the free cap, accent = Pro.
+  // Each is the app's own object: Coach replies, History days, stack chips,
+  // bloodwork draws, the accent palette, the export files.
+  const ART = {
+    // two replies used today (grey), the next one open (accent, ∞)
+    coach: (a) => `<svg viewBox="0 0 84 32"><rect x="0" y="2" width="30" height="12" rx="6" fill="var(--p-track)"/><rect x="6" y="17" width="30" height="12" rx="6" fill="var(--p-track)"/><rect x="42" y="7" width="40" height="17" rx="8.5" fill="none" stroke="${a.base}" stroke-width="1.6"/><text x="62" y="19.5" text-anchor="middle" font-size="12" fill="${a.base}">∞</text></svg>`,
+    // 40 days: the first 30 are what free shows, the rest only Pro keeps
+    history: (a) => { let d = ""; for (let i = 0; i < 40; i++) { const x = 3 + (i % 10) * 8.6, y = 4 + Math.floor(i / 10) * 8; d += `<circle cx="${x}" cy="${y}" r="2" fill="${i < 30 ? "var(--p-track)" : a.base}"/>`; } return `<svg viewBox="0 0 84 32">${d}<rect x="0.5" y="25.5" width="83" height="6" rx="3" fill="none" stroke="${a.base}" stroke-width="1" opacity=".6"/></svg>`; },
+    // two stacks on free (grey chips), the third and on are Pro
+    stacks: (a) => `<svg viewBox="0 0 84 32"><rect x="0" y="9" width="24" height="14" rx="7" fill="var(--p-track)"/><rect x="28" y="9" width="24" height="14" rx="7" fill="var(--p-track)"/><rect x="56" y="9" width="28" height="14" rx="7" fill="none" stroke="${a.base}" stroke-width="1.6"/><text x="70" y="19.2" text-anchor="middle" font-size="10" fill="${a.base}">+</text></svg>`,
+    // three draws on free (grey vials), the fourth is Pro
+    labs: (a) => { const v = (x, c, f) => `<rect x="${x}" y="2" width="12" height="28" rx="4" fill="none" stroke="${c}" stroke-width="1.6"/><rect x="${x + 2.5}" y="${30 - 2.5 - f}" width="7" height="${f}" rx="2" fill="${c}"/>`; return `<svg viewBox="0 0 84 32">${v(2, "var(--p-track)", 14)}${v(22, "var(--p-track)", 18)}${v(42, "var(--p-track)", 11)}${v(62, a.base, 20)}</svg>`; },
+    // the real palette: the current accent ringed, the other four open on Pro
+    accent: (a) => `<svg viewBox="0 0 84 32">${Object.values(ACCENTS).map((c, i) => `<circle cx="${9 + i * 16.5}" cy="16" r="6.5" fill="${c.base}"/>` + (c.base === a.base ? `<circle cx="${9 + i * 16.5}" cy="16" r="10" fill="none" stroke="${c.base}" stroke-width="1.5"/>` : "")).join("")}</svg>`,
+    // the two files Export writes
+    export: (a) => `<svg viewBox="0 0 84 32"><path d="M4 2h22l8 8v20H4z" fill="none" stroke="${a.base}" stroke-width="1.6" stroke-linejoin="round"/><text x="19" y="23" text-anchor="middle" font-size="8.5" fill="${a.base}">CSV</text><path d="M46 2h22l8 8v20H46z" fill="none" stroke="${a.base}" stroke-width="1.6" stroke-linejoin="round"/><text x="61" y="23" text-anchor="middle" font-size="8.5" fill="${a.base}">JSON</text></svg>`,
+  };
+
   // ── motion kit ─────────────────────────────────────────
   const D = (ms) => ms * state.slow;
   const EASE = { out: "cubic-bezier(.22,1,.36,1)", inOut: "cubic-bezier(.65,0,.35,1)", spring: "cubic-bezier(.2,1.35,.4,1)", snap: "cubic-bezier(.3,1.6,.5,1)", in: "cubic-bezier(.55,0,.8,.2)" };
@@ -1305,7 +1333,7 @@ window.DOSR = (() => {
     document.querySelectorAll("[data-copy]").forEach((el) => { const s = get(el.dataset.copy); if (typeof s === "string") el.textContent = fill(s); });
     $("pw-feats").innerHTML = COPY.paywall.features.map((f) => `<div class="feat"><i><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span>${esc(fill(f))}</span></div>`).join("");
     ["syringe", "syringe2", "syringe3", "syringe4"].forEach((id) => syringe($(id), COPY.entry.drawUnits));
-    $("stations").innerHTML = COPY.paywall2.rows.map(([t, w, free, pro], i) => `<div class="rs rs-pro" style="--i:${i + 4}"><div class="rn"><i class="stop"></i></div><div class="rb"><span><div class="t">${esc(fill(t))}</div><div class="w">${esc(fill(w))}</div></span><span class="fp">${esc(fill(free))}<b>${esc(fill(pro))}</b></span></div></div>`).join("");
+    $("tiles").innerHTML = COPY.paywall2.tiles.map(([key, t, cap], i) => `<div class="tile" style="--i:${i}"><div class="art">${ART[key](acc())}</div><div class="tt">${esc(fill(t))}</div><div class="tf">${fill(cap)}</div></div>`).join("");
     $("pw2-lock").innerHTML = fill(COPY.paywall2.gateMeta);
     $("buy2").textContent = fill(COPY.paywall2.cta).replace("/year", $("plan-monthly2").classList.contains("on") ? "/mo" : "/year");
     $("story-name").hidden = !$("story-showname").checked;
