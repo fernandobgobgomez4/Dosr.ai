@@ -21,6 +21,15 @@ https://claude.ai/artifact/GaRYazq1HohAtk6FsmpAj6 (private to Fernando).
   published page inlines this file with `__PATHS__` replaced by
   `MALE_FRONT_PATHS`. **Never redraw a DOSR-AI asset for a mock; port it.**
 
+**Built 10-12 evening on `feat/pro-welcome`** (app code, not yet merged or
+shipped): the first-dose trigger (`lib/useFirstDosePaywall.ts`), the personal
+sheet (`components/FirstDosePaywall.tsx`, shared purchase logic in
+`lib/usePaywallPurchase.ts`), and the post-purchase flow
+(`components/ProUnlock.tsx` + `components/ProWelcome.tsx`). Not built from the
+lab: stage C share card, stage D reminder actions, the rotation screen (the
+Coach's "Set it up" opens the Sites screen instead), per-accent app icons
+(native).
+
 Build plan: vault queue #47. Whether the paywall itself changes is the open
 decision above (the 10-12 morning call was "keep it"; the evening reopened
 it); the new parts either way are the first-dose trigger in
