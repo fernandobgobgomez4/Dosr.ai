@@ -47,6 +47,7 @@ import { LIBRARY } from '../../lib/compounds';
 import { BodyMap, useSitePositions } from '../../components/BodyMap';
 import { LogModal } from '../../components/LogModal';
 import { useRecordDose } from '../../lib/useRecordDose';
+import { useFirstDosePaywall } from '../../lib/useFirstDosePaywall';
 
 const routeColor = (route: string) => (route === 'IM' ? '#a78bfa' : '#22d3ee');
 
@@ -907,6 +908,7 @@ export default function SiteTrackerScreen() {
   const { siteLogs, setSiteLogs, restPeriods, setRestPeriods, demographics, doses, editDose, protocols, customCompounds } =
     useAppData();
   const recordDose = useRecordDose();
+  const showFirstDosePaywall = useFirstDosePaywall();
   const win = useWinFeedback();
   // Body figure follows the user's gender (set in onboarding); default male.
   const gender: 'male' | 'female' = demographics?.gender === 'female' ? 'female' : 'male';
@@ -1351,6 +1353,7 @@ export default function SiteTrackerScreen() {
           onSave={(dose) => {
             recordDose(dose);
             win.small({ title: 'Dose logged', icon: 'body' });
+            showFirstDosePaywall();
             if (dose.siteId) setSelectedId(dose.siteId);
           }}
         />

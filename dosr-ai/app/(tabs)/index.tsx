@@ -19,6 +19,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
 import { getScheduledToday, STREAK_MILESTONES, type Dose } from '../../lib/streak';
 import { useRecordDose } from '../../lib/useRecordDose';
+import { useFirstDosePaywall } from '../../lib/useFirstDosePaywall';
 import { useStreak } from '../../lib/useStreak';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
@@ -130,6 +131,7 @@ export default function HomeScreen() {
   const { doses, protocols, userName, nickname, username, customCompounds, homeSections } =
     useAppData();
   const recordDose = useRecordDose();
+  const showFirstDosePaywall = useFirstDosePaywall();
   const celebrate = useCelebrate();
   const { reactMascot, say } = useMascot();
   const { active: tutorialActive } = useTourFlags();
@@ -278,6 +280,8 @@ export default function HomeScreen() {
 
     // The dose, plus its entry on the Sites map when a site was chosen.
     recordDose(dose);
+    // Their first dose ever: the Pro sheet, once, after the toast below has run.
+    showFirstDosePaywall();
 
     // Mascot reaction — milestone wins, else a cheer.
     if (isMilestone) {

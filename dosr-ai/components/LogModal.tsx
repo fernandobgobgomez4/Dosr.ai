@@ -38,6 +38,7 @@ import { Sparkles } from './Sparkles';
 import { DatePickerField } from './DatePickerField';
 import { TimePickerField, nowHHMM } from './TimePickerField';
 import { BodyMap, useSitePositions } from './BodyMap';
+import { rotationNext, rotationSites, useSiteRotation } from '../lib/siteRotation';
 
 const UNITS = ['mcg', 'mg', 'g', 'IU', 'mL'];
 const SITE_ROUTES = ['SubQ', 'IM'];
@@ -179,7 +180,16 @@ export function LogModal({
     [positionedSites, f.route],
   );
   const ranked = useMemo(() => rankSites(routeSites, statuses, f.peptide), [routeSites, statuses, f.peptide]);
-  const next = useMemo(() => nextSite(routeSites, statuses, f.peptide), [routeSites, statuses, f.peptide]);
+  // A saved rotation (set up from the Pro welcome) wins over the ranked pick,
+  // when its next site takes this route and isn't the one used today.
+  const { rotation } = useSiteRotation();
+  const next = useMemo(() => {
+    if (rotation) {
+      const r = rotationNext(rotationSites(rotation), siteLogs);
+      if (r && r.route === f.route && statuses[r.id]?.state !== 'today') return r;
+    }
+    return nextSite(routeSites, statuses, f.peptide);
+  }, [rotation, siteLogs, routeSites, statuses, f.peptide, f.route]);
   const siteId = !takesSite ? undefined : siteTouched ? f.siteId : next?.id;
   const site = siteId ? INJECTION_SITES.find((s) => s.id === siteId) : undefined;
   // The short list: the top four, always including the chosen site.
