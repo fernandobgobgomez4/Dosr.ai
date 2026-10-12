@@ -24,6 +24,7 @@ import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { fonts, TYPE } from '../../lib/theme';
 import { MOTION } from '../../lib/motion';
+import { useDepth } from '../../lib/depth';
 import { emitTourEvent, isTourEventsActive } from '../../lib/tourEvents';
 import {
   getTourTarget,
@@ -124,6 +125,7 @@ function LogDoseButton({ onPress }: { onPress: () => void }) {
 // ── Screen ───────────────────────────────────────────────────────────────────
 export default function HomeScreen() {
   const { colors } = useTheme();
+  const depth = useDepth();
   const router = useRouter();
   const { doses, protocols, userName, nickname, username, customCompounds, homeSections } =
     useAppData();
@@ -467,6 +469,7 @@ export default function HomeScreen() {
             paddingHorizontal: 16,
             paddingBottom: 24,
             alignItems: 'center',
+            ...depth.card,
           }}
         >
           {/* Hidden while the tour runs — the caption card's jar is the one
@@ -521,6 +524,8 @@ export default function HomeScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 10,
+                // The next dose is the screen's one hero; the rest are cards.
+                ...(i === 0 ? depth.hero : depth.card),
               }}
             >
               <View style={{ flex: 1, minWidth: 0 }}>
@@ -659,6 +664,7 @@ export default function HomeScreen() {
         borderRadius: 11,
         paddingVertical: 11,
         paddingHorizontal: 12,
+        ...depth.card,
       }}
     >
       <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>Pending</Text>
