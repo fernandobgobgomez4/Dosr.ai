@@ -18,7 +18,7 @@ import { useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../../lib/ThemeContext';
-import { CARD_DEPTH } from '../../lib/depth';
+import { CARD_DEPTH, heroGlow } from '../../lib/depth';
 import { useAppData } from '../../lib/AppDataContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { haptic } from '../../lib/haptics';
@@ -948,7 +948,7 @@ export default function DoseLogScreen() {
             </Text>
           </View>
         ) : (
-          sortedDates.map((date) => {
+          sortedDates.map((date, dateIdx) => {
             // entitlementsKnown: never redact a Pro user's own history during
             // the cold-start window before the entitlement resolves.
             const locked = entitlementsKnown && !isPaid && date < historyCutoff;
@@ -1060,7 +1060,9 @@ export default function DoseLogScreen() {
                 · {grouped[date].length} dose{grouped[date].length > 1 ? 's' : ''}
               </Text>
               <View style={{ gap: 6 }}>
-                {grouped[date].map((d) => {
+                {grouped[date].map((d, doseIdx) => {
+                  // The top entry is the screen's one hero.
+                  const hero = dateIdx === 0 && doseIdx === 0;
                   const compound = LIBRARY.find((c) => c.name === d.peptide);
                   const barColor = compound
                     ? CATEGORIES.find((c) => c.id === compound.cat)?.c ?? colors.muted
@@ -1076,9 +1078,9 @@ export default function DoseLogScreen() {
                       layout={LinearTransition.springify()}
                       style={{
                         backgroundColor: colors.card,
-                        ...CARD_DEPTH,
+                        ...(hero ? heroGlow(colors.em) : CARD_DEPTH),
                         borderWidth: 1,
-                        borderColor: colors.border,
+                        borderColor: hero ? colors.emLine : colors.border,
                         borderRadius: 11,
                         paddingVertical: 11,
                         paddingHorizontal: 12,

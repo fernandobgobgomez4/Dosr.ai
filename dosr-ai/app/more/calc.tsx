@@ -17,7 +17,7 @@ import Svg, { ClipPath, Defs, G, Line, Path, Rect, Text as SvgText } from 'react
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
-import { CARD_DEPTH } from '../../lib/depth';
+import { CARD_DEPTH, heroGlow } from '../../lib/depth';
 import { fonts, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { usePersistentState } from '../../lib/storage';
@@ -560,6 +560,8 @@ function ReconCalc({
           backgroundColor: colors.cardHi,
           borderWidth: 1,
           borderColor: valid && !fits ? colors.redLine : colors.emLine,
+          // The screen's hero: the answer glows, red when it won't fit.
+          ...heroGlow(valid && !fits ? colors.red : colors.em),
           borderRadius: 16,
           paddingTop: 16,
           paddingHorizontal: 14,

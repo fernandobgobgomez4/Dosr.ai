@@ -25,6 +25,17 @@ export const CARD_DEPTH: ViewStyle = {
   boxShadow: 'inset 0px 1px 0px rgba(255,255,255,0.05), 0px 6px 18px rgba(0,0,0,0.4)',
 };
 
+/**
+ * The hero's glow alone, in any color (`#rrggbb`), for a hero card that keeps
+ * its own border, e.g. the calculator answer that turns red when the dose
+ * doesn't fit the syringe.
+ */
+export function heroGlow(hex: string): ViewStyle {
+  const n = parseInt(hex.replace('#', ''), 16);
+  const rgb = `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
+  return { boxShadow: `0px 0px 28px rgba(${rgb},0.12), inset 0px 1px 0px rgba(${rgb},0.10)` };
+}
+
 export function useDepth(): { card: ViewStyle; hero: ViewStyle } {
   const { colors, accent } = useTheme();
   return useMemo(
