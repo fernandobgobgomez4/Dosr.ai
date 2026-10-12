@@ -1,0 +1,1388 @@
+<title>DOSR-AI Pro Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800;900&family=Geist+Mono:wght@400;500;700&display=swap">
+<style>
+  /* Single-theme on purpose: this page lives inside the app's own Dark Premium
+     world (lib/theme.ts). The phones switch app themes on their own.
+     Layout: sticky controls, two phones that play one flow, then the notes.
+     Every word on the phones comes from the COPY block at the top of the
+     script, so the text can be edited in one place. */
+  :root {
+    color-scheme: dark;
+    --ground: #070709;
+    --surface: #0e0e11;
+    --card: #15151a;
+    --line: rgba(220, 220, 224, 0.08);
+    --line-strong: rgba(220, 220, 224, 0.16);
+    --text: #dcdce0;
+    --muted: #8b8b95;
+    --faint: #5c5c66;
+    --acc: #10b981;
+    --acc-hi: #34d399;
+    --acc-glow: rgba(16, 185, 129, 0.38);
+    --acc-dim: rgba(16, 185, 129, 0.12);
+    --acc-line: rgba(16, 185, 129, 0.28);
+    --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "Geist Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--ground); color: var(--text); font-family: var(--sans); font-size: 15px; line-height: 1.5; padding: 0 16px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding-block: 36px 64px; display: grid; gap: 28px; }
+
+  header { display: grid; gap: 10px; max-width: 64ch; }
+  .eyebrow { font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--acc-hi); }
+  h1 { margin: 0; font-size: clamp(30px, 5vw, 44px); line-height: 1.05; letter-spacing: -0.03em; font-weight: 700; text-wrap: balance; }
+  header p { margin: 0; color: var(--muted); }
+  h2 { margin: 0; font-size: 20px; letter-spacing: -0.02em; font-weight: 700; }
+
+  /* ── Controls ─────────────────────────────────────────── */
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; }
+  .ctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ctl-label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); }
+  .ctl input { font: 500 13.5px var(--sans); color: var(--text); background: var(--card); border: 1px solid var(--line-strong); border-radius: 9px; padding: 6px 10px; width: 130px; min-width: 0; }
+  .ctl input.short { width: 92px; font-family: var(--mono); }
+  .chips { display: flex; gap: 6px; }
+  .swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; background: var(--c); box-shadow: inset 0 0 0 2px var(--ground); padding: 0; }
+  .swatch[aria-pressed="true"] { border-color: var(--c); }
+  .seg { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 2px; }
+  .seg button { font: 500 12.5px var(--sans); color: var(--muted); background: none; border: 0; padding: 5px 10px; border-radius: 7px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--line-strong); color: var(--text); }
+  .replay { margin-left: auto; font: 700 13px var(--sans); color: var(--ground); background: var(--acc-hi); border: 0; border-radius: 9px; padding: 8px 14px; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--acc-hi); outline-offset: 2px; }
+
+  /* ── Stages ───────────────────────────────────────────── */
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 26px; align-items: start; }
+  .stage { display: grid; gap: 14px; align-content: start; justify-items: start; }
+  .st-head { display: flex; align-items: baseline; gap: 10px; }
+  .st-tag { font-family: var(--mono); font-size: 12px; color: var(--acc-hi); }
+  .st-name { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+  .st-note { margin: 0; color: var(--muted); font-size: 14px; max-width: 46ch; }
+  .st-meta { font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
+  .st-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ghost { font: 600 12.5px var(--sans); color: var(--text); background: var(--card); border: 1px solid var(--line-strong); border-radius: 9px; padding: 7px 12px; cursor: pointer; }
+
+  /* ── Phone ────────────────────────────────────────────── */
+  .phone {
+    --p-bg: #070709; --p-surface: #0e0e11; --p-card: #15151a; --p-card-hi: #1a1a20; --p-text: #dcdce0; --p-white: #fff;
+    --p-muted: #7d7d87; --p-faint: #52525b; --p-track: #26262e; --p-blade: #e6efe8; --p-disc: #0c0f0c;
+    --p-line: rgba(220,220,224,.07); --p-line-strong: rgba(220,220,224,.14); --p-sub: #1c1c22;
+    --p-toast: rgba(21, 21, 26, 0.92); --p-ink: #061a12;
+    position: relative; width: 100%; max-width: 340px; aspect-ratio: 9 / 19.5;
+    background: var(--p-bg); border-radius: 40px; overflow: hidden;
+    border: 1px solid var(--line-strong); box-shadow: 0 0 0 6px #0b0b0e, 0 30px 60px -30px rgba(0,0,0,.8);
+    color: var(--p-text); font-family: var(--sans); font-size: 13.5px; line-height: 1.35; transition: background .3s;
+  }
+  .phone[data-app="midnight"] { --p-bg: #000; --p-surface: #080808; --p-card: #101010; --p-card-hi: #161616; --p-track: #1f1f24; --p-sub: #141414; --p-toast: rgba(16,16,16,.94); }
+  .phone[data-app="light"] { --p-bg: #fafafa; --p-surface: #fff; --p-card: #f4f4f5; --p-card-hi: #ececee; --p-text: #18181b; --p-white: #09090b; --p-muted: #71717a; --p-faint: #a1a1aa; --p-track: #e4e4e7; --p-blade: #c9d6cd; --p-line: rgba(24,24,27,.08); --p-line-strong: rgba(24,24,27,.16); --p-sub: #e9e9ec; --p-toast: rgba(255,255,255,.94); }
+  .island { position: absolute; top: 11px; left: 50%; translate: -50% 0; width: 100px; height: 28px; border-radius: 20px; background: #000; z-index: 20; }
+  .status { position: absolute; top: 14px; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 28px; font: 600 13px var(--sans); z-index: 20; pointer-events: none; }
+  .scr { position: absolute; inset: 0; padding: 58px 16px 0; display: flex; flex-direction: column; gap: 12px; background: var(--p-bg); }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .dash { display: flex; align-items: center; gap: 7px; font: 500 10.5px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--p-muted); }
+  .dash::before { content: ""; width: 14px; height: 3px; border-radius: 2px; background: var(--acc); box-shadow: 0 0 8px var(--acc-glow); }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .brand svg { width: 26px; height: 26px; overflow: visible; }
+  .wordmark { font-weight: 700; font-size: 14px; letter-spacing: -0.04em; color: var(--p-white); }
+  .wordmark b { color: var(--acc); font-weight: 700; }
+  .card { background: var(--p-card); border: 1px solid var(--p-line); border-radius: 14px; }
+  .cta { font: 800 15px var(--sans); color: var(--p-ink); background: var(--acc); border: 0; border-radius: 13px; height: 50px; cursor: pointer; box-shadow: 0 0 24px -4px var(--acc-glow); }
+  .cta:active { transform: scale(.985); }
+  .quiet { font: 600 14px var(--sans); color: var(--p-text); background: none; border: 0; height: 40px; cursor: pointer; }
+  .tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 80px; background: var(--p-surface); border-top: 1px solid var(--p-line); display: flex; justify-content: space-around; align-items: flex-start; padding-top: 12px; }
+  .tabbar svg { width: 23px; height: 23px; stroke: var(--p-faint); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .tabbar svg.on { stroke: var(--acc); }
+  .tabbar .more { width: 42px; height: 42px; margin-top: -8px; border-radius: 50%; background: var(--p-card); border: 1px solid color-mix(in srgb, var(--acc) 60%, transparent); box-shadow: 0 0 20px -4px var(--acc-glow); display: grid; place-items: center; }
+  .tabbar .more svg { stroke: var(--p-white); width: 20px; height: 20px; }
+  .hint { position: absolute; bottom: 92px; left: 0; right: 0; text-align: center; font-family: var(--mono); font-size: 11px; color: var(--p-muted); opacity: .8; z-index: 3; pointer-events: none; }
+
+  /* Home */
+  .greet { display: flex; justify-content: space-between; align-items: flex-start; }
+  .name { font-size: 30px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; color: var(--p-white); }
+  .stats { font: 500 10.5px var(--mono); color: var(--p-faint); margin-top: 4px; }
+  .flame { display: grid; justify-items: center; gap: 0; }
+  .flame svg { width: 46px; height: 46px; display: block; overflow: visible; transform-origin: 50% 86%; }
+  .flame b { font: 700 12px var(--mono); color: var(--p-faint); line-height: 1; }
+  .flame.lit b { color: #fff7ed; }
+  .flame.lit svg { animation: sway 1.6s ease-in-out infinite alternate; }
+  @keyframes sway { from { transform: rotate(-1.4deg) } to { transform: rotate(1.4deg) } }
+  @keyframes ping { from { r: 2; opacity: .9 } to { r: 8.5; opacity: 0 } }
+  .ember-ping { animation: ping 2.8s ease-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .flame.lit svg, .ember-ping { animation: none; } }
+  .row { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 1px solid var(--p-line-strong); border-radius: 12px; }
+  .row .t { font-weight: 700; color: var(--p-white); }
+  .row .s { font: 500 10.5px var(--mono); color: var(--p-muted); margin-top: 1px; }
+  .row .log { margin-left: auto; font: 800 11px var(--sans); color: var(--acc); background: var(--acc-dim); border: 1px solid var(--acc-line); border-radius: 8px; padding: 8px 13px; }
+  .row.done { opacity: .55; }
+  .row.done .t { text-decoration: line-through; }
+  .row.done .log { display: none; }
+  .glance { padding: 11px 12px; display: grid; gap: 3px; }
+  .glance .n { font: 700 24px var(--mono); color: var(--p-white); letter-spacing: -0.03em; }
+  .glance .n small { font-size: 11px; color: var(--p-muted); font-weight: 500; margin-left: 4px; }
+  .glance .u { font-size: 10.5px; color: var(--p-muted); }
+  .glance.zero .n, .glance.zero .u { color: var(--acc); }
+  .big-btn { font: 800 17px var(--sans); color: var(--p-ink); background: var(--acc); border: 0; border-radius: 18px; min-height: 92px; cursor: pointer; box-shadow: 0 14px 34px -14px var(--acc-glow); letter-spacing: -0.01em; }
+
+  /* Toast (the Shutter variant from the Toast Lab) */
+  .toast { position: absolute; top: 48px; left: 50%; z-index: 6; display: flex; align-items: center; gap: 12px; padding: 9px 18px 9px 9px; border-radius: 999px; background: var(--p-toast); color: var(--p-text); border: 1px solid color-mix(in srgb, var(--acc) 30%, transparent); box-shadow: 0 12px 34px -10px rgba(0,0,0,.55), 0 0 28px -8px var(--acc-glow); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); translate: -50% 0; white-space: nowrap; }
+  .t-mark { width: 44px; height: 44px; flex: none; overflow: visible; }
+  .t-text { display: grid; line-height: 1.2; }
+  .t-title { font-weight: 700; font-size: 14.5px; }
+  .t-sub { font-family: var(--mono); font-size: 11.5px; color: var(--p-muted); }
+  .t-mark * { transform-box: view-box; transform-origin: 0 0; }
+
+  /* The shipped paywall (components/Paywall.tsx), full-screen modal */
+  .modal { position: absolute; inset: 0; z-index: 8; background: var(--p-bg); padding: 50px 22px 0; display: flex; flex-direction: column; transform: translateY(102%); }
+  .close { align-self: flex-end; width: 32px; height: 32px; border-radius: 50%; background: var(--p-card); border: 1px solid var(--p-line-strong); display: grid; place-items: center; cursor: pointer; }
+  .close svg { width: 13px; height: 13px; stroke: var(--p-muted); fill: none; stroke-width: 2.2; stroke-linecap: round; }
+  .pw-h { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; color: var(--p-white); margin-top: 6px; }
+  .pw-sub { font-size: 12.5px; line-height: 1.45; color: var(--p-muted); margin-top: 7px; }
+  .feats { display: grid; gap: 9px; margin-top: 16px; }
+  .feat { display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 13px; color: var(--p-text); }
+  .feat i { width: 20px; height: 20px; border-radius: 50%; background: var(--acc-dim); display: grid; place-items: center; flex: none; }
+  .feat i svg { width: 12px; height: 12px; stroke: var(--acc); fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .plans { display: grid; gap: 8px; margin-top: 18px; }
+  .plan { display: flex; align-items: center; gap: 11px; padding: 12px 13px; border-radius: 14px; background: var(--p-card); border: 1px solid var(--p-line-strong); text-align: left; cursor: pointer; color: var(--p-text); font-family: var(--sans); }
+  .plan.on { background: var(--p-card-hi); border-color: var(--acc); }
+  .radio { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--p-muted); flex: none; display: grid; place-items: center; }
+  .plan.on .radio { border-color: var(--acc); background: var(--acc); }
+  .plan.on .radio::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--p-ink); }
+  .plan .pn { font-weight: 700; font-size: 14px; color: var(--p-white); display: flex; align-items: center; gap: 7px; }
+  .plan .badge { font: 800 9px var(--sans); letter-spacing: .06em; color: var(--acc); background: var(--acc-dim); border: 1px solid var(--acc-line); border-radius: 6px; padding: 2px 6px; }
+  .plan .pp { font-size: 12px; color: var(--p-muted); margin-top: 2px; }
+  .pw-legal { font-size: 10.5px; line-height: 1.4; color: var(--p-faint); text-align: center; margin-top: 10px; }
+  .pw-links { display: flex; justify-content: center; gap: 8px; font-size: 11px; color: var(--p-muted); margin-top: 6px; }
+  .pw-links b { font-weight: 600; color: var(--p-text); }
+
+  /* Post-purchase screens */
+  .s1, .s2, .s3 { transform: translateX(0); }
+  .s2, .s3 { transform: translateX(100%); }
+  .piece { opacity: 0; }
+  .pro-hero { display: grid; justify-items: center; text-align: center; gap: 6px; padding-top: 6px; }
+  .pro-hero svg { width: 58px; height: 58px; overflow: visible; }
+  .pro-word { font: 900 72px var(--sans); letter-spacing: 0.12em; line-height: 1; color: var(--acc); padding-left: 0.12em; text-shadow: 0 0 36px var(--acc-glow); margin-top: 2px; }
+  .pro-welcome { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; color: var(--p-white); }
+  .pro-lede { font-size: 12.5px; color: var(--p-muted); }
+  .pro-word { font-size: 64px; }
+  /* Entry #1 — the first line of their log, as a logbook page */
+  .entry { padding: 11px 13px 10px; display: grid; gap: 6px; border-color: var(--acc-line); box-shadow: 0 0 26px -8px var(--acc-glow); }
+  .entry .top { display: flex; justify-content: space-between; align-items: center; }
+  .entry .when { font: 500 10px var(--mono); color: var(--p-muted); letter-spacing: .06em; }
+  .entry .what { display: flex; align-items: baseline; gap: 8px; }
+  .entry .what b { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: var(--p-white); }
+  .entry .what span { font: 700 13px var(--mono); color: var(--acc); }
+  .entry .how { font: 500 10.5px var(--mono); color: var(--p-muted); letter-spacing: .04em; }
+  .entry svg { width: 100%; height: auto; display: block; margin-top: 2px; overflow: visible; }
+  .subline { font: 500 10px var(--mono); color: var(--p-faint); letter-spacing: .04em; text-align: center; margin-top: -4px; }
+  .icon-row { display: flex; align-items: center; gap: 12px; padding: 9px 12px; }
+  .appicon { width: 44px; height: 44px; border-radius: 11px; background: #0b0b0d; border: 1px solid var(--p-line-strong); display: grid; place-items: center; flex: none; box-shadow: 0 6px 16px -8px rgba(0,0,0,.8); }
+  .appicon svg { width: 30px; height: 30px; overflow: visible; }
+  .icon-row .t { font-weight: 700; font-size: 12.5px; color: var(--p-white); }
+  .icon-row .s { font: 500 9.5px var(--mono); color: var(--p-muted); letter-spacing: .06em; margin-top: 2px; }
+  .end-rows { display: grid; margin-top: 8px; }
+  .end-rows .er { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--p-line); }
+  .end-rows .er:first-child { border-top: 0; }
+  .end-rows .er .k { font: 500 10px var(--mono); color: var(--p-muted); letter-spacing: .1em; }
+  .end-rows .er .v { font-weight: 700; font-size: 12.5px; color: var(--p-white); text-align: right; }
+  .end-rows .er .v i { font: 600 10.5px var(--sans); color: var(--acc); font-style: normal; margin-left: 6px; }
+  .share { width: 28px; height: 28px; border-radius: 8px; background: var(--acc-dim); border: 1px solid var(--acc-line); display: grid; place-items: center; cursor: pointer; }
+  .share svg { width: 13px; height: 13px; stroke: var(--acc); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .member { font: 500 10px var(--mono); color: var(--p-muted); letter-spacing: .14em; text-transform: uppercase; }
+  .member b { color: var(--acc); font-weight: 700; }
+  .ghost { border: 1px dashed var(--p-line-strong); border-radius: 14px; padding: 10px 13px; display: grid; gap: 4px; background: none; }
+  .ghost .top { display: flex; justify-content: space-between; align-items: center; }
+  .ghost .dash { color: var(--p-faint); }
+  .ghost .dash::before { background: var(--p-track); box-shadow: none; }
+  .ghost .what b { font-size: 14px; font-weight: 700; color: var(--p-muted); }
+  .ghost .how { font: 500 10px var(--mono); color: var(--p-faint); letter-spacing: .04em; }
+  .ghost .how i { font: 600 10.5px var(--sans); color: var(--acc); font-style: normal; margin-left: 6px; }
+  .bubble { display: flex; align-items: flex-end; gap: 10px; }
+  .bubble .jar { width: 40px; height: 48px; flex: none; overflow: visible; }
+  .bubble .say { background: var(--p-card); border: 1px solid var(--p-line); border-radius: 14px 14px 14px 4px; padding: 10px 12px; display: grid; gap: 8px; }
+  .bubble .say p { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--p-text); }
+  .bubble .say p b { color: var(--p-white); }
+  .bubble .who { font: 500 9.5px var(--mono); color: var(--p-muted); letter-spacing: .1em; }
+  .bubble .acts { display: flex; gap: 6px; }
+  .bubble .acts span { font: 700 11px var(--sans); border-radius: 8px; padding: 6px 11px; }
+  .bubble .acts .yes { color: var(--p-ink); background: var(--acc); }
+  .bubble .acts .later { color: var(--p-muted); border: 1px solid var(--p-line-strong); }
+  .pv-entry { display: grid; gap: 4px; }
+  .pv-entry .what b { font-size: 14px; }
+  .pv-entry svg { width: 100%; height: auto; display: block; overflow: visible; }
+  /* lab-only: a dot on the phone's edge that flashes when a haptic fires */
+  .hap { position: absolute; right: 6px; top: 50%; width: 6px; height: 6px; border-radius: 50%; background: var(--acc-hi); opacity: 0; z-index: 30; pointer-events: none; box-shadow: 0 0 10px var(--acc-glow); }
+  /* Stage C: the share card, a 9:16 story */
+  .story { position: relative; width: 100%; max-width: 300px; aspect-ratio: 9 / 16; border-radius: 22px; overflow: hidden; background: #070709; border: 1px solid var(--line-strong); box-shadow: 0 30px 60px -30px rgba(0,0,0,.8); padding: 26px 24px; display: flex; flex-direction: column; gap: 14px; color: #dcdce0; font-family: var(--sans); }
+  .story .glow { position: absolute; left: 50%; top: 34%; width: 360px; height: 360px; translate: -50% -50%; border-radius: 50%; background: var(--acc-glow); filter: blur(70px); opacity: .55; }
+  .story > * { position: relative; }
+  .story .brand svg { width: 30px; height: 30px; }
+  .story .wordmark { font-size: 15px; color: #fff; }
+  .story .big { font: 900 54px var(--sans); letter-spacing: -0.04em; line-height: .95; color: #fff; margin-top: 10px; }
+  .story .big b { display: block; color: var(--acc); font-size: 20px; letter-spacing: .18em; font-weight: 700; font-family: var(--mono); margin-bottom: 10px; }
+  .story .cmp { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+  .story .cmp span { font: 700 16px var(--mono); color: var(--acc); margin-left: 8px; }
+  .story .meta { font: 500 11px var(--mono); color: #8b8b95; letter-spacing: .08em; line-height: 1.7; }
+  .story svg.sy { width: 100%; height: auto; display: block; overflow: visible; margin-top: 4px; }
+  .story .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: baseline; font: 500 10.5px var(--mono); color: #5c5c66; letter-spacing: .1em; }
+  .story .foot b { color: #8b8b95; font-weight: 500; }
+  .toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  /* Screen 4: the rotation on the body map */
+  .s4 { transform: translateX(100%); }
+  .bodymap-card { padding: 10px 12px; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; align-items: center; }
+  .bodymap { width: 112px; height: 224px; display: block; }
+  .bodymap .fig { fill: var(--p-card-hi); stroke: var(--p-line-strong); stroke-width: 1.2; }
+  .legend { display: grid; gap: 7px; }
+  .legend div { display: flex; align-items: center; gap: 7px; font: 500 9.5px var(--mono); letter-spacing: .08em; color: var(--p-muted); }
+  .legend i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px -1px var(--c); flex: none; }
+  .legend b { color: var(--p-white); font-weight: 700; display: block; font: 700 12px var(--sans); margin-bottom: 2px; }
+  .plan-list { display: grid; }
+  .pl { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--p-line); }
+  .pl:first-child { border-top: 0; }
+  .pl .n { font: 700 11px var(--mono); color: var(--p-faint); }
+  .pl.next .n { color: var(--acc); }
+  .pl .site { font-weight: 700; font-size: 12.5px; color: var(--p-white); }
+  .pl .day { font: 500 10px var(--mono); color: var(--p-muted); letter-spacing: .06em; text-align: right; }
+  .pl.next .site::after { content: "NEXT"; font: 700 8.5px var(--mono); letter-spacing: .12em; color: var(--acc); background: var(--acc-dim); border: 1px solid var(--acc-line); border-radius: 5px; padding: 2px 5px; margin-left: 7px; vertical-align: 1px; }
+  @keyframes ringpulse { 0% { transform: scale(1); opacity: .9 } 100% { transform: scale(2.2); opacity: 0 } }
+  .pulse { transform-box: fill-box; transform-origin: center; animation: ringpulse 1.6s ease-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .pulse { animation: none; opacity: .5; } }
+  /* Stage D: tomorrow's reminder on the lock screen */
+  .lock { position: relative; width: 100%; max-width: 340px; aspect-ratio: 9 / 19.5; border-radius: 40px; overflow: hidden; border: 1px solid var(--line-strong); box-shadow: 0 0 0 6px #0b0b0e, 0 30px 60px -30px rgba(0,0,0,.8); background: radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, var(--acc) 22%, #0a0a0e) 0%, #08080b 55%, #050507 100%); color: #fff; font-family: var(--sans); padding: 70px 16px 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .lock .island { top: 11px; }
+  .lock .lk-date { font: 600 15px var(--sans); color: rgba(255,255,255,.85); letter-spacing: .01em; }
+  .lock .lk-time { font: 300 78px var(--sans); letter-spacing: -0.04em; line-height: 1; color: #fff; }
+  .notif { width: 100%; margin-top: 26px; border-radius: 22px; background: rgba(28,28,34,.72); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255,255,255,.08); padding: 12px 14px; display: grid; gap: 10px; color: #f4f4f5; text-align: left; }
+  .notif .hd { display: flex; align-items: center; gap: 10px; }
+  .notif .appicon { width: 38px; height: 38px; border-radius: 10px; }
+  .notif .app { font: 600 11px var(--sans); color: rgba(255,255,255,.6); letter-spacing: .02em; }
+  .notif .ttl { font-weight: 700; font-size: 14px; }
+  .notif .bd { font-size: 13px; line-height: 1.35; color: rgba(255,255,255,.88); }
+  .notif .bd b { font-family: var(--mono); font-weight: 700; color: var(--acc-hi); }
+  .notif .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .notif .acts span { font: 700 13px var(--sans); text-align: center; padding: 10px; border-radius: 12px; background: rgba(255,255,255,.1); }
+  .notif .acts .go { background: var(--acc); color: var(--p-ink, #061a12); }
+  .lock .lk-foot { margin-top: auto; margin-bottom: 26px; display: flex; justify-content: space-between; width: 100%; padding: 0 22px; }
+  .lock .lk-foot span { width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,.12); display: grid; place-items: center; }
+  .lock .lk-foot svg { width: 22px; height: 22px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Make it yours: the preview is a small Home; the options are app icons */
+  .pv-home { display: flex; justify-content: space-between; align-items: center; }
+  .pv-home .brand svg { width: 18px; height: 18px; }
+  .pv-flame { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 10px var(--mono); background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.4); color: #fbbf24; }
+  .opts { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+  .opt { padding: 8px 2px 7px; gap: 6px; }
+  .opt i { width: 40px; height: 40px; border-radius: 11px; background: #0b0b0d; border: 1px solid var(--p-line-strong); display: grid; place-items: center; box-shadow: 0 6px 14px -8px rgba(0,0,0,.8); }
+  .opt i svg { width: 27px; height: 27px; overflow: visible; display: block; }
+  .opt.on i { border-color: var(--c); box-shadow: 0 0 0 2px var(--p-bg), 0 0 0 3.5px var(--c), 0 0 18px -2px var(--c); }
+  .opt.on { border-color: transparent; background: none; }
+  .look { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .pv-seg { display: inline-flex; background: var(--p-card); border: 1px solid var(--p-line-strong); border-radius: 9px; padding: 2px; }
+  .pv-seg button { font: 600 11.5px var(--sans); color: var(--p-muted); background: none; border: 0; padding: 6px 10px; border-radius: 7px; cursor: pointer; }
+  .pv-seg button[aria-pressed="true"] { background: var(--acc); color: var(--p-ink); }
+  .fine { font-size: 10.5px; color: var(--p-faint); text-align: center; margin-top: 2px; }
+  /* the membership card */
+  .member-card { padding: 14px 14px 12px; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 4px 14px; border-color: var(--acc-line); box-shadow: 0 0 30px -8px var(--acc-glow), inset 0 1px 0 rgba(255,255,255,.05); background: linear-gradient(160deg, var(--p-card-hi), var(--p-card)); }
+  .mc-mark { width: 48px; height: 48px; display: block; }
+  .mc-mark svg { width: 48px; height: 48px; overflow: visible; display: block; }
+  .mc-body { display: grid; gap: 1px; }
+  .mc-k { font: 500 9.5px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--p-muted); }
+  .mc-n { font: 700 24px var(--mono); letter-spacing: -0.02em; color: var(--acc); line-height: 1.05; text-shadow: 0 0 18px var(--acc-glow); }
+  .mc-name { font-size: 15px; font-weight: 800; letter-spacing: -0.02em; color: var(--p-white); margin-top: 2px; }
+  .mc-s { font: 500 9.5px var(--mono); letter-spacing: .08em; color: var(--p-muted); margin-top: 1px; }
+  .mc-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--p-line); }
+  .mc-plan { font: 500 9.5px var(--mono); letter-spacing: .08em; color: var(--p-faint); }
+  @keyframes bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
+  .jar { animation: bob 3.2s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .jar { animation: none; } }
+  /* Done: one hero, tomorrow's entry */
+  .pro-chip { font: 700 10px var(--mono); letter-spacing: .14em; color: var(--acc); background: var(--acc-dim); border: 1px solid var(--acc-line); border-radius: 7px; padding: 4px 8px; }
+  .next-hero { padding: 13px 14px 11px; display: grid; gap: 10px; border-color: var(--acc-line); box-shadow: 0 0 30px -8px var(--acc-glow), inset 0 1px 0 rgba(255,255,255,.05); background: linear-gradient(160deg, var(--p-card-hi), var(--p-card)); }
+  .nh-top { display: flex; justify-content: space-between; align-items: center; }
+  .nh-rem { display: flex; align-items: center; gap: 5px; font: 500 9.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--acc); }
+  .nh-rem svg { width: 11px; height: 11px; stroke: var(--acc); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .nh-time b { font-size: 34px; font-weight: 800; letter-spacing: -0.045em; line-height: 1; color: var(--p-white); font-variant-numeric: tabular-nums; }
+  .nh-day { font: 500 10px var(--mono); letter-spacing: .16em; color: var(--p-muted); margin-top: 3px; }
+  .nh-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: center; }
+  .nh-map { width: 84px; height: auto; overflow: visible; filter: drop-shadow(0 8px 16px rgba(0,0,0,.5)); }
+  .nh-map .fig { fill: var(--p-sub); stroke: var(--p-line-strong); stroke-width: 1.2; }
+  .nh-text { display: grid; gap: 0; min-width: 0; }
+  .nh-site { font-size: 21px; font-weight: 800; letter-spacing: -0.025em; color: var(--p-white); line-height: 1.1; margin-top: 10px; }
+  .nh-meta { font: 700 10.5px var(--mono); letter-spacing: .06em; color: var(--acc); margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nh-meta.dim { color: var(--p-muted); font-weight: 500; margin-top: 2px; }
+  .nh-why { font-size: 11px; color: var(--p-muted); margin-top: 6px; line-height: 1.35; }
+  /* Done: the lift card is the hero, drawn from the plate loader */
+  .lift-hero { padding: 13px 14px 12px; display: grid; gap: 6px; border-color: var(--acc-line); box-shadow: 0 0 30px -8px var(--acc-glow), inset 0 1px 0 rgba(255,255,255,.05); background: linear-gradient(160deg, var(--p-card-hi), var(--p-card)); }
+  .lh-tag { font: 700 9px var(--mono); letter-spacing: .14em; color: var(--acc); background: var(--acc-dim); border: 1px solid var(--acc-line); border-radius: 6px; padding: 3px 6px; }
+  .lh-title { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; color: var(--p-white); margin-top: 4px; }
+  .lh-sub { font-size: 11.5px; line-height: 1.4; color: var(--p-muted); }
+  .bar { width: 100%; height: auto; display: block; overflow: visible; margin: 2px 0 0; }
+  .bar .steel { fill: #9a9aa3; stroke: #000; stroke-width: 1.2; }
+  .bar .knurl { stroke: #6b6b74; stroke-width: 1; }
+  .bar .plate { fill: var(--acc); stroke: #000; stroke-width: 1.4; }
+  .bar .plate.sm { fill: #3a3a44; }
+  .bar .plate-ring { fill: none; stroke: rgba(0,0,0,.35); stroke-width: 1; }
+  .bar .collar { fill: #d4d4d8; stroke: #000; stroke-width: 1.2; }
+  .bar text { font-family: var(--mono); font-size: 9.5px; font-weight: 700; fill: #061a12; text-anchor: middle; }
+  .lh-row { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; }
+  .lh-name { font-weight: 800; font-size: 14.5px; color: var(--p-white); letter-spacing: -0.01em; }
+  .lh-set { font: 700 13px var(--mono); color: var(--acc); }
+  .lh-e1 { margin-left: auto; font: 500 9.5px var(--mono); letter-spacing: .08em; color: var(--p-muted); }
+  .lh-plates { font: 500 9.5px var(--mono); letter-spacing: .08em; color: var(--p-faint); }
+  .next-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; }
+  .nr-map { width: 30px; height: 60px; display: block; }
+  .nr-map .fig { fill: var(--p-sub); stroke: var(--p-line-strong); stroke-width: 1.4; }
+  .nr-text { display: grid; gap: 3px; min-width: 0; }
+  .nr-main { font-size: 13px; color: var(--p-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nr-main b { font-weight: 800; color: var(--p-white); }
+  .nr-meta { font: 500 9.5px var(--mono); letter-spacing: .08em; color: var(--acc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nr-change { display: grid; justify-items: center; gap: 4px; font: 700 11px var(--sans); color: var(--acc); }
+  .nr-change i { font-style: normal; }
+  .nr-change svg { width: 13px; height: 13px; stroke: var(--acc); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .week { padding: 10px 13px 11px; display: grid; gap: 8px; }
+  .wk-top { display: flex; justify-content: space-between; align-items: center; }
+  .wk-n { font: 500 9.5px var(--mono); letter-spacing: .1em; color: var(--p-muted); }
+  .wk-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+  .wk-row span { display: grid; place-items: center; height: 34px; border-radius: 8px; border: 1px solid var(--p-line-strong); font: 500 9.5px var(--mono); color: var(--p-faint); }
+  .wk-row span.done { background: var(--acc); border-color: var(--acc); color: var(--p-ink); font-weight: 700; box-shadow: 0 0 14px -4px var(--acc-glow); }
+  .wk-row span.next { border-color: var(--acc-line); color: var(--acc); background: var(--acc-dim); }
+  .nh-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-top: 9px; border-top: 1px solid var(--p-line); font-size: 11px; color: var(--p-faint); }
+  .nh-foot i { font: 700 11px var(--sans); color: var(--acc); font-style: normal; }
+  .coach-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--p-line); border-radius: 14px; background: var(--p-card); }
+  .coach-row .jar { width: 30px; height: 36px; flex: none; overflow: visible; }
+  .cr-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .cr-text .who { font: 500 9px var(--mono); color: var(--p-muted); letter-spacing: .12em; }
+  .cr-text p { margin: 0; font-size: 12px; line-height: 1.35; color: var(--p-text); }
+  .coach-row .yes { font: 700 11.5px var(--sans); color: var(--p-ink); background: var(--acc); border: 0; border-radius: 9px; padding: 8px 11px; cursor: pointer; white-space: nowrap; }
+  .coach-row .ok { font: 700 10px var(--mono); letter-spacing: .1em; color: var(--acc); white-space: nowrap; display: flex; align-items: center; gap: 5px; }
+  .coach-row .ok svg { width: 12px; height: 12px; stroke: var(--acc); fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .toggle input { accent-color: var(--acc); }
+  .ul { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--p-line); }
+  .ul:first-child { border-top: 0; }
+  .ul i { width: 28px; height: 28px; border-radius: 8px; background: var(--acc-dim); display: grid; place-items: center; flex: none; }
+  .ul i svg { width: 14px; height: 14px; stroke: var(--acc); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .ul .t { font-weight: 700; font-size: 12.5px; color: var(--p-white); }
+  .ul .s { font: 500 9.5px var(--mono); color: var(--p-muted); letter-spacing: .06em; margin-top: 1px; }
+  .ul .chev { margin-left: auto; color: var(--p-faint); }
+  .nav { display: flex; align-items: center; gap: 10px; }
+  .back { width: 32px; height: 32px; border-radius: 10px; background: var(--p-sub); border: 1px solid var(--p-line-strong); display: grid; place-items: center; cursor: pointer; }
+  .back svg { width: 14px; height: 14px; stroke: var(--p-muted); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .h2 { font-size: 26px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; color: var(--p-white); }
+  .preview { padding: 12px; display: grid; gap: 10px; }
+  .pv-top { display: flex; justify-content: space-between; align-items: center; }
+  .pv-ring { width: 44px; height: 44px; border-radius: 50%; border: 4px solid var(--p-track); border-top-color: var(--acc); border-right-color: var(--acc); box-shadow: 0 0 16px -4px var(--acc-glow); }
+  .pv-next { font-weight: 700; font-size: 13px; color: var(--p-white); }
+  .pv-sub { font: 500 10px var(--mono); color: var(--acc); margin-top: 2px; }
+  .pv-chips { display: flex; gap: 6px; }
+  .pv-chip { font: 700 9.5px var(--mono); color: var(--acc); background: var(--acc-dim); border: 1px solid var(--acc-line); border-radius: 6px; padding: 3px 8px; }
+  .pv-btn { height: 40px; border-radius: 12px; background: var(--acc); color: var(--p-ink); font: 800 13px var(--sans); display: grid; place-items: center; box-shadow: 0 10px 24px -12px var(--acc-glow); }
+  .pv-bar { display: flex; justify-content: space-around; align-items: center; padding-top: 4px; border-top: 1px solid var(--p-line); }
+  .pv-bar i { width: 14px; height: 14px; border-radius: 4px; background: var(--p-track); }
+  .pv-bar i.on { background: var(--acc); box-shadow: 0 0 10px -2px var(--acc-glow); }
+  .opts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .opt { display: grid; justify-items: center; gap: 7px; padding: 10px 2px 8px; border-radius: 12px; border: 1px solid transparent; background: none; cursor: pointer; color: var(--p-muted); font: 500 9.5px var(--mono); letter-spacing: .04em; }
+  .opt i { width: 34px; height: 34px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 3px var(--p-bg); }
+  .opt.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); color: var(--p-white); }
+  .opt.on i { box-shadow: inset 0 0 0 3px var(--p-bg), 0 0 18px -2px var(--c); }
+  .end-logo { display: grid; justify-items: center; gap: 12px; text-align: center; padding-top: 60px; }
+  .end-logo svg { width: 84px; height: 84px; overflow: visible; }
+
+  /* Unlock overlay */
+  .shade { position: absolute; inset: 0; z-index: 9; }
+  .rig { position: absolute; left: 50%; top: 38.5%; width: 220px; height: 220px; translate: -50% -50%; z-index: 10; overflow: visible; }
+  .rig * { transform-box: view-box; transform-origin: 0 0; }
+
+  /* ── Notes ────────────────────────────────────────────── */
+  .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 26px; }
+  .beats { display: grid; border-top: 1px solid var(--line); }
+  .beat { display: grid; grid-template-columns: 92px minmax(0, 1fr) 84px; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .beat .bt { font: 700 12px var(--mono); color: var(--acc-hi); }
+  .beat .bp { font-size: 13.5px; line-height: 1.45; }
+  .beat .bh { font: 500 11px var(--mono); color: var(--faint); text-align: right; }
+  .list { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14px; display: grid; gap: 6px; }
+  .list strong { color: var(--text); font-weight: 600; }
+  code { font: 500 12.5px var(--mono); color: var(--acc-hi); }
+  footer { color: var(--muted); font-size: 13.5px; max-width: 70ch; display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 18px; }
+  footer strong { color: var(--text); font-weight: 500; }
+
+  @media (max-width: 560px) { .controls { position: static; } .replay { margin-left: 0; width: 100%; } .phone { margin: 0 auto; } .stage { justify-items: stretch; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">DOSR-AI · going Pro</div>
+    <h1>Pro Lab</h1>
+    <p>One flow, two phones. The first dose gets logged and the paywall you already ship follows it. Buying opens the shutter into three screens: You're Pro, Choose your accent, done. Every word on the phones lives in one block at the top of the page's script, so it's a template: change the text there and the phones update.</p>
+  </header>
+
+  <div class="controls" role="group" aria-label="Lab controls">
+    <div class="ctl"><span class="ctl-label">Name</span><input id="in-name" type="text" value="Fernando" maxlength="18" aria-label="User's first name"></div>
+    <div class="ctl"><span class="ctl-label">First dose</span><input id="in-compound" type="text" value="BPC-157" maxlength="16" aria-label="Compound"><input id="in-dose" class="short" type="text" value="250 mcg" maxlength="10" aria-label="Dose"><input id="in-site" type="text" value="Left delt" maxlength="14" aria-label="Injection site" style="width:104px"></div>
+    <div class="ctl"><span class="ctl-label">Logged at</span><input id="in-time" type="time" value="19:42" aria-label="Time the first dose was logged" style="width:112px;font-family:var(--mono)"></div>
+    <div class="ctl"><span class="ctl-label">Accent</span><div class="chips" id="accents"></div></div>
+    <div class="ctl"><span class="ctl-label">App theme</span><div class="seg" id="theme"><button type="button" data-v="dark" aria-pressed="true">Dark</button><button type="button" data-v="midnight" aria-pressed="false">Midnight</button><button type="button" data-v="light" aria-pressed="false">Light</button></div></div>
+    <div class="ctl"><span class="ctl-label">Speed</span><div class="seg" id="speed"><button type="button" data-v="1" aria-pressed="true">1×</button><button type="button" data-v="4" aria-pressed="false">¼ slow-mo</button></div></div>
+    <button type="button" class="replay" id="play-all">Play the whole flow</button>
+  </div>
+
+  <div class="grid">
+    <!-- ── Phone A ─────────────────────────────────────── -->
+    <section class="stage">
+      <div class="st-head"><span class="st-tag">A</span><span class="st-name">First dose → the paywall you ship</span></div>
+      <p class="st-note">Tap <strong>Log dose</strong>. The shutter toast confirms it, then the existing paywall (components/Paywall.tsx, same copy, same plans) slides up the way it does today from Settings.</p>
+      <div class="st-meta">toast 1.3 s · modal slides 0.35 s · shown once per account</div>
+      <div class="phone" id="phoneA" data-app="dark">
+        <div class="island"></div>
+        <div class="status"><span>9:41</span><span class="mono">●●●</span></div>
+        <div class="scr" id="home">
+          <div class="brand"><span id="home-logo"></span><span class="wordmark">DOSR<b>-AI</b></span></div>
+          <div class="greet">
+            <div>
+              <div class="dash" data-copy="home.greeting">Good evening</div>
+              <div class="name" data-copy="home.name" style="margin-top:6px">Fernando</div>
+              <div class="stats"><span id="st-doses">0</span> doses · 1 week · 0 cycles</div>
+            </div>
+            <div class="flame" id="flame"><svg id="flame-svg" aria-hidden="true"></svg><b id="flame-n">0</b></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span class="dash">Today</span><span class="mono" style="font-size:10.5px;color:var(--p-muted)" id="today-count">0/1 DONE</span></div>
+            <div class="row" id="dose-row"><div><div class="t" data-copy="home.compound">BPC-157</div><div class="s"><span data-copy="home.dose">250 mcg</span> · MORNING</div></div><span class="log">Log</span></div>
+          </div>
+          <div class="card glance" id="glance"><span class="dash">Pending</span><div class="n"><span id="pending-n">1</span><small id="pending-u">DOSE</small></div><div class="u" id="pending-t">remaining today</div></div>
+          <button type="button" class="big-btn" id="log-btn" style="margin-top:auto;margin-bottom:94px" data-copy="home.logButton">+ Log dose</button>
+        </div>
+        <div class="tabbar" aria-hidden="true">
+          <svg class="on" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21H3z"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M4 5h7v15H4zM13 5h7v15h-7z"/></svg>
+          <span class="more"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+          <svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+        </div>
+        <div class="hint" id="hintA">tap log dose to start</div>
+        <div class="hap" id="hapA" aria-hidden="true"></div>
+
+        <div class="modal" id="modal" role="dialog" aria-label="DOSR Pro">
+          <button type="button" class="close" id="pw-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          <div class="pw-h" data-copy="paywall.headline">Track smarter with Pro</div>
+          <div class="pw-sub" data-copy="paywall.sub"></div>
+          <div class="feats" id="pw-feats"></div>
+          <div class="plans">
+            <button type="button" class="plan on" id="plan-annual"><span class="radio"></span><span><span class="pn"><span data-copy="paywall.annual">DOSR Pro Annual</span><span class="badge" data-copy="paywall.badge">BEST VALUE</span></span><span class="pp" style="display:block"><span data-copy="paywall.annualPrice">[price]</span> / year</span></span></button>
+            <button type="button" class="plan" id="plan-monthly"><span class="radio"></span><span><span class="pn" data-copy="paywall.monthly">DOSR Pro Monthly</span><span class="pp" style="display:block"><span data-copy="paywall.monthlyPrice">[price]</span> / month</span></span></button>
+          </div>
+          <button type="button" class="cta" id="buy" style="margin-top:16px" data-copy="paywall.cta">Start 1-week free trial — then [price]/year</button>
+          <div class="pw-legal" data-copy="paywall.legal"></div>
+          <div class="pw-links"><b data-copy="paywall.restore">Restore Purchases</b><span>·</span><span data-copy="paywall.terms">Terms</span><span>·</span><span data-copy="paywall.privacy">Privacy</span></div>
+        </div>
+      </div>
+      <div class="st-actions"><button type="button" class="ghost" id="replayA">Log a dose</button><button type="button" class="ghost" id="resetA">Reset phone</button></div>
+    </section>
+
+    <!-- ── Phone B ─────────────────────────────────────── -->
+    <section class="stage">
+      <div class="st-head"><span class="st-tag">B</span><span class="st-name">Purchase → the shutter opens</span></div>
+      <p class="st-note">Free charges one blade of the logo. Pro charges the other five, then the whole aperture opens and You're Pro is revealed through it. Next: Choose your accent, with a live preview of the app in each colour.</p>
+      <div class="st-meta">2.3 s · tap anywhere to skip · the dot on the phone's right edge flashes on every haptic (tick × 5, then success)</div>
+      <div class="phone" id="phoneB" data-app="dark">
+        <div class="island"></div>
+        <div class="status"><span>9:41</span><span class="mono">●●●</span></div>
+
+        <!-- Screen 1: You're Pro -->
+        <div class="scr s1" id="s1">
+          <div class="brand piece"><span id="w-logo"></span><span class="wordmark">DOSR<b>-AI</b></span></div>
+          <div class="pro-hero">
+            <div class="dash piece" data-copy="pro.eyebrow">Unlocked · Oct 12</div>
+            <div class="pro-word piece" id="pro-word" data-copy="pro.word">PRO</div>
+            <div class="pro-welcome piece" data-copy="pro.welcome">Welcome in, Fernando.</div>
+            <div class="pro-lede piece" data-copy="pro.lede">Everything's open. Here's what changed.</div>
+          </div>
+          <div class="card entry piece">
+            <div class="top"><span class="dash" data-copy="entry.label">Entry #1</span><span style="display:flex;align-items:center;gap:8px"><span class="when" data-copy="entry.when">OCT 12 · 7:42 PM</span><button type="button" class="share" id="share1" aria-label="Share Entry #1"><svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/></svg></button></span></div>
+            <div class="what"><b data-copy="entry.compound">BPC-157</b><span data-copy="entry.dose">250 mcg</span></div>
+            <div class="how" data-copy="entry.how">LEFT DELT · DRAWN TO 5 U ON A U-100</div>
+            <svg id="syringe" viewBox="0 0 300 44" aria-hidden="true"></svg>
+          </div>
+          <div class="subline piece" data-copy="pro.subline">DOSR Pro Annual · trial ends Oct 19 · then [price]/yr</div>
+          <div class="card piece" id="unlocked"></div>
+          <div style="margin-top:auto;margin-bottom:22px;display:grid;gap:4px">
+            <button type="button" class="cta piece" id="to-accent" data-copy="pro.next">Choose your accent</button>
+            <button type="button" class="quiet piece" id="skip-accent" data-copy="pro.skip">Not now</button>
+          </div>
+        </div>
+
+        <!-- Screen 2: Make it yours (accent + look) -->
+        <div class="scr s2" id="s2">
+          <div class="nav"><button type="button" class="back" id="back1" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><span class="dash" data-copy="accent.eyebrow">Pro · make it yours</span></div>
+          <div class="h2" data-copy="accent.headline">Choose your accent.</div>
+          <div class="pro-lede" data-copy="accent.lede" style="margin-top:-4px"></div>
+          <div class="card preview" id="preview" aria-hidden="true">
+            <div class="pv-home"><div class="brand"><span id="pv-logo"></span><span class="wordmark" style="font-size:12px">DOSR<b>-AI</b></span></div><div class="pv-flame">1</div></div>
+            <div class="pv-entry"><div class="top" style="display:flex;justify-content:space-between;align-items:center"><span class="dash" data-copy="entry.label">Entry #1</span><span class="pv-chip" data-copy="accent.previewNext">NEXT · RIGHT DELT</span></div><div class="what" style="display:flex;align-items:baseline;gap:8px"><b style="font-weight:800;color:var(--p-white)" data-copy="entry.compound">BPC-157</b><span style="font:700 12px var(--mono);color:var(--acc)" data-copy="entry.dose">250 mcg</span></div><svg id="syringe2" viewBox="0 0 300 44"></svg></div>
+            <div class="pv-btn" data-copy="home.logButton">+ Log dose</div>
+            <div class="pv-bar"><i class="on"></i><i></i><i style="width:22px;height:22px;border-radius:50%;background:var(--p-card);border:1px solid var(--acc);box-shadow:0 0 10px -2px var(--acc-glow)"></i><i></i><i></i></div>
+          </div>
+          <div class="opts" id="opts"></div>
+          <div class="look"><span class="dash" data-copy="accent.lookLabel">Look</span><div class="pv-seg" id="look"><button type="button" data-v="dark">Dark</button><button type="button" data-v="midnight">Midnight</button><button type="button" data-v="light">Light</button></div></div>
+          <div style="margin-top:auto;margin-bottom:22px;display:grid;gap:4px">
+            <button type="button" class="cta" id="use-accent">Use Emerald</button>
+            <button type="button" class="quiet" id="keep-accent" data-copy="accent.keep">Keep the default</button>
+            <div class="fine" data-copy="accent.fine">Change either any time in Settings.</div>
+          </div>
+        </div>
+
+        <!-- Screen 3: done — one hero: tomorrow’s entry on the body map -->
+        <div class="scr s3" id="s3">
+          <div class="brand" style="justify-content:space-between"><span style="display:flex;align-items:center;gap:8px"><span id="end-logo"></span><span class="wordmark">DOSR<b>-AI</b></span></span><span class="pro-chip" id="pro-chip">PRO · #0001</span></div>
+          <div class="h2" style="font-size:26px" data-copy="end.headline">You’re set, Fernando.</div>
+          <div class="pro-lede" style="margin-top:-6px" data-copy="end.lede"></div>
+          <div class="card lift-hero">
+            <div class="nh-top"><span class="dash" data-copy="lift.label">Pro · Lifts</span><span class="lh-tag" data-copy="lift.tag">NEW IN PRO</span></div>
+            <div class="lh-title" data-copy="lift.title">Track your lift day.</div>
+            <div class="lh-sub" data-copy="lift.sub">Top set, est. 1RM and the plates to load, every session.</div>
+            <svg class="bar" id="barbell" viewBox="0 0 300 76" aria-hidden="true"></svg>
+            <div class="lh-row"><span class="lh-name" data-copy="lift.name">Bench press</span><span class="lh-set" data-copy="lift.top">225 × 5</span><span class="lh-e1" data-copy="lift.e1rm">EST. 1RM 262 LB</span></div>
+            <div class="lh-plates" id="lh-plates">BAR 45 · 45 · 45 EACH SIDE</div>
+          </div>
+          <div class="card next-row">
+            <svg class="nr-map" id="bm2" aria-hidden="true"></svg>
+            <div class="nr-text"><div class="dash" data-copy="end.nextLabel">Next · Entry #2 · tomorrow</div><div class="nr-main"><b data-copy="end.nextTime">7:30 PM</b> · <b data-copy="end.nextSite">Right delt</b></div><div class="nr-meta" data-copy="end.nextDraw">DRAW TO 5 U ON A U-100</div></div>
+            <span class="nr-change"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg><i data-copy="end.ghostChange">Change</i></span>
+          </div>
+          <div class="coach-row" id="coach-row">
+            <svg class="jar" id="jar1" aria-hidden="true"></svg>
+            <div class="cr-text"><div class="who" data-copy="end.coachWho">COACH</div><p id="coach-say"></p></div>
+            <div id="coach-acts"></div>
+          </div>
+          <div style="margin-top:auto;margin-bottom:22px;display:grid;gap:4px">
+            <button type="button" class="cta" id="end-btn" data-copy="end.button">Back to today</button>
+            <button type="button" class="quiet" id="share2" data-copy="end.share">Share Entry #1</button>
+          </div>
+        </div>
+
+        <!-- Screen 4: the rotation, after "Set it up" -->
+        <div class="scr s4" id="s4">
+          <div class="nav"><button type="button" class="back" id="back4" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><span class="dash" data-copy="rotation.eyebrow">Coach · site rotation</span></div>
+          <div class="h2" data-copy="rotation.headline">Your rotation.</div>
+          <div class="pro-lede" data-copy="rotation.lede" style="margin-top:-4px"></div>
+          <div class="card bodymap-card">
+            <svg class="bodymap" id="bm1" aria-hidden="true"></svg>
+            <div class="legend" id="legend"></div>
+          </div>
+          <div class="card plan-list" id="plan"></div>
+          <div style="margin-top:auto;margin-bottom:22px;display:grid;gap:4px">
+            <button type="button" class="cta" id="save-rotation" data-copy="rotation.save">Save rotation</button>
+            <button type="button" class="quiet" id="skip-rotation" data-copy="rotation.skip">I'll pick each time</button>
+          </div>
+        </div>
+
+        <svg class="shade" id="shade" viewBox="0 0 360 780" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs><mask id="iris"><rect width="360" height="780" fill="#fff"/><circle id="hole" cx="180" cy="300" r="0" fill="#000"/></mask></defs>
+          <rect width="360" height="780" fill="var(--p-bg)" mask="url(#iris)"/>
+        </svg>
+        <svg class="rig" id="rig" viewBox="-340 -340 680 680" aria-hidden="true"></svg>
+        <div class="hint" id="hintB">waiting for the purchase on phone A</div>
+        <div class="hap" id="hapB" aria-hidden="true"></div>
+      </div>
+      <div class="st-actions"><button type="button" class="ghost" id="replayB">Replay unlock</button><button type="button" class="ghost" id="jump2">Jump to accent screen</button><button type="button" class="ghost" id="jump3">Jump to done</button></div>
+    </section>
+
+    <!-- ── Stage C: the share card ─────────────────────── -->
+    <section class="stage" id="stageC">
+      <div class="st-head"><span class="st-tag">C</span><span class="st-name">The share card</span></div>
+      <p class="st-note">The share button on Entry #1 makes this: a 9:16 story with the entry and the syringe, in their accent. It goes to the iOS share sheet (Instagram story, Reddit, save to Photos). Every first dose shared is a DOSR-AI ad made by the user.</p>
+      <div class="st-meta">1080 × 1920 · name off by default · never the site, never a dosing claim</div>
+      <div class="story" id="story" aria-label="Share card preview">
+        <div class="glow"></div>
+        <div class="brand"><span id="story-logo"></span><span class="wordmark">DOSR<b>-AI</b></span></div>
+        <div class="big"><b data-copy="story.eyebrow">ENTRY #1</b><span data-copy="story.headline">Day one.</span></div>
+        <div class="cmp"><span style="margin:0;font:inherit;color:#fff" data-copy="story.compound">BPC-157</span><span data-copy="story.dose">250 mcg</span></div>
+        <svg class="sy" id="syringe3" viewBox="0 0 300 44"></svg>
+        <div class="meta"><span data-copy="story.line1">DRAWN TO 5 U ON A U-100</span><br><span data-copy="story.line2">OCT 12, 2026 · STREAK 1</span><br><span id="story-name" data-copy="story.name" hidden>FERNANDO'S LOG</span></div>
+        <div class="foot"><span data-copy="story.foot">LOGGED WITH DOSR-AI</span><b data-copy="story.site">dosrai.com</b></div>
+      </div>
+      <label class="toggle"><input type="checkbox" id="story-showname"> Include the name on the card</label>
+    </section>
+
+    <!-- ── Stage D: tomorrow, on the lock screen ───────── -->
+    <section class="stage">
+      <div class="st-head"><span class="st-tag">D</span><span class="st-name">Tomorrow · the reminder</span></div>
+      <p class="st-note">The reminder the first dose set. It carries the entry number, the site from the rotation and the draw, so there's nothing to look up. <strong>Log it</strong> logs the dose with the site in one tap, from the lock screen (queue #9). <strong>Snooze</strong> is 10 minutes.</p>
+      <div class="st-meta">time-sensitive notification · expands on press · the icon is their accent</div>
+      <div class="lock" aria-label="Lock screen preview">
+        <div class="island"></div>
+        <div class="lk-date" id="lk-date">Monday, October 13</div>
+        <div class="lk-time" id="lk-time">7:30</div>
+        <div class="notif">
+          <div class="hd"><span class="appicon" id="lk-icon"></span><div><div class="app">DOSR-AI · now</div><div class="ttl" data-copy="lock.title">Entry #2 · BPC-157</div></div></div>
+          <div class="bd" id="lk-body"></div>
+          <div class="acts"><span class="go" data-copy="lock.log">Log it</span><span data-copy="lock.snooze">Snooze 10 min</span></div>
+        </div>
+        <div class="lk-foot" aria-hidden="true"><span><svg viewBox="0 0 24 24"><path d="M6 2h12v20H6zM10 18h4"/></svg></span><span><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3"/></svg></span></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="notes">
+    <section style="display:grid;gap:14px">
+      <h2>Beat grid · the shutter opens · 2.3 s</h2>
+      <div class="beats">
+        <div class="beat"><span class="bt">0.00–0.32</span><span class="bp"><b>Arrive.</b> The full logo settles in large, exactly as the icon. One blade is already charged.</span><span class="bh">—</span></div>
+        <div class="beat"><span class="bt">0.32–0.92</span><span class="bp"><b>Charge.</b> The shutter winds back 30° and settles while the five neutral blades turn accent, 110 ms apart, each with a flick outward.</span><span class="bh">tick × 5</span></div>
+        <div class="beat"><span class="bt">0.92–1.20</span><span class="bp"><b>Hold.</b> The glow swells and the dot breathes. Nothing else moves.</span><span class="bh">—</span></div>
+        <div class="beat"><span class="bt">1.20–1.80</span><span class="bp"><b>Open.</b> Every blade swings outward along its own line. The disc becomes a hole that grows until it is the screen, and You're Pro is revealed through it.</span><span class="bh">success</span></div>
+        <div class="beat"><span class="bt">1.30–2.30</span><span class="bp"><b>Land.</b> PRO settles from large with its glow, then the greeting, the receipt and the rows, 55 ms apart. The buttons arrive last.</span><span class="bh">—</span></div>
+      </div>
+      <h2 style="margin-top:8px">Rules</h2>
+      <ul class="list">
+        <li><strong>The paywall is the one that ships.</strong> Same component, same copy, same RevenueCat prices and trial text. The only new thing is <em>when</em>: once, after the first dose's toast.</li>
+        <li><strong>The unlock plays once</strong>, after a purchase or restore. Tap anywhere skips. With Reduce Motion on, a 200 ms crossfade instead.</li>
+        <li><strong>No sound.</strong> Five light haptics on the charge and one success haptic on the open.</li>
+        <li><strong>Choose your accent</strong> is skippable and reachable later in Settings, exactly as today. Free users stay on Emerald.</li>
+      </ul>
+    </section>
+    <section style="display:grid;gap:14px">
+      <h2>Editing the template</h2>
+      <ul class="list">
+        <li>Every line on the phones is in the <code>COPY</code> block at the top of the script. Edit the text there; <code>{name}</code>, <code>{compound}</code>, <code>{dose}</code>, <code>{site}</code>, <code>{nextSite}</code>, <code>{date}</code>, <code>{time}</code>, <code>{reminder}</code>, <code>{trialEnd}</code>, <code>{draw}</code>, <code>{price}</code> and <code>{accent}</code> are filled in live. Uppercase a token (<code>{SITE}</code>) to get it in caps.</li>
+        <li>The lists (paywall features, the receipt, the unlocked rows) are arrays in the same block. Add, remove or reorder lines there.</li>
+        <li>The timings are the numbers in <code>unlock()</code>; the beat grid above matches them.</li>
+        <li>The logo is traced from <code>assets/images/icon.png</code>: one blade path, turned 60° five times.</li>
+      </ul>
+      <h2 style="margin-top:8px">What makes it personal</h2>
+      <ul class="list">
+        <li><strong>Their name</strong> in the welcome line. Nickname first, then first name, never the @handle.</li>
+        <li><strong>The dose they just logged</strong> names the history row and the accent preview.</li>
+        <li><strong>Entry #1.</strong> Their first dose as a dated logbook page: compound, dose, site, and the syringe drawn to the exact mark. The subscription is one quiet line under it. No other tracker shows the draw.</li>
+        <li><strong>The next site, named</strong>, from the body map's rotation. Rotation is what people get wrong, and the app says it out loud.</li>
+        <li><strong>The first dose sets the reminder.</strong> Logged at 7:42, reminded at 7:30 tomorrow, with a Change link. Proof the app paid attention.</li>
+        <li><strong>The app icon takes their accent</strong> (iOS alternate icons, needs the store build). The most visible Pro perk there is.</li>
+        <li><strong>Entry #1 is shareable.</strong> A story card with the entry and the syringe, no name unless they add it, never the site. Every one posted is an ad a user made.</li>
+        <li><strong>A member number.</strong> "Pro member #0001" on the done screen and in Profile. Early subscribers keep a low number for good.</li>
+        <li><strong>The log continues.</strong> Entry #2 is already pencilled in: tomorrow, at the reminder time, at the next site, with Change beside it.</li>
+        <li><strong>The Coach speaks first.</strong> The jar offers a site rotation for their compound. One tap sets it up. Character plus usefulness, which no tracker in this space has.</li>
+        <li><strong>Where each thing lives</strong> under every unlocked row, so "unlimited Coach" is a place, not a claim.</li>
+        <li><strong>Choosing the accent</strong> is a screen of its own, with the app previewed in each colour. It's the first Pro thing they do, and the one they see every day after.</li>
+      </ul>
+    </section>
+  </div>
+
+  <footer>
+    <div><strong>Buildable with what the app already has:</strong> react-native-reanimated for the motion, react-native-svg for the blades and the iris mask, expo-haptics for the ticks. No new native dependency, so it ships by OTA.</div>
+    <div>The trigger is <code>useRecordDose</code>: on an account's first ever dose, after the toast, it calls <code>presentPaywall()</code> once and records that it did. Closing it means it never pops up on its own again. The unlock and accent screens mount when the entitlement flips to active.</div>
+  </footer>
+</div>
+
+<script>
+// DOSR-AI drawings, ported from the app so the lab shows the real thing:
+//   body    — components/BodyMap.tsx + lib/maleBody.ts + lib/sites.ts
+//   syringe — app/more/calc.tsx (SyringeBody, "C4 bold")
+//   barbell — components/lifts/BarbellLoader.tsx + lib/plates.ts
+//   mascot  — components/Mascot.tsx (the jar, idle/happy faces)
+//   flame   — components/StreakFlame.tsx (the Signature flame)
+window.DOSR = (() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs = {}, parent) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); if (parent) parent.appendChild(n); return n; };
+  const text = (attrs, s, parent) => { const t = el("text", attrs, parent); t.textContent = s; return t; };
+
+  // ── Body map ─────────────────────────────────────────────────────────────
+  const MALE_FRONT_PATHS = ["m 43.85 28.55 c -0.5 -0.5 -0.85 -1.15 -1.06 -1.82 -0.22 -0.68 -0.32 -1.38 -0.39 -2.09 -0.08 -0.7 -0.11 -1.41 -0.23 -2.08 -0.13 -0.67 -0.39 -1.32 -0.57 -2.02 -0.35 -1.42 -0.27 -2.87 -0.24 -4.27 0.01 -0.34 0.03 -0.77 -0.05 -0.81 -0.02 -0.03 -0.11 -0.08 -0.29 -0.14 -0.19 -0.08 -0.37 -0.18 -0.54 -0.3 -0.33 -0.24 -0.61 -0.55 -0.8 -0.95 -0.19 -0.39 -0.22 -0.97 0.06 -1.39 l 0.37 0.64 c -0.39 0.03 -0.77 -0.11 -1.07 -0.31 -0.3 -0.21 -0.53 -0.48 -0.7 -0.8 -0.32 -0.63 -0.33 -1.31 -0.28 -1.91 0.06 -0.59 0.16 -1.27 0.64 -1.85 0.25 -0.3 0.59 -0.5 0.97 -0.58 0.37 -0.09 0.84 -0.04 1.2 0.25 l -0.77 0.39 c -0.05 -1.43 0.84 -2.77 2.15 -3.32 1.32 -0.53 2.88 -0.18 3.84 0.86 l -0.59 -0.05 c 0.86 -0.66 1.93 -0.99 3 -0.98 0.53 0 1.06 0.09 1.57 0.27 0.51 0.18 0.96 0.45 1.38 0.73 l 2.41 1.68 c 0.38 0.29 0.74 0.41 1.23 0.57 0.48 0.15 0.99 0.41 1.39 0.74 0.83 0.66 1.4 1.58 1.71 2.56 0.31 0.98 0.38 2 0.37 2.99 -0.06 1.98 -0.26 3.92 -0.5 5.87 l -0.39 2.91 c -0.14 0.96 -0.24 1.95 -0.56 2.91 -0.31 0.97 -0.93 1.8 -1.58 2.53 l -1.95 2.19 c -0.33 0.36 -0.63 0.74 -1.02 1.08 -0.39 0.35 -0.93 0.46 -1.41 0.49 -0.97 0.06 -1.98 0.15 -2.93 -0.15 -0.95 -0.31 -1.71 -0.99 -2.42 -1.65 -0.71 -0.66 -1.44 -1.34 -1.97 -2.17 z m 0.07 -0.06 c 0.53 0.82 1.25 1.49 1.96 2.16 0.71 0.65 1.46 1.34 2.39 1.61 0.93 0.28 1.92 0.17 2.89 0.08 0.48 -0.04 0.95 -0.15 1.3 -0.48 0.35 -0.31 0.64 -0.72 0.96 -1.08 l 1.89 -2.24 c 0.62 -0.75 1.17 -1.54 1.44 -2.45 0.28 -0.91 0.35 -1.88 0.48 -2.85 l 0.35 -2.91 c 0.21 -1.93 0.38 -3.89 0.41 -5.81 0 -0.96 -0.09 -1.91 -0.38 -2.79 -0.29 -0.87 -0.82 -1.67 -1.53 -2.22 -0.36 -0.28 -0.74 -0.47 -1.19 -0.61 -0.22 -0.07 -0.47 -0.14 -0.72 -0.25 -0.25 -0.1 -0.5 -0.26 -0.7 -0.4 l -2.43 -1.63 c -0.4 -0.26 -0.8 -0.48 -1.22 -0.62 -0.42 -0.14 -0.86 -0.21 -1.31 -0.2 -0.89 0.01 -1.78 0.31 -2.46 0.85 l -0.31 0.25 -0.28 -0.29 c -0.7 -0.74 -1.92 -0.99 -2.85 -0.6 -0.94 0.39 -1.59 1.43 -1.56 2.43 l 0.04 1.2 -0.8 -0.82 c -0.16 -0.17 -0.65 -0.08 -0.88 0.2 -0.27 0.3 -0.38 0.8 -0.43 1.33 -0.05 0.52 -0.03 1.03 0.16 1.43 0.18 0.39 0.57 0.69 0.93 0.67 l 0.81 -0.04 -0.44 0.68 c -0.11 0.17 -0.13 0.38 -0.03 0.62 0.1 0.24 0.29 0.48 0.52 0.66 0.12 0.09 0.24 0.16 0.37 0.23 0.14 0.07 0.39 0.15 0.59 0.42 0.17 0.27 0.16 0.53 0.16 0.72 l -0.04 0.54 c -0.11 1.4 -0.27 2.8 -0.01 4.14 0.13 0.67 0.37 1.35 0.46 2.06 0.08 0.72 0.08 1.41 0.14 2.11 0.06 0.7 0.14 1.39 0.33 2.06 0.19 0.67 0.5 1.3 0.99 1.81","m 57.38 23.93 c 0.38 -2.9 0.66 -4.81 0.84 -7.73 0.11 -1.65 0.17 -3.37 -0.43 -4.91 -0.45 -1.13 -1.32 -2.17 -2.48 -2.61 -0.63 -0.24 -0.99 -0.27 -1.53 -0.64 -0.69 -0.48 -1.39 -0.95 -2.09 -1.43 -0.46 -0.31 -0.92 -0.63 -1.42 -0.85 -1.45 -0.63 -3.23 -0.41 -4.48 0.56 -0.83 -0.89 -2.22 -1.19 -3.35 -0.73 -1.12 0.46 -1.9 1.66 -1.86 2.88 -0.43 -0.34 -1.12 -0.18 -1.49 0.23 -0.37 0.41 -0.5 0.98 -0.56 1.54 -0.06 0.58 -0.06 1.19 0.19 1.72 0.25 0.53 0.78 0.96 1.36 0.93 -0.48 0.74 0.24 1.73 1.06 2.08 0.16 0.07 0.32 0.13 0.43 0.26 0.14 0.17 0.13 0.4 0.12 0.62 -0.08 1.83 -0.54 3.84 0.49 5.45 0.1 -1.74 0.19 -3.47 0.29 -5.21 1.23 0.47 2.79 -0.42 3 -1.72 0.5 0.26 1.02 0.53 1.58 0.54 0.56 0.02 1.18 -0.3 1.32 -0.84 0.91 0.78 2.24 0.93 3.4 0.62 1.16 -0.31 2.17 -1.02 3.08 -1.8 0.04 1.02 0.69 2 1.61 2.44 0.15 0.07 0.31 0.13 0.41 0.26 0.11 0.15 0.12 0.34 0.13 0.53 0.05 2.06 0.1 4.13 0.16 6.19 l 0.22 1.62","m 43.7 28.3 c 0.12 0.75 0.19 1.51 0.23 2.28 0.04 0.76 0.04 1.53 0.02 2.29 -0.04 0.76 -0.09 1.53 -0.19 2.28 -0.1 0.76 -0.24 1.51 -0.45 2.25 0.1 -0.76 0.19 -1.51 0.26 -2.27 0.06 -0.76 0.12 -1.51 0.13 -2.27 0.04 -0.76 0.04 -1.52 0.04 -2.28 0 -0.76 -0.02 -1.52 -0.03 -2.28","m 49.91 78.78 c -0.17 0.3 -0.26 0.63 -0.29 0.96 -0.01 0.32 -0.04 0.71 0.13 0.89 0.15 0.18 0.55 0.01 0.52 -0.28 0 -0.14 -0.07 -0.29 -0.19 -0.38 -0.11 -0.1 -0.3 -0.15 -0.44 -0.05 0.11 -0.15 0.35 -0.15 0.51 -0.06 0.17 0.1 0.29 0.27 0.32 0.47 0.1 0.44 -0.52 0.84 -0.89 0.47 -0.16 -0.17 -0.18 -0.38 -0.19 -0.56 0 -0.18 0.01 -0.36 0.05 -0.53 0.07 -0.35 0.22 -0.69 0.48 -0.93","m 46.35 18.68 c 0.13 -0.01 0.25 -0.02 0.38 -0.03 0.32 -0.03 0.69 -0.03 0.91 0.2 0.1 0.11 0.15 0.25 0.2 0.39 0.03 0.07 0.05 0.15 0.03 0.22 -0.05 0.15 -1.93 0 -2.2 0.02 -0.19 0.01 -1.75 0.25 -1.73 0.44 -0.04 -0.46 0.31 -0.82 0.71 -0.98 0.33 -0.14 0.7 -0.17 1.05 -0.2 0.22 -0.02 0.44 -0.04 0.66 -0.05","m 52.82 18.68 c -0.13 -0.01 -0.25 -0.02 -0.38 -0.03 -0.32 -0.03 -0.69 -0.03 -0.91 0.2 -0.1 0.11 -0.15 0.25 -0.2 0.39 -0.03 0.07 -0.05 0.15 -0.03 0.22 0.05 0.15 1.93 0 2.2 0.02 0.19 0.01 1.75 0.25 1.73 0.44 0.04 -0.46 -0.31 -0.82 -0.71 -0.98 -0.33 -0.14 -0.7 -0.17 -1.05 -0.2 -0.22 -0.02 -0.44 -0.04 -0.66 -0.05","m 44.67 21.28 c 0.05 -0.25 0.26 -0.5 0.53 -0.58 0.12 -0.04 0.25 -0.06 0.38 -0.09 0.13 -0.02 0.23 -0.02 0.34 -0.03 0.22 0 0.45 0.01 0.67 0.06 0.11 0.02 0.24 0.05 0.36 0.1 0.12 0.07 0.26 0.15 0.3 0.28 l -0.03 0.03 c -0.17 -0.14 -0.41 -0.12 -0.63 -0.12 l -0.67 0.02 c -0.23 -0.01 -0.45 0.01 -0.67 0.03 -0.22 0.03 -0.42 0.15 -0.56 0.31 l -0.03 -0.02","m 45.72 21.47 c 0.03 0.05 0.08 0.09 0.13 0.12 0.11 0.07 0.26 0.1 0.39 0.08 0.13 -0.03 0.25 -0.12 0.3 -0.25 0.07 -0.17 0 -0.38 -0.15 -0.49 -0.33 -0.24 -0.92 0.14 -0.67 0.53","m 45.97 21.3 c 0.16 0 0.16 -0.25 0 -0.25 -0.16 0 -0.16 0.25 0 0.25 v 0","m 46.19 21.57 c 0.16 0 0.16 -0.25 0 -0.25 -0.16 0 -0.16 0.25 0 0.25 v 0","m 54.19 21.3 c -0.15 -0.16 -0.34 -0.29 -0.56 -0.31 -0.22 -0.02 -0.44 -0.03 -0.67 -0.03 l -0.67 -0.02 c -0.22 -0.01 -0.46 -0.02 -0.63 0.12 l -0.03 -0.03 c 0.04 -0.14 0.18 -0.22 0.3 -0.28 0.13 -0.05 0.25 -0.08 0.36 -0.1 0.23 -0.05 0.45 -0.06 0.67 -0.06 0.12 0.01 0.22 0.01 0.34 0.03 0.13 0.03 0.26 0.05 0.38 0.09 0.27 0.08 0.48 0.33 0.53 0.58 l -0.03 0.02","m 53.17 21.47 c -0.03 0.05 -0.08 0.09 -0.13 0.12 -0.11 0.07 -0.25 0.1 -0.39 0.08 -0.13 -0.03 -0.25 -0.12 -0.3 -0.25 -0.07 -0.17 0 -0.38 0.15 -0.49 0.33 -0.24 0.92 0.14 0.67 0.53","m 52.92 21.3 c 0.16 0 0.16 -0.25 0 -0.25 -0.16 0 -0.16 0.25 0 0.25 v 0","m 52.7 21.57 c 0.16 0 0.16 -0.25 0 -0.25 -0.16 0 -0.16 0.25 0 0.25 v 0","m 48.61 20.5 c 0.06 0.69 0.11 1.39 0.07 2.09 -0.05 0.7 -0.15 1.38 -0.24 2.06 l -0.08 0.51 c -0.01 0.09 -0.02 0.17 -0.02 0.22 0.01 0.05 0.02 0.07 0.05 0.1 0.07 0.07 0.24 0.1 0.41 0.14 0.16 0.03 0.33 0.06 0.5 0.09 0.33 0.05 0.68 0.07 1.01 0.05 0.16 0 0.28 -0.08 0.34 -0.24 0.06 -0.15 0.06 -0.33 0.06 -0.5 0.04 0.17 0.08 0.34 0.04 0.53 -0.02 0.19 -0.21 0.36 -0.41 0.39 -0.36 0.06 -0.71 0.07 -1.06 0.06 -0.18 -0.01 -0.36 -0.02 -0.53 -0.05 -0.17 -0.03 -0.36 -0.03 -0.57 -0.18 -0.11 -0.07 -0.18 -0.22 -0.19 -0.34 -0.01 -0.12 0 -0.21 0.01 -0.3 l 0.07 -0.52 c 0.1 -0.69 0.21 -1.38 0.33 -2.05 0.1 -0.67 0.12 -1.37 0.22 -2.06","m 47.37 27.49 c 0.23 -0.04 0.3 -0.18 0.49 -0.29 0.18 -0.1 0.38 -0.2 0.6 -0.25 0.22 -0.07 0.46 -0.09 0.71 -0.08 0.03 0 0.06 0 0.09 0.01 0.04 0.01 0.06 0.01 0.06 0.01 l 0.07 0 c 0.05 0 0.11 0 0.18 -0.01 0.14 0 0.33 -0.01 0.55 0.01 0.21 0.03 0.42 0.06 0.62 0.12 0.47 0.09 0.62 0.35 1.1 0.45 l 0.05 0.08 c -0.17 0.11 -0.37 0.16 -0.57 0.18 -0.2 0.01 -0.39 0.01 -0.58 0.01 l -0.57 0.01 -0.57 0.04 c -0.19 0.01 -0.41 -0.02 -0.59 -0.06 -0.18 -0.03 -0.37 -0.05 -0.56 -0.05 -0.19 0 -0.38 0.01 -0.57 0.02 -0.18 0 -0.41 0.02 -0.58 -0.13 l 0.06 -0.07","m 48.75 28.73 c 0.28 0.01 0.56 0.03 0.84 0.03 l 0.85 0.02 0 0.03 c -0.14 0.09 -0.28 0.13 -0.42 0.16 -0.14 0.03 -0.29 0.03 -0.43 0.05 -0.14 -0.02 -0.28 -0.01 -0.43 -0.06 -0.14 -0.04 -0.29 -0.09 -0.41 -0.19 l 0 -0.02","m 41.84 20.09 c -0.22 -0.31 -0.49 -0.57 -0.79 -0.64 -0.29 -0.08 -0.59 0.05 -0.83 0.26 -0.24 0.2 -0.43 0.53 -0.5 0.9 -0.06 0.37 -0.02 0.75 0.09 1.1 0.22 0.71 0.55 1.36 1.01 1.91 0.22 0.27 0.48 0.55 0.74 0.78 0.26 0.23 0.57 0.4 0.95 0.38 l 0.01 0.05 c -0.36 0.19 -0.85 0.11 -1.19 -0.1 -0.36 -0.21 -0.65 -0.47 -0.91 -0.78 -0.5 -0.63 -0.82 -1.4 -0.86 -2.19 -0.02 -0.39 -0.02 -0.78 0 -1.17 0.02 -0.38 0.07 -0.81 0.36 -1.17 0.28 -0.33 0.8 -0.53 1.25 -0.33 0.43 0.19 0.65 0.6 0.71 0.98 l -0.05 0.02","m 40.62 22.36 c -0.27 -0.16 -0.4 -0.48 -0.49 -0.77 -0.08 -0.29 -0.14 -0.63 -0.01 -0.95 0.07 -0.16 0.18 -0.3 0.34 -0.38 0.15 -0.09 0.36 -0.12 0.53 -0.05 0.36 0.14 0.51 0.53 0.51 0.85 0.01 0.33 -0.11 0.63 -0.06 0.89 0.02 0.13 0.1 0.19 0.24 0.27 0.13 0.07 0.27 0.23 0.32 0.39 0.06 0.16 0.08 0.32 0.09 0.47 0.01 0.08 0.01 0.15 0.01 0.24 0 0.09 -0.05 0.19 -0.11 0.25 -0.24 0.19 -0.36 0.48 -0.32 0.79 -0.1 -0.29 0.01 -0.65 0.22 -0.87 0.09 -0.1 0.05 -0.23 0.03 -0.39 -0.02 -0.15 -0.06 -0.29 -0.12 -0.41 -0.06 -0.13 -0.13 -0.21 -0.27 -0.29 -0.07 -0.05 -0.13 -0.06 -0.21 -0.14 -0.07 -0.07 -0.11 -0.16 -0.13 -0.25 -0.07 -0.36 0.05 -0.65 0.03 -0.93 0.01 -0.27 -0.12 -0.55 -0.35 -0.64 -0.22 -0.1 -0.49 0.07 -0.61 0.3 -0.12 0.24 -0.1 0.55 -0.04 0.84 0.05 0.29 0.14 0.59 0.37 0.8","m 41.25 21.93 c -0.01 0.12 -0.02 0.24 -0.02 0.36 -0.01 0.12 0.04 0.23 0.1 0.32 0.14 0.18 0.39 0.25 0.6 0.21 l 0.02 0.12 c -0.25 0.02 -0.53 -0.08 -0.67 -0.3 -0.07 -0.1 -0.11 -0.24 -0.08 -0.36 0.01 -0.12 0.03 -0.24 0.05 -0.36","m 41.32 20.82 c -0.2 -0.08 -0.46 0.05 -0.56 0.26 -0.12 0.21 -0.12 0.47 -0.12 0.72 l -0.04 0 c 0.06 -0.24 0.23 -0.45 0.44 -0.56 -0.21 0.12 -0.36 0.34 -0.4 0.57 l -0.03 0.16 -0.01 -0.16 c -0.02 -0.25 -0.03 -0.52 0.08 -0.76 0.1 -0.24 0.39 -0.44 0.68 -0.35 l -0.04 0.12","m 57.86 20.07 c 0.06 -0.38 0.27 -0.79 0.71 -0.98 0.44 -0.19 0.97 0 1.25 0.33 0.29 0.35 0.34 0.78 0.36 1.17 0.02 0.39 0.02 0.77 0 1.17 -0.04 0.79 -0.36 1.57 -0.86 2.19 -0.27 0.31 -0.56 0.57 -0.91 0.78 -0.35 0.21 -0.84 0.3 -1.19 0.1 l 0.01 -0.05 c 0.39 0.01 0.69 -0.15 0.95 -0.38 0.26 -0.23 0.52 -0.51 0.74 -0.78 0.46 -0.55 0.79 -1.2 1.01 -1.91 0.1 -0.35 0.15 -0.74 0.09 -1.1 -0.06 -0.36 -0.25 -0.7 -0.5 -0.9 -0.24 -0.21 -0.54 -0.34 -0.83 -0.26 -0.29 0.07 -0.57 0.33 -0.79 0.64 l -0.05 -0.02","m 59.13 22.36 c 0.23 -0.21 0.32 -0.51 0.37 -0.8 0.06 -0.29 0.08 -0.6 -0.04 -0.84 -0.12 -0.23 -0.39 -0.4 -0.61 -0.3 -0.23 0.1 -0.35 0.37 -0.35 0.64 -0.02 0.28 0.1 0.58 0.03 0.93 -0.02 0.09 -0.06 0.18 -0.13 0.25 -0.07 0.08 -0.14 0.09 -0.21 0.14 -0.14 0.08 -0.2 0.16 -0.27 0.29 -0.06 0.12 -0.09 0.27 -0.12 0.41 -0.02 0.16 -0.06 0.29 0.03 0.39 0.22 0.22 0.32 0.58 0.22 0.87 0.04 -0.31 -0.08 -0.6 -0.32 -0.79 -0.06 -0.06 -0.11 -0.16 -0.11 -0.25 0 -0.09 0.01 -0.16 0.01 -0.24 0.01 -0.15 0.04 -0.31 0.09 -0.47 0.05 -0.15 0.19 -0.32 0.32 -0.39 0.14 -0.08 0.22 -0.14 0.24 -0.27 0.05 -0.25 -0.06 -0.55 -0.05 -0.89 0 -0.32 0.16 -0.71 0.51 -0.85 0.18 -0.07 0.38 -0.04 0.53 0.05 0.16 0.09 0.27 0.23 0.34 0.38 0.13 0.32 0.07 0.66 -0.01 0.95 -0.09 0.29 -0.22 0.61 -0.49 0.77","m 58.5 21.93 c 0.02 0.12 0.04 0.23 0.05 0.36 0.02 0.12 -0.02 0.25 -0.08 0.36 -0.14 0.22 -0.41 0.32 -0.67 0.3 l 0.02 -0.12 c 0.22 0.04 0.46 -0.03 0.6 -0.21 0.07 -0.09 0.12 -0.2 0.1 -0.32 0 -0.12 -0.01 -0.24 -0.02 -0.36","m 58.38 20.7 c 0.29 -0.1 0.58 0.1 0.68 0.35 0.11 0.24 0.1 0.51 0.08 0.76 l -0.01 0.16 -0.03 -0.16 c -0.04 -0.23 -0.19 -0.45 -0.4 -0.57 0.22 0.11 0.38 0.32 0.44 0.56 l -0.04 0 c 0 -0.25 0 -0.51 -0.12 -0.72 -0.1 -0.21 -0.36 -0.35 -0.56 -0.26 l -0.04 -0.12","m 43.84 31.36 c -0.28 0.97 -0.99 1.76 -1.77 2.36 -0.79 0.61 -1.69 1.05 -2.55 1.54 -0.87 0.48 -1.67 1.03 -2.35 1.77 -0.18 0.17 -0.44 0.33 -0.72 0.36 -0.27 0.03 -0.51 0.01 -0.76 0.02 -0.5 0 -0.99 0.01 -1.48 0.03 -0.98 0.05 -1.96 0.16 -2.89 0.44 -0.93 0.28 -1.8 0.75 -2.58 1.32 -1.57 1.16 -2.72 2.82 -3.41 4.64 -0.7 1.82 -0.96 3.79 -0.95 5.75 0 0.98 0.05 1.97 0.1 2.96 l 0.08 1.49 c 0.02 0.51 0 1.02 -0.05 1.52 -0.2 2.02 -0.83 3.91 -1.12 5.85 -0.32 1.94 -0.47 3.9 -0.46 5.87 0 0.99 -0.05 1.99 -0.08 2.99 l -0.05 1.5 c -0.03 0.51 -0.11 1.02 -0.21 1.51 -0.41 1.99 -1.18 3.83 -1.54 5.74 -0.38 1.92 -0.54 3.89 -0.63 5.85 -0.09 1.97 -0.09 3.94 -0.05 5.92 0.03 1.98 -0.01 4.02 -0.58 6 -0.29 0.98 -0.73 1.93 -1.32 2.77 -0.6 0.86 -1.34 1.52 -1.92 2.29 -0.29 0.38 -0.52 0.77 -0.72 1.21 -0.2 0.44 -0.37 0.91 -0.62 1.38 -0.48 0.92 -1.25 1.72 -2.11 2.26 -0.4 0.27 -0.69 0.56 -0.69 0.91 0 0.17 0.06 0.29 0.18 0.35 0.12 0.07 0.37 0.1 0.59 0.11 0.89 0.04 1.82 -0.35 2.39 -1.04 l 0.79 -0.93 -0.27 1.18 c -0.34 1.45 -0.67 2.9 -0.92 4.36 -0.12 0.73 -0.22 1.46 -0.29 2.2 -0.03 0.37 -0.06 0.73 -0.07 1.1 -0.01 0.18 -0.01 0.37 -0.01 0.55 0 0.19 -0.01 0.37 0.02 0.5 0.03 0.14 0.08 0.22 0.15 0.26 0.07 0.04 0.2 0.04 0.32 0 0.23 -0.08 0.39 -0.36 0.49 -0.69 0.2 -0.69 0.35 -1.43 0.51 -2.15 l 0.45 -2.19 c 0.08 -0.37 0.16 -0.73 0.25 -1.1 0.1 -0.37 0.18 -0.73 0.4 -1.12 l 0.54 -0.98 -0.07 1.13 -0.29 4.58 -0.14 2.29 -0.04 0.57 c -0.01 0.18 -0.01 0.36 0.01 0.53 0.04 0.35 0.19 0.63 0.43 0.64 0.11 0.01 0.25 -0.03 0.36 -0.12 0.11 -0.09 0.19 -0.21 0.25 -0.37 0.12 -0.3 0.16 -0.7 0.21 -1.07 0.1 -0.75 0.15 -1.51 0.2 -2.27 0.1 -1.52 0.22 -3.1 0.83 -4.56 l 0.26 -0.61 0.15 0.64 c 0.09 0.39 0.1 0.73 0.12 1.08 0.01 0.35 0.02 0.7 0.02 1.04 0 0.69 -0.02 1.39 -0.04 2.08 -0.02 0.69 -0.05 1.38 -0.09 2.07 -0.01 0.35 -0.06 0.69 0 0.98 0.05 0.3 0.23 0.51 0.47 0.49 0.25 -0.01 0.52 -0.2 0.62 -0.46 0.13 -0.27 0.15 -0.6 0.16 -0.93 0.02 -0.69 0.05 -1.38 0.09 -2.07 0.08 -1.38 0.2 -2.76 0.37 -4.14 l 0.02 -0.15 0.16 -0.01 c 0.12 -0.01 0.25 0.04 0.33 0.12 0.09 0.08 0.13 0.17 0.17 0.25 0.07 0.17 0.09 0.34 0.09 0.51 l -0.01 0.9 -0.02 1.8 -0.01 0.9 c 0 0.3 -0.03 0.61 0.03 0.85 0.05 0.23 0.27 0.42 0.43 0.37 0.17 -0.04 0.29 -0.31 0.34 -0.58 l 1.08 -7.09 c 0.2 -1.18 0.24 -2.36 0.18 -3.55 -0.04 -1.19 -0.18 -2.38 -0.18 -3.59 0.02 -1.21 0.22 -2.41 0.52 -3.58 0.29 -1.17 0.71 -2.3 1.08 -3.43 0.75 -2.27 1.48 -4.55 2.18 -6.84 0.35 -1.15 0.69 -2.29 0.99 -3.45 0.15 -0.58 0.28 -1.16 0.35 -1.75 0.06 -0.59 0.06 -1.19 0.05 -1.78 -0.02 -1.19 -0.17 -2.39 -0.07 -3.6 0.11 -1.21 0.5 -2.36 0.9 -3.48 0.41 -1.13 0.86 -2.24 1.26 -3.36 0.39 -1.13 0.76 -2.28 0.86 -3.47 l 0.07 0 c -0.09 1.2 -0.45 2.36 -0.84 3.49 -0.39 1.13 -0.84 2.25 -1.24 3.37 -0.39 1.13 -0.78 2.27 -0.88 3.46 -0.09 1.19 0.07 2.38 0.09 3.58 0.02 0.6 0.02 1.2 -0.04 1.8 -0.06 0.6 -0.19 1.19 -0.34 1.77 -0.3 1.16 -0.63 2.31 -0.97 3.46 -0.69 2.29 -1.41 4.58 -2.15 6.86 -0.36 1.14 -0.77 2.27 -1.06 3.42 -0.29 1.15 -0.47 2.34 -0.49 3.52 0 1.18 0.15 2.38 0.19 3.58 0.06 1.2 0.03 2.42 -0.17 3.61 l -1.05 7.12 c -0.03 0.16 -0.07 0.32 -0.16 0.47 -0.08 0.15 -0.22 0.32 -0.43 0.38 -0.21 0.06 -0.43 -0.02 -0.57 -0.15 -0.15 -0.12 -0.24 -0.3 -0.28 -0.47 -0.08 -0.35 -0.04 -0.64 -0.05 -0.94 l 0.01 -0.9 0.01 -1.8 0.01 -0.9 c 0.01 -0.26 -0.11 -0.56 -0.21 -0.52 l 0.18 -0.16 c -0.16 1.37 -0.28 2.74 -0.35 4.11 -0.04 0.69 -0.06 1.37 -0.08 2.06 -0.01 0.35 -0.02 0.73 -0.19 1.09 -0.17 0.37 -0.53 0.67 -0.97 0.69 -0.22 0.01 -0.46 -0.09 -0.62 -0.25 -0.16 -0.17 -0.23 -0.38 -0.27 -0.56 -0.07 -0.39 -0.02 -0.74 -0.01 -1.08 l 0.08 -2.07 c 0.02 -0.69 0.03 -1.38 0.03 -2.06 -0.01 -0.67 0 -1.4 -0.12 -2 l 0.41 0.02 c -0.57 1.38 -0.69 2.9 -0.78 4.42 -0.05 0.76 -0.09 1.53 -0.19 2.3 -0.06 0.38 -0.08 0.76 -0.24 1.18 -0.14 0.4 -0.54 0.83 -1.1 0.79 -0.26 -0.02 -0.51 -0.2 -0.64 -0.41 -0.13 -0.21 -0.18 -0.43 -0.21 -0.64 -0.03 -0.21 -0.03 -0.42 -0.02 -0.62 l 0.03 -0.57 0.13 -2.29 0.27 -4.58 0.47 0.15 c -0.14 0.26 -0.24 0.63 -0.33 0.98 -0.09 0.36 -0.17 0.72 -0.25 1.08 l -0.44 2.19 c -0.15 0.74 -0.3 1.46 -0.51 2.2 -0.11 0.36 -0.31 0.84 -0.81 1.03 -0.23 0.09 -0.5 0.11 -0.76 -0.02 -0.27 -0.13 -0.4 -0.42 -0.44 -0.64 -0.04 -0.23 -0.03 -0.43 -0.03 -0.61 0 -0.19 0 -0.38 0.01 -0.57 0.01 -0.38 0.03 -0.75 0.06 -1.13 0.06 -0.75 0.16 -1.5 0.28 -2.24 0.24 -1.48 0.57 -2.94 0.9 -4.4 l 0.51 0.25 c -0.7 0.83 -1.78 1.3 -2.87 1.26 -0.27 -0.02 -0.53 -0.02 -0.85 -0.18 -0.16 -0.08 -0.3 -0.22 -0.39 -0.39 -0.08 -0.16 -0.12 -0.34 -0.12 -0.5 0 -0.32 0.12 -0.64 0.32 -0.88 0.19 -0.23 0.41 -0.4 0.62 -0.55 0.82 -0.52 1.46 -1.21 1.9 -2.05 0.22 -0.41 0.39 -0.87 0.59 -1.34 0.2 -0.47 0.47 -0.94 0.78 -1.34 0.62 -0.82 1.36 -1.5 1.89 -2.28 0.54 -0.78 0.94 -1.66 1.21 -2.58 0.53 -1.85 0.58 -3.83 0.55 -5.79 -0.04 -1.98 -0.04 -3.98 0.05 -5.96 0.09 -1.99 0.25 -3.98 0.64 -5.96 0.38 -1.99 1.16 -3.84 1.54 -5.74 0.09 -0.48 0.17 -0.95 0.2 -1.43 l 0.06 -1.47 c 0.03 -0.98 0.09 -1.96 0.11 -2.95 0 -2 0.18 -4 0.52 -5.97 0.32 -1.98 0.97 -3.87 1.17 -5.81 0.05 -0.48 0.07 -0.97 0.06 -1.45 l -0.07 -1.48 c -0.05 -0.99 -0.09 -1.99 -0.07 -2.99 0.01 -1.99 0.29 -4.03 1.03 -5.9 0.73 -1.87 1.95 -3.58 3.59 -4.78 0.82 -0.59 1.72 -1.07 2.7 -1.35 0.97 -0.29 1.98 -0.38 2.98 -0.41 0.5 -0.01 1 -0.01 1.49 0 0.25 0 0.5 0.02 0.73 -0.01 0.22 -0.02 0.41 -0.13 0.59 -0.28 0.18 -0.16 0.35 -0.34 0.54 -0.51 0.19 -0.17 0.39 -0.32 0.59 -0.47 0.41 -0.29 0.84 -0.54 1.28 -0.77 0.87 -0.47 1.77 -0.89 2.56 -1.48 0.79 -0.58 1.49 -1.33 1.78 -2.28 l 0.07 0.02","m 15.88 106.78 c 0.3 -0.55 0.75 -1.05 1.29 -1.4 0.27 -0.16 0.55 -0.31 0.83 -0.47 0.28 -0.15 0.54 -0.29 0.8 -0.45 0.51 -0.31 0.97 -0.7 1.28 -1.2 0.3 -0.5 0.46 -1.11 0.29 -1.72 0.34 0.55 0.3 1.29 0.01 1.89 -0.29 0.61 -0.8 1.07 -1.35 1.41 -0.56 0.34 -1.12 0.58 -1.68 0.84 -0.54 0.28 -1.03 0.65 -1.47 1.1","m 18.05 107.99 c 0.33 0.06 0.64 0.1 0.95 0.13 0.31 0.02 0.62 0.03 0.94 0.04 0.32 0.02 0.63 0.01 0.97 0.06 0.34 0.06 0.65 0.17 0.94 0.34 -0.34 0.01 -0.66 0 -0.96 0.01 -0.3 0.02 -0.64 0.04 -0.96 0.03 -0.33 -0.01 -0.66 -0.05 -0.99 -0.14 -0.32 -0.09 -0.64 -0.24 -0.89 -0.47","m 30.82 55.21 c 0.07 1.38 0.15 2.76 0.32 4.12 0.09 0.68 0.2 1.36 0.35 2.03 0.16 0.66 0.37 1.31 0.63 1.94 1.05 2.53 2.89 4.66 4.02 7.24 0.58 1.28 0.92 2.68 1.05 4.08 0.14 1.4 0.08 2.81 -0.08 4.2 -0.15 1.39 -0.44 2.74 -0.66 4.1 l -0.72 4.08 c -1.05 5.42 -1.83 10.88 -2.31 16.39 -0.26 2.75 -0.45 5.5 -0.63 8.26 -0.19 2.75 -0.34 5.51 -0.26 8.26 0.04 1.37 0.15 2.75 0.36 4.1 0.2 1.36 0.53 2.68 0.9 4.01 0.74 2.65 1.69 5.25 2.32 7.97 0.32 1.36 0.56 2.74 0.67 4.13 0.12 1.4 0.09 2.79 0.06 4.18 -0.05 2.77 -0.24 5.53 -0.25 8.28 -0.03 2.75 0.11 5.5 0.62 8.18 0.49 2.69 1.32 5.33 2.12 7.97 0.8 2.64 1.56 5.32 1.95 8.08 0.19 1.38 0.24 2.77 0.2 4.16 -0.06 1.37 -0.22 2.78 0.27 4.08 l -0.06 0.03 c -0.54 -1.3 -0.44 -2.75 -0.42 -4.11 0 -1.38 -0.11 -2.75 -0.32 -4.1 -0.44 -2.71 -1.28 -5.34 -2.12 -7.97 -0.84 -2.63 -1.72 -5.26 -2.26 -8 -0.56 -2.74 -0.69 -5.54 -0.67 -8.31 0.02 -2.78 0.17 -5.54 0.25 -8.29 0.03 -1.38 0.07 -2.75 -0.03 -4.11 -0.1 -1.36 -0.32 -2.71 -0.62 -4.04 -0.61 -2.67 -1.49 -5.29 -2.2 -7.98 -0.35 -1.34 -0.66 -2.7 -0.84 -4.08 -0.19 -1.38 -0.27 -2.77 -0.29 -4.16 -0.04 -2.78 0.2 -5.54 0.39 -8.29 l 0.63 -8.26 c 0.24 -2.75 0.48 -5.51 0.8 -8.25 0.31 -2.75 0.73 -5.49 1.18 -8.21 l 0.69 -4.08 c 0.22 -1.36 0.49 -2.72 0.66 -4.08 0.34 -2.7 0.25 -5.5 -0.86 -7.99 -1.07 -2.5 -2.84 -4.7 -3.87 -7.31 -0.25 -0.65 -0.46 -1.32 -0.59 -2.01 -0.13 -0.68 -0.22 -1.37 -0.28 -2.07 -0.13 -1.38 -0.15 -2.77 -0.17 -4.15 l 0.07 0","m 42.34 183.62 c -0.11 1.97 -0.6 3.91 -1.34 5.75 -0.19 0.46 -0.4 0.91 -0.63 1.34 -0.22 0.44 -0.51 0.86 -0.74 1.27 -0.23 0.4 -0.4 0.84 -0.28 1.23 0.12 0.38 0.63 0.72 0.96 0.47 l 0.12 -0.09 0.06 0.13 c 0.1 0.23 0.36 0.37 0.62 0.39 0.26 0.02 0.53 -0.08 0.66 -0.28 l 0.1 -0.15 0.12 0.16 c 0.37 0.5 1.24 0.49 1.59 0.06 l 0.14 -0.17 0.19 0.16 c 0.36 0.31 0.78 0.55 1.15 0.51 0.15 -0.01 0.32 -0.11 0.42 -0.24 0.1 -0.14 0.12 -0.26 0.07 -0.34 l 0.63 -0.3 c 0.17 0.32 0.52 0.52 0.91 0.58 0.39 0.06 0.79 -0.03 1.11 -0.24 0.67 -0.43 1.07 -1.3 1.16 -2.18 0.12 -0.88 -0.14 -1.79 -0.44 -2.7 -0.31 -0.91 -0.68 -1.85 -0.73 -2.84 l 0.07 -0.01 c 0.24 0.94 0.71 1.77 1.12 2.66 0.42 0.88 0.77 1.88 0.71 2.95 -0.02 0.53 -0.15 1.05 -0.38 1.54 -0.23 0.49 -0.59 0.94 -1.08 1.25 -0.5 0.32 -1.12 0.41 -1.68 0.3 -0.56 -0.1 -1.13 -0.45 -1.4 -1.01 l 0.63 -0.3 c 0.08 0.19 0.09 0.41 0.05 0.59 -0.05 0.19 -0.14 0.34 -0.26 0.47 -0.23 0.25 -0.54 0.41 -0.89 0.42 -0.32 0 -0.62 -0.1 -0.86 -0.25 -0.24 -0.15 -0.45 -0.33 -0.63 -0.53 l 0.33 -0.01 c -0.32 0.3 -0.75 0.41 -1.15 0.36 -0.39 -0.04 -0.77 -0.25 -1 -0.58 l 0.22 0 c -0.22 0.29 -0.58 0.39 -0.9 0.35 -0.32 -0.03 -0.65 -0.21 -0.81 -0.52 l 0.18 0.04 c -0.24 0.19 -0.58 0.17 -0.82 0.05 -0.25 -0.12 -0.45 -0.33 -0.58 -0.58 -0.24 -0.55 -0.05 -1.12 0.14 -1.58 0.42 -0.91 0.81 -1.76 1.19 -2.65 0.77 -1.77 1.36 -3.61 1.89 -5.5 l 0.07 0.01","m 48.86 188.15 c -0.41 -1.7 -0.49 -3.49 -0.37 -5.23 0.02 -0.43 0.03 -0.86 0 -1.29 -0.02 -0.42 -0.1 -0.83 -0.19 -1.26 -0.18 -0.85 -0.4 -1.68 -0.62 -2.53 -0.44 -1.68 -0.92 -3.39 -1.14 -5.14 -0.25 -1.74 -0.38 -3.49 -0.45 -5.24 -0.02 -0.44 -0.03 -0.87 -0.01 -1.33 0.03 -0.45 0.1 -0.9 0.2 -1.33 0.2 -0.87 0.51 -1.7 0.79 -2.52 0.29 -0.82 0.56 -1.64 0.7 -2.49 0.15 -0.85 0.18 -1.72 0.16 -2.58 -0.05 -1.74 -0.41 -3.45 -0.8 -5.14 -0.2 -0.85 -0.39 -1.7 -0.61 -2.54 -0.22 -0.84 -0.44 -1.69 -0.58 -2.57 -0.07 -0.44 -0.12 -0.88 -0.12 -1.33 0 -0.45 0.04 -0.9 0.1 -1.34 0.11 -0.88 0.33 -1.74 0.57 -2.59 0.48 -1.69 1.07 -3.33 1.36 -5.02 0.29 -1.69 0.37 -3.42 0.23 -5.13 -0.07 -0.85 -0.19 -1.7 -0.36 -2.54 -0.18 -0.87 -0.29 -1.76 -0.34 -2.65 -0.21 -3.57 0.54 -7.02 0.76 -10.48 0.27 -3.47 0.35 -6.96 0.25 -10.44 l 0.07 0 c 0.31 3.48 0.38 6.98 0.22 10.48 -0.08 1.75 -0.26 3.5 -0.41 5.23 -0.15 1.73 -0.29 3.46 -0.17 5.17 0.05 0.86 0.16 1.7 0.34 2.54 0.18 0.87 0.31 1.75 0.37 2.64 0.12 1.77 0.02 3.56 -0.31 5.3 -0.32 1.76 -0.96 3.41 -1.47 5.06 -0.25 0.83 -0.48 1.66 -0.63 2.5 -0.07 0.42 -0.13 0.85 -0.14 1.27 -0.01 0.42 0.02 0.85 0.07 1.28 0.11 0.85 0.3 1.7 0.5 2.55 l 0.56 2.56 c 0.37 1.71 0.7 3.43 0.8 5.19 0.04 0.88 0.01 1.76 -0.12 2.64 -0.11 0.88 -0.36 1.73 -0.62 2.57 -0.26 0.84 -0.53 1.66 -0.69 2.5 -0.08 0.42 -0.14 0.84 -0.14 1.26 -0.01 0.41 0.03 0.85 0.05 1.28 0.08 1.73 0.27 3.46 0.48 5.19 0.19 1.72 0.63 3.39 1.05 5.09 0.21 0.85 0.4 1.71 0.55 2.57 0.07 0.43 0.15 0.88 0.15 1.33 0.01 0.45 -0.01 0.89 -0.05 1.33 -0.07 0.87 -0.16 1.73 -0.14 2.6 0.01 0.87 0.09 1.73 0.22 2.6 l -0.07 0.01","m 21.85 99 c 0.07 -0.62 0.16 -1.23 0.26 -1.84 0.1 -0.61 0.22 -1.22 0.33 -1.83 0.13 -0.6 0.25 -1.21 0.39 -1.81 0.14 -0.6 0.28 -1.21 0.45 -1.8 -0.07 0.62 -0.16 1.23 -0.26 1.84 -0.1 0.61 -0.22 1.22 -0.33 1.83 -0.13 0.6 -0.25 1.21 -0.39 1.81 -0.14 0.6 -0.28 1.2 -0.45 1.8","m 22.32 98.79 c -0.01 -0.23 0.01 -0.44 0.03 -0.66 0.02 -0.22 0.06 -0.43 0.1 -0.64 0.05 -0.21 0.09 -0.42 0.16 -0.63 0.06 -0.21 0.13 -0.42 0.22 -0.62 0.01 0.22 -0.01 0.44 -0.03 0.66 -0.02 0.22 -0.06 0.43 -0.1 0.65 -0.05 0.21 -0.09 0.43 -0.16 0.64 -0.06 0.21 -0.13 0.42 -0.22 0.62","m 35.27 56.72 c -0.18 0.01 -0.36 0.03 -0.53 0.06 -0.17 0.03 -0.35 0.06 -0.48 0.14 -0.28 0.16 -0.1 0.49 0.22 0.58 0.32 0.12 0.66 0.21 0.97 0.12 0.15 -0.04 0.28 -0.14 0.36 -0.28 0.08 -0.14 0.1 -0.33 0 -0.48 0.15 0.11 0.18 0.35 0.12 0.53 -0.07 0.18 -0.22 0.35 -0.41 0.42 -0.39 0.15 -0.78 0.05 -1.13 -0.07 -0.17 -0.07 -0.38 -0.19 -0.46 -0.41 -0.04 -0.11 -0.05 -0.24 0.01 -0.35 0.05 -0.11 0.15 -0.19 0.24 -0.23 0.38 -0.15 0.75 -0.1 1.1 -0.03","m 34.8 57.25 c -0.04 -0.03 -0.08 -0.09 -0.03 -0.14 0.03 -0.05 0.09 -0.08 0.14 -0.1 0.12 -0.04 0.24 -0.02 0.35 0.06 0.06 0.04 0.09 0.15 0.04 0.22 -0.06 0.07 -0.13 0.07 -0.18 0.06 -0.11 0 -0.22 -0.04 -0.31 -0.1 z m 0 0 c 0.09 0.05 0.2 0.07 0.3 0.04 0.11 -0.02 0.12 -0.08 0.07 -0.12 -0.06 -0.05 -0.16 -0.09 -0.25 -0.09 -0.05 0 -0.1 0.01 -0.14 0.04 -0.04 0.04 -0.02 0.1 0.02 0.13","m 39.48 87.14 c 1.04 0.79 1.91 1.79 2.65 2.87 0.73 1.09 1.33 2.26 1.67 3.53 -0.71 -1.1 -1.37 -2.19 -2.09 -3.25 -0.71 -1.07 -1.48 -2.09 -2.23 -3.15","m 45.88 137.03 c -0.3 0.22 -0.69 0.27 -1.07 0.24 -0.38 -0.05 -0.74 -0.2 -1.05 -0.44 -0.62 -0.46 -1.01 -1.12 -1.36 -1.74 -0.7 -1.27 -1.19 -2.66 -1.35 -4.09 0.54 1.33 1.09 2.62 1.78 3.85 0.34 0.62 0.68 1.23 1.17 1.68 0.48 0.43 1.17 0.73 1.87 0.5","m 41.12 134.53 c -0.06 0.68 -0.54 1.31 -1.17 1.64 -0.63 0.32 -1.42 0.34 -2.01 -0.02 0.67 0.06 1.29 -0.04 1.84 -0.32 0.55 -0.28 0.99 -0.73 1.34 -1.3","m 44.37 141.5 c -0.01 0.44 -0.15 0.88 -0.35 1.28 -0.2 0.4 -0.49 0.77 -0.81 1.09 -0.66 0.63 -1.47 1.07 -2.3 1.4 l 0.13 -0.33 c 0.67 1.38 1.14 2.85 1.39 4.35 l -0.34 -0.02 c 0.29 -0.78 0.52 -1.59 0.69 -2.41 -0.01 0.85 -0.13 1.7 -0.36 2.52 l -0.17 0.63 -0.17 -0.65 c -0.37 -1.45 -0.87 -2.86 -1.49 -4.22 l -0.11 -0.24 0.24 -0.09 c 0.8 -0.31 1.58 -0.67 2.24 -1.21 0.65 -0.53 1.19 -1.24 1.4 -2.1","m 45.74 194.18 c -0.09 -0.31 -0.15 -0.64 -0.1 -0.99 0.05 -0.34 0.19 -0.63 0.33 -0.89 0.14 -0.26 0.28 -0.51 0.35 -0.78 0.07 -0.27 0.08 -0.57 -0.07 -0.83 0.2 0.23 0.25 0.56 0.22 0.86 -0.02 0.31 -0.13 0.6 -0.21 0.88 -0.09 0.28 -0.16 0.55 -0.15 0.8 0.01 0.25 0.1 0.49 0.22 0.73 l -0.59 0.23","m 43.57 194.1 c 0 -0.14 0.01 -0.29 0.04 -0.44 0.03 -0.15 0.1 -0.3 0.19 -0.42 0.18 -0.24 0.4 -0.39 0.54 -0.64 -0.08 0.27 -0.27 0.5 -0.38 0.73 -0.11 0.23 -0.07 0.47 -0.01 0.74 l -0.38 0.03","m 41.75 193.98 c -0.03 -0.34 0.11 -0.63 0.27 -0.87 0.16 -0.25 0.34 -0.47 0.45 -0.73 -0.08 0.28 -0.23 0.53 -0.34 0.79 -0.11 0.25 -0.19 0.53 -0.13 0.77 l -0.25 0.04","m 40.31 193.82 c -0.01 -0.18 0.02 -0.35 0.08 -0.51 0.06 -0.17 0.19 -0.28 0.29 -0.42 0.22 -0.25 0.45 -0.49 0.58 -0.8 -0.11 0.31 -0.33 0.58 -0.53 0.83 -0.09 0.13 -0.2 0.26 -0.25 0.41 -0.05 0.15 -0.07 0.31 -0.05 0.46 l -0.13 0.01","m 46.23 192.84 c 0.25 -0.15 0.55 -0.22 0.85 -0.25 0.3 -0.03 0.6 0 0.89 0.05 l -0.14 0.08 c 0.03 -0.07 0.01 -0.18 -0.04 -0.26 -0.06 -0.08 -0.16 -0.14 -0.27 -0.18 -0.23 -0.08 -0.49 -0.08 -0.75 0 0.21 -0.17 0.51 -0.24 0.8 -0.18 0.14 0.02 0.29 0.09 0.4 0.22 0.11 0.13 0.16 0.31 0.09 0.49 l -0.04 0.1 -0.1 -0.02 c -0.28 -0.05 -0.56 -0.09 -0.84 -0.1 -0.28 -0.01 -0.56 0.01 -0.85 0.05","m 62.68 37.79 c -2.05 0.67 -4.22 0.92 -6.36 1.07 l -3.22 0.22 c -0.27 0.02 -0.53 0.04 -0.75 0.12 -0.23 0.07 -0.4 0.22 -0.57 0.42 -0.17 0.19 -0.34 0.43 -0.6 0.6 -0.27 0.18 -0.58 0.21 -0.83 0.25 l -0.02 0 h -0.02 l -0.13 0 h -0.02 l -0.02 0 c -0.25 -0.05 -0.56 -0.08 -0.83 -0.25 -0.26 -0.18 -0.43 -0.41 -0.6 -0.6 -0.17 -0.2 -0.34 -0.34 -0.57 -0.42 -0.23 -0.08 -0.49 -0.1 -0.75 -0.11 -1.07 -0.08 -2.14 -0.13 -3.22 -0.22 -1.07 -0.08 -2.15 -0.18 -3.22 -0.34 -1.07 -0.17 -2.12 -0.4 -3.15 -0.73 1.05 0.25 2.1 0.45 3.17 0.56 1.07 0.12 2.14 0.19 3.21 0.24 1.07 0.04 2.15 0.1 3.22 0.16 0.27 0.02 0.55 0.03 0.84 0.12 0.29 0.08 0.55 0.3 0.72 0.51 0.18 0.21 0.35 0.41 0.54 0.53 0.19 0.12 0.43 0.15 0.71 0.2 l -0.03 0 0.13 0 -0.03 0 c 0.28 -0.05 0.52 -0.07 0.71 -0.2 0.19 -0.12 0.35 -0.33 0.54 -0.53 0.18 -0.21 0.43 -0.42 0.72 -0.51 0.29 -0.09 0.57 -0.11 0.84 -0.12 1.08 -0.07 2.15 -0.12 3.22 -0.17 1.07 -0.05 2.14 -0.12 3.21 -0.24 1.07 -0.11 2.12 -0.31 3.17 -0.56","m 53.66 97.91 c 0 0.79 -0.05 1.58 -0.07 2.37 -0.04 0.79 -0.07 1.58 -0.2 2.38 -0.14 0.79 -0.36 1.62 -0.92 2.31 -0.54 0.7 -1.46 1.07 -2.29 1.13 -0.4 0.03 -0.87 0.04 -1.32 -0.15 -0.44 -0.18 -0.79 -0.51 -1.03 -0.86 -0.25 -0.36 -0.43 -0.74 -0.57 -1.12 -0.15 -0.38 -0.26 -0.77 -0.36 -1.16 -0.4 -1.57 -0.45 -3.16 -0.45 -4.74 0.27 1.56 0.5 3.12 0.97 4.59 0.25 0.72 0.51 1.47 0.94 2.04 0.21 0.28 0.47 0.51 0.76 0.62 0.29 0.12 0.63 0.12 1.01 0.08 0.73 -0.05 1.4 -0.32 1.85 -0.86 0.47 -0.53 0.71 -1.26 0.89 -2 0.17 -0.75 0.27 -1.53 0.39 -2.31 0.13 -0.78 0.25 -1.56 0.4 -2.33","m 55.74 28.46 c -0.38 0.77 -0.9 1.45 -1.45 2.09 -0.56 0.63 -1.12 1.26 -1.76 1.82 -0.64 0.55 -1.38 1.02 -2.22 1.17 -0.82 0.16 -1.75 0.02 -2.39 -0.55 0.65 0.55 1.57 0.66 2.37 0.49 0.82 -0.17 1.54 -0.65 2.15 -1.21 0.61 -0.56 1.16 -1.21 1.7 -1.85 0.53 -0.65 1.01 -1.33 1.36 -2.08 l 0.23 0.11","m 45.94 32.77 c 0.72 2.1 1.54 4.16 2.45 6.17 l -0.35 0.15 c -0.8 -2.07 -1.51 -4.18 -2.11 -6.31","m 51.78 39.11 c 0.69 -1.55 1.22 -3.17 1.57 -4.85 -0.23 1.69 -0.64 3.37 -1.22 4.99 l -0.35 -0.14","m 49.66 34.53 c -0.05 0.28 0.02 0.56 0.18 0.76 0.16 0.2 0.39 0.33 0.64 0.37 l 0.22 0.03 -0.14 0.17 c -0.08 0.1 -0.16 0.2 -0.25 0.3 -0.09 0.11 -0.16 0.16 -0.16 0.26 -0.02 0.26 -0.04 0.52 -0.08 0.78 -0.05 -0.26 -0.08 -0.52 -0.11 -0.77 -0.03 -0.17 0.1 -0.33 0.17 -0.41 0.08 -0.11 0.16 -0.21 0.24 -0.31 l 0.08 0.2 c -0.32 -0.04 -0.61 -0.23 -0.77 -0.5 -0.16 -0.27 -0.17 -0.62 -0.01 -0.87","m 50.33 45.99 c 0.24 2.12 0.33 4.26 0.38 6.39 0 1.07 -0.03 2.15 -0.23 3.22 -0.19 1.06 -0.58 2.12 -1.24 2.97 0.49 -0.96 0.72 -1.99 0.85 -3.03 0.11 -1.04 0.13 -2.1 0.12 -3.16 -0.03 -2.13 -0.03 -4.25 0.13 -6.39","m 50.54 54.43 c 0.05 1.51 0.61 3.03 1.58 4.25 -1.07 -1.13 -1.78 -2.63 -1.96 -4.22 l 0.38 -0.03","m 40.45 39.98 c -0.57 -0.21 -1.16 -0.3 -1.76 -0.34 -0.59 -0.03 -1.19 -0.02 -1.8 -0.01 l 0.08 -0.36 c 0.48 0.23 0.93 0.52 1.33 0.86 l 0.23 0.2 -0.28 0.09 c -0.35 0.11 -0.7 0.26 -1.02 0.45 -0.32 0.19 -0.63 0.42 -0.92 0.69 0.21 -0.32 0.48 -0.62 0.8 -0.86 0.31 -0.24 0.66 -0.45 1.03 -0.59 l -0.05 0.28 c -0.41 -0.3 -0.84 -0.56 -1.29 -0.78 l -0.74 -0.36 0.82 0 c 0.6 0 1.22 0 1.83 0.1 0.61 0.09 1.22 0.27 1.73 0.62","m 61.02 40.05 c 0.39 -0.18 0.8 -0.32 1.23 -0.4 0.42 -0.09 0.86 -0.13 1.29 -0.12 l 0.32 0.01 -0.25 0.21 -0.63 0.53 -0.07 -0.22 c 0.48 0.05 0.98 0.11 1.45 0.25 0.47 0.14 0.94 0.36 1.28 0.72 -0.82 -0.56 -1.8 -0.63 -2.76 -0.72 l -0.3 -0.03 0.23 -0.19 0.63 -0.53 0.07 0.21 c -0.42 -0.02 -0.84 0 -1.26 0.04 -0.42 0.05 -0.84 0.13 -1.25 0.23","m 47.41 126.79 c -1.35 -3.92 -2.24 -7.97 -2.94 -12.03 0.83 4.04 1.84 8.06 3.29 11.9 l -0.35 0.13","m 35.87 62.19 c 0.18 0.24 0.35 0.49 0.57 0.65 0.11 0.08 0.22 0.13 0.36 0.15 0.13 0.02 0.34 0.07 0.46 0.2 0.24 0.27 0.28 0.57 0.45 0.78 0.16 0.22 0.4 0.39 0.69 0.48 -0.3 0.01 -0.61 -0.13 -0.83 -0.36 -0.23 -0.23 -0.31 -0.56 -0.48 -0.73 -0.08 -0.09 -0.18 -0.12 -0.33 -0.15 -0.15 -0.04 -0.32 -0.11 -0.43 -0.23 -0.24 -0.23 -0.36 -0.51 -0.44 -0.8","m 46.34 166.17 c -0.52 -1.14 -0.88 -2.34 -1.07 -3.56 0.32 1.19 0.79 2.34 1.4 3.39 l -0.33 0.17","m 40.1 69.32 c 0.62 -0.22 1.19 -0.53 1.72 -0.91 0.53 -0.37 1.03 -0.79 1.52 -1.21 0.5 -0.42 1 -0.85 1.55 -1.23 0.54 -0.38 1.12 -0.72 1.75 -0.93 -0.56 0.34 -1.08 0.73 -1.58 1.16 l -1.48 1.29 c -0.51 0.42 -1.03 0.84 -1.61 1.17 -0.58 0.33 -1.21 0.59 -1.87 0.66","m 50.21 69.48 c 0.05 0.67 0.08 1.34 0.09 2.01 0.01 0.67 0 1.34 -0.01 2.01 -0.03 0.67 -0.05 1.34 -0.1 2.01 -0.05 0.67 -0.11 1.34 -0.2 2 -0.01 -0.67 0 -1.34 0.01 -2.01 l 0.04 -2.01 0.07 -2.01 c 0.03 -0.67 0.06 -1.34 0.1 -2.01","m 50.11 81.94 c 0.05 0.88 0.07 1.77 0.08 2.65 0.02 0.89 0.01 1.77 0.02 2.66 -0.01 0.88 -0.02 1.77 -0.04 2.65 -0.02 0.88 -0.05 1.77 -0.11 2.65 -0.05 -0.89 -0.07 -1.77 -0.09 -2.66 -0.02 -0.89 -0.01 -1.77 -0.02 -2.65 0.01 -0.88 0.02 -1.77 0.04 -2.65 0.02 -0.88 0.05 -1.77 0.11 -2.65","m 26.56 74.48 c -0.14 0.33 -0.31 0.64 -0.49 0.95 -0.18 0.31 -0.37 0.59 -0.54 0.89 -0.35 0.59 -0.65 1.18 -0.64 1.9 -0.15 -0.33 -0.18 -0.72 -0.1 -1.08 0.08 -0.36 0.23 -0.7 0.41 -1.01 0.38 -0.61 0.83 -1.14 1.35 -1.64","m 21.69 101.92 c 0.03 -0.08 0.09 -0.14 0.15 -0.19 0.06 -0.05 0.14 -0.08 0.22 -0.09 0.08 -0.01 0.16 -0.02 0.23 0.01 0.08 0.02 0.15 0.05 0.21 0.12 -0.08 0.04 -0.15 0.06 -0.21 0.08 -0.06 0.02 -0.13 0.03 -0.19 0.05 -0.06 0.01 -0.12 0.02 -0.19 0.03 -0.07 0.01 -0.14 0.01 -0.22 0.01","m 30.16 49.01 c 0.02 0.57 0.02 1.14 0.06 1.7 0.03 0.57 0.07 1.13 0.15 1.69 0.15 1.11 0.39 2.21 0.86 3.22 0.44 1.01 1.13 1.91 1.97 2.63 0.84 0.72 1.85 1.26 2.95 1.56 -0.57 -0.06 -1.13 -0.22 -1.66 -0.43 -0.53 -0.23 -1.03 -0.52 -1.5 -0.87 -0.93 -0.7 -1.68 -1.65 -2.16 -2.72 -0.48 -1.07 -0.72 -2.22 -0.79 -3.37 -0.08 -1.15 -0.02 -2.29 0.13 -3.43","m 29.57 72.49 c -0.46 0.54 -1.1 0.91 -1.78 1.12 -0.68 0.2 -1.42 0.26 -2.11 0.07 0.7 -0.08 1.36 -0.19 2.01 -0.39 0.65 -0.19 1.26 -0.47 1.88 -0.8","m 36.44 65.62 c 0.2 0.3 0.42 0.55 0.68 0.75 0.26 0.21 0.55 0.36 0.89 0.49 -0.36 0.05 -0.74 -0.09 -1.03 -0.31 -0.29 -0.23 -0.51 -0.57 -0.54 -0.93","m 56.3 28.3 c -0.02 0.76 -0.03 1.52 -0.04 2.28 0 0.76 0 1.52 0.04 2.28 0.02 0.76 0.07 1.52 0.13 2.27 0.06 0.76 0.15 1.51 0.26 2.27 -0.21 -0.73 -0.34 -1.49 -0.45 -2.25 -0.1 -0.76 -0.16 -1.52 -0.19 -2.28 -0.02 -0.76 -0.02 -1.53 0.02 -2.29 0.04 -0.76 0.11 -1.52 0.23 -2.28","m 56.23 31.34 c 0.29 0.95 1 1.7 1.78 2.28 0.79 0.59 1.69 1.01 2.56 1.48 0.44 0.24 0.87 0.49 1.28 0.77 0.2 0.15 0.4 0.3 0.59 0.47 0.19 0.17 0.36 0.35 0.54 0.51 0.18 0.16 0.37 0.27 0.59 0.28 0.22 0.02 0.48 0 0.73 0.01 0.5 -0.01 0.99 -0.01 1.49 0 1 0.03 2 0.12 2.98 0.41 0.97 0.28 1.88 0.76 2.7 1.35 1.64 1.19 2.86 2.9 3.59 4.78 0.75 1.88 1.03 3.91 1.03 5.9 0.01 1 -0.03 1.99 -0.07 2.99 l -0.07 1.48 c -0.01 0.48 0.01 0.97 0.06 1.45 0.2 1.93 0.85 3.83 1.17 5.81 0.34 1.97 0.52 3.97 0.52 5.97 0.01 0.99 0.07 1.97 0.11 2.95 l 0.06 1.47 c 0.03 0.48 0.1 0.95 0.2 1.43 0.38 1.9 1.16 3.75 1.54 5.74 0.39 1.97 0.55 3.97 0.64 5.96 0.09 1.99 0.09 3.98 0.05 5.96 -0.03 1.97 0.02 3.94 0.55 5.79 0.27 0.92 0.67 1.8 1.21 2.58 0.53 0.78 1.27 1.45 1.89 2.28 0.31 0.41 0.58 0.88 0.78 1.34 0.2 0.47 0.37 0.93 0.59 1.34 0.44 0.83 1.08 1.52 1.9 2.05 0.21 0.15 0.43 0.31 0.62 0.55 0.2 0.23 0.32 0.55 0.32 0.88 0 0.16 -0.03 0.34 -0.12 0.5 -0.08 0.16 -0.23 0.31 -0.39 0.39 -0.32 0.16 -0.58 0.16 -0.85 0.18 -1.09 0.04 -2.17 -0.43 -2.87 -1.26 l 0.51 -0.25 c 0.33 1.45 0.66 2.91 0.9 4.4 0.12 0.74 0.22 1.49 0.28 2.24 0.03 0.38 0.05 0.75 0.07 1.13 0.01 0.19 0.01 0.38 0.01 0.57 0 0.19 0.01 0.38 -0.03 0.61 -0.04 0.22 -0.17 0.51 -0.44 0.64 -0.26 0.13 -0.54 0.11 -0.76 0.02 -0.5 -0.19 -0.7 -0.67 -0.81 -1.03 -0.21 -0.74 -0.36 -1.47 -0.51 -2.2 l -0.44 -2.19 c -0.08 -0.36 -0.16 -0.72 -0.25 -1.08 -0.09 -0.35 -0.19 -0.72 -0.33 -0.98 l 0.47 -0.15 0.27 4.58 0.13 2.29 0.03 0.57 c 0.01 0.2 0.01 0.41 -0.02 0.62 -0.03 0.21 -0.08 0.43 -0.21 0.64 -0.12 0.21 -0.37 0.39 -0.64 0.41 -0.55 0.04 -0.95 -0.39 -1.1 -0.79 -0.15 -0.41 -0.18 -0.79 -0.24 -1.18 -0.1 -0.77 -0.14 -1.54 -0.19 -2.3 -0.09 -1.52 -0.21 -3.04 -0.78 -4.42 l 0.41 -0.02 c -0.12 0.6 -0.12 1.33 -0.12 2 0 0.69 0.01 1.37 0.03 2.06 l 0.08 2.07 c 0.01 0.34 0.06 0.69 -0.01 1.08 -0.04 0.19 -0.11 0.4 -0.27 0.56 -0.15 0.17 -0.39 0.26 -0.62 0.25 -0.45 -0.02 -0.81 -0.32 -0.97 -0.69 -0.17 -0.36 -0.18 -0.74 -0.19 -1.09 -0.02 -0.69 -0.04 -1.38 -0.08 -2.06 -0.07 -1.37 -0.19 -2.75 -0.35 -4.11 l 0.18 0.16 c -0.1 -0.04 -0.23 0.26 -0.21 0.52 l 0.01 0.9 0.01 1.8 0.01 0.9 c -0.01 0.3 0.03 0.59 -0.05 0.94 -0.04 0.17 -0.14 0.35 -0.28 0.47 -0.14 0.12 -0.36 0.2 -0.57 0.15 -0.21 -0.05 -0.35 -0.22 -0.43 -0.38 -0.08 -0.16 -0.12 -0.32 -0.16 -0.47 l -1.05 -7.12 c -0.19 -1.19 -0.23 -2.41 -0.17 -3.61 0.05 -1.2 0.2 -2.4 0.19 -3.58 -0.02 -1.19 -0.2 -2.37 -0.49 -3.52 -0.28 -1.16 -0.7 -2.28 -1.06 -3.42 -0.74 -2.28 -1.46 -4.56 -2.15 -6.86 -0.34 -1.15 -0.68 -2.3 -0.97 -3.46 -0.15 -0.58 -0.28 -1.17 -0.34 -1.77 -0.06 -0.6 -0.06 -1.21 -0.04 -1.8 0.02 -1.2 0.18 -2.39 0.09 -3.58 -0.1 -1.19 -0.48 -2.33 -0.88 -3.46 -0.4 -1.13 -0.85 -2.24 -1.24 -3.37 -0.39 -1.13 -0.75 -2.29 -0.84 -3.49 l 0.07 0 c 0.1 1.19 0.46 2.34 0.86 3.47 0.4 1.13 0.85 2.24 1.26 3.36 0.4 1.13 0.8 2.28 0.9 3.48 0.1 1.21 -0.06 2.4 -0.07 3.6 -0.01 0.6 -0.01 1.19 0.05 1.78 0.06 0.59 0.19 1.17 0.35 1.75 0.3 1.16 0.64 2.3 0.99 3.45 0.7 2.29 1.44 4.57 2.18 6.84 0.37 1.14 0.79 2.26 1.08 3.43 0.3 1.17 0.49 2.37 0.52 3.58 0.01 1.22 -0.14 2.4 -0.18 3.59 -0.05 1.19 -0.01 2.38 0.18 3.55 l 1.08 7.09 c 0.05 0.27 0.17 0.55 0.34 0.58 0.17 0.05 0.39 -0.13 0.43 -0.37 0.06 -0.24 0.03 -0.55 0.03 -0.85 l -0.01 -0.9 -0.02 -1.8 -0.01 -0.9 c 0 -0.17 0.02 -0.34 0.09 -0.51 0.03 -0.09 0.08 -0.18 0.17 -0.25 0.08 -0.08 0.22 -0.13 0.33 -0.12 l 0.16 0.01 0.02 0.15 c 0.17 1.37 0.29 2.75 0.37 4.14 0.04 0.69 0.07 1.38 0.09 2.07 0.01 0.34 0.03 0.67 0.16 0.93 0.11 0.26 0.38 0.45 0.63 0.46 0.25 0.01 0.42 -0.19 0.47 -0.49 0.06 -0.3 0.02 -0.64 0 -0.98 -0.04 -0.69 -0.07 -1.38 -0.09 -2.07 -0.02 -0.69 -0.04 -1.38 -0.04 -2.08 0 -0.35 0.01 -0.69 0.02 -1.04 0.02 -0.35 0.03 -0.69 0.12 -1.08 l 0.15 -0.64 0.26 0.61 c 0.61 1.46 0.74 3.04 0.83 4.56 0.05 0.76 0.1 1.52 0.2 2.27 0.06 0.37 0.09 0.76 0.21 1.07 0.06 0.15 0.14 0.28 0.25 0.37 0.11 0.09 0.25 0.14 0.36 0.12 0.24 -0.02 0.39 -0.29 0.43 -0.64 0.02 -0.17 0.02 -0.35 0.01 -0.53 l -0.04 -0.57 -0.14 -2.29 -0.29 -4.58 -0.07 -1.13 0.54 0.98 c 0.22 0.4 0.3 0.75 0.4 1.12 0.09 0.37 0.18 0.73 0.25 1.1 l 0.45 2.19 c 0.15 0.72 0.31 1.46 0.51 2.15 0.1 0.33 0.26 0.61 0.49 0.69 0.12 0.05 0.25 0.04 0.32 0 0.07 -0.04 0.13 -0.12 0.15 -0.26 0.03 -0.14 0.02 -0.32 0.02 -0.5 0 -0.18 0 -0.37 -0.01 -0.55 -0.01 -0.37 -0.04 -0.73 -0.07 -1.1 -0.06 -0.73 -0.16 -1.47 -0.29 -2.2 -0.24 -1.46 -0.58 -2.91 -0.92 -4.36 l -0.27 -1.18 0.79 0.93 c 0.58 0.68 1.5 1.08 2.39 1.04 0.22 -0.01 0.47 -0.04 0.59 -0.11 0.12 -0.06 0.18 -0.18 0.18 -0.35 0.01 -0.36 -0.28 -0.64 -0.69 -0.91 -0.86 -0.54 -1.62 -1.33 -2.11 -2.26 -0.24 -0.46 -0.42 -0.94 -0.62 -1.38 -0.19 -0.44 -0.42 -0.83 -0.72 -1.21 -0.57 -0.76 -1.32 -1.43 -1.92 -2.29 -0.59 -0.84 -1.03 -1.79 -1.32 -2.77 -0.57 -1.97 -0.61 -4.01 -0.58 -6 0.04 -1.98 0.04 -3.95 -0.05 -5.92 -0.09 -1.97 -0.25 -3.94 -0.63 -5.85 -0.36 -1.91 -1.14 -3.75 -1.54 -5.74 -0.1 -0.5 -0.18 -1 -0.21 -1.51 l -0.05 -1.5 c -0.03 -1 -0.07 -2 -0.08 -2.99 0.01 -1.96 -0.14 -3.93 -0.46 -5.87 -0.29 -1.94 -0.93 -3.83 -1.12 -5.85 -0.05 -0.5 -0.07 -1.01 -0.05 -1.52 l 0.08 -1.49 c 0.06 -0.99 0.1 -1.97 0.1 -2.96 0.01 -1.96 -0.24 -3.93 -0.95 -5.75 -0.69 -1.82 -1.85 -3.47 -3.41 -4.64 -0.78 -0.58 -1.65 -1.05 -2.58 -1.32 -0.93 -0.28 -1.91 -0.39 -2.89 -0.44 -0.49 -0.02 -0.99 -0.03 -1.48 -0.03 -0.25 -0.01 -0.49 0.01 -0.76 -0.02 -0.27 -0.03 -0.53 -0.18 -0.72 -0.36 -0.68 -0.74 -1.47 -1.29 -2.35 -1.77 -0.86 -0.49 -1.76 -0.92 -2.55 -1.54 -0.79 -0.6 -1.49 -1.39 -1.77 -2.36 l 0.07 -0.02","m 84.12 106.78 c -0.44 -0.45 -0.93 -0.82 -1.47 -1.1 -0.56 -0.26 -1.12 -0.5 -1.68 -0.84 -0.54 -0.34 -1.06 -0.8 -1.35 -1.41 -0.29 -0.59 -0.33 -1.34 0.01 -1.89 -0.17 0.61 0 1.23 0.29 1.72 0.3 0.5 0.77 0.89 1.28 1.2 0.25 0.17 0.52 0.3 0.8 0.45 0.28 0.16 0.55 0.31 0.83 0.47 0.54 0.35 0.99 0.84 1.29 1.4","m 81.95 107.99 c -0.25 0.23 -0.56 0.38 -0.89 0.47 -0.32 0.09 -0.66 0.13 -0.99 0.14 -0.33 0.01 -0.66 -0.02 -0.96 -0.03 -0.31 -0.01 -0.63 0.01 -0.96 -0.01 0.29 -0.17 0.6 -0.28 0.94 -0.34 0.34 -0.06 0.65 -0.05 0.97 -0.06 0.32 -0.01 0.63 -0.02 0.94 -0.04 0.31 -0.02 0.62 -0.07 0.95 -0.13","m 69.25 55.21 c -0.02 1.38 -0.04 2.76 -0.17 4.15 -0.06 0.69 -0.15 1.38 -0.28 2.07 -0.13 0.69 -0.34 1.36 -0.59 2.01 -1.03 2.62 -2.81 4.81 -3.87 7.31 -1.1 2.49 -1.2 5.3 -0.86 7.99 0.17 1.35 0.44 2.71 0.66 4.08 l 0.69 4.08 c 0.45 2.72 0.88 5.47 1.18 8.21 0.32 2.75 0.56 5.5 0.8 8.25 l 0.63 8.26 c 0.19 2.75 0.44 5.51 0.39 8.29 -0.02 1.39 -0.1 2.78 -0.29 4.16 -0.18 1.38 -0.49 2.75 -0.84 4.08 -0.7 2.68 -1.59 5.3 -2.2 7.98 -0.3 1.34 -0.52 2.68 -0.62 4.04 -0.1 1.35 -0.06 2.73 -0.03 4.11 0.08 2.75 0.23 5.51 0.25 8.29 0.01 2.77 -0.11 5.57 -0.67 8.31 -0.54 2.74 -1.42 5.38 -2.26 8 -0.84 2.63 -1.67 5.26 -2.12 7.97 -0.22 1.36 -0.32 2.73 -0.32 4.1 0.01 1.36 0.12 2.81 -0.42 4.11 l -0.06 -0.03 c 0.49 -1.3 0.33 -2.71 0.27 -4.08 -0.05 -1.39 0 -2.78 0.2 -4.16 0.39 -2.76 1.15 -5.44 1.95 -8.08 0.8 -2.64 1.63 -5.28 2.12 -7.97 0.51 -2.69 0.65 -5.43 0.62 -8.18 -0.02 -2.75 -0.2 -5.5 -0.25 -8.28 -0.02 -1.38 -0.05 -2.77 0.06 -4.18 0.11 -1.4 0.36 -2.78 0.67 -4.13 0.63 -2.72 1.57 -5.32 2.32 -7.97 0.38 -1.32 0.7 -2.65 0.9 -4.01 0.21 -1.35 0.31 -2.73 0.36 -4.1 0.08 -2.75 -0.07 -5.51 -0.26 -8.26 -0.18 -2.76 -0.37 -5.51 -0.63 -8.26 -0.48 -5.5 -1.26 -10.97 -2.31 -16.39 l -0.72 -4.08 c -0.23 -1.36 -0.51 -2.71 -0.66 -4.1 -0.16 -1.39 -0.21 -2.79 -0.08 -4.2 0.13 -1.4 0.47 -2.79 1.05 -4.08 1.14 -2.58 2.97 -4.71 4.02 -7.24 0.26 -0.63 0.47 -1.28 0.63 -1.94 0.15 -0.67 0.27 -1.35 0.35 -2.03 0.18 -1.37 0.25 -2.74 0.32 -4.12 l 0.07 0","m 57.73 183.61 c 0.53 1.89 1.12 3.73 1.89 5.5 0.38 0.89 0.78 1.75 1.2 2.65 0.19 0.46 0.38 1.03 0.14 1.58 -0.13 0.25 -0.33 0.46 -0.58 0.58 -0.24 0.12 -0.59 0.14 -0.82 -0.05 l 0.18 -0.04 c -0.16 0.31 -0.49 0.49 -0.81 0.52 -0.32 0.03 -0.68 -0.07 -0.9 -0.35 l 0.22 0 c -0.23 0.33 -0.6 0.54 -1 0.58 -0.39 0.05 -0.83 -0.06 -1.15 -0.36 l 0.33 0.01 c -0.18 0.19 -0.39 0.38 -0.63 0.53 -0.24 0.15 -0.54 0.26 -0.86 0.25 -0.35 -0.01 -0.67 -0.17 -0.89 -0.42 -0.11 -0.13 -0.21 -0.28 -0.26 -0.47 -0.05 -0.18 -0.04 -0.4 0.05 -0.59 l 0.63 0.3 c -0.27 0.57 -0.84 0.91 -1.4 1.01 -0.56 0.11 -1.18 0.02 -1.68 -0.3 -0.48 -0.31 -0.85 -0.76 -1.08 -1.25 -0.23 -0.49 -0.36 -1.01 -0.38 -1.54 -0.05 -1.07 0.29 -2.07 0.71 -2.95 0.41 -0.89 0.88 -1.72 1.12 -2.66 l 0.07 0.01 c -0.05 0.99 -0.42 1.93 -0.73 2.84 -0.31 0.91 -0.57 1.82 -0.44 2.7 0.09 0.87 0.49 1.74 1.16 2.18 0.32 0.21 0.72 0.3 1.11 0.24 0.39 -0.06 0.74 -0.26 0.91 -0.58 l 0.63 0.3 c -0.04 0.08 -0.03 0.21 0.07 0.34 0.1 0.13 0.27 0.23 0.42 0.24 0.37 0.03 0.79 -0.2 1.15 -0.51 l 0.19 -0.16 0.14 0.17 c 0.34 0.44 1.22 0.45 1.59 -0.06 l 0.12 -0.16 0.1 0.15 c 0.13 0.2 0.4 0.3 0.66 0.28 0.26 -0.02 0.52 -0.16 0.62 -0.39 l 0.06 -0.13 0.12 0.09 c 0.33 0.25 0.84 -0.09 0.96 -0.47 0.12 -0.39 -0.05 -0.84 -0.28 -1.23 -0.23 -0.4 -0.52 -0.83 -0.74 -1.27 -0.23 -0.44 -0.44 -0.89 -0.63 -1.34 -0.75 -1.83 -1.24 -3.78 -1.34 -5.75 l 0.07 -0.01","m 51.07 188.14 c 0.13 -0.86 0.21 -1.73 0.22 -2.6 0.02 -0.87 -0.07 -1.72 -0.14 -2.6 -0.03 -0.44 -0.06 -0.88 -0.05 -1.33 0 -0.45 0.08 -0.9 0.15 -1.33 0.15 -0.87 0.34 -1.73 0.55 -2.57 0.42 -1.7 0.86 -3.37 1.05 -5.09 0.21 -1.72 0.4 -3.45 0.48 -5.19 0.02 -0.43 0.05 -0.87 0.05 -1.28 -0.01 -0.42 -0.07 -0.84 -0.14 -1.26 -0.16 -0.84 -0.43 -1.66 -0.69 -2.5 -0.26 -0.83 -0.5 -1.69 -0.62 -2.57 -0.13 -0.87 -0.16 -1.76 -0.11 -2.64 0.09 -1.76 0.43 -3.48 0.8 -5.19 l 0.56 -2.56 c 0.19 -0.85 0.39 -1.7 0.5 -2.55 0.05 -0.43 0.08 -0.85 0.07 -1.28 -0.01 -0.42 -0.07 -0.85 -0.14 -1.27 -0.14 -0.84 -0.37 -1.68 -0.63 -2.5 -0.51 -1.65 -1.16 -3.3 -1.47 -5.06 -0.33 -1.74 -0.43 -3.53 -0.31 -5.3 0.06 -0.89 0.19 -1.77 0.37 -2.64 0.17 -0.84 0.28 -1.69 0.34 -2.54 0.12 -1.71 -0.02 -3.44 -0.17 -5.17 -0.15 -1.73 -0.34 -3.48 -0.41 -5.23 -0.17 -3.5 -0.09 -7 0.22 -10.48 l 0.07 0 c -0.1 3.49 -0.02 6.98 0.25 10.44 0.21 3.46 0.97 6.91 0.76 10.48 -0.05 0.89 -0.16 1.77 -0.34 2.65 -0.17 0.84 -0.29 1.69 -0.36 2.54 -0.14 1.71 -0.06 3.44 0.23 5.13 0.29 1.69 0.87 3.33 1.36 5.02 0.24 0.84 0.46 1.71 0.57 2.59 0.06 0.44 0.1 0.88 0.1 1.34 0 0.45 -0.05 0.89 -0.12 1.33 -0.14 0.88 -0.36 1.72 -0.58 2.57 -0.22 0.84 -0.41 1.69 -0.61 2.54 -0.39 1.7 -0.75 3.41 -0.8 5.14 -0.03 0.87 0.01 1.73 0.16 2.58 0.14 0.85 0.41 1.67 0.7 2.49 0.29 0.82 0.59 1.65 0.79 2.52 0.1 0.44 0.18 0.88 0.2 1.33 0.02 0.46 0.01 0.89 -0.01 1.33 -0.08 1.75 -0.21 3.5 -0.45 5.24 -0.22 1.75 -0.69 3.46 -1.14 5.14 -0.22 0.84 -0.44 1.68 -0.62 2.53 -0.09 0.43 -0.17 0.84 -0.19 1.26 -0.03 0.42 -0.02 0.86 0 1.29 0.12 1.74 0.04 3.53 -0.37 5.23 l -0.07 -0.01","m 78.15 99 c -0.17 -0.6 -0.31 -1.2 -0.45 -1.8 -0.14 -0.6 -0.26 -1.21 -0.39 -1.81 -0.11 -0.61 -0.23 -1.21 -0.33 -1.83 -0.1 -0.61 -0.2 -1.22 -0.26 -1.84 0.17 0.6 0.31 1.2 0.45 1.8 0.14 0.6 0.26 1.21 0.39 1.81 0.11 0.61 0.23 1.21 0.33 1.83 0.1 0.61 0.2 1.22 0.26 1.84","m 77.68 98.79 c -0.09 -0.2 -0.16 -0.41 -0.22 -0.62 -0.07 -0.21 -0.11 -0.42 -0.16 -0.64 -0.04 -0.21 -0.08 -0.43 -0.1 -0.65 -0.02 -0.22 -0.04 -0.44 -0.03 -0.66 0.09 0.2 0.16 0.41 0.22 0.62 0.07 0.21 0.11 0.42 0.16 0.63 0.04 0.21 0.08 0.43 0.1 0.64 0.02 0.22 0.04 0.44 0.03 0.66","m 64.7 56.84 c 0.36 -0.07 0.72 -0.12 1.11 0.03 0.09 0.04 0.19 0.12 0.24 0.23 0.05 0.11 0.05 0.25 0.01 0.35 -0.08 0.22 -0.29 0.34 -0.46 0.41 -0.35 0.12 -0.74 0.22 -1.13 0.07 -0.19 -0.07 -0.35 -0.24 -0.41 -0.42 -0.06 -0.18 -0.04 -0.42 0.12 -0.53 -0.11 0.15 -0.09 0.34 0 0.48 0.08 0.14 0.21 0.25 0.36 0.28 0.31 0.08 0.66 -0.01 0.97 -0.12 0.31 -0.09 0.5 -0.42 0.22 -0.58 -0.13 -0.08 -0.31 -0.12 -0.48 -0.14 -0.17 -0.04 -0.35 -0.05 -0.53 -0.06","m 65.16 57.37 c 0.04 -0.03 0.06 -0.1 0.02 -0.13 -0.04 -0.03 -0.09 -0.04 -0.14 -0.04 -0.09 0 -0.19 0.05 -0.25 0.09 -0.05 0.03 -0.04 0.1 0.07 0.12 0.1 0.03 0.21 0.02 0.3 -0.04 z m 0 0 c -0.09 0.06 -0.19 0.09 -0.31 0.1 -0.05 0 -0.12 0.01 -0.19 -0.06 -0.05 -0.06 -0.02 -0.18 0.04 -0.22 0.11 -0.07 0.23 -0.1 0.35 -0.06 0.05 0.02 0.11 0.05 0.14 0.1 0.04 0.05 0.01 0.12 -0.03 0.14","m 60.52 87.14 c -0.75 1.07 -1.52 2.09 -2.23 3.15 -0.72 1.06 -1.38 2.15 -2.09 3.25 0.35 -1.26 0.95 -2.44 1.67 -3.53 0.74 -1.08 1.6 -2.08 2.65 -2.87","m 54.12 137.03 c 0.69 0.23 1.39 -0.07 1.87 -0.5 0.49 -0.45 0.83 -1.07 1.17 -1.68 0.69 -1.23 1.25 -2.51 1.78 -3.85 -0.15 1.43 -0.65 2.82 -1.35 4.09 -0.36 0.62 -0.74 1.28 -1.36 1.74 -0.3 0.23 -0.67 0.39 -1.05 0.44 -0.38 0.04 -0.77 -0.02 -1.07 -0.24","m 58.88 134.53 c 0.35 0.58 0.79 1.02 1.34 1.3 0.55 0.28 1.17 0.38 1.84 0.32 -0.59 0.35 -1.38 0.34 -2.01 0.02 -0.63 -0.32 -1.11 -0.96 -1.17 -1.64","m 55.63 141.5 c 0.21 0.86 0.75 1.57 1.4 2.1 0.66 0.54 1.44 0.9 2.24 1.21 l 0.24 0.09 -0.11 0.24 c -0.62 1.36 -1.11 2.77 -1.49 4.22 l -0.17 0.65 -0.17 -0.63 c -0.22 -0.82 -0.35 -1.67 -0.36 -2.52 0.17 0.83 0.4 1.64 0.69 2.41 l -0.34 0.02 c 0.25 -1.5 0.72 -2.98 1.39 -4.35 l 0.13 0.33 c -0.83 -0.33 -1.64 -0.76 -2.3 -1.4 -0.33 -0.32 -0.61 -0.68 -0.81 -1.09 -0.2 -0.4 -0.34 -0.84 -0.35 -1.28","m 53.68 193.95 c 0.12 -0.24 0.21 -0.48 0.22 -0.73 0.01 -0.25 -0.06 -0.52 -0.15 -0.8 -0.09 -0.28 -0.19 -0.57 -0.22 -0.88 -0.03 -0.3 0.03 -0.63 0.22 -0.86 -0.15 0.26 -0.14 0.56 -0.07 0.83 0.07 0.27 0.21 0.52 0.35 0.78 0.14 0.26 0.28 0.55 0.33 0.89 0.05 0.34 -0.01 0.68 -0.1 0.99 l -0.59 -0.23","m 56.06 194.07 c 0.05 -0.27 0.09 -0.51 -0.01 -0.74 -0.1 -0.24 -0.3 -0.46 -0.38 -0.73 0.13 0.25 0.36 0.4 0.54 0.64 0.09 0.12 0.16 0.27 0.19 0.42 0.03 0.15 0.04 0.3 0.04 0.44 l -0.38 -0.03","m 58 193.94 c 0.06 -0.24 -0.02 -0.52 -0.13 -0.77 -0.11 -0.26 -0.27 -0.51 -0.34 -0.79 0.11 0.27 0.3 0.48 0.45 0.73 0.15 0.24 0.3 0.53 0.27 0.87 l -0.25 -0.04","m 59.57 193.81 c 0.02 -0.15 0.01 -0.31 -0.05 -0.46 -0.04 -0.15 -0.16 -0.28 -0.25 -0.41 -0.2 -0.26 -0.42 -0.52 -0.53 -0.83 0.13 0.31 0.36 0.55 0.58 0.8 0.1 0.13 0.23 0.25 0.29 0.42 0.07 0.16 0.1 0.33 0.08 0.51 l -0.13 -0.01","m 53.77 192.84 c -0.29 -0.05 -0.57 -0.07 -0.85 -0.05 -0.28 0.01 -0.56 0.05 -0.84 0.1 l -0.1 0.02 -0.04 -0.1 c -0.07 -0.18 -0.02 -0.37 0.09 -0.49 0.11 -0.13 0.26 -0.2 0.4 -0.22 0.29 -0.06 0.59 0.01 0.8 0.18 -0.26 -0.08 -0.52 -0.08 -0.75 0 -0.11 0.04 -0.21 0.1 -0.27 0.18 -0.06 0.08 -0.08 0.19 -0.04 0.26 l -0.14 -0.08 c 0.29 -0.06 0.59 -0.08 0.89 -0.05 0.3 0.03 0.59 0.1 0.85 0.25","m 52.23 126.66 c 1.46 -3.85 2.47 -7.86 3.29 -11.9 -0.7 4.07 -1.59 8.11 -2.94 12.03 l -0.35 -0.13","m 64.13 62.19 c -0.09 0.28 -0.21 0.57 -0.44 0.8 -0.11 0.12 -0.28 0.19 -0.43 0.23 -0.16 0.03 -0.25 0.06 -0.33 0.15 -0.17 0.17 -0.25 0.49 -0.48 0.73 -0.22 0.23 -0.53 0.37 -0.83 0.36 0.28 -0.09 0.52 -0.26 0.69 -0.48 0.17 -0.21 0.21 -0.51 0.45 -0.78 0.12 -0.13 0.33 -0.19 0.46 -0.2 0.14 -0.02 0.25 -0.07 0.36 -0.15 0.22 -0.16 0.39 -0.41 0.57 -0.65","m 53.33 166 c 0.61 -1.05 1.09 -2.19 1.4 -3.39 -0.19 1.22 -0.55 2.42 -1.07 3.56 l -0.33 -0.17","m 59.9 69.32 c -0.66 -0.07 -1.3 -0.33 -1.87 -0.66 -0.58 -0.33 -1.11 -0.75 -1.61 -1.17 l -1.48 -1.29 c -0.5 -0.42 -1.01 -0.81 -1.58 -1.16 0.63 0.2 1.21 0.55 1.75 0.93 0.55 0.38 1.04 0.81 1.55 1.23 0.5 0.43 1 0.84 1.52 1.21 0.53 0.37 1.1 0.68 1.72 0.91","m 73.44 74.48 c 0.52 0.5 0.97 1.03 1.35 1.64 0.18 0.31 0.34 0.65 0.41 1.01 0.08 0.36 0.05 0.75 -0.1 1.08 0.01 -0.72 -0.29 -1.31 -0.64 -1.9 -0.17 -0.3 -0.37 -0.58 -0.54 -0.89 -0.18 -0.3 -0.34 -0.62 -0.49 -0.95","m 78.31 101.92 c -0.09 0 -0.16 0 -0.22 -0.01 -0.07 0 -0.13 -0.02 -0.19 -0.03 -0.06 -0.01 -0.12 -0.02 -0.19 -0.05 -0.06 -0.02 -0.13 -0.04 -0.21 -0.08 0.06 -0.06 0.13 -0.1 0.21 -0.12 0.08 -0.02 0.16 -0.02 0.23 -0.01 0.08 0.02 0.15 0.04 0.22 0.09 0.06 0.05 0.12 0.11 0.15 0.19","m 69.55 48.9 c 0.2 1.13 0.34 2.27 0.32 3.43 -0.01 1.16 -0.21 2.33 -0.68 3.42 -0.47 1.08 -1.22 2.04 -2.16 2.75 -0.47 0.35 -0.98 0.65 -1.51 0.88 -0.54 0.21 -1.1 0.37 -1.67 0.43 1.11 -0.3 2.12 -0.85 2.97 -1.58 0.84 -0.74 1.53 -1.64 1.96 -2.66 0.45 -1.02 0.65 -2.13 0.75 -3.26 0.05 -0.56 0.06 -1.13 0.05 -1.7 0.01 -0.57 -0.02 -1.14 -0.03 -1.72","m 70.43 72.49 c 0.63 0.33 1.24 0.6 1.88 0.8 0.64 0.2 1.31 0.31 2.01 0.39 -0.68 0.19 -1.42 0.14 -2.11 -0.07 -0.68 -0.21 -1.32 -0.58 -1.78 -1.12","m 63.56 65.62 c -0.03 0.36 -0.25 0.7 -0.54 0.93 -0.29 0.23 -0.67 0.36 -1.03 0.31 0.34 -0.13 0.63 -0.29 0.89 -0.49 0.26 -0.2 0.48 -0.45 0.68 -0.75","m 31.82 62.53 c 0.32 0.51 0.83 0.92 1.44 1.14 -0.63 -0.11 -1.25 -0.43 -1.71 -0.93 l 0.27 -0.21","m 68.19 63.4 c -0.43 0.53 -1.08 0.84 -1.71 0.86 0.62 -0.13 1.15 -0.54 1.43 -1.05 l 0.28 0.19","m 48.65 78.16 c -0.57 0.15 -1.17 0.19 -1.76 0.16 -0.59 -0.04 -1.18 -0.13 -1.74 -0.35 0.59 0.04 1.17 0.09 1.75 0.12 0.58 0.03 1.16 0.04 1.75 0.06","m 51.06 78.09 c 0.71 0.05 1.4 0.09 2.1 0.06 0.7 -0.02 1.39 -0.1 2.09 -0.19 -0.66 0.27 -1.37 0.39 -2.08 0.42 -0.71 0.02 -1.43 -0.06 -2.1 -0.29","m 39.17 9.87 c 0.05 0.22 0.12 0.39 0.21 0.55 0.09 0.16 0.2 0.3 0.37 0.46 -0.23 0.02 -0.45 -0.14 -0.57 -0.34 -0.11 -0.2 -0.14 -0.47 -0.01 -0.66","m 39.29 11.74 c 0.25 0.15 0.47 0.29 0.71 0.4 0.24 0.12 0.48 0.21 0.75 0.32 -0.28 0.07 -0.59 0.01 -0.85 -0.11 -0.26 -0.13 -0.49 -0.34 -0.6 -0.61","m 40.84 11.42 c 0.2 0.05 0.35 0.11 0.51 0.17 0.16 0.06 0.31 0.12 0.49 0.21 -0.18 0.09 -0.39 0.07 -0.57 0.01 -0.18 -0.07 -0.35 -0.2 -0.43 -0.38","m 40.93 13.73 c 0.19 0.18 0.39 0.26 0.61 0.32 0.22 0.06 0.46 0.07 0.72 0.15 -0.24 0.1 -0.51 0.13 -0.77 0.07 -0.26 -0.06 -0.53 -0.27 -0.55 -0.54","m 43.05 15.13 c 0.22 -0.08 0.43 -0.09 0.63 -0.13 0.2 -0.04 0.37 -0.09 0.58 -0.21 -0.06 0.24 -0.3 0.39 -0.53 0.43 -0.23 0.04 -0.46 0.01 -0.67 -0.09","m 43.09 13.2 0.89 0.35 c -0.16 0.11 -0.36 0.1 -0.53 0.04 -0.17 -0.07 -0.32 -0.2 -0.36 -0.39","m 45.56 13.28 c 0.21 0.06 0.38 0.12 0.57 0.18 0.18 0.06 0.36 0.1 0.57 0.17 -0.19 0.11 -0.43 0.11 -0.63 0.05 -0.2 -0.07 -0.4 -0.19 -0.5 -0.39","m 40.7 8.84 c 0.1 0.16 0.16 0.29 0.24 0.42 0.07 0.13 0.15 0.26 0.23 0.43 -0.19 -0.03 -0.34 -0.16 -0.43 -0.32 -0.08 -0.16 -0.12 -0.36 -0.04 -0.53","m 49.83 13.75 c 0.32 0.14 0.62 0.23 0.93 0.26 0.31 0.04 0.63 0.03 0.97 -0.03 -0.27 0.22 -0.65 0.3 -0.99 0.26 -0.35 -0.05 -0.69 -0.21 -0.9 -0.49"];
+  const FIGURE_FILL = "#7c7c86";
+  // lib/sites.ts INJECTION_SITES, front view (viewBox 0 0 100 200)
+  const SITES = [
+    { id: "abd-ul", name: "Upper Left Abdomen", x: 42.8, y: 78.3 },
+    { id: "abd-ur", name: "Upper Right Abdomen", x: 57.2, y: 78.3 },
+    { id: "abd-ll", name: "Lower Left Abdomen", x: 43.7, y: 91.3 },
+    { id: "abd-lr", name: "Lower Right Abdomen", x: 56.3, y: 91.3 },
+    { id: "thigh-l", name: "Left Thigh", x: 37, y: 115.5 },
+    { id: "thigh-r", name: "Right Thigh", x: 63, y: 115.5 },
+    { id: "shoulder-l", name: "Left Shoulder", x: 27, y: 49.7 },
+    { id: "shoulder-r", name: "Right Shoulder", x: 73, y: 49.7 },
+    { id: "delt-l", name: "Left Deltoid", x: 30.3, y: 42.2 },
+    { id: "delt-r", name: "Right Deltoid", x: 69.7, y: 42.2 },
+    { id: "vl-l", name: "Left Vastus Lateralis", x: 37.8, y: 103.8 },
+    { id: "vl-r", name: "Right Vastus Lateralis", x: 62.2, y: 103.8 },
+  ];
+  const SITE_STATE_COLOR = { today: "#ef4444", resting: "#f59e0b", ready: "#10b981", fresh: "#22d3ee", overused: "#a855f7" };
+
+  // statuses: { [siteId]: 'today'|'resting'|'ready'|'fresh'|'overused' }
+  // selected: the site drawn with the accent ring (the app's selected dot)
+  function body(host, { statuses = {}, selected = null, accent = "#10b981", bg = "#070709", only = null, dot = 1 } = {}) {
+    host.innerHTML = "";
+    host.setAttribute("viewBox", "0 0 100 200");
+    for (const d of MALE_FRONT_PATHS) el("path", { d, fill: FIGURE_FILL, "fill-rule": "evenodd" }, host);
+    for (const s of SITES) {
+      if (only && !only.includes(s.id)) continue;
+      const state = statuses[s.id] || "fresh";
+      const isSel = s.id === selected;
+      const r = (isSel ? 3.4 : 2.5) * dot;
+      if (isSel) el("circle", { cx: s.x, cy: s.y, r: r + 2 * dot, fill: "none", stroke: accent, "stroke-width": 0.8 * dot }, host);
+      el("circle", { cx: s.x, cy: s.y, r, fill: SITE_STATE_COLOR[state], stroke: isSel ? "#fff" : bg, "stroke-width": (isSel ? 0.6 : 0.4) * dot }, host);
+    }
+  }
+
+  // ── Syringe (calc.tsx) ───────────────────────────────────────────────────
+  const SYRINGES = {
+    u100: { id: "u100", name: "U-100 · 1 mL", perMl: 100, cap: 100, step: 2, label: 5 },
+    u50: { id: "u50", name: "U-100 · 0.5 mL", perMl: 100, cap: 50, step: 1, mid: 5, label: 10 },
+    u30: { id: "u30", name: "U-100 · 0.3 mL", perMl: 100, cap: 30, step: 1, mid: 5, label: 5 },
+    "1ml": { id: "1ml", name: "1 mL", perMl: null, cap: 1, step: 0.01, mid: 5, label: 10 },
+  };
+  const SY = { L: 66, R: 292, top: 40, bot: 76 }, SY_MID = (SY.top + SY.bot) / 2, SY_SHIFT = 66;
+  const LENS = { w: 168, h: 82, cy: 46, zoom: 2.6 }, INK = "#000", OUTLINE = 2.2;
+  const capColor = (s) => (!s.perMl ? "#52525b" : s.perMl === 40 ? "#dc2626" : "#f97316");
+  const wingsPath = (() => { const x = SY.R + 7, t = SY.top - 16, b = SY.bot + 16; return `M${x} ${t + 6} Q${x} ${t} ${x + 5} ${t} H${x + 8} V${b} H${x + 5} Q${x} ${b} ${x} ${b - 6} Z`; })();
+  const readingOf = (s, ml) => (s.perMl ? ml * s.perMl : ml);
+  const fmtReading = (s, v) => { if (!s.perMl) return v.toFixed(2); const w = Math.round(v); return Math.abs(v - w) < 0.05 ? String(w) : v.toFixed(1); };
+
+  function syringeBody(parent, spec, frac, over, fill) {
+    const steps = Math.round(spec.cap / spec.step), fx = SY.L + frac * (SY.R - SY.L), rod = 316 + frac * 30, cap = capColor(spec), h = SY.bot - SY.top;
+    const g = el("g", {}, parent);
+    const sh = el("g", { transform: "translate(3 3)" }, g);
+    el("rect", { x: 61, y: SY.top, width: SY.R - 53, height: h, rx: 7, fill: INK }, sh);
+    el("rect", { x: 50, y: SY_MID - 10, width: 11, height: 20, rx: 3, fill: INK }, sh);
+    el("path", { d: wingsPath, fill: INK }, sh);
+    el("rect", { x: rod, y: SY.top - 4, width: 7, height: h + 8, rx: 3.5, fill: INK }, sh);
+    el("path", { d: `M3 ${SY_MID + 1} L9 ${SY_MID - 1} H44 V${SY_MID + 1} Z`, fill: "#d4d4d8", stroke: INK, "stroke-width": 1 }, g);
+    el("rect", { x: 42, y: SY_MID - 4.5, width: 9, height: 9, rx: 1.5, fill: "#71717a", stroke: INK, "stroke-width": OUTLINE }, g);
+    el("rect", { x: 50, y: SY_MID - 10, width: 11, height: 20, rx: 3, fill: cap, stroke: INK, "stroke-width": OUTLINE }, g);
+    el("rect", { x: 61, y: SY.top, width: SY.R - 53, height: h, rx: 7, fill: "#2d2d36", stroke: INK, "stroke-width": OUTLINE }, g);
+    if (frac > 0) el("rect", { x: SY.L - 1, y: SY.top + 3, width: fx - SY.L + 1, height: h - 6, rx: 3, fill: over ? "#ef4444" : fill }, g);
+    el("rect", { x: fx + 15, y: SY_MID - 5, width: rod - fx - 15, height: 10, fill: "#52525b", stroke: INK, "stroke-width": OUTLINE }, g);
+    el("line", { x1: fx + 15, y1: SY_MID, x2: rod, y2: SY_MID, stroke: "#3f3f46", "stroke-width": 1.4 }, g);
+    el("rect", { x: rod, y: SY.top - 4, width: 7, height: h + 8, rx: 3.5, fill: "#a1a1aa", stroke: INK, "stroke-width": OUTLINE }, g);
+    el("rect", { x: fx, y: SY.top + 2, width: 15, height: h - 4, rx: 3, fill: "#18181b", stroke: INK, "stroke-width": OUTLINE }, g);
+    el("line", { x1: fx + 5, y1: SY.top + 3.5, x2: fx + 5, y2: SY.bot - 3.5, stroke: "#3f3f46", "stroke-width": 1.3 }, g);
+    el("line", { x1: fx + 10, y1: SY.top + 3.5, x2: fx + 10, y2: SY.bot - 3.5, stroke: "#3f3f46", "stroke-width": 1.3 }, g);
+    el("line", { x1: fx, y1: SY.top + 2, x2: fx, y2: SY.bot - 2, stroke: "#ffffff", "stroke-width": 2.4 }, g);
+    el("path", { d: wingsPath, fill: "#a1a1aa", stroke: INK, "stroke-width": OUTLINE }, g);
+    for (let i = 0; i <= steps; i++) {
+      const x = SY.L + (i / steps) * (SY.R - SY.L), big = i % spec.label === 0, mid = !big && spec.mid !== undefined && i % spec.mid === 0, v = i * spec.step;
+      el("line", { x1: x, y1: SY.top + 1, x2: x, y2: SY.top + (big ? 14 : mid ? 10 : 6.5), stroke: "#fafafa", "stroke-width": big ? 1.6 : 1 }, g);
+      if (big && Math.abs(x - fx) > 8) text({ x, y: SY.top + 25, "font-size": 9, fill: "#fafafa", "font-family": "Geist Mono, monospace", "text-anchor": "middle" }, spec.perMl ? String(Math.round(v)) : String(parseFloat(v.toFixed(2))), g);
+    }
+    return g;
+  }
+  // lens: the calculator's magnifier over the reading. Off for the small cards.
+  function syringe(host, { spec = "u100", units = 5, accent = "#10b981", lens = false } = {}) {
+    host.innerHTML = "";
+    const s = SYRINGES[spec] || SYRINGES.u100, ml = s.perMl ? units / s.perMl : units, reading = readingOf(s, ml);
+    const over = reading > s.cap + 1e-9, frac = Math.max(0, Math.min(1, reading / s.cap)), fx = SY.L + frac * (SY.R - SY.L);
+    if (!lens) {
+      host.setAttribute("viewBox", "0 18 360 86");
+      syringeBody(host, s, frac, over, accent);
+      if (frac > 0 && !over) text({ x: fx, y: SY.bot + 22, "font-size": 13, fill: accent, "font-family": "Geist Mono, monospace", "font-weight": 700, "text-anchor": "middle" }, `${fmtReading(s, reading)} ${s.perMl ? "u" : "mL"}`, host);
+      return;
+    }
+    host.setAttribute("viewBox", "0 0 360 182");
+    const cx = Math.max(SY.L + 22, Math.min(SY.R - 20, fx)), lx = cx - LENS.w / 2, ly = LENS.cy - LENS.h / 2, focusY = SY.top + 15;
+    const defs = el("defs", {}, host), clip = el("clipPath", { id: "lab-lens" }, defs);
+    el("rect", { x: lx, y: ly, width: LENS.w, height: LENS.h, rx: 16 }, clip);
+    syringeBody(el("g", { transform: `translate(0 ${SY_SHIFT})` }, host), s, frac, over, accent);
+    if (frac > 0 && !over) {
+      el("rect", { x: lx + 3, y: ly + 3, width: LENS.w, height: LENS.h, rx: 16, fill: INK }, host);
+      el("line", { x1: fx, y1: SY.top + SY_SHIFT - 2, x2: fx, y2: LENS.cy + LENS.h / 2, stroke: INK, "stroke-width": OUTLINE }, host);
+      el("rect", { x: lx, y: ly, width: LENS.w, height: LENS.h, rx: 16, fill: "#2d2d36" }, host);
+      const cg = el("g", { "clip-path": "url(#lab-lens)" }, host);
+      syringeBody(el("g", { transform: `translate(${cx} ${LENS.cy}) scale(${LENS.zoom}) translate(${-fx} ${-focusY})` }, cg), s, frac, over, accent);
+      el("rect", { x: lx, y: ly, width: LENS.w, height: LENS.h, rx: 16, fill: "none", stroke: INK, "stroke-width": 2.6 }, host);
+      text({ x: fx, y: SY.bot + SY_SHIFT + 24, "font-size": 13, fill: accent, "font-family": "Geist Mono, monospace", "text-anchor": "middle" }, `${fmtReading(s, reading)} ${s.perMl ? "u" : "mL"}`, host);
+    }
+  }
+
+  // ── Barbell (BarbellLoader.tsx) ──────────────────────────────────────────
+  const PLATES = { lb: [[45, 15, 56], [35, 13, 50], [25, 11.5, 43], [10, 9.5, 33], [5, 7.5, 26], [2.5, 6, 20]], kg: [[25, 15, 57], [20, 13.5, 53], [15, 12, 48], [10, 10.5, 42], [5, 8.5, 33], [2.5, 6.5, 25], [1.25, 5, 20]] };
+  const BOX_W = 358, BOX_H = 150, CY = 68, LEFT_COLLAR = 101, RIGHT_COLLAR = 257;
+  const fmt = (n) => String(Math.round(n * 100) / 100);
+  // plates: one side, in the order they were added. newest: index into the
+  // sorted stack to outline in accent (the pair that just went on).
+  function barbell(host, { unit = "lb", plates = [45, 45], newest = -1, accent = "#10b981", accentHi = "#34d399" } = {}) {
+    host.innerHTML = "";
+    host.setAttribute("viewBox", `0 0 ${BOX_W} ${BOX_H}`);
+    const spec = (w) => PLATES[unit].find((p) => p[0] === w) || [w, 6, 20];
+    const sorted = [...plates].sort((a, b) => b - a);
+    const tallest = sorted.length ? spec(sorted[0])[2] : 13;
+    const sw = 110 + (tallest / 57) * 50;
+    el("rect", { x: 179 - sw, y: CY + 60, width: sw * 2, height: 8, rx: 4, fill: "#000", opacity: 0.35 }, host);
+    const bar = el("g", { class: "bar-rig" }, host);
+    el("rect", { x: 4, y: CY - 6, width: 100, height: 12, rx: 3, fill: "#7a7a84" }, bar);
+    el("rect", { x: 254, y: CY - 6, width: 100, height: 12, rx: 3, fill: "#7a7a84" }, bar);
+    el("rect", { x: 110, y: CY - 4, width: 138, height: 8, rx: 3, fill: "#8a8a94" }, bar);
+    [[124, 162], [196, 234], [172, 186]].forEach(([a, b]) => { for (let x = a; x <= b; x += 4) el("line", { x1: x, y1: CY - 4, x2: x, y2: CY + 4, stroke: "#6b6b75", "stroke-width": 1.2 }, bar); });
+    el("rect", { x: 102, y: CY - 13, width: 9, height: 26, rx: 2, fill: "#a1a1aa" }, bar);
+    el("rect", { x: 247, y: CY - 13, width: 9, height: 26, rx: 2, fill: "#a1a1aa" }, bar);
+    let cum = 0;
+    const laid = sorted.map((w, i) => { const [, t, R] = spec(w); const at = cum; cum += t + 1; return { w, t, R, at, i }; });
+    const plateView = (p, side) => {
+      const x = side === "L" ? LEFT_COLLAR - p.at - p.t : RIGHT_COLLAR + p.at, isNew = p.i === newest;
+      const fs = p.t >= 13 ? 10 : p.t >= 10 ? 8.5 : p.t >= 7.5 ? 7 : 0, label = fs ? fmt(p.w) : "";
+      const gap = fs ? (label.length * fs * 0.62) / 2 + 4 : 0, half = p.R - 6 - gap;
+      const g = el("g", { class: "plate-g", "data-side": side }, bar);
+      el("rect", { x, y: CY - p.R, width: p.t, height: p.R * 2, rx: 3, fill: "#26262d", stroke: isNew ? accent : "#44444f", "stroke-width": 1 }, g);
+      el("rect", { x: x + 0.5, y: CY - p.R + 0.5, width: p.t - 1, height: 3, rx: 1.5, fill: "rgba(255,255,255,0.06)" }, g);
+      if (half > 0) {
+        el("rect", { x: x + p.t / 2 - 1.25, y: CY - p.R + 6, width: 2.5, height: half, rx: 1.25, fill: accent }, g);
+        el("rect", { x: x + p.t / 2 - 1.25, y: CY + p.R - 6 - half, width: 2.5, height: half, rx: 1.25, fill: accent }, g);
+      }
+      if (label) text({ x: x + p.t / 2, y: CY, "font-size": fs, "font-family": "Geist Mono, monospace", "font-weight": 800, fill: isNew ? accentHi : "#e4e4e7", "text-anchor": "middle", "dominant-baseline": "central", transform: `rotate(${side === "L" ? -90 : 90} ${x + p.t / 2} ${CY})` }, label, g);
+    };
+    laid.forEach((p) => plateView(p, "L"));
+    laid.forEach((p) => plateView(p, "R"));
+    return { total: (plates.reduce((a, b) => a + b, 0)) * 2, laid };
+  }
+
+  // ── Mascot (Mascot.tsx) ──────────────────────────────────────────────────
+  const DARK = "#ececf0", GLINT = "#1a1a22";
+  let gradN = 0;
+  function mascot(host, { pose = "idle", accent = "#10b981" } = {}) {
+    host.innerHTML = "";
+    host.setAttribute("viewBox", "0 0 100 100");
+    const id = "jar-grad-" + (++gradN);
+    const defs = el("defs", {}, host), lg = el("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    el("stop", { offset: "0%", "stop-color": "#1a1a22" }, lg); el("stop", { offset: "100%", "stop-color": "#101015" }, lg);
+    const g = el("g", {}, host);
+    el("circle", { cx: 50, cy: 60, r: 38, fill: accent, opacity: 0.08 }, g);
+    el("circle", { cx: 50, cy: 60, r: 30, fill: accent, opacity: 0.12 }, g);
+    el("path", { d: "M30 32 Q30 22 40 22 L60 22 Q70 22 70 32 L70 78 Q70 90 50 90 Q30 90 30 78 Z", fill: `url(#${id})`, stroke: accent, "stroke-width": 1.2, opacity: 0.95 }, g);
+    el("path", { d: "M32 70 Q40 67 50 70 Q60 73 68 70 L68 78 Q68 88 50 88 Q32 88 32 78 Z", fill: accent, opacity: 0.22 }, g);
+    el("rect", { x: 36, y: 14, width: 28, height: 10, rx: 3, fill: "#22222a", stroke: accent, "stroke-width": 1, opacity: 0.95 }, g);
+    el("line", { x1: 40, y1: 19, x2: 60, y2: 19, stroke: accent, "stroke-width": 0.8, opacity: 0.6 }, g);
+    const f = el("g", {}, host);
+    if (pose === "happy") {
+      el("path", { d: "M40 51 Q42 48 44 51", stroke: DARK, "stroke-width": 1.6, fill: "none", "stroke-linecap": "round" }, f);
+      el("path", { d: "M56 51 Q58 48 60 51", stroke: DARK, "stroke-width": 1.6, fill: "none", "stroke-linecap": "round" }, f);
+      el("path", { d: "M44 60 Q50 65 56 60", stroke: DARK, "stroke-width": 1.5, fill: "none", "stroke-linecap": "round" }, f);
+      el("ellipse", { cx: 36, cy: 58, rx: 2.5, ry: 1.4, fill: accent, opacity: 0.35 }, f);
+      el("ellipse", { cx: 64, cy: 58, rx: 2.5, ry: 1.4, fill: accent, opacity: 0.35 }, f);
+    } else if (pose === "explaining") {
+      el("path", { d: "M39 44.5 Q42 43 45 44", stroke: DARK, "stroke-width": 1.3, fill: "none", "stroke-linecap": "round" }, f);
+      el("path", { d: "M55 44 Q58 43 61 44.5", stroke: DARK, "stroke-width": 1.3, fill: "none", "stroke-linecap": "round" }, f);
+      el("circle", { cx: 42, cy: 50, r: 2.2, fill: DARK }, f); el("circle", { cx: 42.5, cy: 49.5, r: 0.7, fill: GLINT }, f);
+      el("circle", { cx: 58, cy: 50, r: 2.2, fill: DARK }, f); el("circle", { cx: 58.5, cy: 49.5, r: 0.7, fill: GLINT }, f);
+      el("ellipse", { cx: 50, cy: 61.5, rx: 4, ry: 2.5, fill: DARK }, f);
+    } else {
+      el("circle", { cx: 42, cy: 50, r: 2.2, fill: DARK }, f); el("circle", { cx: 42.5, cy: 49.5, r: 0.7, fill: GLINT }, f);
+      el("circle", { cx: 58, cy: 50, r: 2.2, fill: DARK }, f); el("circle", { cx: 58.5, cy: 49.5, r: 0.7, fill: GLINT }, f);
+      el("path", { d: "M44 60 Q50 64 56 60", stroke: DARK, "stroke-width": 1.4, fill: "none", "stroke-linecap": "round" }, f);
+      el("ellipse", { cx: 36, cy: 58, rx: 2.5, ry: 1.4, fill: accent, opacity: 0.35 }, f);
+      el("ellipse", { cx: 64, cy: 58, rx: 2.5, ry: 1.4, fill: accent, opacity: 0.35 }, f);
+    }
+  }
+
+  // ── Streak flame (StreakFlame.tsx) ───────────────────────────────────────
+  const SIG = "M50 86 C38 86 30.5 76 30.5 63 C30.5 49 41 42.5 44.5 30 C46.6 38 50.5 41.5 55 43.2 C55 33 53 24 57.5 14 C64 27 72 40 72 58 C72 75 62 86 50 86 C44 86 40 81 40 74.5 C40 66.5 47 62 50 53.5 C53.4 61.5 58.5 66 58.5 73.5 C58.5 79 55 82.2 51.2 82.2";
+  const SIG_LEN = 280, EMBER = "#c2410c";
+  const INK1 = { dark: { line: "#fb923c", heart: "#fed7aa" }, light: { line: "#f97316", heart: "#f97316" } };
+  // Returns the inked path so the caller can draw it in (dash offset 280 → 0).
+  function flame(host, { lit = false, light = false } = {}) {
+    host.innerHTML = "";
+    host.setAttribute("viewBox", "0 0 100 100");
+    const pencil = light ? "#d6d6dc" : "#2e2e37";
+    let ink = null;
+    if (!lit) {
+      el("path", { d: SIG, fill: "none", stroke: pencil, "stroke-width": 3.2, "stroke-linecap": "round", "stroke-linejoin": "round" }, host);
+      el("circle", { cx: 50, cy: 86, r: 3.4, fill: "none", stroke: EMBER, "stroke-width": 1.2, class: "ember-ping" }, host);
+      el("circle", { cx: 50, cy: 86, r: 3.4, fill: EMBER }, host);
+    } else {
+      const c = INK1[light ? "light" : "dark"];
+      ink = el("path", { d: SIG, fill: "none", stroke: c.line, "stroke-width": 3.4, "stroke-linecap": "round", "stroke-linejoin": "round", "stroke-dasharray": `${SIG_LEN} ${SIG_LEN}` }, host);
+      el("circle", { cx: 51.2, cy: 82.2, r: 2.1, fill: c.heart }, host);
+      el("circle", { cx: 50, cy: 86, r: 3.6, fill: c.heart }, host);
+    }
+    return ink;
+  }
+
+  return { body, syringe, barbell, mascot, flame, SITES, SITE_STATE_COLOR, SYRINGES, fmtReading, readingOf, SIG_LEN };
+})();
+
+</script>
+<script>
+(() => {
+  // ═══════════════════════════════════════════════════════════════════════
+  // COPY — edit the words here. {name} {compound} {dose} {date} {trialEnd}
+  // {price} {accent} are filled in live. Lists are arrays: add or remove lines.
+  // ═══════════════════════════════════════════════════════════════════════
+  const COPY = {
+    home: {
+      greeting: "Good evening",
+      name: "{name}",
+      compound: "{compound}",
+      dose: "{dose}",
+      logButton: "+ Log dose",
+    },
+    toast: { title: "Dose logged", sub: "{dose} · {compound}" },
+
+    // The shipped paywall (components/Paywall.tsx). Kept word for word.
+    paywall: {
+      headline: "Track smarter with Pro",
+      sub: "Unlock the full toolkit — unlimited coaching, your complete history, and your data wherever you go.",
+      features: [
+        "Unlimited AI Coach",
+        "Unlimited bloodwork records",
+        "Unlimited stacks, compounds & history",
+        "Custom accent colors",
+        "Export your data (CSV & JSON)",
+      ],
+      annual: "DOSR Pro Annual", badge: "BEST VALUE", annualPrice: "{price}",
+      monthly: "DOSR Pro Monthly", monthlyPrice: "{price}",
+      cta: "Start 1-week free trial — then {price}/year",
+      legal: "Payment is charged to your App Store account. The subscription renews automatically unless cancelled at least 24 hours before the end of the period.",
+      restore: "Restore Purchases", terms: "Terms", privacy: "Privacy",
+    },
+
+    // Screen 1 — revealed through the shutter
+    pro: {
+      eyebrow: "Unlocked · {date}",
+      word: "PRO",
+      welcome: "Welcome in, {name}.",
+      lede: "Everything's open. Here's what changed.",
+      subline: "DOSR Pro Annual · trial ends {trialEnd} · then {price}/yr",
+      rows: [
+        ["Coach · unlimited", "MORE › COACH · DAILY LIMIT REMOVED", "coach"],
+        ["History · all of it", "EVERY DOSE SINCE TODAY'S {COMPOUND}", "history"],
+        ["Stacks & bloodwork · unlimited", "STACKS · LIBRARY · LABS", "labs"],
+        ["Export", "PROFILE › EXPORT · CSV & JSON", "export"],
+      ],
+      next: "Choose your accent",
+      skip: "Not now",
+    },
+
+    // Entry #1 — the first line of their log, shown as a logbook page on
+    // screen 1. drawUnits / capUnits draw the syringe (5 u on a 100 u barrel).
+    entry: {
+      label: "Entry #1",
+      when: "{DATE} · {TIME}",
+      compound: "{compound}",
+      dose: "{dose}",
+      how: "{SITE} · DRAWN TO {DRAW} ON A {SYRINGE}",
+      draw: "5 u", syringe: "U-100", drawUnits: 5, capUnits: 100,
+    },
+
+    // Screen 2 — choose the accent, with the app previewed in each colour
+    accent: {
+      eyebrow: "Pro · make it yours",
+      headline: "Choose your accent.",
+      lede: "Every button, ring and glow follows it. So does your app icon.",
+      use: "Use {accent}",
+      keep: "Keep the default",
+      lookLabel: "Look",
+      fine: "Change either any time in Settings.",
+      previewNext: "NEXT · {NEXTSITE}",
+    },
+
+    // Screen 3 — done. Everything here comes from what the app already
+    // knows: the member count, the site rotation, the time of the first dose.
+    end: {
+      chip: "PRO · #{member}",
+      headline: "You're set, {name}.",
+      lede: "Entry #1 is in. Pro tracks more than doses.",
+      nextLabel: "Entry #2 · tomorrow",
+      nextTime: "{reminder}",
+      nextSite: "{nextSite}",
+      nextDraw: "{DOSE} · DRAW TO {DRAW}",
+      nextWhy: "Next in rotation. Today's site rests five days.",
+      weekLabel: "Week 1",
+      weekCount: "1 OF 7 LOGGED",
+      nextFoot: "Time and site are yours to change.",
+      share: "Share Entry #1",
+      coachSayShort: "Want me to plan the whole rotation?",
+      coachDoneShort: "Rotation set. I'll say where each one goes.",
+      ghostLabel: "Entry #2",
+      ghostWhen: "TOMORROW · {REMINDER}",
+      ghostWhat: "{compound} · {dose}",
+      ghostHow: "{NEXTSITE} · NEXT IN ROTATION",
+      ghostChange: "Change",
+      coachWho: "COACH",
+      coachSay: "Nice first log. Want a site rotation for {compound}? I'll set it up and remind you where the next one goes.",
+      coachYes: "Set it up",
+      coachLater: "Later",
+      button: "Back to today",
+    },
+
+    // Screen 4 — the rotation, after the Coach's "Set it up"
+    rotation: {
+      eyebrow: "Coach · site rotation",
+      headline: "Your rotation.",
+      lede: "Six sites, in turn. Each one rests five days before it's used again.",
+      legend: [["USED TODAY", "#F0596B"], ["NEXT", "accent"], ["FRESH", "#22CCE0"]],
+      save: "Save rotation",
+      skip: "I'll pick each time",
+      // the Coach's line once it's saved
+      coachDone: "Rotation set. Entry #2 goes in the {nextSite} tomorrow at {reminder}. I'll say so in the reminder.",
+      coachDoneAct: "Got it",
+    },
+
+    // The lift card on the done screen. Plates are per side; the bar is 45.
+    // The app's plate loader does this maths for real; here it's the example.
+    lift: {
+      label: "Pro · Lifts",
+      tag: "NEW IN PRO",
+      title: "Track your lift day.",
+      sub: "Top set, est. 1RM and the plates to load, every session.",
+      name: "Bench press",
+      top: "225 × 5",
+      e1rm: "EST. 1RM 262 LB",
+      bar: 45,
+      plates: [45, 45],
+    },
+
+    // Stage D — tomorrow's reminder on the lock screen
+    lock: {
+      title: "Entry #2 · {compound}",
+      body: "{dose} · {nextSite} · draw to {draw} on a {syringe}.",
+      log: "Log it",
+      snooze: "Snooze 10 min",
+    },
+
+    // Stage C — the share card. Name off by default; the site never goes on
+    // it; nothing that reads as a dosing recommendation.
+    story: {
+      eyebrow: "ENTRY #1",
+      headline: "Day one.",
+      compound: "{compound}",
+      dose: "{dose}",
+      line1: "DRAWN TO {DRAW} ON A {SYRINGE}",
+      line2: "{DATE}, {year} · STREAK 1",
+      name: "{NAME}'S LOG",
+      foot: "LOGGED WITH DOSR-AI",
+      site: "dosrai.com",
+    },
+  };
+
+  const ACCENTS = {
+    emerald: { name: "Emerald", base: "#10b981", hi: "#34d399", glow: "rgba(16,185,129,0.38)", dim: "rgba(16,185,129,0.12)", line: "rgba(16,185,129,0.28)" },
+    violet:  { name: "Violet",  base: "#a78bfa", hi: "#c4b5fd", glow: "rgba(167,139,250,0.42)", dim: "rgba(167,139,250,0.14)", line: "rgba(167,139,250,0.32)" },
+    cyan:    { name: "Cyan",    base: "#22d3ee", hi: "#67e8f9", glow: "rgba(34,211,238,0.42)", dim: "rgba(34,211,238,0.14)", line: "rgba(34,211,238,0.32)" },
+    amber:   { name: "Amber",   base: "#f59e0b", hi: "#fbbf24", glow: "rgba(245,158,11,0.42)", dim: "rgba(245,158,11,0.14)", line: "rgba(245,158,11,0.32)" },
+    rose:    { name: "Crimson", base: "#b91c1c", hi: "#dc2626", glow: "rgba(185,28,28,0.45)", dim: "rgba(185,28,28,0.14)", line: "rgba(185,28,28,0.32)" },
+  };
+  const state = { accent: "emerald", theme: "dark", slow: 1, name: "Fernando", compound: "BPC-157", dose: "250 mcg", site: "Left delt", time: "19:42", rotationSet: false };
+  // The body map's rotation order; the next site is the one after today's.
+  // x/y are where each site sits on the front-view figure (the user's left
+  // is on the viewer's right).
+  const SITES = ["Left delt", "Right delt", "Left abdomen", "Right abdomen", "Left thigh", "Right thigh"];
+  // lab names → the catalogue ids in lib/sites.ts
+  const SITE_ID = { "Left delt": "delt-l", "Right delt": "delt-r", "Left abdomen": "abd-ul", "Right abdomen": "abd-ur", "Left thigh": "thigh-l", "Right thigh": "thigh-r" };
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const NS = "http://www.w3.org/2000/svg";
+  const $ = (id) => document.getElementById(id);
+
+  // One blade of the DOSR-AI shutter, traced from assets/images/icon.png
+  // (1024 canvas, centre 512,512). The other five are this one turned 60° each.
+  // k = 0 is the accent blade, upper-left on the icon.
+  const BLADE = "M-293,-169 L-11,-245 L40,-107 Z";
+  const ICONS = {
+    coach: '<path d="M4 5h16v11H9l-5 4z"/>',
+    history: '<path d="M4 7h16M4 12h16M4 17h10"/>',
+    labs: '<path d="M9 3v6l-5 9a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-5-9V3M8 3h8"/>',
+    export: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  };
+
+  // ── motion kit ─────────────────────────────────────────
+  const D = (ms) => ms * state.slow;
+  const EASE = { out: "cubic-bezier(.22,1,.36,1)", inOut: "cubic-bezier(.65,0,.35,1)", spring: "cubic-bezier(.2,1.35,.4,1)", snap: "cubic-bezier(.3,1.6,.5,1)", in: "cubic-bezier(.55,0,.8,.2)" };
+  const anim = (el, frames, ms, easing = EASE.out, delay = 0) => el.animate(frames, { duration: D(ms), easing, delay: D(delay), fill: "both" }).finished.catch(() => {});
+  const wait = (ms) => new Promise((r) => setTimeout(r, D(ms)));
+  const svg = (tag, attrs = {}, parent) => { const el = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); if (parent) parent.appendChild(el); return el; };
+  const acc = () => ACCENTS[state.accent];
+  const tween = (ms, fn) => new Promise((res) => {
+    const t0 = performance.now(), dur = D(ms), ease = (t) => 1 - Math.pow(1 - t, 4);
+    const step = (now) => { const t = Math.min(1, (now - t0) / dur); fn(ease(t)); t < 1 ? requestAnimationFrame(step) : res(); };
+    requestAnimationFrame(step);
+  });
+
+  // ── the logo ───────────────────────────────────────────
+  function logo(parent) {
+    const rig = svg("g", {}, parent), blades = [];
+    for (let k = 0; k < 6; k++) {
+      const g = svg("g", {}, rig); g.style.transform = `rotate(${k * 60}deg)`;
+      blades.push({ g, p: svg("path", { d: BLADE, fill: k === 0 ? "var(--acc)" : "var(--p-blade)" }, g) });
+    }
+    const disc = svg("circle", { cx: 0, cy: 0, r: 85, fill: "var(--p-disc)" }, rig);
+    const dot = svg("circle", { cx: 0, cy: 0, r: 26, fill: "var(--acc-hi)" }, rig);
+    return { rig, blades, disc, dot };
+  }
+  function mark(host, px) {
+    host.innerHTML = "";
+    const s = svg("svg", { viewBox: "-340 -340 680 680", "aria-hidden": "true" }, host);
+    s.style.width = s.style.height = px + "px"; s.style.display = "block"; s.style.overflow = "visible";
+    logo(s); return s;
+  }
+  mark($("home-logo"), 26); mark($("w-logo"), 26); mark($("end-logo"), 26); mark($("pv-logo"), 18); mark($("story-logo"), 30); mark($("lk-icon"), 26);
+
+  // The plate loader's barbell (DOSR.barbell): one side's plates, newest outlined.
+  function barbell(host, plates) { DOSR.barbell(host, { unit: "lb", plates, newest: 0, accent: acc().base, accentHi: acc().hi }); }
+
+  // The rotation: dots on the figure and the next six entries.
+  function rotation(v) {
+    const idx = SITES.findIndex((s) => s.toLowerCase() === v.site.toLowerCase());
+    const today = idx < 0 ? 0 : idx, next = (today + 1) % SITES.length;
+    // both figures: the app's body map, today's site red, the next one selected
+    const statuses = {}; statuses[SITE_ID[SITES[today]]] = "today";
+    ["bm1", "bm2"].forEach((id, k) => DOSR.body($(id), { statuses, selected: SITE_ID[SITES[next]], accent: acc().base, bg: getComputedStyle(phoneB).getPropertyValue("--p-bg").trim(), dot: k ? 2.6 : 1.37 }));
+    $("legend").innerHTML = COPY.rotation.legend.map(([k, c]) => `<div><i style="--c:${c === "accent" ? "var(--acc)" : c}"></i>${esc(k)}</div>`).join("");
+    const d = new Date();
+    $("plan").innerHTML = Array.from({ length: 6 }, (_, n) => {
+      const i = (today + 1 + n) % SITES.length, when = new Date(d); when.setDate(when.getDate() + 1 + n);
+      const day = n === 0 ? "TOMORROW" : when.toLocaleDateString("en-US", { weekday: "short", day: "numeric" }).toUpperCase();
+      return `<div class="pl${n === 0 ? " next" : ""}"><span class="n">#${n + 2}</span><span class="site">${esc(SITES[i])}</span><span class="day">${day} · ${esc(v.reminder.toUpperCase())}</span></div>`;
+    }).join("");
+    // tomorrow's lock screen
+    const tm = new Date(d); tm.setDate(tm.getDate() + 1);
+    $("lk-date").textContent = tm.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+    $("lk-time").textContent = v.reminder.replace(/\s?[AP]M$/i, "");
+    $("lk-body").innerHTML = esc(fill(COPY.lock.body)).replace(/(\d[\d.]*\s?u)\b/, "<b>$1</b>");
+    // the Coach's one line: the offer, or the confirmation once the rotation is saved
+    $("coach-say").textContent = fill(state.rotationSet ? COPY.end.coachDoneShort : COPY.end.coachSayShort);
+    $("coach-acts").innerHTML = state.rotationSet
+      ? `<span class="ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${esc(fill(COPY.rotation.coachDoneAct)).toUpperCase()}</span>`
+      : `<button type="button" class="yes" id="coach-yes">${esc(fill(COPY.end.coachYes))}</button>`;
+    $("coach-yes")?.addEventListener("click", () => push(s3, s4));
+  }
+
+  // Lab-only: flash the dot on the phone's edge when a haptic would fire.
+  // 'tick' = Haptics.impactAsync(Light), 'success' = notificationAsync(Success).
+  function hap(phone, kind) {
+    const el = phone.querySelector(".hap");
+    if (kind === "success") return anim(el, [{ opacity: 1, transform: "scale(1)" }, { opacity: 1, transform: "scale(3)" }, { opacity: 0, transform: "scale(1)" }], 420, EASE.out);
+    return anim(el, [{ opacity: 1, transform: "scale(1.6)" }, { opacity: 0, transform: "scale(1)" }], 200, EASE.out);
+  }
+
+  // The calculator's syringe (DOSR.syringe), in the user's accent.
+  function syringe(host, units) { DOSR.syringe(host, { spec: "u100", units, accent: acc().base }); }
+
+  // ── copy → DOM ─────────────────────────────────────────
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  function fill(str) {
+    const now = new Date();
+    if (/^\d\d:\d\d$/.test(state.time || "")) { const [h, m] = state.time.split(":"); now.setHours(+h, +m, 0, 0); }
+    const end = new Date(now); end.setDate(end.getDate() + 7);
+    const rem = new Date(now); rem.setMinutes(rem.getMinutes() < 30 ? 0 : 30, 0, 0); // the reminder rounds the first dose down to the half hour
+    const site = state.site || "Left delt", idx = SITES.findIndex((s) => s.toLowerCase() === site.toLowerCase());
+    const v = {
+      name: state.name || "Friend", compound: state.compound || "your compound", dose: state.dose || "—",
+      site, nextsite: SITES[(idx < 0 ? 0 : idx + 1) % SITES.length],
+      date: now.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+      time: now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+      reminder: rem.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+      trialend: end.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+      draw: COPY.entry.draw, syringe: COPY.entry.syringe,
+      year: String(now.getFullYear()), member: "0001",
+      price: "[price]", accent: acc().name,
+    };
+    fill.last = v;
+    return String(str).replace(/\{(\w+)\}/g, (_, k) => { const key = k.toLowerCase(); const val = v[key] ?? ""; return k === k.toUpperCase() && k.length > 1 ? String(val).toUpperCase() : val; });
+  }
+  const get = (path) => path.split(".").reduce((o, k) => o?.[k], COPY);
+  function render() {
+    document.querySelectorAll("[data-copy]").forEach((el) => { const s = get(el.dataset.copy); if (typeof s === "string") el.textContent = fill(s); });
+    $("pw-feats").innerHTML = COPY.paywall.features.map((f) => `<div class="feat"><i><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span>${esc(fill(f))}</span></div>`).join("");
+    ["syringe", "syringe2", "syringe3"].forEach((id) => syringe($(id), COPY.entry.drawUnits));
+    $("story-name").hidden = !$("story-showname").checked;
+    $("pro-chip").textContent = fill(COPY.end.chip);
+    barbell($("barbell"), COPY.lift.plates);
+    $("lh-plates").textContent = `BAR ${COPY.lift.bar} · ${COPY.lift.plates.join(" · ")} EACH SIDE · ${COPY.lift.bar + 2 * COPY.lift.plates.reduce((s, p) => s + p, 0)} LB`;
+    rotation(fill.last);
+    DOSR.mascot($("jar1"), { pose: state.rotationSet ? "happy" : "idle", accent: acc().base });
+    DOSR.flame($("flame-svg"), { lit: $("flame").classList.contains("lit"), light: state.theme === "light" });
+    $("unlocked").innerHTML = COPY.pro.rows.map(([t, s, ic]) => `<div class="ul"><i><svg viewBox="0 0 24 24">${ICONS[ic] || ICONS.coach}</svg></i><span><div class="t">${esc(fill(t))}</div><div class="s">${esc(fill(s))}</div></span><span class="chev">›</span></div>`).join("");
+    $("use-accent").textContent = fill(COPY.accent.use);
+  }
+
+  // ── Phone A: home, toast, the shipped paywall ──────────
+  const phoneA = $("phoneA"), modal = $("modal");
+  let runA = 0, modalOpen = false;
+  function buildToast() {
+    const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status");
+    const m = svg("svg", { viewBox: "-340 -340 680 680", class: "t-mark", "aria-hidden": "true" }, t);
+    const glow = svg("circle", { cx: 0, cy: 0, r: 240, fill: "var(--acc-glow)", opacity: 0 }, m);
+    const L = logo(m);
+    L.blades.forEach((b) => (b.g.style.opacity = 0)); L.disc.style.transform = "scale(0)"; L.dot.style.transform = "scale(0)";
+    const text = document.createElement("div"); text.className = "t-text";
+    text.innerHTML = `<span class="t-title">${esc(fill(COPY.toast.title))}</span><span class="t-sub">${esc(fill(COPY.toast.sub))}</span>`;
+    t.appendChild(text);
+    return { t, m, glow, text, ...L };
+  }
+  function sparks(parent, r0, r1, size, rot = -150) {
+    const g = svg("g", {}, parent), jobs = [];
+    for (let i = 0; i < 6; i++) {
+      const a = ((rot + i * 60) * Math.PI) / 180, c = svg("circle", { cx: 0, cy: 0, r: size, fill: "var(--acc-hi)" }, g);
+      jobs.push(anim(c, [{ transform: `translate(${Math.cos(a) * r0}px,${Math.sin(a) * r0}px) scale(1)`, opacity: 1 }, { transform: `translate(${Math.cos(a) * r1}px,${Math.sin(a) * r1}px) scale(.2)`, opacity: 0 }], 520, EASE.out));
+    }
+    return Promise.all(jobs).then(() => g.remove());
+  }
+  async function playToast(p) {
+    await anim(p.t, [{ transform: "translateY(-150%) scale(.86)", opacity: 0 }, { transform: "translateY(0) scale(1)", opacity: 1 }], 460, EASE.spring);
+    anim(p.text, [{ opacity: 0, transform: "translateX(-6px)" }, { opacity: 1, transform: "none" }], 300, EASE.out, 200);
+    anim(p.dot, [{ transform: "scale(0)" }, { transform: "scale(1.35)" }, { transform: "scale(1)" }], 260, EASE.out);
+    await anim(p.disc, [{ transform: "scale(0)" }, { transform: "scale(1)" }], 240, EASE.spring, 80);
+    anim(p.rig, [{ transform: "rotate(50deg)" }, { transform: "rotate(0deg)" }], 900, EASE.out);
+    const order = [5, 4, 3, 2, 1];
+    order.forEach((k, i) => anim(p.blades[k].g, [{ transform: `rotate(${k * 60 + 70}deg) scale(.15)`, opacity: 0 }, { transform: `rotate(${k * 60}deg) scale(1)`, opacity: 1 }], 380, EASE.spring, i * 85));
+    await wait(order.length * 85 + 120);
+    await anim(p.blades[0].g, [{ transform: "rotate(90deg) scale(.1)", opacity: 0 }, { transform: "rotate(0deg) scale(1)", opacity: 1 }], 340, EASE.snap);
+    hap(phoneA, "tick"); // the "logged" beat
+    anim(p.glow, [{ opacity: 0, transform: "scale(.6)" }, { opacity: .9, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.4)" }], 700, EASE.out);
+    sparks(p.m, 300, 420, 22);
+    anim(p.dot, [{ transform: "scale(1)" }, { transform: "scale(1.14)" }, { transform: "scale(1)" }], 360);
+    anim(p.t, [{ transform: "translateY(0) scale(1)" }, { transform: "translateY(0) scale(1.035)" }, { transform: "translateY(0) scale(1)" }], 260);
+  }
+  function settleToast(p) { p.blades.forEach((b, k) => { b.g.style.opacity = 1; b.g.style.transform = `rotate(${k * 60}deg)`; }); p.disc.style.transform = "none"; p.dot.style.transform = "none"; }
+  function homeLogged(yes) {
+    $("dose-row").classList.toggle("done", yes);
+    const flame = $("flame"), lit = flame.classList.contains("lit");
+    flame.classList.toggle("lit", yes); $("flame-n").textContent = yes ? "1" : "0";
+    // Streak 0 → 1: the Signature flame inks itself in (StreakFlame.tsx, 1250 ms)
+    const ink = DOSR.flame($("flame-svg"), { lit: yes, light: state.theme === "light" });
+    if (ink && !lit && !reduced) anim(ink, [{ strokeDashoffset: DOSR.SIG_LEN }, { strokeDashoffset: 0 }], 1250, "cubic-bezier(.65,0,.35,1)");
+    $("st-doses").textContent = yes ? "1" : "0"; $("today-count").textContent = yes ? "1/1 DONE" : "0/1 DONE";
+    $("glance").classList.toggle("zero", yes);
+    $("pending-n").textContent = yes ? "0" : "1"; $("pending-u").textContent = yes ? "DOSES" : "DOSE"; $("pending-t").textContent = yes ? "All done for today" : "remaining today";
+  }
+  // The real modal uses animationType="slide": a full-screen slide, no dim.
+  const openModal = async () => { modalOpen = true; await anim(modal, [{ transform: "translateY(102%)" }, { transform: "translateY(0)" }], 360, EASE.out); };
+  const closeModal = async () => { modalOpen = false; await anim(modal, [{ transform: "translateY(0)" }, { transform: "translateY(102%)" }], 300, EASE.in); };
+  async function logDose() {
+    const run = ++runA;
+    if (modalOpen) await closeModal();
+    phoneA.querySelector(".toast")?.remove(); homeLogged(false); $("hintA").textContent = "";
+    await wait(120); homeLogged(true);
+    const p = buildToast(); phoneA.appendChild(p.t);
+    if (reduced) { settleToast(p); p.t.animate([{ opacity: 0 }, { opacity: 1 }], 200); await wait(1200); }
+    else { await playToast(p); await wait(900); }
+    if (run !== runA) return;
+    await anim(p.t, [{ transform: "translateY(0) scale(1)", opacity: 1 }, { transform: "translateY(-150%) scale(.92)", opacity: 0 }], 320, EASE.in);
+    p.t.remove();
+    if (run !== runA) return;
+    await wait(200); if (run !== runA) return;
+    await openModal();
+  }
+  $("log-btn").addEventListener("click", () => logDose());
+  $("replayA").addEventListener("click", () => logDose());
+  $("resetA").addEventListener("click", async () => { runA++; phoneA.querySelector(".toast")?.remove(); if (modalOpen) await closeModal(); homeLogged(false); $("hintA").textContent = "tap log dose to start"; });
+  $("pw-close").addEventListener("click", () => closeModal());
+  $("plan-annual").addEventListener("click", () => { $("plan-annual").classList.add("on"); $("plan-monthly").classList.remove("on"); $("buy").textContent = fill(COPY.paywall.cta); });
+  $("plan-monthly").addEventListener("click", () => { $("plan-monthly").classList.add("on"); $("plan-annual").classList.remove("on"); $("buy").textContent = fill(COPY.paywall.cta).replace("/year", "/mo"); });
+  $("buy").addEventListener("click", () => { closeModal(); unlock(); });
+
+  // ── Phone B: the shutter opens, then three screens ─────
+  const phoneB = $("phoneB"), rigSvg = $("rig"), shade = $("shade"), hole = $("hole");
+  const s1 = $("s1"), s2 = $("s2"), s3 = $("s3"), s4 = $("s4");
+  const pieces = () => [...s1.querySelectorAll(".piece")];
+  let runB = 0;
+  function buildRig() { rigSvg.innerHTML = ""; const glow = svg("circle", { cx: 0, cy: 0, r: 260, fill: "var(--acc-glow)", opacity: 0 }, rigSvg); return { glow, ...logo(rigSvg) }; }
+  function restB(finished) {
+    runB++;
+    rigSvg.style.opacity = finished ? 0 : 1; shade.style.opacity = finished ? 0 : 1; hole.setAttribute("r", finished ? 1300 : 0);
+    // once open, the shade must not sit over the screens' buttons
+    shade.style.pointerEvents = rigSvg.style.pointerEvents = finished ? "none" : "auto";
+    pieces().forEach((el) => { el.style.opacity = finished ? 1 : 0; el.style.transform = "none"; });
+    s1.style.transform = "translateX(0)"; s2.style.transform = "translateX(100%)"; s3.style.transform = "translateX(100%)"; s4.style.transform = "translateX(100%)";
+    if (!finished) { state.rotationSet = false; render(); }
+    if (!finished) buildRig();
+    $("hintB").textContent = finished ? "" : "waiting for the purchase on phone A";
+  }
+  async function unlock() {
+    restB(false);
+    const run = ++runB, alive = () => run === runB, R = buildRig();
+    $("hintB").textContent = reduced ? "" : "tap to skip";
+    if (reduced) { shade.animate([{ opacity: 1 }, { opacity: 0 }], 200); restB(true); return; }
+    // Arrive
+    rigSvg.style.opacity = 1;
+    await anim(R.rig, [{ transform: "scale(.86)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], 320, EASE.spring);
+    if (!alive()) return;
+    // Charge: wind back and settle while the blades turn accent, clockwise from the charged one
+    anim(R.rig, [{ transform: "rotate(-30deg)" }, { transform: "rotate(0deg)" }], 900, EASE.out);
+    const neutral = getComputedStyle(phoneB).getPropertyValue("--p-blade").trim();
+    for (const k of [1, 2, 3, 4, 5]) {
+      anim(R.blades[k].p, [{ fill: neutral }, { fill: acc().base }], 180, EASE.out);
+      anim(R.blades[k].g, [{ transform: `rotate(${k * 60}deg) scale(1)` }, { transform: `rotate(${k * 60}deg) scale(1.07)` }, { transform: `rotate(${k * 60}deg) scale(1)` }], 260, EASE.out);
+      hap(phoneB, "tick");
+      await wait(110); if (!alive()) return;
+    }
+    // Hold
+    anim(R.glow, [{ opacity: 0, transform: "scale(.6)" }, { opacity: .9, transform: "scale(1.1)" }], 420, EASE.out);
+    anim(R.dot, [{ transform: "scale(1)" }, { transform: "scale(1.6)" }, { transform: "scale(1.3)" }], 420, EASE.out);
+    await wait(380); if (!alive()) return;
+    // Open: blades swing out along their own line; the disc becomes the hole
+    hap(phoneB, "success");
+    R.blades.forEach((b) => anim(b.p, [{ transform: "translate(0,0) rotate(0deg)", opacity: 1 }, { transform: "translate(-260px,-300px) rotate(28deg)", opacity: 0 }], 620, EASE.inOut));
+    anim(R.glow, [{ opacity: .9, transform: "scale(1.1)" }, { opacity: 0, transform: "scale(2.2)" }], 600, EASE.out);
+    anim(R.dot, [{ transform: "scale(1.3)", opacity: 1 }, { transform: "scale(0)", opacity: 0 }], 260, EASE.in);
+    anim(R.disc, [{ opacity: 1 }, { opacity: 0 }], 200, EASE.in, 40);
+    const open = tween(720, (t) => hole.setAttribute("r", 28 + t * 1300));
+    // Land: PRO settles from large, then everything else in order
+    const ps = pieces();
+    ps.forEach((el, i) => {
+      if (el.id === "pro-word") anim(el, [{ opacity: 0, transform: "scale(1.35)", filter: "blur(6px)" }, { opacity: 1, transform: "scale(1)", filter: "blur(0)" }], 640, EASE.out, 120);
+      else anim(el, [{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], 420, EASE.out, 80 + i * 55);
+    });
+    await open; if (!alive()) return;
+    rigSvg.style.opacity = 0; shade.style.opacity = 0; shade.style.pointerEvents = rigSvg.style.pointerEvents = "none"; $("hintB").textContent = "";
+  }
+  // screen pushes, like a native stack
+  // A push slides the screen in like a native stack, and its contents settle
+  // in a beat behind it, top to bottom.
+  const push = (from, to) => {
+    anim(from, [{ transform: "translateX(0)" }, { transform: "translateX(-28%)" }], 380, EASE.out);
+    if (!reduced) [...to.children].forEach((el, i) => anim(el, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 360, EASE.out, 140 + i * 45));
+    // the plates slide onto the bar from the ends, one at a time
+    // (BarbellLoader's SLIDE keyframe: in from the sleeve end, 6% overshoot, 440 ms)
+    if (!reduced) to.querySelectorAll(".plate-g").forEach((g, i) => { const dx = g.dataset.side === "L" ? -34 : 34; anim(g, [{ transform: `translateX(${dx}px)`, opacity: 0, offset: 0 }, { transform: `translateX(${-dx * 0.06}px)`, opacity: 1, offset: .6, easing: "cubic-bezier(.33,1,.68,1)" }, { transform: "none", opacity: 1, offset: 1 }], 440, "linear", 420 + Math.floor(i / 2) * 110); });
+    return anim(to, [{ transform: "translateX(100%)" }, { transform: "translateX(0)" }], 380, EASE.out);
+  };
+  const pop = (from, to) => { anim(to, [{ transform: "translateX(-28%)" }, { transform: "translateX(0)" }], 340, EASE.out); return anim(from, [{ transform: "translateX(0)" }, { transform: "translateX(100%)" }], 340, EASE.in); };
+  phoneB.addEventListener("click", (e) => { if (e.target.closest("button, .opt")) return; if (shade.style.opacity !== "0") restB(true); });
+  $("replayB").addEventListener("click", () => unlock());
+  $("jump2").addEventListener("click", () => { restB(true); s1.style.transform = "translateX(-28%)"; s2.style.transform = "translateX(0)"; });
+  $("jump3").addEventListener("click", () => { restB(true); s1.style.transform = "translateX(-28%)"; s3.style.transform = "translateX(0)"; });
+  const toStory = () => { $("stageC").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" }); anim($("story"), [{ transform: "scale(.97)" }, { transform: "scale(1)" }], 500, EASE.spring); };
+  $("share1").addEventListener("click", toStory);
+  $("share2").addEventListener("click", toStory);
+  $("story-showname").addEventListener("change", render);
+  $("to-accent").addEventListener("click", () => push(s1, s2));
+  $("skip-accent").addEventListener("click", () => push(s1, s3));
+  $("back1").addEventListener("click", () => pop(s2, s1));
+  $("use-accent").addEventListener("click", () => { render(); push(s2, s3); });
+  $("keep-accent").addEventListener("click", () => { state.accent = "emerald"; paint(); render(); push(s2, s3); });
+  $("end-btn").addEventListener("click", () => restB(false));
+  $("back4").addEventListener("click", () => pop(s4, s3));
+  $("skip-rotation").addEventListener("click", () => pop(s4, s3));
+  $("save-rotation").addEventListener("click", () => { state.rotationSet = true; render(); pop(s4, s3); });
+
+  // ── accent options on screen 2: five app icons, one per accent ─────
+  const opts = $("opts");
+  Object.entries(ACCENTS).forEach(([key, a]) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "opt"; b.id = "opt-" + key; b.dataset.v = key;
+    b.style.setProperty("--c", a.base); b.style.setProperty("--acc", a.base); b.style.setProperty("--acc-hi", a.hi);
+    b.innerHTML = `<i></i><span>${a.name.toUpperCase()}</span>`; b.setAttribute("aria-label", a.name + " accent");
+    mark(b.querySelector("i"), 27);
+    opts.appendChild(b);
+  });
+  // the preview washes to the new colour, like the app's accent wash
+  const wash = () => { if (!reduced) anim($("preview"), [{ opacity: .55, transform: "scale(.985)" }, { opacity: 1, transform: "none" }], 420, EASE.out); };
+  opts.addEventListener("click", (e) => { const b = e.target.closest(".opt"); if (!b || b.dataset.v === state.accent) return; state.accent = b.dataset.v; paint(); render(); wash(); });
+  $("look").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.theme = b.dataset.v; paint(); wash(); });
+
+  // ── controls + paint ───────────────────────────────────
+  const chips = $("accents");
+  Object.entries(ACCENTS).forEach(([key, a]) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "swatch"; b.id = "acc-" + key;
+    b.style.setProperty("--c", a.base); b.title = a.name; b.setAttribute("aria-label", a.name + " accent"); b.dataset.v = key; chips.appendChild(b);
+  });
+  chips.addEventListener("click", (e) => { const b = e.target.closest(".swatch"); if (!b) return; state.accent = b.dataset.v; paint(); render(); });
+  function paint() {
+    const a = acc(), root = document.documentElement.style;
+    root.setProperty("--acc", a.base); root.setProperty("--acc-hi", a.hi); root.setProperty("--acc-glow", a.glow); root.setProperty("--acc-dim", a.dim); root.setProperty("--acc-line", a.line);
+    document.querySelectorAll(".swatch").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === state.accent)));
+    document.querySelectorAll(".opt").forEach((b) => { b.classList.toggle("on", b.dataset.v === state.accent); b.setAttribute("aria-pressed", String(b.dataset.v === state.accent)); });
+    document.querySelectorAll("#theme button, #look button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === state.theme)));
+    document.querySelectorAll("#speed button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === String(state.slow))));
+    phoneA.dataset.app = phoneB.dataset.app = state.theme;
+  }
+  $("theme").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.theme = b.dataset.v; paint(); });
+  $("speed").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.slow = Number(b.dataset.v); paint(); });
+  ["name", "compound", "dose", "site", "time"].forEach((k) => $("in-" + k).addEventListener("input", (e) => { state[k] = e.target.value.trim(); render(); }));
+  $("play-all").addEventListener("click", async () => { restB(false); await logDose(); });
+
+  paint(); render(); restB(false);
+})();
+</script>
