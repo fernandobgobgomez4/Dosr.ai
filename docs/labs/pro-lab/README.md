@@ -10,8 +10,9 @@ https://claude.ai/artifact/GaRYazq1HohAtk6FsmpAj6 (private to Fernando).
   **10-12 evening: phone A has two paywalls** behind a Personal / Shipped
   toggle. *Shipped* = `components/Paywall.tsx` word for word. *Personal* is
   the candidate Fernando asked for after deciding to reopen the pre-Pro
-  screen: Entry #1 on the sheet, the 30-day history lock as the one real
-  deadline, every Pro row against its free limit (`COPY.paywall2`). Plans,
+  screen: a bloodwork draw as the hero (the Labs marker row, ported), Entry #1
+  on a rail to the 30-day history lock as the one real deadline, and what Pro
+  opens as six drawings, not a list (`COPY.paywall2`, `ART`). Plans,
   prices, trial text and the 3.1.2 legal are identical on both. Undecided
   until he picks one.
 - `assets.source.js` — the app's drawings ported to plain SVG so the lab shows
