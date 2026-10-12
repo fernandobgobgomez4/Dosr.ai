@@ -15,7 +15,8 @@
 //     sublabels. Only Regular + Bold Geist files are bundled, so the web's
 //     600/700/800 weights all use Geist-Bold.
 import React, { useEffect } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import Animated, {
   interpolateColor,
   useAnimatedStyle,

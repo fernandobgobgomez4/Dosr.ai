@@ -3,7 +3,8 @@
 // startup gate route the user into the app. The four-tab + onboarding flow
 // downstream still keys off the locally-stored username (set during sign-up).
 import React, { useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeContext';

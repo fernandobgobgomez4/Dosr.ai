@@ -4,7 +4,8 @@
 // edge to edge, then a divider and the controls as tiles with their own
 // background. Shared pieces live here so the four loaders can't drift apart.
 import React from 'react';
-import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable } from '../Pressable';
 import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';

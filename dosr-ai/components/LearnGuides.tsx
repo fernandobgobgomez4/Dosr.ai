@@ -6,7 +6,8 @@
 // the protocol/template system, so rendering it cannot run any gated code.
 // Content lives in lib/learnGuides.ts.
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';

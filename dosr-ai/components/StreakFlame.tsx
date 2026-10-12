@@ -10,7 +10,8 @@
 // only (no gradient, no glow, per engineering-conventions); every animation is
 // a transform, an opacity or a dash offset, all on the UI thread.
 import React, { useEffect, useRef } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import Animated, {
   Easing,
   useAnimatedProps,

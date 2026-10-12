@@ -14,11 +14,11 @@ import {
   ActivityIndicator,
   Linking,
   Modal,
-  Pressable,
   ScrollView,
   Text,
   View,
 } from 'react-native';
+import { Pressable } from './Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';

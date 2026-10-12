@@ -8,7 +8,8 @@
 //
 // Controlled: the sheet owns the weight (display unit, per dumbbell).
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable } from '../Pressable';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import Svg, { Rect } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';

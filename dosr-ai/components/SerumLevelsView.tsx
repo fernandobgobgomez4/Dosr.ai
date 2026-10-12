@@ -6,11 +6,11 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { Pressable } from './Pressable';
 import Svg, {
   Defs,
   Line,

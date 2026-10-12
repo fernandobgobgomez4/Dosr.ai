@@ -11,6 +11,7 @@
 // transform in the caller's style is kept (the scale is appended to it).
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  Dimensions,
   Pressable as RNPressable,
   StyleSheet,
   type GestureResponderEvent,
@@ -37,13 +38,16 @@ const PRESSED = {
 
 export type PressableProps = RNPressableProps & {
   feel?: PressFeel;
+  /** Override the 'scale' feel's shrink for one control (e.g. a big CTA). */
+  scaleTo?: number;
   /** Passed straight through (tour anchors measure buttons by ref). */
   ref?: React.Ref<View>;
 };
 
-export function Pressable({ feel = 'scale', style, onPressIn, onPressOut, onLayout, ...rest }: PressableProps) {
+export function Pressable({ feel = 'scale', scaleTo, style, onPressIn, onPressOut, onLayout, ...rest }: PressableProps) {
   const [pressed, setPressed] = useState(false);
   const width = useRef(0);
+  const height = useRef(0);
   const scale = useSharedValue(1);
   const opacity = useSharedValue(1);
 
@@ -63,13 +67,19 @@ export function Pressable({ feel = 'scale', style, onPressIn, onPressOut, onLayo
     [baseTransform, baseOpacity],
   );
 
-  const target = PRESSED[feel];
+  const target = feel === 'scale' && scaleTo != null ? { ...PRESSED.scale, scale: scaleTo } : PRESSED[feel];
   // A big card shrinking 4% moves its edges ~15 px. Cap the travel at ~8 px
   // so a full-width row and a small chip feel like the same press.
   const pressScale = () =>
     width.current > 0 ? Math.max(target.scale, 1 - MAX_SHRINK_PX / width.current) : target.scale;
   const handleIn = (e: GestureResponderEvent) => {
     setPressed(true);
+    // Anything taller than half the screen is a backdrop ("tap outside to
+    // close"), not a button: dimming it would flash the whole modal.
+    if (height.current > Dimensions.get('window').height / 2) {
+      onPressIn?.(e);
+      return;
+    }
     // Down is instant-ish (a stiff spring) so the touch reads immediately;
     // release springs back softer.
     scale.value = withSpring(pressScale(), MOTION.spring.snappy);
@@ -90,6 +100,7 @@ export function Pressable({ feel = 'scale', style, onPressIn, onPressOut, onLayo
       onPressOut={handleOut}
       onLayout={(e) => {
         width.current = e.nativeEvent.layout.width;
+        height.current = e.nativeEvent.layout.height;
         onLayout?.(e);
       }}
       style={[baseStyle as StyleProp<ViewStyle>, animStyle]}

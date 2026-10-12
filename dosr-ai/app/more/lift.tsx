@@ -4,7 +4,8 @@
 // lifts) and its sessions, each tappable to edit or delete in the Log a lift
 // sheet. Reached from Tracked lifts or the New PR banner; ?id=<exerciseId>.
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Svg, { Rect } from 'react-native-svg';

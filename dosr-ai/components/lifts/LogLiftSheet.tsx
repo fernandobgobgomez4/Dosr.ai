@@ -7,12 +7,12 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';

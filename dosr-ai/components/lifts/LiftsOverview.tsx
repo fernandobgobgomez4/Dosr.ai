@@ -3,7 +3,8 @@
 // and the Tracked lifts card that previews your three most recent lifts and
 // opens the full list. Everything comes from the logged sessions.
 import React, { useMemo } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Pressable } from '../Pressable';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';

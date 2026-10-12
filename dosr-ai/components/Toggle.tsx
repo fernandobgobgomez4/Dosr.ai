@@ -5,7 +5,7 @@
 // colors animate via a Reanimated spring. `dim` mirrors the web's 0.6 opacity
 // for required/disabled-looking rows.
 import React, { useEffect } from 'react';
-import { Pressable } from 'react-native';
+import { Pressable } from './Pressable';
 import Animated, {
   interpolateColor,
   useAnimatedStyle,

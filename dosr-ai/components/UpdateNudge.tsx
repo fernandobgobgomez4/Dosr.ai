@@ -10,7 +10,8 @@
 // Mounted once in app/_layout.tsx and held until the launch splash is gone,
 // so it never appears underneath or on top of the brand animation.
 import React, { useEffect, useState } from 'react';
-import { Linking, Modal, Pressable, Text, View } from 'react-native';
+import { Linking, Modal, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,

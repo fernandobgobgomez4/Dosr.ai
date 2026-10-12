@@ -3,7 +3,8 @@
 // hardcoded (not themed) so the fallback still renders even if the theme
 // provider itself is what failed.
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import * as Sentry from '@sentry/react-native';
 
 type Props = { children: React.ReactNode };

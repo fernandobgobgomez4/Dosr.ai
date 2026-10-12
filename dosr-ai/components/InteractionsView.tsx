@@ -2,7 +2,8 @@
 // plus a per-stack "AI scan". Ported fresh from the web build's
 // InteractionsScreen + ScanStackModal (App.jsx.txt:8846, 4370).
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, ScrollView, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient as SvgLinearGradient, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '../lib/ThemeContext';
