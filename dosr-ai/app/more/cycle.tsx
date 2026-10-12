@@ -2,7 +2,8 @@
 // Ported from the cycle-tracking fields the web build attached to protocols
 // (App.jsx.txt:4010+, ProtocolsScreen).
 import React, { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData, type Protocol } from '../../lib/AppDataContext';
 import { localDateStr, parseLocalDate } from '../../lib/dates';

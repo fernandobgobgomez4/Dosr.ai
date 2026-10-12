@@ -2,10 +2,12 @@
 // plus a per-stack "AI scan". Ported fresh from the web build's
 // InteractionsScreen + ScanStackModal (App.jsx.txt:8846, 4370).
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, ScrollView, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient as SvgLinearGradient, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '../lib/ThemeContext';
+import { CARD_DEPTH } from '../lib/depth';
 import { useAppData } from '../lib/AppDataContext';
 import type { Protocol } from '../lib/AppDataContext';
 import { haptic } from '../lib/haptics';
@@ -59,6 +61,7 @@ function ScanSection({
       <View
         style={{
           backgroundColor: colors.card,
+          ...CARD_DEPTH,
           borderWidth: 1,
           borderColor: colors.border,
           borderRadius: 10,
@@ -514,6 +517,7 @@ function StackPickerSheet({
                     onPress={() => onPick(stack)}
                     style={{
                       backgroundColor: colors.card,
+                      ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 11,
@@ -788,6 +792,7 @@ export function InteractionsView() {
               <View
                 style={{
                   backgroundColor: colors.card,
+                  ...CARD_DEPTH,
                   borderWidth: 1,
                   borderColor: colors.border,
                   borderStyle: 'dashed',
@@ -817,6 +822,7 @@ export function InteractionsView() {
                   key={i.id}
                   style={{
                     backgroundColor: colors.card,
+                    ...CARD_DEPTH,
                     borderWidth: 1,
                     borderColor: sevLine(i.severity),
                     borderRadius: 12,

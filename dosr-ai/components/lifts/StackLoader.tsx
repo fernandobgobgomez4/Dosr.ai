@@ -6,7 +6,8 @@
 // unit) and add-on. Total = pin × step + add-on, where add-on is the sum of the
 // add-on plates switched on (each is its own toggle, so both can be on).
 import React, { useEffect } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Pressable } from '../Pressable';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '../../lib/ThemeContext';

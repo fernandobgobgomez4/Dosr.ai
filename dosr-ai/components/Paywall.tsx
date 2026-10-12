@@ -14,14 +14,15 @@ import {
   ActivityIndicator,
   Linking,
   Modal,
-  Pressable,
   ScrollView,
   Text,
   View,
 } from 'react-native';
+import { Pressable } from './Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
+import { CARD_DEPTH } from '../lib/depth';
 import { fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { Icon } from './Icon';
@@ -242,6 +243,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
               height: 36,
               borderRadius: 18,
               backgroundColor: colors.card,
+              ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
               alignItems: 'center',
@@ -340,6 +342,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
               <View
                 style={{
                   backgroundColor: colors.card,
+                  ...CARD_DEPTH,
                   borderWidth: 1,
                   borderColor: colors.border,
                   borderRadius: 14,
@@ -594,6 +597,7 @@ function PlanSkeleton({ colors }: { colors: ReturnType<typeof useTheme>['colors'
     <View
       style={{
         backgroundColor: colors.card,
+        ...CARD_DEPTH,
         borderWidth: 1.5,
         borderColor: colors.border,
         borderRadius: 14,

@@ -21,7 +21,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import Animated, {
   Easing,
   FadeIn,
@@ -72,7 +73,10 @@ export type MascotPose =
   | 'encouraging'
   | 'impressed';
 
-const DARK = '#0e0e11';
+// Face features are drawn light on the dark #1a1a22 body; #0e0e11 (the old
+// value) left the face near-invisible. Eye glints flip to the body tone.
+const DARK = '#ececf0';
+const GLINT = '#1a1a22';
 
 // ─── FACE ──────────────────────────────────────────────────────────────────
 function renderFace(pose: MascotPose, accent: string, lookAt: { x: number; y: number }) {
@@ -124,8 +128,8 @@ function renderFace(pose: MascotPose, accent: string, lookAt: { x: number; y: nu
       <G>
         <Ellipse cx={42 + dx} cy={50 + dy} rx={2.2} ry={1.6} fill={DARK} />
         <Ellipse cx={58 + dx} cy={50 + dy} rx={2.2} ry={1.6} fill={DARK} />
-        <Circle cx={42.5 + dx} cy={49.7 + dy} r={0.7} fill="#fff" />
-        <Circle cx={58.5 + dx} cy={49.7 + dy} r={0.7} fill="#fff" />
+        <Circle cx={42.5 + dx} cy={49.7 + dy} r={0.7} fill={GLINT} />
+        <Circle cx={58.5 + dx} cy={49.7 + dy} r={0.7} fill={GLINT} />
         <Path d="M42 61 Q50 65 58 61" stroke={DARK} strokeWidth={1.6} fill="none" strokeLinecap="round" />
         <Ellipse cx={36} cy={58} rx={2.5} ry={1.4} fill={accent} opacity={0.4} />
         <Ellipse cx={64} cy={58} rx={2.5} ry={1.4} fill={accent} opacity={0.4} />
@@ -139,8 +143,8 @@ function renderFace(pose: MascotPose, accent: string, lookAt: { x: number; y: nu
         <Line x1={54} y1={46} x2={62} y2={44} stroke={DARK} strokeWidth={1.5} strokeLinecap="round" />
         <Circle cx={42 + dx} cy={51 + dy} r={2} fill={DARK} />
         <Circle cx={58 + dx} cy={51 + dy} r={2} fill={DARK} />
-        <Circle cx={42.5 + dx} cy={50.5 + dy} r={0.6} fill="#fff" />
-        <Circle cx={58.5 + dx} cy={50.5 + dy} r={0.6} fill="#fff" />
+        <Circle cx={42.5 + dx} cy={50.5 + dy} r={0.6} fill={GLINT} />
+        <Circle cx={58.5 + dx} cy={50.5 + dy} r={0.6} fill={GLINT} />
         <Line x1={44} y1={62} x2={56} y2={62} stroke={DARK} strokeWidth={1.5} strokeLinecap="round" />
       </G>
     );
@@ -160,9 +164,9 @@ function renderFace(pose: MascotPose, accent: string, lookAt: { x: number; y: nu
     return (
       <G>
         <Circle cx={42 + dx} cy={50 + dy} r={2.2} fill={DARK} />
-        <Circle cx={42.5 + dx} cy={49.5 + dy} r={0.7} fill="#fff" />
+        <Circle cx={42.5 + dx} cy={49.5 + dy} r={0.7} fill={GLINT} />
         <Circle cx={58 - 1.2} cy={50 - 1.2} r={2.2} fill={DARK} />
-        <Circle cx={58 - 1.5} cy={50 - 1.5} r={0.7} fill="#fff" />
+        <Circle cx={58 - 1.5} cy={50 - 1.5} r={0.7} fill={GLINT} />
         <Path d="M44 62 Q49 61 54 63" stroke={DARK} strokeWidth={1.4} fill="none" strokeLinecap="round" />
       </G>
     );
@@ -184,9 +188,9 @@ function renderFace(pose: MascotPose, accent: string, lookAt: { x: number; y: nu
     return (
       <G>
         <Circle cx={42} cy={50} r={2} fill={DARK} />
-        <Circle cx={42.5} cy={49.5} r={0.6} fill="#fff" />
+        <Circle cx={42.5} cy={49.5} r={0.6} fill={GLINT} />
         <Circle cx={58} cy={50} r={2} fill={DARK} />
-        <Circle cx={58.5} cy={49.5} r={0.6} fill="#fff" />
+        <Circle cx={58.5} cy={49.5} r={0.6} fill={GLINT} />
         <Circle cx={50} cy={62} r={2} fill="none" stroke={DARK} strokeWidth={1.2} />
         <G transform="translate(72 32) rotate(-15)">
           <Circle cx={0} cy={0} r={6} fill="none" stroke={accent} strokeWidth={1.6} />
@@ -215,9 +219,9 @@ function renderFace(pose: MascotPose, accent: string, lookAt: { x: number; y: nu
     return (
       <G>
         <Circle cx={42 + dx} cy={50 + dy} r={2} fill={DARK} />
-        <Circle cx={42.5 + dx} cy={49.5 + dy} r={0.6} fill="#fff" />
+        <Circle cx={42.5 + dx} cy={49.5 + dy} r={0.6} fill={GLINT} />
         <Circle cx={58 + dx} cy={50 + dy} r={2} fill={DARK} />
-        <Circle cx={58.5 + dx} cy={49.5 + dy} r={0.6} fill="#fff" />
+        <Circle cx={58.5 + dx} cy={49.5 + dy} r={0.6} fill={GLINT} />
         <Line x1={46} y1={62} x2={54} y2={62} stroke={DARK} strokeWidth={1.4} strokeLinecap="round" />
       </G>
     );
@@ -243,9 +247,9 @@ function renderFace(pose: MascotPose, accent: string, lookAt: { x: number; y: nu
         <Path d="M39 44.5 Q42 43 45 44" stroke={DARK} strokeWidth={1.3} fill="none" strokeLinecap="round" />
         <Path d="M55 44 Q58 43 61 44.5" stroke={DARK} strokeWidth={1.3} fill="none" strokeLinecap="round" />
         <Circle cx={42 + dx} cy={50 + dy} r={2.2} fill={DARK} />
-        <Circle cx={42.5 + dx} cy={49.5 + dy} r={0.7} fill="#fff" />
+        <Circle cx={42.5 + dx} cy={49.5 + dy} r={0.7} fill={GLINT} />
         <Circle cx={58 + dx} cy={50 + dy} r={2.2} fill={DARK} />
-        <Circle cx={58.5 + dx} cy={49.5 + dy} r={0.7} fill="#fff" />
+        <Circle cx={58.5 + dx} cy={49.5 + dy} r={0.7} fill={GLINT} />
         <Ellipse cx={50} cy={61.5} rx={4} ry={2.5} fill={DARK} />
       </G>
     );
@@ -272,9 +276,9 @@ function renderFace(pose: MascotPose, accent: string, lookAt: { x: number; y: nu
         <Path d="M38.5 43 Q42 41 45.5 43" stroke={DARK} strokeWidth={1.4} fill="none" strokeLinecap="round" />
         <Path d="M54.5 43 Q58 41 61.5 43" stroke={DARK} strokeWidth={1.4} fill="none" strokeLinecap="round" />
         <Circle cx={42 + dx} cy={50 + dy} r={3} fill={DARK} />
-        <Circle cx={42.8 + dx} cy={49.2 + dy} r={0.9} fill="#fff" />
+        <Circle cx={42.8 + dx} cy={49.2 + dy} r={0.9} fill={GLINT} />
         <Circle cx={58 + dx} cy={50 + dy} r={3} fill={DARK} />
-        <Circle cx={58.8 + dx} cy={49.2 + dy} r={0.9} fill="#fff" />
+        <Circle cx={58.8 + dx} cy={49.2 + dy} r={0.9} fill={GLINT} />
         <Circle cx={50} cy={62} r={3} fill="none" stroke={DARK} strokeWidth={1.6} />
         <Line x1={31} y1={46} x2={34} y2={48} stroke={accent} strokeWidth={1.2} strokeLinecap="round" opacity={0.75} />
         <Line x1={66} y1={48} x2={69} y2={46} stroke={accent} strokeWidth={1.2} strokeLinecap="round" opacity={0.75} />
@@ -285,9 +289,9 @@ function renderFace(pose: MascotPose, accent: string, lookAt: { x: number; y: nu
   return (
     <G>
       <Circle cx={42 + dx} cy={50 + dy} r={2.2} fill={DARK} />
-      <Circle cx={42.5 + dx} cy={49.5 + dy} r={0.7} fill="#fff" />
+      <Circle cx={42.5 + dx} cy={49.5 + dy} r={0.7} fill={GLINT} />
       <Circle cx={58 + dx} cy={50 + dy} r={2.2} fill={DARK} />
-      <Circle cx={58.5 + dx} cy={49.5 + dy} r={0.7} fill="#fff" />
+      <Circle cx={58.5 + dx} cy={49.5 + dy} r={0.7} fill={GLINT} />
       <Path d="M44 60 Q50 64 56 60" stroke={DARK} strokeWidth={1.4} fill="none" strokeLinecap="round" />
       <Ellipse cx={36} cy={58} rx={2.5} ry={1.4} fill={accent} opacity={0.35} />
       <Ellipse cx={64} cy={58} rx={2.5} ry={1.4} fill={accent} opacity={0.35} />

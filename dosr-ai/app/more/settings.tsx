@@ -15,7 +15,8 @@
 //     sublabels. Only Regular + Bold Geist files are bundled, so the web's
 //     600/700/800 weights all use Geist-Bold.
 import React, { useEffect } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -25,6 +26,7 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
+import { CARD_DEPTH } from '../../lib/depth';
 import { ACCENTS, fonts, TYPE, type AccentKey, type Palette } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
@@ -280,6 +282,7 @@ export default function SettingsScreen() {
               }}
               style={{
                 backgroundColor: colors.card,
+                ...CARD_DEPTH,
                 borderWidth: 1,
                 borderColor: colors.border,
                 borderRadius: 14,
@@ -309,6 +312,7 @@ export default function SettingsScreen() {
           <View
             style={{
               backgroundColor: colors.card,
+              ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
               borderRadius: 14,
@@ -385,6 +389,7 @@ export default function SettingsScreen() {
           <View
             style={{
               backgroundColor: colors.card,
+              ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
               borderRadius: 14,
@@ -423,6 +428,7 @@ export default function SettingsScreen() {
           <View
             style={{
               backgroundColor: colors.card,
+              ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
               borderRadius: 14,
@@ -464,6 +470,7 @@ export default function SettingsScreen() {
             <View
               style={{
                 backgroundColor: colors.card,
+                ...CARD_DEPTH,
                 borderWidth: 1,
                 borderColor: colors.border,
                 borderRadius: 14,
@@ -499,6 +506,7 @@ export default function SettingsScreen() {
           <View
             style={{
               backgroundColor: colors.card,
+              ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
               borderRadius: 14,

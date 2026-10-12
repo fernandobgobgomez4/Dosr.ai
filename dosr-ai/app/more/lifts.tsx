@@ -2,7 +2,8 @@
 // (canvas board 2, 2026-09-24). Reached from the Tracked lifts card on
 // Progress › Lifts; each row opens the lift's detail.
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';

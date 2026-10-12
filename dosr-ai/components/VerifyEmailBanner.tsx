@@ -18,7 +18,8 @@
 // startup gate bounces `!session && !username` to /sign-in), so "no session on
 // Home" means a signup pending confirmation — not a lapsed login.
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeContext';
 import { fonts } from '../lib/theme';

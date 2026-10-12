@@ -7,16 +7,17 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
+import { CARD_DEPTH } from '../../lib/depth';
 import { useSelectPop } from '../../components/SelectPop';
 import { MOTION } from '../../lib/motion';
 import { useAppData } from '../../lib/AppDataContext';
@@ -360,6 +361,7 @@ function CompoundPicker({
               onPress={() => onPick(c)}
               style={{
                 backgroundColor: colors.card,
+                ...CARD_DEPTH,
                 borderWidth: 1,
                 borderColor: colors.border,
                 borderRadius: 10,
@@ -539,6 +541,7 @@ function TemplatePreviewSheet({
                     paddingVertical: 10,
                     paddingHorizontal: 12,
                     backgroundColor: colors.card,
+                    ...CARD_DEPTH,
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: 10,
@@ -785,6 +788,7 @@ function CreateProtocolSheet({
                         key={i}
                         style={{
                           backgroundColor: colors.card,
+                          ...CARD_DEPTH,
                           borderWidth: 1,
                           borderColor: colors.border,
                           borderRadius: 11,
@@ -891,6 +895,7 @@ function CompoundEditRow({
     <View
       style={{
         backgroundColor: colors.card,
+        ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
         borderRadius: 12,
@@ -1171,6 +1176,7 @@ function EditStackSheet({
                   <View
                     style={{
                       backgroundColor: colors.card,
+                      ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 11,
@@ -1617,6 +1623,7 @@ export default function StacksScreen() {
           <View
             style={{
               backgroundColor: colors.card,
+              ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
               borderStyle: 'dashed',
@@ -1700,6 +1707,7 @@ export default function StacksScreen() {
             }}
             style={{
               backgroundColor: colors.card,
+              ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
               borderRadius: 13,

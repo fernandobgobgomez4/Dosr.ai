@@ -1,35 +1,48 @@
 // Log Dose modal — bottom sheet for recording an administration. Ported from
-// the web build (App.jsx.txt:4888). The web <input type="date"> is now a native
-// date picker (@react-native-community/datetimepicker); time remains a plain
-// TextInput.
+// the web build (App.jsx.txt:4888), reworked 10/10 to the Log Dose v2 mockup:
+// recent compounds up top, the dose as last time, and the injection site built
+// in — a small body map beside a short ranked list, already on the next site in
+// the rotation. A normal log is open, glance, save.
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
-import { fonts } from '../lib/theme';
+import { fonts, TYPE } from '../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES, type Compound } from '../lib/compounds';
-import type { CustomCompound, Protocol } from '../lib/AppDataContext';
-import { localDateStr } from '../lib/dates';
+import { useAppData, type CustomCompound, type Protocol } from '../lib/AppDataContext';
+import { daysBetween, localDateStr, parseLocalDate } from '../lib/dates';
+import {
+  INJECTION_SITES,
+  DEFAULT_REST,
+  SITE_STATE_COLOR,
+  SITE_STATE_LABEL,
+  allSiteStatuses,
+  nextSite,
+  rankSites,
+  type InjectionSite,
+  type SiteStatus,
+} from '../lib/sites';
 import { Icon } from './Icon';
 import { Sparkles } from './Sparkles';
 import { DatePickerField } from './DatePickerField';
 import { TimePickerField, nowHHMM } from './TimePickerField';
-import { INJECTION_SITES } from '../lib/sites';
+import { BodyMap, useSitePositions } from './BodyMap';
 
 const UNITS = ['mcg', 'mg', 'g', 'IU', 'mL'];
+const SITE_ROUTES = ['SubQ', 'IM'];
 
-export type LogModalPrefill = { compound?: string; dose?: string } | null;
+export type LogModalPrefill = { compound?: string; dose?: string; siteId?: string } | null;
 
 type LogForm = {
   peptide: string;
@@ -41,6 +54,56 @@ type LogForm = {
   siteId?: string; // chosen injection site (SubQ/IM only) — also logs to Sites
   notes: string;
 };
+
+// "Lower Left Abdomen" stays; "Left Thigh (SubQ)" drops the route the sheet
+// already shows.
+const shortName = (s: InjectionSite) => s.name.replace(/\s*\((SubQ|IM)\)$/, '');
+
+const ago = (days: number) => (days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days}d ago`);
+
+function siteLine(stat: SiteStatus): string {
+  if (stat.state === 'fresh') return 'never used';
+  if (stat.state === 'today') return 'used today';
+  return `rested ${stat.daysAgo}d`;
+}
+
+const parseDose = (dose: string) => dose.match(/(\d+(?:\.\d+)?)\s*(mcg|mg|g|IU|mL)/i);
+
+// Front / Back switch: full size above the big map, small under the mini one.
+function Seg({
+  value,
+  onChange,
+  small,
+}: {
+  value: 'front' | 'back';
+  onChange: (v: 'front' | 'back') => void;
+  small?: boolean;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={[small ? styles.flip : styles.seg, { backgroundColor: small ? colors.surface : colors.bg, borderColor: colors.border }]}>
+      {(['front', 'back'] as const).map((v) => {
+        const on = value === v;
+        return (
+          <Pressable
+            key={v}
+            onPress={() => onChange(v)}
+            hitSlop={small ? 6 : 0}
+            style={[
+              small ? styles.flipItem : styles.segItem,
+              on && { backgroundColor: colors.cardHi },
+              on && !small && { borderWidth: 1, borderColor: colors.borderHi },
+            ]}
+          >
+            <Text style={[small ? styles.flipText : styles.segText, { color: on ? colors.white : colors.mutedHi }]}>
+              {v === 'front' ? 'Front' : 'Back'}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 export function LogModal({
   onClose,
@@ -56,22 +119,31 @@ export function LogModal({
   prefill?: LogModalPrefill;
 }) {
   const { colors } = useTheme();
+  const { doses, siteLogs, restPeriods, demographics } = useAppData();
   const today = localDateStr();
+  const gender: 'male' | 'female' = demographics?.gender === 'female' ? 'female' : 'male';
+  const { sites: positionedSites } = useSitePositions(gender);
 
+  const allCompounds: (Compound | CustomCompound)[] = useMemo(
+    () => [...LIBRARY, ...customCompounds],
+    [customCompounds],
+  );
+  const routeOf = (name: string) => (allCompounds.find((x) => x.name === name) as any)?.route as string | undefined;
+
+  const prefillSite = prefill?.siteId ? INJECTION_SITES.find((s) => s.id === prefill.siteId) : undefined;
   const parsedPrefill = useMemo(() => {
     if (!prefill) return {};
-    const m = prefill.dose?.match(/(\d+(?:\.\d+)?)\s*(mcg|mg|g|IU|mL)/i);
-    const all = [...LIBRARY, ...customCompounds];
-    const c = prefill.compound ? all.find((x) => x.name === prefill.compound) : null;
+    const m = prefill.dose ? parseDose(prefill.dose) : null;
     return {
-      peptide: prefill.compound || '',
-      amount: m ? m[1] : '',
-      unit: m ? m[2] : 'mcg',
-      // Default the route to how the compound is defined (its library/custom
-      // route), not always SubQ.
-      route: (c as any)?.route || 'SubQ',
+      ...(prefill.compound ? { peptide: prefill.compound } : {}),
+      ...(m ? { amount: m[1], unit: m[2] } : {}),
+      // A site picked on the Sites page sets the route; otherwise the route the
+      // compound is defined with (library/custom), not always SubQ.
+      route: prefillSite?.route || (prefill.compound && routeOf(prefill.compound)) || 'SubQ',
+      siteId: prefillSite?.id,
     };
-  }, [prefill, customCompounds]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefill]);
 
   const [f, setF] = useState<LogForm>({
     peptide: '',
@@ -83,16 +155,56 @@ export function LogModal({
     notes: '',
     ...parsedPrefill,
   });
+  // Until the user picks a site (or "No site this time"), the sheet sits on
+  // the next site in the rotation; that suggestion follows compound and route.
+  const [siteTouched, setSiteTouched] = useState(!!prefillSite);
+  const [doseHint, setDoseHint] = useState('');
   const [done, setDone] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [screen, setScreen] = useState<'form' | 'compounds' | 'map'>('form');
   const [search, setSearch] = useState('');
+  const [routeOpen, setRouteOpen] = useState(false);
+  const [whenOpen, setWhenOpen] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [miniView, setMiniView] = useState<'front' | 'back'>(prefillSite?.view ?? 'front');
+  const [fullView, setFullView] = useState<'front' | 'back'>('front');
+  const [mapPick, setMapPick] = useState<string | null>(null);
 
   const set = (k: keyof LogForm) => (v: string) => setF((p) => ({ ...p, [k]: v }));
 
-  const allCompounds: (Compound | CustomCompound)[] = useMemo(
-    () => [...LIBRARY, ...customCompounds],
-    [customCompounds],
+  // ── Sites ──────────────────────────────────────────────────────────────────
+  const statuses = useMemo(() => allSiteStatuses(siteLogs, restPeriods), [siteLogs, restPeriods]);
+  const takesSite = SITE_ROUTES.includes(f.route);
+  const routeSites = useMemo(
+    () => positionedSites.filter((s) => s.route === f.route),
+    [positionedSites, f.route],
   );
+  const ranked = useMemo(() => rankSites(routeSites, statuses, f.peptide), [routeSites, statuses, f.peptide]);
+  const next = useMemo(() => nextSite(routeSites, statuses, f.peptide), [routeSites, statuses, f.peptide]);
+  const siteId = !takesSite ? undefined : siteTouched ? f.siteId : next?.id;
+  const site = siteId ? INJECTION_SITES.find((s) => s.id === siteId) : undefined;
+  // The short list: the top four, always including the chosen site.
+  const shortList = useMemo(() => {
+    const top = ranked.slice(0, 4);
+    const chosen = siteId ? ranked.find((s) => s.id === siteId) : undefined;
+    return chosen && !top.includes(chosen) ? [chosen, ...top.slice(0, 3)] : top;
+  }, [ranked, siteId]);
+
+  const chooseSite = (id: string | undefined) => {
+    haptic('light');
+    setSiteTouched(true);
+    setF((p) => ({ ...p, siteId: id }));
+    const s = id ? INJECTION_SITES.find((x) => x.id === id) : undefined;
+    if (s) setMiniView(s.view);
+  };
+
+  const openFullMap = () => {
+    haptic('light');
+    setMapPick(siteId ?? null);
+    setFullView(site?.view ?? 'front');
+    setScreen('map');
+  };
+
+  // ── Compounds ──────────────────────────────────────────────────────────────
   const filtered = useMemo(() => {
     if (!search) return allCompounds.slice(0, 40);
     const q = search.toLowerCase();
@@ -103,13 +215,6 @@ export function LogModal({
       )
       .slice(0, 30);
   }, [search, allCompounds]);
-
-  const pickCompound = (c: any) => {
-    haptic('light');
-    setF((p) => ({ ...p, peptide: c.name, unit: c.unit || p.unit, route: c.route || p.route }));
-    setPickerOpen(false);
-    setSearch('');
-  };
 
   // Compounds from the user's saved stacks (each carries the dose they set when
   // adding it). Picking one auto-fills the dose + the compound's route.
@@ -122,19 +227,63 @@ export function LogModal({
       ),
     [protocols],
   );
-  const pickStackItem = (compound: string, dose: string) => {
+
+  // The last dose of each compound, newest first.
+  const lastDoses = useMemo(() => {
+    const sorted = [...(doses || [])].sort(
+      (a, b) =>
+        `${b.date}T${b.time || '00:00'}`.localeCompare(`${a.date}T${a.time || '00:00'}`) || b.id - a.id,
+    );
+    const seen = new Map<string, (typeof sorted)[number]>();
+    sorted.forEach((d) => {
+      if (d.peptide && !seen.has(d.peptide)) seen.set(d.peptide, d);
+    });
+    return seen;
+  }, [doses]);
+
+  // Quick picks: the three most recent compounds, then stack items not already
+  // there. The current compound always shows, first if it isn't in the list.
+  const quickPicks = useMemo(() => {
+    const out: { name: string; sub: string }[] = [];
+    for (const [name, d] of lastDoses) {
+      if (out.length >= 3) break;
+      out.push({ name, sub: ago(Math.max(0, daysBetween(parseLocalDate(d.date), new Date()))) });
+    }
+    for (const it of stackPicks) {
+      if (out.length >= 5) break;
+      if (!out.some((o) => o.name === it.compound)) out.push({ name: it.compound, sub: 'in your stack' });
+    }
+    if (f.peptide && !out.some((o) => o.name === f.peptide)) out.unshift({ name: f.peptide, sub: 'picked' });
+    return out;
+  }, [lastDoses, stackPicks, f.peptide]);
+
+  /** Pick a compound: the dose as last time, else as set in a stack. */
+  const pickCompound = (name: string) => {
     haptic('light');
-    const m = dose.match(/(\d+(?:\.\d+)?)\s*(mcg|mg|g|IU|mL)/i);
-    const c = allCompounds.find((x) => x.name === compound);
+    const last = lastDoses.get(name);
+    const stack = stackPicks.find((s) => s.compound === name);
+    const m = stack?.dose ? parseDose(stack.dose) : null;
+    const c = allCompounds.find((x) => x.name === name) as any;
+    const route = last?.route || c?.route;
     setF((p) => ({
       ...p,
-      peptide: compound,
-      amount: m ? m[1] : p.amount,
-      unit: m ? m[2] : (c as any)?.unit || p.unit,
-      route: (c as any)?.route || p.route,
+      peptide: name,
+      amount: last?.amount ?? (m ? m[1] : p.amount),
+      unit: last?.unit ?? (m ? m[2] : c?.unit || p.unit),
+      route: route || p.route,
     }));
-    setPickerOpen(false);
+    setDoseHint(last?.amount ? 'same as last time' : m ? 'from your stack' : '');
+    // A new route means the chosen site no longer fits: back to the suggestion.
+    if (route && route !== f.route) setSiteTouched(false);
+    setScreen('form');
     setSearch('');
+  };
+
+  const pickRoute = (r: string) => {
+    haptic('light');
+    setF((p) => ({ ...p, route: r, siteId: undefined }));
+    setSiteTouched(false);
+    setRouteOpen(false);
   };
 
   const save = () => {
@@ -144,18 +293,21 @@ export function LogModal({
     // Let the celebration land — confetti runs 1.8s; close just after it
     // settles instead of cutting it off mid-air.
     setTimeout(() => {
-      onSave({ id: Date.now(), ...f });
+      onSave({ id: Date.now(), ...f, siteId });
       onClose();
     }, 2000);
   };
 
-  const selected = f.peptide ? allCompounds.find((c) => c.name === f.peptide) : null;
   const canSave = !!f.peptide && !!f.amount;
 
   // Guard accidental dismissal (backdrop tap / hardware back) when the form has
   // unsaved input. After a successful save (`done`) we close without prompting.
   const isDirty = !!f.peptide || !!f.amount || !!f.notes.trim();
   const requestClose = () => {
+    if (screen !== 'form') {
+      setScreen('form');
+      return;
+    }
     if (done || !isDirty) {
       onClose();
       return;
@@ -170,13 +322,22 @@ export function LogModal({
     );
   };
 
-  // Category metadata for the selected-compound card's accent stripe + kicker.
-  const selMeta = selected ? CATEGORIES.find((cat) => cat.id === (selected as any).cat) : null;
-  const selColor = selected
-    ? (selected as any).custom
-      ? colors.violet
-      : selMeta?.c || colors.em
-    : colors.em;
+  const whenDay = parseLocalDate(f.date);
+  const whenLabel =
+    f.date === today ? 'Now' : whenDay.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const subtitle = `${f.date === today ? 'Now' : 'Back-dated'} · ${whenDay.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  })}`;
+  const time12 = (() => {
+    const [h, m] = f.time.split(':').map(Number);
+    if (isNaN(h) || isNaN(m)) return f.time;
+    return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+  })();
+
+  const pick = mapPick ? INJECTION_SITES.find((s) => s.id === mapPick) : undefined;
+  const pickStat = pick ? statuses[pick.id] : undefined;
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={requestClose}>
@@ -188,18 +349,18 @@ export function LogModal({
           <Pressable
             style={[
               styles.sheet,
-              pickerOpen && styles.sheetTall,
+              screen !== 'form' && styles.sheetTall,
               { backgroundColor: colors.surface, borderColor: colors.border },
             ]}
             onPress={(e) => e.stopPropagation()}
           >
             <View style={[styles.grabber, { backgroundColor: colors.border }]} />
 
-            {pickerOpen ? (
+            {screen === 'compounds' ? (
               <View style={{ flex: 1 }}>
                 <View style={styles.pickerHeader}>
                   <Pressable
-                    onPress={() => setPickerOpen(false)}
+                    onPress={() => setScreen('form')}
                     hitSlop={8}
                     style={[styles.pickerBack, { backgroundColor: colors.sub, borderColor: colors.border }]}
                   >
@@ -231,7 +392,7 @@ export function LogModal({
                     {stackPicks.map((it, i) => (
                       <Pressable
                         key={`${it.stackName}-${it.compound}-${i}`}
-                        onPress={() => pickStackItem(it.compound, it.dose)}
+                        onPress={() => pickCompound(it.compound)}
                         style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
                       >
                         <View style={[styles.dot, { backgroundColor: colors.em }]} />
@@ -251,7 +412,7 @@ export function LogModal({
                   return (
                     <Pressable
                       key={c.id}
-                      onPress={() => pickCompound(c)}
+                      onPress={() => pickCompound(c.name)}
                       style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
                     >
                       <View style={[styles.dot, { backgroundColor: dot }]} />
@@ -271,6 +432,88 @@ export function LogModal({
                 )}
               </ScrollView>
             </View>
+          ) : screen === 'map' ? (
+            // ── Full body map: tap a dot, see its last use, use it ──────────────
+            <View style={{ flex: 1 }}>
+              <View style={styles.pickerHeader}>
+                <Pressable
+                  onPress={() => setScreen('form')}
+                  hitSlop={8}
+                  style={[styles.pickerBack, { backgroundColor: colors.sub, borderColor: colors.border }]}
+                >
+                  <Icon name="chevL" size={18} color={colors.mutedHi} />
+                </Pressable>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.title, { color: colors.white }]}>Pick a site</Text>
+                  <Text style={[styles.subtitle, { color: colors.mutedHi }]}>
+                    {f.route}
+                    {f.peptide ? ` · ${f.peptide}` : ''}
+                  </Text>
+                </View>
+              </View>
+              <Seg value={fullView} onChange={setFullView} />
+              <View style={[styles.bigMap, { backgroundColor: colors.bg, borderColor: colors.border }]}>
+                <BodyMap
+                  view={fullView}
+                  gender={gender}
+                  sites={routeSites}
+                  statuses={statuses}
+                  selectedId={mapPick}
+                  onSelectSite={(id) => {
+                    haptic('light');
+                    setMapPick(id);
+                  }}
+                  height={300}
+                />
+              </View>
+              {pick && pickStat ? (
+                <View style={[styles.pickCard, { backgroundColor: colors.card, borderColor: colors.white }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={[TYPE.rowTitle, { color: colors.white, flexShrink: 1, fontSize: 15 }]} numberOfLines={1}>
+                      {pick.name}
+                    </Text>
+                    <View style={[styles.pill, { backgroundColor: SITE_STATE_COLOR[pickStat.state] }]}>
+                      <Text style={styles.pillText}>{SITE_STATE_LABEL[pickStat.state]}</Text>
+                    </View>
+                  </View>
+                  <Text style={[TYPE.caption, { color: colors.mutedHi, marginTop: 4 }]}>
+                    {pickStat.last
+                      ? `Last used ${ago(pickStat.daysAgo ?? 0)} with ${pickStat.last.compound}`
+                      : 'Never used'}
+                  </Text>
+                  <View style={styles.facts}>
+                    {[
+                      { v: `${pickStat.count30}×`, l: '30 days' },
+                      { v: pickStat.daysAgo === null ? '—' : `${pickStat.daysAgo}d`, l: 'rested' },
+                      { v: `${restPeriods[pick.id] ?? DEFAULT_REST[pick.route]}d`, l: 'rest rule' },
+                    ].map((x) => (
+                      <View key={x.l} style={[styles.fact, { backgroundColor: colors.bg, borderColor: colors.border }]}>
+                        <Text style={[styles.factValue, { color: colors.white }]}>{x.v}</Text>
+                        <Text style={[TYPE.kicker, { color: colors.mutedHi, fontSize: 9.5 }]}>{x.l}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              ) : (
+                <Text style={[TYPE.caption, styles.mapHint, { color: colors.mutedHi }]}>
+                  Tap a dot to see when you last used it.
+                </Text>
+              )}
+              <View style={{ flex: 1 }} />
+              <Pressable
+                onPress={() => {
+                  if (!mapPick) return;
+                  chooseSite(mapPick);
+                  setScreen('form');
+                }}
+                disabled={!mapPick}
+                style={[styles.saveBtn, { backgroundColor: mapPick ? colors.em : colors.sub }]}
+              >
+                <Text style={[styles.saveText, { color: mapPick ? '#000' : colors.muted }]}>
+                  {mapPick ? 'Use this site' : 'Pick a spot on the map'}
+                </Text>
+              </Pressable>
+            </View>
           ) : done ? (
             <View style={styles.doneWrap}>
               <View style={styles.confetti} pointerEvents="none">
@@ -280,19 +523,19 @@ export function LogModal({
                 <Icon name="check" size={28} color="#000" strokeWidth={3} />
               </View>
               <Text style={[styles.doneTitle, { color: colors.white }]}>Nice work!</Text>
-              <Text style={[styles.doneSub, { color: colors.em }]}>+1 dose · streak extended</Text>
+              <Text style={[styles.doneSub, { color: colors.em }]}>
+                +1 dose{site ? ` · ${shortName(site)}` : ''} · streak extended
+              </Text>
             </View>
           ) : (
-            <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 540 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 620 }}>
               <View style={styles.header}>
                 <View>
                   <Text style={[styles.title, { color: colors.white }]}>Log Dose</Text>
-                  <Text style={[styles.subtitle, { color: colors.mutedHi }]}>
-                    Record your administration
-                  </Text>
+                  <Text style={[styles.subtitle, { color: colors.mutedHi }]}>{subtitle}</Text>
                 </View>
                 <Pressable
-                  onPress={onClose}
+                  onPress={requestClose}
                   hitSlop={6}
                   style={[styles.closeX, { backgroundColor: colors.sub, borderColor: colors.border }]}
                 >
@@ -300,174 +543,235 @@ export function LogModal({
                 </Pressable>
               </View>
 
-              {/* Compound picker — empty CTA vs. selected card with category accent */}
-              {!selected ? (
+              {/* Compound — recent and stack picks, Search for the rest */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.chips}
+              >
+                {quickPicks.map((q) => {
+                  const on = f.peptide === q.name;
+                  return (
+                    <Pressable
+                      key={q.name}
+                      onPress={() => pickCompound(q.name)}
+                      style={[
+                        styles.chip,
+                        { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border },
+                      ]}
+                    >
+                      <Text style={[styles.chipName, { color: on ? colors.white : colors.text }]} numberOfLines={1}>
+                        {q.name}
+                      </Text>
+                      <Text style={[styles.chipSub, { color: colors.mutedHi }]}>{q.sub}</Text>
+                    </Pressable>
+                  );
+                })}
                 <Pressable
-                  onPress={() => setPickerOpen(true)}
-                  style={[styles.emptyCompound, { backgroundColor: colors.cardHi, borderColor: colors.emLine }]}
+                  onPress={() => setScreen('compounds')}
+                  style={[styles.chip, styles.chipSearch, { backgroundColor: colors.card, borderColor: colors.border }]}
                 >
-                  <View style={[styles.compoundIcon, { backgroundColor: colors.emDim, borderColor: colors.emLine }]}>
-                    <Icon name="vial" size={20} color={colors.em} strokeWidth={2} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.compoundName, { color: colors.white }]}>Pick a compound</Text>
-                    <Text style={[styles.compoundMeta, { color: colors.mutedHi }]}>
-                      200+ compounds — peptides, SARMs, GLP-1s, vitamins
-                    </Text>
-                  </View>
-                  <Icon name="chevR" size={15} color={colors.mutedHi} />
+                  <Icon name="search" size={13} color={colors.mutedHi} />
+                  <Text style={[styles.chipName, { color: colors.text }]}>
+                    {quickPicks.length ? 'Search' : 'Pick a compound'}
+                  </Text>
                 </Pressable>
-              ) : (
-                <View style={[styles.selCompound, { backgroundColor: colors.cardHi, borderColor: `${selColor}66` }]}>
-                  <View style={[styles.selStripe, { backgroundColor: selColor }]} />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={[styles.selKicker, { color: selColor }]}>
-                      {selMeta?.l || (selected as any).cat}
-                    </Text>
-                    <Text style={[styles.selName, { color: colors.white }]}>{selected.name}</Text>
-                    <Text style={[styles.selMeta, { color: colors.mutedHi }]}>
-                      {selected.cls} · {selected.unit}
-                    </Text>
-                  </View>
-                  <Pressable
-                    onPress={() => setPickerOpen(true)}
-                    hitSlop={6}
-                    style={[styles.changeBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                  >
-                    <Text style={[styles.changeText, { color: colors.text }]}>Change</Text>
-                  </Pressable>
-                </View>
-              )}
+              </ScrollView>
 
               {/* Dose amount + unit */}
-              <Text style={[styles.label, { color: colors.mutedHi }]}>DOSE</Text>
-              <View style={[styles.doseRow, { backgroundColor: colors.bg, borderColor: colors.border }]}>
-                <TextInput
-                  value={f.amount}
-                  onChangeText={set('amount')}
-                  placeholder="0"
-                  placeholderTextColor={colors.muted}
-                  keyboardType="decimal-pad"
-                  style={[styles.doseInput, { color: colors.white }]}
-                />
-                <View style={[styles.unitGroup, { backgroundColor: colors.surface }]}>
+              <View style={styles.doseRow}>
+                <View style={[styles.doseField, { backgroundColor: colors.bg, borderColor: colors.border }]}>
+                  <TextInput
+                    value={f.amount}
+                    onChangeText={(v) => {
+                      setDoseHint('');
+                      set('amount')(v);
+                    }}
+                    placeholder="0"
+                    placeholderTextColor={colors.muted}
+                    keyboardType="decimal-pad"
+                    style={[styles.doseInput, { color: colors.white }]}
+                  />
+                  <Text style={[styles.doseHint, { color: colors.mutedHi }]}>
+                    Dose{doseHint ? ` · ${doseHint}` : ''}
+                  </Text>
+                </View>
+                <View style={[styles.unitGroup, { backgroundColor: colors.bg, borderColor: colors.border }]}>
                   {UNITS.map((u) => {
                     const active = f.unit === u;
                     return (
                       <Pressable
                         key={u}
                         onPress={() => setF((p) => ({ ...p, unit: u }))}
-                        hitSlop={6}
+                        hitSlop={4}
                         style={[styles.unitPill, active && { backgroundColor: colors.em }]}
                       >
-                        <Text style={[styles.unitText, { color: active ? '#000' : colors.mutedHi }]}>
-                          {u}
-                        </Text>
+                        <Text style={[styles.unitText, { color: active ? '#000' : colors.mutedHi }]}>{u}</Text>
                       </Pressable>
                     );
                   })}
                 </View>
               </View>
 
-              {/* Route */}
-              <Text style={[styles.label, { color: colors.mutedHi }]}>ROUTE</Text>
-              <View style={styles.routeGrid}>
-                {ROUTES.slice(0, 8).map((r) => {
-                  const active = f.route === r;
-                  return (
-                    <Pressable
-                      key={r}
-                      onPress={() => setF((p) => ({ ...p, route: r, siteId: undefined }))}
-                      hitSlop={6}
-                      style={[
-                        styles.routePill,
-                        {
-                          backgroundColor: active ? colors.emDim : colors.bg,
-                          borderColor: active ? colors.emLine : colors.border,
-                        },
-                      ]}
-                    >
-                      <Text style={[styles.routeText, { color: active ? colors.em : colors.mutedHi }]}>
-                        {r}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+              {/* Where — the route on one line, the site built in */}
+              <View style={styles.kRow}>
+                <Text style={[TYPE.kicker, { color: colors.mutedHi }]}>
+                  {takesSite ? 'Where' : 'Route'} · {f.route}
+                </Text>
+                <Pressable onPress={() => setRouteOpen((o) => !o)} hitSlop={10}>
+                  <Text style={[styles.link, { color: colors.em }]}>{routeOpen ? 'Done' : 'Change route'}</Text>
+                </Pressable>
               </View>
+              {routeOpen && (
+                <View style={styles.routeGrid}>
+                  {ROUTES.slice(0, 8).map((r) => {
+                    const active = f.route === r;
+                    return (
+                      <Pressable
+                        key={r}
+                        onPress={() => pickRoute(r)}
+                        hitSlop={4}
+                        style={[
+                          styles.routePill,
+                          { backgroundColor: active ? colors.emDim : colors.bg, borderColor: active ? colors.em : colors.border },
+                        ]}
+                      >
+                        <Text style={[styles.routeText, { color: active ? colors.white : colors.mutedHi }]}>{r}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )}
 
-              {/* Injection site — only for SubQ / IM, optional. Logging with a
-                  site also records it on the Sites page + that site's history. */}
-              {(f.route === 'SubQ' || f.route === 'IM') && (
+              {takesSite && (
                 <>
-                  <Text style={[styles.label, { color: colors.mutedHi }]}>INJECTION SITE (OPTIONAL)</Text>
-                  <View style={styles.siteGrid}>
-                    {INJECTION_SITES.filter((s) => s.route === f.route).map((s) => {
-                      const active = f.siteId === s.id;
-                      return (
-                        <Pressable
-                          key={s.id}
-                          onPress={() => setF((p) => ({ ...p, siteId: active ? undefined : s.id }))}
-                          hitSlop={6}
-                          style={[
-                            styles.sitePill,
-                            {
-                              backgroundColor: active ? colors.emDim : colors.bg,
-                              borderColor: active ? colors.emLine : colors.border,
-                            },
-                          ]}
-                        >
-                          <Text
-                            numberOfLines={1}
-                            style={[styles.siteText, { color: active ? colors.em : colors.mutedHi }]}
+                  <View style={[styles.where, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                    <Pressable
+                      onPress={openFullMap}
+                      accessibilityLabel="Open the full body map"
+                      style={[styles.mapBox, { backgroundColor: colors.bg, borderColor: colors.border }]}
+                    >
+                      <BodyMap
+                        view={miniView}
+                        gender={gender}
+                        sites={routeSites}
+                        statuses={statuses}
+                        selectedId={siteId ?? null}
+                        height={150}
+                      />
+                      <Seg value={miniView} onChange={setMiniView} small />
+                      <View style={[styles.expand, { backgroundColor: colors.sub, borderColor: colors.border }]}>
+                        <Icon name="search" size={11} color={colors.mutedHi} />
+                      </View>
+                    </Pressable>
+                    <View style={styles.siteList}>
+                      {shortList.map((s) => {
+                        const on = s.id === siteId;
+                        const stat = statuses[s.id];
+                        return (
+                          <Pressable
+                            key={s.id}
+                            onPress={() => chooseSite(on ? undefined : s.id)}
+                            style={[styles.siteRow, { backgroundColor: colors.bg, borderColor: on ? colors.white : colors.border }]}
                           >
-                            {s.name}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
+                            <View style={[styles.siteDot, { backgroundColor: SITE_STATE_COLOR[stat.state] }]} />
+                            <View style={{ flex: 1, minWidth: 0 }}>
+                              <Text numberOfLines={1} style={[TYPE.rowTitle, { color: on ? colors.white : colors.text }]}>
+                                {shortName(s)}
+                              </Text>
+                              <Text numberOfLines={1} style={[TYPE.rowSub, { color: colors.mutedHi, marginTop: 1 }]}>
+                                {s.id === next?.id && <Text style={[styles.nextTag, { color: colors.em }]}>NEXT · </Text>}
+                                {siteLine(stat)}
+                              </Text>
+                            </View>
+                          </Pressable>
+                        );
+                      })}
+                      <Pressable onPress={openFullMap} style={[styles.fullRow, { borderColor: colors.border }]}>
+                        <Text style={[styles.fullText, { color: colors.text }]}>
+                          Full body map <Text style={{ color: colors.em }}>›</Text>
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                  <View style={styles.legend}>
+                    {(['ready', 'resting', 'today', 'fresh', 'overused'] as const).map((st) => (
+                      <View key={st} style={styles.legendItem}>
+                        <View style={[styles.legendDot, { backgroundColor: SITE_STATE_COLOR[st] }]} />
+                        <Text style={[styles.legendText, { color: colors.mutedHi }]}>{SITE_STATE_LABEL[st].replace(' (30d)', '')}</Text>
+                      </View>
+                    ))}
                   </View>
                 </>
               )}
 
-              {/* Date + time — tap to pick, no typing. Time defaults to now. */}
-              <View style={styles.dtRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.label, { color: colors.mutedHi }]}>DATE</Text>
-                  <DatePickerField value={f.date} onChange={set('date')} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.label, { color: colors.mutedHi }]}>TIME</Text>
-                  <TimePickerField value={f.time} onChange={set('time')} />
-                </View>
+              {/* When + note — folded until tapped */}
+              <View style={styles.whenRow}>
+                <Pressable
+                  onPress={() => setWhenOpen((o) => !o)}
+                  style={[styles.whenBtn, { backgroundColor: colors.card, borderColor: whenOpen ? colors.em : colors.border }]}
+                >
+                  <Icon name="clock" size={14} color={colors.em} />
+                  <Text style={[styles.whenText, { color: colors.text }]}>
+                    {whenLabel} · <Text style={{ color: colors.white }}>{time12}</Text>
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setNoteOpen((o) => !o)}
+                  style={[styles.whenBtn, { backgroundColor: colors.card, borderColor: noteOpen ? colors.em : colors.border }]}
+                >
+                  <Icon name={f.notes.trim() ? 'edit' : 'plus'} size={14} color={colors.em} />
+                  <Text style={[styles.whenText, { color: colors.text }]}>
+                    {f.notes.trim() ? 'Note added' : 'Add a note'}
+                  </Text>
+                </Pressable>
               </View>
-
-              {/* Notes */}
-              <Text style={[styles.label, { color: colors.mutedHi }]}>NOTES (OPTIONAL)</Text>
-              <TextInput
-                value={f.notes}
-                onChangeText={set('notes')}
-                placeholder="Pre-workout, post-injury, batch ref…"
-                placeholderTextColor={colors.muted}
-                multiline
-                style={[
-                  styles.notes,
-                  { backgroundColor: colors.bg, borderColor: colors.border, color: colors.white },
-                ]}
-              />
+              {whenOpen && (
+                <View style={styles.dtRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.label, { color: colors.mutedHi }]}>DATE</Text>
+                    <DatePickerField value={f.date} onChange={set('date')} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.label, { color: colors.mutedHi }]}>TIME</Text>
+                    <TimePickerField value={f.time} onChange={set('time')} />
+                  </View>
+                </View>
+              )}
+              {noteOpen && (
+                <TextInput
+                  value={f.notes}
+                  onChangeText={set('notes')}
+                  autoFocus
+                  placeholder="Pre-workout, post-injury, batch ref…"
+                  placeholderTextColor={colors.muted}
+                  multiline
+                  style={[
+                    styles.notes,
+                    { backgroundColor: colors.bg, borderColor: colors.border, color: colors.white },
+                  ]}
+                />
+              )}
 
               <Pressable
                 onPress={save}
                 disabled={!canSave}
-                style={[
-                  styles.saveBtn,
-                  { backgroundColor: canSave ? colors.em : colors.sub },
-                ]}
+                style={[styles.saveBtn, { backgroundColor: canSave ? colors.em : colors.sub }]}
               >
-                {canSave && <Icon name="check" size={15} color="#000" strokeWidth={3} />}
-                <Text style={[styles.saveText, { color: canSave ? '#000' : colors.muted }]}>
-                  {!f.peptide ? 'Pick a compound first' : !f.amount ? 'Enter a dose' : 'Save dose'}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                  {canSave && <Icon name="check" size={15} color="#000" strokeWidth={3} />}
+                  <Text style={[styles.saveText, { color: canSave ? '#000' : colors.muted }]}>
+                    {!f.peptide ? 'Pick a compound first' : !f.amount ? 'Enter a dose' : 'Save dose'}
+                  </Text>
+                </View>
+                {canSave && site && <Text style={styles.saveSub}>{shortName(site)}</Text>}
               </Pressable>
+              {takesSite && site && (
+                <Pressable onPress={() => chooseSite(undefined)} hitSlop={8} style={styles.skip}>
+                  <Text style={[styles.skipText, { color: colors.mutedHi }]}>No site this time</Text>
+                </Pressable>
+              )}
             </ScrollView>
           )}
           </Pressable>
@@ -479,15 +783,15 @@ export function LogModal({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 32 },
-  // Picker mode: a tall sheet so the search stays pinned at the top and a long
+  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28 },
+  // Picker and map: a tall sheet so search stays pinned at the top and a long
   // list of compounds is visible above the keyboard (KeyboardAvoidingView lifts
   // it clear).
-  sheetTall: { height: '88%', paddingBottom: 12 },
-  grabber: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 16 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
-  title: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, fontFamily: fonts.bold },
-  subtitle: { fontSize: 12, marginTop: 2, fontFamily: fonts.regular },
+  sheetTall: { height: '88%', paddingBottom: 18 },
+  grabber: { width: 38, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 12 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  title: { ...TYPE.sheetTitle },
+  subtitle: { fontSize: 12, marginTop: 1, fontFamily: fonts.regular },
   closeX: { width: 40, height: 40, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pickerHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
   pickerBack: { width: 40, height: 44, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
@@ -500,35 +804,61 @@ const styles = StyleSheet.create({
   rowDose: { fontSize: 11.5, fontFamily: fonts.mono, fontWeight: '700' },
   sectionLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', marginTop: 8, marginBottom: 8, fontFamily: fonts.bold },
   empty: { padding: 24, textAlign: 'center', fontSize: 12, fontFamily: fonts.regular },
-  emptyCompound: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: 14, marginBottom: 14 },
-  compoundIcon: { width: 42, height: 42, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  compoundName: { fontSize: 13, fontWeight: '800', fontFamily: fonts.bold },
-  compoundMeta: { fontSize: 11, marginTop: 2, fontFamily: fonts.regular },
-  selCompound: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 14, paddingVertical: 13, paddingLeft: 17, paddingRight: 14, marginBottom: 14, overflow: 'hidden' },
-  selStripe: { position: 'absolute', left: 0, top: 13, bottom: 13, width: 3, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
-  selKicker: { fontSize: 9.5, fontWeight: '700', letterSpacing: 1.14, textTransform: 'uppercase', fontFamily: fonts.bold },
-  selName: { fontSize: 15.5, fontWeight: '800', letterSpacing: -0.23, marginTop: 2, fontFamily: fonts.bold },
-  selMeta: { fontSize: 10.5, marginTop: 2, fontFamily: fonts.regular },
-  changeBtn: { borderWidth: 1, borderRadius: 9, paddingVertical: 12, paddingHorizontal: 16, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  changeText: { fontSize: 14, fontWeight: '700', fontFamily: fonts.bold },
-  label: { fontSize: 10, fontWeight: '700', letterSpacing: 1, marginBottom: 6, marginTop: 4, fontFamily: fonts.bold },
-  doseRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 11, paddingLeft: 14, paddingRight: 4, paddingVertical: 4, marginBottom: 4 },
-  doseInput: { flex: 1, fontSize: 24, fontWeight: '800', paddingVertical: 10, fontFamily: fonts.bold },
-  unitGroup: { flexDirection: 'row', gap: 3, borderRadius: 8, padding: 3 },
-  unitPill: { borderRadius: 6, paddingHorizontal: 12, paddingVertical: 9 },
-  unitText: { fontSize: 11, fontWeight: '800', fontFamily: fonts.bold },
-  routeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 4 },
-  routePill: { width: '23.5%', borderWidth: 1, borderRadius: 8, paddingVertical: 9, alignItems: 'center' },
+  chips: { gap: 6, paddingRight: 4 },
+  chip: { borderWidth: 1, borderRadius: 11, paddingVertical: 8, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center', maxWidth: 170 },
+  chipSearch: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  chipName: { fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold },
+  chipSub: { fontSize: 10, marginTop: 1, fontFamily: fonts.regular },
+  doseRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  doseField: { flex: 1, borderWidth: 1, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 6 },
+  doseInput: { fontSize: 22, fontWeight: '700', paddingVertical: 2, fontFamily: fonts.mono, letterSpacing: -0.5 },
+  doseHint: { fontSize: 10, fontFamily: fonts.regular },
+  unitGroup: { flexDirection: 'row', gap: 2, borderWidth: 1, borderRadius: 11, padding: 3 },
+  unitPill: { borderRadius: 8, paddingHorizontal: 8, justifyContent: 'center', minWidth: 30, alignItems: 'center' },
+  unitText: { fontSize: 11, fontWeight: '700', fontFamily: fonts.bold },
+  kRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 14, marginBottom: 7 },
+  link: { fontSize: 11.5, fontWeight: '700', fontFamily: fonts.bold },
+  routeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },
+  routePill: { width: '23.5%', borderWidth: 1, borderRadius: 8, paddingVertical: 10, alignItems: 'center' },
   routeText: { fontSize: 11, fontWeight: '700', fontFamily: fonts.bold },
-  siteGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 4 },
-  sitePill: { width: '48.5%', borderWidth: 1, borderRadius: 8, paddingVertical: 9, paddingHorizontal: 12 },
-  siteText: { fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.05 },
+  where: { flexDirection: 'row', gap: 10, borderWidth: 1, borderRadius: 16, padding: 10 },
+  mapBox: { width: 108, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingTop: 6, paddingBottom: 6, gap: 4 },
+  expand: { position: 'absolute', right: 5, top: 5, width: 22, height: 22, borderRadius: 7, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  flip: { flexDirection: 'row', gap: 2, borderWidth: 1, borderRadius: 8, padding: 2 },
+  flipItem: { borderRadius: 6, paddingVertical: 4, paddingHorizontal: 8 },
+  flipText: { fontSize: 10, fontWeight: '700', fontFamily: fonts.bold },
+  seg: { flexDirection: 'row', gap: 3, borderWidth: 1, borderRadius: 11, padding: 3 },
+  segItem: { flex: 1, borderRadius: 8, paddingVertical: 10, alignItems: 'center', minHeight: 40, justifyContent: 'center' },
+  segText: { fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold },
+  siteList: { flex: 1, minWidth: 0, gap: 5 },
+  siteRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 10, paddingVertical: 6, paddingHorizontal: 9, minHeight: 44 },
+  siteDot: { width: 9, height: 9, borderRadius: 4.5 },
+  nextTag: { fontSize: 10, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1 },
+  fullRow: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 10, paddingVertical: 9, alignItems: 'center', minHeight: 40, justifyContent: 'center' },
+  fullText: { fontSize: 12, fontWeight: '700', fontFamily: fonts.bold },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, rowGap: 4, marginTop: 9 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  legendDot: { width: 7, height: 7, borderRadius: 3.5 },
+  legendText: { fontSize: 10.5, fontFamily: fonts.regular },
+  bigMap: { borderWidth: 1, borderRadius: 16, marginTop: 10, paddingVertical: 8, alignItems: 'center' },
+  mapHint: { textAlign: 'center', marginTop: 12 },
+  pickCard: { borderWidth: 1, borderRadius: 14, padding: 12, marginTop: 10 },
+  pill: { borderRadius: 6, paddingVertical: 3, paddingHorizontal: 7 },
+  pillText: { fontSize: 10, fontWeight: '700', fontFamily: fonts.bold, color: '#000' },
+  facts: { flexDirection: 'row', gap: 6, marginTop: 10 },
+  fact: { flex: 1, borderWidth: 1, borderRadius: 10, paddingVertical: 7, paddingHorizontal: 9 },
+  factValue: { fontSize: 15, fontWeight: '700', fontFamily: fonts.mono },
+  whenRow: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  whenBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: 1, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 10, minHeight: 46 },
+  whenText: { fontSize: 13, fontWeight: '700', fontFamily: fonts.bold },
+  label: { fontSize: 10, fontWeight: '700', letterSpacing: 1, marginBottom: 6, marginTop: 10, fontFamily: fonts.bold },
   dtRow: { flexDirection: 'row', gap: 9 },
-  dtBox: { flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderRadius: 11, paddingHorizontal: 11 },
-  dtInput: { flex: 1, fontSize: 12.5, fontWeight: '600', paddingVertical: 10, fontFamily: fonts.mono },
-  notes: { borderWidth: 1, borderRadius: 9, padding: 11, fontSize: 13, minHeight: 56, textAlignVertical: 'top', fontFamily: fonts.regular },
-  saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 13, paddingVertical: 16, minHeight: 52, marginTop: 14 },
-  saveText: { fontSize: 15, fontWeight: '800', fontFamily: fonts.bold },
+  notes: { borderWidth: 1, borderRadius: 9, padding: 11, fontSize: 13, minHeight: 56, textAlignVertical: 'top', fontFamily: fonts.regular, marginTop: 8 },
+  saveBtn: { alignItems: 'center', justifyContent: 'center', borderRadius: 14, paddingVertical: 13, minHeight: 54, marginTop: 14 },
+  saveText: { fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.2 },
+  saveSub: { fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: '#000', opacity: 0.75, marginTop: 1 },
+  skip: { alignItems: 'center', paddingTop: 11, paddingBottom: 2 },
+  skipText: { fontSize: 12.5, fontFamily: fonts.regular },
   doneWrap: { alignItems: 'center', paddingVertical: 32, gap: 14 },
   confetti: { position: 'absolute', top: 60, left: '50%', width: 0, height: 0 },
   checkCircle: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },

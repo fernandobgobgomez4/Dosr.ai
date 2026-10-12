@@ -11,13 +11,13 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   Share,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { Redirect, useRouter } from 'expo-router';
@@ -29,6 +29,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../../lib/ThemeContext';
+import { CARD_DEPTH } from '../../lib/depth';
 import { useAppData, type ChatMessage , SocialPost, PostComment, Protocol } from '../../lib/AppDataContext';
 
 import { haptic } from '../../lib/haptics';
@@ -224,6 +225,7 @@ function PostCard({
     <View
       style={{
         backgroundColor: colors.card,
+        ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
         borderRadius: 14,
@@ -863,6 +865,7 @@ function FeedTab() {
         <View
           style={{
             backgroundColor: colors.card,
+            ...CARD_DEPTH,
             borderWidth: 1,
             borderColor: colors.border,
             borderStyle: 'dashed',
@@ -1036,6 +1039,7 @@ function TemplatesTab() {
             key={t.id}
             style={{
               backgroundColor: colors.card,
+              ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: just ? colors.em : t.mine ? colors.emLine : colors.border,
               borderRadius: 13,
@@ -1526,6 +1530,7 @@ function PostComposer({
                           }}
                           style={{
                             backgroundColor: colors.card,
+                            ...CARD_DEPTH,
                             borderWidth: 1,
                             borderColor: colors.border,
                             borderRadius: 12,
@@ -1635,6 +1640,7 @@ function PostComposer({
                       onPress={pickImage}
                       style={{
                         backgroundColor: colors.card,
+                        ...CARD_DEPTH,
                         borderWidth: 1,
                         borderColor: colors.border,
                         borderStyle: 'dashed',
@@ -1700,6 +1706,7 @@ function PostComposer({
                             height: 96,
                             borderRadius: 11,
                             backgroundColor: colors.card,
+                            ...CARD_DEPTH,
                             borderWidth: 1,
                             borderColor: colors.border,
                             borderStyle: 'dashed',
@@ -1774,6 +1781,7 @@ function PostComposer({
                       }}
                       style={{
                         backgroundColor: colors.card,
+                        ...CARD_DEPTH,
                         borderWidth: 1,
                         borderColor: colors.border,
                         borderStyle: 'dashed',
@@ -1945,6 +1953,7 @@ function DiscoverTab({
         <View
           style={{
             backgroundColor: colors.card,
+            ...CARD_DEPTH,
             borderWidth: 1,
             borderColor: colors.border,
             borderStyle: 'dashed',
@@ -1970,6 +1979,7 @@ function DiscoverTab({
               key={c.id}
               style={{
                 backgroundColor: colors.card,
+                ...CARD_DEPTH,
                 borderWidth: 1,
                 borderColor: isFriend ? colors.emLine : colors.border,
                 borderRadius: 14,
@@ -2107,6 +2117,7 @@ function MessagesTab({
         <View
           style={{
             backgroundColor: colors.card,
+            ...CARD_DEPTH,
             borderWidth: 1,
             borderColor: colors.border,
             borderStyle: 'dashed',
@@ -2144,6 +2155,7 @@ function MessagesTab({
             onPress={() => onOpenThread(c.id)}
             style={{
               backgroundColor: colors.card,
+              ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
               borderRadius: 13,
@@ -2334,6 +2346,7 @@ function CreatorSheet({ creator, onClose }: { creator: Creator; onClose: () => v
                     key={t.id}
                     style={{
                       backgroundColor: colors.card,
+                      ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: just ? colors.em : colors.border,
                       borderRadius: 12,
@@ -2502,6 +2515,7 @@ export default function SocialScreen() {
             flexDirection: 'row',
             gap: 4,
             backgroundColor: colors.card,
+            ...CARD_DEPTH,
             padding: 4,
             borderRadius: 11,
             borderWidth: 1,

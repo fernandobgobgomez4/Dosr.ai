@@ -6,10 +6,12 @@
 // the protocol/template system, so rendering it cannot run any gated code.
 // Content lives in lib/learnGuides.ts.
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
+import { CARD_DEPTH } from '../lib/depth';
 import { haptic } from '../lib/haptics';
 import { fonts, TYPE, type Palette } from '../lib/theme';
 import { EDUCATIONAL_DISCLAIMER } from '../lib/disclaimers';
@@ -47,6 +49,7 @@ function DisclaimerNote() {
         alignItems: 'flex-start',
         gap: 8,
         backgroundColor: colors.card,
+        ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
         borderRadius: 12,
@@ -171,6 +174,7 @@ function GuideDetail({ guide, onBack }: { guide: LearnGuide; onBack: () => void 
           style={{
             alignSelf: 'flex-start',
             backgroundColor: colors.card,
+            ...CARD_DEPTH,
             borderWidth: 1,
             borderColor: colors.border,
             borderRadius: 10,
@@ -240,6 +244,7 @@ function GuideDetail({ guide, onBack }: { guide: LearnGuide; onBack: () => void 
           entering={FadeInDown.duration(320).delay(60)}
           style={{
             backgroundColor: colors.card,
+            ...CARD_DEPTH,
             borderWidth: 1,
             borderColor: colors.border,
             borderRadius: 14,
@@ -359,6 +364,7 @@ export function LearnGuides() {
                 }}
                 style={{
                   backgroundColor: colors.card,
+                  ...CARD_DEPTH,
                   borderWidth: 1,
                   borderColor: colors.border,
                   borderRadius: 13,

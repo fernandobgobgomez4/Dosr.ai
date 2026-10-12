@@ -3,7 +3,8 @@
 // Operates on 24h "HH:MM" strings (what dose logs store); displays 12h.
 // Fully custom (no native picker dependency), styled to match DatePickerField.
 import React, { useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { fonts } from '../lib/theme';

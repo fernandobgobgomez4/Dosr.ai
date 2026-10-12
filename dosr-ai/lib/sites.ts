@@ -91,6 +91,111 @@ export const SITE_STATE_LABEL: Record<SiteState, string> = {
   overused: 'Overused (30d)',
 };
 
+// ── Site entry ↔ dose link ───────────────────────────────────────────────────
+// A dose logged with a site writes two records: the dose (synced, `doses`) and
+// a site entry (synced, `site_logs`). Editing one entry has to update both.
+// site_logs has no dose column, so the link rides in the entry's own id, which
+// already round-trips through sync as `local_id` — no migration needed.
+export const siteLogIdForDose = (doseId: number) => `sl-d${doseId}`;
+
+export function doseIdOfSiteLog(id: string): number | null {
+  const m = /^sl-d(\d+)$/.exec(id);
+  return m ? Number(m[1]) : null;
+}
+
+/** The local calendar day (YYYY-MM-DD) of an instant, the format doses use. */
+export function localDayOf(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * The dose behind a site entry: by the id link for entries made since the link
+ * existed; for older ones, the single dose with the same site, day and
+ * compound. Ambiguous or missing → undefined, and only the entry is edited.
+ */
+export function linkedDose<D extends { id: number; peptide: string; date: string; site?: string }>(
+  log: SiteLog,
+  doses: D[],
+): D | undefined {
+  const id = doseIdOfSiteLog(log.id);
+  if (id !== null) return doses.find((d) => d.id === id);
+  const day = localDayOf(log.date);
+  const hits = doses.filter((d) => d.site === log.siteId && d.date === day && d.peptide === log.compound);
+  return hits.length === 1 ? hits[0] : undefined;
+}
+
+/**
+ * The site entry a dose logged with a site writes. Dated at the dose's own day
+ * and time, so logging yesterday's dose doesn't mark the spot "Used today".
+ */
+export function siteLogForDose(dose: {
+  id: number;
+  peptide: string;
+  amount?: string;
+  unit?: string;
+  date: string;
+  time?: string;
+  route?: string;
+  site: string;
+}): SiteLog {
+  // `YYYY-MM-DDTHH:MM` with no zone parses as local time.
+  const when = new Date(`${dose.date}T${dose.time || '12:00'}`);
+  return {
+    id: siteLogIdForDose(dose.id),
+    siteId: dose.site,
+    compound: dose.peptide,
+    dose: `${dose.amount ?? ''}${dose.unit ?? ''}`.trim() || '—',
+    // SiteLog.date is an INSTANT — what daysSince() rotation math expects.
+    date: isNaN(when.getTime()) ? new Date().toISOString() : when.toISOString(),
+    route: dose.route ?? 'SubQ',
+  };
+}
+
+// Order in which Log Dose offers sites: ready first, then never used, then
+// overused, resting, used today. Within a group, a site the compound is
+// usually injected at comes first, then the one rested longest.
+const RANK_ORDER: Record<SiteState, number> = { ready: 0, fresh: 1, overused: 2, resting: 3, today: 4 };
+
+export function rankSites(
+  sites: InjectionSite[],
+  statuses: Record<string, SiteStatus>,
+  compound?: string,
+): InjectionSite[] {
+  const preferred = (s: InjectionSite) => (compound && s.preferred.includes(compound) ? 0 : 1);
+  return [...sites].sort((a, b) => {
+    const sa = statuses[a.id];
+    const sb = statuses[b.id];
+    return (
+      RANK_ORDER[sa.state] - RANK_ORDER[sb.state] ||
+      preferred(a) - preferred(b) ||
+      (sb.daysAgo ?? 0) - (sa.daysAgo ?? 0)
+    );
+  });
+}
+
+/** The site to suggest next: the top-ranked one, if it's ready or never used. */
+export function nextSite(
+  sites: InjectionSite[],
+  statuses: Record<string, SiteStatus>,
+  compound?: string,
+): InjectionSite | null {
+  const top = rankSites(sites, statuses, compound)[0];
+  return top && (statuses[top.id].state === 'ready' || statuses[top.id].state === 'fresh') ? top : null;
+}
+
+/** Statuses for every site in the catalogue, under each site's rest rule. */
+export function allSiteStatuses(
+  logs: SiteLog[],
+  restPeriods: Record<string, number>,
+): Record<string, SiteStatus> {
+  const out: Record<string, SiteStatus> = {};
+  INJECTION_SITES.forEach((site) => {
+    out[site.id] = siteStatus(site, logs, restPeriods[site.id] ?? DEFAULT_REST[site.route]);
+  });
+  return out;
+}
+
 export function daysSince(iso: string): number {
   // Difference in LOCAL calendar days (0 = same day = "today", 1 = yesterday,
   // …) so "Used today" / "Resting" colour-code by the actual calendar day and

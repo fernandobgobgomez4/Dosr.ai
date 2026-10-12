@@ -1,5 +1,6 @@
-// Site Tracker — body-map diagram, injection-site dots, front/back toggle,
-// history tab. Ported fresh from the web build's SiteTrackerScreen
+// Site Tracker — body-map diagram, injection-site dots, front/back toggle.
+// History lives in each spot's card (10/07: the separate History tab went),
+// and every entry there can be edited or removed. Ported fresh from the web build's SiteTrackerScreen
 // (App.jsx.txt:12357) plus BodyMap, SelectedSiteCard and SiteLogModal.
 import React, { useMemo, useState } from 'react';
 import {
@@ -7,32 +8,19 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
-import Animated, {
-  FadeIn,
-  FadeInDown,
-  FadeOut,
-  LinearTransition,
-  runOnJS,
-  useAnimatedStyle,
-  useSharedValue,
-} from 'react-native-reanimated';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
-import { usePersistentState } from '../../lib/storage';
-import { useLocalUserId, scopedKey } from '../../lib/localUserId';
+import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { useSelectPop } from '../../components/SelectPop';
-import { MOTION } from '../../lib/motion';
 import { fonts } from '../../lib/theme';
 import {
   INJECTION_SITES,
@@ -42,7 +30,9 @@ import {
   SITE_STATE_COLOR,
   SITE_STATE_LABEL,
   daysSince,
-  siteStatus,
+  linkedDose,
+  localDayOf,
+  allSiteStatuses,
   type InjectionSite,
   type SiteLog,
   type SiteStatus,
@@ -51,286 +41,15 @@ import { useAppData } from '../../lib/AppDataContext';
 import { Icon } from '../../components/Icon';
 import { useWinFeedback } from '../../components/winFeedback';
 import { Bounce } from '../../components/Bounce';
+import { DatePickerField } from '../../components/DatePickerField';
+import { TimePickerField } from '../../components/TimePickerField';
 import { LIBRARY } from '../../lib/compounds';
-import { MALE_FRONT_PATHS, MALE_BACK_PATHS } from '../../lib/maleBody';
-import {
-  FEMALE_FRONT_PATHS,
-  FEMALE_BACK_PATHS,
-  FEMALE_FRONT_LINES,
-  FEMALE_FRONT_FILLS,
-  FEMALE_BACK_LINES,
-  FEMALE_BACK_FILLS,
-  FEMALE_FRONT_FACE,
-  FEMALE_FACE_CLIP_Y,
-} from '../../lib/femaleBody';
+import { BodyMap, useSitePositions } from '../../components/BodyMap';
+import { LogModal } from '../../components/LogModal';
+import { useRecordDose } from '../../lib/useRecordDose';
 
 const routeColor = (route: string) => (route === 'IM' ? '#a78bfa' : '#22d3ee');
 
-// Body figure paths by gender, recoloured from the supplied line-art SVG and
-// normalised into viewBox 0 0 100 200. The male paths are filled line art
-// (fillRule="evenodd" makes the lines); the female paths are a bare outline and
-// are stroked instead — filling them draws a solid silhouette (femaleBody.ts).
-const FIGURE: Record<'male' | 'female', { front: string[]; back: string[] }> = {
-  male: { front: MALE_FRONT_PATHS, back: MALE_BACK_PATHS },
-  female: { front: FEMALE_FRONT_PATHS, back: FEMALE_BACK_PATHS },
-};
-// The hand-drawn female detail that sits on the outline (femaleBody.ts).
-const FEMALE_DETAIL: Record<'front' | 'back', { lines: string[]; fills: string[] }> = {
-  front: { lines: FEMALE_FRONT_LINES, fills: FEMALE_FRONT_FILLS },
-  back: { lines: FEMALE_BACK_LINES, fills: FEMALE_BACK_FILLS },
-};
-const FIGURE_FILL = '#7c7c86';
-
-// The female figure's shoulders are narrower than the male's, so the catalogue
-// spots for these four dots sit off her outline. Her defaults, before any
-// position the user dragged in Adjust mode.
-const FEMALE_SITE_DEFAULTS: Record<string, { x: number; y: number }> = {
-  'delt-l': { x: 32.4, y: 46.4 },
-  'delt-r': { x: 67.6, y: 46.4 },
-  'shoulder-l': { x: 30.8, y: 52.8 },
-  'shoulder-r': { x: 69.2, y: 52.8 },
-};
-
-// True now that a real female silhouette exists and FIGURE.female points at
-// FEMALE_*_PATHS. When false, female users get a neutral notice in place of the
-// silhouette — the body-agnostic site dots still work either way.
-const FEMALE_BODY_READY = true;
-
-// ── Draggable dot (adjust mode) ──────────────────────────────────────────────
-// Pixel-space overlay dot the user drags to reposition a site. On release the
-// translation is converted back into viewBox units (scale px/unit) and saved.
-function DraggableDot({
-  site,
-  color,
-  scale,
-  onMove,
-}: {
-  site: InjectionSite;
-  color: string;
-  scale: number;
-  onMove: (id: string, x: number, y: number) => void;
-}) {
-  const tx = useSharedValue(0);
-  const ty = useSharedValue(0);
-  const grabbed = useSharedValue(0);
-  const TOUCH = 34; // touch square (px)
-
-  const commit = (dx: number, dy: number) => {
-    const nx = Math.min(97, Math.max(3, site.x + dx / scale));
-    const ny = Math.min(197, Math.max(3, site.y + dy / scale));
-    haptic('tick');
-    onMove(site.id, Math.round(nx * 10) / 10, Math.round(ny * 10) / 10);
-    // Base position re-renders to the new spot in the same JS batch; zero the
-    // live translation so the dot doesn't double-offset.
-    tx.value = 0;
-    ty.value = 0;
-  };
-
-  const pan = Gesture.Pan()
-    .onBegin(() => {
-      grabbed.value = 1;
-      runOnJS(haptic)('tick');
-    })
-    .onUpdate((e) => {
-      tx.value = e.translationX;
-      ty.value = e.translationY;
-    })
-    .onEnd((e) => {
-      grabbed.value = 0;
-      runOnJS(commit)(e.translationX, e.translationY);
-    })
-    .onFinalize(() => {
-      grabbed.value = 0;
-    });
-
-  const style = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: tx.value },
-      { translateY: ty.value },
-      { scale: 1 + 0.25 * grabbed.value },
-    ],
-  }));
-
-  return (
-    <GestureDetector gesture={pan}>
-      <Animated.View
-        style={[
-          {
-            position: 'absolute',
-            left: site.x * scale - TOUCH / 2,
-            top: site.y * scale - TOUCH / 2,
-            width: TOUCH,
-            height: TOUCH,
-            borderRadius: TOUCH / 2,
-            alignItems: 'center',
-            justifyContent: 'center',
-          },
-          style,
-        ]}
-      >
-        {/* Halo ring marks dots as grabbable */}
-        <View
-          style={{
-            position: 'absolute',
-            width: 28,
-            height: 28,
-            borderRadius: 14,
-            borderWidth: 1.5,
-            borderColor: 'rgba(255,255,255,0.45)',
-            borderStyle: 'dashed',
-          }}
-        />
-        <View
-          style={{
-            width: 15,
-            height: 15,
-            borderRadius: 7.5,
-            backgroundColor: color,
-            borderWidth: 2,
-            borderColor: '#fff',
-          }}
-        />
-      </Animated.View>
-    </GestureDetector>
-  );
-}
-
-// ── Body map ─────────────────────────────────────────────────────────────────
-function BodyMap({
-  view,
-  gender,
-  sites,
-  statuses,
-  selectedId,
-  editing,
-  onSelectSite,
-  onMoveSite,
-}: {
-  view: 'front' | 'back';
-  gender: 'male' | 'female';
-  sites: InjectionSite[];
-  statuses: Record<string, SiteStatus>;
-  selectedId: string | null;
-  editing: boolean;
-  onSelectSite: (id: string) => void;
-  onMoveSite: (id: string, x: number, y: number) => void;
-}) {
-  const { colors } = useTheme();
-  const shown = sites.filter((s) => s.view === view);
-  // v1.1: remove this branch once FIGURE.female points at real female SVG paths
-  // (set FEMALE_BODY_READY = true). Until then, suppress the MALE silhouette for
-  // female users and show a neutral notice — the site dots below stay live.
-  const femalePlaceholder = gender === 'female' && !FEMALE_BODY_READY;
-  const figure = femalePlaceholder ? [] : (FIGURE[gender] ?? FIGURE.male)[view];
-  // Container is height:420 / aspectRatio:0.5 → 210×420 px over a 100×200
-  // viewBox = 2.1 px/unit; measured at runtime in case the box ever resizes.
-  const [scale, setScale] = useState(2.1);
-  return (
-    <View
-      style={{ height: 420, aspectRatio: 0.5, alignSelf: 'center' }}
-      onLayout={(e) => setScale(e.nativeEvent.layout.width / 100)}
-    >
-      {/* Female placeholder: neutral notice where the silhouette would be.
-          Non-interactive (pointerEvents none) so the site dots stay tappable
-          on top. v1.1: drops out automatically when FEMALE_BODY_READY is true. */}
-      {femalePlaceholder && (
-        <View
-          pointerEvents="none"
-          style={[
-            StyleSheet.absoluteFill,
-            { justifyContent: 'center', alignItems: 'center', paddingHorizontal: 26 },
-          ]}
-        >
-          <Text
-            style={{
-              fontSize: 12,
-              color: colors.mutedHi,
-              fontFamily: fonts.regular,
-              lineHeight: 18,
-              textAlign: 'center',
-            }}
-          >
-            We&apos;re still building the female body map — coming in a future update.
-            You can still tap and drag to mark and save your injection sites below.
-          </Text>
-        </View>
-      )}
-      <Svg width="100%" height="100%" viewBox="0 0 100 200">
-        {/* Line-art body figure — recoloured for the dark theme */}
-        {gender === 'female' && !femalePlaceholder ? (
-          <>
-            {figure.map((d, i) => (
-              <Path key={`o${i}`} d={d} fill="none" stroke={FIGURE_FILL} strokeWidth={0.55} strokeLinejoin="round" />
-            ))}
-            {view === 'front' && (
-              <>
-                {/* The face outline carries the male hair's outline above the
-                    hairline; clip it away, the bun covers the rest. */}
-                <Defs>
-                  <ClipPath id="femaleFace">
-                    <Rect x={0} y={FEMALE_FACE_CLIP_Y} width={100} height={40} />
-                  </ClipPath>
-                </Defs>
-                <G clipPath="url(#femaleFace)">
-                  <Path d={FEMALE_FRONT_FACE} fill={FIGURE_FILL} fillRule="evenodd" />
-                </G>
-              </>
-            )}
-            {FEMALE_DETAIL[view].lines.map((d, i) => (
-              <Path key={`l${i}`} d={d} fill="none" stroke={FIGURE_FILL} strokeWidth={0.38} strokeLinecap="round" />
-            ))}
-            {FEMALE_DETAIL[view].fills.map((d, i) => (
-              <Path key={`f${i}`} d={d} fill={FIGURE_FILL} fillRule="evenodd" />
-            ))}
-          </>
-        ) : (
-          figure.map((d, i) => <Path key={i} d={d} fill={FIGURE_FILL} fillRule="evenodd" />)
-        )}
-
-        {!editing &&
-          shown.map((s) => {
-            const stat = statuses[s.id];
-            const col = SITE_STATE_COLOR[stat.state];
-            const isSelected = selectedId === s.id;
-            const r = isSelected ? 3.4 : 2.5;
-            return (
-              <React.Fragment key={s.id}>
-                {isSelected && (
-                  <Circle cx={s.x} cy={s.y} r={6} fill="none" stroke={col} strokeWidth={0.55} opacity={0.6} />
-                )}
-                <Circle cx={s.x} cy={s.y} r={r + 1.8} fill={col} opacity={0.22} />
-                <Circle
-                  cx={s.x}
-                  cy={s.y}
-                  r={r}
-                  fill={col}
-                  stroke={isSelected ? '#fff' : 'rgba(255,255,255,0.4)'}
-                  strokeWidth={isSelected ? 0.55 : 0.3}
-                />
-                {/* Larger transparent hit target */}
-                <Circle cx={s.x} cy={s.y} r={9} fill="transparent" onPress={() => onSelectSite(s.id)} />
-              </React.Fragment>
-            );
-          })}
-      </Svg>
-
-      {/* Adjust mode — draggable pixel-space dots replace the SVG ones */}
-      {editing && (
-        <View style={StyleSheet.absoluteFill}>
-          {shown.map((s) => (
-            <DraggableDot
-              key={s.id}
-              site={s}
-              color={SITE_STATE_COLOR[statuses[s.id].state]}
-              scale={scale}
-              onMove={onMoveSite}
-            />
-          ))}
-        </View>
-      )}
-    </View>
-  );
-}
 
 // ── Route filter chip — own component so useSelectPop is one-per-chip. ─────────
 function RouteFilterChip({
@@ -374,6 +93,7 @@ function SiteSummaryStat({ label, count, color }: { label: string; count: number
       style={{
         flex: 1,
         backgroundColor: colors.card,
+        ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
         borderRadius: 11,
@@ -412,6 +132,7 @@ function SelectedSiteCard({
   restDays,
   onChangeRest,
   onLog,
+  onEdit,
   onClose,
 }: {
   site: InjectionSite;
@@ -420,13 +141,14 @@ function SelectedSiteCard({
   restDays: number;
   onChangeRest: (delta: number) => void;
   onLog: () => void;
+  onEdit: (log: SiteLog) => void;
   onClose: () => void;
 }) {
   const { colors } = useTheme();
   const col = SITE_STATE_COLOR[stat.state];
-  const recent = [...logs]
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-    .slice(0, 5);
+  const [showAll, setShowAll] = useState(false);
+  const history = [...logs].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const shown = showAll ? history : history.slice(0, 6);
   const label = {
     fontSize: 9,
     color: colors.mutedHi,
@@ -516,40 +238,71 @@ function SelectedSiteCard({
         </View>
       )}
 
-      {/* Recent at site */}
-      {recent.length > 0 && (
-        <View style={{ marginBottom: 10 }}>
-          <Text style={[label, { marginBottom: 5 }]}>Recent at this site</Text>
-          <View style={{ gap: 4 }}>
-            {recent.map((log) => {
+      {/* This spot's history: every use, the gap since the one before, editable */}
+      <View style={{ marginBottom: 10 }}>
+        <Text style={[label, { marginBottom: 5 }]}>History at this spot</Text>
+        {history.length === 0 ? (
+          <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.regular, paddingVertical: 4 }}>
+            Nothing logged here yet.
+          </Text>
+        ) : (
+          <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 10 }}>
+            {shown.map((log, i) => {
+              const d = new Date(log.date);
+              const older = history[history.indexOf(log) + 1];
               const da = daysSince(log.date);
+              const gap = older ? Math.round((d.getTime() - new Date(older.date).getTime()) / 86400000) : null;
+              const right = i === 0 ? (da === 0 ? 'today' : `${da}d ago`) : gap !== null ? `+${gap}d` : 'first';
               return (
                 <View
                   key={log.id}
                   style={{
-                    backgroundColor: colors.surface,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: 7,
-                    paddingVertical: 6,
-                    paddingHorizontal: 9,
                     flexDirection: 'row',
-                    justifyContent: 'space-between',
                     alignItems: 'center',
+                    gap: 10,
+                    paddingVertical: 8,
+                    borderTopWidth: i === 0 ? 0 : 1,
+                    borderTopColor: colors.border,
                   }}
                 >
-                  <Text style={{ fontSize: 11, color: colors.text, fontWeight: '600', fontFamily: fonts.regular }}>
-                    {log.compound} <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono }}>· {log.dose}</Text>
-                  </Text>
-                  <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
-                    {da === 0 ? 'today' : `${da}d`}
-                  </Text>
+                  <View style={{ width: 44 }}>
+                    <Text style={{ fontSize: 11, color: colors.white, fontFamily: fonts.mono, fontWeight: '700' }}>
+                      {d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                    </Text>
+                    <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.regular }}>
+                      {d.toLocaleDateString(undefined, { weekday: 'short' })}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={{ fontSize: 12, color: colors.text, fontFamily: fonts.bold, fontWeight: '700' }}>
+                      {log.compound}
+                    </Text>
+                    <Text numberOfLines={1} style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono }}>
+                      {log.dose}
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono }}>{right}</Text>
+                  <Pressable
+                    onPress={() => onEdit(log)}
+                    hitSlop={6}
+                    accessibilityLabel={`Edit the ${log.compound} entry`}
+                    style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <Icon name="edit" size={13} color={colors.mutedHi} />
+                  </Pressable>
                 </View>
               );
             })}
+            {history.length > 6 && (
+              <Pressable onPress={() => setShowAll((v) => !v)} style={{ paddingVertical: 9, alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.border }}>
+                <Text style={{ fontSize: 11, color: colors.em, fontFamily: fonts.bold, fontWeight: '700' }}>
+                  {showAll ? 'Show less' : `Show all ${history.length}`}
+                </Text>
+              </Pressable>
+            )}
           </View>
-        </View>
-      )}
+        )}
+      </View>
 
       {/* Rest period */}
       <View
@@ -652,22 +405,32 @@ function SiteOptionRow({
   );
 }
 
-// ── Log injection bottom sheet ───────────────────────────────────────────────
+// ── Edit entry bottom sheet ──────────────────────────────────────────────────
+// Fixes a past entry. New injections are logged through Log Dose (10/10), so
+// every one is a dose with a site; this sheet only edits or removes.
 function SiteLogModal({
-  preselectSite,
+  editing,
   onClose,
   onSave,
+  onDelete,
 }: {
-  preselectSite: string | null;
+  editing: SiteLog;
   onClose: () => void;
   onSave: (log: SiteLog) => void;
+  onDelete?: () => void;
 }) {
   const { colors } = useTheme();
-  const win = useWinFeedback();
   const { protocols, customCompounds } = useAppData();
-  const [siteId, setSiteId] = useState(preselectSite || '');
-  const [compound, setCompound] = useState('');
-  const [dose, setDose] = useState('');
+  const [siteId, setSiteId] = useState(editing.siteId);
+  const [compound, setCompound] = useState(editing.compound);
+  const [dose, setDose] = useState(editing.dose !== '—' ? editing.dose : '');
+  const [day, setDay] = useState(localDayOf(editing.date));
+  const [time, setTime] = useState(() => {
+    const d = new Date(editing.date);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  });
+  const [sitesOpen, setSitesOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [source, setSource] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -678,13 +441,15 @@ function SiteLogModal({
 
   const submit = () => {
     if (!valid || !selectedSite) return;
-    win.small({ title: 'Site logged', icon: 'body' });
+    // `YYYY-MM-DDTHH:MM` with no zone parses as local time.
+    const when = new Date(`${day}T${time || '12:00'}`);
+    haptic('success');
     onSave({
-      id: `sl${Date.now()}`,
+      id: editing.id,
       siteId,
       compound,
       dose: dose || '—',
-      date: new Date().toISOString(),
+      date: isNaN(when.getTime()) ? editing.date : when.toISOString(),
       route: selectedSite.route,
     });
   };
@@ -766,10 +531,10 @@ function SiteLogModal({
   // second modal on top of an already-presented one, so the sibling <Modal>
   // this used to be silently never appeared — which made "Pick a compound"
   // look like a dead button. Same fix as the bloodwork scan consent panel.
-  const headerTitle = pickerOpen ? 'Pick a compound' : 'Log injection site';
+  const headerTitle = pickerOpen ? 'Pick a compound' : 'Edit entry';
   const headerSub = pickerOpen
     ? 'From your stacks or the full library'
-    : 'Track which site you used';
+    : `Logged ${new Date(editing.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}`;
   // Hold the sheet at its full height while the picker is up so the long
   // library list scrolls in a stable box instead of the sheet resizing on every
   // keystroke. minHeight (not height) so the ScrollView keeps sizing itself.
@@ -952,17 +717,50 @@ function SiteLogModal({
                     style={IS}
                   />
 
-                  <Text style={LS}>Site</Text>
-                  <View style={{ gap: 5, marginBottom: 13 }}>
-                    {INJECTION_SITES.map((site) => (
-                      <SiteOptionRow
-                        key={site.id}
-                        site={site}
-                        active={siteId === site.id}
-                        onPress={() => setSiteId(site.id)}
-                      />
-                    ))}
+                  <Text style={LS}>When</Text>
+                  <View style={{ flexDirection: 'row', gap: 8, marginBottom: 11 }}>
+                    <View style={{ flex: 1 }}>
+                      <DatePickerField value={day} onChange={setDay} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <TimePickerField value={time} onChange={setTime} />
+                    </View>
                   </View>
+
+                  <Text style={LS}>Where</Text>
+                  {sitesOpen ? (
+                    <View style={{ gap: 5, marginBottom: 13 }}>
+                      {INJECTION_SITES.map((site) => (
+                        <SiteOptionRow
+                          key={site.id}
+                          site={site}
+                          active={siteId === site.id}
+                          onPress={() => {
+                            setSiteId(site.id);
+                            setSitesOpen(false);
+                          }}
+                        />
+                      ))}
+                    </View>
+                  ) : (
+                    <Pressable
+                      onPress={() => setSitesOpen(true)}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, minHeight: 48, marginBottom: 13 }}
+                    >
+                      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: routeColor(selectedSite?.route ?? 'SubQ') }} />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '700', color: colors.white, fontFamily: fonts.bold }}>
+                          {selectedSite?.name ?? 'Pick a site'}
+                        </Text>
+                        {selectedSite && (
+                          <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 1 }}>
+                            {selectedSite.route} · {selectedSite.view}
+                          </Text>
+                        )}
+                      </View>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: colors.em, fontFamily: fonts.bold }}>Change</Text>
+                    </Pressable>
+                  )}
 
                   <Bounce
                     onPress={submit}
@@ -979,9 +777,35 @@ function SiteLogModal({
                         letterSpacing: -0.14,
                       }}
                     >
-                      Log Injection
+                      Save changes
                     </Text>
                   </Bounce>
+                  <Text style={{ fontSize: 10.5, color: colors.mutedHi, textAlign: 'center', marginTop: 8, fontFamily: fonts.regular }}>
+                    Updates this dose in your log and on the site map.
+                  </Text>
+                  {onDelete && (
+                    // Two taps, not an Alert: Alert is a no-op on web and this
+                    // reads the same everywhere.
+                    <Pressable
+                      onPress={() => {
+                        if (confirmDelete) onDelete();
+                        else {
+                          haptic('medium');
+                          setConfirmDelete(true);
+                        }
+                      }}
+                      style={{ paddingVertical: 14, alignItems: 'center' }}
+                    >
+                      <Text style={{ fontSize: 13, color: '#ef4444', fontFamily: fonts.bold, fontWeight: '700' }}>
+                        {confirmDelete ? 'Tap again to remove it' : 'Remove from this spot\'s history'}
+                      </Text>
+                      {confirmDelete && (
+                        <Text style={{ fontSize: 10.5, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular }}>
+                          The dose stays in your log, just without a site.
+                        </Text>
+                      )}
+                    </Pressable>
+                  )}
                 </>
               )}
 
@@ -1080,43 +904,27 @@ export default function SiteTrackerScreen() {
   const router = useRouter();
   // siteLogs + restPeriods + demographics live in AppDataContext now so the
   // Supabase mirror can observe + sync them (same AsyncStorage keys as before).
-  const { siteLogs, setSiteLogs, restPeriods, setRestPeriods, demographics } = useAppData();
+  const { siteLogs, setSiteLogs, restPeriods, setRestPeriods, demographics, doses, editDose, protocols, customCompounds } =
+    useAppData();
+  const recordDose = useRecordDose();
+  const win = useWinFeedback();
   // Body figure follows the user's gender (set in onboarding); default male.
   const gender: 'male' | 'female' = demographics?.gender === 'female' ? 'female' : 'male';
-  const { userId } = useLocalUserId();
 
   const [view, setView] = useState<'front' | 'back'>('front');
   const [filter, setFilter] = useState('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [tab, setTab] = useState<'map' | 'history'>('map');
   const [showLog, setShowLog] = useState(false);
+  const [editingLog, setEditingLog] = useState<SiteLog | null>(null);
 
-  // User-placed dot positions — drag any dot in Adjust mode and it persists
-  // here, overriding the catalogue defaults. Reset clears back to defaults.
-  const [sitePos, setSitePos] = usePersistentState<Record<string, { x: number; y: number }>>(
-    scopedKey('sitePosOverrides', userId),
-    {},
-  );
+  // User-placed dot positions — drag any dot in Adjust mode and it persists,
+  // overriding the catalogue defaults. Reset clears back to defaults.
+  const { sites: positionedSites, setSitePos } = useSitePositions(gender);
   const [adjusting, setAdjusting] = useState(false);
-  const positionedSites = useMemo(
-    () =>
-      INJECTION_SITES.map((s) => {
-        const pos = sitePos[s.id] ?? (gender === 'female' ? FEMALE_SITE_DEFAULTS[s.id] : undefined);
-        return pos ? { ...s, x: pos.x, y: pos.y } : s;
-      }),
-    [sitePos, gender],
-  );
   const moveSite = (id: string, x: number, y: number) =>
     setSitePos((prev) => ({ ...prev, [id]: { x, y } }));
 
-  const statuses = useMemo(() => {
-    const out: Record<string, SiteStatus> = {};
-    INJECTION_SITES.forEach((site) => {
-      const restDays = restPeriods[site.id] ?? DEFAULT_REST[site.route];
-      out[site.id] = siteStatus(site, siteLogs, restDays);
-    });
-    return out;
-  }, [siteLogs, restPeriods]);
+  const statuses = useMemo(() => allSiteStatuses(siteLogs, restPeriods), [siteLogs, restPeriods]);
 
   const visibleSites = positionedSites.filter((s) => filter === 'all' || s.route === filter);
   const selected = selectedId ? INJECTION_SITES.find((s) => s.id === selectedId) : null;
@@ -1213,53 +1021,13 @@ export default function SiteTrackerScreen() {
           >
             <Icon name="plus" size={14} color="#000" strokeWidth={2.5} />
             <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.115 }}>
-              Log Site
+              Log Dose
             </Text>
           </Pressable>
         </View>
 
-        {/* Tabs */}
-        <View
-          style={{
-            flexDirection: 'row',
-            gap: 4,
-            backgroundColor: colors.card,
-            padding: 4,
-            borderRadius: 11,
-            borderWidth: 1,
-            borderColor: colors.border,
-          }}
-        >
-          {[
-            { id: 'map', l: 'Body Map' },
-            { id: 'history', l: 'History' },
-          ].map((t) => {
-            const active = tab === t.id;
-            return (
-              <Pressable
-                key={t.id}
-                onPress={() => setTab(t.id as 'map' | 'history')}
-                style={{
-                  flex: 1,
-                  backgroundColor: active ? colors.em : 'transparent',
-                  borderRadius: 8,
-                  paddingVertical: 12,
-                  minHeight: 44,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: active ? '#000' : colors.mutedHi }}>
-                  {t.l}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {/* ── BODY MAP TAB ── */}
-        {tab === 'map' && (
-          <>
+        {/* ── BODY MAP ── */}
+        <>
             <View style={{ flexDirection: 'row', gap: 6 }}>
               <SiteSummaryStat label="Ready" count={readyCount} color="#10b981" />
               <SiteSummaryStat label="Resting" count={restingCount} color="#f59e0b" />
@@ -1274,6 +1042,7 @@ export default function SiteTrackerScreen() {
                   flexDirection: 'row',
                   gap: 3,
                   backgroundColor: colors.card,
+                  ...CARD_DEPTH,
                   padding: 4,
                   borderRadius: 10,
                   borderWidth: 1,
@@ -1313,6 +1082,7 @@ export default function SiteTrackerScreen() {
                   flexDirection: 'row',
                   gap: 3,
                   backgroundColor: colors.card,
+                  ...CARD_DEPTH,
                   padding: 4,
                   borderRadius: 10,
                   borderWidth: 1,
@@ -1487,6 +1257,7 @@ export default function SiteTrackerScreen() {
                   }));
                 }}
                 onLog={() => setShowLog(true)}
+                onEdit={(log) => setEditingLog(log)}
                 onClose={() => setSelectedId(null)}
               />
             )}
@@ -1532,103 +1303,55 @@ export default function SiteTrackerScreen() {
                 </View>
               </View>
             )}
-          </>
-        )}
-
-        {/* ── HISTORY TAB ── */}
-        {tab === 'history' && (
-          <View style={{ gap: 8 }}>
-            {siteLogs.length === 0 ? (
-              <View
-                style={{
-                  backgroundColor: colors.card,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderStyle: 'dashed',
-                  borderRadius: 14,
-                  paddingVertical: 32,
-                  paddingHorizontal: 16,
-                  alignItems: 'center',
-                }}
-              >
-                <Icon name="clock" size={24} color={colors.muted} />
-                <Text style={{ fontSize: 13, color: colors.text, fontWeight: '600', fontFamily: fonts.regular, marginTop: 8 }}>
-                  No site logs yet
-                </Text>
-                <Text style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular }}>
-                  Tap &quot;Log Site&quot; to record an injection.
-                </Text>
-              </View>
-            ) : (
-              [...siteLogs]
-                .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-                .map((log) => {
-                  const site = INJECTION_SITES.find((s) => s.id === log.siteId);
-                  if (!site) return null;
-                  const da = daysSince(log.date);
-                  return (
-                    <Animated.View
-                      key={log.id}
-                      entering={FadeInDown.duration(MOTION.duration.base)}
-                      exiting={FadeOut.duration(MOTION.duration.fast)}
-                      layout={LinearTransition.springify()}
-                      style={{
-                        backgroundColor: colors.card,
-                        borderWidth: 1,
-                        borderColor: colors.border,
-                        borderRadius: 11,
-                        paddingVertical: 10,
-                        paddingHorizontal: 12,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 11,
-                      }}
-                    >
-                      <View
-                        style={{
-                          width: 34,
-                          height: 34,
-                          borderRadius: 10,
-                          backgroundColor: colors.emDim,
-                          borderWidth: 1,
-                          borderColor: colors.emLine,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <Icon name="vial" size={15} color={colors.em} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.13 }}>
-                            {log.compound}
-                          </Text>
-                          <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
-                            · {log.dose}
-                          </Text>
-                        </View>
-                        <Text style={{ fontSize: 10.5, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular, fontWeight: '500' }}>
-                          {site.name}
-                        </Text>
-                      </View>
-                      <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
-                        {da === 0 ? 'Today' : da === 1 ? '1d ago' : `${da}d ago`}
-                      </Text>
-                    </Animated.View>
-                  );
-                })
-            )}
-          </View>
-        )}
+        </>
       </ScrollView>
 
-      {showLog && (
+      {editingLog && (
         <SiteLogModal
-          preselectSite={selectedId}
-          onClose={() => setShowLog(false)}
+          editing={editingLog}
+          onClose={() => setEditingLog(null)}
           onSave={(log) => {
-            setSiteLogs((prev) => [...prev, log]);
-            setShowLog(false);
+            // Find the dose before the entry changes: older entries are matched
+            // by their original site, day and compound.
+            const dose = linkedDose(editingLog, doses || []);
+            setSiteLogs((prev) => prev.map((l) => (l.id === log.id ? log : l)));
+            if (dose) {
+              const d = new Date(log.date);
+              const m = /^\s*([\d.]+)\s*([a-zA-Z]+)?\s*$/.exec(log.dose);
+              editDose(dose.id, {
+                peptide: log.compound,
+                site: log.siteId,
+                route: log.route,
+                date: localDayOf(log.date),
+                time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+                ...(m ? { amount: m[1], unit: m[2] ?? dose.unit } : {}),
+              });
+            }
+            if (log.siteId !== editingLog.siteId) setSelectedId(log.siteId);
+            setEditingLog(null);
+          }}
+          onDelete={() => {
+            const dose = linkedDose(editingLog, doses || []);
+            setSiteLogs((prev) => prev.filter((l) => l.id !== editingLog.id));
+            if (dose) editDose(dose.id, { site: undefined });
+            haptic('light');
+            setEditingLog(null);
+          }}
+        />
+      )}
+
+      {/* Logging here is Log Dose, on this spot when one is open: one record,
+          a dose with a site, the same as logging from Home. */}
+      {showLog && (
+        <LogModal
+          prefill={selectedId ? { siteId: selectedId } : null}
+          customCompounds={customCompounds}
+          protocols={protocols}
+          onClose={() => setShowLog(false)}
+          onSave={(dose) => {
+            recordDose(dose);
+            win.small({ title: 'Dose logged', icon: 'body' });
+            if (dose.siteId) setSelectedId(dose.siteId);
           }}
         />
       )}

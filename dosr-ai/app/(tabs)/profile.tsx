@@ -19,12 +19,12 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { SignedImage } from '../../components/SignedImage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { clearPersistentCache } from '../../lib/storage';
@@ -41,6 +41,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../lib/ThemeContext';
+import { CARD_DEPTH } from '../../lib/depth';
 import { fonts, TYPE, type Palette } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
@@ -781,6 +782,7 @@ export default function ProfileScreen() {
 
   const card = {
     backgroundColor: colors.card,
+    ...CARD_DEPTH,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 14,
@@ -825,6 +827,7 @@ export default function ProfileScreen() {
           entering={FadeInDown.duration(360).delay(0)}
           style={{
             backgroundColor: colors.card,
+            ...CARD_DEPTH,
             borderWidth: 1,
             borderColor: colors.emLine,
             borderRadius: 16,
@@ -1103,6 +1106,7 @@ export default function ProfileScreen() {
               justifyContent: 'center',
               gap: 8,
               backgroundColor: colors.card,
+              ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
               borderRadius: 11,

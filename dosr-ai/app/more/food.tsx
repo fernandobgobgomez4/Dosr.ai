@@ -6,18 +6,19 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
+import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
 import {
@@ -138,6 +139,7 @@ function WaterCard({ water, addWater, goal }: { water: number; addWater: (d: num
     <View
       style={{
         backgroundColor: colors.card,
+        ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
         borderRadius: 13,
@@ -230,6 +232,7 @@ function FoodRow({
         paddingVertical: 8,
         paddingHorizontal: 10,
         backgroundColor: colors.card,
+        ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
         borderRadius: 10,
@@ -576,6 +579,7 @@ function AddFoodSheet({
                       flexDirection: 'row',
                       gap: 5,
                       backgroundColor: colors.card,
+                      ...CARD_DEPTH,
                       padding: 4,
                       borderRadius: 11,
                       borderWidth: 1,
@@ -656,6 +660,7 @@ function AddFoodSheet({
                       <View
                         style={{
                           backgroundColor: colors.card,
+                          ...CARD_DEPTH,
                           borderWidth: 1,
                           borderColor: colors.border,
                           borderRadius: 13,
@@ -829,6 +834,7 @@ function AddFoodSheet({
                       <View
                         style={{
                           backgroundColor: colors.card,
+                          ...CARD_DEPTH,
                           borderWidth: 1,
                           borderColor: colors.border,
                           borderStyle: 'dashed',
@@ -866,6 +872,7 @@ function AddFoodSheet({
                   <View
                     style={{
                       backgroundColor: colors.card,
+                      ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 12,
@@ -1014,6 +1021,7 @@ function AddFoodSheet({
                           height: 40,
                           borderRadius: 10,
                           backgroundColor: colors.card,
+                          ...CARD_DEPTH,
                           borderWidth: 1,
                           borderColor: colors.border,
                           alignItems: 'center',
@@ -1062,6 +1070,7 @@ function AddFoodSheet({
                           height: 40,
                           borderRadius: 10,
                           backgroundColor: colors.card,
+                          ...CARD_DEPTH,
                           borderWidth: 1,
                           borderColor: colors.border,
                           alignItems: 'center',
@@ -1349,6 +1358,7 @@ function GoalsSheet({
                     style={{
                       flex: 1,
                       backgroundColor: colors.card,
+                      ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 10,
@@ -1403,6 +1413,7 @@ function GoalsSheet({
                       alignItems: 'center',
                       gap: 10,
                       backgroundColor: colors.card,
+                      ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 11,
@@ -1638,6 +1649,7 @@ export default function NutritionScreen() {
               hitSlop={6}
               style={{
                 backgroundColor: colors.card,
+                ...CARD_DEPTH,
                 borderWidth: 1,
                 borderColor: colors.border,
                 borderRadius: 10,
@@ -1662,6 +1674,7 @@ export default function NutritionScreen() {
           entering={FadeInDown.duration(360).delay(0)}
           style={{
             backgroundColor: colors.card,
+            ...CARD_DEPTH,
             borderWidth: 1,
             borderColor: colors.border,
             borderRadius: 11,
@@ -1809,6 +1822,7 @@ export default function NutritionScreen() {
               key={meal.id}
               style={{
                 backgroundColor: colors.card,
+                ...CARD_DEPTH,
                 borderWidth: 1,
                 borderColor: colors.border,
                 borderRadius: 13,

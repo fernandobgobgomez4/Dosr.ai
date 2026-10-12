@@ -10,7 +10,8 @@
 // Mounted once in app/_layout.tsx and held until the launch splash is gone,
 // so it never appears underneath or on top of the brand animation.
 import React, { useEffect, useState } from 'react';
-import { Linking, Modal, Pressable, Text, View } from 'react-native';
+import { Linking, Modal, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
@@ -21,6 +22,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
+import { CARD_DEPTH } from '../lib/depth';
 import { fonts, TYPE } from '../lib/theme';
 import { MOTION } from '../lib/motion';
 import { haptic } from '../lib/haptics';
@@ -144,6 +146,7 @@ export function UpdateCard({
               paddingBottom: 18,
               borderRadius: 26,
               backgroundColor: colors.card,
+              ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
               alignItems: 'center',

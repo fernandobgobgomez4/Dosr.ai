@@ -9,12 +9,12 @@ import {
   Linking,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
   FadeIn,
@@ -22,6 +22,7 @@ import Animated, {
   LinearTransition,
 } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
+import { CARD_DEPTH } from '../../lib/depth';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { useSelectPop } from '../../components/SelectPop';
 import { useAppData } from '../../lib/AppDataContext';
@@ -476,6 +477,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
           style={{
             alignSelf: 'flex-start',
             backgroundColor: colors.card,
+            ...CARD_DEPTH,
             borderWidth: 1,
             borderColor: colors.border,
             borderRadius: 10,
@@ -1694,6 +1696,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   entering={FadeIn.duration(280)}
                   style={{
                     backgroundColor: colors.card,
+                    ...CARD_DEPTH,
                     borderWidth: 1,
                     borderColor: colors.emLine,
                     borderRadius: 13,
@@ -2182,6 +2185,7 @@ export default function LibraryScreen() {
             }}
             style={{
               backgroundColor: colors.card,
+              ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.emLine,
               borderRadius: 10,
@@ -2377,6 +2381,7 @@ export default function LibraryScreen() {
               }}
               style={{
                 backgroundColor: colors.card,
+                ...CARD_DEPTH,
                 borderWidth: 1,
                 borderColor: colors.border,
                 borderRadius: 13,

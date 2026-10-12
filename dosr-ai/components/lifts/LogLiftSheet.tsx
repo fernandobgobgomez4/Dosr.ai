@@ -7,13 +7,14 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
+import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { fonts } from '../../lib/theme';
 import { Icon } from '../Icon';
@@ -670,6 +671,7 @@ export function LogLiftSheet({
     height: 48,
     borderRadius: 12,
     backgroundColor: colors.card,
+    ...CARD_DEPTH,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center' as const,
@@ -849,6 +851,7 @@ export function LogLiftSheet({
                                 flexGrow: 1,
                                 minHeight: 72,
                                 backgroundColor: colors.card,
+                                ...CARD_DEPTH,
                                 borderWidth: 1,
                                 borderColor: i === 0 && !search && equipFilter === 'all' ? colors.emLine : colors.border,
                                 borderRadius: 12,
@@ -1156,6 +1159,7 @@ export function LogLiftSheet({
                     <View
                       style={{
                         backgroundColor: colors.card,
+                        ...CARD_DEPTH,
                         borderWidth: 1,
                         borderColor: colors.border,
                         borderRadius: 14,
@@ -1372,6 +1376,7 @@ export function LogLiftSheet({
                             gap: 9,
                             minHeight: 42,
                             backgroundColor: colors.card,
+                            ...CARD_DEPTH,
                             borderWidth: 1,
                             borderColor: colors.border,
                             borderRadius: 10,

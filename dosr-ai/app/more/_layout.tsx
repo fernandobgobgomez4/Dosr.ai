@@ -25,8 +25,12 @@ import { MascotCorner } from '../../components/Mascot';
 import { consumeTransitionDir } from '../../lib/transition';
 import { MOTION } from '../../lib/motion';
 
-// How far the incoming screen travels (px) — a slide, not a fling.
-const TRAVEL = 46;
+// How far the incoming screen travels (px) — a hint of direction, not a
+// fling. Was 46 px over 320 ms from fully transparent, which read as a
+// sideways swoop; 20 px over the nav duration from half-visible keeps the
+// wheel's direction but settles like a normal screen change (10-11).
+const TRAVEL = 20;
+const START_OPACITY = 0.5;
 
 export default function MoreLayout() {
   const { colors } = useTheme();
@@ -55,10 +59,10 @@ export default function MoreLayout() {
       x.value = -d.dx * TRAVEL;
       y.value = -d.dy * TRAVEL;
     }
-    const cfg = { duration: MOTION.duration.base, easing: Easing.out(Easing.cubic) };
+    const cfg = { duration: MOTION.duration.nav, easing: Easing.out(Easing.cubic) };
     x.value = withTiming(0, cfg);
     y.value = withTiming(0, cfg);
-    o.value = settled ? 0 : Math.min(o.value, 0.5);
+    o.value = settled ? START_OPACITY : Math.min(o.value, START_OPACITY);
     o.value = withTiming(1, cfg);
   }
 

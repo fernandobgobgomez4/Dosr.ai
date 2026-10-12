@@ -3,9 +3,11 @@
 // and the Tracked lifts card that previews your three most recent lifts and
 // opens the full list. Everything comes from the logged sessions.
 import React, { useMemo } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Pressable } from '../Pressable';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
+import { heroGlow } from '../../lib/depth';
 import { fonts } from '../../lib/theme';
 import { Icon } from '../Icon';
 import { Sparkline } from './Sparkline';
@@ -52,7 +54,7 @@ export function ThisWeekHero({
   const kicker = { fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' as const, letterSpacing: 1.2, textTransform: 'uppercase' as const };
 
   return (
-    <View style={{ backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 16, gap: 14 }}>
+    <View style={{ backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.emLine, ...heroGlow(colors.em), borderRadius: 16, padding: 16, gap: 14 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
         <View style={{ flexShrink: 1 }}>
           <Text style={kicker}>This week</Text>
