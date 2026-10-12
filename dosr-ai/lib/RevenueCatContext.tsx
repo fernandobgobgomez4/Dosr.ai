@@ -131,6 +131,11 @@ type RevenueCatValue = {
   paywallVariant: PaywallVariant;
   presentPaywall: (variant?: PaywallVariant) => void;
   dismissPaywall: () => void;
+  // The post-purchase screens (components/ProWelcome.tsx), presented by the
+  // root when the entitlement flips to Pro while a paywall is open.
+  welcomeVisible: boolean;
+  presentWelcome: () => void;
+  dismissWelcome: () => void;
 };
 
 const RevenueCatContext = createContext<RevenueCatValue | null>(null);
@@ -150,6 +155,9 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   const [entitlementsKnown, setEntitlementsKnown] = useState(false);
   const [paywallVisible, setPaywallVisible] = useState(false);
   const [paywallVariant, setPaywallVariant] = useState<PaywallVariant>('default');
+  const [welcomeVisible, setWelcomeVisible] = useState(false);
+  const presentWelcome = useCallback(() => setWelcomeVisible(true), []);
+  const dismissWelcome = useCallback(() => setWelcomeVisible(false), []);
   // State, not a ref: the identify effect below has to WAIT for configure(),
   // and a ref mutation triggers no re-render, so a ref would let that effect
   // skip once and never retry.
@@ -390,6 +398,9 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
       paywallVariant,
       presentPaywall,
       dismissPaywall,
+      welcomeVisible,
+      presentWelcome,
+      dismissWelcome,
     }),
     [
       customerInfo,
@@ -404,6 +415,9 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
       paywallVariant,
       presentPaywall,
       dismissPaywall,
+      welcomeVisible,
+      presentWelcome,
+      dismissWelcome,
     ],
   );
 

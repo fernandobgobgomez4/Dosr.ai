@@ -29,6 +29,7 @@ import { Splash } from '../components/Splash';
 import { TabBar } from '../components/TabBar';
 import Paywall from '../components/Paywall';
 import FirstDosePaywall from '../components/FirstDosePaywall';
+import ProWelcome from '../components/ProWelcome';
 import { UpdateNudge } from '../components/UpdateNudge';
 import * as Sentry from '@sentry/react-native';
 
@@ -243,8 +244,24 @@ function ReminderRearm() {
 // Two sheets, one visible at a time: the shipped one for every lock, and the
 // first-dose one (presentPaywall('first-dose'), from lib/useFirstDosePaywall.ts)
 // that is built around the entry just logged.
+// A purchase (or restore) that lands while a paywall is open flips isPaid;
+// that is the cue for the Pro welcome, so neither sheet's purchase code has
+// to know about it.
 function RootPaywall() {
-  const { paywallVisible, paywallVariant, dismissPaywall } = useRevenueCat();
+  const {
+    paywallVisible,
+    paywallVariant,
+    dismissPaywall,
+    isPaid,
+    welcomeVisible,
+    presentWelcome,
+    dismissWelcome,
+  } = useRevenueCat();
+  const wasPaid = useRef(isPaid);
+  useEffect(() => {
+    if (isPaid && !wasPaid.current && paywallVisible) presentWelcome();
+    wasPaid.current = isPaid;
+  }, [isPaid, paywallVisible, presentWelcome]);
   return (
     <>
       <Paywall visible={paywallVisible && paywallVariant === 'default'} onClose={dismissPaywall} />
@@ -252,6 +269,7 @@ function RootPaywall() {
         visible={paywallVisible && paywallVariant === 'first-dose'}
         onClose={dismissPaywall}
       />
+      <ProWelcome visible={welcomeVisible} onClose={dismissWelcome} />
     </>
   );
 }
