@@ -60,8 +60,8 @@ const UNIT_WORD: Record<string, string> = { DAY: 'day', WEEK: 'week', MONTH: 'mo
 // App Store Review Guideline 3.1.2 requires an auto-renewable subscription
 // screen to carry functional links to the Terms of Use (EULA) and the Privacy
 // Policy, alongside the title, billing period, and price per period.
-const TERMS_URL = 'https://fernandobgobgomez4.github.io/Dosr-ai-legal/terms-of-service';
-const PRIVACY_URL = 'https://fernandobgobgomez4.github.io/Dosr-ai-legal/privacy-policy';
+export const TERMS_URL = 'https://fernandobgobgomez4.github.io/Dosr-ai-legal/terms-of-service';
+export const PRIVACY_URL = 'https://fernandobgobgomez4.github.io/Dosr-ai-legal/privacy-policy';
 
 type PaywallProps = {
   visible: boolean;
@@ -592,7 +592,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
 // Placeholder row shown while offerings load. Deliberately carries NO price
 // text — an em-dash next to a live buy button is the 3.1.2 failure we're
 // avoiding — just the neutral shape of a plan card.
-function PlanSkeleton({ colors }: { colors: ReturnType<typeof useTheme>['colors'] }) {
+export function PlanSkeleton({ colors }: { colors: ReturnType<typeof useTheme>['colors'] }) {
   return (
     <View
       style={{
@@ -629,7 +629,7 @@ function PlanSkeleton({ colors }: { colors: ReturnType<typeof useTheme>['colors'
 // ── Plan option card ─────────────────────────────────────────────────────────
 // Bounce press dip on the card + a scale-pop on the radio when it becomes the
 // selected plan — same micro-interaction language as chips everywhere else.
-function PlanOption({
+export function PlanOption({
   label,
   price,
   badge,

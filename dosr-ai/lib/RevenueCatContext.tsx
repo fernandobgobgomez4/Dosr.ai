@@ -96,6 +96,12 @@ function mapPurchaseError(e: unknown): {
   return { reason: 'unknown', message: msg || 'Something went wrong. Please try again.' };
 }
 
+// Which paywall the root renders. 'default' is components/Paywall.tsx, the
+// shipped sheet every lock opens. 'first-dose' is components/FirstDosePaywall.tsx,
+// shown once, right after a user's first logged dose (lib/useFirstDosePaywall.ts);
+// it is built around that entry, so it only makes sense from that moment.
+export type PaywallVariant = 'default' | 'first-dose';
+
 type RevenueCatValue = {
   isPaid: boolean;
   // False until the entitlement state is actually known. `isPaid` collapses
@@ -122,7 +128,8 @@ type RevenueCatValue = {
   // (not as an imported component) so this file stays component-free — Paywall
   // itself calls useRevenueCat(), so importing it would be a circular import.
   paywallVisible: boolean;
-  presentPaywall: () => void;
+  paywallVariant: PaywallVariant;
+  presentPaywall: (variant?: PaywallVariant) => void;
   dismissPaywall: () => void;
 };
 
@@ -142,13 +149,17 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   const [offeringsError, setOfferingsError] = useState(false);
   const [entitlementsKnown, setEntitlementsKnown] = useState(false);
   const [paywallVisible, setPaywallVisible] = useState(false);
+  const [paywallVariant, setPaywallVariant] = useState<PaywallVariant>('default');
   // State, not a ref: the identify effect below has to WAIT for configure(),
   // and a ref mutation triggers no re-render, so a ref would let that effect
   // skip once and never retry.
   const [configured, setConfigured] = useState(false);
 
   // Global paywall controls — the single root <Paywall> instance reacts to these.
-  const presentPaywall = useCallback(() => setPaywallVisible(true), []);
+  const presentPaywall = useCallback((variant: PaywallVariant = 'default') => {
+    setPaywallVariant(variant);
+    setPaywallVisible(true);
+  }, []);
   const dismissPaywall = useCallback(() => setPaywallVisible(false), []);
 
   // ── Configure the SDK once, then fetch offerings + subscribe to updates.
@@ -376,6 +387,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
       purchasePackage,
       restorePurchases,
       paywallVisible,
+      paywallVariant,
       presentPaywall,
       dismissPaywall,
     }),
@@ -389,6 +401,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
       purchasePackage,
       restorePurchases,
       paywallVisible,
+      paywallVariant,
       presentPaywall,
       dismissPaywall,
     ],
