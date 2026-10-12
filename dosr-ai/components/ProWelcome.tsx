@@ -6,22 +6,23 @@
 //   2. Choose your accent — the five accents with the app previewed in each,
 //      and the Look (Dark / Midnight / Light). Applied on "Use".
 //   3. You're set — the Lifts card (Pro tracks more than doses), tomorrow's
-//      Entry #2 with the next site in rotation, and the Coach offering to
-//      plan the rotation (which is the Sites screen).
+//      Entry #2 with the next site in rotation, the Coach offering to plan
+//      the rotation, and Share Entry #1 (components/ShareCard.tsx).
+//   4. Your rotation — six sites of the entry's route in turn on the body
+//      map, the next six entries dated. Save makes it the rotation Log Dose
+//      suggests from (lib/siteRotation.ts).
 // Every line comes from what the app already knows: the name, the entry,
 // the reminder time, the site rotation, the unit system, the plan.
 //
 // Shown once per purchase: RootPaywall (app/_layout.tsx) presents it when
 // the entitlement flips to Pro while a paywall is open.
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Platform, ScrollView, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { Modal, Platform, ScrollView, Text, View, useWindowDimensions, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 import Animated, {
   Easing,
   FadeIn,
   FadeInDown,
-  Keyframe,
   SlideInLeft,
   SlideInRight,
   SlideOutLeft,
@@ -39,6 +40,7 @@ import { Icon, type IconName } from './Icon';
 import { Mascot } from './Mascot';
 import { BodyMap, useSitePositions } from './BodyMap';
 import { LogoMark, ProUnlock } from './ProUnlock';
+import ShareCard from './ShareCard';
 import { useTheme } from '../lib/ThemeContext';
 import { CARD_DEPTH } from '../lib/depth';
 import { ACCENTS, THEMES, fonts, type AccentKey, type ThemeKey } from '../lib/theme';
@@ -46,11 +48,12 @@ import { haptic } from '../lib/haptics';
 import { useAppData } from '../lib/AppDataContext';
 import { usePersistentState } from '../lib/storage';
 import { useRevenueCat } from '../lib/RevenueCatContext';
-import { INJECTION_SITES, allSiteStatuses, nextSite } from '../lib/sites';
+import { DEFAULT_REST, INJECTION_SITES, SITE_STATE_COLOR, allSiteStatuses, nextSite } from '../lib/sites';
+import { defaultRotation, rotationNext, rotationPlan, rotationSites, useSiteRotation } from '../lib/siteRotation';
 import { PLATES, plateUnit, type PlateUnit } from '../lib/plates';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
-type Screen = 'pro' | 'accent' | 'done';
+type Screen = 'pro' | 'accent' | 'done' | 'rotation';
 
 const ENTITLEMENT_ID = 'Dosr.ai Pro';
 const EASE_OUT = Easing.bezier(0.22, 1, 0.36, 1);
@@ -71,6 +74,7 @@ const LIFT: Record<PlateUnit, { bar: number; plates: number[]; top: string; e1rm
 };
 
 const dateLabel = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 function time12(hhmm: string | undefined): string {
   const m = hhmm?.match(/^(\d{1,2}):(\d{2})/);
   if (!m) return '';
@@ -84,7 +88,6 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
   const { doses, nickname, siteLogs, restPeriods, demographics, unitSystem } = useAppData();
   const { customerInfo, offerings } = useRevenueCat();
   const reduced = useReducedMotion();
-  const router = useRouter();
   const [reminderTime] = usePersistentState<string>('reminderTime', '09:00');
 
   const [unlocking, setUnlocking] = useState(true);
@@ -93,6 +96,8 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
   const [dir, setDir] = useState<1 | -1>(1);
   // The accent being tried on screen 2; applied on "Use".
   const [tryKey, setTryKey] = useState<AccentKey>(accentKey);
+  const [shareOpen, setShareOpen] = useState(false);
+  const { rotation, save: saveRotation } = useSiteRotation();
 
   useEffect(() => {
     if (visible) {
@@ -101,6 +106,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
       setScreen('pro');
       setDir(1);
       setTryKey(accentKey);
+      setShareOpen(false);
     }
     // Reset on open only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -138,7 +144,20 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
   const gender: 'male' | 'female' = demographics?.gender === 'female' ? 'female' : 'male';
   const { sites: positionedSites } = useSitePositions(gender);
   const statuses = useMemo(() => allSiteStatuses(siteLogs, restPeriods), [siteLogs, restPeriods]);
-  const next = useMemo(() => nextSite(INJECTION_SITES, statuses, entry?.peptide), [statuses, entry?.peptide]);
+  // The rotation on offer: the entry's route, six sites in turn. Once saved,
+  // Log Dose suggests from it and "next" below follows it.
+  const proposed = useMemo(() => defaultRotation(entry?.route ?? entrySite?.route), [entry?.route, entrySite?.route]);
+  const rotationList = useMemo(() => (rotation ? rotationSites(rotation) : null), [rotation]);
+  const next = useMemo(
+    () => (rotationList ? rotationNext(rotationList, siteLogs) : nextSite(INJECTION_SITES, statuses, entry?.peptide)),
+    [rotationList, siteLogs, statuses, entry?.peptide],
+  );
+  const plan = useMemo(() => rotationPlan(proposed, siteLogs, 6), [proposed, siteLogs]);
+  const restDays = (() => {
+    const route = proposed[0]?.route ?? 'SubQ';
+    const own = proposed.map((s) => restPeriods[s.id]).find((d) => typeof d === 'number');
+    return own ?? DEFAULT_REST[route] ?? 3;
+  })();
   const unit = plateUnit(unitSystem);
 
   const name = nickname.trim();
@@ -193,7 +212,20 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                     <Animated.View entering={enter(300)} style={[card, { borderColor: colors.emLine, paddingHorizontal: 13, paddingTop: 11, paddingBottom: 10, gap: 5 }]}>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                         <Dash text="Entry #1" colors={colors} />
-                        <Text style={[kicker, { fontSize: 10, letterSpacing: 0.6 }]}>{entryWhen.toUpperCase()}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <Text style={[kicker, { fontSize: 10, letterSpacing: 0.6 }]}>{entryWhen.toUpperCase()}</Text>
+                          <Pressable
+                            onPress={() => {
+                              haptic('light');
+                              setShareOpen(true);
+                            }}
+                            hitSlop={8}
+                            accessibilityLabel="Share Entry #1"
+                            style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, alignItems: 'center', justifyContent: 'center' }}
+                          >
+                            <Icon name="share" size={12} color={colors.em} strokeWidth={2.2} />
+                          </Pressable>
+                        </View>
                       </View>
                       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
                         <Text style={{ fontSize: 17, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.3, color: colors.white }} numberOfLines={1}>
@@ -253,7 +285,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                     <Dash text="Pro · make it yours" colors={colors} />
                   </View>
                   <Text style={h2}>Choose your accent.</Text>
-                  <Text style={[lede, { marginTop: -4 }]}>Every button, ring and glow follows it.</Text>
+                  <Text style={[lede, { marginTop: -4 }]}>Every button, ring and glow follows it. So does your app icon.</Text>
 
                   <Preview key={tryKey} accentKey={tryKey} colors={colors} entry={entry ? { peptide: entry.peptide, dose: doseLine } : null} nextSite={next ? stripRoute(next.name) : null} reduced={reduced} />
 
@@ -276,11 +308,26 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                             paddingBottom: 8,
                             borderRadius: 12,
                             borderWidth: 1,
-                            borderColor: on ? a.base : 'transparent',
-                            backgroundColor: on ? a.dim : 'transparent',
+                            borderColor: 'transparent',
+                            backgroundColor: 'transparent',
                           }}
                         >
-                          <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: a.base, borderWidth: 3, borderColor: colors.bg }} />
+                          {/* the app icon in that accent */}
+                          <View
+                            style={{
+                              width: 40,
+                              height: 40,
+                              borderRadius: 11,
+                              backgroundColor: '#0b0b0d',
+                              borderWidth: 1,
+                              borderColor: on ? a.base : colors.borderHi,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              ...(on ? { boxShadow: `0 0 0 2px ${colors.bg}, 0 0 0 3.5px ${a.base}` } : {}),
+                            }}
+                          >
+                            <LogoMark px={27} accent={a.base} blade="#e6efe8" disc="#0c0f0c" dot={a.hi} />
+                          </View>
                           <Text style={[kicker, { fontSize: 9, letterSpacing: 0.4, color: on ? colors.white : colors.mutedHi }]}>{a.name.toUpperCase()}</Text>
                         </Bounce>
                       );
@@ -380,15 +427,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                         {[entry?.peptide, doseLine].filter(Boolean).join(' · ').toUpperCase() || 'NEXT IN ROTATION'}
                       </Text>
                     </View>
-                    <Pressable
-                      onPress={() => {
-                        haptic('light');
-                        onClose();
-                        router.push('/more/sites');
-                      }}
-                      hitSlop={8}
-                      style={{ alignItems: 'center', gap: 4 }}
-                    >
+                    <Pressable onPress={() => go('rotation')} hitSlop={8} style={{ alignItems: 'center', gap: 4 }}>
                       <Icon name="rotate" size={13} color={colors.em} strokeWidth={2.2} />
                       <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Change</Text>
                     </Pressable>
@@ -399,28 +438,103 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                     <Mascot pose="happy" size={34} />
                     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                       <Text style={[kicker, { fontSize: 9, letterSpacing: 1.4, color: colors.muted }]}>COACH</Text>
-                      <Text style={{ fontSize: 12, lineHeight: 16, fontFamily: fonts.regular, color: colors.text }}>Want me to plan the whole rotation?</Text>
+                      <Text style={{ fontSize: 12, lineHeight: 16, fontFamily: fonts.regular, color: colors.text }}>
+                        {rotation ? 'Rotation set. I’ll say where each one goes.' : 'Want me to plan the whole rotation?'}
+                      </Text>
                     </View>
-                    <Bounce
-                      onPress={() => {
-                        onClose();
-                        router.push('/more/sites');
-                      }}
-                      style={{ backgroundColor: colors.em, borderRadius: 9, paddingVertical: 8, paddingHorizontal: 11 }}
-                    >
-                      <Text style={{ fontSize: 11.5, fontWeight: '700', fontFamily: fonts.bold, color: '#04110b' }}>Set it up</Text>
-                    </Bounce>
+                    {rotation ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                        <Icon name="check" size={12} color={colors.em} strokeWidth={2.6} />
+                        <Text style={{ fontSize: 10, fontWeight: '700', fontFamily: fonts.mono, letterSpacing: 1, color: colors.em }}>GOT IT</Text>
+                      </View>
+                    ) : (
+                      <Bounce onPress={() => go('rotation')} style={{ backgroundColor: colors.em, borderRadius: 9, paddingVertical: 8, paddingHorizontal: 11 }}>
+                        <Text style={{ fontSize: 11.5, fontWeight: '700', fontFamily: fonts.bold, color: '#04110b' }}>Set it up</Text>
+                      </Bounce>
+                    )}
                   </Animated.View>
 
                   <View style={{ flex: 1 }} />
-                  <Animated.View entering={enter(365)}>
+                  <Animated.View entering={enter(365)} style={{ gap: 4 }}>
                     <Cta label="Back to today" colors={colors} onPress={close} />
+                    <Quiet label="Share Entry #1" colors={colors} onPress={() => setShareOpen(true)} />
                   </Animated.View>
+                </>
+              )}
+              {screen === 'rotation' && (
+                <>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <Back colors={colors} onPress={() => go('done', -1)} />
+                    <Dash text="Coach · site rotation" colors={colors} />
+                  </View>
+                  <Text style={h2}>Your rotation.</Text>
+                  <Text style={[lede, { marginTop: -4 }]}>
+                    {`Six sites, in turn. Each one rests ${restDays} day${restDays === 1 ? '' : 's'} before it’s used again.`}
+                  </Text>
+
+                  {/* The map: today's site red, the next one selected */}
+                  <View style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12 }]}>
+                    <View style={{ width: 112, height: 224 }} pointerEvents="none">
+                      <BodyMap view="front" gender={gender} sites={positionedSites.filter((s) => proposed.some((p) => p.id === s.id))} statuses={statuses} selectedId={plan[0]?.id ?? null} height={224} />
+                    </View>
+                    <View style={{ flex: 1, gap: 7 }}>
+                      {[
+                        ['USED TODAY', SITE_STATE_COLOR.today],
+                        ['NEXT', colors.em],
+                        ['FRESH', SITE_STATE_COLOR.fresh],
+                        ['RESTING', SITE_STATE_COLOR.resting],
+                      ].map(([label, c]) => (
+                        <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                          <View style={{ width: 9, height: 9, borderRadius: 4.5, backgroundColor: c }} />
+                          <Text style={[kicker, { letterSpacing: 0.8, color: colors.mutedHi }]}>{label}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+
+                  {/* The next six entries, dated */}
+                  <View style={card}>
+                    {plan.map((site, n) => {
+                      const when = new Date();
+                      when.setDate(when.getDate() + 1 + n);
+                      const day = n === 0 ? 'TOMORROW' : `${DAYS[when.getDay()]} ${when.getDate()}`.toUpperCase();
+                      return (
+                        <View key={`${site.id}-${n}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 12, borderTopWidth: n ? 1 : 0, borderTopColor: colors.sub }}>
+                          <Text style={{ width: 34, fontSize: 11, fontWeight: '700', fontFamily: fonts.mono, color: n === 0 ? colors.em : colors.muted }}>{`#${n + 2}`}</Text>
+                          <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                            <Text style={{ fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.white }} numberOfLines={1}>{stripRoute(site.name)}</Text>
+                            {n === 0 && (
+                              <View style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: 5, paddingVertical: 2, paddingHorizontal: 5 }}>
+                                <Text style={{ fontSize: 8.5, fontWeight: '700', fontFamily: fonts.mono, letterSpacing: 1, color: colors.em }}>NEXT</Text>
+                              </View>
+                            )}
+                          </View>
+                          <Text style={[kicker, { fontSize: 10, letterSpacing: 0.6, textAlign: 'right' }]}>{`${day} · ${time12(reminderTime).toUpperCase()}`}</Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+
+                  <View style={{ flex: 1 }} />
+                  <View style={{ gap: 4 }}>
+                    <Cta
+                      label="Save rotation"
+                      colors={colors}
+                      onPress={() => {
+                        saveRotation(proposed);
+                        haptic('success');
+                        go('done', -1);
+                      }}
+                    />
+                    <Quiet label="I’ll pick each time" colors={colors} onPress={() => go('done', -1)} />
+                  </View>
                 </>
               )}
             </ScrollView>
           </Animated.View>
         )}
+
+        <ShareCard visible={shareOpen} entry={entry} onClose={() => setShareOpen(false)} />
 
         {unlocking && (
           <ProUnlock onReveal={() => setRevealed(true)} onDone={() => setUnlocking(false)} />
@@ -589,14 +703,21 @@ const BOX_H = 150;
 const CY = 68;
 const LEFT_COLLAR = 101;
 const RIGHT_COLLAR = 257;
-const slideFrom = (dx: number, delay: number) =>
-  new Keyframe({
-    0: { opacity: 0, transform: [{ translateX: dx }] },
-    60: { opacity: 1, transform: [{ translateX: -dx * 0.06 }], easing: Easing.out(Easing.cubic) },
-    100: { opacity: 1, transform: [{ translateX: 0 }] },
-  })
-    .duration(440)
-    .delay(delay);
+// The pair slides on from the end of each sleeve with a little overshoot
+// (BarbellLoader's slide, as a shared value so it runs the same on web).
+function Plate({ dx, delay, reduced, style, children }: { dx: number; delay: number; reduced: boolean; style: ViewStyle; children: React.ReactNode }) {
+  const p = useSharedValue(reduced ? 1 : 0);
+  useEffect(() => {
+    if (!reduced) p.value = withDelay(delay, withTiming(1, { duration: 440, easing: Easing.out(Easing.cubic) }));
+  }, [p, delay, reduced]);
+  const anim = useAnimatedStyle(() => {
+    const t = p.value;
+    // 0 → 0.6: in from dx to a 6% overshoot; 0.6 → 1: settle to 0
+    const x = t < 0.6 ? dx * (1 - t / 0.6) + -dx * 0.06 * (t / 0.6) : -dx * 0.06 * (1 - (t - 0.6) / 0.4);
+    return { opacity: Math.min(1, t / 0.6), transform: [{ translateX: x }] };
+  });
+  return <Animated.View style={[style, anim]}>{children}</Animated.View>;
+}
 
 function Barbell({ unit, bar, plates, colors, reduced }: { unit: PlateUnit; bar: number; plates: number[]; colors: Colors; reduced: boolean }) {
   const { width: screenW } = useWindowDimensions();
@@ -626,9 +747,11 @@ function Barbell({ unit, bar, plates, colors, reduced }: { unit: PlateUnit; bar:
     const gap = fs ? (label.length * fs * 0.62) / 2 + 4 : 0;
     const half = p.R - 6 - gap;
     return (
-      <Animated.View
+      <Plate
         key={`${side}${p.i}`}
-        entering={reduced ? undefined : slideFrom(side === 'L' ? -34 : 34, 420 + p.i * 110)}
+        dx={side === 'L' ? -34 : 34}
+        delay={420 + p.i * 110}
+        reduced={reduced}
         style={{
           position: 'absolute',
           left: x * k,
@@ -657,7 +780,7 @@ function Barbell({ unit, bar, plates, colors, reduced }: { unit: PlateUnit; bar:
             </Text>
           </View>
         ) : null}
-      </Animated.View>
+      </Plate>
     );
   };
   return (

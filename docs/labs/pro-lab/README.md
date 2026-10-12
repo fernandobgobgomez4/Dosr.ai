@@ -25,10 +25,13 @@ https://claude.ai/artifact/GaRYazq1HohAtk6FsmpAj6 (private to Fernando).
 shipped): the first-dose trigger (`lib/useFirstDosePaywall.ts`), the personal
 sheet (`components/FirstDosePaywall.tsx`, shared purchase logic in
 `lib/usePaywallPurchase.ts`), and the post-purchase flow
-(`components/ProUnlock.tsx` + `components/ProWelcome.tsx`). Not built from the
-lab: stage C share card, stage D reminder actions, the rotation screen (the
-Coach's "Set it up" opens the Sites screen instead), per-accent app icons
-(native).
+(`components/ProUnlock.tsx` + `components/ProWelcome.tsx`), then the rotation
+screen (`lib/siteRotation.ts`, read by Log Dose), the accents shown as app
+icons, and the share card (`components/ShareCard.tsx`; the PNG needs
+`react-native-view-shot`, a native module for the next store build — until
+then Share sends the card as text). Not built, by Fernando's call: stage D
+reminder actions (its own session). Changing the real home-screen icon per
+accent is native too.
 
 Build plan: vault queue #47. Whether the paywall itself changes is the open
 decision above (the 10-12 morning call was "keep it"; the evening reopened
