@@ -16,7 +16,7 @@
 //
 // Shown once per purchase: RootPaywall (app/_layout.tsx) presents it when
 // the entitlement flips to Pro while a paywall is open.
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal, Platform, ScrollView, Text, View, useWindowDimensions, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
@@ -670,22 +670,10 @@ const Preview = React.memo(function Preview({
 }) {
   const a = ACCENTS[accentKey];
   const { themeKey } = useTheme();
-  // The app's accent wash, on the card alone: a dip and ease back as the colour changes.
-  const wash = useSharedValue(1);
-  const firstPaint = useRef(true);
-  useEffect(() => {
-    if (firstPaint.current) {
-      firstPaint.current = false;
-      return;
-    }
-    if (reduced) return;
-    wash.value = 0.55;
-    wash.value = withTiming(1, { duration: 420, easing: EASE_OUT });
-  }, [accentKey, wash, reduced]);
-  const washStyle = useAnimatedStyle(() => ({ opacity: wash.value }));
+  // No dip on a pick (Fernando 10-13): the card just takes the new colours.
   return (
     <Animated.View
-      style={[{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: 14 * k, padding: 12 * k, gap: 10 * k }, washStyle]}
+      style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: 14 * k, padding: 12 * k, gap: 10 * k }}
       accessibilityLabel={`Preview in ${a.name}`}
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

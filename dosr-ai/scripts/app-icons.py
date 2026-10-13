@@ -12,9 +12,10 @@ Per accent, three files in assets/images/app-icons/:
   <name>-android-fg.png  1024 px adaptive-icon foreground, transparent, the
                          mark inside the 66% safe circle at the shipped scale.
   <name>-swatch.png      512 px, corners already rounded (iOS 22.37%),
-                         transparent outside. What the app shows wherever an
-                         accent is picked, as a plain <Image>: one flat picture,
-                         so it stays crisp at 34 pt.
+                         transparent outside: the icon as a tile.
+  <name>-mark.png        512 px, the mark alone (no tile, hub cut out), filling
+                         the box. What the accent options float: one flat
+                         picture, so it stays crisp at 34 pt.
 
 Run from dosr-ai/:  pip install pillow && python scripts/app-icons.py
 A new accent is one line in ACCENTS below, then re-run. Drawn at 4x and
@@ -77,6 +78,17 @@ def render(name, color):
     d.rounded_rectangle([0, 0, S - 1, S - 1], radius=S * 0.2237, fill=TILE["bg"])
     draw_mark(d, S / 2, S / 2, SS / 2, color)
     sw.resize((512, 512), Image.LANCZOS).save(f"{OUT}/{name}-swatch.png", optimize=True)
+    # Floating mark: no tile, hub cut out, so it hovers on whatever is behind it (Fernando 10-13)
+    mk = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(mk)
+    cx = cy = S / 2
+    sc = SS / 2 * 1.42  # fills the 512 box: the mark's reach is 338 units
+    for k in range(6):
+        pts = [(cx + sc * rot(p, 60 * k)[0], cy + sc * rot(p, 60 * k)[1]) for p in BLADE]
+        d.polygon(pts, fill=color)
+    d.ellipse([cx - DISC_R * sc, cy - DISC_R * sc, cx + DISC_R * sc, cy + DISC_R * sc], fill=(0, 0, 0, 0))
+    d.ellipse([cx - DOT_R * sc, cy - DOT_R * sc, cx + DOT_R * sc, cy + DOT_R * sc], fill=color)
+    mk.resize((512, 512), Image.LANCZOS).save(f"{OUT}/{name}-mark.png", optimize=True)
 
 
 if __name__ == "__main__":
