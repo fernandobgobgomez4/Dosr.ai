@@ -36,11 +36,7 @@ import {
   cancelDailyReminder,
 } from '../../lib/notifications';
 
-// TEMP (10-12): shows the Developer rows in every build while Fernando reviews
-// the Pro screens on TestFlight. Set back to false and the rows are dev-only again.
-const PRO_REVIEW = true;
-
-// The accent options are the Pro Lab's discs: components/AccentDot.tsx.
+// The accent options are the app icon in each accent: components/AccentDot.tsx.
 
 // Small uppercase section title with the short accent rule to its left.
 function SectionTitle({ text, colors }: { text: string; colors: Palette }) {
@@ -236,10 +232,9 @@ export default function SettingsScreen() {
           </View>
         )}
 
-        {/* Developer — QA entry points. Dev builds only, EXCEPT while PRO_REVIEW
-            is on: Fernando is reviewing the Pro screens on TestFlight (10-12) and
-            needs to open them more than once. Flip PRO_REVIEW off when he's done. */}
-        {(__DEV__ || PRO_REVIEW) && (
+        {/* Developer — QA entry points, dev builds only (the 10-12 TestFlight
+            review switch is gone: no user sees these). */}
+        {__DEV__ && (
           <View style={{ gap: 8 }}>
             <SectionTitle text="Developer" colors={colors} />
             {([

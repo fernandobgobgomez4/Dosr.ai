@@ -40,7 +40,6 @@ import { Icon, type IconName } from './Icon';
 import { Mascot } from './Mascot';
 import { BodyMap, useSitePositions } from './BodyMap';
 import { LogoMark, ProUnlock } from './ProUnlock';
-import { AccentIcon } from './AccentIcon';
 import ShareCard from './ShareCard';
 import { SyringeStrip, useLastDraw } from './SyringeBody';
 import { AccentDot } from './AccentDot';
@@ -670,6 +669,7 @@ const Preview = React.memo(function Preview({
   reduced: boolean;
 }) {
   const a = ACCENTS[accentKey];
+  const { themeKey } = useTheme();
   // The app's accent wash, on the card alone: a dip and ease back as the colour changes.
   const wash = useSharedValue(1);
   const firstPaint = useRef(true);
@@ -690,7 +690,7 @@ const Preview = React.memo(function Preview({
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 * k }}>
-          <AccentIcon accentKey={accentKey} size={Math.round(18 * k)} />
+          <LogoMark px={Math.round(18 * k)} accent={a.base} blade={themeKey === 'light' ? '#cfd8d2' : '#e6efe8'} disc="#0c0f0c" dot={a.hi} />
           <Text style={{ fontSize: 12 * k, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.4 * k, color: colors.white }}>
             DOSR<Text style={{ color: a.base }}>-AI</Text>
           </Text>
