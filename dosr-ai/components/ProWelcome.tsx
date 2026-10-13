@@ -42,6 +42,7 @@ import { BodyMap, useSitePositions } from './BodyMap';
 import { LogoMark, ProUnlock } from './ProUnlock';
 import ShareCard from './ShareCard';
 import { SyringeStrip, useLastDraw } from './SyringeBody';
+import { AccentDot } from './AccentDot';
 import { useTheme } from '../lib/ThemeContext';
 import { CARD_DEPTH, heroGlow } from '../lib/depth';
 import { ACCENTS, THEMES, fonts, type AccentKey, type ThemeKey } from '../lib/theme';
@@ -645,49 +646,6 @@ function Back({ colors, k = 1, onPress }: { colors: Colors; k?: number; onPress:
     </Pressable>
   );
 }
-
-// The lab's accent option (docs/labs/pro-lab `.opt`): a filled disc of the
-// colour with the logo mark on it and a hairline of the ground inside its
-// edge, the name under it;
-// chosen, the whole option is boxed and tinted in the accent and the disc
-// glows. Memoised (and the mark is), so a pick redraws two of them.
-const AccentDot = React.memo(function AccentDot({ accentKey, sel, k, onPick }: { accentKey: AccentKey; sel: boolean; k: number; onPick: (key: AccentKey) => void }) {
-  const a = ACCENTS[accentKey];
-  const { colors } = useTheme();
-  const on = useSharedValue(sel ? 1 : 0);
-  useEffect(() => {
-    on.value = withTiming(sel ? 1 : 0, { duration: 220, easing: EASE_OUT });
-  }, [sel, on]);
-  const boxStyle = useAnimatedStyle(() => ({ opacity: on.value }));
-  const discStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.08 * on.value }] }));
-  const d = 34 * k;
-  return (
-    <Pressable
-      onPress={() => onPick(accentKey)}
-      hitSlop={4}
-      accessibilityRole="button"
-      accessibilityLabel={`${a.name} accent`}
-      accessibilityState={{ selected: sel }}
-      style={{ flex: 1, alignItems: 'center', gap: 7 * k, paddingTop: 10 * k, paddingBottom: 8 * k, paddingHorizontal: 2, borderRadius: 12 * k }}
-    >
-      <Animated.View
-        pointerEvents="none"
-        style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 12 * k, borderWidth: 1, borderColor: a.base, backgroundColor: a.dim }, boxStyle]}
-      />
-      <Animated.View style={[{ width: d, height: d }, discStyle]}>
-        {/* the glow, fading in with the pick */}
-        <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: d / 2, boxShadow: `0px 0px ${18 * k}px ${a.glow}` }, boxStyle]} />
-        <View style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: a.base, borderWidth: 3 * k, borderColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
-          {/* the mark on the disc, as the lab draws it: pale blades, dark hub, the lit blade in the disc's own colour */}
-          <LogoMark px={Math.round(27 * k)} accent={a.base} blade="#e6efe8" disc="#0c0f0c" dot={a.hi} />
-        </View>
-      </Animated.View>
-      <Text numberOfLines={1} style={{ fontSize: 9.5 * k, fontFamily: fonts.mono, fontWeight: '500', letterSpacing: 0.4 * k, color: sel ? colors.white : colors.mutedHi }}>
-        {a.name.toUpperCase()}
-      </Text>
-    </Pressable>
-  );
-});
 
 // The app, previewed in a candidate accent: brand row and streak, Entry #1
 // with the next site, the Log dose button, the tab bar. It washes in place
