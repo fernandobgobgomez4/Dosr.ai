@@ -10,6 +10,7 @@
 import React, { createContext, useCallback, useContext, useMemo } from 'react';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { usePersistentState } from './storage';
+import { setAppIconForAccent } from './appIcon';
 import {
   C,
   ACCENTS,
@@ -55,6 +56,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     (k: AccentKey) => {
       runWash();
       setAccentKeyRaw(k);
+      // The home-screen icon follows (a no-op in a build without the native module).
+      void setAppIconForAccent(k);
     },
     [runWash, setAccentKeyRaw],
   );
