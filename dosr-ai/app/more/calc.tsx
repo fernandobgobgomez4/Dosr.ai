@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { ClipPath, Defs, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { ClipPath, Defs, G, Line, Rect, Text as SvgText } from 'react-native-svg';
 import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
@@ -25,6 +25,7 @@ import { usePersistentState } from '../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 import { Icon, type IconName } from '../../components/Icon';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
+import { INK, OUTLINE, SY, SYRINGES, SyringeBody, readingOf, type SyringeSpec } from '../../components/SyringeBody';
 
 // Stagger helper for top-level calculator sections. Small delays so the whole
 // reveal lands in well under ~400ms.
@@ -115,32 +116,8 @@ function Seg({
 // your hand. Insulin syringes are named by concentration (U-100 = 100 units per
 // mL) and sized by capacity: a 0.3 mL U-100 holds 30 units. There is no U-50 or
 // U-30 — the old labels mixed the two up, which is the classic syringe error.
-// `step` is the smallest mark; `mid` and `label` count steps between the longer
-// and the numbered marks.
-type SyringeSpec = {
-  id: string;
-  name: string;
-  detail: string;
-  perMl: number | null; // units per mL; null = a plain mL-scale syringe
-  cap: number; // full scale, in units (or mL)
-  step: number;
-  mid?: number;
-  label: number;
-  dif?: boolean;
-};
-
-const SYRINGES: SyringeSpec[] = [
-  { id: 'u100', name: 'U-100 · 1 mL', detail: '100 units', perMl: 100, cap: 100, step: 2, label: 5 },
-  { id: 'u50', name: 'U-100 · 0.5 mL', detail: '50 units', perMl: 100, cap: 50, step: 1, mid: 5, label: 10 },
-  { id: 'u30', name: 'U-100 · 0.3 mL', detail: '30 units', perMl: 100, cap: 30, step: 1, mid: 5, label: 5 },
-  { id: 'u40', name: 'U-40 · 1 mL', detail: '40 units', perMl: 40, cap: 40, step: 1, mid: 5, label: 10, dif: true },
-  { id: '1ml', name: '1 mL', detail: '0.01 mL marks', perMl: null, cap: 1, step: 0.01, mid: 5, label: 10 },
-  { id: '3ml', name: '3 mL', detail: '0.1 mL marks', perMl: null, cap: 3, step: 0.1, label: 5 },
-  { id: '5ml', name: '5 mL', detail: '0.2 mL marks', perMl: null, cap: 5, step: 0.2, label: 5 },
-];
-
-// What the barrel reads for a draw of `ml`: units on an insulin syringe, mL otherwise.
-const readingOf = (s: SyringeSpec, ml: number) => (s.perMl ? ml * s.perMl : ml);
+// The syringe itself (specs, geometry, SyringeBody) lives in
+// components/SyringeBody.tsx so the Pro welcome draws the same one.
 
 function fmtReading(s: SyringeSpec, v: number) {
   if (!s.perMl) return v.toFixed(2);
@@ -160,84 +137,8 @@ function markFit(s: SyringeSpec, v: number): { on: true } | { on: false; lo: str
 // flat fills and a solid offset shadow, drawn needle-left so the scale reads
 // left to right from 0. The stopper's white front edge sits on the draw, and a
 // lens above it shows the nearby marks at reading size, because on the 0.3 and
-// 0.5 mL syringes one unit is about 6 px on a phone. Cap colour follows the
-// real code: orange for U-100 insulin syringes, red for U-40.
-const SY = { L: 66, R: 292, top: 40, bot: 76 }; // scale ends and barrel edges
-const SY_MID = (SY.top + SY.bot) / 2;
 const SY_SHIFT = 66; // the syringe sits under the lens
 const LENS = { w: 168, h: 82, cy: 46, zoom: 2.6 };
-const INK = '#000';
-const OUTLINE = 2.2;
-
-function capColor(s: SyringeSpec) {
-  if (!s.perMl) return '#52525b';
-  return s.perMl === 40 ? '#dc2626' : '#f97316';
-}
-
-// Finger-grip wings at the back of the barrel.
-const wingsPath = (() => {
-  const x = SY.R + 7;
-  const t = SY.top - 16;
-  const b = SY.bot + 16;
-  return `M${x} ${t + 6} Q${x} ${t} ${x + 5} ${t} H${x + 8} V${b} H${x + 5} Q${x} ${b} ${x} ${b - 6} Z`;
-})();
-
-// Everything in the syringe's own coordinates. Drawn twice: once full size,
-// once magnified inside the lens.
-function SyringeBody({ spec, frac, over, fill }: { spec: SyringeSpec; frac: number; over: boolean; fill: string }) {
-  const steps = Math.round(spec.cap / spec.step);
-  const fx = SY.L + frac * (SY.R - SY.L);
-  const rod = 316 + frac * 30;
-  const cap = capColor(spec);
-  const h = SY.bot - SY.top;
-  return (
-    <G>
-      {/* Solid shadow, offset down-right */}
-      <G transform="translate(3 3)">
-        <Rect x={61} y={SY.top} width={SY.R - 53} height={h} rx={7} fill={INK} />
-        <Rect x={50} y={SY_MID - 10} width={11} height={20} rx={3} fill={INK} />
-        <Path d={wingsPath} fill={INK} />
-        <Rect x={rod} y={SY.top - 4} width={7} height={h + 8} rx={3.5} fill={INK} />
-      </G>
-      {/* Needle, hub, cap-colour collar */}
-      <Path d={`M3 ${SY_MID + 1} L9 ${SY_MID - 1} H44 V${SY_MID + 1} Z`} fill="#d4d4d8" stroke={INK} strokeWidth={1} />
-      <Rect x={42} y={SY_MID - 4.5} width={9} height={9} rx={1.5} fill="#71717a" stroke={INK} strokeWidth={OUTLINE} />
-      <Rect x={50} y={SY_MID - 10} width={11} height={20} rx={3} fill={cap} stroke={INK} strokeWidth={OUTLINE} />
-      {/* Barrel and liquid */}
-      <Rect x={61} y={SY.top} width={SY.R - 53} height={h} rx={7} fill="#2d2d36" stroke={INK} strokeWidth={OUTLINE} />
-      {frac > 0 && <Rect x={SY.L - 1} y={SY.top + 3} width={fx - SY.L + 1} height={h - 6} rx={3} fill={over ? '#ef4444' : fill} />}
-      {/* Plunger rod and thumb press */}
-      <Rect x={fx + 15} y={SY_MID - 5} width={rod - fx - 15} height={10} fill="#52525b" stroke={INK} strokeWidth={OUTLINE} />
-      <Line x1={fx + 15} y1={SY_MID} x2={rod} y2={SY_MID} stroke="#3f3f46" strokeWidth={1.4} />
-      <Rect x={rod} y={SY.top - 4} width={7} height={h + 8} rx={3.5} fill="#a1a1aa" stroke={INK} strokeWidth={OUTLINE} />
-      {/* Ribbed rubber stopper; its white front edge is the reading line */}
-      <Rect x={fx} y={SY.top + 2} width={15} height={h - 4} rx={3} fill="#18181b" stroke={INK} strokeWidth={OUTLINE} />
-      <Line x1={fx + 5} y1={SY.top + 3.5} x2={fx + 5} y2={SY.bot - 3.5} stroke="#3f3f46" strokeWidth={1.3} />
-      <Line x1={fx + 10} y1={SY.top + 3.5} x2={fx + 10} y2={SY.bot - 3.5} stroke="#3f3f46" strokeWidth={1.3} />
-      <Line x1={fx} y1={SY.top + 2} x2={fx} y2={SY.bot - 2} stroke="#ffffff" strokeWidth={2.4} />
-      <Path d={wingsPath} fill="#a1a1aa" stroke={INK} strokeWidth={OUTLINE} />
-      {/* Printed scale, last: it's on the outside of the barrel */}
-      {Array.from({ length: steps + 1 }, (_, i) => {
-        const x = SY.L + (i / steps) * (SY.R - SY.L);
-        const big = i % spec.label === 0;
-        const mid = !big && spec.mid !== undefined && i % spec.mid === 0;
-        const v = i * spec.step;
-        return (
-          <G key={i}>
-            <Line x1={x} y1={SY.top + 1} x2={x} y2={SY.top + (big ? 14 : mid ? 10 : 6.5)} stroke="#fafafa" strokeWidth={big ? 1.6 : 1} />
-            {/* A number under the stopper's edge would be cut in half; the readout shows it. */}
-            {big && Math.abs(x - fx) > 8 && (
-              <SvgText x={x} y={SY.top + 25} fontSize={9} fill="#fafafa" fontFamily={fonts.mono} textAnchor="middle">
-                {spec.perMl ? String(Math.round(v)) : String(parseFloat(v.toFixed(2)))}
-              </SvgText>
-            )}
-          </G>
-        );
-      })}
-    </G>
-  );
-}
-
 function SyringeSVG({ spec, mlDraw }: { spec: SyringeSpec; mlDraw: number }) {
   const { colors } = useTheme();
   const reading = readingOf(spec, mlDraw);

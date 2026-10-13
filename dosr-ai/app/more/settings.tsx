@@ -14,15 +14,10 @@
 //   - Fonts: Geist (regular/bold) for all text, Geist Mono for the unit
 //     sublabels. Only Regular + Bold Geist files are bundled, so the web's
 //     600/700/800 weights all use Geist-Bold.
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
-import Animated, {
-  interpolateColor,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
+import { AccentIconSwatch } from '../../components/AccentIconSwatch';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
@@ -41,54 +36,7 @@ import {
   cancelDailyReminder,
 } from '../../lib/notifications';
 
-// One accent swatch — selection ring + scale spring in, label brightens. The
-// spring's natural overshoot gives the pick a little pop; the app-wide color
-// wash itself is driven by ThemeContext when setAccentKey runs.
-function AccentSwatch({
-  base,
-  name,
-  sel,
-  onPress,
-}: {
-  base: string;
-  name: string;
-  sel: boolean;
-  onPress: () => void;
-}) {
-  const { colors } = useTheme();
-  const progress = useSharedValue(sel ? 1 : 0);
-
-  useEffect(() => {
-    progress.value = withSpring(sel ? 1 : 0, { damping: 13, stiffness: 240, mass: 0.6 });
-  }, [sel, progress]);
-
-  const circleStyle = useAnimatedStyle(() => ({
-    borderColor: interpolateColor(progress.value, [0, 1], ['rgba(255,255,255,0)', '#ffffff']),
-    transform: [{ scale: 1 + progress.value * 0.08 }],
-  }));
-
-  return (
-    <Pressable onPress={onPress} hitSlop={6} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
-      <Animated.View
-        style={[
-          { width: 38, height: 38, borderRadius: 19, backgroundColor: base, borderWidth: 2 },
-          circleStyle,
-        ]}
-      />
-      <Text
-        style={{
-          fontSize: 9.5,
-          fontFamily: fonts.bold,
-          color: sel ? colors.white : colors.mutedHi,
-          fontWeight: '700',
-          letterSpacing: 0.2,
-        }}
-      >
-        {name}
-      </Text>
-    </Pressable>
-  );
-}
+// The accent swatches are the app icon in each colour: components/AccentIconSwatch.tsx.
 
 // Small uppercase section title with the short accent rule to its left.
 function SectionTitle({ text, colors }: { text: string; colors: Palette }) {
@@ -400,10 +348,9 @@ export default function SettingsScreen() {
               {(Object.keys(ACCENTS) as AccentKey[]).map((k) => {
                 const a = ACCENTS[k];
                 return (
-                  <AccentSwatch
+                  <AccentIconSwatch
                     key={k}
-                    base={a.base}
-                    name={a.name}
+                    accent={a}
                     sel={accentKey === k}
                     onPress={() => {
                       haptic('light');
