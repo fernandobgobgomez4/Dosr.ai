@@ -647,9 +647,10 @@ function Back({ colors, k = 1, onPress }: { colors: Colors; k?: number; onPress:
 }
 
 // The lab's accent option (docs/labs/pro-lab `.opt`): a filled disc of the
-// colour with a hairline of the ground inside its edge, the name under it;
+// colour with the logo mark on it and a hairline of the ground inside its
+// edge, the name under it;
 // chosen, the whole option is boxed and tinted in the accent and the disc
-// glows. No SVG in it, and it is memoised, so a pick redraws two of them.
+// glows. Memoised (and the mark is), so a pick redraws two of them.
 const AccentDot = React.memo(function AccentDot({ accentKey, sel, k, onPick }: { accentKey: AccentKey; sel: boolean; k: number; onPick: (key: AccentKey) => void }) {
   const a = ACCENTS[accentKey];
   const { colors } = useTheme();
@@ -676,7 +677,10 @@ const AccentDot = React.memo(function AccentDot({ accentKey, sel, k, onPick }: {
       <Animated.View style={[{ width: d, height: d }, discStyle]}>
         {/* the glow, fading in with the pick */}
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: d / 2, boxShadow: `0px 0px ${18 * k}px ${a.glow}` }, boxStyle]} />
-        <View style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: a.base, borderWidth: 3 * k, borderColor: colors.bg }} />
+        <View style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: a.base, borderWidth: 3 * k, borderColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+          {/* the mark on the disc, as the lab draws it: pale blades, dark hub, the lit blade in the disc's own colour */}
+          <LogoMark px={Math.round(27 * k)} accent={a.base} blade="#e6efe8" disc="#0c0f0c" dot={a.hi} />
+        </View>
       </Animated.View>
       <Text numberOfLines={1} style={{ fontSize: 9.5 * k, fontFamily: fonts.mono, fontWeight: '500', letterSpacing: 0.4 * k, color: sel ? colors.white : colors.mutedHi }}>
         {a.name.toUpperCase()}
