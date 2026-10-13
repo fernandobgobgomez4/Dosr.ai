@@ -41,6 +41,8 @@ import { Mascot } from './Mascot';
 import { BodyMap, useSitePositions } from './BodyMap';
 import { LogoMark, ProUnlock } from './ProUnlock';
 import ShareCard from './ShareCard';
+import { AccentIconSwatch } from './AccentIconSwatch';
+import { SyringeStrip, useLastDraw } from './SyringeBody';
 import { useTheme } from '../lib/ThemeContext';
 import { CARD_DEPTH } from '../lib/depth';
 import { ACCENTS, THEMES, fonts, type AccentKey, type ThemeKey } from '../lib/theme';
@@ -89,6 +91,8 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
   const { customerInfo, offerings } = useRevenueCat();
   const reduced = useReducedMotion();
   const [reminderTime] = usePersistentState<string>('reminderTime', '09:00');
+  // Their syringe, drawn to their last calculated draw (the calculator's memory).
+  const draw = useLastDraw();
 
   const [unlocking, setUnlocking] = useState(true);
   const [revealed, setRevealed] = useState(false);
@@ -234,6 +238,9 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                         {!!doseLine && <Text style={{ fontSize: 13, fontWeight: '700', fontFamily: fonts.mono, color: colors.em }}>{doseLine}</Text>}
                       </View>
                       {!!entryHow && <Text style={[kicker, { fontSize: 10.5, letterSpacing: 0.4 }]}>{entryHow}</Text>}
+                      <View style={{ marginTop: 4 }}>
+                        <SyringeStrip spec={draw.spec} frac={draw.frac} fill={colors.em} />
+                      </View>
                     </Animated.View>
                   )}
 
@@ -287,51 +294,20 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                   <Text style={h2}>Choose your accent.</Text>
                   <Text style={[lede, { marginTop: -4 }]}>Every button, ring and glow follows it. So does your app icon.</Text>
 
-                  <Preview key={tryKey} accentKey={tryKey} colors={colors} entry={entry ? { peptide: entry.peptide, dose: doseLine } : null} nextSite={next ? stripRoute(next.name) : null} reduced={reduced} />
+                  <Preview key={tryKey} accentKey={tryKey} colors={colors} entry={entry ? { peptide: entry.peptide, dose: doseLine } : null} nextSite={next ? stripRoute(next.name) : null} draw={draw} reduced={reduced} />
 
                   <View style={{ flexDirection: 'row', gap: 6 }}>
-                    {(Object.keys(ACCENTS) as AccentKey[]).map((k) => {
-                      const a = ACCENTS[k];
-                      const on = k === tryKey;
-                      return (
-                        <Bounce
-                          key={k}
-                          haptic="tick"
-                          onPress={() => setTryKey(k)}
-                          accessibilityLabel={`${a.name} accent`}
-                          accessibilityState={{ selected: on }}
-                          style={{
-                            flex: 1,
-                            alignItems: 'center',
-                            gap: 7,
-                            paddingTop: 10,
-                            paddingBottom: 8,
-                            borderRadius: 12,
-                            borderWidth: 1,
-                            borderColor: 'transparent',
-                            backgroundColor: 'transparent',
-                          }}
-                        >
-                          {/* the app icon in that accent */}
-                          <View
-                            style={{
-                              width: 40,
-                              height: 40,
-                              borderRadius: 11,
-                              backgroundColor: '#0b0b0d',
-                              borderWidth: 1,
-                              borderColor: on ? a.base : colors.borderHi,
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              ...(on ? { boxShadow: `0 0 0 2px ${colors.bg}, 0 0 0 3.5px ${a.base}` } : {}),
-                            }}
-                          >
-                            <LogoMark px={27} accent={a.base} blade="#e6efe8" disc="#0c0f0c" dot={a.hi} />
-                          </View>
-                          <Text style={[kicker, { fontSize: 9, letterSpacing: 0.4, color: on ? colors.white : colors.mutedHi }]}>{a.name.toUpperCase()}</Text>
-                        </Bounce>
-                      );
-                    })}
+                    {(Object.keys(ACCENTS) as AccentKey[]).map((k) => (
+                      <AccentIconSwatch
+                        key={k}
+                        accent={ACCENTS[k]}
+                        sel={k === tryKey}
+                        onPress={() => {
+                          haptic('tick');
+                          setTryKey(k);
+                        }}
+                      />
+                    ))}
                   </View>
 
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -635,12 +611,14 @@ function Preview({
   colors,
   entry,
   nextSite: nextName,
+  draw,
   reduced,
 }: {
   accentKey: AccentKey;
   colors: Colors;
   entry: { peptide: string; dose: string } | null;
   nextSite: string | null;
+  draw: ReturnType<typeof useLastDraw>;
   reduced: boolean;
 }) {
   const a = ACCENTS[accentKey];
@@ -678,6 +656,7 @@ function Preview({
           <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: colors.white }}>{entry?.peptide ?? 'Your compound'}</Text>
           {!!entry?.dose && <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: fonts.mono, color: a.base }}>{entry.dose}</Text>}
         </View>
+        <SyringeStrip spec={draw.spec} frac={draw.frac} fill={a.base} />
       </View>
       <View style={{ height: 40, borderRadius: 12, backgroundColor: a.base, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: '#04110b' }}>+ Log dose</Text>
