@@ -1,17 +1,20 @@
-// The home-screen icon follows the accent (Pro, 10-13): the DOSR-AI mark with
-// its blade and dot in the chosen colour. The icons themselves are in
-// assets/images/app-icons (made from the shipped icon by recolouring its
-// green) and registered in app.json under expo-alternate-app-icons.
+// The home-screen icon follows the accent (Pro, 10-13): the DOSR-AI mark
+// with every blade and the dot in the chosen colour, the look Fernando
+// picked on 2026-10-13. The icons are the same flat files the in-app accent
+// options show (assets/images/app-icons, drawn by scripts/app-icons.py) and
+// are registered in app.json under expo-alternate-app-icons.
 //
 // Changing the icon needs that package's native module, which only ships
 // with a store build (not by OTA). The module is resolved at runtime and a
 // build without it makes every call here a no-op, so this file is safe in
-// any bundle. Emerald is the shipped icon, so it resets to the default.
+// any bundle. The store icon (one lit blade) stays the default for anyone
+// who has never picked an accent; Emerald is its all-blades twin.
 import { Platform } from 'react-native';
 import type { AccentKey } from './theme';
 
-// Accent key → icon name in app.json. Emerald (and anything unknown) → default.
+// Accent key → icon name in app.json. Anything unknown → the store icon.
 const ICON_FOR: Partial<Record<AccentKey, string>> = {
+  emerald: 'Emerald',
   violet: 'Violet',
   cyan: 'Cyan',
   amber: 'Amber',

@@ -93,6 +93,14 @@
         "expo-alternate-app-icons",
         [
         {
+          "name": "Emerald",
+          "ios": "./assets/images/app-icons/emerald-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/emerald-android-fg.png",
+            "backgroundColor": "#000000"
+          }
+        },
+        {
           "name": "Violet",
           "ios": "./assets/images/app-icons/violet-ios.png",
           "android": {
