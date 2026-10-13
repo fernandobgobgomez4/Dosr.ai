@@ -36,6 +36,10 @@ import {
   cancelDailyReminder,
 } from '../../lib/notifications';
 
+// TEMP (10-12): shows the Developer rows in every build while Fernando reviews
+// the Pro screens on TestFlight. Set back to false and the rows are dev-only again.
+const PRO_REVIEW = true;
+
 // The accent swatches are the app icon in each colour: components/AccentIconSwatch.tsx.
 
 // Small uppercase section title with the short accent rule to its left.
@@ -65,7 +69,7 @@ export default function SettingsScreen() {
   // Paywall access. `presentPaywall` opens the single app-wide <Paywall>
   // rendered at the root; it drives both the production Upgrade row below
   // (shown only to non-Pro users) and the __DEV__ QA preview row.
-  const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
+  const { isPaid, entitlementsKnown, presentPaywall, presentWelcome } = useRevenueCat();
 
   // Daily reminder (local notification). Persisted under dosr_; the keys are
   // auto-cleaned on account deletion via the dosr_ filter, so no extra cleanup.
@@ -219,14 +223,22 @@ export default function SettingsScreen() {
           </View>
         )}
 
-        {/* Developer — temporary QA entry point, dev builds only (never ships). */}
-        {__DEV__ && (
-          <View>
+        {/* Developer — QA entry points. Dev builds only, EXCEPT while PRO_REVIEW
+            is on: Fernando is reviewing the Pro screens on TestFlight (10-12) and
+            needs to open them more than once. Flip PRO_REVIEW off when he's done. */}
+        {(__DEV__ || PRO_REVIEW) && (
+          <View style={{ gap: 8 }}>
             <SectionTitle text="Developer" colors={colors} />
+            {([
+              ['Preview Paywall (shipped)', () => presentPaywall()],
+              ['Preview first-dose paywall', () => presentPaywall('first-dose')],
+              ['Preview Pro welcome', () => presentWelcome()],
+            ] as [string, () => void][]).map(([label, open]) => (
             <Pressable
+              key={label}
               onPress={() => {
                 haptic('light');
-                presentPaywall();
+                open();
               }}
               style={{
                 backgroundColor: colors.card,
@@ -246,11 +258,12 @@ export default function SettingsScreen() {
                 <Text
                   style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}
                 >
-                  Preview Paywall (dev only)
+                  {label}
                 </Text>
               </View>
               <Icon name="chevR" size={15} color={colors.muted} strokeWidth={2.2} />
             </Pressable>
+            ))}
           </View>
         )}
 
