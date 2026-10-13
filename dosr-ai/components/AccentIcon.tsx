@@ -17,10 +17,33 @@ export const ACCENT_ICON: Record<AccentKey, number> = {
   rose: require('../assets/images/app-icons/crimson-swatch.png'),
 };
 
+// The mark alone (no tile, hub cut out), for the floating accent options.
+export const ACCENT_MARK: Record<AccentKey, number> = {
+  emerald: require('../assets/images/app-icons/emerald-mark.png'),
+  violet: require('../assets/images/app-icons/violet-mark.png'),
+  cyan: require('../assets/images/app-icons/cyan-mark.png'),
+  amber: require('../assets/images/app-icons/amber-mark.png'),
+  rose: require('../assets/images/app-icons/crimson-mark.png'),
+};
+
+/** The icon as a tile (rounded dark square). */
 export const AccentIcon = React.memo(function AccentIcon({ accentKey, size }: { accentKey: AccentKey; size: number }) {
   return (
     <Image
       source={ACCENT_ICON[accentKey] ?? ACCENT_ICON.emerald}
+      style={{ width: size, height: size }}
+      contentFit="contain"
+      cachePolicy="memory"
+      accessibilityIgnoresInvertColors
+    />
+  );
+});
+
+/** The mark alone, for anything that floats it on its own background. */
+export const AccentMark = React.memo(function AccentMark({ accentKey, size }: { accentKey: AccentKey; size: number }) {
+  return (
+    <Image
+      source={ACCENT_MARK[accentKey] ?? ACCENT_MARK.emerald}
       style={{ width: size, height: size }}
       contentFit="contain"
       cachePolicy="memory"
