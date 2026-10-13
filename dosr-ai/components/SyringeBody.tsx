@@ -117,7 +117,8 @@ export function SyringeBody({ spec, frac, over, fill }: { spec: SyringeSpec; fra
 }
 
 // The syringe as a plain strip, full width, drawn to `frac` of the scale.
-export function SyringeStrip({ spec, frac, fill }: { spec: SyringeSpec; frac: number; fill: string }) {
+// Memoised: ~80 SVG nodes that only need redrawing when the draw or colour changes.
+export const SyringeStrip = React.memo(function SyringeStrip({ spec, frac, fill }: { spec: SyringeSpec; frac: number; fill: string }) {
   return (
     <View style={{ width: '100%', aspectRatio: 360 / 74 }}>
       <Svg viewBox="0 22 360 74" width="100%" height="100%">
@@ -125,7 +126,7 @@ export function SyringeStrip({ spec, frac, fill }: { spec: SyringeSpec; frac: nu
       </Svg>
     </View>
   );
-}
+});
 
 // The user's own last draw, from what the calculator remembers (the same
 // per-account keys calc.tsx writes): the syringe they picked and how far

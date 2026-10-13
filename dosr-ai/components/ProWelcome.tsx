@@ -16,7 +16,7 @@
 //
 // Shown once per purchase: RootPaywall (app/_layout.tsx) presents it when
 // the entitlement flips to Pro while a paywall is open.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Platform, ScrollView, Text, View, useWindowDimensions, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
@@ -41,7 +41,6 @@ import { Mascot } from './Mascot';
 import { BodyMap, useSitePositions } from './BodyMap';
 import { LogoMark, ProUnlock } from './ProUnlock';
 import ShareCard from './ShareCard';
-import { AccentIconSwatch } from './AccentIconSwatch';
 import { SyringeStrip, useLastDraw } from './SyringeBody';
 import { useTheme } from '../lib/ThemeContext';
 import { CARD_DEPTH, heroGlow } from '../lib/depth';
@@ -105,7 +104,9 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
   const k = useLabScale();
   const [reminderTime] = usePersistentState<string>('reminderTime', '09:00');
   // Their syringe, drawn to their last calculated draw (the calculator's memory).
-  const draw = useLastDraw();
+  // Held stable so the preview (memoised) doesn't redraw its SVG on every pick.
+  const lastDraw = useLastDraw();
+  const draw = useMemo(() => lastDraw, [lastDraw.spec.id, lastDraw.frac, lastDraw.known]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [unlocking, setUnlocking] = useState(true);
   const [revealed, setRevealed] = useState(false);
@@ -135,6 +136,11 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
     [doses],
   );
   const doseLine = entry ? `${entry.amount ?? ''} ${entry.unit ?? ''}`.trim() : '';
+  const previewEntry = useMemo(() => (entry ? { peptide: entry.peptide, dose: doseLine } : null), [entry, doseLine]);
+  const pick = useCallback((key: AccentKey) => {
+    haptic('tick');
+    setTryKey(key);
+  }, []);
   const entrySite = entry?.site ? INJECTION_SITES.find((s) => s.id === entry.site) : null;
   const entryHow = [entrySite ? stripRoute(entrySite.name) : '', entry?.route ?? ''].filter(Boolean).join(' · ').toUpperCase();
   const entryWhen = entry ? `${dateLabel(entry.date ? new Date(entry.date + 'T12:00:00') : new Date())} · ${time12(entry.time)}`.replace(/ · $/, '') : '';
@@ -320,7 +326,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                     accentKey={tryKey}
                     colors={colors}
                     k={k}
-                    entry={entry ? { peptide: entry.peptide, dose: doseLine } : null}
+                    entry={previewEntry}
                     nextSite={next ? stripRoute(next.name) : null}
                     draw={draw}
                     reduced={reduced}
@@ -328,16 +334,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
 
                   <View style={{ flexDirection: 'row', gap: 6 * k }}>
                     {(Object.keys(ACCENTS) as AccentKey[]).map((key) => (
-                      <AccentIconSwatch
-                        key={key}
-                        accent={ACCENTS[key]}
-                        sel={key === tryKey}
-                        size={40 * k}
-                        onPress={() => {
-                          haptic('tick');
-                          setTryKey(key);
-                        }}
-                      />
+                      <AccentDot key={key} accentKey={key} sel={key === tryKey} k={k} onPick={pick} />
                     ))}
                   </View>
 
@@ -649,10 +646,50 @@ function Back({ colors, k = 1, onPress }: { colors: Colors; k?: number; onPress:
   );
 }
 
+// The lab's accent option (docs/labs/pro-lab `.opt`): a filled disc of the
+// colour with a hairline of the ground inside its edge, the name under it;
+// chosen, the whole option is boxed and tinted in the accent and the disc
+// glows. No SVG in it, and it is memoised, so a pick redraws two of them.
+const AccentDot = React.memo(function AccentDot({ accentKey, sel, k, onPick }: { accentKey: AccentKey; sel: boolean; k: number; onPick: (key: AccentKey) => void }) {
+  const a = ACCENTS[accentKey];
+  const { colors } = useTheme();
+  const on = useSharedValue(sel ? 1 : 0);
+  useEffect(() => {
+    on.value = withTiming(sel ? 1 : 0, { duration: 220, easing: EASE_OUT });
+  }, [sel, on]);
+  const boxStyle = useAnimatedStyle(() => ({ opacity: on.value }));
+  const discStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.08 * on.value }] }));
+  const d = 34 * k;
+  return (
+    <Pressable
+      onPress={() => onPick(accentKey)}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel={`${a.name} accent`}
+      accessibilityState={{ selected: sel }}
+      style={{ flex: 1, alignItems: 'center', gap: 7 * k, paddingTop: 10 * k, paddingBottom: 8 * k, paddingHorizontal: 2, borderRadius: 12 * k }}
+    >
+      <Animated.View
+        pointerEvents="none"
+        style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 12 * k, borderWidth: 1, borderColor: a.base, backgroundColor: a.dim }, boxStyle]}
+      />
+      <Animated.View style={[{ width: d, height: d }, discStyle]}>
+        {/* the glow, fading in with the pick */}
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: d / 2, boxShadow: `0px 0px ${18 * k}px ${a.glow}` }, boxStyle]} />
+        <View style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: a.base, borderWidth: 3 * k, borderColor: colors.bg }} />
+      </Animated.View>
+      <Text numberOfLines={1} style={{ fontSize: 9.5 * k, fontFamily: fonts.mono, fontWeight: '500', letterSpacing: 0.4 * k, color: sel ? colors.white : colors.mutedHi }}>
+        {a.name.toUpperCase()}
+      </Text>
+    </Pressable>
+  );
+});
+
 // The app, previewed in a candidate accent: brand row and streak, Entry #1
 // with the next site, the Log dose button, the tab bar. It washes in place
-// when the accent changes.
-function Preview({
+// when the accent changes. Memoised: a pick re-renders it once, for the
+// colour, and nothing else on the screen.
+const Preview = React.memo(function Preview({
   accentKey,
   colors,
   k,
@@ -734,7 +771,7 @@ function Preview({
       </View>
     </Animated.View>
   );
-}
+});
 
 // A loaded bar, drawn the way components/lifts/BarbellLoader.tsx draws it
 // (same design box, collars, plate sizes from lib/plates.ts), without the
