@@ -14,10 +14,10 @@
 //   - Fonts: Geist (regular/bold) for all text, Geist Mono for the unit
 //     sublabels. Only Regular + Bold Geist files are bundled, so the web's
 //     600/700/800 weights all use Geist-Bold.
-import React from 'react';
+import React, { useCallback } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
-import { AccentIconSwatch } from '../../components/AccentIconSwatch';
+import { AccentDot } from '../../components/AccentDot';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
@@ -40,7 +40,7 @@ import {
 // the Pro screens on TestFlight. Set back to false and the rows are dev-only again.
 const PRO_REVIEW = true;
 
-// The accent swatches are the app icon in each colour: components/AccentIconSwatch.tsx.
+// The accent options are the Pro Lab's discs: components/AccentDot.tsx.
 
 // Small uppercase section title with the short accent rule to its left.
 function SectionTitle({ text, colors }: { text: string; colors: Palette }) {
@@ -70,6 +70,19 @@ export default function SettingsScreen() {
   // rendered at the root; it drives both the production Upgrade row below
   // (shown only to non-Pro users) and the __DEV__ QA preview row.
   const { isPaid, entitlementsKnown, presentPaywall, presentWelcome } = useRevenueCat();
+  // Pro feature: accent colors. Free users get the upsell instead of the
+  // swap (the palette itself stays on their current accent).
+  const pickAccent = useCallback(
+    (k: AccentKey) => {
+      haptic('light');
+      if (!isPaid) {
+        presentPaywall();
+        return;
+      }
+      setAccentKey(k);
+    },
+    [isPaid, presentPaywall, setAccentKey],
+  );
 
   // Daily reminder (local notification). Persisted under dosr_; the keys are
   // auto-cleaned on account deletion via the dosr_ filter, so no extra cleanup.
@@ -357,27 +370,10 @@ export default function SettingsScreen() {
               padding: 14,
             }}
           >
-            <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'space-between' }}>
-              {(Object.keys(ACCENTS) as AccentKey[]).map((k) => {
-                const a = ACCENTS[k];
-                return (
-                  <AccentIconSwatch
-                    key={k}
-                    accent={a}
-                    sel={accentKey === k}
-                    onPress={() => {
-                      haptic('light');
-                      // Pro feature: accent colors. Free users get the upsell instead
-                      // of the swap (the palette itself stays on their current accent).
-                      if (!isPaid) {
-                        presentPaywall();
-                        return;
-                      }
-                      setAccentKey(k);
-                    }}
-                  />
-                );
-              })}
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {(Object.keys(ACCENTS) as AccentKey[]).map((k) => (
+                <AccentDot key={k} accentKey={k} sel={accentKey === k} onPick={pickAccent} />
+              ))}
             </View>
           </View>
         </View>
