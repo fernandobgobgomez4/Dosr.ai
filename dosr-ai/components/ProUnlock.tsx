@@ -54,7 +54,7 @@ const T_OPEN = T_HOLD + 380;
 const T_DONE = T_OPEN + 720;
 
 // The static mark: the full logo at rest, for brand rows. `px` is its size.
-export function LogoMark({ px, accent, blade, disc, dot }: { px: number; accent: string; blade: string; disc: string; dot: string }) {
+export const LogoMark = React.memo(function LogoMark({ px, accent, blade, disc, dot }: { px: number; accent: string; blade: string; disc: string; dot: string }) {
   const s = px / 680;
   const circle = (r: number, color: string) => ({
     position: 'absolute' as const,
@@ -76,7 +76,7 @@ export function LogoMark({ px, accent, blade, disc, dot }: { px: number; accent:
       <View style={circle(DOT_R, dot)} />
     </View>
   );
-}
+});
 
 export function ProUnlock({
   onReveal,

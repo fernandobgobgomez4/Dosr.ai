@@ -16,7 +16,7 @@
 //
 // Shown once per purchase: RootPaywall (app/_layout.tsx) presents it when
 // the entitlement flips to Pro while a paywall is open.
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Platform, ScrollView, Text, View, useWindowDimensions, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
@@ -294,7 +294,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                   <Text style={h2}>Choose your accent.</Text>
                   <Text style={[lede, { marginTop: -4 }]}>Every button, ring and glow follows it. So does your app icon.</Text>
 
-                  <Preview key={tryKey} accentKey={tryKey} colors={colors} entry={entry ? { peptide: entry.peptide, dose: doseLine } : null} nextSite={next ? stripRoute(next.name) : null} draw={draw} reduced={reduced} />
+                  <Preview accentKey={tryKey} colors={colors} entry={entry ? { peptide: entry.peptide, dose: doseLine } : null} nextSite={next ? stripRoute(next.name) : null} draw={draw} reduced={reduced} />
 
                   <View style={{ flexDirection: 'row', gap: 6 }}>
                     {(Object.keys(ACCENTS) as AccentKey[]).map((k) => (
@@ -623,10 +623,22 @@ function Preview({
 }) {
   const a = ACCENTS[accentKey];
   const { themeKey } = useTheme();
+  // The app's accent wash, on the card alone: a dip and ease back as the colour changes.
+  const wash = useSharedValue(1);
+  const firstPaint = useRef(true);
+  useEffect(() => {
+    if (firstPaint.current) {
+      firstPaint.current = false;
+      return;
+    }
+    if (reduced) return;
+    wash.value = 0.55;
+    wash.value = withTiming(1, { duration: 420, easing: EASE_OUT });
+  }, [accentKey, wash, reduced]);
+  const washStyle = useAnimatedStyle(() => ({ opacity: wash.value }));
   return (
     <Animated.View
-      entering={reduced ? undefined : FadeIn.duration(420).easing(EASE_OUT)}
-      style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12, gap: 10 }}
+      style={[{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12, gap: 10 }, washStyle]}
       accessibilityLabel={`Preview in ${a.name}`}
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

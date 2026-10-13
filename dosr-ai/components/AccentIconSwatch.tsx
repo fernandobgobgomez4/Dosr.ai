@@ -3,9 +3,9 @@
 // as the pick lands. The same control everywhere an accent is picked
 // (Settings, the Pro welcome's Choose your accent), per Fernando 10-12: the
 // shades are the app's own icon, not plain colour dots.
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Text, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { Pressable } from './Pressable';
 import { LogoMark } from './ProUnlock';
 import { useTheme } from '../lib/ThemeContext';
@@ -23,12 +23,21 @@ export function AccentIconSwatch({
   size?: number;
 }) {
   const { colors } = useTheme();
-  const progress = useSharedValue(sel ? 1 : 0);
+  // The ring fades in; the tile pops and SETTLES BACK to 1. A tile left at
+  // 1.08× keeps its SVG rasterised small and scaled up, which is the blur
+  // Fernando saw on the chosen icon.
+  const ring = useSharedValue(sel ? 1 : 0);
+  const pop = useSharedValue(1);
+  const first = useRef(true);
   useEffect(() => {
-    progress.value = withSpring(sel ? 1 : 0, { damping: 13, stiffness: 240, mass: 0.6 });
-  }, [sel, progress]);
-  const tileStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + progress.value * 0.08 }] }));
-  const ringStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
+    ring.value = withTiming(sel ? 1 : 0, { duration: 180 });
+    if (sel && !first.current) {
+      pop.value = withSequence(withSpring(1.08, { damping: 13, stiffness: 240, mass: 0.6 }), withSpring(1, { damping: 16, stiffness: 220, mass: 0.6 }));
+    }
+    first.current = false;
+  }, [sel, ring, pop]);
+  const tileStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
+  const ringStyle = useAnimatedStyle(() => ({ opacity: ring.value }));
 
   return (
     <Pressable
