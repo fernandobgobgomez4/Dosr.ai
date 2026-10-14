@@ -160,12 +160,42 @@ export type ScheduledItem = {
   stackName: string;
 };
 
+// Days between doses for the "N× weekly" strings, and the day offsets (from
+// the stack's start) used before the first dose is logged.
+const WEEKLY_GAP: Record<string, { gap: number; offsets: number[] }> = {
+  weekly: { gap: 7, offsets: [0] },
+  '2x weekly': { gap: 3, offsets: [0, 3] },
+  '3x weekly': { gap: 2, offsets: [0, 2, 4] },
+};
+
 // Derive the compounds scheduled today from active stacks, deduped.
-export function getScheduledToday(protocols: Protocol[]): ScheduledItem[] {
+// "Weekly" strings carry no weekday, so they are due counting from the last
+// logged dose of that compound (a Thursday shot is next due Thursday), not on
+// fixed weekdays — that used to put every weekly shot on Monday.
+export function getScheduledToday(protocols: Protocol[], doses: Dose[] = []): ScheduledItem[] {
   if (!protocols || protocols.length === 0) return [];
   const today = new Date();
   const todayDow = today.getDay();
+  const todayKey = localDateStr(today);
   const out = new Map<string, ScheduledItem>();
+
+  // compound (lowercase) → most recent dose day before today, and who dosed today
+  const lastBefore = new Map<string, string>();
+  const dosedToday = new Set<string>();
+  (doses || []).forEach((d) => {
+    const k = dayKey(d.date);
+    if (!k) return;
+    const c = (d.peptide || '').toLowerCase().trim();
+    if (k === todayKey) dosedToday.add(c);
+    else if (k < todayKey && (!lastBefore.has(c) || k > lastBefore.get(c)!)) lastBefore.set(c, k);
+  });
+  const weeklyDue = (compound: string, rule: { gap: number; offsets: number[] }, daysSinceStart: number) => {
+    const c = (compound || '').toLowerCase().trim();
+    if (dosedToday.has(c)) return true; // stays on the list, ticked off
+    const last = lastBefore.get(c);
+    if (!last) return rule.offsets.includes(daysSinceStart % 7);
+    return addDays(last, rule.gap) <= todayKey; // due, or overdue until logged
+  };
 
   protocols.forEach((stack) => {
     const startDate = stack.startDate ? new Date(stack.startDate) : today;
@@ -230,12 +260,8 @@ export function getScheduledToday(protocols: Protocol[]): ScheduledItem[] {
         slot = '3x';
       } else if (f === 'every other day' || f === 'eod') {
         scheduled = daysSinceStart % 2 === 0;
-      } else if (f === '2x weekly') {
-        scheduled = todayDow === 1 || todayDow === 4;
-      } else if (f === '3x weekly') {
-        scheduled = todayDow === 1 || todayDow === 3 || todayDow === 5;
-      } else if (f === 'weekly') {
-        scheduled = todayDow === 1;
+      } else if (WEEKLY_GAP[f]) {
+        scheduled = weeklyDue(item.compound, WEEKLY_GAP[f], daysSinceStart);
       } else if (f === 'as needed') {
         scheduled = false;
       } else {

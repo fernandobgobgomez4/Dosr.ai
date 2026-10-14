@@ -205,7 +205,7 @@ export default function HomeScreen() {
     : 'Late night';
 
   const todayStr = localDateStr();
-  const scheduled = useMemo(() => getScheduledToday(protocols), [protocols]);
+  const scheduled = useMemo(() => getScheduledToday(protocols, doses), [protocols, doses]);
 
   const loggedTodaySet = useMemo(
     () => new Set((doses || []).filter((d) => d.date === todayStr).map((d) => d.peptide)),
