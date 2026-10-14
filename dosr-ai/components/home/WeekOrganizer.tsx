@@ -48,7 +48,7 @@ export function WeekOrganizer({ onStacks, stacksRef, onLayout }: { onStacks: () 
     return DAYS.map((label, i) => {
       const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
       const date = localDateStr(d);
-      const scheduled = getScheduledOn(protocols, d).map((s) => s.compound);
+      const scheduled = getScheduledOn(protocols, d, doses).map((s) => s.compound);
       const logged = new Set((doses || []).filter((x) => x.date === date).map((x) => x.peptide));
       const lifted = liftSessions.some((s) => s.date === date);
       return {

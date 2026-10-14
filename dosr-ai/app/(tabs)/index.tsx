@@ -117,7 +117,7 @@ export default function HomeScreen() {
     : 'Late night';
 
   const todayStr = localDateStr();
-  const scheduled = useMemo(() => getScheduledToday(protocols), [protocols]);
+  const scheduled = useMemo(() => getScheduledToday(protocols, doses), [protocols, doses]);
 
   const loggedTodaySet = useMemo(
     () => new Set((doses || []).filter((d) => d.date === todayStr).map((d) => d.peptide)),
@@ -203,7 +203,7 @@ export default function HomeScreen() {
     const now = new Date();
     for (let i = 1; i <= 14; i++) {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
-      const items = getScheduledOn(protocols, d);
+      const items = getScheduledOn(protocols, d, doses);
       if (items.length > 0)
         return {
           item: items[0],
@@ -212,7 +212,7 @@ export default function HomeScreen() {
         };
     }
     return null;
-  }, [protocols]);
+  }, [protocols, doses]);
 
   const noStack = !protocols || protocols.length === 0;
   const next = pendingScheduled[0] ?? null;
