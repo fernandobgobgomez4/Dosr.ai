@@ -386,6 +386,7 @@ export default function HomeScreen() {
         <View ref={streakWrapRef} onLayout={measureTargets} collapsable={false}>
           <StreakFlame
             count={streak}
+            anchor="end"
             onPress={() => {
               // Step 7's tap gate — advance without opening the streak
               // detail modal while the tour runs.
