@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>DOSR-AI Pro Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -153,6 +154,93 @@
   .pw-legal { font-size: 10.5px; line-height: 1.4; color: var(--p-faint); text-align: center; margin-top: 10px; }
   .pw-links { display: flex; justify-content: center; gap: 8px; font-size: 11px; color: var(--p-muted); margin-top: 6px; }
   .pw-links b { font-weight: 600; color: var(--p-text); }
+  /* The personal paywall (candidate): same sheet, scroll body, legal pinned */
+  .modal2 { padding: 50px 0 0; }
+  .pw-top { display: flex; justify-content: space-between; align-items: center; padding: 0 16px 0 20px; }
+  .pw-scroll { flex: 1; min-height: 0; overflow: auto; padding: 8px 20px 10px; display: grid; gap: 12px; align-content: start; scrollbar-width: none; }
+  .pw-scroll::-webkit-scrollbar { display: none; }
+  .modal2 .pw-h { font-size: 25px; margin-top: 0; }
+  .modal2 .pw-sub { margin-top: -4px; }
+  .pw-foot { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 9px 0 13px; border-top: 1px solid var(--p-line); font-size: 11px; color: var(--p-muted); background: var(--p-bg); }
+  .pw-foot b { font-weight: 700; color: var(--acc); text-decoration: underline; }
+  /* The rail: one line that runs from today's entry, through the day-30
+     lock, into the stops Pro opens. The welcome screen stacks cards; this
+     is a timeline. It draws itself top to bottom when the sheet opens. */
+  .rail { display: grid; padding: 2px 0 0 4px; }
+  .rs { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; position: relative; padding: 5px 0 7px; --i: 0; }
+  .rs::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; width: 2px; background: var(--p-track); transform-origin: top; transform: scaleY(0); transition: transform .42s cubic-bezier(.22,1,.36,1) calc(var(--i) * 85ms + 440ms); }
+  .rs-today::before { top: 16px; }
+  .rs-ghost::before { background: repeating-linear-gradient(to bottom, var(--p-track) 0 4px, transparent 4px 8px); }
+  .rs-pro::before { background: var(--acc); box-shadow: 0 0 10px -2px var(--acc-glow); }
+  .rs-pro:last-child::before { bottom: 50%; }
+  .rs > * { opacity: 0; transform: translateY(6px); transition: opacity .32s ease-out calc(var(--i) * 85ms + 500ms), transform .32s cubic-bezier(.22,1,.36,1) calc(var(--i) * 85ms + 500ms); }
+  .modal2.open .rs::before { transform: scaleY(1); }
+  .modal2.open .rs > * { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .rs::before, .rs > * { transition: none; transform: none; opacity: 1; } }
+  .rn { position: relative; height: 100%; }
+  .rn i { position: absolute; left: 9px; top: 8px; translate: -50% 0; display: block; }
+  .rn .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 3px var(--p-bg), 0 0 14px -1px var(--acc-glow); top: 6px; }
+  .rn .tick { width: 6px; height: 6px; border-radius: 50%; background: var(--p-track); top: 9px; }
+  .rn .gate { width: 10px; height: 10px; border: 2px solid var(--p-muted); background: var(--p-bg); transform: rotate(45deg); top: 8px; }
+  .rn .stop { width: 8px; height: 8px; border-radius: 50%; background: var(--p-bg); border: 2px solid var(--acc); top: 9px; }
+  .rb { min-width: 0; display: grid; gap: 2px; }
+  .rk { font: 500 9.5px var(--mono); letter-spacing: .12em; color: var(--p-muted); }
+  .rs-today .rk { color: var(--acc); }
+  .rt { font-size: 15px; font-weight: 800; letter-spacing: -0.02em; color: var(--p-white); line-height: 1.15; }
+  .rt span { font: 700 12px var(--mono); color: var(--acc); margin-left: 6px; }
+  .rm { font: 500 9.5px var(--mono); letter-spacing: .06em; color: var(--p-muted); }
+  .rs-gate .rm b { color: var(--acc); font-weight: 700; }
+  /* The hero: one bloodwork draw, drawn the way the Labs screen draws a
+     marker row (name, range bar with the reference band, status tick,
+     min/max). Status colours and bar math are ported from
+     lib/bloodworkPanels.ts and app/more/labs.tsx. */
+  .hero { padding: 9px 12px 4px; }
+  .hero .hh { display: flex; justify-content: space-between; align-items: center; padding-bottom: 7px; border-bottom: 1px solid var(--p-sub); }
+  .hero .hh .dash { font-size: 9.5px; letter-spacing: .12em; }
+  .hero .tag { font: 800 8.5px var(--sans); letter-spacing: .08em; color: var(--acc); background: var(--acc-dim); border: 1px solid var(--acc-line); border-radius: 5px; padding: 2px 6px; }
+  .mk { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 8px 0 7px; border-bottom: 1px solid var(--p-sub); --i: 0; opacity: 0; transform: translateY(5px); transition: opacity .3s ease-out calc(var(--i) * 80ms + 140ms), transform .3s cubic-bezier(.22,1,.36,1) calc(var(--i) * 80ms + 140ms); }
+  .mk:last-child { border-bottom: 0; }
+  .modal2.open .mk { opacity: 1; transform: none; }
+  .mk .mn { font-weight: 700; font-size: 12px; color: var(--p-white); letter-spacing: -0.01em; }
+  .mk .bar { position: relative; height: 5px; border-radius: 3px; background: var(--p-bg); margin-top: 7px; }
+  .mk .band { position: absolute; top: 0; bottom: 0; left: var(--lo); width: var(--w); border-radius: 3px; background: rgba(16,185,129,.18); }
+  .mk .tk { position: absolute; top: -2px; bottom: -2px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--c); left: 0; transition: left .7s cubic-bezier(.22,1,.36,1) calc(var(--i) * 80ms + 260ms); }
+  .modal2.open .mk .tk { left: var(--x); }
+  .mk .mm { display: flex; justify-content: space-between; margin-top: 4px; font: 600 8.5px var(--mono); color: var(--p-muted); }
+  .mk .mv { text-align: right; min-width: 52px; }
+  .mk .mv b { display: block; font: 800 14px var(--mono); letter-spacing: -0.02em; color: var(--c); }
+  .mk .mv span { display: block; font: 700 7.5px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--p-muted); margin-top: 2px; }
+  @media (prefers-reduced-motion: reduce) { .mk { transition: none; opacity: 1; transform: none; } .mk .tk { transition: none; left: var(--x); } }
+  .rs-ghost { padding: 2px 0 10px; }
+  .rs-ghost .rm { color: var(--p-faint); }
+  .rs-gate .rt { font-size: 13.5px; color: var(--p-text); }
+  .rs-gate:last-child::before { bottom: 50%; }
+  /* What Pro opens: six small drawings of the app's own objects, each showing
+     the free cap and the Pro state. No rows, no list. */
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .tile { background: var(--p-card); border: 1px solid var(--p-line); border-radius: 12px; padding: 10px 10px 9px; display: grid; gap: 6px; align-content: start; opacity: 0; transform: translateY(6px); transition: opacity .32s ease-out calc(var(--i) * 70ms + 800ms), transform .32s cubic-bezier(.22,1,.36,1) calc(var(--i) * 70ms + 800ms); }
+  .modal2.open .tile { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .tile { transition: none; transform: none; opacity: 1; } }
+  .tile > * { min-width: 0; }
+  .tile .art { height: 40px; display: flex; align-items: center; }
+  .tile .art svg { width: 100%; height: auto; max-height: 40px; overflow: visible; display: block; }
+  .tile .art .pro { stroke: var(--acc); fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .tile .art .pro-f { fill: var(--acc); }
+  .tile .art .free { fill: var(--p-track); }
+  .tile .art .free-s { stroke: var(--p-track); fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .tile .art .ink { stroke: var(--p-faint); fill: none; stroke-width: 1.75; stroke-linecap: round; }
+  .tile .tt { font-weight: 700; font-size: 11.5px; color: var(--p-white); letter-spacing: -0.01em; line-height: 1.1; margin-top: 1px; }
+  .tile .tf { font: 500 8.5px var(--mono); color: var(--p-faint); letter-spacing: .05em; line-height: 1.35; display: grid; }
+  .tile .tf b { color: var(--acc); font-weight: 700; }
+  .pro-opens { display: flex; justify-content: space-between; align-items: center; margin-top: 2px; }
+  .pro-opens .dash { color: var(--acc); }
+  .pro-opens .lg { display: flex; align-items: center; gap: 5px; font: 500 9px var(--mono); color: var(--p-faint); letter-spacing: .08em; }
+  .pro-opens .lg i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .pro-opens .lg i + i, .pro-opens .lg span + i { margin-left: 6px; }
+  .modal2 .plans { margin-top: 2px; }
+  .modal2 .cta { margin-top: 2px; flex: none; }
+  .modal2 .pw-legal { margin-top: 0; }
+  .modal2 .quiet { height: 32px; font-size: 13px; color: var(--p-muted); }
 
   /* Post-purchase screens */
   .s1, .s2, .s3 { transform: translateX(0); }
@@ -411,7 +499,7 @@
   <header>
     <div class="eyebrow">DOSR-AI · going Pro</div>
     <h1>Pro Lab</h1>
-    <p>One flow, two phones. The first dose gets logged and the paywall you already ship follows it. Buying opens the shutter into three screens: You're Pro, Choose your accent, done. Every word on the phones lives in one block at the top of the page's script, so it's a template: change the text there and the phones update.</p>
+    <p>One flow, two phones. The first dose gets logged and the paywall follows it: the one you ship, or the personal candidate (toggle under phone A). Buying opens the shutter into three screens: You're Pro, Choose your accent, done. Every word on the phones lives in one block at the top of the page's script, so it's a template: change the text there and the phones update.</p>
   </header>
 
   <div class="controls" role="group" aria-label="Lab controls">
@@ -427,8 +515,8 @@
   <div class="grid">
     <!-- ── Phone A ─────────────────────────────────────── -->
     <section class="stage">
-      <div class="st-head"><span class="st-tag">A</span><span class="st-name">First dose → the paywall you ship</span></div>
-      <p class="st-note">Tap <strong>Log dose</strong>. The shutter toast confirms it, then the existing paywall (components/Paywall.tsx, same copy, same plans) slides up the way it does today from Settings.</p>
+      <div class="st-head"><span class="st-tag">A</span><span class="st-name">First dose → the paywall</span></div>
+      <p class="st-note">Tap <strong>Log dose</strong>. The shutter toast confirms it, then the paywall slides up. <strong>Personal</strong> is the candidate: Entry #1 on the sheet, the one real deadline the free tier has, and every Pro line stated against its free limit. <strong>Shipped</strong> is components/Paywall.tsx as it is today. Same plans, same prices, same legal on both.</p>
       <div class="st-meta">toast 1.3 s · modal slides 0.35 s · shown once per account</div>
       <div class="phone" id="phoneA" data-app="dark">
         <div class="island"></div>
@@ -473,8 +561,42 @@
           <div class="pw-legal" data-copy="paywall.legal"></div>
           <div class="pw-links"><b data-copy="paywall.restore">Restore Purchases</b><span>·</span><span data-copy="paywall.terms">Terms</span><span>·</span><span data-copy="paywall.privacy">Privacy</span></div>
         </div>
+        <div class="modal modal2" id="modal2" role="dialog" aria-label="DOSR Pro">
+          <div class="pw-top"><span class="dash" data-copy="paywall2.eyebrow">DOSR Pro</span><button type="button" class="close" id="pw2-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+          <div class="pw-scroll" id="pw2-scroll">
+            <div class="pw-h" data-copy="paywall2.headline">Keep all of it.</div>
+            <div class="pw-sub" data-copy="paywall2.sub"></div>
+            <div class="card hero" id="hero">
+              <div class="hh"><span class="dash" data-copy="paywall2.heroLabel">Bloodwork · Draw #4</span><span class="tag" data-copy="paywall2.heroTag">PRO</span></div>
+              <div id="hero-rows"></div>
+            </div>
+            <div class="rail" id="rail">
+              <div class="rs rs-today" style="--i:0"><div class="rn"><i class="dot"></i></div><div class="rb">
+                <div class="rk" data-copy="paywall2.todayLabel">ENTRY #1 · 7:42 PM</div>
+                <div class="rt"><b data-copy="entry.compound">BPC-157</b><span data-copy="entry.dose">250 mcg</span></div>
+                <div class="rm" data-copy="paywall2.todayMeta">LEFT DELT · 5 U</div>
+              </div></div>
+              <div class="rs rs-ghost" style="--i:1"><div class="rn"><i class="tick"></i></div><div class="rb"><div class="rm" data-copy="paywall2.ghost">ENTRIES #2 → #30</div></div></div>
+              <div class="rs rs-gate" style="--i:2"><div class="rn"><i class="gate"></i></div><div class="rb">
+                <div class="rk" data-copy="paywall2.gateLabel">DAY 30 · NOV 11</div>
+                <div class="rt" data-copy="paywall2.gate">Free stops here.</div>
+                <div class="rm" id="pw2-lock"></div>
+              </div></div>
+            </div>
+            <div class="pro-opens"><span class="dash" data-copy="paywall2.proLabel">What Pro opens</span><span class="lg"><i style="background:var(--p-track)"></i><span data-copy="paywall2.legendFree">FREE</span><i style="background:var(--acc)"></i><span data-copy="paywall2.legendPro">PRO</span></span></div>
+            <div class="tiles" id="tiles"></div>
+            <div class="plans">
+              <button type="button" class="plan on" id="plan-annual2"><span class="radio"></span><span><span class="pn"><span data-copy="paywall.annual">DOSR Pro Annual</span><span class="badge" data-copy="paywall.badge">BEST VALUE</span></span><span class="pp" style="display:block"><span data-copy="paywall.annualPrice">[price]</span> / year</span></span></button>
+              <button type="button" class="plan" id="plan-monthly2"><span class="radio"></span><span><span class="pn" data-copy="paywall.monthly">DOSR Pro Monthly</span><span class="pp" style="display:block"><span data-copy="paywall.monthlyPrice">[price]</span> / month</span></span></button>
+            </div>
+            <button type="button" class="cta" id="buy2" data-copy="paywall2.cta">Start 1-week free trial — then [price]/year</button>
+            <div class="pw-legal" data-copy="paywall2.legal"></div>
+            <button type="button" class="quiet" data-copy="paywall.restore">Restore Purchases</button>
+          </div>
+          <div class="pw-foot"><b data-copy="paywall2.terms">Terms of Use</b><span>·</span><b data-copy="paywall2.privacy">Privacy Policy</b></div>
+        </div>
       </div>
-      <div class="st-actions"><button type="button" class="ghost" id="replayA">Log a dose</button><button type="button" class="ghost" id="resetA">Reset phone</button></div>
+      <div class="st-actions"><div class="seg" id="pwmode" role="group" aria-label="Which paywall"><button type="button" data-v="personal" aria-pressed="true">Personal (new)</button><button type="button" data-v="shipped" aria-pressed="false">Shipped</button></div><button type="button" class="ghost" id="replayA">Log a dose</button><button type="button" class="ghost" id="resetA">Reset phone</button></div>
     </section>
 
     <!-- ── Phone B ─────────────────────────────────────── -->
@@ -633,10 +755,22 @@
       </div>
       <h2 style="margin-top:8px">Rules</h2>
       <ul class="list">
-        <li><strong>The paywall is the one that ships.</strong> Same component, same copy, same RevenueCat prices and trial text. The only new thing is <em>when</em>: once, after the first dose's toast.</li>
+        <li><strong>Two paywalls, one decision.</strong> <em>Shipped</em> is components/Paywall.tsx word for word. <em>Personal</em> is the candidate below. Either way the trigger is new: once, after the first dose's toast. Pick one; the plans, prices, trial text and legal are identical on both.</li>
         <li><strong>The unlock plays once</strong>, after a purchase or restore. Tap anywhere skips. With Reduce Motion on, a 200 ms crossfade instead.</li>
         <li><strong>No sound.</strong> Five light haptics on the charge and one success haptic on the open.</li>
         <li><strong>Choose your accent</strong> is skippable and reachable later in Settings, exactly as today. Free users stay on Emerald.</li>
+      </ul>
+      <h2 style="margin-top:8px">The personal paywall</h2>
+      <ul class="list">
+        <li><strong>It is a rail, not a card stack.</strong> The welcome screen celebrates with cards; this sheet is one line that runs from today's entry, through the pencilled month, to the day-30 lock, with what Pro opens drawn underneath. It draws itself top to bottom as the sheet lands, one light haptic as it starts. Same type, same accent; a different shape.</li>
+        <li><strong>Entry #1 is the first stop.</strong> The dose they logged ten seconds ago, as text (the syringe they just saw on the toast is not repeated), then entries #2 to #30 pencilled as a dashed stretch. The paywall is about <em>their</em> log, not a feature list.</li>
+        <li><strong>One true deadline, as a gate on the rail.</strong> Free history is the last 30 days (<code>FREE_HISTORY_DAYS</code>), so Entry #1 locks on a real date. The rail ends at that gate; what Pro opens sits under it. Nothing else on the sheet is urgency.</li>
+        <li><strong>No feature list.</strong> What Pro opens is six small drawings of the app's own objects, one viewBox and one stroke weight, no text inside them: grey is the free cap, accent is Pro. Two Coach replies used and a third still typing, 40 days as a grid with the first 30 grey, two stack chips and a third with a plus, three bloodwork tubes and a fourth, the real five-colour palette, the export file and the app's own export arrow. One word under each, the shipped gate in small mono (Coach 2 a day, 2 stacks, 3 draws, 30 days).</li>
+        <li><strong>The hero is a bloodwork draw, not the syringe.</strong> The syringe already had its moment on the toast. The card above the rail is Draw #4 (the free tier keeps 3), drawn the way the Labs screen draws a marker row: name, the range bar with its reference band, the status tick, min and max, the value in its status colour. Three real priority markers from <code>lib/bloodworkPanels.ts</code>, one of them borderline, so the card shows what Labs actually does. The ticks slide to their values as the sheet lands.</li>
+        <li><strong>Fewer words.</strong> Headline, one sentence, and labels. The legend is two dots, not a sentence. The CTA is the shipped one.</li>
+        <li><strong>3.1.2 untouched.</strong> The subscription titles, billing period, price per period and the Terms and Privacy links (pinned under the scroll) are exactly the shipped ones. The CTA still carries the live trial and price.</li>
+        <li><strong>Not promised yet:</strong> the app icon. It needs the native build, so the row says accent colour only until 1.0.4 ships.</li>
+        <li><strong>Where it opens from matters.</strong> After the first dose it has Entry #1 to show. From Settings or a lock it would not, so the component falls back to the shipped layout when there is no entry yet.</li>
       </ul>
     </section>
     <section style="display:grid;gap:14px">
@@ -928,6 +1062,50 @@ window.DOSR = (() => {
       restore: "Restore Purchases", terms: "Terms", privacy: "Privacy",
     },
 
+    // The personal paywall (candidate). Same plans, prices, trial text, legal
+    // and links as the shipped one (App Store 3.1.2). What changes is the
+    // top half: their Entry #1, the one real deadline the free tier has
+    // (history locks after 30 days), and every Pro line against its free
+    // limit, with where it lives. Every number here is a shipped gate:
+    //   Coach 2/day · History 30 days · Stacks 2 · Custom compounds 5 ·
+    //   Bloodwork draws 3 · accent picker · CSV + JSON export.
+    paywall2: {
+      eyebrow: "DOSR Pro",
+      headline: "Keep all of it.",
+      sub: "Free keeps 30 days and 3 draws. Pro keeps everything.",
+      // The hero is a bloodwork draw: the Pro feature with the most to show.
+      // [marker, value, unit, low, high] — real markers and reference ranges
+      // from lib/bloodworkPanels.ts (all three are "priority" markers there).
+      heroLabel: "Bloodwork · Draw #4 · {DATE}",
+      heroTag: "PRO",
+      hero: [
+        ["Total Testosterone", 612, "ng/dL", 300, 1000],
+        ["Estradiol (E2)", 34, "pg/mL", 8, 35],
+        ["Hematocrit", 45.1, "%", 38.3, 48.6],
+      ],
+      todayLabel: "ENTRY #1 · {TIME}",
+      todayMeta: "{SITE} · {DRAW}",
+      ghost: "ENTRIES #2 → #30",
+      gateLabel: "DAY 30 · {CUTOFF}",
+      gate: "Free stops here.",
+      gateMeta: "<b>PRO KEEPS GOING</b>",
+      proLabel: "What Pro opens",
+      legendFree: "FREE", legendPro: "PRO",
+      // Six tiles, one per shipped gate: [key, title, free cap, Pro]. The
+      // drawing for each key is in ART below; grey is the free cap, accent is Pro.
+      tiles: [
+        ["coach", "Coach", "2 A DAY", "UNLIMITED"],
+        ["history", "History", "30 DAYS", "ALL OF IT"],
+        ["stacks", "Stacks", "2 STACKS", "UNLIMITED"],
+        ["labs", "Bloodwork", "3 DRAWS", "UNLIMITED"],
+        ["accent", "Accent", "EMERALD", "5 COLORS"],
+        ["export", "Export", "—", "CSV · JSON"],
+      ],
+      cta: "Start 1-week free trial — then {price}/year",
+      legal: "Cancel anytime in Settings. Auto-renews until canceled.",
+      terms: "Terms of Use", privacy: "Privacy Policy",
+    },
+
     // Screen 1 — revealed through the shutter
     pro: {
       eyebrow: "Unlocked · {date}",
@@ -1054,7 +1232,7 @@ window.DOSR = (() => {
     amber:   { name: "Amber",   base: "#f59e0b", hi: "#fbbf24", glow: "rgba(245,158,11,0.42)", dim: "rgba(245,158,11,0.14)", line: "rgba(245,158,11,0.32)" },
     rose:    { name: "Crimson", base: "#b91c1c", hi: "#dc2626", glow: "rgba(185,28,28,0.45)", dim: "rgba(185,28,28,0.14)", line: "rgba(185,28,28,0.32)" },
   };
-  const state = { accent: "emerald", theme: "dark", slow: 1, name: "Fernando", compound: "BPC-157", dose: "250 mcg", site: "Left delt", time: "19:42", rotationSet: false };
+  const state = { accent: "emerald", theme: "dark", slow: 1, name: "Fernando", compound: "BPC-157", dose: "250 mcg", site: "Left delt", time: "19:42", rotationSet: false, paywall: "personal" };
   // The body map's rotation order; the next site is the one after today's.
   // x/y are where each site sits on the front-view figure (the user's left
   // is on the viewer's right).
@@ -1074,7 +1252,37 @@ window.DOSR = (() => {
     history: '<path d="M4 7h16M4 12h16M4 17h10"/>',
     labs: '<path d="M9 3v6l-5 9a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-5-9V3M8 3h8"/>',
     export: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    stack: '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="16" cy="17" r="1.6"/>',
+    accent: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" style="fill:var(--acc);stroke:none"/>',
   };
+
+  // The six "What Pro opens" drawings. One viewBox (96×44), one stroke
+  // weight, no text: grey fills are the free cap, accent is Pro. Each is
+  // the app's own object. Classes: .free / .free-s (grey fill / stroke),
+  // .pro / .pro-f (accent stroke / fill), .ink (faint detail).
+  const ART = {
+    // Coach: two replies used today, the third one still typing
+    coach: () => `<svg viewBox="0 0 96 44"><path class="free" d="M0 9.5A6.5 6.5 0 0 1 6.5 3H31a6.5 6.5 0 0 1 0 13H6l-6 5z"/><rect class="free" x="8" y="22" width="28" height="13" rx="6.5"/><path class="pro" d="M52 23a10 10 0 0 1 10-10h24a10 10 0 0 1 0 20H60l-8 6z"/><circle class="pro-f" cx="66" cy="23" r="2.1"/><circle class="pro-f" cx="74" cy="23" r="2.1"/><circle class="pro-f" cx="82" cy="23" r="2.1"/></svg>`,
+    // History: forty days as a grid; the first thirty are what free shows
+    history: () => { let d = ""; for (let i = 0; i < 40; i++) { const x = (i % 10) * 9.6, y = 2 + Math.floor(i / 10) * 9.6; d += `<rect class="${i < 30 ? "free" : "pro-f"}" x="${x}" y="${y}" width="8" height="8" rx="2.2"/>`; } return `<svg viewBox="0 0 96 44">${d}</svg>`; },
+    // Stacks: two on free, the next one open
+    stacks: () => `<svg viewBox="0 0 96 44"><rect class="free" x="0" y="13" width="28" height="18" rx="9"/><circle cx="10" cy="22" r="2.4" fill="var(--p-faint)"/><circle cx="18" cy="22" r="2.4" fill="var(--p-faint)"/><rect class="free" x="33" y="13" width="28" height="18" rx="9"/><circle cx="43" cy="22" r="2.4" fill="var(--p-faint)"/><circle cx="51" cy="22" r="2.4" fill="var(--p-faint)"/><rect class="pro" x="66.5" y="13.5" width="28" height="17" rx="8.5"/><path class="pro" d="M80.5 17.5v9M76 22h9"/></svg>`,
+    // Bloodwork: three draws on free, the fourth is Pro
+    labs: () => { const tube = (x, pro, lvl) => pro
+      ? `<path class="pro" d="M${x} 6v27a6 6 0 0 0 12 0V6"/><path class="pro" d="M${x - 2} 6h16"/><path class="pro-f" d="M${x + 2.5} ${lvl}h7v${30.5 - lvl}a3.5 3.5 0 0 1-7 0z"/>`
+      : `<path class="free" d="M${x - 1} 5h14v28a7 7 0 0 1-14 0z"/><path d="M${x + 2.5} ${lvl}h7v${30.5 - lvl}a3.5 3.5 0 0 1-7 0z" fill="var(--p-faint)"/>`;
+      return `<svg viewBox="0 0 96 44">${tube(6, false, 20)}${tube(28, false, 16)}${tube(50, false, 23)}${tube(72, true, 14)}</svg>`; },
+    // Accent: the real palette, the current one ringed
+    accent: (a) => `<svg viewBox="0 0 96 44">${Object.values(ACCENTS).map((c, i) => `<circle cx="${12 + i * 18}" cy="22" r="7" fill="${c.base}"/>` + (c.base === a.base ? `<circle cx="${12 + i * 18}" cy="22" r="11" fill="none" stroke="${c.base}" stroke-width="1.75"/>` : "")).join("")}</svg>`,
+    // Export: the file, and the app's own export arrow
+    export: () => `<svg viewBox="0 0 96 44"><path class="pro" d="M8 4h22l10 10v26H8z"/><path class="pro" d="M30 4v10h10"/><path class="ink" d="M15 23h15M15 29h11M15 35h7"/><path class="pro" d="M74 8v18M66 18l8 8 8-8M62 38h24"/></svg>`,
+  };
+
+  // Marker status, ported from lib/bloodworkPanels.ts so the hero flags
+  // exactly what the Labs screen would.
+  const markerStatus = (v, [min, max]) => { const span = max - min; if (v < min) return v < min - span * .1 ? "low-far" : "low"; if (v > max) return v > max + span * .1 ? "high-far" : "high"; if (v < min + span * .1) return "borderline-low"; if (v > max - span * .1) return "borderline-high"; return "ok"; };
+  const statusColor = (st) => st === "ok" ? "#10b981" : st.startsWith("borderline") ? "#fbbf24" : "#fb7185";
+  const statusLabel = (st) => st === "ok" ? "In range" : st === "borderline-high" ? "Borderline high" : st === "borderline-low" ? "Borderline low" : st.startsWith("high") ? "Heads up" : "Low";
 
   // ── motion kit ─────────────────────────────────────────
   const D = (ms) => ms * state.slow;
@@ -1166,6 +1374,7 @@ window.DOSR = (() => {
       trialend: end.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
       draw: COPY.entry.draw, syringe: COPY.entry.syringe,
       year: String(now.getFullYear()), member: "0001",
+      cutoff: (() => { const c = new Date(now); c.setDate(c.getDate() + 30); return c.toLocaleDateString("en-US", { month: "short", day: "numeric" }); })(),
       price: "[price]", accent: acc().name,
     };
     fill.last = v;
@@ -1176,6 +1385,11 @@ window.DOSR = (() => {
     document.querySelectorAll("[data-copy]").forEach((el) => { const s = get(el.dataset.copy); if (typeof s === "string") el.textContent = fill(s); });
     $("pw-feats").innerHTML = COPY.paywall.features.map((f) => `<div class="feat"><i><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span>${esc(fill(f))}</span></div>`).join("");
     ["syringe", "syringe2", "syringe3"].forEach((id) => syringe($(id), COPY.entry.drawUnits));
+    // the hero's rows: the Labs screen's range-bar math (±15% of the range is visible)
+    $("hero-rows").innerHTML = COPY.paywall2.hero.map(([n, val, unit, lo, hi], i) => { const st = markerStatus(val, [lo, hi]); const span = hi - lo, vmin = lo - span * .15, vspan = span * 1.3; const x = Math.max(0, Math.min(1, (val - vmin) / vspan)); return `<div class="mk" style="--i:${i};--c:${statusColor(st)};--x:${(x * 100).toFixed(1)}%;--lo:${(15 / 130 * 100).toFixed(1)}%;--w:${(100 / 130 * 100).toFixed(1)}%"><div><div class="mn">${esc(n)}</div><div class="bar"><i class="band"></i><i class="tk"></i></div><div class="mm"><span>${lo}</span><span>${hi} ${esc(unit)}</span></div></div><div class="mv"><b>${val}</b><span>${statusLabel(st)}</span></div></div>`; }).join("");
+    $("tiles").innerHTML = COPY.paywall2.tiles.map(([key, t, free, pro], i) => `<div class="tile" style="--i:${i}"><div class="art">${ART[key](acc())}</div><div class="tt">${esc(fill(t))}</div><div class="tf"><span>${esc(fill(free))}</span><b>${esc(fill(pro))}</b></div></div>`).join("");
+    $("pw2-lock").innerHTML = fill(COPY.paywall2.gateMeta);
+    $("buy2").textContent = fill(COPY.paywall2.cta).replace("/year", $("plan-monthly2").classList.contains("on") ? "/mo" : "/year");
     $("story-name").hidden = !$("story-showname").checked;
     $("pro-chip").textContent = fill(COPY.end.chip);
     barbell($("barbell"), COPY.lift.plates);
@@ -1188,8 +1402,9 @@ window.DOSR = (() => {
   }
 
   // ── Phone A: home, toast, the shipped paywall ──────────
-  const phoneA = $("phoneA"), modal = $("modal");
-  let runA = 0, modalOpen = false;
+  const phoneA = $("phoneA"), modal = $("modal"), modal2 = $("modal2");
+  let runA = 0, modalOpen = false, openEl = null;
+  const whichModal = () => (state.paywall === "shipped" ? modal : modal2);
   function buildToast() {
     const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status");
     const m = svg("svg", { viewBox: "-340 -340 680 680", class: "t-mark", "aria-hidden": "true" }, t);
@@ -1238,8 +1453,8 @@ window.DOSR = (() => {
     $("pending-n").textContent = yes ? "0" : "1"; $("pending-u").textContent = yes ? "DOSES" : "DOSE"; $("pending-t").textContent = yes ? "All done for today" : "remaining today";
   }
   // The real modal uses animationType="slide": a full-screen slide, no dim.
-  const openModal = async () => { modalOpen = true; await anim(modal, [{ transform: "translateY(102%)" }, { transform: "translateY(0)" }], 360, EASE.out); };
-  const closeModal = async () => { modalOpen = false; await anim(modal, [{ transform: "translateY(0)" }, { transform: "translateY(102%)" }], 300, EASE.in); };
+  const openModal = async () => { modalOpen = true; openEl = whichModal(); $("pw2-scroll").scrollTop = 0; modal2.classList.remove("open"); await anim(openEl, [{ transform: "translateY(102%)" }, { transform: "translateY(0)" }], 360, EASE.out); if (openEl === modal2) { hap(phoneA, "tick"); modal2.classList.add("open"); } };
+  const closeModal = async () => { modalOpen = false; const el = openEl || whichModal(); openEl = null; await anim(el, [{ transform: "translateY(0)" }, { transform: "translateY(102%)" }], 300, EASE.in); modal2.classList.remove("open"); };
   async function logDose() {
     const run = ++runA;
     if (modalOpen) await closeModal();
@@ -1262,6 +1477,12 @@ window.DOSR = (() => {
   $("plan-annual").addEventListener("click", () => { $("plan-annual").classList.add("on"); $("plan-monthly").classList.remove("on"); $("buy").textContent = fill(COPY.paywall.cta); });
   $("plan-monthly").addEventListener("click", () => { $("plan-monthly").classList.add("on"); $("plan-annual").classList.remove("on"); $("buy").textContent = fill(COPY.paywall.cta).replace("/year", "/mo"); });
   $("buy").addEventListener("click", () => { closeModal(); unlock(); });
+  $("pw2-close").addEventListener("click", () => closeModal());
+  $("plan-annual2").addEventListener("click", () => { $("plan-annual2").classList.add("on"); $("plan-monthly2").classList.remove("on"); $("buy2").textContent = fill(COPY.paywall2.cta); });
+  $("plan-monthly2").addEventListener("click", () => { $("plan-monthly2").classList.add("on"); $("plan-annual2").classList.remove("on"); $("buy2").textContent = fill(COPY.paywall2.cta).replace("/year", "/mo"); });
+  $("buy2").addEventListener("click", () => { closeModal(); unlock(); });
+  // Personal <-> Shipped: swap the open sheet in place so the two can be compared
+  $("pwmode").addEventListener("click", async (e) => { const b = e.target.closest("button"); if (!b || b.dataset.v === state.paywall) return; const was = modalOpen; if (was) await closeModal(); state.paywall = b.dataset.v; paint(); if (was) await openModal(); });
 
   // ── Phone B: the shutter opens, then three screens ─────
   const phoneB = $("phoneB"), rigSvg = $("rig"), shade = $("shade"), hole = $("hole");
@@ -1376,6 +1597,7 @@ window.DOSR = (() => {
     document.querySelectorAll(".opt").forEach((b) => { b.classList.toggle("on", b.dataset.v === state.accent); b.setAttribute("aria-pressed", String(b.dataset.v === state.accent)); });
     document.querySelectorAll("#theme button, #look button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === state.theme)));
     document.querySelectorAll("#speed button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === String(state.slow))));
+    document.querySelectorAll("#pwmode button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === state.paywall)));
     phoneA.dataset.app = phoneB.dataset.app = state.theme;
   }
   $("theme").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.theme = b.dataset.v; paint(); });

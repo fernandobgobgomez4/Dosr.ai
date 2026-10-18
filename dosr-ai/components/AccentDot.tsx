@@ -1,0 +1,189 @@
+// The accent option, everywhere an accent is picked (Settings, the Pro
+// welcome's Choose your accent). Fernando 10-13: the mark alone, no tile,
+// floating; each accent to its own rhythm, so the row never moves in
+// unison and every colour has a character. The chosen one gets a floor
+// light beneath it that shrinks as the mark rises (a real hover's shadow)
+// and a soft halo behind. Draft he approved:
+// https://claude.ai/artifact/GsbCGp6wgK3zEb6UPbuk4D
+//
+// The mark is a flat PNG (assets/images/app-icons/<accent>-mark.png, from
+// scripts/app-icons.py); only its wrapper moves, on the UI thread, so it
+// stays crisp. Reduce Motion stops the float and keeps the lights.
+import React, { useEffect } from 'react';
+import { View } from 'react-native';
+import Animated, {
+  Easing,
+  interpolate,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+  type EasingFunction,
+  type EasingFunctionFactory,
+} from 'react-native-reanimated';
+import { Pressable } from './Pressable';
+import { AccentMark } from './AccentIcon';
+import { useTheme } from '../lib/ThemeContext';
+import { ACCENTS, fonts, type AccentKey } from '../lib/theme';
+
+const EASE_OUT = Easing.bezier(0.22, 1, 0.36, 1);
+const EASE_IN_OUT = Easing.inOut(Easing.sin);
+
+// One character per accent. `t` runs 0 → 1 → 0 over `period` ms (1 = the top
+// of the float); the beat pattern, when there is one, drives `t` instead.
+type Character = {
+  period: number;
+  lift: number; // px, how high it floats
+  sway?: number; // px, sideways at the top
+  tilt?: number; // deg, at the top
+  swell?: number; // scale at the top
+  easing?: EasingFunction | EasingFunctionFactory;
+  /** a rhythm instead of a pingpong: [target t, ms] steps, looped */
+  beat?: [number, number][];
+};
+const CHARACTER: Record<string, Character> = {
+  // the brand: a slow, even float. Settled, sure of itself.
+  emerald: { period: 3600, lift: 4, easing: EASE_IN_OUT },
+  // drifts: slower and wider, with a little sideways sway. Dreamy.
+  violet: { period: 5200, lift: 4.5, sway: 3.3, easing: EASE_IN_OUT },
+  // quick and light: a small fast bob with a slight tilt. Electric.
+  cyan: { period: 2100, lift: 3.2, tilt: 5, easing: Easing.inOut(Easing.quad) },
+  // warm: rises slowly like heat and swells a touch at the top.
+  amber: { period: 4400, lift: 4.3, swell: 1.06, easing: Easing.bezier(0.3, 0.1, 0.3, 1) },
+  // a heartbeat: two quick lifts, then rest.
+  rose: {
+    period: 2600,
+    lift: 4,
+    beat: [
+      [1, 260],
+      [0.25, 260],
+      [0.8, 260],
+      [0, 390],
+      [0, 1430],
+    ],
+  },
+};
+const FALLBACK: Character = { period: 3600, lift: 4, easing: EASE_IN_OUT };
+
+export const AccentDot = React.memo(function AccentDot({
+  accentKey,
+  sel,
+  k = 1,
+  onPick,
+}: {
+  accentKey: AccentKey;
+  sel: boolean;
+  /** Layout scale (the welcome passes its screen scale; Settings uses 1). */
+  k?: number;
+  onPick: (key: AccentKey) => void;
+}) {
+  const a = ACCENTS[accentKey];
+  const c = CHARACTER[accentKey] ?? FALLBACK;
+  const { colors } = useTheme();
+  const reduced = useReducedMotion();
+
+  // The float. Each accent starts at a different point of its cycle, so the
+  // row is never in step even on first paint.
+  const t = useSharedValue(0);
+  useEffect(() => {
+    if (reduced) {
+      t.value = 0;
+      return;
+    }
+    const start = (Object.keys(CHARACTER).indexOf(accentKey) + 1) * 0.19;
+    t.value = start % 1;
+    if (c.beat) {
+      const steps = c.beat.map(([to, ms]) => withTiming(to, { duration: ms, easing: Easing.inOut(Easing.quad) }));
+      t.value = withRepeat(withSequence(...steps), -1, false);
+    } else {
+      const half = c.period / 2;
+      t.value = withTiming(1, { duration: half * (1 - t.value), easing: c.easing ?? EASE_IN_OUT }, (done) => {
+        if (done) t.value = withRepeat(withTiming(0, { duration: half, easing: c.easing ?? EASE_IN_OUT }), -1, true);
+      });
+    }
+  }, [accentKey, c, reduced, t]);
+
+  // The chosen state fades in and out.
+  const on = useSharedValue(sel ? 1 : 0);
+  useEffect(() => {
+    on.value = withTiming(sel ? 1 : 0, { duration: 260, easing: EASE_OUT });
+  }, [sel, on]);
+
+  const d = 34 * k;
+  const stage = 44 * k;
+
+  const markStyle = useAnimatedStyle(() => {
+    const y = -c.lift * k * t.value;
+    const x = c.sway ? interpolate(t.value, [0, 0.5, 1], [-c.sway * k * 0.45, c.sway * k * 0.3, c.sway * k * 0.55]) : 0;
+    const transform: ({ translateY: number } | { translateX: number } | { rotate: string } | { scale: number })[] = [
+      { translateY: y },
+      { translateX: x },
+    ];
+    if (c.tilt) transform.push({ rotate: `${interpolate(t.value, [0, 1], [-c.tilt / 2, c.tilt / 2])}deg` });
+    if (c.swell) transform.push({ scale: interpolate(t.value, [0, 1], [1, c.swell]) });
+    return { transform };
+  });
+  // The floor light: full under a resting mark, smaller and dimmer at the top.
+  const floorStyle = useAnimatedStyle(() => ({
+    opacity: on.value * interpolate(t.value, [0, 1], [0.95, 0.45]),
+    transform: [{ translateX: c.sway ? interpolate(t.value, [0, 1], [-c.sway * k * 0.3, c.sway * k * 0.4]) : 0 }, { scaleX: interpolate(t.value, [0, 1], [1, 0.62]) }, { scaleY: interpolate(t.value, [0, 1], [1, 0.75]) }],
+  }));
+  const haloStyle = useAnimatedStyle(() => ({ opacity: on.value }));
+  const nameStyle = useAnimatedStyle(() => ({ opacity: interpolate(on.value, [0, 1], [0.55, 1]) }));
+
+  return (
+    <Pressable
+      onPress={() => onPick(accentKey)}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel={`${a.name} accent`}
+      accessibilityState={{ selected: sel }}
+      style={{ flex: 1, alignItems: 'center', gap: 8 * k, paddingTop: 10 * k, paddingBottom: 8 * k, paddingHorizontal: 2, borderRadius: 12 * k }}
+    >
+      <View style={{ width: stage, height: stage, alignItems: 'center', justifyContent: 'center' }}>
+        {/* halo behind the chosen mark: a soft disc of the accent, blurred by its own shadow */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              width: d * 0.8,
+              height: d * 0.8,
+              borderRadius: d * 0.4,
+              backgroundColor: a.dim,
+              boxShadow: `0px 0px ${10 * k}px ${3 * k}px ${a.glow}`,
+            },
+            haloStyle,
+          ]}
+        />
+        {/* floor light beneath it */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              bottom: -1 * k,
+              width: d * 0.78,
+              height: d * 0.2,
+              borderRadius: d * 0.1,
+              backgroundColor: a.glow,
+              boxShadow: `0px 0px ${5 * k}px ${1.5 * k}px ${a.glow}`,
+            },
+            floorStyle,
+          ]}
+        />
+        <Animated.View style={markStyle}>
+          <AccentMark accentKey={accentKey} size={d} />
+        </Animated.View>
+      </View>
+      <Animated.Text
+        numberOfLines={1}
+        style={[{ fontSize: 9.5 * k, fontFamily: fonts.mono, fontWeight: '500', letterSpacing: 0.4 * k, color: sel ? colors.white : colors.mutedHi }, nameStyle]}
+      >
+        {a.name.toUpperCase()}
+      </Animated.Text>
+    </Pressable>
+  );
+});

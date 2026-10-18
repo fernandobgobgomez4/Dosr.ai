@@ -14,15 +14,10 @@
 //   - Fonts: Geist (regular/bold) for all text, Geist Mono for the unit
 //     sublabels. Only Regular + Bold Geist files are bundled, so the web's
 //     600/700/800 weights all use Geist-Bold.
-import React, { useEffect } from 'react';
+import React, { useCallback } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
-import Animated, {
-  interpolateColor,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
+import { AccentDot } from '../../components/AccentDot';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
@@ -41,54 +36,7 @@ import {
   cancelDailyReminder,
 } from '../../lib/notifications';
 
-// One accent swatch — selection ring + scale spring in, label brightens. The
-// spring's natural overshoot gives the pick a little pop; the app-wide color
-// wash itself is driven by ThemeContext when setAccentKey runs.
-function AccentSwatch({
-  base,
-  name,
-  sel,
-  onPress,
-}: {
-  base: string;
-  name: string;
-  sel: boolean;
-  onPress: () => void;
-}) {
-  const { colors } = useTheme();
-  const progress = useSharedValue(sel ? 1 : 0);
-
-  useEffect(() => {
-    progress.value = withSpring(sel ? 1 : 0, { damping: 13, stiffness: 240, mass: 0.6 });
-  }, [sel, progress]);
-
-  const circleStyle = useAnimatedStyle(() => ({
-    borderColor: interpolateColor(progress.value, [0, 1], ['rgba(255,255,255,0)', '#ffffff']),
-    transform: [{ scale: 1 + progress.value * 0.08 }],
-  }));
-
-  return (
-    <Pressable onPress={onPress} hitSlop={6} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
-      <Animated.View
-        style={[
-          { width: 38, height: 38, borderRadius: 19, backgroundColor: base, borderWidth: 2 },
-          circleStyle,
-        ]}
-      />
-      <Text
-        style={{
-          fontSize: 9.5,
-          fontFamily: fonts.bold,
-          color: sel ? colors.white : colors.mutedHi,
-          fontWeight: '700',
-          letterSpacing: 0.2,
-        }}
-      >
-        {name}
-      </Text>
-    </Pressable>
-  );
-}
+// The accent options are the app icon in each accent: components/AccentDot.tsx.
 
 // Small uppercase section title with the short accent rule to its left.
 function SectionTitle({ text, colors }: { text: string; colors: Palette }) {
@@ -117,7 +65,20 @@ export default function SettingsScreen() {
   // Paywall access. `presentPaywall` opens the single app-wide <Paywall>
   // rendered at the root; it drives both the production Upgrade row below
   // (shown only to non-Pro users) and the __DEV__ QA preview row.
-  const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
+  const { isPaid, entitlementsKnown, presentPaywall, presentWelcome } = useRevenueCat();
+  // Pro feature: accent colors. Free users get the upsell instead of the
+  // swap (the palette itself stays on their current accent).
+  const pickAccent = useCallback(
+    (k: AccentKey) => {
+      haptic('light');
+      if (!isPaid) {
+        presentPaywall();
+        return;
+      }
+      setAccentKey(k);
+    },
+    [isPaid, presentPaywall, setAccentKey],
+  );
 
   // Daily reminder (local notification). Persisted under dosr_; the keys are
   // auto-cleaned on account deletion via the dosr_ filter, so no extra cleanup.
@@ -271,14 +232,21 @@ export default function SettingsScreen() {
           </View>
         )}
 
-        {/* Developer — temporary QA entry point, dev builds only (never ships). */}
+        {/* Developer — QA entry points, dev builds only (the 10-12 TestFlight
+            review switch is gone: no user sees these). */}
         {__DEV__ && (
-          <View>
+          <View style={{ gap: 8 }}>
             <SectionTitle text="Developer" colors={colors} />
+            {([
+              ['Preview Paywall (shipped)', () => presentPaywall()],
+              ['Preview first-dose paywall', () => presentPaywall('first-dose')],
+              ['Preview Pro welcome', () => presentWelcome()],
+            ] as [string, () => void][]).map(([label, open]) => (
             <Pressable
+              key={label}
               onPress={() => {
                 haptic('light');
-                presentPaywall();
+                open();
               }}
               style={{
                 backgroundColor: colors.card,
@@ -298,11 +266,12 @@ export default function SettingsScreen() {
                 <Text
                   style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}
                 >
-                  Preview Paywall (dev only)
+                  {label}
                 </Text>
               </View>
               <Icon name="chevR" size={15} color={colors.muted} strokeWidth={2.2} />
             </Pressable>
+            ))}
           </View>
         )}
 
@@ -396,28 +365,10 @@ export default function SettingsScreen() {
               padding: 14,
             }}
           >
-            <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'space-between' }}>
-              {(Object.keys(ACCENTS) as AccentKey[]).map((k) => {
-                const a = ACCENTS[k];
-                return (
-                  <AccentSwatch
-                    key={k}
-                    base={a.base}
-                    name={a.name}
-                    sel={accentKey === k}
-                    onPress={() => {
-                      haptic('light');
-                      // Pro feature: accent colors. Free users get the upsell instead
-                      // of the swap (the palette itself stays on their current accent).
-                      if (!isPaid) {
-                        presentPaywall();
-                        return;
-                      }
-                      setAccentKey(k);
-                    }}
-                  />
-                );
-              })}
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {(Object.keys(ACCENTS) as AccentKey[]).map((k) => (
+                <AccentDot key={k} accentKey={k} sel={accentKey === k} onPick={pickAccent} />
+              ))}
             </View>
           </View>
         </View>
