@@ -40,3 +40,12 @@ export function haptic(intensity: HapticIntensity = 'light') {
     // Haptics unsupported on this device — silently no-op.
   }
 }
+
+// The Pro unlock's charge: five light ticks 110ms apart, reused wherever a
+// moment should feel like it's building (streak milestones). Returns the
+// timers so a caller that unmounts can clear them.
+export function tickRhythm(startMs = 0, count = 5, gapMs = 110) {
+  return Array.from({ length: count }, (_, i) =>
+    setTimeout(() => haptic('tick'), startMs + i * gapMs),
+  );
+}

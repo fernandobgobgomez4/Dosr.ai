@@ -20,7 +20,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '../lib/ThemeContext';
-import { haptic } from '../lib/haptics';
+import { haptic, tickRhythm } from '../lib/haptics';
 
 // One blade of the DOSR-AI shutter (assets/images/icon.png, 1024 canvas,
 // centre 512,512); the other five are this one turned 60°. Same numbers as
@@ -160,7 +160,7 @@ export function ProUnlock({
     hole.value = withDelay(T_OPEN, t(HOLE_SCALE_END, 720));
 
     const timers = [
-      ...[0, 1, 2, 3, 4].map((i) => setTimeout(() => haptic('tick'), T_CHARGE + i * 110)),
+      ...tickRhythm(T_CHARGE),
       setTimeout(() => {
         haptic('success');
         reveal();

@@ -19,7 +19,7 @@ import {
   scheduleDailyReminder,
   cancelDailyReminder,
 } from '../lib/notifications';
-import { MascotProvider } from '../components/Mascot';
+import { MascotProvider, useMascot } from '../components/Mascot';
 import { GlossaryProvider } from '../components/Glossary';
 import { CelebrationProvider } from '../components/Celebration';
 import { MoreWheelProvider, MoreWheelOverlay } from '../components/MoreWheel';
@@ -257,6 +257,7 @@ function RootPaywall() {
     presentWelcome,
     dismissWelcome,
   } = useRevenueCat();
+  const { reactMascot, hop } = useMascot();
   const wasPaid = useRef(isPaid);
   useEffect(() => {
     if (isPaid && !wasPaid.current && paywallVisible) presentWelcome();
@@ -269,7 +270,18 @@ function RootPaywall() {
         visible={paywallVisible && paywallVariant === 'first-dose'}
         onClose={dismissPaywall}
       />
-      <ProWelcome visible={welcomeVisible} onClose={dismissWelcome} />
+      <ProWelcome
+        visible={welcomeVisible}
+        onClose={() => {
+          dismissWelcome();
+          // Back on the app, the jar is the first thing to celebrate: it hops
+          // once the welcome has faded.
+          setTimeout(() => {
+            reactMascot('celebrating', 2500);
+            hop();
+          }, 350);
+        }}
+      />
     </>
   );
 }

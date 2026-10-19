@@ -437,6 +437,8 @@ function SparkleBurst({ trigger, tint, size }: { trigger: boolean; tint: string;
 
 type MascotProps = {
   pose?: MascotPose;
+  // Each new value makes the jar hop twice (a purchase landing). 0 = never.
+  hop?: number;
   size?: number;
   accent?: string;
   lookAt?: { x: number; y: number };
@@ -451,6 +453,7 @@ type MascotProps = {
 
 export function Mascot({
   pose = 'idle',
+  hop = 0,
   size = 96,
   accent,
   lookAt = { x: 0, y: 0 },
@@ -500,9 +503,21 @@ export function Mascot({
     );
   }, [pose, pop]);
 
+  // The hop: two jumps, the second smaller, landing on a spring.
+  const lift = useSharedValue(0);
+  useEffect(() => {
+    if (!hop) return;
+    lift.value = withSequence(
+      withTiming(-16, { duration: 180, easing: Easing.out(Easing.quad) }),
+      withTiming(0, { duration: 170, easing: Easing.in(Easing.quad) }),
+      withTiming(-8, { duration: 130, easing: Easing.out(Easing.quad) }),
+      withSpring(0, { damping: 7, stiffness: 240, mass: 0.5 }),
+    );
+  }, [hop, lift]);
+
   const floatStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateY: -3 * t.value },
+      { translateY: -3 * t.value + lift.value },
       { rotate: `${(sway.value - 0.5) * 3}deg` },
       { scale: pop.value },
     ],
@@ -556,6 +571,8 @@ type MascotContextValue = {
   say: (text: string, opts?: SayOptions) => void;
   reactMascot: (pose: MascotPose, duration?: number) => void;
   dismissBubble: () => void;
+  hopKey: number;
+  hop: () => void;
 };
 
 const MascotContext = createContext<MascotContextValue>({
@@ -564,6 +581,8 @@ const MascotContext = createContext<MascotContextValue>({
   say: () => {},
   reactMascot: () => {},
   dismissBubble: () => {},
+  hopKey: 0,
+  hop: () => {},
 });
 
 export const useMascot = () => useContext(MascotContext);
@@ -574,6 +593,8 @@ const MASCOT_THROTTLE_MS = 2 * 60 * 1000;
 export function MascotProvider({ children }: { children: React.ReactNode }) {
   const [pose, setPose] = useState<MascotPose>('idle');
   const [bubble, setBubble] = useState<MascotBubble | null>(null);
+  const [hopKey, setHopKey] = useState(0);
+  const hop = useCallback(() => setHopKey((k) => k + 1), []);
   // Settings toggle — when off, the mascot stays silent entirely.
   const { mascotChatter } = useAppData();
 
@@ -617,8 +638,8 @@ export function MascotProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value = useMemo<MascotContextValue>(
-    () => ({ pose, bubble, say, reactMascot, dismissBubble }),
-    [pose, bubble, say, reactMascot, dismissBubble],
+    () => ({ pose, bubble, say, reactMascot, dismissBubble, hopKey, hop }),
+    [pose, bubble, say, reactMascot, dismissBubble, hopKey, hop],
   );
 
   return <MascotContext.Provider value={value}>{children}</MascotContext.Provider>;
@@ -646,7 +667,7 @@ const HIDDEN_ROUTES = [
 
 export function MascotCorner() {
   const { colors } = useTheme();
-  const { pose, bubble, dismissBubble } = useMascot();
+  const { pose, bubble, dismissBubble, hopKey } = useMascot();
   const router = useRouter();
   const pathname = usePathname();
   const tour = useTourFlags();
@@ -717,7 +738,7 @@ export function MascotCorner() {
           accessibilityLabel="Open AI Coach"
           style={styles.mascotBtn}
         >
-          <Mascot pose={pose} size={76} />
+          <Mascot pose={pose} size={76} hop={hopKey} />
         </Pressable>
       </View>
     </View>

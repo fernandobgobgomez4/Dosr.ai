@@ -18,7 +18,10 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withRepeat,
+  withSequence,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -76,16 +79,31 @@ export function StreakFlame({
   // inked: 0 = pencil only, 1 = fully inked. Lighting up while on screen draws
   // the stroke in; mounting already lit shows it drawn.
   const inked = useSharedValue(lit ? 1 : 0);
+  // Ignition, as the ink closes: the flame swells from its base and a ring of
+  // heat leaves the heart. One-shot, so the scale can't pixelate the SVG.
+  const flare = useSharedValue(1);
+  const heat = useSharedValue(0);
   const wasLit = useRef(lit);
   useEffect(() => {
     if (lit && !wasLit.current) {
       inked.value = 0;
       inked.value = reduced ? 1 : withTiming(1, { duration: 1250, easing: EASE_INK });
+      if (!reduced) {
+        flare.value = withDelay(
+          1100,
+          withSequence(
+            withTiming(1.16, { duration: 160, easing: Easing.out(Easing.quad) }),
+            withSpring(1, { damping: 6, stiffness: 200, mass: 0.5 }),
+          ),
+        );
+        heat.value = 0;
+        heat.value = withDelay(1100, withTiming(1, { duration: 700, easing: Easing.out(Easing.cubic) }));
+      }
     } else {
       inked.value = lit ? 1 : 0;
     }
     wasLit.current = lit;
-  }, [lit, reduced, inked]);
+  }, [lit, reduced, inked, flare, heat]);
   const strokeProps = useAnimatedProps(() => ({ strokeDashoffset: SIG_LEN * (1 - inked.value) }));
 
   // Lit: a slow sway about the flame's base. Dormant: the dot pings.
@@ -98,7 +116,11 @@ export function StreakFlame({
       : withRepeat(withTiming(1, { duration: 2800, easing: Easing.out(Easing.ease) }), -1, false);
   }, [lit, reduced, loop]);
   const swayStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${lit ? -1.4 + 2.8 * loop.value : 0}deg` }],
+    transform: [{ rotate: `${lit ? -1.4 + 2.8 * loop.value : 0}deg` }, { scale: flare.value }],
+  }));
+  const heatProps = useAnimatedProps(() => ({
+    r: 4 + 30 * heat.value,
+    opacity: heat.value > 0 && heat.value < 1 ? 0.55 * (1 - heat.value) : 0,
   }));
   const pingProps = useAnimatedProps(() => ({
     r: 3.4 * (0.6 + 1.8 * loop.value),
@@ -129,6 +151,7 @@ export function StreakFlame({
                 strokeDasharray={[SIG_LEN, SIG_LEN]}
                 animatedProps={strokeProps}
               />
+              <AnimatedCircle cx={50} cy={86} fill="none" stroke={ink.line} strokeWidth={2} animatedProps={heatProps} />
               <Circle cx={51.2} cy={82.2} r={2.1} fill={ink.heart} />
               <Circle cx={50} cy={86} r={3.6} fill={ink.heart} />
             </>
