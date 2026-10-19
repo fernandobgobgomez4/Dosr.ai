@@ -14,6 +14,7 @@
 //     not valid in this version).
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { NO_STACK_COPY, type PlannedReminder } from './reminderPlan';
 
 // Neutral, emoji-free copy kept as top-level constants so it's trivial to tweak.
 export const REMINDER_TITLE = 'DOSR-AI';
@@ -73,6 +74,48 @@ export async function ensureAndroidChannel(): Promise<void> {
 }
 
 /**
+ * Replace every scheduled reminder with a planned set (lib/reminderPlan.ts):
+ * one-shot reminders, each worded for its own day. With no plan (no stacks
+ * yet) it falls back to one repeating daily check-in. Cancel-then-schedule, so
+ * reminders never stack. Returns true on success (fail-soft).
+ */
+export async function scheduleReminderPlan(
+  plan: PlannedReminder[],
+  fallback: { hour: number; minute: number },
+): Promise<boolean> {
+  try {
+    await cancelDailyReminder();
+    await ensureAndroidChannel();
+    if (!plan.length) {
+      await Notifications.scheduleNotificationAsync({
+        content: { title: NO_STACK_COPY.title, body: NO_STACK_COPY.body },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DAILY,
+          hour: fallback.hour,
+          minute: fallback.minute,
+          channelId: ANDROID_CHANNEL_ID,
+        },
+      });
+      return true;
+    }
+    for (const r of plan) {
+      await Notifications.scheduleNotificationAsync({
+        identifier: r.id,
+        content: { title: r.title, subtitle: r.subtitle, body: r.body },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: r.at,
+          channelId: ANDROID_CHANNEL_ID,
+        },
+      });
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Schedule the single daily reminder at the given local time. Cancel-then-
  * schedule so reminders never stack into duplicates. Returns true on success,
  * false on failure (fail-soft).
@@ -102,9 +145,9 @@ export async function scheduleDailyReminder(
 /**
  * Cancel the daily reminder.
  *
- * Uses cancelAll because there is exactly ONE scheduled notification in the app
- * today. This is SAFE ONLY while the daily reminder is the app's only scheduled
- * notification (verified: no other scheduleNotificationAsync calls exist). If a
+ * Uses cancelAll because the reminders (the planned set, or the no-stack daily
+ * check-in) are the app's only scheduled notifications. This is SAFE ONLY while
+ * that holds (verified: no other scheduleNotificationAsync callers). If a
  * second notification feature is ever added, switch this to cancel a tracked
  * notification id instead, or cancel-all here will clobber the other feature's
  * notifications. cancel-all (vs an in-memory id) is deliberate: a scheduled

@@ -172,9 +172,14 @@ const WEEKLY_GAP: Record<string, { gap: number; offsets: number[] }> = {
 // "Weekly" strings carry no weekday, so they are due counting from the last
 // logged dose of that compound (a Thursday shot is next due Thursday), not on
 // fixed weekdays — that used to put every weekly shot on Monday.
-export function getScheduledToday(protocols: Protocol[], doses: Dose[] = []): ScheduledItem[] {
+// `on` asks the same question for another day (the reminder planner looks ahead).
+export function getScheduledToday(
+  protocols: Protocol[],
+  doses: Dose[] = [],
+  on: Date = new Date(),
+): ScheduledItem[] {
   if (!protocols || protocols.length === 0) return [];
-  const today = new Date();
+  const today = on;
   const todayDow = today.getDay();
   const todayKey = localDateStr(today);
   const out = new Map<string, ScheduledItem>();

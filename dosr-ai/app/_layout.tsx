@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../lib/ThemeContext';
-import { AppDataProvider } from '../lib/AppDataContext';
+import { AppDataProvider, useAppData } from '../lib/AppDataContext';
 import { SessionProvider, useSession } from '../lib/SessionContext';
 import { RevenueCatProvider, useRevenueCat } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
@@ -16,9 +16,10 @@ import { useOnboarded, usePendingSignupUserId } from '../lib/onboardingFlag';
 import { useLegacyDataMigration } from '../lib/dataMigration';
 import {
   hasNotificationPermission,
-  scheduleDailyReminder,
+  scheduleReminderPlan,
   cancelDailyReminder,
 } from '../lib/notifications';
+import { planReminders } from '../lib/reminderPlan';
 import { MascotProvider } from '../components/Mascot';
 import { GlossaryProvider } from '../components/Glossary';
 import { CelebrationProvider } from '../components/Celebration';
@@ -203,23 +204,26 @@ function LegacyDataMigration() {
   return null;
 }
 
-// Re-arm the daily reminder on launch so a persisted reminderEnabled=true always
-// corresponds to an actually-scheduled OS notification (covers reinstall / OS-
-// cancellation drift). Launch-only — settings.tsx owns in-session rescheduling.
-// Reads the SAME persisted keys settings.tsx writes. Renders nothing.
+// Keeps the scheduled reminders in step with the app: on launch, and whenever a
+// dose is logged, a stack changes, or the reminder settings change, the next
+// two weeks are re-planned (lib/reminderPlan.ts), so a logged dose silences
+// its own reminder and follow-up. settings.tsx only flips the persisted keys
+// and asks for permission; scheduling lives here. Renders nothing.
 function ReminderRearm() {
+  const { doses, protocols, hydrated } = useAppData();
   const [reminderEnabled, setReminderEnabled, reminderEnabledHydrated] = usePersistentState<boolean>(
     'reminderEnabled',
     false,
   );
   const [reminderTime, , reminderTimeHydrated] = usePersistentState<string>('reminderTime', '09:00');
+  const [discreet, , discreetHydrated] = usePersistentState<boolean>('reminderDiscreet', false);
+  const ready = hydrated && reminderEnabledHydrated && reminderTimeHydrated && discreetHydrated;
 
   useEffect(() => {
-    if (!reminderEnabledHydrated || !reminderTimeHydrated) return; // wait for BOTH to hydrate
-    if (!reminderEnabled) return; // nothing to re-arm
-    (async () => {
-      // NON-prompting check — a launch effect must never surface a permission
-      // prompt unbidden.
+    if (!ready || !reminderEnabled) return;
+    // Debounced: logging a stack writes several doses in a row; plan once.
+    const t = setTimeout(async () => {
+      // NON-prompting check — this path must never surface a permission prompt.
       const granted = await hasNotificationPermission();
       if (!granted) {
         // Permission was revoked externally — honor the no-lying-toggle
@@ -228,13 +232,15 @@ function ReminderRearm() {
         await cancelDailyReminder();
         return;
       }
-      const [h, m] = reminderTime.split(':');
-      await scheduleDailyReminder(parseInt(h, 10), parseInt(m, 10)); // idempotent (cancel-then-schedule)
-    })();
-    // Launch-only: deps are the hydration flags, NOT reminderTime — settings.tsx
-    // owns in-session reschedule, so this fires once per launch after hydration.
+      const [h, m] = reminderTime.split(':').map((x) => parseInt(x, 10));
+      const hour = Number.isFinite(h) ? h : 9;
+      const minute = Number.isFinite(m) ? m : 0;
+      await scheduleReminderPlan(planReminders(protocols, doses, { hour, minute, discreet }), { hour, minute });
+    }, 800);
+    return () => clearTimeout(t);
+    // setReminderEnabled is stable; everything that changes the plan is listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reminderEnabledHydrated, reminderTimeHydrated]);
+  }, [ready, reminderEnabled, reminderTime, discreet, doses, protocols]);
 
   return null;
 }
