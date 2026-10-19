@@ -33,8 +33,10 @@ import {
 } from '../../lib/lifts';
 import { localDateStr } from '../../lib/dates';
 import { useAppData } from '../../lib/AppDataContext';
-import { rememberedBar, routeFor } from '../../lib/liftLoaders';
+import { rememberedBar, routeFor, setupFieldsFor, type LoaderKind } from '../../lib/liftLoaders';
 import { barsFor, barbellTotal, plateUnit, splitBarbell, splitPerSide } from '../../lib/plates';
+import { AssistLoader, ASSIST_STEPS, snapAssist } from './AssistLoader';
+import { MachineSetupCard } from './MachineSetupCard';
 import { BarbellLoader, type LoadedPlate } from './BarbellLoader';
 import { DumbbellLoader } from './DumbbellLoader';
 import { HornLoader } from './HornLoader';
@@ -349,7 +351,7 @@ export function LogLiftSheet({
   onDelete?: () => void;
 }) {
   const { colors } = useTheme();
-  const { machineSetups, setMachineSetups } = useAppData();
+  const { machineSetups, setMachineSetups, weights, setWeights } = useAppData();
   const isImperial = unitSystem === 'imperial';
   const unitP = plateUnit(unitSystem);
   const weightUnit = isImperial ? 'lb' : 'kg';
@@ -366,13 +368,16 @@ export function LogLiftSheet({
   const lastSessionOf = (id: string) => history.filter((s) => s.exerciseId === id).sort(byNewest)[0];
   // The set that best shows the session: its heaviest.
   const topSet = (s: LiftSession | undefined) => (s ? topSetOf(s.sets) : undefined);
-  const fmtSet = (x: LiftSet) => (x.weight > 0 ? `${shown(x.weight)}×${x.reps}` : `bw×${x.reps}`);
+  // An assisted set reads by its counterweight ("−60×8"): that's the number
+  // you set on the machine.
+  const fmtSet = (x: LiftSet) =>
+    x.assist != null ? `−${shown(x.assist)}×${x.reps}` : x.weight > 0 ? `${shown(x.weight)}×${x.reps}` : `bw×${x.reps}`;
 
   const [exerciseId, setExerciseId] = useState(initial?.exerciseId ?? startExerciseId ?? history.slice().sort(byNewest)[0]?.exerciseId ?? 'bench');
   const [date, setDate] = useState(initial?.date ?? todayStr());
   // Committed sets, in display units.
-  const [sets, setSets] = useState<{ weight: number; reps: number }[]>(
-    initial ? initial.sets.map((x) => ({ weight: shown(x.weight), reps: x.reps })) : [],
+  const [sets, setSets] = useState<{ weight: number; reps: number; assist?: number }[]>(
+    initial ? initial.sets.map((x) => ({ weight: shown(x.weight), reps: x.reps, ...(x.assist != null ? { assist: shown(x.assist) } : {}) })) : [],
   );
   // The set being built. Starts from the last set logged, or last time's top set.
   const seed = (id: string) => {
@@ -434,6 +439,25 @@ export function LogLiftSheet({
     () => (startW > 0 && loaderFor(startEx) === 'plates' ? asHorn(startW) : null) ?? [],
   );
   const [sledOn, setSledOn] = useState(false);
+  // Assisted machines: the counterweight (display unit). Editing restores the
+  // last set's; a new log starts from last time's, else half the stack.
+  const assistSeed = (id: string) => {
+    const t = topSet(lastSessionOf(id));
+    return t?.assist != null ? snapAssist(unitP, shown(t.assist)) : ASSIST_STEPS[unitP].step * 6;
+  };
+  const [assist, setAssist] = useState(() => {
+    const last = initial?.sets[initial.sets.length - 1];
+    return last?.assist != null ? snapAssist(unitP, shown(last.assist)) : assistSeed(startEx);
+  });
+  // Body weight for the session: the latest entry on or before the date, else
+  // the latest there is, else what gets typed into the loader (and logged).
+  const [bwTyped, setBwTyped] = useState<number | null>(null);
+  const bwEntry = (() => {
+    const sorted = weights.slice().sort((a, b) => a.date.localeCompare(b.date));
+    return sorted.filter((w) => w.date <= date).pop() ?? sorted.pop();
+  })();
+  const bodyWeight = bwTyped ?? (bwEntry ? shown(bwEntry.kg) : null);
+  const bodyWeightDate = bwTyped == null && bwEntry ? bwEntry.date.slice(5).replace('-', '/') : undefined;
   // Can the current loader make this total exactly?
   const canMake = (id: string, w: number, b = bar) =>
     loaderFor(id) === 'barbell'
@@ -510,6 +534,7 @@ export function LogLiftSheet({
   const onStack = loader === 'stack' && !typed;
   const onRack = loader === 'dumbbell';
   const onHorn = loader === 'plates' && !typed;
+  const onAssist = loader === 'assisted';
   const hornPlates = horn.reduce((sum, p) => sum + p.w, 0) * 2;
   const family = routeFor(exById(exerciseId), machineSetups[exerciseId]?.loader).family;
   const builderWeight = onBar
@@ -518,11 +543,15 @@ export function LogLiftSheet({
       ? stack.pin * stack.step + stack.addon
       : onHorn
         ? hornPlates + (sledOn ? SLED : 0)
-        : parseFloat(weightText);
+        : onAssist
+          ? bodyWeight != null
+            ? Math.max(0, Math.round((bodyWeight - assist) * 100) / 100)
+            : NaN
+          : parseFloat(weightText);
   const builderOk =
     reps > 0 &&
-    (onBar || onStack || onHorn ? builderWeight > 0 : isBodyweight ? weightText.trim() === '' || !isNaN(builderWeight) : builderWeight > 0);
-  const builderSet = { weight: isNaN(builderWeight) ? 0 : builderWeight, reps };
+    (onBar || onStack || onHorn || onAssist ? builderWeight > 0 : isBodyweight ? weightText.trim() === '' || !isNaN(builderWeight) : builderWeight > 0);
+  const builderSet = { weight: isNaN(builderWeight) ? 0 : builderWeight, reps, ...(onAssist ? { assist } : {}) };
 
   // PRs are judged against every other session of this exercise.
   const priorBestKg = Math.max(
@@ -557,13 +586,19 @@ export function LogLiftSheet({
       if (h) setHorn(h);
       setSledOn(false);
       setTyped(!h);
+    } else if (kind === 'assisted') {
+      // The load is body weight minus the counterweight: back out the assist.
+      if (bodyWeight != null && w > 0) setAssist(snapAssist(unitP, bodyWeight - w));
+      setTyped(false);
     } else {
       setTyped(false);
     }
   }
-  const load = (w: number, r: number) => {
+  // `a` is an assisted set's counterweight (display unit), which beats `w`.
+  const load = (w: number, r: number, a?: number) => {
     haptic('tick');
-    applyWeight(w);
+    if (a != null && loaderFor(exerciseId) === 'assisted') setAssist(snapAssist(unitP, a));
+    else applyWeight(w);
     setReps(r);
   };
   const nudgeWeight = (dir: 1 | -1) => {
@@ -584,6 +619,7 @@ export function LogLiftSheet({
   const validSets: LiftSet[] = toSave.map((x) => ({
     weight: parseFloat(toKg(x.weight).toFixed(2)),
     reps: x.reps,
+    ...(x.assist != null ? { assist: parseFloat(toKg(x.assist).toFixed(2)) } : {}),
   }));
   const canSave = validSets.length > 0;
   const previewBest = sessionBest1RM(validSets);
@@ -614,14 +650,55 @@ export function LogLiftSheet({
         [exerciseId]: { ...prev[exerciseId], settings: prev[exerciseId]?.settings ?? {}, stackStep: stack.step, updatedAt: new Date().toISOString() },
       }));
     }
+    // A body weight typed into the assisted loader is a real reading: it goes
+    // into the Body log for the session's date (one entry per day).
+    if (onAssist && bwTyped != null) {
+      const kg = parseFloat(toKg(bwTyped).toFixed(2));
+      setWeights((prev) => [...prev.filter((w) => w.date !== date), { date, kg }].sort((a, b) => a.date.localeCompare(b.date)));
+    }
     onSave({ date, exerciseId, sets: validSets, notes });
+  };
+
+  // The machine's own card: named settings, and the type switch for gyms
+  // whose version differs. Both save straight away; they're preferences.
+  const setupFields = setupFieldsFor(family);
+  const saveSettings = (settings: Record<string, number | string>) =>
+    setMachineSetups((prev) => ({
+      ...prev,
+      [exerciseId]: { ...prev[exerciseId], settings, updatedAt: new Date().toISOString() },
+    }));
+  const switchLoader = (kind: LoaderKind) => {
+    if (kind === loader) return;
+    haptic('tick');
+    setMachineSetups((prev) => ({
+      ...prev,
+      [exerciseId]: { ...prev[exerciseId], settings: prev[exerciseId]?.settings ?? {}, loader: kind, updatedAt: new Date().toISOString() },
+    }));
+    // Carry the weight over so the other loader opens on the same number.
+    const w = isNaN(builderWeight) ? 0 : builderWeight;
+    setWeightText(w > 0 ? String(w) : '');
+    setTyped(false);
+    if (kind === 'barbell') {
+      const p = w > 0 ? asPlates(w, bar) : [];
+      if (p) setPlates(p);
+      else setTyped(true);
+    } else if (kind === 'stack') {
+      const next = w > 0 ? asStack(w, stepFor(exerciseId)) : { pin: 1, step: stepFor(exerciseId), addon: 0 };
+      if (next) setStack(next);
+      else setTyped(true);
+    } else if (kind === 'plates') {
+      const h = w > 0 ? asHorn(w) : [];
+      if (h) setHorn(h);
+      else setTyped(true);
+      setSledOn(false);
+    }
   };
 
   // Top right of every loader panel: PR pace when the set would beat your
   // best, otherwise the set's estimated 1RM.
   // One real step up on the loader in use: the next plate on a pin stack,
   // otherwise the smallest pair of plates (5 lb / 2.5 kg).
-  const goStep = loader === 'stack' ? stack.step : step;
+  const goStep = loader === 'stack' ? stack.step : loader === 'assisted' ? ASSIST_STEPS[unitP].step : step;
   const noteEl = prPace ? (
     <View
       style={{
@@ -642,7 +719,7 @@ export function LogLiftSheet({
       est. 1RM {Math.round(toDisplay(builderEst))} {weightUnit}
     </Text>
   ) : null;
-  const inPanel = onBar || onStack || onHorn || onRack;
+  const inPanel = onBar || onStack || onHorn || onRack || onAssist;
   const drawingEl = family ? <MachineDrawing family={family} name={exercise?.l ?? ''} caption={false} /> : null;
 
   const IS = {
@@ -1118,6 +1195,17 @@ export function LogLiftSheet({
                           }}
                           onSled={setSledOn}
                         />
+                      ) : onAssist ? (
+                        <AssistLoader
+                          unit={unitP}
+                          assist={assist}
+                          bodyWeight={bodyWeight}
+                          bodyWeightDate={bodyWeightDate}
+                          drawing={drawingEl}
+                          note={noteEl}
+                          onChange={setAssist}
+                          onBodyWeight={setBwTyped}
+                        />
                       ) : (
                         <DumbbellLoader
                           unit={unitP}
@@ -1234,6 +1322,19 @@ export function LogLiftSheet({
                     </View>
                   )}
 
+                  {/* The machine's named settings, and the type switch */}
+                  {(family || exercise?.equip === 'machine') && (
+                    <MachineSetupCard
+                      title={`${exercise?.l ?? 'Machine'} setup`}
+                      fields={setupFields}
+                      setup={machineSetups[exerciseId]}
+                      loader={loader}
+                      showType={loader === 'plates' || loader === 'stack' || (loader === 'barbell' && exercise?.equip === 'machine')}
+                      onSettings={saveSettings}
+                      onLoader={switchLoader}
+                    />
+                  )}
+
                   {/* Last time — repeat it, or go one step up */}
                   {lastTime && lastTop && (
                     <View
@@ -1257,7 +1358,7 @@ export function LogLiftSheet({
                         </Text>
                       </View>
                       <Pressable
-                        onPress={() => load(shown(lastTop.weight), lastTop.reps)}
+                        onPress={() => load(shown(lastTop.weight), lastTop.reps, lastTop.assist != null ? shown(lastTop.assist) : undefined)}
                         style={{
                           minHeight: 36,
                           paddingHorizontal: 10,
@@ -1269,10 +1370,28 @@ export function LogLiftSheet({
                         }}
                       >
                         <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
-                          {lastTop.weight > 0 ? `Load ${shown(lastTop.weight)}` : `Load ×${lastTop.reps}`}
+                          {lastTop.assist != null ? `Load −${shown(lastTop.assist)}` : lastTop.weight > 0 ? `Load ${shown(lastTop.weight)}` : `Load ×${lastTop.reps}`}
                         </Text>
                       </Pressable>
-                      {lastTop.weight > 0 && (
+                      {/* Assisted: a step up is LESS counterweight */}
+                      {lastTop.assist != null && onAssist ? (
+                        <Pressable
+                          onPress={() => load(0, lastTop.reps, Math.max(0, shown(lastTop.assist!) - goStep))}
+                          style={{
+                            minHeight: 36,
+                            paddingHorizontal: 10,
+                            borderRadius: 8,
+                            backgroundColor: colors.emDim,
+                            borderWidth: 1,
+                            borderColor: colors.emLine,
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.bold, color: colors.em }}>
+                            Go −{Math.max(0, shown(lastTop.assist!) - goStep)} ↑
+                          </Text>
+                        </Pressable>
+                      ) : lastTop.weight > 0 && lastTop.assist == null && (
                         <Pressable
                           onPress={() => load(Math.round((shown(lastTop.weight) + goStep) * 100) / 100, lastTop.reps)}
                           style={{
@@ -1356,10 +1475,12 @@ export function LogLiftSheet({
                       }}
                     >
                       {builderOk
-                        ? `Add set · ${builderSet.weight > 0 ? builderSet.weight : 'bw'} × ${reps}`
+                        ? `Add set · ${onAssist ? `−${assist} assist` : builderSet.weight > 0 ? builderSet.weight : 'bw'} × ${reps}`
                         : isBodyweight
                           ? 'Add set'
-                          : `Enter a weight in ${weightUnit}`}
+                          : onAssist
+                            ? 'Enter your body weight above'
+                            : `Enter a weight in ${weightUnit}`}
                     </Text>
                   </Pressable>
 
@@ -1368,7 +1489,7 @@ export function LogLiftSheet({
                       {setRows.map((x, i) => (
                         <Pressable
                           key={i}
-                          onPress={() => load(x.weight, x.reps)}
+                          onPress={() => load(x.weight, x.reps, x.assist)}
                           accessibilityHint="Loads this set into the builder"
                           style={{
                             flexDirection: 'row',
@@ -1401,7 +1522,10 @@ export function LogLiftSheet({
                             </Text>
                           </View>
                           <Text style={{ flex: 1, fontSize: 13, color: colors.white, fontFamily: fonts.mono, fontWeight: '800' }}>
-                            {x.weight > 0 ? x.weight : 'bw'} × {x.reps}
+                            {x.assist != null ? `−${x.assist} assist` : x.weight > 0 ? x.weight : 'bw'} × {x.reps}
+                            {x.assist != null && (
+                              <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '600' }}>  lifts {x.weight}</Text>
+                            )}
                           </Text>
                           {x.pr && (
                             <View
