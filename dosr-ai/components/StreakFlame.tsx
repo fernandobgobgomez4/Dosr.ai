@@ -54,10 +54,15 @@ const EASE_INK = Easing.bezier(0.65, 0, 0.35, 1);
 export function StreakFlame({
   count = 0,
   size = 56,
+  anchor = 'center',
   onPress,
 }: {
   count?: number;
   size?: number;
+  /** 'end' pins the flame to the right edge so it sits in the same spot lit
+   *  or dormant; the wide "Log your first dose" pill then grows leftward
+   *  instead of dragging the flame off to its middle. */
+  anchor?: 'center' | 'end';
   onPress?: () => void;
 }) {
   const { colors, themeKey } = useTheme();
@@ -104,7 +109,7 @@ export function StreakFlame({
     <Pressable
       onPress={onPress}
       accessibilityLabel={`${count}-day streak — ${tier.label}`}
-      style={{ alignItems: 'center' }}
+      style={{ alignItems: anchor === 'end' ? 'flex-end' : 'center' }}
     >
       <Animated.View style={[{ width: size, height: size, transformOrigin: '50% 86%' }, swayStyle]}>
         <Svg width={size} height={size} viewBox="0 0 100 100">
@@ -146,7 +151,7 @@ export function StreakFlame({
           <Text style={[styles.zeroLabel, { color: colors.em }]}>Log your first dose</Text>
         </View>
       ) : (
-        <View style={styles.countRow}>
+        <View style={[styles.countRow, anchor === 'end' && { width: size }]}>
           <AnimatedNumber
             value={count}
             style={[styles.countNum, { color: ink?.num ?? colors.white }]}
