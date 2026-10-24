@@ -245,7 +245,8 @@ export async function pullKitchen(userId: string): Promise<{ kitchen: Kitchen | 
   const k = data?.kitchen_v2 as unknown;
   if (!isObj(k)) return { kitchen: null };
   const arr = <T,>(v: unknown) => (Array.isArray(v) ? (v as T[]) : []);
-  return { kitchen: { pantry: arr(k.pantry), recipes: arr(k.recipes), grocery: arr(k.grocery), basket: arr(k.basket) } };
+  const planned = isObj(k.planned) ? (k.planned as Kitchen['planned']) : {};
+  return { kitchen: { pantry: arr(k.pantry), recipes: arr(k.recipes), grocery: arr(k.grocery), basket: arr(k.basket), planned } };
 }
 
 export async function pushKitchen(userId: string, kitchen: Kitchen): Promise<boolean> {

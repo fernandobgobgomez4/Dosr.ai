@@ -8,7 +8,7 @@ import { useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
 import { Header, RoundButton } from '../../components/water/parts';
-import { MacroBar, PlateArt, PrimaryButton, SecondaryButton, SoonTag, round } from '../../components/nutrition/ui';
+import { MacroBar, PlateArt, PrimaryButton, SecondaryButton, round } from '../../components/nutrition/ui';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
 import { MACROS, timeLabel, useNutrition, type MealState } from '../../lib/nutritionPlan';
@@ -112,10 +112,7 @@ export default function MealsScreen() {
       </ScrollView>
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 34, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.border, flexDirection: 'row', gap: 8 }}>
         <SecondaryButton label="+ Add a meal" onPress={() => router.push('/more/nutrition-goals')} style={{ flex: 1, height: 48 }} />
-        <View style={{ flex: 1, height: 48, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: 0.7 }}>
-          <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.mutedHi }}>Fill the rest</Text>
-          <SoonTag text="AI · Part 5" />
-        </View>
+        <PrimaryButton label="Fill the rest" onPress={() => router.push('/more/fill')} style={{ flex: 1, height: 48 }} />
       </View>
     </SafeAreaView>
   );

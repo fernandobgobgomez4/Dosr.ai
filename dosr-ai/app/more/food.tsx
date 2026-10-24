@@ -11,13 +11,16 @@ import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
 import { Card, Kicker, RoundButton, Segment } from '../../components/water/parts';
 import { WaterStrip } from '../../components/water/WaterStrip';
-import { MacroBar, MacroRows, PlateArt, PrimaryButton, round, useOnAccent } from '../../components/nutrition/ui';
+import { MacroBar, MacroRows, PlateArt, PrimaryButton, SecondaryButton, round, useOnAccent } from '../../components/nutrition/ui';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
 import { MACROS, timeLabel, useNutrition } from '../../lib/nutritionPlan';
 import { daysBetween, localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { WATER, fmt, useWater } from '../../lib/water';
+import { useKitchen } from '../../lib/kitchen';
+import { fromPlanned, logSized, sizedLabel, sumSized } from '../../lib/nutritionAi';
+import { useWinFeedback } from '../../components/winFeedback';
 
 export default function NutritionToday() {
   const router = useRouter();
@@ -54,6 +57,10 @@ export default function NutritionToday() {
             : 'On pace';
   const loggedMeals = meals.filter((m) => m.items.length > 0).map((m) => m.label);
   const up = meals.find((m) => m.status === 'now') ?? meals.find((m) => m.status !== 'done') ?? meals[meals.length - 1];
+  // Plan the week (Part 5): what's planned for the up-next meal, until it's logged.
+  const kitchen = useKitchen();
+  const win = useWinFeedback();
+  const plannedUp = up && !past && up.items.length === 0 ? fromPlanned(kitchen.planned[viewDate]?.[up.id] ?? [], kitchen.find, kitchen.recipes) : [];
 
   // The macro furthest from done in the up-next meal: "22 g carbs to go".
   const gap = up
@@ -227,13 +234,36 @@ export default function NutritionToday() {
                     {round(gap.g)} g {gap.m.l.toLowerCase()} to go
                   </Text>
                 )}
-                <PrimaryButton
-                  label={up.items.length ? 'Continue' : 'Build this plate'}
-                  onPress={() => router.push({ pathname: '/more/plate', params: { meal: up.id } })}
-                  style={{ height: 42 }}
-                />
+                {plannedUp.length === 0 && (
+                  <PrimaryButton
+                    label={up.items.length ? 'Continue' : 'Build this plate'}
+                    onPress={() => router.push({ pathname: '/more/plate', params: { meal: up.id } })}
+                    style={{ height: 42 }}
+                  />
+                )}
               </View>
             </View>
+            {plannedUp.length > 0 && (
+              <View style={{ gap: 8 }}>
+                <Text style={{ fontSize: 12, fontFamily: fonts.bold, color: colors.mutedHi }}>
+                  Planned · {round(sumSized(plannedUp).cal)} cal
+                </Text>
+                <Text style={{ fontSize: 13, lineHeight: 19, fontFamily: fonts.regular, color: colors.text }} numberOfLines={2}>
+                  {plannedUp.map(sizedLabel).join(' · ')}
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <PrimaryButton
+                    label="Log the plan"
+                    onPress={() => {
+                      logSized(plannedUp, up.id, n.addFood, kitchen.find);
+                      win.small({ title: `${up.label} logged`, icon: 'flame' });
+                    }}
+                    style={{ flex: 1, height: 42 }}
+                  />
+                  <SecondaryButton label="Change it" onPress={() => router.push({ pathname: '/more/plate', params: { meal: up.id } })} style={{ flex: 1, height: 42 }} />
+                </View>
+              </View>
+            )}
           </Pressable>
         )}
 

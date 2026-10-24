@@ -1081,6 +1081,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
             recipes: mergeById(cloud.recipes, kitchen.recipes),
             grocery: mergeById(cloud.grocery, kitchen.grocery),
             basket: Array.from(new Set([...cloud.basket, ...kitchen.basket])),
+            planned: { ...(cloud.planned ?? {}), ...(kitchen.planned ?? {}) },
           }
         : kitchen;
       setKitchen(merged);

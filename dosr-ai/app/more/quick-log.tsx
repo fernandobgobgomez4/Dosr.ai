@@ -1,8 +1,14 @@
 // Nutrition v2 — Quick log (canvas "Quick log"): type what you ate, check what
-// we matched, log it to a meal. Matching runs on the phone (lib/quickParse.ts);
-// voice and photo are AI and come in Part 5.
+// we matched, log it to a meal. Matching runs on the phone (lib/quickParse.ts).
+// Snap it (Part 5) sends a photo to the AI, which only NAMES the foods and
+// guesses grams; that comes back as a line of text and goes through the same
+// matcher, so the user sees and fixes it like anything typed. Voice is on hold.
 import React, { useMemo, useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
+import { useRevenueCat } from '../../lib/RevenueCatContext';
+import { AI_FAIL_TEXT, photoToText } from '../../lib/nutritionAi';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
@@ -32,6 +38,44 @@ export default function QuickLogScreen() {
   // Edits on top of the parse, keyed by the chunk's position.
   const [edits, setEdits] = useState<Record<number, Partial<Parsed> | null>>({});
   const [swap, setSwap] = useState<number | null>(null);
+  const [snap, setSnap] = useState<'idle' | 'busy' | { error: string; paywall?: boolean } | 'done'>('idle');
+  const { presentPaywall } = useRevenueCat();
+
+  // Camera first; no camera permission falls back to the photo library.
+  const snapIt = async () => {
+    haptic('light');
+    try {
+      const cam = await ImagePicker.requestCameraPermissionsAsync();
+      const res = cam.granted
+        ? await ImagePicker.launchCameraAsync({ quality: 0.7, mediaTypes: ['images'] })
+        : (await ImagePicker.requestMediaLibraryPermissionsAsync()).granted
+          ? await ImagePicker.launchImageLibraryAsync({ quality: 0.7, mediaTypes: ['images'] })
+          : null;
+      if (!res || res.canceled || !res.assets?.[0]) return;
+      setSnap('busy');
+      // 1024 px wide is plenty to tell rice from quinoa, and keeps the upload small.
+      const small = await ImageManipulator.manipulateAsync(res.assets[0].uri, [{ resize: { width: 1024 } }], {
+        compress: 0.7,
+        format: ImageManipulator.SaveFormat.JPEG,
+        base64: true,
+      });
+      const r = await photoToText(small.base64 ?? '', 'image/jpeg');
+      if (!r.ok) {
+        setSnap({ error: AI_FAIL_TEXT[r.reason], paywall: r.reason === 'free_limit' || r.reason === 'pro_required' });
+        return;
+      }
+      if (!r.data) {
+        setSnap({ error: "Couldn't spot any food in that photo. Try again closer up, or type it." });
+        return;
+      }
+      haptic('success');
+      setText((t) => (t.trim() ? `${t.trim()}, ${r.data}` : r.data));
+      setEdits({});
+      setSnap('done');
+    } catch {
+      setSnap({ error: 'Something went wrong with that photo. Try again, or type it.' });
+    }
+  };
 
   const parsed = useMemo(() => parseQuickLog(text, nutritionCustomFoods), [text, nutritionCustomFoods]);
   const items = parsed
@@ -85,14 +129,31 @@ export default function QuickLogScreen() {
           style={{ minHeight: 96, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: text ? colors.em : colors.border, padding: 14, color: colors.white, fontFamily: fonts.bold, fontSize: 15, lineHeight: 22, textAlignVertical: 'top' }}
         />
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10 }}>
-          {(['Say it', 'Snap it'] as const).map((l) => (
-            <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.border, opacity: 0.6 }}>
-              <Icon name={l === 'Say it' ? 'msg' : 'camera'} size={14} color={colors.mutedHi} strokeWidth={2} />
-              <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, color: colors.mutedHi }}>{l}</Text>
-              <SoonTag text="AI · Part 5" />
-            </View>
-          ))}
+          <Pressable
+            onPress={snapIt}
+            disabled={snap === 'busy'}
+            accessibilityRole="button"
+            accessibilityLabel="Snap a photo of your food"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 7, height: 40, paddingHorizontal: 14, borderRadius: 11, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine }}
+          >
+            {snap === 'busy' ? <ActivityIndicator size="small" color={colors.em} /> : <Icon name="camera" size={15} color={colors.em} strokeWidth={2} />}
+            <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>{snap === 'busy' ? 'Looking…' : 'Snap it'}</Text>
+          </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 12, borderRadius: 11, borderWidth: 1, borderColor: colors.border, opacity: 0.55 }}>
+            <Icon name="msg" size={14} color={colors.mutedHi} strokeWidth={2} />
+            <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, color: colors.mutedHi }}>Say it</Text>
+            <SoonTag text="On hold" />
+          </View>
         </View>
+        {snap === 'done' && (
+          <Text style={{ fontSize: 12, fontFamily: fonts.regular, color: colors.mutedHi, textAlign: 'center' }}>From your photo. Sizes are estimates, so check them.</Text>
+        )}
+        {typeof snap === 'object' && (
+          <View style={{ alignItems: 'center', gap: 8 }}>
+            <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.text, textAlign: 'center' }}>{snap.error}</Text>
+            {snap.paywall && <PrimaryButton label="See Pro" onPress={() => presentPaywall()} style={{ height: 40, alignSelf: 'stretch' }} />}
+          </View>
+        )}
 
         {items.length > 0 && (
           <>

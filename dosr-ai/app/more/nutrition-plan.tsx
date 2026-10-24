@@ -14,6 +14,7 @@ import { fonts } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
 import { PHASES, useNutrition } from '../../lib/nutritionPlan';
 import { useKitchen } from '../../lib/kitchen';
+import { localDateStr } from '../../lib/dates';
 
 const LB = 2.20462;
 
@@ -34,10 +35,8 @@ export default function NutritionPlanScreen() {
     { title: 'Recipes', sub: kitchen.recipes.length ? `${kitchen.recipes.length} saved · ${makeable} makeable now` : 'Meals you make, logged in one tap', to: '/more/recipes' as const },
     { title: 'Grocery', sub: kitchen.grocery.length ? `${kitchen.grocery.length} to buy` : 'Restocks and recipe ingredients', to: '/more/grocery' as const },
   ];
-  const later: [string, string, string][] = [
-    ['This week', 'Every day as a bar against your target', 'Soon'],
-    ['Plan the week', 'Fill the days ahead from your recipes and pantry', 'AI · Part 5'],
-  ];
+  const later: [string, string, string][] = [['This week', 'Every day as a bar against your target', 'Soon']];
+  const plannedAhead = Object.keys(kitchen.planned).filter((d) => d >= localDateStr() && Object.keys(kitchen.planned[d] ?? {}).length).length;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
@@ -87,6 +86,18 @@ export default function NutritionPlanScreen() {
               {round(n.targets.cal).toLocaleString()} cal · P {round(n.targets.p)} · C {round(n.targets.c)} · F {round(n.targets.f)}
             </Text>
           </Card>
+        </Pressable>
+
+        <Pressable onPress={() => router.push('/more/plan-week')} accessibilityRole="button" feel="dim">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 14.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>Plan the week</Text>
+              <Text style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.mutedHi }}>
+                {plannedAhead ? `${plannedAhead} day${plannedAhead === 1 ? '' : 's'} planned ahead` : 'Meals for the days ahead, from your foods and recipes'}
+              </Text>
+            </View>
+            <Icon name="chevR" size={15} color={colors.muted} strokeWidth={2.2} />
+          </View>
         </Pressable>
 
         <Kicker text="Kitchen" />

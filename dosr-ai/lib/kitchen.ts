@@ -59,8 +59,13 @@ export type GroceryItem = { id: string; name: string; foodId?: string; amount?: 
 /** What the list screen shows: stored items plus the live restocks. */
 export type GroceryRow = GroceryItem & { source: 'restock' | 'recipe' | 'mine'; pantryId?: string };
 
-export type Kitchen = { pantry: PantryItem[]; recipes: Recipe[]; grocery: GroceryItem[]; basket: string[] };
-export const EMPTY_KITCHEN: Kitchen = { pantry: [], recipes: [], grocery: [], basket: [] };
+/** One planned item: a food in base servings, or a recipe in servings. */
+export type PlannedEntry = { foodId?: string; recipeId?: string; servings: number };
+/** The approved week (Plan the week, Part 5): date → meal id → items. */
+export type Planned = Record<string, Record<string, PlannedEntry[]>>;
+
+export type Kitchen = { pantry: PantryItem[]; recipes: Recipe[]; grocery: GroceryItem[]; basket: string[]; planned?: Planned };
+export const EMPTY_KITCHEN: Kitchen = { pantry: [], recipes: [], grocery: [], basket: [], planned: {} };
 export const KITCHEN_KEY = 'kitchen_v2';
 
 const uid = (p: string) => `${p}${Date.now().toString(36)}${Math.round(Math.random() * 1e4).toString(36)}`;
@@ -281,7 +286,63 @@ export function useKitchen() {
     return moved;
   }, [setK, byId]);
 
+  // ── Planned days (Part 5) ──
+  const planned: Planned = useMemo(() => k.planned ?? {}, [k.planned]);
+  const savePlanned = useCallback(
+    (days: Planned) =>
+      setK((s) => {
+        // Keep the last week and everything ahead; older days are history nobody reads.
+        const cutoff = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
+        const merged: Planned = { ...(s.planned ?? {}), ...days };
+        for (const d of Object.keys(merged)) if (d < cutoff) delete merged[d];
+        return { ...s, planned: merged };
+      }),
+    [setK],
+  );
+  const clearPlannedMeal = useCallback(
+    (date: string, mealId: string) =>
+      setK((s) => {
+        const day = { ...((s.planned ?? {})[date] ?? {}) };
+        delete day[mealId];
+        return { ...s, planned: { ...(s.planned ?? {}), [date]: day } };
+      }),
+    [setK],
+  );
+  /** Grocery list gets every planned food (and recipe ingredient) the pantry doesn't have. */
+  const addPlannedToGrocery = useCallback(
+    (days: Planned) => {
+      const foods = new Map<string, Food>();
+      for (const meals of Object.values(days))
+        for (const entries of Object.values(meals))
+          for (const e of entries) {
+            if (e.foodId) {
+              const f = byId.get(e.foodId);
+              if (f) foods.set(f.id, f);
+            } else if (e.recipeId) {
+              const r = k.recipes.find((x) => x.id === e.recipeId);
+              for (const ing of r?.ingredients ?? []) {
+                const f = byId.get(ing.foodId);
+                if (f) foods.set(f.id, f);
+              }
+            }
+          }
+      const add: GroceryItem[] = [];
+      for (const f of foods.values()) {
+        const p = k.pantry.find((i) => sameThing(i, f));
+        if ((p && p.status !== 'out') || k.grocery.some((g) => g.foodId === f.id)) continue;
+        add.push({ id: uid('g'), name: shortName(f.name), foodId: f.id, aisle: aisleOf(f), addedAt: Date.now() });
+      }
+      setK((s) => ({ ...s, grocery: [...s.grocery, ...add.filter((a) => !s.grocery.some((g) => g.foodId === a.foodId))] }));
+      return add.length;
+    },
+    [byId, k.recipes, k.pantry, k.grocery, setK],
+  );
+
   return {
+    planned,
+    savePlanned,
+    clearPlannedMeal,
+    addPlannedToGrocery,
     pantry: k.pantry,
     recipes: k.recipes,
     grocery: groceryRows,

@@ -1,0 +1,214 @@
+// Nutrition v2 Part 5 — the AI, client side. Talks to the `nutrition-ai` Edge
+// Function (supabase/functions/nutrition-ai) and turns its answers into things
+// the app already knows how to log.
+//
+//   photo  → a line of text for Quick log ("180 g white rice, 170 g chicken…"),
+//            so the on-phone parser does the matching and the user can fix it
+//   fill   → sized foods for the meals left today
+//   week   → sized foods per day per meal, stored as the plan (Kitchen.planned)
+//
+// The model only picks; sizeMeal() below does every gram, against the targets.
+import { supabase } from './supabase';
+import { portionMult, type Food } from './foods';
+import { MACROS, ZERO, addTotals, dominantMacro, totalsOf, type Macro, type MealState, type Totals } from './nutritionPlan';
+import { recipeTotals, starterFoods, SHELVES, type Kitchen, type PlannedEntry, type Recipe } from './kitchen';
+
+export type AiFail = 'pro_required' | 'free_limit' | 'daily_limit' | 'too_large' | 'unavailable';
+type AiResult<T> = { ok: true; data: T } | { ok: false; reason: AiFail };
+
+export const AI_FAIL_TEXT: Record<AiFail, string> = {
+  pro_required: 'This is a Pro feature.',
+  free_limit: "You've used today's free photo log. Pro gets 10 a day.",
+  daily_limit: "That's today's limit. It resets tomorrow.",
+  too_large: 'That photo is too big. Try another.',
+  unavailable: "Couldn't reach the AI right now. Try again in a bit.",
+};
+
+async function call<T>(body: Record<string, unknown>): Promise<AiResult<T>> {
+  try {
+    const { data, error } = await supabase.functions.invoke('nutrition-ai', { body });
+    if (error) {
+      console.warn('[nutritionAi] function error:', error.message);
+      return { ok: false, reason: 'unavailable' };
+    }
+    const d = data as Record<string, unknown> & { reason?: AiFail };
+    if (d?.reason) return { ok: false, reason: d.reason };
+    if (d?.error) return { ok: false, reason: 'unavailable' };
+    return { ok: true, data: d as T };
+  } catch (e) {
+    console.warn('[nutritionAi] call failed:', e instanceof Error ? e.message : e);
+    return { ok: false, reason: 'unavailable' };
+  }
+}
+
+// ── Photo ────────────────────────────────────────────────────────────────────
+/** What's on the plate, as a Quick log line. Empty string = no food seen. */
+export async function photoToText(base64: string, mime = 'image/jpeg'): Promise<AiResult<string>> {
+  const r = await call<{ items: { name: string; grams: number }[] }>({ task: 'photo', image: base64, mime });
+  if (!r.ok) return r;
+  const line = (r.data.items ?? []).map((i) => (i.grams > 0 ? `${i.grams} g ${i.name}` : i.name)).join(', ');
+  return { ok: true, data: line };
+}
+
+// ── Sizing (no AI) ───────────────────────────────────────────────────────────
+type AiPick = { foodId?: string; recipeId?: string };
+type KitchenLike = Pick<Kitchen, 'pantry' | 'recipes'>;
+export type Sized = PlannedEntry & { food?: Food; recipe?: Recipe; t: Totals };
+
+const ORDER: Macro[] = ['p', 'c', 'f'];
+const MAX_PORTIONS = 4;
+
+/**
+ * Turn picks into amounts for one meal's target. Recipes go in at one serving.
+ * Then foods are sized macro by macro (protein first, since it moves the most),
+ * each covering its share of what's still missing after everything before it.
+ * Light extras (veg, a sauce) stay at one portion.
+ */
+export function sizeMeal(target: Totals, picks: AiPick[], find: (id: string) => Food | undefined, recipes: Recipe[]): Sized[] {
+  const out: Sized[] = [];
+  let have: Totals = { ...ZERO };
+  for (const p of picks) {
+    if (!p.recipeId) continue;
+    const r = recipes.find((x) => x.id === p.recipeId);
+    if (!r) continue;
+    const t = recipeTotals(r, find).perServing;
+    out.push({ recipeId: r.id, servings: 1, recipe: r, t });
+    have = addTotals(have, t);
+  }
+  const foods = picks.flatMap((p) => (p.foodId ? [find(p.foodId)] : [])).filter((f): f is Food => !!f);
+  const light = foods.filter((f) => f.cal * portionMult(f) < 60);
+  for (const f of light) {
+    const s = portionMult(f);
+    out.push({ foodId: f.id, servings: s, food: f, t: totalsOf(f, s) });
+    have = addTotals(have, totalsOf(f, s));
+  }
+  for (const m of ORDER) {
+    const group = foods.filter((f) => !light.includes(f) && dominantMacro(f) === m);
+    if (!group.length) continue;
+    const need = Math.max(0, target[m] - have[m]) / group.length;
+    for (const f of group) {
+      const per = f[m] * portionMult(f);
+      if (per <= 0) continue;
+      const portions = Math.min(MAX_PORTIONS, Math.max(0.5, Math.round((need / per) * 2) / 2));
+      const s = portions * portionMult(f);
+      out.push({ foodId: f.id, servings: s, food: f, t: totalsOf(f, s) });
+      have = addTotals(have, totalsOf(f, s));
+    }
+  }
+  return out;
+}
+
+export const sumSized = (xs: Sized[]) => xs.reduce((s, x) => addTotals(s, x.t), { ...ZERO });
+
+// ── Menu sent to the model ───────────────────────────────────────────────────
+// Foods the user actually eats first, then what's in the pantry, then a few
+// staples per shelf so a new account still gets a real plan. Ids only.
+function menuFoods(recent: Food[], favorites: string[], kitchen: KitchenLike, find: (id: string) => Food | undefined) {
+  const seen = new Set<string>();
+  const out: Food[] = [];
+  const push = (f: Food | undefined) => {
+    if (!f || seen.has(f.id) || f.cal <= 0) return;
+    seen.add(f.id);
+    out.push(f);
+  };
+  recent.slice(0, 30).forEach(push);
+  favorites.forEach((id) => push(find(id)));
+  kitchen.pantry.filter((i) => i.status !== 'out' && i.foodId).forEach((i) => push(find(i.foodId!)));
+  SHELVES.forEach((s) => starterFoods(s.id).forEach(push));
+  return out.slice(0, 80).map((f) => ({ id: f.id, name: f.name, serv: f.serv, cal: Math.round(f.cal), p: f.p, c: f.c, f: f.f }));
+}
+const menuRecipes = (kitchen: KitchenLike, find: (id: string) => Food | undefined) =>
+  kitchen.recipes.filter((r) => r.ingredients.length).map((r) => ({ id: r.id, name: r.name, perServing: recipeTotals(r, find).perServing }));
+const pantryNames = (kitchen: KitchenLike) => kitchen.pantry.filter((i) => i.status !== 'out').map((i) => i.name);
+
+const left = (m: MealState): Totals => {
+  const r = { ...ZERO };
+  for (const k of ['cal', ...MACROS.map((x) => x.k)] as (keyof Totals)[]) r[k] = Math.max(0, Math.round(m.target[k] - m.eaten[k]));
+  return r;
+};
+
+type Ctx = { recent: Food[]; favorites: string[]; kitchen: KitchenLike; find: (id: string) => Food | undefined };
+
+// ── Fill the rest of today ───────────────────────────────────────────────────
+export async function fillToday(meals: MealState[], ctx: Ctx): Promise<AiResult<Record<string, Sized[]>>> {
+  const open = meals.filter((m) => m.status !== 'done' && m.target.cal - m.eaten.cal > 80);
+  if (!open.length) return { ok: true, data: {} };
+  const r = await call<{ meals: { mealId: string; picks: AiPick[] }[] }>({
+    task: 'fill',
+    meals: open.map((m) => ({ id: m.id, label: m.label, time: m.time, target: left(m) })),
+    foods: menuFoods(ctx.recent, ctx.favorites, ctx.kitchen, ctx.find),
+    recipes: menuRecipes(ctx.kitchen, ctx.find),
+    pantry: pantryNames(ctx.kitchen),
+  });
+  if (!r.ok) return r;
+  const out: Record<string, Sized[]> = {};
+  for (const m of r.data.meals ?? []) {
+    const meal = open.find((x) => x.id === m.mealId);
+    if (meal) out[meal.id] = sizeMeal(left(meal), m.picks, ctx.find, ctx.kitchen.recipes);
+  }
+  return { ok: true, data: out };
+}
+
+// ── Plan the week ────────────────────────────────────────────────────────────
+export type WeekDay = { date: string; meals: { id: string; label: string; time: string; target: Totals }[] };
+export async function planDays(
+  days: WeekDay[],
+  style: 'meal prep' | 'quick' | 'variety',
+  notes: string,
+  ctx: Ctx,
+): Promise<AiResult<Record<string, Record<string, Sized[]>>>> {
+  const r = await call<{ days: { date: string; meals: { mealId: string; picks: AiPick[] }[] }[] }>({
+    task: 'week',
+    days: days.map((d) => ({ date: d.date, meals: d.meals.map((m) => ({ ...m, target: { cal: Math.round(m.target.cal), p: Math.round(m.target.p), c: Math.round(m.target.c), f: Math.round(m.target.f) } })) })),
+    style,
+    notes,
+    foods: menuFoods(ctx.recent, ctx.favorites, ctx.kitchen, ctx.find),
+    recipes: menuRecipes(ctx.kitchen, ctx.find),
+    pantry: pantryNames(ctx.kitchen),
+  });
+  if (!r.ok) return r;
+  const out: Record<string, Record<string, Sized[]>> = {};
+  for (const d of r.data.days ?? []) {
+    const day = days.find((x) => x.date === d.date);
+    if (!day) continue;
+    out[day.date] = {};
+    for (const m of d.meals) {
+      const meal = day.meals.find((x) => x.id === m.mealId);
+      if (meal) out[day.date][meal.id] = sizeMeal(meal.target, m.picks, ctx.find, ctx.kitchen.recipes);
+    }
+  }
+  return { ok: true, data: out };
+}
+
+/** Strip the looked-up objects for storage. */
+export const toPlanned = (xs: Sized[]): PlannedEntry[] =>
+  xs.map((x) => (x.recipeId ? { recipeId: x.recipeId, servings: x.servings } : { foodId: x.foodId!, servings: x.servings }));
+
+/** Back from storage: look things up again (a deleted recipe or food drops out). */
+export function fromPlanned(xs: PlannedEntry[], find: (id: string) => Food | undefined, recipes: Recipe[]): Sized[] {
+  return xs.flatMap((x): Sized[] => {
+    if (x.recipeId) {
+      const r = recipes.find((y) => y.id === x.recipeId);
+      if (!r) return [];
+      const t = recipeTotals(r, find).perServing;
+      return [{ ...x, recipe: r, t: { cal: t.cal * x.servings, p: t.p * x.servings, c: t.c * x.servings, f: t.f * x.servings } }];
+    }
+    const f = x.foodId ? find(x.foodId) : undefined;
+    return f ? [{ ...x, food: f, t: totalsOf(f, x.servings) }] : [];
+  });
+}
+
+/** Log sized entries into a meal: foods as-is, recipes as their ingredients, scaled. */
+export function logSized(xs: Sized[], mealId: string, addFood: (f: Food, meal: string, servings: number) => void, find: (id: string) => Food | undefined) {
+  for (const x of xs) {
+    if (x.food) addFood(x.food, mealId, x.servings);
+    else if (x.recipe) {
+      for (const ing of x.recipe.ingredients) {
+        const f = find(ing.foodId);
+        if (f) addFood(f, mealId, (ing.amount / Math.max(1, x.recipe.servings)) * x.servings);
+      }
+    }
+  }
+}
+
+export const sizedLabel = (x: Sized) => x.recipe?.name ?? x.food?.name.replace(/\s*\(.*?\)/g, '') ?? '';
