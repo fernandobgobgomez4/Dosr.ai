@@ -32,3 +32,36 @@ export function amountLabel(food: Food, servings: number, short = false) {
 export function stepOf(food: Food) {
   return portionMult(food) * 0.5;
 }
+
+/** Portions of `food` that cover `gap` grams of `macro`, to the nearest half. */
+export function portionsFor(food: Food, macro: 'p' | 'c' | 'f', gap: number) {
+  const per = food[macro] * portionMult(food);
+  if (per <= 0) return 0;
+  return Math.max(0.5, Math.round((gap / per) * 2) / 2);
+}
+
+export type Fill = { f: Food; portions: number; servings: number; got: number };
+
+/**
+ * The foods that best fill what's left of a macro, sized: close to the gap, light
+ * on everything else, and the user's own recent foods first. `pool` is searched
+ * in order; the first `recentCount` of it are recent foods.
+ */
+export function fillSuggestions(pool: Food[], macro: 'p' | 'c' | 'f', gap: number, recentCount: number, limit = 3, kcal = macro === 'f' ? 9 : 4): Fill[] {
+  if (gap < 3) return [];
+  const seen = new Set<string>();
+  return pool
+    .filter((f) => (seen.has(f.id) ? false : (seen.add(f.id), true)))
+    .map((f, i) => {
+      const portions = portionsFor(f, macro, gap);
+      const servings = portions * portionMult(f);
+      const got = f[macro] * servings;
+      const otherCal = f.cal * servings - got * kcal;
+      const bonus = i < recentCount ? 8 : 0; // foods you actually eat first
+      return { f, portions, servings, got, score: Math.abs(got - gap) + otherCal / 25 - bonus };
+    })
+    .filter((x) => x.portions > 0 && x.portions <= 3)
+    .sort((a, b) => a.score - b.score)
+    .slice(0, limit)
+    .map(({ f, portions, servings, got }) => ({ f, portions, servings, got }));
+}

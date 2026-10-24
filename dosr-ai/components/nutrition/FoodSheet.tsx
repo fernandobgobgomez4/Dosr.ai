@@ -17,7 +17,7 @@ import { isBarcode, lookupBarcodeFood, searchFoodDatabase } from '../../lib/food
 import { MACROS, dominantMacro, macroOf, type Macro, type Totals } from '../../lib/nutritionPlan';
 import { PrimaryButton, round, useOnAccent } from './ui';
 import { recipeTotals, useKitchen, type Recipe } from '../../lib/kitchen';
-import { amountLabel } from './amount';
+import { amountLabel, fillSuggestions } from './amount';
 
 type Props = {
   mealLabel: string;
@@ -39,13 +39,6 @@ type Props = {
 };
 
 const STEPS = [0.5, 1, 1.5, 2];
-
-/** Portions of `food` that cover `gap` grams of `macro`, to the nearest half. */
-function portionsFor(food: Food, macro: Macro, gap: number) {
-  const per = food[macro] * portionMult(food);
-  if (per <= 0) return 0;
-  return Math.max(0.5, Math.round((gap / per) * 2) / 2);
-}
 
 export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recent, favorites, onClose, onAdd, startOnScan, addLabel, pickOnly, onAddRecipe }: Props) {
   const { colors } = useTheme();
@@ -96,25 +89,11 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
   const inMacro = (f: Food) => dominantMacro(f) === macro && f[macro] > 0;
   const favFoods = useMemo(() => FOOD_DB.filter((f) => favorites.includes(f.id)), [favorites]);
 
-  const fills = useMemo(() => {
-    if (gap < 3) return [];
-    const pool = [...recent, ...favFoods, ...FOOD_DB].filter(inMacro);
-    const seen = new Set<string>();
-    return pool
-      .filter((f) => (seen.has(f.id) ? false : (seen.add(f.id), true)))
-      .map((f, i) => {
-        const portions = portionsFor(f, macro, gap);
-        const servings = portions * portionMult(f);
-        const got = f[macro] * servings;
-        const otherCal = f.cal * servings - got * m.kcal;
-        const bonus = i < recent.length ? 8 : 0; // foods you actually eat first
-        return { f, portions, servings, got, score: Math.abs(got - gap) + otherCal / 25 - bonus };
-      })
-      .filter((x) => x.portions <= 3)
-      .sort((a, b) => a.score - b.score)
-      .slice(0, 3);
+  const fills = useMemo(
+    () => fillSuggestions([...recent, ...favFoods, ...FOOD_DB].filter(inMacro), macro, gap, recent.length),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [macro, gap, recent, favFoods]);
+    [macro, gap, recent, favFoods],
+  );
 
   // Pantry foods that are in this macro and not out.
   const pantryFoods = useMemo(

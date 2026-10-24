@@ -1,9 +1,12 @@
 // Nutrition v2 — the Plate (canvas "Plate"): one meal, split by macro.
 // The plate shows how much of each macro this meal is planned to have and how
-// much is on it; tap a macro to see its foods, step them up or down, and add
-// more from the food panel. ?meal=<plan meal id>&date=<YYYY-MM-DD, past days>
-import React, { useState } from 'react';
+// much is on it; tap a macro to see its foods, step them up or down, drag (or
+// tap) a sized food from the tray onto the plate, or add anything from the food
+// panel. ?meal=<plan meal id>&date=<YYYY-MM-DD, past days>
+import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
@@ -12,7 +15,9 @@ import { Card, Header } from '../../components/water/parts';
 import { MacroDot, PlateArt, PrimaryButton, round, useOnAccent } from '../../components/nutrition/ui';
 import { FoodSheet } from '../../components/nutrition/FoodSheet';
 import { useKitchen } from '../../lib/kitchen';
-import { amountLabel, stepOf } from '../../components/nutrition/amount';
+import { PlateTray, usePlateDrop, type TrayItem } from '../../components/nutrition/PlateTray';
+import { amountLabel, fillSuggestions, stepOf } from '../../components/nutrition/amount';
+import { FOOD_DB, portionMult } from '../../lib/foods';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
@@ -35,6 +40,37 @@ export default function PlateScreen() {
   const [sheet, setSheet] = useState<'macro' | 'scan' | null>(null);
   const kitchen = useKitchen();
 
+  const add = (food: Parameters<typeof n.addFood>[0], servings: number) => {
+    if (!meal) return;
+    const before = n.eaten.cal;
+    n.addFood(food, meal.id, servings);
+    setSheet(null);
+    const goal = n.targets.cal;
+    if (goal > 0 && before < goal && before + food.cal * servings >= goal) {
+      win.milestone({ title: 'Daily goal hit!', body: `You reached your ${round(goal)} kcal target.`, icon: 'check', pose: 'cheering', line: "Nailed your calories today — that's how it's done." });
+    } else {
+      win.small({ title: `Added to ${meal.label.toLowerCase()}`, icon: 'flame' });
+    }
+  };
+  const drop = usePlateDrop(add);
+
+  // The tray: what fills the selected macro (sized), then recent and favorite foods in it.
+  const gapNow = meal ? meal.target[sel] - meal.eaten[sel] : 0;
+  const tray: TrayItem[] = useMemo(() => {
+    const inMacro = (f: (typeof n.allFoods)[number]) => dominantMacro(f) === sel && f[sel] > 0;
+    const recent = n.recentFoods.filter(inMacro);
+    const favs = n.allFoods.filter((f) => n.favorites.includes(f.id) && inMacro(f));
+    const fills = fillSuggestions([...recent, ...favs, ...FOOD_DB.filter(inMacro)], sel, gapNow, recent.length);
+    const out: TrayItem[] = fills.map((x) => ({ key: `fill-${x.f.id}`, food: x.f, servings: x.servings, fills: true }));
+    for (const f of [...recent, ...favs]) {
+      if (out.length >= 10) break;
+      if (out.some((o) => o.food.id === f.id)) continue;
+      out.push({ key: `food-${f.id}`, food: f, servings: portionMult(f) });
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sel, gapNow, n.recentFoods, n.allFoods, n.favorites]);
+
   if (!meal) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
@@ -48,24 +84,13 @@ export default function PlateScreen() {
   const items = meal.items.filter((i) => i.macro === sel);
   const gap = meal.target[sel] - meal.eaten[sel];
 
-  const add = (food: Parameters<typeof n.addFood>[0], servings: number) => {
-    const before = n.eaten.cal;
-    n.addFood(food, meal.id, servings);
-    setSheet(null);
-    const goal = n.targets.cal;
-    if (goal > 0 && before < goal && before + food.cal * servings >= goal) {
-      win.milestone({ title: 'Daily goal hit!', body: `You reached your ${round(goal)} kcal target.`, icon: 'check', pose: 'cheering', line: "Nailed your calories today — that's how it's done." });
-    } else {
-      win.small({ title: `Added to ${meal.label.toLowerCase()}`, icon: 'flame' });
-    }
-  };
-
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+      <Animated.View ref={drop.rootRef} style={{ flex: 1 }}>
       <Header
         title={meal.label}
         sub={`${n.isToday ? timeLabel(meal.time) : new Date(n.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${round(meal.eaten.cal)} / ${round(meal.target.cal)} cal`} onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 4, paddingBottom: 150, gap: 12 }} showsVerticalScrollIndicator={false}>
+      <GestureScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 4, paddingBottom: 150, gap: 12 }} showsVerticalScrollIndicator={false} scrollEnabled={!drop.dragging}>
         {/* Meal switcher — the canvas's page dots, as names */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
           {n.meals.map((x) => {
@@ -91,8 +116,13 @@ export default function PlateScreen() {
         {/* Plate + numbers */}
         <Card style={{ alignItems: 'stretch', gap: 10 }}>
           <View style={{ alignItems: 'center' }}>
-            <PlateArt target={meal.target} eaten={meal.eaten} selected={sel} width={300} />
+            <Animated.View ref={drop.plateRef} style={drop.plateStyle}>
+              <PlateArt target={meal.target} eaten={meal.eaten} selected={sel} width={300} />
+              {/* Drop glow: faint while dragging, bright when you're over the plate */}
+              <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 14, right: 14, top: 8, bottom: 26, borderRadius: 999, borderWidth: 2, borderColor: m.color }, drop.ringStyle]} />
+            </Animated.View>
           </View>
+          <PlateTray items={tray} drop={drop} scrollEnabled={!drop.dragging} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1.15, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.surface }}>
               <Text style={{ fontSize: 20, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.6 }}>
@@ -187,7 +217,7 @@ export default function PlateScreen() {
             </Text>
           )}
         </Card>
-      </ScrollView>
+      </GestureScrollView>
 
       {/* Bottom actions */}
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 34, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.border, flexDirection: 'row', gap: 8 }}>
@@ -228,6 +258,8 @@ export default function PlateScreen() {
           }}
         />
       )}
+      {drop.ghost}
+      </Animated.View>
     </SafeAreaView>
   );
 }
