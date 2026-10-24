@@ -4,7 +4,7 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
 import { Card, Header } from '../../components/water/parts';
@@ -24,7 +24,8 @@ export default function QuickLogScreen() {
   const { colors } = useTheme();
   const onAccent = useOnAccent();
   const win = useWinFeedback();
-  const n = useNutrition();
+  const params = useLocalSearchParams<{ date?: string }>();
+  const n = useNutrition(params.date || undefined);
   const { nutritionCustomFoods } = useAppData();
   const [text, setText] = useState('');
   const [meal, setMeal] = useState(() => (n.meals.find((m) => m.status === 'now') ?? n.meals.find((m) => m.status !== 'done') ?? n.meals[0])?.id);

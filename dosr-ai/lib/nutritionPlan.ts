@@ -22,11 +22,13 @@ import { localDateStr } from './dates';
 
 // ── Macros ───────────────────────────────────────────────────────────────────
 export type Macro = 'p' | 'c' | 'f';
-// Same colors as the shipped Food page (MACRO_COLORS).
+// Protein and carbs keep the shipped Food page colors (MACRO_COLORS). Fat moved
+// off cyan to violet (10-24): water is always cyan now, and the two sat side by
+// side on Today. Violet is the theme's own violet (lib/theme.ts C.violet).
 export const MACROS: { k: Macro; l: string; letter: string; color: string; kcal: number }[] = [
   { k: 'p', l: 'Protein', letter: 'P', color: '#fb7185', kcal: 4 },
   { k: 'c', l: 'Carbs', letter: 'C', color: '#fbbf24', kcal: 4 },
-  { k: 'f', l: 'Fat', letter: 'F', color: '#22d3ee', kcal: 9 },
+  { k: 'f', l: 'Fat', letter: 'F', color: '#a78bfa', kcal: 9 },
 ];
 export const macroOf = (k: Macro) => MACROS.find((m) => m.k === k)!;
 

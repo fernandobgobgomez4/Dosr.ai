@@ -1,7 +1,7 @@
 // Nutrition v2 — the Plate (canvas "Plate"): one meal, split by macro.
 // The plate shows how much of each macro this meal is planned to have and how
 // much is on it; tap a macro to see its foods, step them up or down, and add
-// more from the food panel. ?meal=<plan meal id>
+// more from the food panel. ?meal=<plan meal id>&date=<YYYY-MM-DD, past days>
 import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,8 +24,8 @@ export default function PlateScreen() {
   const { colors } = useTheme();
   const onAccent = useOnAccent();
   const win = useWinFeedback();
-  const params = useLocalSearchParams<{ meal?: string }>();
-  const n = useNutrition();
+  const params = useLocalSearchParams<{ meal?: string; date?: string }>();
+  const n = useNutrition(params.date || undefined);
   const [mealId, setMealId] = useState(params.meal ?? n.meals[0]?.id);
   const meal = n.meals.find((m) => m.id === mealId) ?? n.meals[0];
   const [sel, setSel] = useState<Macro>(() => {
@@ -61,7 +61,9 @@ export default function PlateScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <Header title={meal.label} sub={`${timeLabel(meal.time)} · ${round(meal.eaten.cal)} / ${round(meal.target.cal)} cal`} onBack={() => router.back()} />
+      <Header
+        title={meal.label}
+        sub={`${n.isToday ? timeLabel(meal.time) : new Date(n.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${round(meal.eaten.cal)} / ${round(meal.target.cal)} cal`} onBack={() => router.back()} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 4, paddingBottom: 150, gap: 12 }} showsVerticalScrollIndicator={false}>
         {/* Meal switcher — the canvas's page dots, as names */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>

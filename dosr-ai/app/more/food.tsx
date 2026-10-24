@@ -3,7 +3,7 @@
 //
 // One screen for the day: calories against the plan with a pace line, the
 // three macros, the meal that's up next (tap → its plate), quick log, and water.
-import React from 'react';
+import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -15,19 +15,43 @@ import { MacroBar, MacroRows, PlateArt, PrimaryButton, round, useOnAccent } from
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
 import { MACROS, timeLabel, useNutrition } from '../../lib/nutritionPlan';
+import { daysBetween, localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
+import { haptic } from '../../lib/haptics';
+import { WATER, fmt, useWater } from '../../lib/water';
 
 export default function NutritionToday() {
   const router = useRouter();
   const { colors } = useTheme();
   const onAccent = useOnAccent();
-  const n = useNutrition();
+  // The day being viewed — today by default, back through past days with the arrows.
+  const todayStr = localDateStr();
+  const [viewDate, setViewDate] = useState(todayStr);
+  const n = useNutrition(viewDate);
   const { targets, eaten, meals, expectedCal } = n;
+  const past = !n.isToday;
+  const withDate = (params: Record<string, string>) => (past ? { ...params, date: viewDate } : params);
+  const dayLabel = (() => {
+    if (!past) return 'Today';
+    if (daysBetween(viewDate, todayStr) === 1) return 'Yesterday';
+    return parseLocalDate(viewDate).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  })();
 
   const left = Math.max(0, targets.cal - eaten.cal);
   const pct = targets.cal > 0 ? Math.min(1, eaten.cal / targets.cal) : 0;
   const pace = targets.cal > 0 ? Math.min(1, expectedCal / targets.cal) : 0;
   const diff = eaten.cal - expectedCal;
-  const paceWord = eaten.cal >= targets.cal ? (eaten.cal > targets.cal * 1.05 ? 'Over target' : 'Target hit') : diff < -150 ? 'Behind pace' : diff > 150 ? 'Ahead of pace' : 'On pace';
+  const paceWord =
+    eaten.cal >= targets.cal
+      ? eaten.cal > targets.cal * 1.05
+        ? 'Over target'
+        : 'Target hit'
+      : past
+        ? `${round(targets.cal - eaten.cal).toLocaleString()} under`
+        : diff < -150
+          ? 'Behind pace'
+          : diff > 150
+            ? 'Ahead of pace'
+            : 'On pace';
   const loggedMeals = meals.filter((m) => m.items.length > 0).map((m) => m.label);
   const up = meals.find((m) => m.status === 'now') ?? meals.find((m) => m.status !== 'done') ?? meals[meals.length - 1];
 
@@ -61,11 +85,45 @@ export default function NutritionToday() {
           />
         </View>
 
+        {/* Day switcher — step back through past days */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 40, paddingHorizontal: 4, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: '#23232b' }}>
+          <Pressable
+            onPress={() => {
+              haptic('light');
+              setViewDate((d) => shiftDays(-1, parseLocalDate(d)));
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Previous day"
+            style={{ width: 40, height: 36, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Icon name="chevL" size={16} color={colors.white} strokeWidth={2.4} />
+          </Pressable>
+          <Pressable onPress={() => setViewDate(todayStr)} accessibilityRole="button" accessibilityLabel="Back to today" disabled={!past}>
+            <Text style={{ fontSize: 13.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>{dayLabel}</Text>
+            {past && <Text style={{ fontSize: 10.5, fontFamily: fonts.regular, color: colors.em, textAlign: 'center' }}>Tap for today</Text>}
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              if (!past) return;
+              haptic('light');
+              setViewDate((d) => shiftDays(1, parseLocalDate(d)));
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Next day"
+            accessibilityState={{ disabled: !past }}
+            style={{ width: 40, height: 36, alignItems: 'center', justifyContent: 'center', opacity: past ? 1 : 0.25 }}
+          >
+            <Icon name="chevR" size={16} color={colors.white} strokeWidth={2.4} />
+          </Pressable>
+        </View>
+
         {/* Calories + macros */}
         <Card style={{ gap: 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View>
-              <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, color: colors.mutedHi }}>Calories today</Text>
+              <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, color: colors.mutedHi }}>{past ? `Calories · ${dayLabel}` : 'Calories today'}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7 }}>
                 <Text style={{ fontSize: 40, lineHeight: 44, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -1.8 }}>
                   {round(eaten.cal).toLocaleString()}
@@ -97,8 +155,35 @@ export default function NutritionToday() {
           <MacroRows eaten={eaten} goal={targets} />
         </Card>
 
+        {/* A past day: every meal, tap to edit that day's plate */}
+        {past && (
+          <Card style={{ gap: 8 }}>
+            <Kicker text={`Meals · ${dayLabel}`} />
+            {meals.map((m) => (
+              <Pressable
+                key={m.id}
+                onPress={() => router.push({ pathname: '/more/plate', params: withDate({ meal: m.id }) })}
+                accessibilityRole="button"
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 12, borderRadius: 11, backgroundColor: colors.surface }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>{m.label}</Text>
+                  <Text style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.mutedHi }} numberOfLines={1}>
+                    {m.items.length ? m.items.map((i) => i.food.name).join(', ') : 'Nothing logged'}
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 12.5, fontFamily: fonts.mono, color: m.items.length ? colors.white : colors.muted }}>
+                  {round(m.eaten.cal)}
+                  <Text style={{ fontSize: 11, color: colors.mutedHi }}>/{round(m.target.cal)}</Text>
+                </Text>
+                <Icon name="chevR" size={13} color={colors.muted} strokeWidth={2.2} />
+              </Pressable>
+            ))}
+          </Card>
+        )}
+
         {/* Up next */}
-        {up && (
+        {up && !past && (
           <Pressable
             onPress={() => router.push({ pathname: '/more/plate', params: { meal: up.id } })}
             accessibilityRole="button"
@@ -151,20 +236,22 @@ export default function NutritionToday() {
 
         {/* Quick log */}
         <Pressable
-          onPress={() => router.push('/more/quick-log')}
+          onPress={() => router.push({ pathname: '/more/quick-log', params: withDate({}) })}
           accessibilityRole="button"
           style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: '#23232b' }}
         >
           <Icon name="edit" size={16} color={colors.em} strokeWidth={2.2} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>Quick log</Text>
-            <Text style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.mutedHi }}>Type what you ate. We sort it out.</Text>
+            <Text style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.mutedHi }}>
+              {past ? `Add something you ate ${dayLabel === 'Yesterday' ? 'yesterday' : `on ${dayLabel}`}.` : 'Type what you ate. We sort it out.'}
+            </Text>
           </View>
           <Icon name="chevR" size={15} color={colors.muted} strokeWidth={2.2} />
         </Pressable>
 
-        {/* Water */}
-        <WaterStrip />
+        {/* Water — live today; a past day shows its total */}
+        {past ? <PastWater date={viewDate} /> : <WaterStrip />}
 
         {/* Goals */}
         <Pressable
@@ -182,5 +269,21 @@ export default function NutritionToday() {
         </Pressable>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+// A past day's water: the total kept in water history (lib/water.ts). Days from
+// before Water v2 have no history, so they read "not tracked".
+function PastWater({ date }: { date: string }) {
+  const { colors } = useTheme();
+  const w = useWater();
+  const oz = w.history[date];
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 50, paddingHorizontal: 14, borderRadius: 13, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+      <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>Water</Text>
+      <Text style={{ fontSize: 13, fontFamily: fonts.mono, color: oz !== undefined ? WATER : colors.muted }}>
+        {oz !== undefined ? `${fmt(oz, w.plan.units)}${oz >= w.goalOz ? ' · goal hit' : ''}` : 'not tracked'}
+      </Text>
+    </View>
   );
 }
