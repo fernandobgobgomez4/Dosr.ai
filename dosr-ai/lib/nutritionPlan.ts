@@ -1,0 +1,338 @@
+// Nutrition v2 — the Plate Planner model (canvas XRqysafATgyQQv2tao5gnD).
+//
+// What's new on top of the shipped food log (lib/foods.ts, synced as before):
+//   - a PLAN: phase (cut/maintain/…), optional goal weight + date, a macro
+//     preset, and the day's meals with their times and share of calories
+//   - day targets computed from the plan + body stats, or the user's own
+//     numbers (the shipped `nutritionGoals`, which stays the synced copy)
+//   - per-meal targets, so each meal has a plate to fill
+//
+// Logs keep their shape: FoodLog.meal is the plan meal's id. The default meals
+// reuse the shipped ids (breakfast / lunch / dinner / snack), so old logs land
+// in the right meal with no migration.
+//
+// The plan itself lives on the device for now (not in nutrition_prefs yet).
+import { useCallback, useMemo } from 'react';
+import { usePersistentState } from './storage';
+import { scopedKey, useLocalUserId } from './localUserId';
+import { useAppData } from './AppDataContext';
+import { FOOD_DB, type Food, type FoodLog, type Goals } from './foods';
+import { ACTIVITY_FACTORS, type Demographics } from './demographics';
+import { localDateStr } from './dates';
+
+// ── Macros ───────────────────────────────────────────────────────────────────
+export type Macro = 'p' | 'c' | 'f';
+// Same colors as the shipped Food page (MACRO_COLORS).
+export const MACROS: { k: Macro; l: string; letter: string; color: string; kcal: number }[] = [
+  { k: 'p', l: 'Protein', letter: 'P', color: '#fb7185', kcal: 4 },
+  { k: 'c', l: 'Carbs', letter: 'C', color: '#fbbf24', kcal: 4 },
+  { k: 'f', l: 'Fat', letter: 'F', color: '#22d3ee', kcal: 9 },
+];
+export const macroOf = (k: Macro) => MACROS.find((m) => m.k === k)!;
+
+export type Totals = { cal: number; p: number; c: number; f: number };
+export const ZERO: Totals = { cal: 0, p: 0, c: 0, f: 0 };
+
+/** Which plate section a food sits in: the macro giving it the most calories. */
+export function dominantMacro(food: Pick<Food, 'p' | 'c' | 'f'>): Macro {
+  const p = food.p * 4, c = food.c * 4, f = food.f * 9;
+  return p >= c && p >= f ? 'p' : c >= f ? 'c' : 'f';
+}
+
+// ── Plan ─────────────────────────────────────────────────────────────────────
+export type Phase = 'cut' | 'maintain' | 'leanbulk' | 'bulk' | 'recomp';
+export const PHASES: { id: Phase; l: string; sub: string }[] = [
+  { id: 'cut', l: 'Cut', sub: 'Lose fat, keep muscle' },
+  { id: 'maintain', l: 'Maintain', sub: 'Hold your weight' },
+  { id: 'leanbulk', l: 'Lean bulk', sub: 'Gain slowly, stay lean' },
+  { id: 'bulk', l: 'Bulk', sub: 'Gain faster' },
+  { id: 'recomp', l: 'Recomp', sub: 'Same weight, better shape' },
+];
+const PHASE_DELTA: Record<Phase, number> = { cut: -500, maintain: 0, leanbulk: 250, bulk: 450, recomp: -200 };
+
+export type MacroPreset = 'high' | 'balanced' | 'custom';
+export type MealKind = 'regular' | 'pre' | 'post' | 'snack';
+export type PlanMeal = { id: string; label: string; time: string; share: number; kind: MealKind; on: boolean };
+
+export type NutritionPlan = {
+  /** 'own' = the user's own numbers (nutritionGoals); 'body' = computed from body stats + phase. */
+  mode: 'own' | 'body';
+  phase: Phase;
+  startDate: string;
+  goalWeightKg: number | null;
+  targetDate: string | null;
+  preset: MacroPreset;
+  meals: PlanMeal[];
+};
+
+export const DEFAULT_MEALS: PlanMeal[] = [
+  { id: 'breakfast', label: 'Breakfast', time: '08:00', share: 3, kind: 'regular', on: true },
+  { id: 'lunch', label: 'Lunch', time: '12:30', share: 3, kind: 'regular', on: true },
+  { id: 'dinner', label: 'Dinner', time: '18:30', share: 3, kind: 'regular', on: true },
+  { id: 'snack', label: 'Snacks', time: '15:30', share: 1, kind: 'snack', on: true },
+];
+
+export const DEFAULT_PLAN: NutritionPlan = {
+  mode: 'own',
+  phase: 'maintain',
+  startDate: '',
+  goalWeightKg: null,
+  targetDate: null,
+  preset: 'high',
+  meals: DEFAULT_MEALS,
+};
+
+// Kinds you can add from Goals, with a sensible default time and share.
+export const MEAL_TEMPLATES: Omit<PlanMeal, 'id' | 'on'>[] = [
+  { label: 'Pre-workout', time: '15:00', share: 2, kind: 'pre' },
+  { label: 'Post-workout', time: '17:00', share: 2, kind: 'post' },
+  { label: 'Snack', time: '20:30', share: 1, kind: 'snack' },
+  { label: 'Meal', time: '12:00', share: 3, kind: 'regular' },
+];
+
+// How a meal's macros lean: pre-workout carb-heavy, post-workout protein-heavy.
+const TILT: Record<MealKind, Totals> = {
+  regular: { cal: 1, p: 1, c: 1, f: 1 },
+  snack: { cal: 1, p: 1, c: 1, f: 1 },
+  pre: { cal: 1, p: 0.8, c: 1.4, f: 0.4 },
+  post: { cal: 1, p: 1.4, c: 1.1, f: 0.4 },
+};
+
+// ── Targets ──────────────────────────────────────────────────────────────────
+const LB = 2.20462;
+const KCAL_PER_LB = 3500;
+
+export function maintenanceOf(demo: Demographics | null | undefined): number | null {
+  if (!demo || !demo.heightCm || !demo.weightKg || !demo.age || !demo.gender) return null;
+  const bmr =
+    10 * demo.weightKg + 6.25 * demo.heightCm - 5 * demo.age + (demo.gender === 'female' ? -161 : 5);
+  return Math.round(bmr * ACTIVITY_FACTORS[demo.activity || 'moderate'].v);
+}
+
+export type DayTargets = Totals & {
+  maintenance: number | null;
+  delta: number;
+  lbPerWeek: number;
+  projected: string | null; // YYYY-MM-DD the goal weight lands at this pace
+  fromBody: boolean;
+};
+
+export function dayTargets(plan: NutritionPlan, demo: Demographics | null | undefined, own: Goals): DayTargets {
+  const maintenance = maintenanceOf(demo);
+  const weightLb = demo?.weightKg ? demo.weightKg * LB : null;
+  if (plan.mode === 'own' || !maintenance || !weightLb) {
+    const delta = maintenance ? own.cal - maintenance : 0;
+    return { cal: own.cal, p: own.p, c: own.c, f: own.f, maintenance, delta, lbPerWeek: (delta * 7) / KCAL_PER_LB, projected: null, fromBody: false };
+  }
+
+  let delta = PHASE_DELTA[plan.phase];
+  const goalLb = plan.goalWeightKg ? plan.goalWeightKg * LB : null;
+  if (goalLb && plan.targetDate) {
+    const days = Math.max(7, (new Date(plan.targetDate + 'T12:00:00').getTime() - Date.now()) / 86_400_000);
+    const needed = ((goalLb - weightLb) * KCAL_PER_LB) / days;
+    if (plan.phase === 'cut' || plan.phase === 'recomp') delta = -Math.min(1000, Math.max(250, -needed));
+    if (plan.phase === 'leanbulk' || plan.phase === 'bulk') delta = Math.min(500, Math.max(150, needed));
+  }
+  const cal = Math.round((maintenance + delta) / 10) * 10;
+  const perLb = plan.preset === 'balanced' ? 0.8 : plan.phase === 'cut' || plan.phase === 'recomp' ? 1.0 : 0.9;
+  const p = Math.round(weightLb * perLb);
+  const f = Math.round((cal * (plan.preset === 'balanced' ? 0.3 : 0.25)) / 9);
+  const c = Math.max(0, Math.round((cal - p * 4 - f * 9) / 4));
+
+  let projected: string | null = null;
+  if (goalLb && delta !== 0 && Math.sign(goalLb - weightLb) === Math.sign(delta)) {
+    const days = (Math.abs(goalLb - weightLb) * KCAL_PER_LB) / Math.abs(delta);
+    projected = localDateStr(new Date(Date.now() + days * 86_400_000));
+  }
+  return { cal, p, c, f, maintenance, delta, lbPerWeek: (delta * 7) / KCAL_PER_LB, projected, fromBody: true };
+}
+
+/** Each meal's slice of the day: calories by share, macros tilted by kind and re-balanced so they still add up. */
+export function mealTargets(meals: PlanMeal[], day: Totals): Record<string, Totals> {
+  const on = meals.filter((m) => m.on);
+  const shareSum = on.reduce((s, m) => s + m.share, 0) || 1;
+  const out: Record<string, Totals> = {};
+  const raw = on.map((m) => ({ m, w: m.share / shareSum }));
+  for (const k of ['p', 'c', 'f'] as Macro[]) {
+    const weights = raw.map(({ m, w }) => w * TILT[m.kind][k]);
+    const sum = weights.reduce((s, v) => s + v, 0) || 1;
+    raw.forEach(({ m }, i) => {
+      out[m.id] = out[m.id] ?? { ...ZERO };
+      out[m.id][k] = Math.round((day[k] * weights[i]) / sum);
+    });
+  }
+  for (const { m } of raw) out[m.id].cal = out[m.id].p * 4 + out[m.id].c * 4 + out[m.id].f * 9;
+  return out;
+}
+
+export function toMinutes(hhmm: string) {
+  const [h, m] = hhmm.split(':').map((x) => parseInt(x, 10));
+  return (h || 0) * 60 + (m || 0);
+}
+
+export function timeLabel(hhmm: string) {
+  const mins = toMinutes(hhmm);
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}${h < 12 ? 'a' : 'p'}`;
+}
+
+// ── Servings ─────────────────────────────────────────────────────────────────
+// FoodLog.servings is in the food's base `serv` (often 100 g). The plate shows
+// and steps in the food's natural portion (lib/foods.ts portionMult).
+export function totalsOf(food: Food, servings: number): Totals {
+  return { cal: food.cal * servings, p: food.p * servings, c: food.c * servings, f: food.f * servings };
+}
+
+export function addTotals(a: Totals, b: Totals): Totals {
+  return { cal: a.cal + b.cal, p: a.p + b.p, c: a.c + b.c, f: a.f + b.f };
+}
+
+// ── Hook ─────────────────────────────────────────────────────────────────────
+export type LoggedItem = { log: FoodLog; food: Food; t: Totals; macro: Macro };
+export type MealState = PlanMeal & {
+  target: Totals;
+  eaten: Totals;
+  items: LoggedItem[];
+  status: 'done' | 'now' | 'next' | 'later' | 'missed';
+};
+
+export function useNutrition(date = localDateStr()) {
+  const { userId } = useLocalUserId();
+  const {
+    nutritionLogs,
+    setNutritionLogs,
+    nutritionGoals,
+    setNutritionGoals,
+    nutritionCustomFoods,
+    setNutritionCustomFoods,
+    foodFavorites,
+    setFoodFavorites,
+    demographics,
+  } = useAppData();
+  const [plan, setPlan] = usePersistentState<NutritionPlan>(scopedKey('nutritionPlan_v2', userId), DEFAULT_PLAN);
+
+  const allFoods = useMemo(() => [...FOOD_DB, ...nutritionCustomFoods], [nutritionCustomFoods]);
+  const byId = useMemo(() => new Map(allFoods.map((f) => [f.id, f])), [allFoods]);
+  const findFood = useCallback((id: string) => byId.get(id), [byId]);
+
+  const targets = useMemo(() => dayTargets(plan, demographics, nutritionGoals), [plan, demographics, nutritionGoals]);
+  const perMeal = useMemo(() => mealTargets(plan.meals, targets), [plan.meals, targets]);
+
+  const dayLogs = useMemo(() => nutritionLogs.filter((l) => l.date === date), [nutritionLogs, date]);
+  const items: LoggedItem[] = useMemo(
+    () =>
+      dayLogs.flatMap((log) => {
+        const food = byId.get(log.foodId);
+        return food ? [{ log, food, t: totalsOf(food, log.servings), macro: dominantMacro(food) }] : [];
+      }),
+    [dayLogs, byId],
+  );
+  const eaten = items.reduce((s, i) => addTotals(s, i.t), { ...ZERO });
+
+  const isToday = date === localDateStr();
+  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  const meals: MealState[] = useMemo(() => {
+    const on = plan.meals.filter((m) => m.on).sort((a, b) => toMinutes(a.time) - toMinutes(b.time));
+    // Logs under a meal that's since been turned off still count, under their old id.
+    const known = new Set(on.map((m) => m.id));
+    const orphans = items.filter((i) => !known.has(i.log.meal));
+    const list = on.map((m) => {
+      const mi = items.filter((i) => i.log.meal === m.id);
+      if (m.id === on[on.length - 1]?.id) mi.push(...orphans);
+      return { ...m, target: perMeal[m.id] ?? { ...ZERO }, items: mi, eaten: mi.reduce((s, i) => addTotals(s, i.t), { ...ZERO }) };
+    });
+    // Status: the first meal not ~done whose time has come is "now"; after it, "next".
+    let nowIdx = -1;
+    if (isToday) {
+      nowIdx = list.findIndex((m) => m.eaten.cal < m.target.cal * 0.85 && toMinutes(m.time) <= nowMin + 60);
+      if (nowIdx === -1) nowIdx = list.findIndex((m) => m.eaten.cal < m.target.cal * 0.85);
+    }
+    return list.map((m, i) => ({
+      ...m,
+      status:
+        m.target.cal > 0 && m.eaten.cal >= m.target.cal * 0.85
+          ? 'done'
+          : i === nowIdx
+            ? 'now'
+            : isToday && i === nowIdx + 1
+              ? 'next'
+              : isToday && toMinutes(m.time) + 120 < nowMin && m.eaten.cal === 0
+                ? 'missed'
+                : 'later',
+    }));
+  }, [plan.meals, perMeal, items, isToday, nowMin]);
+
+  // Pace: the calories planned for the meals whose time has passed.
+  const expectedCal = isToday
+    ? meals.filter((m) => toMinutes(m.time) <= nowMin).reduce((s, m) => s + m.target.cal, 0)
+    : targets.cal;
+
+  const recentFoods = useMemo(() => {
+    const seen = new Set<string>();
+    const out: Food[] = [];
+    for (const l of [...nutritionLogs].reverse()) {
+      if (seen.has(l.foodId)) continue;
+      seen.add(l.foodId);
+      const f = byId.get(l.foodId);
+      if (f) out.push(f);
+      if (out.length >= 30) break;
+    }
+    return out;
+  }, [nutritionLogs, byId]);
+
+  const addFood = useCallback(
+    (food: Food, meal: string, servings: number) => {
+      if (!FOOD_DB.some((f) => f.id === food.id)) {
+        setNutritionCustomFoods((prev) => (prev.some((f) => f.id === food.id) ? prev : [...prev, food]));
+      }
+      setNutritionLogs((prev) => [
+        ...prev,
+        { id: `n${Date.now()}${Math.round(Math.random() * 1000)}`, date, meal, foodId: food.id, servings },
+      ]);
+    },
+    [date, setNutritionLogs, setNutritionCustomFoods],
+  );
+  const setServings = useCallback(
+    (logId: string, servings: number) =>
+      setNutritionLogs((prev) =>
+        servings <= 0 ? prev.filter((l) => l.id !== logId) : prev.map((l) => (l.id === logId ? { ...l, servings } : l)),
+      ),
+    [setNutritionLogs],
+  );
+  const removeLog = useCallback((logId: string) => setNutritionLogs((prev) => prev.filter((l) => l.id !== logId)), [setNutritionLogs]);
+  const toggleFav = useCallback(
+    (id: string) => setFoodFavorites((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])),
+    [setFoodFavorites],
+  );
+
+  /** Save the plan and write its day targets to the synced goals, so the coach and the cloud see them. */
+  const savePlan = useCallback(
+    (next: NutritionPlan, own?: Pick<Goals, 'cal' | 'p' | 'c' | 'f'>) => {
+      setPlan(next);
+      const t = own ?? dayTargets(next, demographics, nutritionGoals);
+      setNutritionGoals((g) => ({ ...g, cal: t.cal, p: t.p, c: t.c, f: t.f }));
+    },
+    [setPlan, setNutritionGoals, demographics, nutritionGoals],
+  );
+
+  return {
+    date,
+    isToday,
+    plan,
+    savePlan,
+    targets,
+    meals,
+    eaten,
+    expectedCal,
+    items,
+    allFoods,
+    findFood,
+    recentFoods,
+    favorites: foodFavorites,
+    toggleFav,
+    addFood,
+    setServings,
+    removeLog,
+    demographics,
+  };
+}
