@@ -64,7 +64,21 @@ import {
   pushCustomFoods,
   pullNutritionPrefs,
   pushNutritionPrefs,
+  pullNutritionV2,
+  pushNutritionV2,
+  type WaterV2,
 } from './nutritionSync';
+import { usePersistentState } from './storage';
+import { scopedKey } from './localUserId';
+import { DEFAULT_PLAN as DEFAULT_NUTRITION_PLAN, NUTRITION_PLAN_KEY, type NutritionPlan } from './nutritionPlan';
+import {
+  DEFAULT_PLAN as DEFAULT_WATER_PLAN,
+  EMPTY_WATER_DAY,
+  WATER_KEYS,
+  type WaterDay,
+  type WaterHistory,
+  type WaterPlan,
+} from './water';
 import { localDateStr } from './dates';
 import { pullDemographics, pushDemographics } from './demographicsSync';
 import { pullSettings, pushSettings } from './settingsSync';
@@ -959,6 +973,88 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [userId, hydrated, nutritionPrefsSyncReady, nutritionGoals, water, waterDate, foodFavorites]);
+
+  // ── Nutrition v2: the plan + water tracker (nutrition_prefs.plan_v2 / water_v2) ──
+  // These live in their own storage keys (lib/nutritionPlan.ts, lib/water.ts),
+  // not AppDataContext, so this reads the same keys; instances of a key are
+  // shared, so writes here reach the screens. Pull: the cloud plan and water
+  // settings win when present; today's drinks union by timestamp; history keeps
+  // the larger total per day. A failed pull (e.g. 0026 not run yet) leaves
+  // pushing off.
+  const v2Key = (base: string) => scopedKey(base, userId ?? '');
+  const [nutritionPlanV2, setNutritionPlanV2, planV2Hydrated] = usePersistentState<NutritionPlan>(
+    v2Key(NUTRITION_PLAN_KEY),
+    DEFAULT_NUTRITION_PLAN,
+  );
+  const [waterPlanV2, setWaterPlanV2, waterPlanV2Hydrated] = usePersistentState<WaterPlan>(
+    v2Key(WATER_KEYS.plan),
+    DEFAULT_WATER_PLAN,
+  );
+  const [waterDayV2, setWaterDayV2, waterDayV2Hydrated] = usePersistentState<WaterDay>(
+    v2Key(WATER_KEYS.day),
+    EMPTY_WATER_DAY,
+  );
+  const [waterHistoryV2, setWaterHistoryV2, waterHistoryV2Hydrated] = usePersistentState<WaterHistory>(
+    v2Key(WATER_KEYS.history),
+    {},
+  );
+  const v2Hydrated = planV2Hydrated && waterPlanV2Hydrated && waterDayV2Hydrated && waterHistoryV2Hydrated;
+  const [nutritionV2SyncReady, setNutritionV2SyncReady] = useState(false);
+  const nutritionV2SnapshotRef = useRef('');
+
+  useEffect(() => {
+    setNutritionV2SyncReady(false);
+    nutritionV2SnapshotRef.current = '';
+    if (!userId || !hydrated || !v2Hydrated) return;
+    let active = true;
+    (async () => {
+      const cloud = await pullNutritionV2(userId);
+      if (!active || !cloud) return;
+      const plan = cloud.plan ?? nutritionPlanV2;
+      const cw = cloud.water;
+      let day = waterDayV2;
+      if (cw && cw.day.date === waterDayV2.date) {
+        const byT = new Map([...waterDayV2.entries, ...cw.day.entries].map((e) => [e.t, e]));
+        day = { date: waterDayV2.date, entries: [...byT.values()].sort((a, b) => a.t - b.t) };
+      } else if (cw && cw.day.date > waterDayV2.date) {
+        day = cw.day;
+      }
+      const history: WaterHistory = { ...(cw?.history ?? {}) };
+      for (const [d, oz] of Object.entries(waterHistoryV2)) history[d] = Math.max(oz, history[d] ?? 0);
+      const waterDoc: WaterV2 = { plan: cw?.plan ?? waterPlanV2, day, history };
+      setNutritionPlanV2(plan);
+      setWaterPlanV2(waterDoc.plan);
+      setWaterDayV2(day);
+      setWaterHistoryV2(history);
+      const merged = JSON.stringify({ plan, water: waterDoc });
+      // Push only if the merge added something the cloud lacks.
+      nutritionV2SnapshotRef.current = merged === JSON.stringify({ plan: cloud.plan, water: cw }) ? merged : '';
+      setNutritionV2SyncReady(true);
+    })();
+    return () => {
+      active = false;
+    };
+    // Keyed on user + hydration, like the main pull above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, hydrated, v2Hydrated]);
+
+  useEffect(() => {
+    if (!userId || !hydrated || !nutritionV2SyncReady) return;
+    const doc = {
+      plan: nutritionPlanV2,
+      water: { plan: waterPlanV2, day: waterDayV2, history: waterHistoryV2 },
+    };
+    const current = JSON.stringify(doc);
+    if (current === nutritionV2SnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushNutritionV2(userId, doc)
+        .then((ok) => {
+          if (ok) nutritionV2SnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, nutritionV2SyncReady, nutritionPlanV2, waterPlanV2, waterDayV2, waterHistoryV2]);
 
   // ── Mirror demographics up (debounced, echo-guarded, jsonb upsert) ────────
   useEffect(() => {

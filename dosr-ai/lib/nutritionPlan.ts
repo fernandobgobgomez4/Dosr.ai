@@ -11,7 +11,8 @@
 // reuse the shipped ids (breakfast / lunch / dinner / snack), so old logs land
 // in the right meal with no migration.
 //
-// The plan itself lives on the device for now (not in nutrition_prefs yet).
+// The plan is synced as one jsonb doc (nutrition_prefs.plan_v2, migration 0026;
+// lib/nutritionSync.ts → pullNutritionV2 / pushNutritionV2).
 import { useCallback, useMemo } from 'react';
 import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
@@ -65,7 +66,43 @@ export type NutritionPlan = {
   targetDate: string | null;
   preset: MacroPreset;
   meals: PlanMeal[];
+  /** When you train. Pre/post-workout meals follow it; on a rest day they turn off. Unset = they always run at their own time. */
+  training?: Training;
 };
+
+/** days: 0 = Sunday … 6 = Saturday. time: HH:MM the session usually starts. */
+export type Training = { days: number[]; time: string };
+
+export const NUTRITION_PLAN_KEY = 'nutritionPlan_v2';
+
+// Pre-workout lands an hour before the session, post-workout 30 min after it.
+const PRE_OFFSET_MIN = -60;
+const POST_OFFSET_MIN = 30;
+
+const fromMinutes = (mins: number) => {
+  const m = ((Math.round(mins) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};
+
+/** A day counts as training if it's on the schedule, or if a lift was logged that day. */
+export function isTrainingDay(training: Training | undefined, date: string, liftedThatDay: boolean) {
+  if (liftedThatDay) return true;
+  if (!training) return true;
+  return training.days.includes(new Date(date + 'T12:00:00').getDay());
+}
+
+/** The plan's meals as they run on one day: pre/post moved around the session, or off on a rest day. */
+export function mealsForDay(plan: NutritionPlan, date: string, liftedThatDay: boolean): PlanMeal[] {
+  const t = plan.training;
+  if (!t) return plan.meals;
+  const training = isTrainingDay(t, date, liftedThatDay);
+  const start = toMinutes(t.time);
+  return plan.meals.map((m) => {
+    if (m.kind !== 'pre' && m.kind !== 'post') return m;
+    if (!training) return { ...m, on: false };
+    return { ...m, time: fromMinutes(start + (m.kind === 'pre' ? PRE_OFFSET_MIN : POST_OFFSET_MIN)) };
+  });
+}
 
 export const DEFAULT_MEALS: PlanMeal[] = [
   { id: 'breakfast', label: 'Breakfast', time: '08:00', share: 3, kind: 'regular', on: true },
@@ -210,15 +247,19 @@ export function useNutrition(date = localDateStr()) {
     foodFavorites,
     setFoodFavorites,
     demographics,
+    liftSessions,
   } = useAppData();
-  const [plan, setPlan] = usePersistentState<NutritionPlan>(scopedKey('nutritionPlan_v2', userId), DEFAULT_PLAN);
+  const [plan, setPlan] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, userId), DEFAULT_PLAN);
+  const liftedThatDay = liftSessions.some((s) => s.date === date);
+  const trainingDay = isTrainingDay(plan.training, date, liftedThatDay);
+  const dayMeals = useMemo(() => mealsForDay(plan, date, liftedThatDay), [plan, date, liftedThatDay]);
 
   const allFoods = useMemo(() => [...FOOD_DB, ...nutritionCustomFoods], [nutritionCustomFoods]);
   const byId = useMemo(() => new Map(allFoods.map((f) => [f.id, f])), [allFoods]);
   const findFood = useCallback((id: string) => byId.get(id), [byId]);
 
   const targets = useMemo(() => dayTargets(plan, demographics, nutritionGoals), [plan, demographics, nutritionGoals]);
-  const perMeal = useMemo(() => mealTargets(plan.meals, targets), [plan.meals, targets]);
+  const perMeal = useMemo(() => mealTargets(dayMeals, targets), [dayMeals, targets]);
 
   const dayLogs = useMemo(() => nutritionLogs.filter((l) => l.date === date), [nutritionLogs, date]);
   const items: LoggedItem[] = useMemo(
@@ -230,11 +271,13 @@ export function useNutrition(date = localDateStr()) {
     [dayLogs, byId],
   );
   const eaten = items.reduce((s, i) => addTotals(s, i.t), { ...ZERO });
+  // Fiber rides alongside the macros (not a plate section): the shipped goal, the logged foods' fib.
+  const fiber = { eaten: items.reduce((s, i) => s + (i.food.fib || 0) * i.log.servings, 0), goal: nutritionGoals.fib };
 
   const isToday = date === localDateStr();
   const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
   const meals: MealState[] = useMemo(() => {
-    const on = plan.meals.filter((m) => m.on).sort((a, b) => toMinutes(a.time) - toMinutes(b.time));
+    const on = dayMeals.filter((m) => m.on).sort((a, b) => toMinutes(a.time) - toMinutes(b.time));
     // Logs under a meal that's since been turned off still count, under their old id.
     const known = new Set(on.map((m) => m.id));
     const orphans = items.filter((i) => !known.has(i.log.meal));
@@ -262,7 +305,7 @@ export function useNutrition(date = localDateStr()) {
                 ? 'missed'
                 : 'later',
     }));
-  }, [plan.meals, perMeal, items, isToday, nowMin]);
+  }, [dayMeals, perMeal, items, isToday, nowMin]);
 
   // Pace: the calories planned for the meals whose time has passed.
   const expectedCal = isToday
@@ -325,6 +368,8 @@ export function useNutrition(date = localDateStr()) {
     targets,
     meals,
     eaten,
+    fiber,
+    trainingDay,
     expectedCal,
     items,
     allFoods,

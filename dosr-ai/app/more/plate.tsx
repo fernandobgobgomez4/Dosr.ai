@@ -11,7 +11,6 @@ import { Icon } from '../../components/Icon';
 import { Card, Header } from '../../components/water/parts';
 import { MacroDot, PlateArt, PrimaryButton, round, useOnAccent } from '../../components/nutrition/ui';
 import { FoodSheet } from '../../components/nutrition/FoodSheet';
-import { AddFoodSheet } from '../../components/nutrition/classic';
 import { amountLabel, stepOf } from '../../components/nutrition/amount';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
@@ -32,7 +31,7 @@ export default function PlateScreen() {
     if (!meal) return 'p';
     return MACROS.map((m) => ({ k: m.k, g: meal.target[m.k] - meal.eaten[m.k] })).sort((a, b) => b.g - a.g)[0].k;
   });
-  const [sheet, setSheet] = useState<'macro' | 'all' | null>(null);
+  const [sheet, setSheet] = useState<'macro' | 'scan' | null>(null);
 
   if (!meal) {
     return (
@@ -192,17 +191,18 @@ export default function PlateScreen() {
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 34, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.border, flexDirection: 'row', gap: 8 }}>
         <PrimaryButton label={`+ Add ${m.l.toLowerCase()}`} onPress={() => setSheet('macro')} style={{ flex: 1 }} />
         <Pressable
-          onPress={() => setSheet('all')}
+          onPress={() => setSheet('scan')}
           accessibilityRole="button"
-          accessibilityLabel="Search every food or scan a barcode"
+          accessibilityLabel="Scan a barcode"
           style={{ width: 50, height: 50, borderRadius: 13, backgroundColor: colors.card, borderWidth: 1, borderColor: '#23232b', alignItems: 'center', justifyContent: 'center' }}
         >
           <Icon name="camera" size={18} color={colors.white} strokeWidth={2} />
         </Pressable>
       </View>
 
-      {sheet === 'macro' && (
+      {sheet && (
         <FoodSheet
+          startOnScan={sheet === 'scan'}
           mealLabel={meal.label}
           macro={sel}
           target={meal.target}
@@ -211,23 +211,6 @@ export default function PlateScreen() {
           favorites={n.favorites}
           onClose={() => setSheet(null)}
           onAdd={(f, s) => {
-            add(f, s);
-            setSel(dominantMacro(f));
-          }}
-          onSearchAll={() => {
-            setSheet(null);
-            setTimeout(() => setSheet('all'), 320); // one Modal at a time on iOS
-          }}
-        />
-      )}
-      {sheet === 'all' && (
-        <AddFoodSheet
-          mealId={meal.id}
-          mealName={meal.label}
-          favorites={n.favorites}
-          onToggleFav={n.toggleFav}
-          onClose={() => setSheet(null)}
-          onSave={(f, s) => {
             add(f, s);
             setSel(dominantMacro(f));
           }}

@@ -9,7 +9,7 @@ import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
 import { Card, Header } from '../../components/water/parts';
 import { PrimaryButton, SoonTag, round, useOnAccent } from '../../components/nutrition/ui';
-import { AddFoodSheet } from '../../components/nutrition/classic';
+import { FoodSheet } from '../../components/nutrition/FoodSheet';
 import { amountLabel, stepOf } from '../../components/nutrition/amount';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
@@ -17,7 +17,7 @@ import { haptic } from '../../lib/haptics';
 import { useWinFeedback } from '../../components/winFeedback';
 import { useAppData } from '../../lib/AppDataContext';
 import { parseQuickLog, type Parsed } from '../../lib/quickParse';
-import { MACROS, addTotals, totalsOf, useNutrition } from '../../lib/nutritionPlan';
+import { MACROS, ZERO, addTotals, dominantMacro, totalsOf, useNutrition } from '../../lib/nutritionPlan';
 
 export default function QuickLogScreen() {
   const router = useRouter();
@@ -39,7 +39,7 @@ export default function QuickLogScreen() {
     .filter((x): x is Parsed & { i: number } => !!x);
   const matched = items.filter((x) => x.food && x.servings > 0);
   const target = n.meals.find((m) => m.id === meal);
-  const after = matched.reduce((s, x) => addTotals(s, totalsOf(x.food!, x.servings)), target?.eaten ?? { cal: 0, p: 0, c: 0, f: 0 });
+  const after = matched.reduce((s, x) => addTotals(s, totalsOf(x.food!, x.servings)), target?.eaten ?? ZERO);
 
   const logAll = () => {
     if (!meal) return;
@@ -170,13 +170,16 @@ export default function QuickLogScreen() {
         <PrimaryButton label={matched.length ? `Log ${matched.length} item${matched.length === 1 ? '' : 's'}` : 'Type what you ate'} onPress={logAll} disabled={!matched.length} />
       </View>
       {swap !== null && (
-        <AddFoodSheet
-          mealId={meal ?? 'snack'}
-          mealName={target?.label}
+        <FoodSheet
+          mealLabel={target?.label ?? 'Meal'}
+          macro={items.find((x) => x.i === swap)?.food ? dominantMacro(items.find((x) => x.i === swap)!.food!) : 'p'}
+          target={target?.target ?? ZERO}
+          eaten={target?.eaten ?? ZERO}
+          recent={n.recentFoods}
           favorites={n.favorites}
-          onToggleFav={n.toggleFav}
+          addLabel="Use this"
           onClose={() => setSwap(null)}
-          onSave={(food, servings) => {
+          onAdd={(food, servings) => {
             setEdits((e) => ({ ...e, [swap]: { food, servings, guessedSize: false } }));
             setSwap(null);
           }}

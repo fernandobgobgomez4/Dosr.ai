@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { lookupBarcodeFood, searchFoodDatabase } from '../../lib/foodSearch';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
@@ -381,36 +382,8 @@ export function AddFoodSheet({
     setOffLoading(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(
-          `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(
-            q,
-          )}&search_simple=1&action=process&json=1&page_size=25&fields=code,product_name,brands,nutriments,serving_size`,
-        );
-        const data = await res.json();
+        const mapped = await searchFoodDatabase(q);
         if (cancelled) return;
-        const mapped: Food[] = (data.products || [])
-          .map((p: any) => {
-            const n = p.nutriments || {};
-            const cal = Math.round(
-              n['energy-kcal_100g'] ??
-                n['energy-kcal'] ??
-                (n['energy_100g'] ? n['energy_100g'] / 4.184 : 0),
-            );
-            return {
-              id: `off_${p.code}`,
-              name: (p.product_name || '').trim(),
-              brand: (p.brands || 'Generic').split(',')[0].trim(),
-              serv: p.serving_size || '100g',
-              cal,
-              p: Math.round((n['proteins_100g'] ?? 0) * 10) / 10,
-              c: Math.round((n['carbohydrates_100g'] ?? 0) * 10) / 10,
-              f: Math.round((n['fat_100g'] ?? 0) * 10) / 10,
-              fib: Math.round((n['fiber_100g'] ?? 0) * 10) / 10,
-              cat: 'search',
-            } as Food;
-          })
-          .filter((f: Food) => f.name && f.cal > 0)
-          .filter((f: Food) => !FOOD_DB.some((b) => b.name.toLowerCase() === f.name.toLowerCase()));
         setOffResults(mapped);
       } catch {
         if (!cancelled) setOffResults([]);
@@ -438,31 +411,13 @@ export function AddFoodSheet({
     setScanning(true);
     setScanError('');
     try {
-      const res = await fetch(
-        `https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(code)}.json`,
-      );
-      const data = await res.json();
-      if (data.status !== 1 || !data.product) {
+      const food = await lookupBarcodeFood(code);
+      if (!food) {
         setScanError(`I couldn't find ${code} in the database. Try searching by name instead.`);
         setScanning(false);
         return;
       }
-      const p = data.product;
-      const n = p.nutriments || {};
-      const cal100 =
-        n['energy-kcal_100g'] ?? n['energy-kcal'] ?? Math.round((n['energy_100g'] ?? 0) / 4.184);
-      setPicked({
-        id: `off_${code}`,
-        name: p.product_name || p.generic_name || `Product ${code}`,
-        brand: p.brands || 'Generic',
-        serv: '100g',
-        cal: Math.round(cal100 || 0),
-        p: Math.round((n['proteins_100g'] ?? 0) * 10) / 10,
-        c: Math.round((n['carbohydrates_100g'] ?? 0) * 10) / 10,
-        f: Math.round((n['fat_100g'] ?? 0) * 10) / 10,
-        fib: Math.round((n['fiber_100g'] ?? 0) * 10) / 10,
-        cat: 'scanned',
-      });
+      setPicked(food);
       setScanning(false);
     } catch {
       setScanError("I couldn't reach the food database. Check your connection and try again.");

@@ -37,8 +37,11 @@ export function MacroDot({ k, size = 28 }: { k: Macro; size?: number }) {
   );
 }
 
-/** Three macro rows: dot, name, bar, eaten/goal. */
-export function MacroRows({ eaten, goal }: { eaten: Totals; goal: Totals }) {
+/**
+ * Three macro rows: dot, name, bar, eaten/goal. Fiber, when given, is a quieter
+ * fourth line in neutral grey: every hue is taken by a macro, water or an accent.
+ */
+export function MacroRows({ eaten, goal, fiber }: { eaten: Totals; goal: Totals; fiber?: { eaten: number; goal: number } }) {
   const { colors } = useTheme();
   return (
     <View style={{ gap: 12 }}>
@@ -55,6 +58,21 @@ export function MacroRows({ eaten, goal }: { eaten: Totals; goal: Totals }) {
           </Text>
         </View>
       ))}
+      {fiber && fiber.goal > 0 && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ width: 26, alignItems: 'center' }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.mutedHi }} />
+          </View>
+          <Text style={{ width: 56, fontSize: 12.5, fontFamily: fonts.bold, color: colors.mutedHi }}>Fiber</Text>
+          <View style={{ flex: 1 }}>
+            <MacroBar value={fiber.eaten} goal={fiber.goal} color={colors.mutedHi} height={6} />
+          </View>
+          <Text style={{ width: 70, textAlign: 'right', fontSize: 12, fontFamily: fonts.mono, color: colors.mutedHi }}>
+            {round(fiber.eaten)}
+            <Text style={{ fontSize: 11, color: colors.muted }}>/{round(fiber.goal)} g</Text>
+          </Text>
+        </View>
+      )}
     </View>
   );
 }

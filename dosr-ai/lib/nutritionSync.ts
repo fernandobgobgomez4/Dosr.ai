@@ -4,6 +4,7 @@
 //   nutritionLogs        ↔ `nutrition_logs`        (row per food-log entry)
 //   nutritionCustomFoods ↔ `nutrition_custom_foods`(row per custom food)
 //   goals + water + favorites ↔ `nutrition_prefs`  (ONE jsonb doc per user)
+//   Nutrition v2 plan + water ↔ `nutrition_prefs.plan_v2` / `.water_v2` (0026)
 //
 // Logs + custom foods: replace-all push, merge by local id on pull. Prefs are
 // small config/state, so they share a single upserted row; on pull favorites
@@ -11,6 +12,8 @@
 // returns null on a genuine error so the caller SKIPS pushing (never wipes).
 import { supabase } from './supabase';
 import type { FoodLog, Food, Goals } from './foods';
+import type { NutritionPlan } from './nutritionPlan';
+import type { WaterDay, WaterHistory, WaterPlan } from './water';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const opt = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
@@ -174,6 +177,56 @@ export async function pushNutritionPrefs(
   });
   if (error) {
     console.warn('[nutritionSync] prefs push failed:', error.message);
+    return false;
+  }
+  return true;
+}
+
+// ── Nutrition v2 (plan + water; two jsonb docs on the same prefs row) ────────
+// Separate from the prefs push above so a database without migration 0026 only
+// fails this pair: the pull errors, the caller never pushes, nothing else breaks.
+export type WaterV2 = { plan: WaterPlan; day: WaterDay; history: WaterHistory };
+export type NutritionV2 = { plan: NutritionPlan | null; water: WaterV2 | null };
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+function reviveWater(v: unknown): WaterV2 | null {
+  if (!isObj(v) || !isObj(v.plan) || !isObj(v.day)) return null;
+  const day = v.day;
+  return {
+    plan: v.plan as WaterPlan,
+    day: { date: str(day.date), entries: Array.isArray(day.entries) ? (day.entries as WaterDay['entries']) : [] },
+    history: isObj(v.history) ? (v.history as WaterHistory) : {},
+  };
+}
+
+export async function pullNutritionV2(userId: string): Promise<NutritionV2 | null> {
+  const { data, error } = await supabase
+    .from('nutrition_prefs')
+    .select('plan_v2, water_v2')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) {
+    console.warn('[nutritionSync] v2 pull failed:', error.message);
+    return null;
+  }
+  if (!data) return { plan: null, water: null };
+  const plan = data.plan_v2 as unknown;
+  return {
+    plan: isObj(plan) && Array.isArray(plan.meals) ? (plan as NutritionPlan) : null,
+    water: reviveWater(data.water_v2),
+  };
+}
+
+export async function pushNutritionV2(userId: string, doc: { plan: NutritionPlan; water: WaterV2 }): Promise<boolean> {
+  const { error } = await supabase.from('nutrition_prefs').upsert({
+    user_id: userId,
+    plan_v2: doc.plan,
+    water_v2: doc.water,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) {
+    console.warn('[nutritionSync] v2 push failed:', error.message);
     return false;
   }
   return true;

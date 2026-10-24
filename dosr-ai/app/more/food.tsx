@@ -123,7 +123,10 @@ export default function NutritionToday() {
         <Card style={{ gap: 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View>
-              <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, color: colors.mutedHi }}>{past ? `Calories · ${dayLabel}` : 'Calories today'}</Text>
+              <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, color: colors.mutedHi }}>
+                {past ? `Calories · ${dayLabel}` : 'Calories today'}
+                {n.plan.training ? (n.trainingDay ? ' · training day' : ' · rest day') : ''}
+              </Text>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7 }}>
                 <Text style={{ fontSize: 40, lineHeight: 44, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -1.8 }}>
                   {round(eaten.cal).toLocaleString()}
@@ -152,7 +155,7 @@ export default function NutritionToday() {
             </View>
           </View>
           <View style={{ height: 1, backgroundColor: colors.border }} />
-          <MacroRows eaten={eaten} goal={targets} />
+          <MacroRows eaten={eaten} goal={targets} fiber={n.fiber} />
         </Card>
 
         {/* A past day: every meal, tap to edit that day's plate */}

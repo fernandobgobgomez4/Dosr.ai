@@ -1,16 +1,19 @@
 // The Plate's food panel (canvas "Sheet · half / full / size", one panel here):
 // pick a macro, see the foods that fill what's left of it sized for you, browse
 // recent / favorites / everything in that macro, then size the pick and add it.
-// "Search all & scan" hands off to the shipped picker (Open Food Facts search +
-// barcode), components/nutrition/classic.tsx → AddFoodSheet.
-import React, { useMemo, useState } from 'react';
+// Typing also searches Open Food Facts (lib/foodSearch.ts) under the bundled
+// matches, and the barcode button scans or takes a typed UPC; both land on the
+// same size step.
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { FOOD_DB, portionMult, servGrams, type Food } from '../../lib/foods';
+import { isBarcode, lookupBarcodeFood, searchFoodDatabase } from '../../lib/foodSearch';
 import { MACROS, dominantMacro, macroOf, type Macro, type Totals } from '../../lib/nutritionPlan';
 import { PrimaryButton, SoonTag, round, useOnAccent } from './ui';
 import { amountLabel } from './amount';
@@ -24,7 +27,10 @@ type Props = {
   favorites: string[];
   onClose: () => void;
   onAdd: (food: Food, servings: number) => void;
-  onSearchAll: () => void;
+  /** Open straight on the barcode scanner. */
+  startOnScan?: boolean;
+  /** The size step's button. Default "Add to {meal}". */
+  addLabel?: string;
 };
 
 const STEPS = [0.5, 1, 1.5, 2];
@@ -36,7 +42,7 @@ function portionsFor(food: Food, macro: Macro, gap: number) {
   return Math.max(0.5, Math.round((gap / per) * 2) / 2);
 }
 
-export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recent, favorites, onClose, onAdd, onSearchAll }: Props) {
+export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recent, favorites, onClose, onAdd, startOnScan, addLabel }: Props) {
   const { colors } = useTheme();
   const onAccent = useOnAccent();
   const [macro, setMacro] = useState<Macro>(initialMacro);
@@ -44,7 +50,37 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
   const [tab, setTab] = useState<'recent' | 'favs' | 'all'>('recent');
   const [picked, setPicked] = useState<{ food: Food; portions: number } | null>(null);
   const [grams, setGrams] = useState('');
+  const [online, setOnline] = useState<Food[]>([]);
+  const [onlineState, setOnlineState] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [scan, setScan] = useState(!!startOnScan);
   const m = macroOf(macro);
+
+  // Online search, debounced, once there's something to search for.
+  useEffect(() => {
+    const text = q.trim();
+    if (text.length < 2) {
+      setOnline([]);
+      setOnlineState('idle');
+      return;
+    }
+    let cancelled = false;
+    setOnlineState('loading');
+    const timer = setTimeout(async () => {
+      try {
+        const found = await searchFoodDatabase(text);
+        if (!cancelled) {
+          setOnline(found.slice(0, 20));
+          setOnlineState('idle');
+        }
+      } catch {
+        if (!cancelled) setOnlineState('error');
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [q]);
   const gap = Math.max(0, target[macro] - eaten[macro]);
 
   const inMacro = (f: Food) => dominantMacro(f) === macro && f[macro] > 0;
@@ -155,7 +191,22 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
           {m.l} after this: {round(after)} / {round(target[macro])} g
           {over > 2 ? ` · ${round(over)} g over` : over >= -2 ? ' · fills it' : ` · ${round(-over)} g to go`}
         </Text>
-        <PrimaryButton label={`Add to ${mealLabel.toLowerCase()}`} onPress={() => onAdd(f, servings)} disabled={!(servings > 0)} />
+        <PrimaryButton label={addLabel ?? `Add to ${mealLabel.toLowerCase()}`} onPress={() => onAdd(f, servings)} disabled={!(servings > 0)} />
+      </Shell>
+    );
+  }
+
+  // ── Scan step ──
+  if (scan) {
+    return (
+      <Shell onClose={onClose}>
+        <Scanner
+          onBack={() => setScan(false)}
+          onFound={(food) => {
+            setScan(false);
+            setPicked({ food, portions: 1 });
+          }}
+        />
       </Shell>
     );
   }
@@ -183,15 +234,33 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
           );
         })}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 12, borderRadius: 11, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border }}>
-        <Icon name="search" size={15} color={colors.muted} strokeWidth={2.2} />
-        <TextInput
-          value={q}
-          onChangeText={setQ}
-          placeholder={`Search ${m.l.toLowerCase()}`}
-          placeholderTextColor={colors.muted}
-          style={{ flex: 1, color: colors.white, fontFamily: fonts.regular, fontSize: 14 }}
-        />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 12, borderRadius: 11, backgroundColor: colors.bg, borderWidth: 1, borderColor: q ? colors.em : colors.border }}>
+          <Icon name="search" size={15} color={colors.muted} strokeWidth={2.2} />
+          <TextInput
+            value={q}
+            onChangeText={setQ}
+            placeholder="Search any food or brand"
+            placeholderTextColor={colors.muted}
+            style={{ flex: 1, color: colors.white, fontFamily: fonts.regular, fontSize: 14 }}
+          />
+          {!!q && (
+            <Pressable onPress={() => setQ('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
+              <Icon name="x" size={14} color={colors.muted} strokeWidth={2.2} />
+            </Pressable>
+          )}
+        </View>
+        <Pressable
+          onPress={() => {
+            haptic('light');
+            setScan(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Scan a barcode"
+          style={{ width: 44, height: 44, borderRadius: 11, backgroundColor: colors.card, borderWidth: 1, borderColor: '#23232b', alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Icon name="camera" size={17} color={colors.white} strokeWidth={2} />
+        </Pressable>
       </View>
 
       {!q && fills.length > 0 && (
@@ -241,9 +310,9 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
       )}
 
       <View style={{ gap: 6 }}>
-        {list.length === 0 && (
+        {list.length === 0 && !(q && online.length) && (
           <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.mutedHi, paddingVertical: 8 }}>
-            {tab === 'recent' && !q ? `Nothing in ${m.l.toLowerCase()} logged yet. Try All.` : 'No matches.'}
+            {tab === 'recent' && !q ? `Nothing in ${m.l.toLowerCase()} logged yet. Try All.` : q && onlineState === 'loading' ? 'Searching…' : 'No matches.'}
           </Text>
         )}
         {list.map((f) => (
@@ -251,15 +320,120 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
         ))}
       </View>
 
-      <Pressable
-        onPress={onSearchAll}
-        accessibilityRole="button"
-        style={{ height: 44, borderRadius: 11, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderHi, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-      >
-        <Icon name="camera" size={15} color={colors.mutedHi} strokeWidth={2} />
-        <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.mutedHi }}>Search every food or scan a barcode</Text>
-      </Pressable>
+      {/* Open Food Facts, under the bundled matches */}
+      {q.trim().length >= 2 && (
+        <View style={{ gap: 6 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text style={{ fontSize: 12, fontFamily: fonts.bold, color: colors.mutedHi }}>From the food database</Text>
+            <Text style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.muted }}>
+              {onlineState === 'loading' ? 'searching…' : onlineState === 'error' ? 'offline' : `${online.length} found`}
+            </Text>
+          </View>
+          {onlineState === 'error' && (
+            <Text style={{ fontSize: 12, fontFamily: fonts.regular, color: colors.mutedHi }}>Couldn&apos;t reach it. Check your connection.</Text>
+          )}
+          {online.map((f) => (
+            <FoodRow key={f.id} food={f} sub={`${f.brand} · ${round(f.cal)} cal per 100 g`} onPress={() => setPicked({ food: f, portions: 1 })} />
+          ))}
+        </View>
+      )}
     </Shell>
+  );
+}
+
+/** Live camera scan plus a typed-number fallback. Hands back the looked-up food. */
+function Scanner({ onBack, onFound }: { onBack: () => void; onFound: (food: Food) => void }) {
+  const { colors } = useTheme();
+  const [permission, requestPermission] = useCameraPermissions();
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  // onBarcodeScanned fires on every frame; one read at a time.
+  const lock = useRef(false);
+
+  useEffect(() => {
+    if (permission && !permission.granted && permission.canAskAgain) void requestPermission();
+  }, [permission, requestPermission]);
+
+  const look = async (raw: string) => {
+    const digits = raw.replace(/\D/g, '');
+    if (!isBarcode(digits)) {
+      setError('Barcodes are 8 to 14 digits. That one looks off.');
+      setTimeout(() => (lock.current = false), 1200);
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const food = await lookupBarcodeFood(digits);
+      if (food) onFound(food);
+      else setError(`${digits} isn't in the food database. Search it by name instead.`);
+    } catch {
+      setError("Couldn't reach the food database. Check your connection.");
+    } finally {
+      setBusy(false);
+      setTimeout(() => (lock.current = false), 1200);
+    }
+  };
+
+  return (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Pressable onPress={onBack} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to foods">
+          <Icon name="chevL" size={18} color={colors.mutedHi} strokeWidth={2.2} />
+        </Pressable>
+        <Text style={{ flex: 1, fontSize: 18, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>Scan a barcode</Text>
+      </View>
+      {permission?.granted ? (
+        <View style={{ height: 230, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, backgroundColor: '#000' }}>
+          <CameraView
+            style={{ flex: 1 }}
+            barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39'] }}
+            onBarcodeScanned={(r) => {
+              if (lock.current) return;
+              lock.current = true;
+              haptic('success');
+              setCode(r.data);
+              void look(r.data);
+            }}
+          />
+          <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: '72%', height: 90, borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)', borderRadius: 10 }} />
+          </View>
+          {busy && (
+            <View style={{ position: 'absolute', bottom: 10, alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.7)' }}>
+              <Text style={{ fontSize: 12, fontFamily: fonts.bold, color: '#fff' }}>Looking it up…</Text>
+            </View>
+          )}
+        </View>
+      ) : (
+        <View style={{ padding: 14, borderRadius: 12, backgroundColor: colors.card, gap: 8 }}>
+          <Text style={{ fontSize: 13, fontFamily: fonts.regular, color: colors.text }}>
+            {permission && !permission.canAskAgain
+              ? 'Camera access is off. Turn it on for DOSR-AI in your phone Settings, or type the number below.'
+              : 'DOSR-AI needs the camera to read barcodes.'}
+          </Text>
+          {permission?.canAskAgain !== false && <PrimaryButton label="Allow camera" onPress={() => void requestPermission()} />}
+        </View>
+      )}
+      <Text style={{ fontSize: 12, fontFamily: fonts.bold, color: colors.mutedHi }}>Or type the number</Text>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <TextInput
+          value={code}
+          onChangeText={(v) => {
+            setCode(v);
+            setError('');
+          }}
+          placeholder="8 to 14 digits"
+          placeholderTextColor={colors.muted}
+          keyboardType="number-pad"
+          accessibilityLabel="Barcode number"
+          style={{ flex: 1, height: 44, borderRadius: 11, backgroundColor: colors.bg, borderWidth: 1, borderColor: code ? colors.em : colors.border, color: colors.white, fontFamily: fonts.mono, fontSize: 15, paddingHorizontal: 12 }}
+        />
+        <PrimaryButton label={busy ? '…' : 'Look up'} onPress={() => void look(code)} disabled={!code.trim() || busy} style={{ width: 110, height: 44 }} />
+      </View>
+      {!!error && <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: '#ef4444' }}>{error}</Text>}
+    </>
   );
 }
 

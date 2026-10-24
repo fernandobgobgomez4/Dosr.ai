@@ -30,6 +30,8 @@ import {
 } from '../../lib/nutritionPlan';
 
 const LB = 2.20462;
+const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const DEFAULT_TRAINING = { days: [1, 2, 4, 5], time: '17:00' };
 
 export default function NutritionGoalsScreen() {
   const router = useRouter();
@@ -214,6 +216,56 @@ export default function NutritionGoalsScreen() {
           )}
         </Card>
 
+        {/* Training: pre/post-workout meals follow it (lib/nutritionPlan.ts mealsForDay) */}
+        <Kicker text="Training" />
+        <Card style={{ gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13.5, fontFamily: fonts.bold, color: colors.white }}>I train on set days</Text>
+              <Text style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.mutedHi }}>
+                Pre-workout moves to 1 h before, post-workout to 30 min after. Rest days skip both.
+              </Text>
+            </View>
+            <Toggle on={!!draft.training} onToggle={() => set((d) => ({ ...d, training: d.training ? undefined : DEFAULT_TRAINING }))} />
+          </View>
+          {draft.training && (
+            <>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {WEEKDAYS.map((l, day) => {
+                  const on = draft.training!.days.includes(day);
+                  return (
+                    <Pressable
+                      key={day}
+                      onPress={() => {
+                        haptic('light');
+                        set((d) => {
+                          const days = d.training!.days;
+                          return { ...d, training: { ...d.training!, days: on ? days.filter((x) => x !== day) : [...days, day].sort() } };
+                        });
+                      }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on }}
+                      accessibilityLabel={new Date(2026, 0, 4 + day).toLocaleDateString(undefined, { weekday: 'long' })}
+                      style={{ flex: 1, height: 38, borderRadius: 10, backgroundColor: on ? colors.em : colors.surface, borderWidth: 1, borderColor: on ? colors.em : colors.border, alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: on ? onAccent : colors.mutedHi }}>{l}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, color: colors.mutedHi }}>Usually at</Text>
+                <View style={{ flex: 1 }}>
+                  <TimePickerField value={draft.training.time} onChange={(v) => set((d) => ({ ...d, training: { ...d.training!, time: v } }))} />
+                </View>
+              </View>
+              <Text style={{ fontSize: 11, fontFamily: fonts.regular, color: colors.muted }}>
+                Log a lift on an off day and that day counts as training too.
+              </Text>
+            </>
+          )}
+        </Card>
+
         {/* Meals */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 4 }}>
           <Kicker text="Meal split" />
@@ -234,7 +286,13 @@ export default function NutritionGoalsScreen() {
             {m.on && (
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <View style={{ flex: 1 }}>
-                  <TimePickerField value={m.time} onChange={(v) => set((d) => ({ ...d, meals: d.meals.map((x) => (x.id === m.id ? { ...x, time: v } : x)) }))} />
+                  {draft.training && (m.kind === 'pre' || m.kind === 'post') ? (
+                    <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, color: colors.mutedHi }}>
+                      {m.kind === 'pre' ? '1 h before training' : '30 min after training'}
+                    </Text>
+                  ) : (
+                    <TimePickerField value={m.time} onChange={(v) => set((d) => ({ ...d, meals: d.meals.map((x) => (x.id === m.id ? { ...x, time: v } : x)) }))} />
+                  )}
                 </View>
                 <Stepper
                   value={'●'.repeat(m.share)}

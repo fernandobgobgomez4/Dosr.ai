@@ -1,6 +1,6 @@
 // Water v2 — the Plate Planner water screens (canvas XRqysafATgyQQv2tao5gnD).
-// Behind the Nutrition v2 preview switch (lib/previews.ts); the shipped Food
-// page keeps its 8-glass card until that switch goes away.
+// Plan, today's drinks and history sync as one jsonb doc (nutrition_prefs.water_v2,
+// migration 0026; lib/nutritionSync.ts → pullNutritionV2 / pushNutritionV2).
 //
 // Intake is kept in fluid ounces, one entry per drink, so the screen can show
 // the last drink and undo it. The shipped `water` counter (glasses, synced in
@@ -61,10 +61,14 @@ export const DEFAULT_PLAN: WaterPlan = {
 export const MAX_BUTTONS = 4;
 
 export type WaterEntry = { t: number; oz: number };
-type WaterDay = { date: string; entries: WaterEntry[] };
+export type WaterDay = { date: string; entries: WaterEntry[] };
 // Totals for past days, newest last, trimmed to HISTORY_DAYS — enough for the week row.
-type WaterHistory = Record<string, number>;
-const HISTORY_DAYS = 14;
+export type WaterHistory = Record<string, number>;
+export const HISTORY_DAYS = 14;
+
+// Storage bases, scoped per user. SessionContext reads the same keys to sync them.
+export const WATER_KEYS = { plan: 'waterPlan_v2', day: 'waterDay_v2', history: 'waterHistory_v2' } as const;
+export const EMPTY_WATER_DAY: WaterDay = { date: '', entries: [] };
 
 // ── Pure helpers ─────────────────────────────────────────────────────────────
 
@@ -125,9 +129,9 @@ export function useWater() {
   const { userId } = useLocalUserId();
   const k = (base: string) => scopedKey(base, userId);
   const { demographics, liftSessions, setWater } = useAppData();
-  const [plan, setPlan] = usePersistentState<WaterPlan>(k('waterPlan_v2'), DEFAULT_PLAN);
-  const [day, setDay] = usePersistentState<WaterDay>(k('waterDay_v2'), { date: '', entries: [] });
-  const [history, setHistory] = usePersistentState<WaterHistory>(k('waterHistory_v2'), {});
+  const [plan, setPlan] = usePersistentState<WaterPlan>(k(WATER_KEYS.plan), DEFAULT_PLAN);
+  const [day, setDay] = usePersistentState<WaterDay>(k(WATER_KEYS.day), EMPTY_WATER_DAY);
+  const [history, setHistory] = usePersistentState<WaterHistory>(k(WATER_KEYS.history), {});
 
   const today = localDateStr();
   const entries = useMemo(() => (day.date === today ? day.entries : []), [day, today]);
