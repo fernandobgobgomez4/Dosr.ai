@@ -5,6 +5,7 @@
 //   nutritionCustomFoods ↔ `nutrition_custom_foods`(row per custom food)
 //   goals + water + favorites ↔ `nutrition_prefs`  (ONE jsonb doc per user)
 //   Nutrition v2 plan + water ↔ `nutrition_prefs.plan_v2` / `.water_v2` (0026)
+//   Pantry + recipes + grocery ↔ `nutrition_prefs.kitchen_v2` (0027)
 //
 // Logs + custom foods: replace-all push, merge by local id on pull. Prefs are
 // small config/state, so they share a single upserted row; on pull favorites
@@ -14,6 +15,7 @@ import { supabase } from './supabase';
 import type { FoodLog, Food, Goals } from './foods';
 import type { NutritionPlan } from './nutritionPlan';
 import type { WaterDay, WaterHistory, WaterPlan } from './water';
+import type { Kitchen } from './kitchen';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const opt = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
@@ -227,6 +229,31 @@ export async function pushNutritionV2(userId: string, doc: { plan: NutritionPlan
   });
   if (error) {
     console.warn('[nutritionSync] v2 push failed:', error.message);
+    return false;
+  }
+  return true;
+}
+
+// ── Kitchen (pantry + recipes + grocery; its own column, 0027) ───────────────
+// Own pull/push for the same reason as v2: a database without 0027 only loses this.
+export async function pullKitchen(userId: string): Promise<{ kitchen: Kitchen | null } | null> {
+  const { data, error } = await supabase.from('nutrition_prefs').select('kitchen_v2').eq('user_id', userId).maybeSingle();
+  if (error) {
+    console.warn('[nutritionSync] kitchen pull failed:', error.message);
+    return null;
+  }
+  const k = data?.kitchen_v2 as unknown;
+  if (!isObj(k)) return { kitchen: null };
+  const arr = <T,>(v: unknown) => (Array.isArray(v) ? (v as T[]) : []);
+  return { kitchen: { pantry: arr(k.pantry), recipes: arr(k.recipes), grocery: arr(k.grocery), basket: arr(k.basket) } };
+}
+
+export async function pushKitchen(userId: string, kitchen: Kitchen): Promise<boolean> {
+  const { error } = await supabase
+    .from('nutrition_prefs')
+    .upsert({ user_id: userId, kitchen_v2: kitchen, updated_at: new Date().toISOString() });
+  if (error) {
+    console.warn('[nutritionSync] kitchen push failed:', error.message);
     return false;
   }
   return true;

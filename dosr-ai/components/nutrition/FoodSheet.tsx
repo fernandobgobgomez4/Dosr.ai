@@ -15,7 +15,8 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { FOOD_DB, portionMult, servGrams, type Food } from '../../lib/foods';
 import { isBarcode, lookupBarcodeFood, searchFoodDatabase } from '../../lib/foodSearch';
 import { MACROS, dominantMacro, macroOf, type Macro, type Totals } from '../../lib/nutritionPlan';
-import { PrimaryButton, SoonTag, round, useOnAccent } from './ui';
+import { PrimaryButton, round, useOnAccent } from './ui';
+import { recipeTotals, useKitchen, type Recipe } from '../../lib/kitchen';
 import { amountLabel } from './amount';
 
 type Props = {
@@ -31,6 +32,10 @@ type Props = {
   startOnScan?: boolean;
   /** The size step's button. Default "Add to {meal}". */
   addLabel?: string;
+  /** Skip the size step: hand back the food as soon as it's tapped (pantry, grocery). */
+  pickOnly?: boolean;
+  /** Show the Recipes tab; picking one logs a serving of it. */
+  onAddRecipe?: (recipe: Recipe) => void;
 };
 
 const STEPS = [0.5, 1, 1.5, 2];
@@ -42,13 +47,18 @@ function portionsFor(food: Food, macro: Macro, gap: number) {
   return Math.max(0.5, Math.round((gap / per) * 2) / 2);
 }
 
-export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recent, favorites, onClose, onAdd, startOnScan, addLabel }: Props) {
+export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recent, favorites, onClose, onAdd, startOnScan, addLabel, pickOnly, onAddRecipe }: Props) {
   const { colors } = useTheme();
   const onAccent = useOnAccent();
   const [macro, setMacro] = useState<Macro>(initialMacro);
   const [q, setQ] = useState('');
-  const [tab, setTab] = useState<'recent' | 'favs' | 'all'>('recent');
-  const [picked, setPicked] = useState<{ food: Food; portions: number } | null>(null);
+  const [tab, setTab] = useState<'recent' | 'favs' | 'all' | 'pantry' | 'recipes'>('recent');
+  const [picked, setPickedRaw] = useState<{ food: Food; portions: number } | null>(null);
+  const setPicked = (v: { food: Food; portions: number } | null) => {
+    if (v && pickOnly) onAdd(v.food, v.portions * portionMult(v.food));
+    else setPickedRaw(v);
+  };
+  const kitchen = useKitchen();
   const [grams, setGrams] = useState('');
   const [online, setOnline] = useState<Food[]>([]);
   const [onlineState, setOnlineState] = useState<'idle' | 'loading' | 'error'>('idle');
@@ -106,6 +116,16 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [macro, gap, recent, favFoods]);
 
+  // Pantry foods that are in this macro and not out.
+  const pantryFoods = useMemo(
+    () =>
+      kitchen.pantry
+        .filter((i) => i.status !== 'out' && i.foodId)
+        .map((i) => kitchen.find(i.foodId!))
+        .filter((f): f is Food => !!f),
+    [kitchen],
+  );
+
   const list = useMemo(() => {
     const text = q.trim().toLowerCase();
     const base = text
@@ -114,10 +134,14 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
         ? recent.filter(inMacro)
         : tab === 'favs'
           ? favFoods.filter(inMacro)
-          : FOOD_DB.filter(inMacro);
+          : tab === 'pantry'
+            ? pantryFoods.filter(inMacro)
+            : tab === 'recipes'
+              ? []
+              : FOOD_DB.filter(inMacro);
     return base.slice(0, 40);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, tab, macro, recent, favFoods]);
+  }, [q, tab, macro, recent, favFoods, pantryFoods]);
 
   // ── Size step ──
   if (picked) {
@@ -187,10 +211,12 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
             <Text style={{ fontSize: 10.5, fontFamily: fonts.bold, color: colors.mutedHi }}>cal</Text>
           </View>
         </View>
-        <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: over > 2 ? '#ef4444' : colors.mutedHi }}>
-          {m.l} after this: {round(after)} / {round(target[macro])} g
-          {over > 2 ? ` · ${round(over)} g over` : over >= -2 ? ' · fills it' : ` · ${round(-over)} g to go`}
-        </Text>
+        {target[macro] > 0 && (
+          <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: over > 2 ? '#ef4444' : colors.mutedHi }}>
+            {m.l} after this: {round(after)} / {round(target[macro])} g
+            {over > 2 ? ` · ${round(over)} g over` : over >= -2 ? ' · fills it' : ` · ${round(-over)} g to go`}
+          </Text>
+        )}
         <PrimaryButton label={addLabel ?? `Add to ${mealLabel.toLowerCase()}`} onPress={() => onAdd(f, servings)} disabled={!(servings > 0)} />
       </Shell>
     );
@@ -283,6 +309,8 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
           {([
             ['recent', 'Recent'],
             ['favs', 'Favorites'],
+            ['pantry', 'Pantry'],
+            ...(onAddRecipe ? ([['recipes', 'Recipes']] as const) : []),
             ['all', `All ${m.l.toLowerCase()}`],
           ] as const).map(([id, l]) => {
             const on = tab === id;
@@ -298,22 +326,47 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
               </Pressable>
             );
           })}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 34, paddingHorizontal: 10, borderRadius: 9, borderWidth: 1, borderColor: colors.border, opacity: 0.6 }}>
-            <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, color: colors.mutedHi }}>Pantry</Text>
-            <SoonTag />
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 34, paddingHorizontal: 10, borderRadius: 9, borderWidth: 1, borderColor: colors.border, opacity: 0.6 }}>
-            <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, color: colors.mutedHi }}>Recipes</Text>
-            <SoonTag />
-          </View>
         </View>
       )}
 
       <View style={{ gap: 6 }}>
-        {list.length === 0 && !(q && online.length) && (
+        {list.length === 0 && !(q && online.length) && !(tab === 'recipes' && !q) && (
           <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.mutedHi, paddingVertical: 8 }}>
-            {tab === 'recent' && !q ? `Nothing in ${m.l.toLowerCase()} logged yet. Try All.` : q && onlineState === 'loading' ? 'Searching…' : 'No matches.'}
+            {tab === 'recent' && !q
+              ? `Nothing in ${m.l.toLowerCase()} logged yet. Try All.`
+              : tab === 'pantry' && !q
+                ? `No ${m.l.toLowerCase()} in your pantry. Add some from Plan → Pantry.`
+                : q && onlineState === 'loading'
+                  ? 'Searching…'
+                  : 'No matches.'}
           </Text>
+        )}
+        {tab === 'recipes' && !q && onAddRecipe && (
+          <>
+            {kitchen.recipes.length === 0 && (
+              <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.mutedHi, paddingVertical: 8 }}>No recipes yet. Make one from Plan → Recipes.</Text>
+            )}
+            {kitchen.recipes.map((r) => {
+              const t = recipeTotals(r, kitchen.find).perServing;
+              return (
+                <Pressable
+                  key={r.id}
+                  onPress={() => onAddRecipe(r)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Log a serving of ${r.name}`}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 11, backgroundColor: colors.card, borderWidth: 1, borderColor: '#23232b' }}
+                >
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <Text style={{ fontSize: 13.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }} numberOfLines={1}>{r.name || 'Untitled recipe'}</Text>
+                    <Text style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.mutedHi }} numberOfLines={1}>
+                      1 serving · {round(t.cal)} cal · P {round(t.p)} · C {round(t.c)} · F {round(t.f)}
+                    </Text>
+                  </View>
+                  <Icon name="plus" size={15} color={colors.mutedHi} strokeWidth={2.2} />
+                </Pressable>
+              );
+            })}
+          </>
         )}
         {list.map((f) => (
           <FoodRow key={f.id} food={f} sub={`${amountLabel(f, portionMult(f))} · ${round(f.cal * portionMult(f))} cal`} onPress={() => setPicked({ food: f, portions: 1 })} />

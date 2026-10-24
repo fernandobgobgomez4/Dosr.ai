@@ -66,6 +66,8 @@ import {
   pushNutritionPrefs,
   pullNutritionV2,
   pushNutritionV2,
+  pullKitchen,
+  pushKitchen,
   type WaterV2,
 } from './nutritionSync';
 import { usePersistentState } from './storage';
@@ -79,6 +81,7 @@ import {
   type WaterHistory,
   type WaterPlan,
 } from './water';
+import { EMPTY_KITCHEN, KITCHEN_KEY, type Kitchen } from './kitchen';
 import { localDateStr } from './dates';
 import { pullDemographics, pushDemographics } from './demographicsSync';
 import { pullSettings, pushSettings } from './settingsSync';
@@ -1055,6 +1058,56 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [userId, hydrated, nutritionV2SyncReady, nutritionPlanV2, waterPlanV2, waterDayV2, waterHistoryV2]);
+
+  // ── Kitchen: pantry + recipes + grocery (nutrition_prefs.kitchen_v2, 0027) ──
+  // Pull merges by id (local wins on a clash, it's the newer edit); the basket
+  // is a union. Same failed-pull rule: no pull, no push.
+  const [kitchen, setKitchen, kitchenHydrated] = usePersistentState<Kitchen>(v2Key(KITCHEN_KEY), EMPTY_KITCHEN);
+  const [kitchenSyncReady, setKitchenSyncReady] = useState(false);
+  const kitchenSnapshotRef = useRef('');
+
+  useEffect(() => {
+    setKitchenSyncReady(false);
+    kitchenSnapshotRef.current = '';
+    if (!userId || !hydrated || !kitchenHydrated) return;
+    let active = true;
+    (async () => {
+      const res = await pullKitchen(userId);
+      if (!active || !res) return;
+      const cloud = res.kitchen;
+      const merged: Kitchen = cloud
+        ? {
+            pantry: mergeById(cloud.pantry, kitchen.pantry),
+            recipes: mergeById(cloud.recipes, kitchen.recipes),
+            grocery: mergeById(cloud.grocery, kitchen.grocery),
+            basket: Array.from(new Set([...cloud.basket, ...kitchen.basket])),
+          }
+        : kitchen;
+      setKitchen(merged);
+      const json = JSON.stringify(merged);
+      kitchenSnapshotRef.current = cloud && json === JSON.stringify(cloud) ? json : '';
+      setKitchenSyncReady(true);
+    })();
+    return () => {
+      active = false;
+    };
+    // Keyed on user + hydration, like the main pull above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, hydrated, kitchenHydrated]);
+
+  useEffect(() => {
+    if (!userId || !hydrated || !kitchenSyncReady) return;
+    const current = JSON.stringify(kitchen);
+    if (current === kitchenSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushKitchen(userId, kitchen)
+        .then((ok) => {
+          if (ok) kitchenSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, kitchenSyncReady, kitchen]);
 
   // ── Mirror demographics up (debounced, echo-guarded, jsonb upsert) ────────
   useEffect(() => {

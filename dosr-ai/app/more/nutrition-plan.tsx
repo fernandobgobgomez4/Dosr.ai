@@ -1,6 +1,6 @@
-// Nutrition v2 — the Plan tab (canvas "Plan tab"). Part 2 wires the phase and
-// goals card; the week view, planning the week, pantry and recipes are Parts 3–5
-// and show as such, so the screen reads the way it will.
+// Nutrition v2 — the Plan tab (canvas "Plan tab"). The phase and goals card,
+// then the kitchen: Pantry, Recipes, Grocery (Part 4, lib/kitchen.ts). The week
+// view and planning the week (AI) are still to come and show as such.
 import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
 import { PHASES, useNutrition } from '../../lib/nutritionPlan';
+import { useKitchen } from '../../lib/kitchen';
 
 const LB = 2.20462;
 
@@ -26,11 +27,16 @@ export default function NutritionPlanScreen() {
   const w = (kg?: number | null) => (kg ? round(metric ? kg : kg * LB) : null);
   const phase = PHASES.find((p) => p.id === n.plan.phase);
 
+  const kitchen = useKitchen();
+  const makeable = kitchen.recipes.filter((r) => r.ingredients.length && kitchen.missingFor(r).length === 0).length;
+  const kitchenRows = [
+    { title: 'Pantry', sub: kitchen.pantry.length ? `${kitchen.pantry.filter((i) => i.status === 'have').length} in stock · ${kitchen.pantry.filter((i) => i.status !== 'have').length} low or out` : 'What you keep at home', to: '/more/pantry' as const },
+    { title: 'Recipes', sub: kitchen.recipes.length ? `${kitchen.recipes.length} saved · ${makeable} makeable now` : 'Meals you make, logged in one tap', to: '/more/recipes' as const },
+    { title: 'Grocery', sub: kitchen.grocery.length ? `${kitchen.grocery.length} to buy` : 'Restocks and recipe ingredients', to: '/more/grocery' as const },
+  ];
   const later: [string, string, string][] = [
-    ['This week', 'Every day as a bar against your target', 'Part 3'],
-    ['Plan the week', 'Fill the days ahead from your usual week', 'AI · Part 5'],
-    ['Pantry', 'What you keep at home', 'Part 4'],
-    ['Recipes', 'Meals you make, logged in one tap', 'Part 4'],
+    ['This week', 'Every day as a bar against your target', 'Soon'],
+    ['Plan the week', 'Fill the days ahead from your recipes and pantry', 'AI · Part 5'],
   ];
 
   return (
@@ -82,6 +88,19 @@ export default function NutritionPlanScreen() {
             </Text>
           </Card>
         </Pressable>
+
+        <Kicker text="Kitchen" />
+        {kitchenRows.map((row) => (
+          <Pressable key={row.title} onPress={() => router.push(row.to)} accessibilityRole="button" feel="dim">
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: '#23232b' }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 14.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>{row.title}</Text>
+                <Text style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.mutedHi }}>{row.sub}</Text>
+              </View>
+              <Icon name="chevR" size={15} color={colors.muted} strokeWidth={2.2} />
+            </View>
+          </Pressable>
+        ))}
 
         {later.map(([title, sub, tag]) => (
           <View key={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: '#23232b', opacity: 0.7 }}>

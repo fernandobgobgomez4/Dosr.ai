@@ -102,6 +102,10 @@ export default function MoreLayout() {
           <Stack.Screen name="quick-log" options={{ headerShown: false }} />
           <Stack.Screen name="nutrition-goals" options={{ headerShown: false }} />
           <Stack.Screen name="nutrition-plan" options={{ headerShown: false }} />
+          <Stack.Screen name="pantry" options={{ headerShown: false }} />
+          <Stack.Screen name="recipes" options={{ headerShown: false }} />
+          <Stack.Screen name="recipe" options={{ headerShown: false }} />
+          <Stack.Screen name="grocery" options={{ headerShown: false }} />
           <Stack.Screen name="assistant" options={{ headerShown: false }} />
           <Stack.Screen name="settings" options={{ headerShown: false }} />
         </Stack>

@@ -11,6 +11,7 @@ import { Icon } from '../../components/Icon';
 import { Card, Header } from '../../components/water/parts';
 import { MacroDot, PlateArt, PrimaryButton, round, useOnAccent } from '../../components/nutrition/ui';
 import { FoodSheet } from '../../components/nutrition/FoodSheet';
+import { useKitchen } from '../../lib/kitchen';
 import { amountLabel, stepOf } from '../../components/nutrition/amount';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
@@ -32,6 +33,7 @@ export default function PlateScreen() {
     return MACROS.map((m) => ({ k: m.k, g: meal.target[m.k] - meal.eaten[m.k] })).sort((a, b) => b.g - a.g)[0].k;
   });
   const [sheet, setSheet] = useState<'macro' | 'scan' | null>(null);
+  const kitchen = useKitchen();
 
   if (!meal) {
     return (
@@ -213,6 +215,16 @@ export default function PlateScreen() {
           onAdd={(f, s) => {
             add(f, s);
             setSel(dominantMacro(f));
+          }}
+          onAddRecipe={(r) => {
+            // One serving: every ingredient, scaled, under this meal.
+            for (const ing of r.ingredients) {
+              const f = kitchen.find(ing.foodId);
+              if (f) n.addFood(f, meal.id, ing.amount / Math.max(1, r.servings));
+            }
+            kitchen.markMade(r.id);
+            setSheet(null);
+            win.small({ title: `${r.name} on ${meal.label.toLowerCase()}`, icon: 'flame' });
           }}
         />
       )}
