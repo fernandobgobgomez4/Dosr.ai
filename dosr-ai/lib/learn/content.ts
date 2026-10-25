@@ -1,0 +1,137 @@
+// Learn content: the lessons bundled with the app, plus the newer copy from
+// Supabase once the `lessons` table exists (supabase/migrations/0028_lessons.sql).
+//
+// The bundled JSON is the floor: the app always has these, offline or not. A
+// remote lesson with the same id replaces the bundled one, and a new id adds a
+// lesson, so lessons written after this build still reach users with no build
+// and no OTA. Everything remote goes through isLesson() first: the player
+// trusts the schema, so a malformed row is dropped, never drawn.
+//
+// Fails quiet like lib/appRelease.ts: no table, no network or a bad row all
+// mean "use what we have".
+import { useEffect, useMemo } from 'react';
+import { usePersistentState } from '../storage';
+import { supabase } from '../supabase';
+import type { LearnPath, Lesson, LessonCard, Term } from './types';
+
+import pathsJson from '../../content/learn/paths.json';
+import termsJson from '../../content/learn/terms.json';
+import backToBack from '../../content/learn/lessons/back-to-back.json';
+import bracing from '../../content/learn/lessons/bracing.json';
+import choosingASplit from '../../content/learn/lessons/choosing-a-split.json';
+import compoundVsIsolation from '../../content/learn/lessons/compound-vs-isolation.json';
+import deloadWeeks from '../../content/learn/lessons/deload-weeks.json';
+import hardSets from '../../content/learn/lessons/hard-sets.json';
+import liftChart from '../../content/learn/lessons/lift-chart.json';
+import orderYourWorkout from '../../content/learn/lessons/order-your-workout.json';
+import progressiveOverload from '../../content/learn/lessons/progressive-overload.json';
+import setsRepsRest from '../../content/learn/lessons/sets-reps-rest.json';
+import twiceAWeek from '../../content/learn/lessons/twice-a-week.json';
+
+// A new bundled lesson is one import above and one entry here.
+const BUNDLED_RAW: unknown[] = [
+  setsRepsRest,
+  liftChart,
+  progressiveOverload,
+  compoundVsIsolation,
+  hardSets,
+  orderYourWorkout,
+  bracing,
+  deloadWeeks,
+  twiceAWeek,
+  choosingASplit,
+  backToBack,
+];
+
+const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+function isCard(c: unknown): c is LessonCard {
+  const x = c as Record<string, unknown>;
+  if (!x || typeof x !== 'object') return false;
+  switch (x.type) {
+    case 'text':
+      return isStr(x.body);
+    case 'slider':
+      return (
+        isStr(x.title) &&
+        isNum(x.min) &&
+        isNum(x.max) &&
+        isNum(x.start) &&
+        (x.max as number) > (x.min as number) &&
+        Array.isArray(x.zones) &&
+        x.zones.length > 0 &&
+        x.zones.every((z) => z && isNum(z.upTo) && isStr(z.title) && isStr(z.body) && isStr(z.label))
+      );
+    case 'scale':
+      return (
+        isStr(x.title) &&
+        Array.isArray(x.options) &&
+        x.options.length >= 2 &&
+        x.options.every((o) => o && isStr(o.label) && isStr(o.title) && isStr(o.body))
+      );
+    default:
+      // Unknown types (e.g. 'figure') pass so newer lessons keep their slot;
+      // the player skips them.
+      return isStr(x.type);
+  }
+}
+
+export function isLesson(l: unknown): l is Lesson {
+  const x = l as Record<string, unknown>;
+  if (!x || typeof x !== 'object') return false;
+  if (!isStr(x.id) || !isStr(x.path) || !isStr(x.title) || !isStr(x.source)) return false;
+  if (!isNum(x.order) || !isNum(x.minutes)) return false;
+  if (x.evidence !== 'Strong' && x.evidence !== 'Mixed' && x.evidence !== 'Early') return false;
+  if (!Array.isArray(x.cards) || x.cards.length === 0 || !x.cards.every(isCard)) return false;
+  if (x.action != null) {
+    const a = x.action as Record<string, unknown>;
+    // Routes stay inside the app: a remote row can't send anyone to a website.
+    if (a.kind !== 'open' || !isStr(a.label) || !isStr(a.route) || !(a.route as string).startsWith('/')) return false;
+  }
+  return true;
+}
+
+export const BUNDLED_LESSONS: Lesson[] = BUNDLED_RAW.filter(isLesson);
+export const PATHS = pathsJson as LearnPath[];
+export const TERMS = termsJson as Record<string, Term>;
+
+const byOrder = (a: Lesson, b: Lesson) => a.path.localeCompare(b.path) || a.order - b.order;
+
+// One fetch per launch, however many screens read lessons.
+let fetchedThisLaunch = false;
+
+// Remote rows are cached on the phone, so the newest lessons are there on the
+// next cold start even with no signal.
+export function useLessons(): Lesson[] {
+  const [remote, setRemote] = usePersistentState<Lesson[]>('learnLessonsCache', []);
+
+  useEffect(() => {
+    if (fetchedThisLaunch) return;
+    fetchedThisLaunch = true;
+    let active = true;
+    (async () => {
+      try {
+        const { data, error } = await supabase.from('lessons').select('body').eq('published', true);
+        if (!active || error || !data) return;
+        setRemote(data.map((r: { body: unknown }) => r.body).filter(isLesson));
+      } catch {
+        // Offline or no table yet: keep the cache.
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [setRemote]);
+
+  return useMemo(() => {
+    const merged = new Map<string, Lesson>();
+    for (const l of BUNDLED_LESSONS) merged.set(l.id, l);
+    for (const l of remote) if (isLesson(l)) merged.set(l.id, l);
+    return [...merged.values()].sort(byOrder);
+  }, [remote]);
+}
+
+export function lessonsInPath(lessons: Lesson[], pathId: string): Lesson[] {
+  return lessons.filter((l) => l.path === pathId).sort((a, b) => a.order - b.order);
+}

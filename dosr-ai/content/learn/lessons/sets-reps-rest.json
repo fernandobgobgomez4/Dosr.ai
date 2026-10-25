@@ -1,0 +1,46 @@
+{
+  "id": "sets-reps-rest",
+  "path": "lifting",
+  "order": 1,
+  "title": "Sets, reps and rest",
+  "summary": "What each rep range builds, and how hard a set should feel.",
+  "minutes": 1,
+  "evidence": "Strong",
+  "trigger": { "kind": "sessions", "atLeast": 1, "why": "You logged your first lift" },
+  "doneWhen": { "kind": "sessions", "atLeast": 1 },
+  "cards": [
+    {
+      "type": "slider",
+      "title": "How many reps?",
+      "min": 1,
+      "max": 30,
+      "start": 8,
+      "unit": "reps",
+      "zones": [
+        { "upTo": 5, "label": "Strength", "title": "Mostly strength", "body": "Heavy weight, long rest: 2 to 5 minutes between sets." },
+        { "upTo": 12, "label": "Muscle", "title": "The classic muscle range", "body": "Moderate weight. Rest 1 to 3 minutes." },
+        { "upTo": 30, "label": "Muscle + endurance", "title": "Muscle and endurance", "body": "Lighter weight. It still builds muscle when the set ends close to failure. Rest about a minute." }
+      ]
+    },
+    {
+      "type": "scale",
+      "title": "You finish a set. How many more could you have done?",
+      "hint": "Outlined = the sweet spot",
+      "intro": "This is called [[RIR]], reps in reserve. It's how lifters judge effort without going to failure every set.",
+      "options": [
+        { "label": "0", "title": "Failure", "body": "It works, but costs the most recovery. Save it for the last set of small lifts like curls." },
+        { "label": "1", "title": "The sweet spot", "body": "Close enough to failure to grow, far enough to keep your form and recover by next session.", "sweet": true },
+        { "label": "2", "title": "The sweet spot", "body": "Close enough to failure to grow, far enough to keep your form and recover by next session.", "sweet": true },
+        { "label": "3", "title": "Still a hard set", "body": "A good place to live on big lifts like squats, where form matters most.", "sweet": true },
+        { "label": "4+", "title": "Too easy to count", "body": "Fine as a warm-up. To make it a working set, add weight or reps next time." }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "Rest long enough to repeat it",
+      "body": "Rest until you can match the last set's reps. Cutting rest short mostly makes the next set worse, not the workout better."
+    }
+  ],
+  "action": { "kind": "open", "label": "Log a lift", "route": "/more/lifts", "done": "Opened Lifts" },
+  "source": "Schoenfeld et al., 2017, J Strength Cond Res (low vs high load meta-analysis) · Helms et al., 2016, Strength Cond J (RIR scale)"
+}

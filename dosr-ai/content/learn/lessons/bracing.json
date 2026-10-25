@@ -1,0 +1,31 @@
+{
+  "id": "bracing",
+  "path": "lifting",
+  "order": 7,
+  "title": "Bracing: the belly breath",
+  "summary": "How lifters make their torso solid before a heavy rep.",
+  "minutes": 1,
+  "evidence": "Mixed",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Breathe into your belt line",
+      "body": "Before a heavy rep, take a big breath into your stomach and sides, not your chest. Then tighten your abs around it, like bracing for a poke."
+    },
+    {
+      "type": "scale",
+      "title": "When do you take the breath?",
+      "options": [
+        { "label": "Before", "title": "Right: before the rep starts", "body": "Breathe and brace at the top, then move. On a squat, that means before you go down.", "sweet": true },
+        { "label": "Halfway", "title": "Too late", "body": "By the hardest part, your torso needs to already be solid." },
+        { "label": "After", "title": "That's the reset", "body": "Breathe out at the top, then take a new breath before the next rep." }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "Keep it short",
+      "body": "Hold the breath for one rep, not a whole set. If you get dizzy or have blood pressure concerns, check with a clinician first."
+    }
+  ],
+  "source": "NSCA Essentials of Strength Training and Conditioning, 4th ed., ch. 15"
+}

@@ -1,0 +1,34 @@
+{
+  "RIR": {
+    "meaning": "Reps in reserve: how many more reps you could have done when you stopped. RIR 2 means two were left in the tank.",
+    "lesson": "sets-reps-rest"
+  },
+  "1RM": {
+    "meaning": "One-rep max: the most you could lift once. DOSR estimates it from your normal sets, so you never have to test it.",
+    "lesson": "lift-chart"
+  },
+  "hard sets": {
+    "meaning": "Sets that end within about three reps of failure. These are the sets that count toward growth.",
+    "lesson": "hard-sets"
+  },
+  "compound": {
+    "meaning": "A lift where more than one joint moves, like a squat (hips, knees and ankles).",
+    "lesson": "compound-vs-isolation"
+  },
+  "isolation": {
+    "meaning": "A lift where one joint moves, like a curl (only the elbow).",
+    "lesson": "compound-vs-isolation"
+  },
+  "progressive overload": {
+    "meaning": "Asking a little more of a muscle over time: one more rep, a bit more weight, or one more set.",
+    "lesson": "progressive-overload"
+  },
+  "deload": {
+    "meaning": "A planned lighter week of training so your body catches up on recovery.",
+    "lesson": "deload-weeks"
+  },
+  "split": {
+    "meaning": "How you divide your training across the week, like Upper / Lower or Push / Pull / Legs.",
+    "lesson": "choosing-a-split"
+  }
+}

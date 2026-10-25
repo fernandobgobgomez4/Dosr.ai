@@ -1,0 +1,29 @@
+{
+  "id": "choosing-a-split",
+  "path": "splits",
+  "order": 2,
+  "title": "Choosing a split",
+  "summary": "Start from the days you can really make, then pick the split.",
+  "minutes": 1,
+  "evidence": "Mixed",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Days first, split second",
+      "body": "A [[split]] only works if you show up for it. Count the days you can train most weeks, then pick the split that fits that number."
+    },
+    {
+      "type": "scale",
+      "title": "How many days can you train most weeks?",
+      "options": [
+        { "label": "2", "title": "Full body ×2", "body": "Two full-body days hit every muscle twice a week. The guideline, met in two sessions." },
+        { "label": "3", "title": "Full body ×3", "body": "The classic beginner week: every lift practised three times, every muscle hit three times.", "sweet": true },
+        { "label": "4", "title": "Upper / Lower", "body": "Every muscle twice a week, with each half of the body resting while the other works.", "sweet": true },
+        { "label": "5", "title": "Upper / Lower + Push / Pull / Legs", "body": "A popular hybrid. Most muscles land twice a week." },
+        { "label": "6", "title": "Push / Pull / Legs ×2", "body": "Every muscle twice a week, with a short gap between similar days." }
+      ]
+    }
+  ],
+  "action": { "kind": "open", "label": "Go to Lifts", "route": "/more/lifts", "done": "Opened Lifts" },
+  "source": "NSCA Essentials of Strength Training and Conditioning, 4th ed., ch. 17"
+}
