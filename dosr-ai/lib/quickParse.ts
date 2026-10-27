@@ -5,20 +5,44 @@
 // USDA-backed rows (source 'usda', lib/usdaFoods.ts) win ties, and a small
 // synonym table catches the plain words a photo or a person uses ("rice",
 // "chicken", "eggs") when word matching alone lands nowhere.
-import { FOOD_DB, OZ_G, portionMult, servGrams, type Food } from './foods';
+import { FOOD_DB, OZ_G, portionMult, portionOf, servGrams, type Food } from './foods';
 
 export type Parsed = { text: string; food: Food | null; servings: number; guessedSize: boolean };
 
 const NUMBER_WORDS: Record<string, number> = {
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, half: 0.5, '½': 0.5, couple: 2, few: 3,
 };
+// Spoons and cups in teaspoons, so "1 tbsp" of a "2 tbsp" serving is half of it.
+const TSP: Record<string, number> = {
+  tsp: 1, tsps: 1, teaspoon: 1, teaspoons: 1,
+  tbsp: 3, tbsps: 3, tbs: 3, tablespoon: 3, tablespoons: 3,
+  cup: 48, cups: 48,
+};
 const UNITS = new Set([
-  'scoop', 'scoops', 'cup', 'cups', 'slice', 'slices', 'piece', 'pieces', 'serving', 'servings', 'tbsp', 'tsp',
+  ...Object.keys(TSP),
+  'scoop', 'scoops', 'slice', 'slices', 'piece', 'pieces', 'serving', 'servings',
   'can', 'cans', 'bowl', 'bowls', 'handful', 'g', 'gram', 'grams', 'oz', 'ounce', 'ounces', 'medium', 'large', 'small', 'big',
 ]);
 const FILLER = new Set(['of', 'some', 'the', 'my', 'like', 'about', 'around', 'with', 'had', 'ate', 'i']);
 
-const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9½.\s]/g, ' ').split(/\s+/).filter(Boolean);
+// A period only survives inside a number ("2.5"), so "2 eggs." still finds the eggs.
+const words = (s: string) => s.toLowerCase().replace(/\.(?!\d)/g, ' ').replace(/[^a-z0-9½.\s]/g, ' ').split(/\s+/).filter(Boolean);
+
+// "1/2", "1 1/2", "1½" and "¾" become decimals before the words are read.
+const VULGAR: Record<string, number> = { '¼': 0.25, '½': 0.5, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3 };
+const fractions = (s: string) =>
+  s
+    .replace(/(\d*)\s*([¼½¾⅓⅔])/g, (_, w: string, v: string) => ` ${(parseInt(w || '0', 10) + VULGAR[v]).toFixed(3)} `)
+    .replace(/(\d+)\s+(\d+)\s*\/\s*(\d+)/g, (_, w: string, a: string, b: string) => (+b ? (+w + +a / +b).toFixed(3) : w))
+    .replace(/(\d+)\s*\/\s*(\d+)/g, (_, a: string, b: string) => (+b ? (+a / +b).toFixed(3) : a));
+
+/** A serving label's volume in teaspoons ("2 tbsp" → 6, "1/2 cup" → 24, "1 cup (8 fl oz)" → 48), or null. */
+function volumeTsp(label: string): number | null {
+  const m = label.trim().toLowerCase().match(/^(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*(tsp|tbsp|cups?)\b/);
+  if (!m) return null;
+  const n = m[2] ? parseFloat(m[1]) / parseFloat(m[2]) : parseFloat(m[1]);
+  return n > 0 ? n * TSP[m[3]] : null;
+}
 const stem = (w: string) => w.replace(/(es|s)$/, '');
 
 // Words that describe the plain version of a food. "rice" should land on White
@@ -157,7 +181,7 @@ export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
     .map((s) => s.trim())
     .filter(Boolean)
     .map((chunk) => {
-      const ws = words(chunk);
+      const ws = words(fractions(chunk));
       let qty: number | null = null;
       let unit: string | null = null;
       const rest: string[] = [];
@@ -180,6 +204,20 @@ export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
         // 60 slices for "60 g".
         servings = portionMult(food);
         guessedSize = true;
+      } else if (unit && TSP[unit]) {
+        // A spoon or cup amount, measured against whichever of the food's servings is a volume:
+        // the base serving ("2 tbsp") or its natural portion ("1/2 cup" of a 100 g row).
+        const want = n * TSP[unit];
+        const base = volumeTsp(food.serv);
+        const p = portionOf(food);
+        const portion = p ? volumeTsp(p.label) : null;
+        if (base) servings = want / base;
+        else if (portion) servings = (want / portion) * portionMult(food);
+        else {
+          // No volume to measure against ("1 tbsp" of chicken): one portion each, flagged.
+          servings = n * portionMult(food);
+          guessedSize = true;
+        }
       } else {
         servings = n * portionMult(food);
         if (unit && ['medium', 'large', 'small', 'big', 'handful', 'bowl', 'bowls', 'scoop', 'scoops'].includes(unit) && !/whey|protein/i.test(food.name)) guessedSize = true;
