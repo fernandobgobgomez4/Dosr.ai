@@ -1,7 +1,10 @@
 // Quick log, without AI: turn "two scoops of rice, a banana and a scoop of whey"
 // into foods from the food list with amounts. Plain word matching, on the phone,
-// free. Part 5 can put a model in front of this for messier sentences; the
-// matched foods and their macros still come from the food list either way.
+// free. The photo scan feeds the same function: the model only names foods and
+// grams ("180 g white rice, 170 g chicken breast"), and this picks the rows.
+// USDA-backed rows (source 'usda', lib/usdaFoods.ts) win ties, and a small
+// synonym table catches the plain words a photo or a person uses ("rice",
+// "chicken", "eggs") when word matching alone lands nowhere.
 import { FOOD_DB, OZ_G, portionMult, servGrams, type Food } from './foods';
 
 export type Parsed = { text: string; food: Food | null; servings: number; guessedSize: boolean };
@@ -20,9 +23,84 @@ const stem = (w: string) => w.replace(/(es|s)$/, '');
 
 // Words that describe the plain version of a food. "rice" should land on White
 // Rice (cooked), not Rice Cakes; "eggs" on Whole Eggs, not Egg Whites.
-const PLAIN = new Set(['white', 'cooked', 'raw', 'plain', 'whole', 'large', 'rolled', 'steel', 'cut', 'dry', 'fresh', 'lean', 'boneless', 'skinless', 'grilled', 'baked', 'generic']);
+const PLAIN = new Set(['white', 'cooked', 'raw', 'plain', 'whole', 'large', 'rolled', 'steel', 'cut', 'dry', 'fresh', 'lean', 'boneless', 'skinless', 'grilled', 'baked', 'generic', 'steamed', 'roasted']);
 
-function bestMatch(phrase: string[], foods: Food[]): Food | null {
+// Plain words → the FOOD_DB name they mean. Looked up after word matching fails
+// or scores under the threshold; the phrase must contain the key's words (so
+// "sweet potato" beats "potato"). Every target is a USDA-backed FOOD_DB row.
+const SYNONYMS: [string, string][] = [
+  ['sweet potato', 'Sweet Potato'],
+  ['sweet potatoes', 'Sweet Potato'],
+  ['potato', 'Russet Potato'],
+  ['potatoes', 'Russet Potato'],
+  ['mashed potatoes', 'Russet Potato'],
+  ['brown rice', 'Brown Rice (cooked)'],
+  ['rice', 'White Rice (cooked)'],
+  ['chicken', 'Chicken Breast (cooked)'],
+  ['chicken breast', 'Chicken Breast (cooked)'],
+  ['grilled chicken', 'Chicken Breast (cooked)'],
+  ['chicken thigh', 'Chicken Thigh (skinless)'],
+  ['beef', 'Ground Beef 90/10'],
+  ['ground beef', 'Ground Beef 90/10'],
+  ['steak', 'Sirloin Steak'],
+  ['turkey', 'Ground Turkey 93/7'],
+  ['pork', 'Pork Tenderloin'],
+  ['bacon', 'Bacon (cooked)'],
+  ['egg', 'Whole Eggs'],
+  ['eggs', 'Whole Eggs'],
+  ['scrambled eggs', 'Scrambled Eggs'],
+  ['oats', 'Oatmeal (cooked)'],
+  ['oatmeal', 'Oatmeal (cooked)'],
+  ['salmon', 'Salmon (Atlantic)'],
+  ['tuna', 'Canned Tuna in Water'],
+  ['shrimp', 'Shrimp (cooked)'],
+  ['fish', 'Cod Fillet'],
+  ['broccoli', 'Broccoli (cooked)'],
+  ['yogurt', 'Greek Yogurt 2% (plain)'],
+  ['greek yogurt', 'Greek Yogurt 2% (plain)'],
+  ['bread', 'White Bread'],
+  ['toast', 'White Bread'],
+  ['wheat bread', 'Whole Wheat Bread'],
+  ['pasta', 'Pasta (cooked)'],
+  ['spaghetti', 'Spaghetti, cooked'],
+  ['noodles', 'Pasta (cooked)'],
+  ['avocado', 'Avocado'],
+  ['banana', 'Banana'],
+  ['apple', 'Apple'],
+  ['orange', 'Orange'],
+  ['berries', 'Blueberries'],
+  ['salad', 'Spinach (raw)'],
+  ['greens', 'Spinach (raw)'],
+  ['lettuce', 'Romaine Lettuce'],
+  ['spinach', 'Spinach (raw)'],
+  ['beans', 'Black Beans (cooked)'],
+  ['lentils', 'Lentils (cooked)'],
+  ['cheese', 'Cheddar Cheese'],
+  ['milk', 'Whole Milk'],
+  ['butter', 'Butter'],
+  ['peanut butter', 'Peanut Butter'],
+  ['oil', 'Olive Oil'],
+  ['olive oil', 'Olive Oil'],
+  ['nuts', 'Almonds'],
+  ['almonds', 'Almonds'],
+  ['tofu', 'Tofu (firm)'],
+  ['quinoa', 'Quinoa (cooked)'],
+  ['corn', 'Corn (cooked)'],
+  ['peas', 'Peas (frozen, cooked)'],
+  ['carrots', 'Carrots (raw)'],
+  ['tomato', 'Tomato'],
+  ['tomatoes', 'Tomato'],
+  ['cucumber', 'Cucumber'],
+  ['mushrooms', 'Mushrooms (white)'],
+  ['tortilla', 'Flour Tortilla'],
+  ['bagel', 'Bagel (plain)'],
+  ['hummus', 'Chickpeas (cooked)'],
+];
+
+const USDA_BONUS = 0.15;
+const THRESHOLD = 0.9;
+
+function scoreAll(phrase: string[], foods: Food[]): { f: Food; score: number } | null {
   if (!phrase.length) return null;
   const want = phrase.map(stem);
   let best: { f: Food; score: number } | null = null;
@@ -31,11 +109,45 @@ function bestMatch(phrase: string[], foods: Food[]): Food | null {
     const full = words(f.name).map(stem);
     const hits = want.filter((w) => full.includes(w)).length;
     if (!hits) continue;
+    // How much of the food's core name (no brackets, no "plain" words) was actually said:
+    // "whole wheat bread" fully covers Whole Wheat Bread but only half of Pita Bread.
+    const coreHits = name.filter((w) => want.includes(w)).length;
     // Most of what was said is in the name, and the name adds little that wasn't said.
-    const score = hits / want.length + hits / Math.max(name.length, 1) + (name[0] === want[0] ? 0.3 : 0) - (f.brand !== 'Generic' ? 0.05 : 0);
+    // USDA-backed rows win ties over branded or hand-entered ones.
+    const score =
+      hits / want.length +
+      (name.length ? coreHits / name.length : 0.5) +
+      (name[0] === want[0] ? 0.3 : 0) -
+      (f.brand !== 'Generic' ? 0.05 : 0) +
+      (f.source === 'usda' ? USDA_BONUS : 0);
     if (!best || score > best.score) best = { f, score };
   }
-  return best && best.score >= 0.9 ? best.f : null;
+  return best;
+}
+
+// Longest synonym whose every word appears in the phrase, resolved against the
+// food list by exact name (USDA-backed row first if the name repeats).
+function synonymMatch(phrase: string[], foods: Food[]): Food | null {
+  const have = new Set(phrase.map(stem));
+  let pick: string | null = null;
+  for (const [key, target] of SYNONYMS) {
+    const ks = words(key).map(stem);
+    if (ks.every((k) => have.has(k)) && (!pick || ks.length > words(pick).length)) pick = key;
+    if (pick === key) pick = target;
+  }
+  if (!pick) return null;
+  const want = pick.toLowerCase();
+  const rows = foods.filter((f) => f.name.toLowerCase() === want);
+  return rows.find((f) => f.source === 'usda') ?? rows[0] ?? null;
+}
+
+function bestMatch(phrase: string[], foods: Food[]): Food | null {
+  const scored = scoreAll(phrase, foods);
+  if (scored && scored.score >= THRESHOLD + USDA_BONUS) return scored.f;
+  // Weak or no word match: a plain-word synonym decides before a weak USDA row does.
+  const syn = synonymMatch(phrase, foods);
+  if (syn) return syn;
+  return scored && scored.score >= THRESHOLD ? scored.f : null;
 }
 
 export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
@@ -63,7 +175,12 @@ export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
       let guessedSize = qty === null;
       if ((unit === 'g' || unit === 'gram' || unit === 'grams') && g1) servings = n / g1;
       else if ((unit === 'oz' || unit === 'ounce' || unit === 'ounces') && g1) servings = (n * OZ_G) / g1;
-      else {
+      else if (unit && ['g', 'gram', 'grams', 'oz', 'ounce', 'ounces'].includes(unit)) {
+        // A weight for a food with no known gram weight ("1 slice"): one serving, flagged, never
+        // 60 slices for "60 g".
+        servings = portionMult(food);
+        guessedSize = true;
+      } else {
         servings = n * portionMult(food);
         if (unit && ['medium', 'large', 'small', 'big', 'handful', 'bowl', 'bowls', 'scoop', 'scoops'].includes(unit) && !/whey|protein/i.test(food.name)) guessedSize = true;
       }

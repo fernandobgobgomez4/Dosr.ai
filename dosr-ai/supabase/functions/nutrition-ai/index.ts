@@ -98,9 +98,12 @@ const PICK_RULES =
 
 function photoPrompt() {
   return (
-    `This is a photo of food someone is about to eat. List each distinct food you can see, with a ` +
-    `plain common name (e.g. "white rice", "grilled chicken breast", "broccoli") and your best estimate ` +
-    `of its weight in grams as served. Include sauces or oils only if clearly visible. ` +
+    `This is a photo of food someone is about to eat. List each distinct food you can see, named the ` +
+    `way USDA FoodData Central names generic foods: the food first, then how it's prepared ` +
+    `(e.g. "chicken breast, cooked", "white rice, cooked", "broccoli, steamed", "egg, fried"). ` +
+    `Name the parts you can see rather than the dish ("white rice, cooked" and "black beans", not ` +
+    `"burrito bowl"), and never a brand. Give your best estimate of each item's weight in grams as ` +
+    `served. Include sauces or oils only if clearly visible. ` +
     `Return ONLY JSON, no prose or fences: {"items":[{"name":"white rice","grams":180}]}. ` +
     `If there is no food in the photo, return {"items":[]}.`
   );

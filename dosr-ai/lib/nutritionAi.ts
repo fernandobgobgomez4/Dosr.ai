@@ -10,7 +10,7 @@
 // The model only picks; sizeMeal() below does every gram, against the targets.
 import { supabase } from './supabase';
 import { portionMult, type Food } from './foods';
-import { MACROS, ZERO, addTotals, dominantMacro, totalsOf, type Macro, type MealState, type Totals } from './nutritionPlan';
+import { MACROS, ZERO, addTotals, dominantMacro, totalsOf, type Macro, type MealKind, type MealState, type Totals } from './nutritionPlan';
 import { recipeTotals, starterFoods, SHELVES, type Kitchen, type PlannedEntry, type Recipe } from './kitchen';
 
 export type AiFail = 'pro_required' | 'free_limit' | 'daily_limit' | 'too_large' | 'unavailable';
@@ -46,7 +46,10 @@ async function call<T>(body: Record<string, unknown>): Promise<AiResult<T>> {
 export async function photoToText(base64: string, mime = 'image/jpeg'): Promise<AiResult<string>> {
   const r = await call<{ items: { name: string; grams: number }[] }>({ task: 'photo', image: base64, mime });
   if (!r.ok) return r;
-  const line = (r.data.items ?? []).map((i) => (i.grams > 0 ? `${i.grams} g ${i.name}` : i.name)).join(', ');
+  // USDA-style names carry their own commas ("chicken breast, cooked"); Quick log splits items on
+  // commas, so fold each name into one phrase before joining.
+  const clean = (name: string) => name.replace(/\s*[,;]\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  const line = (r.data.items ?? []).map((i) => (i.grams > 0 ? `${i.grams} g ${clean(i.name)}` : clean(i.name))).join(', ');
   return { ok: true, data: line };
 }
 
@@ -130,15 +133,48 @@ const left = (m: MealState): Totals => {
 type Ctx = { recent: Food[]; favorites: string[]; kitchen: KitchenLike; find: (id: string) => Food | undefined };
 
 // ── Fill the rest of today ───────────────────────────────────────────────────
-export async function fillToday(meals: MealState[], ctx: Ctx): Promise<AiResult<Record<string, Sized[]>>> {
-  const open = meals.filter((m) => m.status !== 'done' && m.target.cal - m.eaten.cal > 80);
+/** The Fill screen's choices. Every field is optional and the function may ignore the new ones. */
+export type FillOptions = {
+  /** Where the picks come from. 'pantry' sends only pantry foods (when there are enough), 'pantry+recipes' adds the recipes, 'anything' the full menu. */
+  from?: 'pantry' | 'pantry+recipes' | 'anything';
+  /** "Keep in mind" chips: 'quick' | 'low' | 'repeat' | 'big' | 'nocook'. */
+  keep?: string[];
+  notes?: string;
+  /** Only these meal ids (the included toggles, or one meal for a swap). Default: every open meal. */
+  only?: string[];
+};
+
+/** Foods for the menu when the user asked for the pantry only: what's in stock, if that's enough to build from. */
+function pantryFoods(ctx: Ctx): Food[] {
+  const out: Food[] = [];
+  for (const i of ctx.kitchen.pantry) {
+    if (i.status === 'out' || !i.foodId) continue;
+    const f = ctx.find(i.foodId);
+    if (f && f.cal > 0 && !out.includes(f)) out.push(f);
+  }
+  return out;
+}
+
+export async function fillToday(meals: MealState[], ctx: Ctx, opts: FillOptions = {}): Promise<AiResult<Record<string, Sized[]>>> {
+  let open = meals.filter((m) => m.status !== 'done' && m.target.cal - m.eaten.cal > 80);
+  if (opts.only) open = open.filter((m) => opts.only!.includes(m.id));
   if (!open.length) return { ok: true, data: {} };
+  const from = opts.from ?? 'anything';
+  const stock = from === 'anything' ? [] : pantryFoods(ctx);
+  // Pantry-only with a thin pantry falls back to the full menu rather than an empty plate.
+  const foods = stock.length >= 4
+    ? stock.map((f) => ({ id: f.id, name: f.name, serv: f.serv, cal: Math.round(f.cal), p: f.p, c: f.c, f: f.f }))
+    : menuFoods(ctx.recent, ctx.favorites, ctx.kitchen, ctx.find);
   const r = await call<{ meals: { mealId: string; picks: AiPick[] }[] }>({
     task: 'fill',
-    meals: open.map((m) => ({ id: m.id, label: m.label, time: m.time, target: left(m) })),
-    foods: menuFoods(ctx.recent, ctx.favorites, ctx.kitchen, ctx.find),
-    recipes: menuRecipes(ctx.kitchen, ctx.find),
+    meals: open.map((m) => ({ id: m.id, label: m.label, time: m.time, kind: m.kind, target: left(m) })),
+    foods,
+    recipes: from === 'pantry' ? [] : menuRecipes(ctx.kitchen, ctx.find),
     pantry: pantryNames(ctx.kitchen),
+    low: ctx.kitchen.pantry.filter((i) => i.status === 'low').map((i) => i.name),
+    from,
+    keep: opts.keep ?? [],
+    notes: opts.notes ?? '',
   });
   if (!r.ok) return r;
   const out: Record<string, Sized[]> = {};
@@ -150,18 +186,36 @@ export async function fillToday(meals: MealState[], ctx: Ctx): Promise<AiResult<
 }
 
 // ── Plan the week ────────────────────────────────────────────────────────────
-export type WeekDay = { date: string; meals: { id: string; label: string; time: string; target: Totals }[] };
+export type WeekDay = {
+  date: string;
+  meals: { id: string; label: string; time: string; target: Totals; kind?: MealKind }[];
+  /** "Saturday: training at 11:00a, bigger day" — what makes this day different, for the model. */
+  note?: string;
+};
+/** The Plan-week screen's choices. Optional; the function may ignore the new ones. */
+export type WeekOptions = {
+  /** Cooking style: 'prep' (prep one day, eat all week), 'daily' (cook each day), 'mix'. */
+  cooking?: 'prep' | 'daily' | 'mix';
+  /** 'same' (same meals, less thinking), 'mix' (mix it up), 'new' (a new recipe once). */
+  variety?: 'same' | 'mix' | 'new';
+};
 export async function planDays(
   days: WeekDay[],
   style: 'meal prep' | 'quick' | 'variety',
   notes: string,
   ctx: Ctx,
+  opts: WeekOptions = {},
 ): Promise<AiResult<Record<string, Record<string, Sized[]>>>> {
+  const dayNotes: Record<string, string> = {};
+  for (const d of days) if (d.note) dayNotes[d.date] = d.note;
   const r = await call<{ days: { date: string; meals: { mealId: string; picks: AiPick[] }[] }[] }>({
     task: 'week',
     days: days.map((d) => ({ date: d.date, meals: d.meals.map((m) => ({ ...m, target: { cal: Math.round(m.target.cal), p: Math.round(m.target.p), c: Math.round(m.target.c), f: Math.round(m.target.f) } })) })),
     style,
     notes,
+    cooking: opts.cooking ?? (style === 'meal prep' ? 'prep' : style === 'quick' ? 'daily' : 'mix'),
+    variety: opts.variety ?? (style === 'variety' ? 'mix' : 'same'),
+    dayNotes,
     foods: menuFoods(ctx.recent, ctx.favorites, ctx.kitchen, ctx.find),
     recipes: menuRecipes(ctx.kitchen, ctx.find),
     pantry: pantryNames(ctx.kitchen),
