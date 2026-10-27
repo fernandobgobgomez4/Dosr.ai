@@ -78,6 +78,8 @@ export const NUTRITION_PLAN_KEY = 'nutritionPlan_v2';
 // Pre-workout lands an hour before the session, post-workout 30 min after it.
 const PRE_OFFSET_MIN = -60;
 const POST_OFFSET_MIN = 30;
+// How long after a meal's time its calories count fully toward "on pace".
+const PACE_RAMP_MIN = 90;
 
 const fromMinutes = (mins: number) => {
   const m = ((Math.round(mins) % 1440) + 1440) % 1440;
@@ -307,9 +309,10 @@ export function useNutrition(date = localDateStr()) {
     }));
   }, [dayMeals, perMeal, items, isToday, nowMin]);
 
-  // Pace: the calories planned for the meals whose time has passed.
+  // Pace: the calories planned for the meals whose time has passed. Each meal phases in over
+  // the 90 min after its time, so 8:01 isn't a whole breakfast "behind".
   const expectedCal = isToday
-    ? meals.filter((m) => toMinutes(m.time) <= nowMin).reduce((s, m) => s + m.target.cal, 0)
+    ? meals.reduce((s, m) => s + m.target.cal * Math.min(1, Math.max(0, (nowMin - toMinutes(m.time)) / PACE_RAMP_MIN)), 0)
     : targets.cal;
 
   const recentFoods = useMemo(() => {

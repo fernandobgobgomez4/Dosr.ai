@@ -7,8 +7,8 @@
 // water card (→ Water, with the two smallest quick-log buttons). Kept from the
 // current screen: past-day arrows (folded into the date line), quick log, the
 // planned-meal "Log the plan" block, win feedback, and the Goals link.
-import React, { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { AppState, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
@@ -31,6 +31,18 @@ export default function NutritionToday() {
   // The day being viewed — today by default, back through past days with the arrows.
   const todayStr = localDateStr();
   const [viewDate, setViewDate] = useState(todayStr);
+  // Left open past midnight: whoever was on "today" moves to the new today when the app comes back
+  // (a past day being looked at stays put). Coming back also re-renders, so the pace line catches up.
+  const lastToday = useRef(todayStr);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st !== 'active') return;
+      const t = localDateStr();
+      setViewDate((v) => (v === lastToday.current ? t : v));
+      lastToday.current = t;
+    });
+    return () => sub.remove();
+  }, []);
   const n = useNutrition(viewDate);
   const { targets, eaten, meals, expectedCal } = n;
   const past = !n.isToday;
@@ -94,11 +106,11 @@ export default function NutritionToday() {
           haptic('light');
           setViewDate((d) => shiftDays(dir === 'l' ? -1 : 1, parseLocalDate(d)));
         }}
-        hitSlop={8}
+        hitSlop={10}
         accessibilityRole="button"
         accessibilityLabel={dir === 'l' ? 'Previous day' : 'Next day'}
         accessibilityState={{ disabled: off }}
-        style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.25 : 1 }}
+        style={{ width: 26, height: 26, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.25 : 1 }}
       >
         <Chev dir={dir} size={12} color={A.muted} />
       </Pressable>
@@ -113,7 +125,7 @@ export default function NutritionToday() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
             <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
             <View style={{ gap: 2, flexShrink: 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: -4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: -8 }}>
                 {dayArrow('l')}
                 <Pressable onPress={() => setViewDate(todayStr)} accessibilityRole="button" accessibilityLabel="Back to today" disabled={!past}>
                   <Text style={{ fontSize: 12, ...BOLD, color: past ? k.white : A.muted }}>{dateLine}</Text>
