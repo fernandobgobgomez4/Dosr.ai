@@ -47,7 +47,9 @@ export async function photoToText(base64: string, mime = 'image/jpeg'): Promise<
   const r = await call<{ items: { name: string; grams: number }[] }>({ task: 'photo', image: base64, mime });
   if (!r.ok) return r;
   // USDA-style names carry their own commas ("chicken breast, cooked"); Quick log splits items on
-  // commas, so fold each name into one phrase before joining.
+  // commas, so fold each name into one phrase before joining. "and" / "with" are left to split on
+  // purpose: the food list has no mixed dishes, so "macaroni and cheese" is closer as pasta plus
+  // cheese than as one wrong match (and the prompt asks for the parts anyway).
   const clean = (name: string) => name.replace(/\s*[,;]\s*/g, ' ').replace(/\s+/g, ' ').trim();
   const line = (r.data.items ?? []).map((i) => (i.grams > 0 ? `${i.grams} g ${clean(i.name)}` : clean(i.name))).join(', ');
   return { ok: true, data: line };

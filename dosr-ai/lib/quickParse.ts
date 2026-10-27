@@ -154,10 +154,14 @@ function scoreAll(phrase: string[], foods: Food[]): { f: Food; score: number } |
 function synonymMatch(phrase: string[], foods: Food[]): Food | null {
   const have = new Set(phrase.map(stem));
   let pick: string | null = null;
+  let pickLen = 0;
   for (const [key, target] of SYNONYMS) {
     const ks = words(key).map(stem);
-    if (ks.every((k) => have.has(k)) && (!pick || ks.length > words(pick).length)) pick = key;
-    if (pick === key) pick = target;
+    // Compare key lengths, not the picked food's name: "scrambled eggs" beats "eggs".
+    if (ks.every((k) => have.has(k)) && ks.length > pickLen) {
+      pick = target;
+      pickLen = ks.length;
+    }
   }
   if (!pick) return null;
   const want = pick.toLowerCase();
