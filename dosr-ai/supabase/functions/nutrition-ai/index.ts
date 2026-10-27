@@ -196,7 +196,8 @@ serve(async (req: Request) => {
   let content: unknown[];
   if (task === 'photo') {
     const image = typeof body.image === 'string' ? body.image : '';
-    const mime = typeof body.mime === 'string' ? body.mime : 'image/jpeg';
+    // Only the types Anthropic takes; anything else would cost a use on a guaranteed 400.
+    const mime = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(String(body.mime)) ? String(body.mime) : 'image/jpeg';
     const pad = image.endsWith('==') ? 2 : image.endsWith('=') ? 1 : 0;
     if (!image) return json({ error: 'missing image' }, 400);
     if (Math.floor((image.length * 3) / 4) - pad > MAX_IMAGE_BYTES) return json({ error: 'image too large', reason: 'too_large' });
@@ -217,11 +218,26 @@ serve(async (req: Request) => {
   if (quotaErr || allowed !== true) {
     return json({ error: 'daily limit reached', reason: isPro ? 'daily_limit' : 'free_limit' });
   }
+  // From here a failure that isn't the user's doing hands the use back, so an overloaded model
+  // doesn't eat a free user's one photo. Best effort: the service role writes ai_usage directly
+  // (today's row is the newest one for this kind); a lost refund only costs that one use.
+  const refund = async () => {
+    try {
+      const kind = `nutrition_${task}`;
+      const { data: row } = await admin.from('ai_usage').select('day, count').eq('user_id', userId).eq('kind', kind).order('day', { ascending: false }).limit(1).maybeSingle();
+      if (row && row.count > 0) await admin.from('ai_usage').update({ count: row.count - 1 }).eq('user_id', userId).eq('kind', kind).eq('day', row.day);
+    } catch (e) {
+      console.error('[nutrition-ai] refund failed:', e);
+    }
+  };
   const { data: globalOk, error: globalErr } = await admin.rpc('bump_ai_usage_global', {
     p_kind: 'nutrition',
     p_limit: intEnv('GLOBAL_NUTRITION_DAILY_LIMIT', 500),
   });
-  if (globalErr || globalOk !== true) return json({ error: 'at capacity', reason: 'unavailable' });
+  if (globalErr || globalOk !== true) {
+    await refund();
+    return json({ error: 'at capacity', reason: 'unavailable' });
+  }
 
   // ── The one Anthropic call ──
   let res: Response;
@@ -233,20 +249,25 @@ serve(async (req: Request) => {
     });
   } catch (e) {
     console.error('[nutrition-ai] fetch failed:', e);
+    await refund();
     return json({ error: 'model unreachable', reason: 'unavailable' });
   }
   if (!res.ok) {
     console.error('[nutrition-ai] anthropic', res.status, await res.text());
+    await refund();
     return json({ error: `model ${res.status}`, reason: 'unavailable' });
   }
-  const data = await res.json();
+  const data = await res.json().catch(() => null);
   if (data?.stop_reason === 'max_tokens') console.warn('[nutrition-ai] reply hit max_tokens; parsing what arrived');
   const text: string = (data?.content ?? [])
     .filter((b: { type?: string }) => b?.type === 'text')
     .map((b: { text?: string }) => b?.text ?? '')
     .join('');
   const parsed = firstJson(text);
-  if (!parsed) return json({ error: 'unreadable reply', reason: 'unavailable' });
+  if (!parsed) {
+    await refund();
+    return json({ error: 'unreadable reply', reason: 'unavailable' });
+  }
 
   // ── Validate the shape before it reaches the app ──
   if (task === 'photo') {
