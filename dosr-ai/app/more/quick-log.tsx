@@ -1,49 +1,123 @@
-// Nutrition v2 — Quick log (canvas "Quick log"): type what you ate, check what
-// we matched, log it to a meal. Matching runs on the phone (lib/quickParse.ts).
-// Snap it (Part 5) sends a photo to the AI, which only NAMES the foods and
-// guesses grams; that comes back as a line of text and goes through the same
-// matcher, so the user sees and fixes it like anything typed. Voice is on hold.
+// Nutrition v2 — Quick log, rebuilt to Alex's "Quick log" artboard (QuickLog.dc.html):
+// a sheet-shaped screen — the meal chips, the big text box, the three input
+// modes (snap · say · scan), the parsed items with their stickers and tags, the
+// "after this" tile, Log / Open on the plate. Matching runs on the phone
+// (lib/quickParse.ts). Snap it sends a photo to the AI, which only NAMES the
+// foods and guesses grams; that comes back as a line of text and goes through
+// the same matcher, so the user sees and fixes it like anything typed. Scan
+// opens the food panel's barcode scanner and appends the food as an item.
+// Voice is on hold (Fernando): the mic only says so.
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { useRevenueCat } from '../../lib/RevenueCatContext';
-import { AI_FAIL_TEXT, photoToText } from '../../lib/nutritionAi';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
-import { Card, Header } from '../../components/water/parts';
-import { PrimaryButton, SoonTag, round, useOnAccent } from '../../components/nutrition/ui';
+import { A, BOLD, Btn, Chip, Footer, MONO, NoteBox, SheetTitle, Tag, round, useKit } from '../../components/nutrition/kit';
+import { Sticker, stickerFor } from '../../components/nutrition/plate';
 import { FoodSheet } from '../../components/nutrition/FoodSheet';
 import { amountLabel, stepOf } from '../../components/nutrition/amount';
-import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { useRevenueCat } from '../../lib/RevenueCatContext';
+import { AI_FAIL_TEXT, photoToText } from '../../lib/nutritionAi';
 import { haptic } from '../../lib/haptics';
 import { useWinFeedback } from '../../components/winFeedback';
 import { useAppData } from '../../lib/AppDataContext';
+import { useKitchen } from '../../lib/kitchen';
+import type { Food } from '../../lib/foods';
 import { parseQuickLog, type Parsed } from '../../lib/quickParse';
-import { MACROS, ZERO, addTotals, dominantMacro, totalsOf, useNutrition } from '../../lib/nutritionPlan';
+import { MACROS, ZERO, addTotals, dominantMacro, timeLabel, totalsOf, useNutrition, type MealState } from '../../lib/nutritionPlan';
+
+/** "4:30" — the artboard's chip time, without the a/p suffix timeLabel adds. */
+const clock = (hhmm: string) => timeLabel(hhmm).replace(/[ap]$/, '');
+
+// Items the scanner adds sit after the parsed chunks, keyed from 1000 up so
+// the per-index edits apply to both the same way.
+const EXTRA_BASE = 1000;
+
+type Item = Parsed & { i: number };
+
+// ── The artboard's own icons (Icon has none of these shapes) ─────────────────
+function SnapIcon({ color }: { color: string }) {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round">
+      <Path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2" />
+      <Circle cx={12} cy={12} r={3.5} />
+    </Svg>
+  );
+}
+function MicIcon({ color }: { color: string }) {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
+      <Rect x={9} y={3} width={6} height={11} rx={3} />
+      <Path d="M5 11a7 7 0 0014 0M12 18v3" />
+    </Svg>
+  );
+}
+function ScanIcon({ color }: { color: string }) {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round">
+      <Path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M8 9v6M12 9v6M16 9v6" />
+    </Svg>
+  );
+}
+function Dumbbell({ color }: { color: string }) {
+  return (
+    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={3} strokeLinecap="round">
+      <Path d="M7 12h10" />
+      <Rect x={3} y={8.5} width={4} height={7} rx={1.5} fill={color} />
+      <Rect x={17} y={8.5} width={4} height={7} rx={1.5} fill={color} />
+    </Svg>
+  );
+}
+
+/** The 54 px square mode button (snap, scan): card fill, 2 px border, 5 px bottom edge, 18 px radius. */
+function ModeSquare({ label, onPress, children, dimmed }: { label: string; onPress: () => void; children: React.ReactNode; dimmed?: boolean }) {
+  const k = useKit();
+  return (
+    <Pressable
+      onPress={() => {
+        haptic('light');
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={{ width: 54, height: 54, borderRadius: 18, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 5, alignItems: 'center', justifyContent: 'center', opacity: dimmed ? 0.55 : 1 }}
+    >
+      {children}
+    </Pressable>
+  );
+}
 
 export default function QuickLogScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
-  const onAccent = useOnAccent();
+  const k = useKit();
   const win = useWinFeedback();
   const params = useLocalSearchParams<{ date?: string }>();
   const n = useNutrition(params.date || undefined);
   const { nutritionCustomFoods } = useAppData();
-  const [text, setText] = useState('');
-  const [meal, setMeal] = useState(() => (n.meals.find((m) => m.status === 'now') ?? n.meals.find((m) => m.status !== 'done') ?? n.meals[0])?.id);
-  // Edits on top of the parse, keyed by the chunk's position.
-  const [edits, setEdits] = useState<Record<number, Partial<Parsed> | null>>({});
-  const [swap, setSwap] = useState<number | null>(null);
-  const [snap, setSnap] = useState<'idle' | 'busy' | { error: string; paywall?: boolean } | 'done'>('idle');
+  const kitchen = useKitchen();
   const { presentPaywall } = useRevenueCat();
+
+  const [text, setText] = useState('');
+  const [focused, setFocused] = useState(false);
+  // The meal you picked, else the one that's up now (follows the plan once it loads).
+  const [picked, setMeal] = useState<string | undefined>();
+  const meal = picked && n.meals.some((m) => m.id === picked) ? picked : (n.meals.find((m) => m.status === 'now') ?? n.meals.find((m) => m.status !== 'done') ?? n.meals[0])?.id;
+  // Edits on top of the parse, keyed by the chunk's position (null = removed).
+  const [edits, setEdits] = useState<Record<number, Partial<Parsed> | null>>({});
+  // Foods the barcode scanner added, appended after the typed ones.
+  const [extras, setExtras] = useState<{ food: Food; servings: number }[]>([]);
+  const [swap, setSwap] = useState<number | null>(null);
+  const [scan, setScan] = useState(false);
+  const [snap, setSnap] = useState<'idle' | 'busy' | { error: string; paywall?: boolean } | 'done'>('idle');
+  // Voice is on hold: the mic only says "coming".
+  const [voiceHint, setVoiceHint] = useState(false);
 
   // Camera first; no camera permission falls back to the photo library.
   const snapIt = async () => {
-    haptic('light');
     try {
       const cam = await ImagePicker.requestCameraPermissionsAsync();
       const res = cam.granted
@@ -78,12 +152,25 @@ export default function QuickLogScreen() {
   };
 
   const parsed = useMemo(() => parseQuickLog(text, nutritionCustomFoods), [text, nutritionCustomFoods]);
-  const items = parsed
-    .map((p, i) => (edits[i] === null ? null : { ...p, ...(edits[i] ?? {}), i }))
-    .filter((x): x is Parsed & { i: number } => !!x);
+  const items: Item[] = [
+    ...parsed.map((p, i) => ({ p, i })),
+    ...extras.map((e, j) => ({ p: { text: e.food.name, food: e.food, servings: e.servings, guessedSize: false } as Parsed, i: EXTRA_BASE + j })),
+  ]
+    .map(({ p, i }) => (edits[i] === null ? null : { ...p, ...(edits[i] ?? {}), i }))
+    .filter((x): x is Item => !!x);
   const matched = items.filter((x) => x.food && x.servings > 0);
-  const target = n.meals.find((m) => m.id === meal);
+  const target: MealState | undefined = n.meals.find((m) => m.id === meal);
   const after = matched.reduce((s, x) => addTotals(s, totalsOf(x.food!, x.servings)), target?.eaten ?? ZERO);
+  const fit = target && target.target.cal > 0 ? after.cal / target.target.cal : 1;
+  const verdict = fit > 1.1 ? { text: 'Over', color: A.amber } : fit < 0.9 ? { text: 'Under', color: A.gray } : { text: 'On target', color: k.accent };
+
+  const step = (x: Item, dir: 1 | -1) => {
+    const s = stepOf(x.food!);
+    const next = x.servings + dir * s;
+    // Stepping below half a portion takes the item off the list (the plate does the same).
+    if (next < s * 0.5) setEdits((e) => ({ ...e, [x.i]: null }));
+    else setEdits((e) => ({ ...e, [x.i]: { ...(e[x.i] ?? {}), servings: next, guessedSize: false } }));
+  };
 
   const logAll = () => {
     if (!meal) return;
@@ -91,149 +178,228 @@ export default function QuickLogScreen() {
     win.small({ title: `${matched.length} logged`, icon: 'flame' });
     router.back();
   };
+  const openPlate = () => {
+    const q = [meal ? `meal=${meal}` : '', params.date ? `date=${params.date}` : ''].filter(Boolean).join('&');
+    router.push(`/more/plate${q ? `?${q}` : ''}` as never);
+  };
+
+  const swapItem = swap === null ? undefined : items.find((x) => x.i === swap);
+  const itemCount = `${items.length} item${items.length === 1 ? '' : 's'}`;
+  const logLabel = matched.length ? `Log ${matched.length} item${matched.length === 1 ? '' : 's'}` : 'Type what you ate';
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <Header title="Quick log" sub="Type it. We sort it out." onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 6, paddingBottom: 150, gap: 12 }} keyboardShouldPersistTaps="handled">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-          {n.meals.map((m) => {
-            const on = m.id === meal;
-            return (
-              <Pressable
-                key={m.id}
-                onPress={() => setMeal(m.id)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                style={{ height: 36, paddingHorizontal: 12, borderRadius: 10, backgroundColor: on ? colors.em : colors.card, borderWidth: 1, borderColor: on ? colors.em : '#23232b', justifyContent: 'center' }}
-              >
-                <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: on ? onAccent : m.status === 'done' ? colors.muted : colors.white }}>
-                  {m.label}
-                  {m.status === 'done' ? ' ✓' : m.status === 'now' ? ' · now' : ''}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        <TextInput
-          value={text}
-          onChangeText={(v) => {
-            setText(v);
-            setEdits({});
-          }}
-          multiline
-          autoFocus
-          placeholder="two scoops of rice, a banana and a scoop of whey"
-          placeholderTextColor={colors.muted}
-          style={{ minHeight: 96, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: text ? colors.em : colors.border, padding: 14, color: colors.white, fontFamily: fonts.bold, fontSize: 15, lineHeight: 22, textAlignVertical: 'top' }}
-        />
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10 }}>
-          <Pressable
-            onPress={snapIt}
-            disabled={snap === 'busy'}
-            accessibilityRole="button"
-            accessibilityLabel="Snap a photo of your food"
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 7, height: 40, paddingHorizontal: 14, borderRadius: 11, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine }}
-          >
-            {snap === 'busy' ? <ActivityIndicator size="small" color={colors.em} /> : <Icon name="camera" size={15} color={colors.em} strokeWidth={2} />}
-            <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>{snap === 'busy' ? 'Looking…' : 'Snap it'}</Text>
-          </Pressable>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 12, borderRadius: 11, borderWidth: 1, borderColor: colors.border, opacity: 0.55 }}>
-            <Icon name="msg" size={14} color={colors.mutedHi} strokeWidth={2} />
-            <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, color: colors.mutedHi }}>Say it</Text>
-            <SoonTag text="On hold" />
-          </View>
+    <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
+      {/* The dim page behind the sheet */}
+      <View style={{ height: 70 }} />
+      {/* SHEET */}
+      <View style={{ flex: 1, backgroundColor: k.card, borderWidth: 2, borderBottomWidth: 0, borderColor: k.line, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 12, gap: 14 }}>
+        <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: k.line, alignSelf: 'center' }} />
+        <View style={{ paddingHorizontal: 20 }}>
+          <SheetTitle title="Quick log" sub="Say it, type it, snap it. We sort it out." onClose={() => router.back()} />
         </View>
-        {snap === 'done' && (
-          <Text style={{ fontSize: 12, fontFamily: fonts.regular, color: colors.mutedHi, textAlign: 'center' }}>From your photo. Sizes are estimates, so check them.</Text>
-        )}
-        {typeof snap === 'object' && (
-          <View style={{ alignItems: 'center', gap: 8 }}>
-            <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.text, textAlign: 'center' }}>{snap.error}</Text>
-            {snap.paywall && <PrimaryButton label="See Pro" onPress={() => presentPaywall()} style={{ height: 40, alignSelf: 'stretch' }} />}
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 170, gap: 14 }} keyboardShouldPersistTaps="handled">
+          {/* which meal */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginRight: -20 }} contentContainerStyle={{ gap: 8, paddingRight: 20 }}>
+            {n.meals.map((m) => {
+              const on = m.id === meal;
+              const label =
+                m.status === 'now' ? `${m.label} · now` : m.status === 'done' ? `${m.label} ✓` : m.kind === 'snack' ? m.label : `${m.label} · ${clock(m.time)}`;
+              const lifts = m.kind === 'pre' || m.kind === 'post';
+              if (!on && m.status === 'done')
+                return (
+                  <Pressable
+                    key={m.id}
+                    onPress={() => {
+                      haptic('light');
+                      setMeal(m.id);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: false }}
+                    style={{ height: 38, paddingHorizontal: 14, borderRadius: 12, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line2, justifyContent: 'center' }}
+                  >
+                    <Text style={{ fontSize: 12.5, ...BOLD, color: A.dim }}>{label}</Text>
+                  </Pressable>
+                );
+              return (
+                <Chip
+                  key={m.id}
+                  label={label}
+                  on={on}
+                  color="white"
+                  height={38}
+                  onPress={() => setMeal(m.id)}
+                  left={lifts ? <Dumbbell color={on ? A.ink : k.white} /> : undefined}
+                  style={{ gap: 6 }}
+                />
+              );
+            })}
+            <Chip label="+ New" height={38} onPress={() => router.push('/more/nutrition-goals' as never)} accessibilityLabel="Add a meal in Goals" />
+          </ScrollView>
+
+          {/* input */}
+          <NoteBox minHeight={92} style={{ borderRadius: 16, borderColor: focused || text ? k.white : k.line }}>
+            <TextInput
+              value={text}
+              onChangeText={(v) => {
+                setText(v);
+                setEdits({});
+              }}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              multiline
+              autoFocus
+              placeholder="“two scoops of rice, a banana and a scoop of whey”"
+              placeholderTextColor={A.muted}
+              style={{ fontSize: 15, ...BOLD, color: k.white, lineHeight: 22, padding: 0, minHeight: 66, textAlignVertical: 'top' }}
+            />
+          </NoteBox>
+
+          {/* input modes: snap · say · scan */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+            <ModeSquare label="Snap it: take a photo of your food" onPress={() => void snapIt()}>
+              {snap === 'busy' ? <ActivityIndicator size="small" color={k.white} /> : <SnapIcon color={k.white} />}
+            </ModeSquare>
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                setVoiceHint(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Say it (voice is coming)"
+              style={{ width: 74, height: 74, borderRadius: 37, backgroundColor: k.accent, borderBottomWidth: 6, borderBottomColor: k.accentEdge, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <MicIcon color={k.onAccent} />
+            </Pressable>
+            <ModeSquare label="Scan a barcode" onPress={() => setScan(true)}>
+              <ScanIcon color={k.white} />
+            </ModeSquare>
           </View>
-        )}
-
-        {items.length > 0 && (
-          <>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 12, fontFamily: fonts.bold, color: colors.mutedHi }}>We heard · tap anything to fix</Text>
-              <Text style={{ fontSize: 12, fontFamily: fonts.mono, color: colors.mutedHi }}>{items.length} items</Text>
+          {voiceHint && <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>Voice is coming</Text>}
+          {snap === 'busy' && <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>Looking…</Text>}
+          {snap === 'done' && <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>From your photo. Sizes are estimates, so check them.</Text>}
+          {typeof snap === 'object' && (
+            <View style={{ alignItems: 'center', gap: 8 }}>
+              <Text style={{ fontSize: 12, lineHeight: 16, ...BOLD, color: k.text, textAlign: 'center' }}>{snap.error}</Text>
+              {snap.paywall && <Btn label="See Pro" kind="primary" size="md" onPress={() => void presentPaywall()} style={{ alignSelf: 'stretch' }} />}
             </View>
-            {items.map((x) => (
-              <View key={x.i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: x.food ? colors.border : colors.borderHi }}>
-                <Pressable onPress={() => setSwap(x.i)} accessibilityRole="button" accessibilityLabel={x.food ? `Change ${x.food.name}` : `Pick a food for ${x.text}`} style={{ flex: 1, gap: 2 }}>
-                  {x.food ? (
-                    <>
-                      <Text style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }} numberOfLines={1}>{x.food.name}</Text>
-                      <Text style={{ fontSize: 11.5, fontFamily: fonts.mono, color: colors.mutedHi }} numberOfLines={1}>
-                        {amountLabel(x.food, x.servings)} · {round(x.food.cal * x.servings)} cal
-                        {x.guessedSize ? ' · size guessed' : ''}
-                      </Text>
-                    </>
-                  ) : (
-                    <>
-                      <Text style={{ fontSize: 14, fontFamily: fonts.bold, color: colors.text }}>&ldquo;{x.text}&rdquo;</Text>
-                      <Text style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.em }}>No match. Tap to pick it.</Text>
-                    </>
-                  )}
-                </Pressable>
-                {x.food &&
-                  (['−', '+'] as const).map((s) => (
-                    <Pressable
-                      key={s}
-                      onPress={() => {
-                        haptic('light');
-                        const step = stepOf(x.food!);
-                        setEdits((e) => ({ ...e, [x.i]: { ...(e[x.i] ?? {}), servings: Math.max(step, x.servings + (s === '+' ? step : -step)), guessedSize: false } }));
-                      }}
-                      accessibilityRole="button"
-                      accessibilityLabel={s === '+' ? 'More' : 'Less'}
-                      style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: colors.card, borderWidth: 1, borderColor: '#23232b', alignItems: 'center', justifyContent: 'center' }}
-                    >
-                      <Text style={{ fontSize: 15, fontFamily: fonts.bold, color: colors.white }}>{s}</Text>
-                    </Pressable>
-                  ))}
-                <Pressable onPress={() => setEdits((e) => ({ ...e, [x.i]: null }))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Remove">
-                  <Icon name="x" size={14} color={colors.muted} strokeWidth={2.2} />
-                </Pressable>
-              </View>
-            ))}
+          )}
 
-            {target && matched.length > 0 && (
-              <Card style={{ gap: 8 }}>
-                <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>{target.label} after this</Text>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <View style={{ flex: 1.1 }}>
-                    <Text style={{ fontSize: 15, fontFamily: fonts.mono, color: colors.white }}>
-                      {round(after.cal)}
-                      <Text style={{ fontSize: 11, color: colors.mutedHi }}> / {round(target.target.cal)}</Text>
-                    </Text>
-                    <Text style={{ fontSize: 10.5, fontFamily: fonts.bold, color: colors.mutedHi }}>calories</Text>
+          {/* parsed */}
+          {items.length > 0 && (
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>We heard · tap anything to fix</Text>
+                <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{itemCount}</Text>
+              </View>
+              {items.map((x) => {
+                const food = x.food;
+                const pantry = food ? !!kitchen.inPantry(food) : false;
+                const t = food ? totalsOf(food, x.servings) : null;
+                return (
+                  <View key={x.i} style={{ marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
+                    {food && (pantry || x.guessedSize) && (
+                      <Tag
+                        text={x.guessedSize ? 'guessed size · tap' : 'from pantry'}
+                        color={x.guessedSize ? A.amber : k.accent}
+                        textColor={A.ink}
+                        style={{ position: 'absolute', top: -12, right: 12, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 7 }}
+                      />
+                    )}
+                    <Pressable onPress={() => setSwap(x.i)} accessibilityRole="button" accessibilityLabel={food ? `Change ${food.name}` : `Pick a food for ${x.text}`} feel="dim" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                      {food ? <Sticker id={stickerFor(food)} size={40} /> : <View style={{ width: 40, height: 40 }} />}
+                      <View style={{ flex: 1, gap: 3 }}>
+                        {food && t ? (
+                          <>
+                            <Text style={{ fontSize: 14, ...BOLD, color: k.white }} numberOfLines={1}>
+                              {food.name}
+                            </Text>
+                            <Text style={{ fontSize: 11.5, ...MONO, color: A.muted }} numberOfLines={1}>
+                              {amountLabel(food, x.servings)} · {round(t.cal)} cal ·{' '}
+                              {MACROS.map((m) => (
+                                <Text key={m.k} style={{ color: m.color }}>
+                                  {m.letter} {round(t[m.k])}
+                                  {m.k === 'f' ? '' : ' '}
+                                </Text>
+                              ))}
+                            </Text>
+                          </>
+                        ) : (
+                          <>
+                            <Text style={{ fontSize: 14, ...BOLD, color: k.white }} numberOfLines={1}>
+                              “{x.text}”
+                            </Text>
+                            <Text style={{ fontSize: 11.5, ...MONO, color: k.accent }}>No match · tap to pick it</Text>
+                          </>
+                        )}
+                      </View>
+                    </Pressable>
+                    {food ? (
+                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                        {([-1, 1] as const).map((dir) => (
+                          <Pressable
+                            key={dir}
+                            onPress={() => {
+                              haptic('light');
+                              step(x, dir);
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={dir === 1 ? 'More' : 'Less'}
+                            hitSlop={4}
+                            style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}
+                          >
+                            <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>{dir === 1 ? '+' : '−'}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    ) : (
+                      <Pressable onPress={() => setEdits((e) => ({ ...e, [x.i]: null }))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Remove" style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}>
+                        <Icon name="x" size={14} color={A.muted} strokeWidth={2.6} />
+                      </Pressable>
+                    )}
                   </View>
-                  {MACROS.map((m) => (
-                    <View key={m.k} style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 15, fontFamily: fonts.mono, color: m.color }}>
-                        {round(after[m.k])}
-                        <Text style={{ fontSize: 11, color: colors.mutedHi }}> / {round(target.target[m.k])}</Text>
+                );
+              })}
+
+              {/* effect on the meal */}
+              {target && matched.length > 0 && (
+                <View style={{ gap: 10, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 16, backgroundColor: k.tile }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>{target.label} after this</Text>
+                    <Tag text={verdict.text} color={verdict.color} textColor={A.ink} style={{ borderRadius: 8 }} />
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <View style={{ flex: 1.1, gap: 1 }}>
+                      <Text style={{ fontSize: 16, ...MONO, color: k.white }}>
+                        {round(after.cal)}
+                        <Text style={{ fontSize: 11, color: A.muted }}> / {round(target.target.cal)}</Text>
                       </Text>
-                      <Text style={{ fontSize: 10.5, fontFamily: fonts.bold, color: colors.mutedHi }}>{m.l.toLowerCase()}</Text>
+                      <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>calories</Text>
                     </View>
-                  ))}
+                    {MACROS.map((m) => (
+                      <View key={m.k} style={{ flex: 1, gap: 1 }}>
+                        <Text style={{ fontSize: 16, ...MONO, color: m.color }}>
+                          {round(after[m.k])}
+                          <Text style={{ fontSize: 11, color: A.muted }}> / {round(target.target[m.k])}</Text>
+                        </Text>
+                        <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>{m.l.toLowerCase()}</Text>
+                      </View>
+                    ))}
+                  </View>
                 </View>
-              </Card>
-            )}
-          </>
-        )}
-      </ScrollView>
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 34, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.border }}>
-        <PrimaryButton label={matched.length ? `Log ${matched.length} item${matched.length === 1 ? '' : 's'}` : 'Type what you ate'} onPress={logAll} disabled={!matched.length} />
+              )}
+            </>
+          )}
+        </ScrollView>
+        <Footer style={{ backgroundColor: k.card, paddingBottom: 28 }}>
+          <Btn label={logLabel} kind="primary" size="xl" onPress={logAll} disabled={!matched.length} />
+          <Btn label="Open on the plate instead" kind="secondary" size="lg" onPress={openPlate} />
+        </Footer>
       </View>
+
       {swap !== null && (
         <FoodSheet
           mealLabel={target?.label ?? 'Meal'}
-          macro={items.find((x) => x.i === swap)?.food ? dominantMacro(items.find((x) => x.i === swap)!.food!) : 'p'}
+          macro={swapItem?.food ? dominantMacro(swapItem.food) : 'p'}
           target={target?.target ?? ZERO}
           eaten={target?.eaten ?? ZERO}
           recent={n.recentFoods}
@@ -243,6 +409,24 @@ export default function QuickLogScreen() {
           onAdd={(food, servings) => {
             setEdits((e) => ({ ...e, [swap]: { food, servings, guessedSize: false } }));
             setSwap(null);
+          }}
+        />
+      )}
+      {scan && (
+        <FoodSheet
+          mealLabel={target?.label ?? 'Meal'}
+          macro="p"
+          target={target?.target ?? ZERO}
+          eaten={target?.eaten ?? ZERO}
+          recent={n.recentFoods}
+          favorites={n.favorites}
+          startOnScan
+          addLabel="Add to the list"
+          onClose={() => setScan(false)}
+          onAdd={(food, servings) => {
+            haptic('success');
+            setExtras((xs) => [...xs, { food, servings }]);
+            setScan(false);
           }}
         />
       )}

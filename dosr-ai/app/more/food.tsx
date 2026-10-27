@@ -1,31 +1,33 @@
-// Nutrition v2 — Today (canvas "Today"). Replaces the shipped Food page on
-// feat/nutrition-v2; the old one is kept unrouted in components/nutrition/classic.tsx.
+// Nutrition v2 — Today, built to Alex's canvas (Column artboard) from the kit.
+// Replaces the shipped Food page on feat/nutrition-v2; the old one is kept
+// unrouted in components/nutrition/classic.tsx.
 //
-// One screen for the day: calories against the plan with a pace line, the
-// three macros, the meal that's up next (tap → its plate), quick log, and water.
+// Top to bottom, as the artboard has it: the date + "Nutrition" + Today/Plan,
+// the calories hero (pace line, macros), the up-next meal (→ its plate), the
+// water card (→ Water, with the two smallest quick-log buttons). Kept from the
+// current screen: past-day arrows (folded into the date line), quick log, the
+// planned-meal "Log the plan" block, win feedback, and the Goals link.
 import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
-import { Card, Kicker, RoundButton, Segment } from '../../components/water/parts';
-import { WaterStrip } from '../../components/water/WaterStrip';
-import { MacroBar, MacroRows, PlateArt, PrimaryButton, SecondaryButton, round, useOnAccent } from '../../components/nutrition/ui';
-import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
-import { MACROS, timeLabel, useNutrition } from '../../lib/nutritionPlan';
+import { A, BOLD, MONO, Bar, Btn, Card, Chev, Fraction, Rule, Seg, round, useKit } from '../../components/nutrition/kit';
+import { PlateCard, stickersOf } from '../../components/nutrition/plate';
+import { MacroRows } from '../../components/nutrition/ui';
+import { useNutritionOnboarded } from '../../components/nutrition/onboarding/state';
+import { MACROS, timeLabel, useNutrition, type MealState } from '../../lib/nutritionPlan';
 import { daysBetween, localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
-import { WATER, fmt, useWater } from '../../lib/water';
+import { dayFraction, toUnit, useWater } from '../../lib/water';
 import { useKitchen } from '../../lib/kitchen';
 import { fromPlanned, logSized, sizedLabel, sumSized } from '../../lib/nutritionAi';
 import { useWinFeedback } from '../../components/winFeedback';
 
 export default function NutritionToday() {
   const router = useRouter();
-  const { colors } = useTheme();
-  const onAccent = useOnAccent();
+  const k = useKit();
   // The day being viewed — today by default, back through past days with the arrows.
   const todayStr = localDateStr();
   const [viewDate, setViewDate] = useState(todayStr);
@@ -33,290 +35,292 @@ export default function NutritionToday() {
   const { targets, eaten, meals, expectedCal } = n;
   const past = !n.isToday;
   const withDate = (params: Record<string, string>) => (past ? { ...params, date: viewDate } : params);
-  const dayLabel = (() => {
-    if (!past) return 'Today';
-    if (daysBetween(viewDate, todayStr) === 1) return 'Yesterday';
-    return parseLocalDate(viewDate).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-  })();
+  const dateLine = parseLocalDate(viewDate).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+  const dayWord = !past ? 'today' : daysBetween(viewDate, todayStr) === 1 ? 'yesterday' : parseLocalDate(viewDate).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const [onboarded] = useNutritionOnboarded();
 
+  // ── Calories ──
   const left = Math.max(0, targets.cal - eaten.cal);
-  const pct = targets.cal > 0 ? Math.min(1, eaten.cal / targets.cal) : 0;
+  const pct = targets.cal > 0 ? eaten.cal / targets.cal : 0;
   const pace = targets.cal > 0 ? Math.min(1, expectedCal / targets.cal) : 0;
   const diff = eaten.cal - expectedCal;
   const paceWord =
-    eaten.cal >= targets.cal
+    eaten.cal >= targets.cal && targets.cal > 0
       ? eaten.cal > targets.cal * 1.05
         ? 'Over target'
         : 'Target hit'
       : past
-        ? `${round(targets.cal - eaten.cal).toLocaleString()} under`
-        : diff < -150
-          ? 'Behind pace'
+        ? `${round(left).toLocaleString()} under`
+        : diff < -60
+          ? 'Behind'
           : diff > 150
-            ? 'Ahead of pace'
+            ? 'Ahead'
             : 'On pace';
-  const loggedMeals = meals.filter((m) => m.items.length > 0).map((m) => m.label);
-  const up = meals.find((m) => m.status === 'now') ?? meals.find((m) => m.status !== 'done') ?? meals[meals.length - 1];
+  const paceColor = paceWord === 'Behind' || paceWord === 'Over target' ? A.amber : k.accent;
+  const doneLabels = meals.filter((m) => m.items.length > 0).map((m) => m.label);
+  const loggedLine = doneLabels.length ? `${doneLabels.join(' · ')} logged` : 'Nothing logged yet';
+
+  // ── The meal card: the now/next meal; the last one when everything is done ──
+  const allDone = meals.length > 0 && meals.every((m) => m.status === 'done');
+  const up: MealState | undefined = meals.find((m) => m.status === 'now') ?? meals.find((m) => m.status === 'next') ?? meals.find((m) => m.status !== 'done') ?? meals[meals.length - 1];
+  const gap = up ? MACROS.map((m) => ({ m, g: up.target[m.k] - up.eaten[m.k] })).sort((a, b) => b.g - a.g)[0] : null;
+  const openPlate = (m: MealState) => router.push({ pathname: '/more/plate', params: withDate({ meal: m.id }) });
+
   // Plan the week (Part 5): what's planned for the up-next meal, until it's logged.
   const kitchen = useKitchen();
   const win = useWinFeedback();
   const plannedUp = up && !past && up.items.length === 0 ? fromPlanned(kitchen.planned[viewDate]?.[up.id] ?? [], kitchen.find, kitchen.recipes) : [];
 
-  // The macro furthest from done in the up-next meal: "22 g carbs to go".
-  const gap = up
-    ? MACROS.map((m) => ({ m, g: up.target[m.k] - up.eaten[m.k] })).sort((a, b) => b.g - a.g)[0]
-    : null;
+  // ── Water ──
+  const w = useWater();
+  const units = w.plan.units;
+  const pastOz = w.history[viewDate];
+  const waterOz = past ? (pastOz ?? 0) : w.totalOz;
+  const waterPace = past ? null : dayFraction(new Date(), w.plan);
+  const goalHit = waterOz >= w.goalOz && w.goalOz > 0;
+  const quick = [...w.plan.buttons].sort((a, b) => a.oz - b.oz).slice(0, 2);
+  const logWater = (oz: number) => {
+    w.log(oz);
+    haptic('success');
+  };
 
-  const today = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+  const dayArrow = (dir: 'l' | 'r') => {
+    const off = dir === 'r' && !past;
+    return (
+      <Pressable
+        onPress={() => {
+          if (off) return;
+          haptic('light');
+          setViewDate((d) => shiftDays(dir === 'l' ? -1 : 1, parseLocalDate(d)));
+        }}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={dir === 'l' ? 'Previous day' : 'Next day'}
+        accessibilityState={{ disabled: off }}
+        style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.25 : 1 }}
+      >
+        <Chev dir={dir} size={12} color={A.muted} />
+      </Pressable>
+    );
+  };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 138, gap: 12 }} showsVerticalScrollIndicator={false}>
-        {/* Header */}
+    <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 40, gap: 16 }} showsVerticalScrollIndicator={false}>
+        {/* Header — the canvas's HeaderA, with the past-day arrows folded into the date line */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <RoundButton icon="chevL" label="Go back" onPress={() => router.back()} />
-            <View>
-              <Text style={{ fontSize: 11.5, fontFamily: fonts.bold, color: colors.mutedHi }}>{today}</Text>
-              <Text style={{ fontSize: 26, lineHeight: 29, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.9 }}>Nutrition</Text>
+          <View style={{ gap: 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: -4 }}>
+              {dayArrow('l')}
+              <Pressable onPress={() => setViewDate(todayStr)} accessibilityRole="button" accessibilityLabel="Back to today" disabled={!past}>
+                <Text style={{ fontSize: 12, ...BOLD, color: past ? k.white : A.muted }}>{dateLine}</Text>
+              </Pressable>
+              {dayArrow('r')}
             </View>
+            <Text style={{ fontSize: 28, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 30 }}>Nutrition</Text>
           </View>
-          <Segment
+          <Seg
             options={[
               { id: 'today', label: 'Today' },
               { id: 'plan', label: 'Plan' },
             ]}
             value="today"
-            color={colors.em}
             onChange={(v) => v === 'plan' && router.push('/more/nutrition-plan')}
           />
         </View>
 
-        {/* Day switcher — step back through past days */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 40, paddingHorizontal: 4, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: '#23232b' }}>
-          <Pressable
-            onPress={() => {
-              haptic('light');
-              setViewDate((d) => shiftDays(-1, parseLocalDate(d)));
-            }}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Previous day"
-            style={{ width: 40, height: 36, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Icon name="chevL" size={16} color={colors.white} strokeWidth={2.4} />
-          </Pressable>
-          <Pressable onPress={() => setViewDate(todayStr)} accessibilityRole="button" accessibilityLabel="Back to today" disabled={!past}>
-            <Text style={{ fontSize: 13.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>{dayLabel}</Text>
-            {past && <Text style={{ fontSize: 10.5, fontFamily: fonts.regular, color: colors.em, textAlign: 'center' }}>Tap for today</Text>}
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              if (!past) return;
-              haptic('light');
-              setViewDate((d) => shiftDays(1, parseLocalDate(d)));
-            }}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Next day"
-            accessibilityState={{ disabled: !past }}
-            style={{ width: 40, height: 36, alignItems: 'center', justifyContent: 'center', opacity: past ? 1 : 0.25 }}
-          >
-            <Icon name="chevR" size={16} color={colors.white} strokeWidth={2.4} />
-          </Pressable>
-        </View>
-
-        {/* Calories + macros */}
-        <Card style={{ gap: 16 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View>
-              <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, color: colors.mutedHi }}>
-                {past ? `Calories · ${dayLabel}` : 'Calories today'}
-                {n.plan.training ? (n.trainingDay ? ' · training day' : ' · rest day') : ''}
-              </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7 }}>
-                <Text style={{ fontSize: 40, lineHeight: 44, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -1.8 }}>
-                  {round(eaten.cal).toLocaleString()}
-                </Text>
-                <Text style={{ fontSize: 14, fontFamily: fonts.bold, color: colors.mutedHi }}>/ {round(targets.cal).toLocaleString()}</Text>
-              </View>
+        {/* Build your plan — one self-contained block, shown until the walkthrough is done */}
+        {!onboarded && !past && (
+          <Card border={k.accent} pad={16} onPress={() => router.push('/more/nutrition-onboarding')} accessibilityLabel="Build your plan" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="spark" size={18} color={k.onAccent} strokeWidth={2.4} />
             </View>
-            <View style={{ paddingVertical: 9, paddingHorizontal: 13, borderRadius: 12, backgroundColor: colors.em }}>
-              <Text style={{ fontSize: 13.5, fontFamily: fonts.bold, fontWeight: '700', color: onAccent }}>
-                {left > 0 ? `${round(left).toLocaleString()} left` : 'Done'}
-              </Text>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontSize: 14.5, ...BOLD, color: k.white }}>Build your plan</Text>
+              <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>Calories, macros, meals, water · a few minutes</Text>
             </View>
-          </View>
-          <View style={{ gap: 8 }}>
-            <View style={{ height: 24, justifyContent: 'center' }}>
-              <MacroBar value={pct} goal={1} color={colors.em} height={20} />
-              {n.isToday && pace > 0 && pace < 1 && (
-                <View style={{ position: 'absolute', left: `${pace * 100}%`, top: 0, bottom: 0, width: 3, marginLeft: -1.5, borderRadius: 2, backgroundColor: colors.white }} />
-              )}
-            </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 12, fontFamily: fonts.bold, color: colors.em }}>{paceWord}</Text>
-              <Text style={{ fontSize: 12, fontFamily: fonts.regular, color: colors.mutedHi }} numberOfLines={1}>
-                {loggedMeals.length ? `${loggedMeals.join(' · ')} logged` : 'Nothing logged yet'}
-              </Text>
-            </View>
-          </View>
-          <View style={{ height: 1, backgroundColor: colors.border }} />
-          <MacroRows eaten={eaten} goal={targets} fiber={n.fiber} />
-        </Card>
-
-        {/* A past day: every meal, tap to edit that day's plate */}
-        {past && (
-          <Card style={{ gap: 8 }}>
-            <Kicker text={`Meals · ${dayLabel}`} />
-            {meals.map((m) => (
-              <Pressable
-                key={m.id}
-                onPress={() => router.push({ pathname: '/more/plate', params: withDate({ meal: m.id }) })}
-                accessibilityRole="button"
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 12, borderRadius: 11, backgroundColor: colors.surface }}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>{m.label}</Text>
-                  <Text style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.mutedHi }} numberOfLines={1}>
-                    {m.items.length ? m.items.map((i) => i.food.name).join(', ') : 'Nothing logged'}
-                  </Text>
-                </View>
-                <Text style={{ fontSize: 12.5, fontFamily: fonts.mono, color: m.items.length ? colors.white : colors.muted }}>
-                  {round(m.eaten.cal)}
-                  <Text style={{ fontSize: 11, color: colors.mutedHi }}>/{round(m.target.cal)}</Text>
-                </Text>
-                <Icon name="chevR" size={13} color={colors.muted} strokeWidth={2.2} />
-              </Pressable>
-            ))}
+            <Chev color={A.muted} />
           </Card>
         )}
 
-        {/* Up next */}
-        {up && !past && (
-          <Pressable
-            onPress={() => router.push({ pathname: '/more/plate', params: { meal: up.id } })}
-            accessibilityRole="button"
-            accessibilityLabel={`${up.label}, open plate`}
-            feel="dim"
-            style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: 16, padding: 16, gap: 12, boxShadow: `0px 0px 28px ${colors.emDim}` }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <View>
-                <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, color: colors.mutedHi }}>
-                  {up.status === 'now' ? 'Now' : 'Up next'} · {timeLabel(up.time)}
-                </Text>
-                <Text style={{ fontSize: 20, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.5 }}>{up.label}</Text>
+        {/* HERO: calories + macros */}
+        <Card style={{ gap: 18 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ gap: 2 }}>
+              <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>{past ? `Calories · ${dayWord}` : 'Calories today'}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+                <Text style={{ fontSize: 44, lineHeight: 46, ...BOLD, color: k.white, letterSpacing: -2 }}>{round(eaten.cal).toLocaleString()}</Text>
+                <Text style={{ fontSize: 15, ...BOLD, color: A.muted }}>/ {round(targets.cal).toLocaleString()}</Text>
               </View>
+            </View>
+            <View style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.accent }}>
+              <Text style={{ fontSize: 14, ...BOLD, color: k.onAccent }}>{left > 0 ? `${round(left).toLocaleString()} left` : 'Done'}</Text>
+            </View>
+          </View>
+
+          {/* calorie bar with a pace line: where you'd be at this time of day */}
+          <View style={{ gap: 8 }}>
+            <Bar pct={pct} color={k.accent} height={26} pace={past ? null : pace} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <Text style={{ fontSize: 12, ...BOLD, color: paceColor }}>{paceWord}</Text>
+              <Text style={{ fontSize: 12, ...BOLD, color: A.muted, flexShrink: 1 }} numberOfLines={1}>
+                {loggedLine}
+              </Text>
+            </View>
+          </View>
+
+          <Rule />
+
+          <MacroRows eaten={eaten} goal={targets} fiber={n.fiber} />
+        </Card>
+
+        {/* MEAL — today: the up-next meal; a past day: that day's meals */}
+        {past ? (
+          <Card style={{ gap: 8 }}>
+            <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>Meals · {dayWord}</Text>
+            {meals.map((m) => (
               <Pressable
-                onPress={() => router.push('/more/meals')}
+                key={m.id}
+                onPress={() => openPlate(m)}
                 accessibilityRole="button"
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 38, paddingHorizontal: 12, borderRadius: 11, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}
+                accessibilityLabel={`${m.label}, open plate`}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile }}
               >
-                <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>All meals</Text>
-                <Icon name="chevR" size={13} color={colors.white} strokeWidth={2.4} />
+                <View style={{ flex: 1, gap: 1 }}>
+                  <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>{m.label}</Text>
+                  <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }} numberOfLines={1}>
+                    {m.items.length ? m.items.map((i) => i.food.name).join(', ') : 'Nothing logged'}
+                  </Text>
+                </View>
+                <Fraction value={round(m.eaten.cal)} goal={round(m.target.cal)} color={m.items.length ? k.white : A.muted} size={13} />
+                <Chev size={13} color={A.muted} />
               </Pressable>
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <PlateArt target={up.target} eaten={up.eaten} width={124} />
-              <View style={{ flex: 1, gap: 8 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <View style={{ flex: 1 }}>
-                    <MacroBar value={up.eaten.cal} goal={up.target.cal} color={colors.em} height={14} />
+            ))}
+          </Card>
+        ) : (
+          up && (
+            <Card style={{ paddingTop: 18, gap: 14 }} onPress={() => openPlate(up)} accessibilityLabel={`${up.label}, open plate`}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <View style={{ gap: 2, flexShrink: 1 }}>
+                  <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>
+                    {allDone ? 'Done' : up.status === 'now' ? 'Now' : 'Up next'} · {timeLabel(up.time)}
+                  </Text>
+                  <Text style={{ fontSize: 20, ...BOLD, color: k.white, letterSpacing: -0.5 }} numberOfLines={1}>
+                    {up.label}
+                  </Text>
+                </View>
+                <Btn label="All meals" size="md" right={<Chev />} onPress={() => router.push('/more/meals')} style={{ paddingLeft: 16, paddingRight: 12, gap: 6 }} />
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                <PlateCard target={up.target} eaten={up.eaten} width={128} stickers={stickersOf(up.items)} />
+                <View style={{ flex: 1, gap: 10 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={{ flex: 1 }}>
+                      <Bar pct={up.target.cal > 0 ? up.eaten.cal / up.target.cal : 0} color={k.accent} height={18} />
+                    </View>
+                    <Fraction value={round(up.eaten.cal)} goal={round(up.target.cal)} color={k.accent} size={14} />
                   </View>
-                  <Text style={{ fontSize: 13, fontFamily: fonts.mono, color: colors.em }}>
-                    {round(up.eaten.cal)}
-                    <Text style={{ fontSize: 11, color: colors.mutedHi }}>/{round(up.target.cal)}</Text>
+                  <Text style={{ fontSize: 12, ...BOLD, color: A.muted }} numberOfLines={1}>
+                    {allDone ? 'All done · nice' : gap && gap.g > 2 ? `${round(gap.g)} g ${gap.m.l.toLowerCase()} to go` : up.items.length ? 'Plate is full' : 'Nothing on the plate yet'}
                   </Text>
-                </View>
-                {gap && gap.g > 2 && (
-                  <Text style={{ fontSize: 12, fontFamily: fonts.regular, color: colors.mutedHi }}>
-                    {round(gap.g)} g {gap.m.l.toLowerCase()} to go
-                  </Text>
-                )}
-                {plannedUp.length === 0 && (
-                  <PrimaryButton
-                    label={up.items.length ? 'Continue' : 'Build this plate'}
-                    onPress={() => router.push({ pathname: '/more/plate', params: { meal: up.id } })}
-                    style={{ height: 42 }}
-                  />
-                )}
-              </View>
-            </View>
-            {plannedUp.length > 0 && (
-              <View style={{ gap: 8 }}>
-                <Text style={{ fontSize: 12, fontFamily: fonts.bold, color: colors.mutedHi }}>
-                  Planned · {round(sumSized(plannedUp).cal)} cal
-                </Text>
-                <Text style={{ fontSize: 13, lineHeight: 19, fontFamily: fonts.regular, color: colors.text }} numberOfLines={2}>
-                  {plannedUp.map(sizedLabel).join(' · ')}
-                </Text>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <PrimaryButton
-                    label="Log the plan"
-                    onPress={() => {
-                      logSized(plannedUp, up.id, n.addFood, kitchen.find);
-                      win.small({ title: `${up.label} logged`, icon: 'flame' });
-                    }}
-                    style={{ flex: 1, height: 42 }}
-                  />
-                  <SecondaryButton label="Change it" onPress={() => router.push({ pathname: '/more/plate', params: { meal: up.id } })} style={{ flex: 1, height: 42 }} />
+                  {plannedUp.length === 0 && <Btn label={up.items.length ? 'Continue' : 'Build this plate'} kind="primary" size="lg" onPress={() => openPlate(up)} />}
                 </View>
               </View>
-            )}
-          </Pressable>
+              {/* Planned for this meal (Plan the week) — log it in one tap, or change it on the plate */}
+              {plannedUp.length > 0 && (
+                <View style={{ gap: 8 }}>
+                  <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Planned · {round(sumSized(plannedUp).cal)} cal</Text>
+                  <Text style={{ fontSize: 13, lineHeight: 19, ...BOLD, color: k.text }} numberOfLines={2}>
+                    {plannedUp.map(sizedLabel).join(' · ')}
+                  </Text>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <Btn
+                      label="Log the plan"
+                      kind="primary"
+                      size="lg"
+                      flex={1}
+                      onPress={() => {
+                        logSized(plannedUp, up.id, n.addFood, kitchen.find);
+                        win.small({ title: `${up.label} logged`, icon: 'flame' });
+                      }}
+                    />
+                    <Btn label="Change it" size="lg" flex={1} onPress={() => openPlate(up)} />
+                  </View>
+                </View>
+              )}
+            </Card>
+          )
         )}
 
-        {/* Quick log */}
-        <Pressable
-          onPress={() => router.push({ pathname: '/more/quick-log', params: withDate({}) })}
-          accessibilityRole="button"
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: '#23232b' }}
-        >
-          <Icon name="edit" size={16} color={colors.em} strokeWidth={2.2} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>Quick log</Text>
-            <Text style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.mutedHi }}>
-              {past ? `Add something you ate ${dayLabel === 'Yesterday' ? 'yesterday' : `on ${dayLabel}`}.` : 'Type what you ate. We sort it out.'}
-            </Text>
+        {/* WATER */}
+        <Card style={{ paddingTop: 18, gap: 12 }} onPress={() => router.push('/more/water')} accessibilityLabel="Water, open">
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ gap: 2 }}>
+              <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>Water</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+                <Text style={{ fontSize: 24, ...BOLD, color: A.water, letterSpacing: -0.8 }}>{past && pastOz === undefined ? '—' : toUnit(waterOz, units).toLocaleString()}</Text>
+                <Text style={{ fontSize: 14, ...BOLD, color: A.muted }}>
+                  / {toUnit(w.goalOz, units).toLocaleString()} {units}
+                </Text>
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              {goalHit ? (
+                <View style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: k.accent }}>
+                  <Text style={{ fontSize: 12, ...BOLD, color: k.onAccent }}>Goal hit</Text>
+                </View>
+              ) : !past && w.behindOz >= 8 ? (
+                <View style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: A.amber }}>
+                  <Text style={{ fontSize: 12, ...BOLD, color: A.ink }}>
+                    {toUnit(w.behindOz, units)} {units} behind
+                  </Text>
+                </View>
+              ) : null}
+              <Btn label="Open" size="md" right={<Chev />} onPress={() => router.push('/more/water')} style={{ paddingLeft: 16, paddingRight: 12, gap: 6 }} />
+            </View>
           </View>
-          <Icon name="chevR" size={15} color={colors.muted} strokeWidth={2.2} />
-        </Pressable>
+          <Bar pct={w.goalOz > 0 ? waterOz / w.goalOz : 0} color={A.water} height={26} pace={waterPace} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <Text style={{ fontSize: 12, ...BOLD, color: A.muted, flexShrink: 1 }} numberOfLines={1}>
+              {past ? (pastOz === undefined ? 'Not tracked' : goalHit ? 'Goal hit' : `${toUnit(w.goalOz - waterOz, units)} ${units} short`) : goalHit ? 'Goal hit · keep sipping' : 'Stay ahead of the line'}
+            </Text>
+            {!past && (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {quick.map((b) => (
+                  <Btn key={b.id} label={`+${toUnit(b.oz, units)}`} size="md" textColor={A.water} onPress={() => logWater(b.oz)} accessibilityLabel={`Log ${toUnit(b.oz, units)} ${units}`} style={{ height: 40 }} />
+                ))}
+              </View>
+            )}
+          </View>
+        </Card>
 
-        {/* Water — live today; a past day shows its total */}
-        {past ? <PastWater date={viewDate} /> : <WaterStrip />}
+        {/* Quick log — type it, or snap a photo */}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Btn label="Quick log" size="lg" flex={1} left={<Icon name="edit" size={15} color={k.accent} strokeWidth={2.4} />} onPress={() => router.push({ pathname: '/more/quick-log', params: withDate({}) })} />
+          <Btn label="Snap it" size="lg" flex={1} left={<Icon name="camera" size={15} color={k.accent} strokeWidth={2.4} />} onPress={() => router.push({ pathname: '/more/quick-log', params: withDate({ snap: '1' }) })} />
+        </View>
 
-        {/* Goals */}
+        {/* Goals — kept from the current screen (not on the canvas), the one road to the targets from here */}
         <Pressable
           onPress={() => router.push('/more/nutrition-goals')}
           accessibilityRole="button"
-          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 50, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: '#23232b' }}
+          accessibilityLabel="Goals"
+          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 54, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile }}
         >
-          <View>
-            <Kicker text="Goals" />
-            <Text style={{ fontSize: 12.5, fontFamily: fonts.mono, color: colors.text, marginTop: 3 }}>
-              {round(targets.cal).toLocaleString()} cal · P {round(targets.p)} · C {round(targets.c)} · F {round(targets.f)}
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Goals</Text>
+            <Text style={{ fontSize: 12.5, ...MONO, color: k.white }}>
+              {round(targets.cal).toLocaleString()} cal ·{' '}
+              {MACROS.map((m) => (
+                <Text key={m.k} style={{ color: m.color }}>
+                  {m.letter} {round(targets[m.k])}{' '}
+                </Text>
+              ))}
             </Text>
           </View>
-          <Icon name="chevR" size={15} color={colors.muted} strokeWidth={2.2} />
+          <Chev color={A.muted} />
         </Pressable>
       </ScrollView>
     </SafeAreaView>
-  );
-}
-
-// A past day's water: the total kept in water history (lib/water.ts). Days from
-// before Water v2 have no history, so they read "not tracked".
-function PastWater({ date }: { date: string }) {
-  const { colors } = useTheme();
-  const w = useWater();
-  const oz = w.history[date];
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 50, paddingHorizontal: 14, borderRadius: 13, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
-      <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>Water</Text>
-      <Text style={{ fontSize: 13, fontFamily: fonts.mono, color: oz !== undefined ? WATER : colors.muted }}>
-        {oz !== undefined ? `${fmt(oz, w.plan.units)}${oz >= w.goalOz ? ' · goal hit' : ''}` : 'not tracked'}
-      </Text>
-    </View>
   );
 }

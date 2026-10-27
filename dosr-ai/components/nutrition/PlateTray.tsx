@@ -130,7 +130,7 @@ function Ghost({ item, x, y, over, root }: { item: TrayItem; x: Num; y: Num; ove
     <Animated.View
       pointerEvents="none"
       style={[
-        { position: 'absolute', width: GHOST_W, height: GHOST_H, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1.5, borderColor: m.color, paddingHorizontal: 12, justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 10 },
+        { position: 'absolute', width: GHOST_W, height: GHOST_H, borderRadius: 16, backgroundColor: '#15151a', borderWidth: 2, borderColor: m.color, paddingHorizontal: 12, justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 10 },
         style,
       ]}
     >
@@ -146,7 +146,7 @@ export function PlateTray({ items, drop, scrollEnabled }: { items: TrayItem[]; d
   if (!items.length) return null;
   return (
     <View style={{ gap: 6 }}>
-      <Text style={{ fontSize: 11.5, fontFamily: fonts.bold, color: colors.mutedHi }}>Hold and drag onto the plate, or tap</Text>
+      <Text style={{ fontSize: 12, fontFamily: fonts.bold, fontWeight: '700', color: '#71717a' }}>Hold and drag onto the plate, or tap</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} scrollEnabled={scrollEnabled} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
         {items.map((item) => {
           const m = macroOf(dominantMacro(item.food));
@@ -157,7 +157,7 @@ export function PlateTray({ items, drop, scrollEnabled }: { items: TrayItem[]; d
                 accessibilityRole="button"
                 accessibilityLabel={`Add ${amountLabel(item.food, item.servings)} ${item.food.name}`}
                 onAccessibilityTap={() => drop.tapAdd(item.key)}
-                style={{ width: 132, minHeight: 58, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 13, backgroundColor: colors.surface, borderWidth: 1, borderColor: item.fills ? colors.emLine : colors.border, gap: 2, justifyContent: 'center' }}
+                style={{ width: 140, minHeight: 62, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 16, backgroundColor: '#0b0b0e', borderWidth: 2, borderColor: item.fills ? m.color : '#2d2d36', gap: 2, justifyContent: 'center' }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: m.color }} />
@@ -166,7 +166,7 @@ export function PlateTray({ items, drop, scrollEnabled }: { items: TrayItem[]; d
                 <Text style={{ fontSize: 10.5, fontFamily: fonts.mono, color: colors.mutedHi }} numberOfLines={1}>
                   {amountLabel(item.food, item.servings, true)} · {Math.round(item.food.cal * item.servings)} cal
                 </Text>
-                {item.fills && <Text style={{ fontSize: 10, fontFamily: fonts.bold, color: colors.em }}>fills it</Text>}
+                {item.fills && <Text style={{ fontSize: 10, fontFamily: fonts.bold, fontWeight: '700', color: m.color }}>fills it</Text>}
               </View>
             </GestureDetector>
           );

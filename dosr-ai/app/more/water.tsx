@@ -1,60 +1,65 @@
-// Water v2 — the main water screen (canvas "Water"). Reached from the Food page's
-// water card while the Nutrition v2 preview is on (lib/previews.ts).
-// Settings live one tap away (water-settings.tsx); a custom amount is a sheet
-// over this screen, not a page.
+// Water v2 — the water screen (canvas "Water"), with the custom amount (canvas
+// "Custom amount") and Alex's full settings (canvas "Water settings") as sheets
+// over it. Water is always cyan, whatever the accent.
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
 import { Toggle } from '../../components/Toggle';
-import { Card, Header, Kicker, RoundButton, Row, Segment, Vessel } from '../../components/water/parts';
-import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { TimePickerField, nowHHMM } from '../../components/TimePickerField';
+import { Vessel } from '../../components/water/parts';
+import { WaterSettingsBody } from '../../components/water/WaterSettings';
+import { A, Bar, BOLD, Btn, Card, IconBtn, MONO, Rule, Seg, Sheet, SheetTitle, Tag, useKit } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
 import { shiftDays } from '../../lib/dates';
 import { requestNotificationPermission } from '../../lib/notifications';
-import { TimePickerField } from '../../components/TimePickerField';
 import {
   DEFAULT_BED,
   DEFAULT_WAKE,
   MAX_BUTTONS,
-  clockLabel,
-  WATER,
-  WATER_DIM,
-  WATER_LINE,
+  TRAINING_BONUS_OZ,
+  cupsLabel,
   dayFraction,
+  entryOz,
+  everyLabel,
   fmt,
+  foodWaterOz,
   fromUnit,
+  quietAfterLabel,
+  shapeFor,
+  shortClock,
   toUnit,
   useWater,
-  type WaterPlan,
+  wakingDay,
+  type WaterEntryKind,
 } from '../../lib/water';
 
-const timeLabel = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-const everyLabel = (min: number) => (min % 60 === 0 ? `${min / 60} h` : `${min} min`);
+const timeOf = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
 export default function WaterScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
+  const k = useKit();
   const w = useWater();
   const { plan, setPlan, totalOz, goalOz, behindOz, entries } = w;
-  const [custom, setCustom] = useState(false);
+  const [sheet, setSheet] = useState<'custom' | 'settings' | null>(null);
+  const u = plan.units;
 
-  const pct = goalOz > 0 ? Math.min(1, totalOz / goalOz) : 0;
-  const pace = dayFraction(new Date(), plan);
-  const wake = clockLabel(plan.wake, DEFAULT_WAKE);
-  const bed = clockLabel(plan.bed, DEFAULT_BED);
+  const now = new Date();
+  const pace = dayFraction(now, plan);
   const done = totalOz >= goalOz;
-  const status = done ? 'Goal hit' : behindOz >= 8 ? `${fmt(behindOz, plan.units)} behind` : 'On pace';
-  const smallest = [...plan.buttons].sort((a, b) => a.oz - b.oz).find((b) => b.oz >= behindOz);
+  const behind = !done && behindOz >= 8;
+  const cover = [...plan.buttons].sort((a, b) => a.oz - b.oz).find((b) => b.oz >= behindOz);
+  const shape = shapeFor(plan, now);
+  const day = wakingDay(plan, now);
+  const hoursAwake = Math.max(1, day.end - day.start);
 
   const logDrink = (oz: number) => {
     haptic('medium');
     w.log(oz);
   };
-
   const toggleNudge = async () => {
     if (!plan.nudge && !(await requestNotificationPermission())) return;
     setPlan((p) => ({ ...p, nudge: !p.nudge }));
@@ -64,322 +69,438 @@ export default function WaterScreen() {
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = shiftDays(i - 6);
     const oz = d === w.today ? totalOz : w.history[d];
-    const day = new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'narrow' });
-    return { d, day, hit: oz !== undefined && oz >= goalOz, logged: oz !== undefined && oz > 0, isToday: d === w.today };
+    return { d, letter: new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'narrow' }), oz, isToday: d === w.today };
   });
-  const hits = week.filter((x) => x.hit).length;
+  const logged = week.filter((x) => x.oz !== undefined && x.oz > 0);
+  const hits = logged.filter((x) => (x.oz ?? 0) >= goalOz).length;
+
+  const food = foodWaterOz(w.auto.base);
+  const manual = plan.goalMode === 'manual';
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <Header
-        title="Water"
-        sub={`Today · ${fmt(totalOz, plan.units)} of ${fmt(goalOz, plan.units)}`}
-        onBack={() => router.back()}
-        right={<RoundButton icon="edit" label="Water settings" onPress={() => router.push('/more/water-settings')} />}
-      />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 6, paddingBottom: 138, gap: 12 }}>
-        {/* Today */}
-        <Card style={{ borderColor: WATER_LINE, boxShadow: '0px 0px 28px rgba(34,211,238,0.12), inset 0px 1px 0px rgba(34,211,238,0.10)' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-            <View>
-              <Kicker text="Today" />
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 4 }}>
-                <Text style={{ fontSize: 40, lineHeight: 44, fontFamily: fonts.bold, fontWeight: '700', color: WATER, letterSpacing: -1.6 }}>
-                  {toUnit(totalOz, plan.units).toLocaleString()}
-                </Text>
-                <Text style={{ fontSize: 14, fontFamily: fonts.bold, color: colors.mutedHi }}>/ {fmt(goalOz, plan.units)}</Text>
+    <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 60, gap: 16 }}>
+        {/* Header */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
+          <Text style={{ fontSize: 22, ...BOLD, color: k.white, letterSpacing: -0.6 }}>Water</Text>
+          <IconBtn label="Water settings" onPress={() => setSheet('settings')}>
+            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={k.white} strokeWidth={2.4} strokeLinecap="round">
+              <Path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+              <Circle cx={16} cy={7} r={2.5} />
+              <Circle cx={9} cy={17} r={2.5} />
+            </Svg>
+          </IconBtn>
+        </View>
+
+        {/* HERO */}
+        <Card style={{ gap: 16 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ gap: 2 }}>
+              <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>Today</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+                <Text style={{ fontSize: 44, ...BOLD, color: A.water, letterSpacing: -2, lineHeight: 46 }}>{toUnit(totalOz, u).toLocaleString()}</Text>
+                <Text style={{ fontSize: 15, ...BOLD, color: A.muted }}>/ {fmt(goalOz, u)}</Text>
               </View>
             </View>
-            <View style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 10, backgroundColor: colors.sub, borderWidth: 1, borderColor: colors.borderHi }}>
-              <Text style={{ fontSize: 12, fontFamily: fonts.bold, fontWeight: '700', color: done ? WATER : colors.text }}>{status}</Text>
+            <View style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: behind ? A.red : k.accent }}>
+              <Text style={{ fontSize: 14, ...BOLD, color: behind ? '#ffffff' : k.onAccent }}>{done ? 'Goal hit' : behind ? `${fmt(behindOz, u)} behind` : 'On pace'}</Text>
             </View>
           </View>
-          {/* Bar with the pace marker: where you'd be drinking evenly from 8am to 10pm */}
-          <View style={{ height: 22, justifyContent: 'center' }}>
-            <View style={{ height: 14, borderRadius: 7, backgroundColor: colors.surface, overflow: 'hidden' }}>
-              <View style={{ width: `${pct * 100}%`, height: '100%', borderRadius: 7, backgroundColor: WATER }} />
+          <View style={{ gap: 8 }}>
+            <Bar pct={goalOz > 0 ? totalOz / goalOz : 0} color={A.water} height={26} pace={done ? null : pace} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ fontSize: 12, ...BOLD, color: k.accent }}>
+                {done ? 'Goal hit · nice' : behind ? (cover ? `One ${cover.label.toLowerCase()} puts you back on pace` : `${fmt(behindOz, u)} to catch up`) : 'On pace'}
+              </Text>
+              <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
+                Awake {shortClock(shape.wake, DEFAULT_WAKE)} → {shortClock(shape.bed, DEFAULT_BED)}
+              </Text>
             </View>
-            {!done && pace > 0 && pace < 1 && (
-              <View style={{ position: 'absolute', left: `${pace * 100}%`, top: 0, bottom: 0, width: 3, marginLeft: -1.5, borderRadius: 2, backgroundColor: colors.white }} />
-            )}
           </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.mutedHi }}>
-              {done
-                ? 'Done for today.'
-                : behindOz >= 8
-                  ? smallest
-                    ? `One ${smallest.label.toLowerCase()} puts you back on pace.`
-                    : 'A couple of drinks puts you back on pace.'
-                  : `The white line is where you'd be if you sipped evenly from ${wake} to ${bed}. Stay at or past it.`}
-            </Text>
-            <Text style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.muted }}>
-              {wake}–{bed}
-            </Text>
+          <Rule />
+          <View style={{ gap: 10 }}>
+            <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>Log a drink</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {plan.buttons.slice(0, 3).map((b) => (
+                <Pressable
+                  key={b.id}
+                  onPress={() => logDrink(b.oz)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Log ${b.label}, ${fmt(b.oz, u)}`}
+                  style={{ flex: 1, height: 72, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, alignItems: 'center', justifyContent: 'center', gap: 4 }}
+                >
+                  <Vessel kind={b.kind} size={26} />
+                  <Text style={{ fontSize: 12, ...BOLD, color: k.white }}>{b.label}</Text>
+                  <Text style={{ fontSize: 10.5, ...MONO, color: A.water }}>{fmt(b.oz, u)}</Text>
+                </Pressable>
+              ))}
+              <Pressable
+                onPress={() => setSheet('custom')}
+                accessibilityRole="button"
+                accessibilityLabel="Log a custom amount"
+                style={{ flex: 1, height: 72, borderRadius: 16, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, alignItems: 'center', justifyContent: 'center', gap: 4 }}
+              >
+                <Text style={{ fontSize: 22, ...BOLD, color: k.white, lineHeight: 24 }}>+</Text>
+                <Text style={{ fontSize: 12, ...BOLD, color: k.white }}>Custom</Text>
+                <Text style={{ fontSize: 10.5, ...MONO, color: A.muted }}>oz · ml</Text>
+              </Pressable>
+            </View>
           </View>
         </Card>
 
-        {/* Log a drink */}
-        <Kicker text="Log a drink" />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {plan.buttons.map((b) => (
-            <Pressable
-              key={b.id}
-              onPress={() => logDrink(b.oz)}
-              accessibilityRole="button"
-              accessibilityLabel={`Log ${b.label}, ${fmt(b.oz, plan.units)}`}
-              style={{
-                flex: 1,
-                minHeight: 84,
-                borderRadius: 14,
-                backgroundColor: colors.card,
-                borderWidth: 1,
-                borderColor: '#23232b',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-              }}
-            >
-              <Vessel kind={b.kind} />
-              <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>{b.label}</Text>
-              <Text style={{ fontSize: 11, fontFamily: fonts.mono, color: WATER }}>{fmt(b.oz, plan.units)}</Text>
-            </Pressable>
-          ))}
-          <Pressable
-            onPress={() => setCustom(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Log a custom amount"
-            style={{ flex: 1, minHeight: 84, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderHi, alignItems: 'center', justifyContent: 'center', gap: 4 }}
-          >
-            <Icon name="plus" size={18} color={colors.mutedHi} strokeWidth={2.2} />
-            <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.mutedHi }}>Custom</Text>
-          </Pressable>
-        </View>
-
-        {/* Today's drinks — tap × to undo one */}
-        {entries.length > 0 && (
-          <Card style={{ gap: 6, paddingVertical: 10 }}>
-            {[...entries].reverse().slice(0, 6).map((e) => (
-              <View key={e.t} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 }}>
-                <Text style={{ fontSize: 12.5, fontFamily: fonts.mono, color: colors.mutedHi }}>{timeLabel(e.t)}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <Text style={{ fontSize: 13, fontFamily: fonts.mono, color: colors.white }}>{fmt(e.oz, plan.units)}</Text>
-                  <Pressable
-                    onPress={() => {
-                      haptic('light');
-                      w.remove(e.t);
-                    }}
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Remove ${fmt(e.oz, plan.units)} at ${timeLabel(e.t)}`}
-                  >
-                    <Icon name="x" size={14} color={colors.muted} strokeWidth={2.2} />
-                  </Pressable>
-                </View>
-              </View>
-            ))}
-          </Card>
-        )}
-
-        {/* Goal */}
-        <Card>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Kicker text={`Your goal · ${fmt(goalOz, plan.units)}`} />
-            <Text style={{ fontSize: 11, fontFamily: fonts.regular, color: colors.muted }}>
-              {plan.goalMode === 'manual' ? 'set by you' : 'recalculates daily'}
-            </Text>
+        {/* TODAY'S PACE */}
+        <Card style={{ paddingTop: 18, paddingBottom: 16, gap: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>Today&apos;s pace</Text>
+            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>~{toUnit(goalOz / hoursAwake, u)} {u} an hour while awake</Text>
           </View>
-          {plan.goalMode === 'auto' ? (
-            <View style={{ gap: 6 }}>
-              <GoalLine label={w.auto.fromWeight ? 'Bodyweight × ½ oz' : 'Starting goal (add your weight in Profile)'} oz={w.auto.base} units={plan.units} />
-              {w.auto.training > 0 && <GoalLine label="Lift logged today" oz={w.auto.training} units={plan.units} plus />}
+          <PaceChart entries={entries.map((e) => ({ t: e.t, oz: entryOz(e, plan) }))} goalOz={goalOz} start={day.start} end={day.end} now={now} units={u} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Wake {shortClock(shape.wake, DEFAULT_WAKE)}</Text>
+            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{w.lastDrink ? `Last drink ${timeOf(w.lastDrink.t)} · ${fmt(w.lastDrink.oz, u)}` : 'No drinks yet'}</Text>
+            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Bed {shortClock(shape.bed, DEFAULT_BED)}</Text>
+          </View>
+          {entries.length > 0 && (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {entries.map((e) => (
+                <Pressable
+                  key={e.t}
+                  onPress={() => {
+                    haptic('light');
+                    w.remove(e.t);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Undo ${fmt(e.oz, u)} at ${timeOf(e.t)}`}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 30, paddingHorizontal: 10, borderRadius: 9, backgroundColor: k.tile }}
+                >
+                  <Text style={{ fontSize: 11.5, ...MONO, color: e.kind === 'coffee' ? A.amber : A.water }}>{fmt(e.oz, u)}</Text>
+                  <Text style={{ fontSize: 11, ...BOLD, color: A.muted }}>{timeOf(e.t)}</Text>
+                  <Icon name="x" size={11} color={A.dim} strokeWidth={2.6} />
+                </Pressable>
+              ))}
             </View>
-          ) : (
-            <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.mutedHi }}>Change it in water settings.</Text>
           )}
         </Card>
 
-        {/* Nudges */}
-        <Row
-          title="Nudge me when I'm behind"
-          sub={plan.nudge ? `At most every ${everyLabel(plan.nudgeEveryMin)}, until ${bed}` : 'Off'}
-        >
-          <Toggle on={plan.nudge} onToggle={toggleNudge} />
-        </Row>
-
-        {/* This week */}
-        <Card style={{ gap: 10 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Kicker text="This week" />
-            <Text style={{ fontSize: 11.5, fontFamily: fonts.mono, color: colors.mutedHi }}>
-              {hits} of 7 days hit
-            </Text>
+        {/* GOAL */}
+        <Card onPress={() => setSheet('settings')} accessibilityLabel="Your goal. Open water settings" style={{ paddingVertical: 18, gap: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>Your goal · {fmt(goalOz, u)}</Text>
+            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{manual ? 'set by you' : 'recalculates daily'}</Text>
           </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            {week.map((x) => (
-              <View key={x.d} style={{ alignItems: 'center', gap: 6 }}>
-                <View
-                  style={{
-                    width: 30,
-                    height: 30,
-                    borderRadius: 15,
-                    backgroundColor: x.hit ? WATER : x.logged ? WATER_DIM : colors.surface,
-                    borderWidth: x.isToday ? 1.5 : 0,
-                    borderColor: colors.white,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  {x.hit && <Icon name="check" size={14} color="#070709" strokeWidth={3} />}
-                </View>
-                <Text style={{ fontSize: 11, fontFamily: fonts.bold, color: x.isToday ? colors.white : colors.muted }}>{x.day}</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {(manual
+              ? [
+                  [toUnit(w.goalTraining, u), 'training days', k.white],
+                  [toUnit(w.goalRest, u), 'rest days', k.white],
+                  ['—', 'from food · est.', A.muted],
+                ]
+              : [
+                  [toUnit(w.auto.base, u), w.auto.weightLb ? `${w.auto.weightLb} lb × ½ oz` : 'starting point', k.white],
+                  [`+${toUnit(TRAINING_BONUS_OZ, u)}`, 'workout day', w.liftedToday ? k.accent : A.muted],
+                  [`≈${toUnit(food, u)}`, 'from food · est.', A.muted],
+                ]
+            ).map(([v, l, c]) => (
+              <View key={String(l)} style={{ flex: 1, gap: 2, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: k.tile }}>
+                <Text style={{ fontSize: 15, ...MONO, color: c as string }}>{v}</Text>
+                <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>{l}</Text>
               </View>
             ))}
+          </View>
+        </Card>
+
+        {/* REMINDERS */}
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 }}>
+          <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: A.water, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="bell" size={18} color={A.ink} strokeWidth={2.6} />
+          </View>
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>Nudge me only when I&apos;m behind</Text>
+            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
+              At most every {everyLabel(plan.nudgeEveryMin)} · quiet after {quietAfterLabel(plan)}
+            </Text>
+          </View>
+          <Toggle on={plan.nudge} onToggle={toggleNudge} />
+        </Card>
+
+        {/* WEEK */}
+        <Card style={{ paddingVertical: 18, gap: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>This week</Text>
+            {logged.length > 0 && <Tag text={`${hits} of ${logged.length} days hit`} style={{ paddingVertical: 7, paddingHorizontal: 10, borderRadius: 10 }} />}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', height: 86 }}>
+            {week.map((x) => {
+              const frac = x.oz ? Math.min(1, x.oz / goalOz) : 0;
+              const hit = frac >= 1;
+              return (
+                <View key={x.d} style={{ flex: 1, alignItems: 'center', gap: 6, height: '100%', justifyContent: 'flex-end' }}>
+                  <View style={{ width: '100%', flex: 1, borderRadius: 10, backgroundColor: k.tile, overflow: 'hidden', borderWidth: x.isToday ? 2 : 0, borderColor: k.white }}>
+                    {frac > 0 && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${frac * 100}%`, borderRadius: x.isToday ? 8 : 10, backgroundColor: hit || x.isToday ? A.water : A.amber }} />}
+                  </View>
+                  <Text style={{ fontSize: 11, ...BOLD, color: x.isToday ? k.white : A.muted }}>{x.letter}</Text>
+                </View>
+              );
+            })}
           </View>
         </Card>
       </ScrollView>
 
-      {custom && (
-        <CustomSheet
-          plan={plan}
-          onClose={() => setCustom(false)}
-          onLog={(oz, saveAsButton, at) => {
-            haptic('medium');
-            w.log(oz, at);
-            if (saveAsButton)
-              setPlan((p: WaterPlan) =>
-                p.buttons.length >= MAX_BUTTONS
-                  ? p
-                  : { ...p, buttons: [...p.buttons, { id: `c${Date.now()}`, label: 'Custom', kind: 'custom', oz }] },
-              );
-            setCustom(false);
-          }}
-        />
+      {sheet === 'custom' && <CustomSheet onClose={() => setSheet(null)} />}
+      {sheet === 'settings' && (
+        <Sheet onClose={() => setSheet(null)} top="full">
+          <SheetTitle title="Water settings" sub="goal · units · buttons · reminders" onClose={() => setSheet(null)} />
+          <WaterSettingsBody onDone={() => setSheet(null)} />
+        </Sheet>
       )}
     </SafeAreaView>
   );
 }
 
-function GoalLine({ label, oz, units, plus }: { label: string; oz: number; units: WaterPlan['units']; plus?: boolean }) {
-  const { colors } = useTheme();
+/** The day's pace (canvas "Today's pace"): the target staircase, drinks per hour, the running total, now. */
+function PaceChart({ entries, goalOz, start, end, now, units }: { entries: { t: number; oz: number }[]; goalOz: number; start: number; end: number; now: Date; units: 'oz' | 'ml' }) {
+  const k = useKit();
+  const W = 326, H = 110, top = 4, base = 100;
+  const n = Math.max(1, Math.ceil(end - start));
+  const xAt = (h: number) => Math.max(0, Math.min(W, ((h - start) / (end - start)) * W));
+  const yAt = (oz: number) => base - Math.min(1, oz / Math.max(1, goalOz)) * (base - top);
+  const nowH = now.getHours() + now.getMinutes() / 60 + (now.getHours() < start && end > 24 ? 24 : 0);
+  const hourOf = (t: number) => {
+    const d = new Date(t);
+    const h = d.getHours() + d.getMinutes() / 60;
+    return h < start && end > 24 ? h + 24 : h;
+  };
+
+  // Target staircase: an even share per waking hour.
+  let stairs = `M0 ${base}`;
+  for (let i = 0; i < n; i++) {
+    const x0 = (i / n) * W, x1 = ((i + 1) / n) * W;
+    const y = yAt(((i + 1) / n) * goalOz);
+    stairs += ` L${x0.toFixed(1)} ${y.toFixed(1)} L${x1.toFixed(1)} ${y.toFixed(1)}`;
+  }
+  // Drinks per waking hour, and the running total at the end of each hour so far.
+  const buckets = Array.from({ length: n }, () => 0);
+  for (const e of entries) {
+    const i = Math.floor(hourOf(e.t) - start);
+    if (i >= 0 && i < n) buckets[i] += e.oz;
+  }
+  const barW = Math.max(6, Math.min(14, W / n - 6));
+  const pts: string[] = [];
+  let run = entries.filter((e) => hourOf(e.t) < start).reduce((s, e) => s + e.oz, 0);
+  const lastI = Math.min(n - 1, Math.floor(nowH - start));
+  for (let i = 0; i <= lastI; i++) {
+    run += buckets[i];
+    pts.push(`${(((i + 0.5) / n) * W).toFixed(1)} ${yAt(run).toFixed(1)}`);
+  }
+  const total = run;
+  const expected = goalOz * Math.min(1, Math.max(0, (nowH - start) / (end - start)));
+  const short = expected - total;
+  const nx = xAt(nowH);
+  const endPt = pts.length ? pts[pts.length - 1].split(' ').map(Number) : null;
+  const tagX = Math.min(W - 60, nx + 8);
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-      <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.text }}>{label}</Text>
-      <Text style={{ fontSize: 12.5, fontFamily: fonts.mono, color: colors.white }}>
-        {plus ? '+' : ''}
-        {fmt(oz, units)}
-      </Text>
-    </View>
+    <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+      <Path d={stairs} fill="none" stroke={k.line} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+      {buckets.map((oz, i) =>
+        oz > 0 ? <Rect key={i} x={((i + 0.5) / n) * W - barW / 2} y={yAt(oz)} width={barW} height={base - yAt(oz)} rx={4} fill={A.water} /> : null,
+      )}
+      {pts.length > 1 && <Path d={`M${pts.join(' L')}`} fill="none" stroke={A.white} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />}
+      {endPt && <Circle cx={endPt[0]} cy={endPt[1]} r={5} fill={A.white} stroke={A.ink} strokeWidth={2.5} />}
+      {nowH > start && nowH < end && (
+        <>
+          <Line x1={nx} y1={14} x2={nx} y2={104} stroke={A.white} strokeWidth={2} strokeDasharray="3 4" opacity={0.6} />
+          <Rect x={nx - 16} y={0} width={32} height={14} rx={7} fill={A.white} />
+          <SvgText x={nx} y={10.5} textAnchor="middle" fontSize={9.5} fontWeight="800" fill={A.ink}>
+            now
+          </SvgText>
+          {short >= 2 && endPt && (
+            <>
+              <Line x1={endPt[0]} y1={endPt[1]} x2={endPt[0]} y2={yAt(expected)} stroke={A.water} strokeWidth={3} strokeLinecap="round" strokeDasharray="2 4" />
+              <Rect x={tagX} y={yAt(expected) - 9} width={58} height={18} rx={9} fill={k.tile} stroke={k.line} strokeWidth={2} />
+              <SvgText x={tagX + 29} y={yAt(expected) + 3.5} textAnchor="middle" fontSize={10} fontWeight="800" fill={A.white}>
+                {toUnit(short, units)} {units} short
+              </SvgText>
+            </>
+          )}
+        </>
+      )}
+    </Svg>
   );
 }
 
-// ── Custom amount (canvas "Custom amount") ───────────────────────────────────
-function CustomSheet({
-  plan,
-  onClose,
-  onLog,
-}: {
-  plan: WaterPlan;
-  onClose: () => void;
-  onLog: (oz: number, saveAsButton: boolean, at?: number) => void;
-}) {
-  const { colors } = useTheme();
-  const [units, setUnits] = useState<WaterPlan['units']>(plan.units);
-  const [text, setText] = useState(String(toUnit(16, plan.units)));
+const PICKS = { oz: [4, 8, 16, 20, 32], ml: [100, 250, 500, 600, 1000] } as const;
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
+
+/** Log any amount (canvas "Custom amount"). */
+function CustomSheet({ onClose }: { onClose: () => void }) {
+  const k = useKit();
+  const w = useWater();
+  const { plan, setPlan, totalOz, goalOz, expected } = w;
+  const [units, setUnits] = useState(plan.units);
+  const last = plan.lastCustomOz ?? 16;
+  const [text, setText] = useState(String(toUnit(last, plan.units)));
+  const [when, setWhen] = useState<'now' | 'earlier'>('now');
+  const [at, setAt] = useState(nowHHMM());
   const [save, setSave] = useState(false);
-  // "When": now, or an earlier time today.
-  const [earlier, setEarlier] = useState(false);
-  const [when, setWhen] = useState(() => {
-    const d = new Date(Date.now() - 60 * 60_000);
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  });
-  const at = (() => {
-    if (!earlier) return undefined;
-    const [h, m] = when.split(':').map((x) => parseInt(x, 10));
-    const d = new Date();
-    d.setHours(h || 0, m || 0, 0, 0);
-    return Math.min(d.getTime(), Date.now());
-  })();
-  const value = parseFloat(text.replace(',', '.'));
-  const oz = Number.isFinite(value) && value > 0 ? Math.round(fromUnit(value, units) * 10) / 10 : 0;
-  const presets = [4, 8, 16, 20, 32];
-  const canSave = plan.buttons.length < MAX_BUTTONS;
+  const [kind, setKind] = useState<WaterEntryKind>('water');
+
+  const value = parseFloat(text) || 0;
+  const oz = fromUnit(value, units);
+  const other = units === 'oz' ? `${toUnit(oz, 'ml').toLocaleString()} ml` : `${toUnit(oz, 'oz')} oz`;
+  const after = totalOz + (kind === 'coffee' ? oz * (plan.coffee === 'full' ? 1 : plan.coffee === 'no' ? 0 : 0.5) : oz);
+  const ahead = after - expected;
+  const pace = dayFraction(new Date(), plan);
+  const step = units === 'oz' ? 1 : 10;
+
+  const press = (key: string) => {
+    haptic('light');
+    setText((t) => (key === '⌫' ? t.slice(0, -1) : key === '.' && t.includes('.') ? t : (t === '0' && key !== '.' ? key : t + key).slice(0, 6)));
+  };
+  const log = () => {
+    if (!(oz > 0)) return;
+    haptic('success');
+    let t: number | undefined;
+    if (when === 'earlier') {
+      const [h, m] = at.split(':').map((x) => parseInt(x, 10));
+      const d = new Date();
+      d.setHours(h || 0, m || 0, 0, 0);
+      t = Math.min(Date.now(), d.getTime());
+    }
+    w.log(Math.round(oz * 10) / 10, t, kind);
+    setPlan((p) => ({
+      ...p,
+      lastCustomOz: Math.round(oz),
+      buttons: save && p.buttons.length < MAX_BUTTONS && !p.buttons.some((b) => Math.round(b.oz) === Math.round(oz)) ? [...p.buttons, { id: `c${Date.now()}`, label: 'Custom', kind: 'custom', oz: Math.round(oz) }] : p.buttons,
+    }));
+    onClose();
+  };
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
-          <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
-          <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderColor: colors.border, paddingTop: 14, paddingHorizontal: 20, paddingBottom: 34, gap: 14 }}>
-            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center' }} />
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ fontSize: 19, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.5 }}>Custom amount</Text>
-              <Segment
-                options={[
-                  { id: 'oz', label: 'oz' },
-                  { id: 'ml', label: 'ml' },
-                ]}
-                value={units}
-                onChange={(u) => {
-                  setUnits(u);
-                  setText(String(toUnit(oz || 16, u)));
-                }}
-              />
+    <Sheet
+      onClose={onClose}
+      top="full"
+      footer={<Btn label={oz > 0 ? `Log ${value} ${units}` : 'Type an amount'} onPress={log} kind="water" size="xl" disabled={!(oz > 0)} />}
+    >
+      <SheetTitle title="Custom amount" sub={`logs to today · last custom: ${fmt(last, plan.units)}`} onClose={onClose} />
+
+      <View style={{ alignItems: 'center', gap: 12, paddingTop: 22, paddingBottom: 18, paddingHorizontal: 16, borderRadius: 20, backgroundColor: k.tile }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+          <Text style={{ fontSize: 64, ...MONO, color: A.water, letterSpacing: -3, lineHeight: 66 }}>{text || '0'}</Text>
+          <Text style={{ fontSize: 20, ...BOLD, color: A.muted }}>{units}</Text>
+        </View>
+        <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
+          = {other}
+          {cupsLabel(oz) ? ` · ${cupsLabel(oz)}` : ''}
+        </Text>
+        <View style={{ width: '100%', height: 36, justifyContent: 'center' }}>
+          <View style={{ height: 24, borderRadius: 12, backgroundColor: k.card, overflow: 'hidden' }}>
+            <View style={{ width: `${Math.min(1, after / Math.max(1, goalOz)) * 100}%`, height: '100%', borderRadius: 12, backgroundColor: A.water }}>
+              <View style={{ position: 'absolute', left: 7, right: 7, top: 6, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.22)' }} />
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8 }}>
-              <TextInput
-                value={text}
-                onChangeText={setText}
-                keyboardType="decimal-pad"
-                autoFocus
-                selectTextOnFocus
-                accessibilityLabel={`Amount in ${units}`}
-                style={{ fontSize: 48, fontFamily: fonts.bold, color: WATER, minWidth: 90, textAlign: 'center', padding: 0 }}
-              />
-              <Text style={{ fontSize: 18, fontFamily: fonts.bold, color: colors.mutedHi }}>{units}</Text>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              {presets.map((p) => (
-                <Pressable
-                  key={p}
-                  onPress={() => {
-                    haptic('light');
-                    setText(String(toUnit(p, units)));
-                  }}
-                  style={{ flex: 1, height: 38, borderRadius: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: '#23232b', alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <Text style={{ fontSize: 12, fontFamily: fonts.mono, color: colors.white }}>{fmt(p, units)}</Text>
-                </Pressable>
-              ))}
-            </View>
-            <Row title="When">
-              <Segment
-                options={[
-                  { id: 'now', label: 'Now' },
-                  { id: 'earlier', label: 'Earlier' },
-                ]}
-                value={earlier ? 'earlier' : 'now'}
-                onChange={(v) => setEarlier(v === 'earlier')}
-              />
-            </Row>
-            {earlier && <TimePickerField value={when} onChange={setWhen} />}
-            {canSave && (
-              <Row title="Save as a button" sub={`Adds a ${fmt(oz || 0, plan.units)} button next to your others`}>
-                <Toggle on={save} onToggle={() => setSave((s) => !s)} />
-              </Row>
-            )}
+          </View>
+          {pace > 0 && pace < 1 && <View style={{ position: 'absolute', left: `${pace * 100}%`, top: 0, bottom: 0, width: 3, marginLeft: -1.5, borderRadius: 2, backgroundColor: A.white }} />}
+        </View>
+        <Text style={{ fontSize: 12, ...BOLD, color: ahead >= 0 ? k.accent : A.muted }}>
+          {after >= goalOz ? 'This hits today’s goal' : ahead >= 0 ? `This puts you ${fmt(ahead, plan.units)} ahead of pace` : `Still ${fmt(-ahead, plan.units)} behind pace after this`}
+        </Text>
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {PICKS[units].map((p) => {
+          const on = value === p;
+          return (
             <Pressable
-              onPress={() => oz > 0 && onLog(oz, save && canSave, at)}
+              key={p}
+              onPress={() => {
+                haptic('light');
+                setText(String(p));
+              }}
               accessibilityRole="button"
-              style={{ height: 52, borderRadius: 13, backgroundColor: oz > 0 ? WATER : colors.card, alignItems: 'center', justifyContent: 'center' }}
+              accessibilityState={{ selected: on }}
+              style={{ flex: 1, height: 54, borderRadius: 14, backgroundColor: on ? A.white : k.card, borderWidth: on ? 0 : 2, borderColor: k.line, borderBottomWidth: 4, borderBottomColor: on ? A.whiteEdge : k.line, alignItems: 'center', justifyContent: 'center', gap: 1 }}
             >
-              <Text style={{ fontSize: 15, fontFamily: fonts.bold, fontWeight: '700', color: oz > 0 ? '#070709' : colors.muted }}>
-                {oz > 0 ? `Log ${fmt(oz, units)}` : 'Enter an amount'}
-              </Text>
+              <Text style={{ fontSize: 16, ...MONO, color: on ? A.ink : k.white }}>{p}</Text>
+              <Text style={{ fontSize: 10, ...BOLD, color: on ? A.ink : A.muted }}>{units}</Text>
             </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Seg
+          options={[{ id: 'oz', label: 'oz' }, { id: 'ml', label: 'ml' }]}
+          value={units}
+          color="white"
+          onChange={(v) => {
+            setText(String(toUnit(oz, v)));
+            setUnits(v);
+          }}
+        />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <IconBtn label={`Less, ${step} ${units}`} onPress={() => setText(String(Math.max(0, value - step)))} size={46}>
+            <Text style={{ fontSize: 20, ...BOLD, color: k.white }}>−</Text>
+          </IconBtn>
+          <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>±{step}</Text>
+          <IconBtn label={`More, ${step} ${units}`} onPress={() => setText(String(value + step))} size={46}>
+            <Text style={{ fontSize: 20, ...BOLD, color: k.white }}>+</Text>
+          </IconBtn>
+        </View>
+      </View>
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {KEYS.map((key) => (
+          <Pressable
+            key={key}
+            onPress={() => press(key)}
+            accessibilityRole="button"
+            accessibilityLabel={key === '⌫' ? 'Delete' : key}
+            style={{ width: '31.5%', flexGrow: 1, height: 52, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Text style={{ fontSize: 20, ...MONO, color: k.white }}>{key}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <View style={{ gap: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>When</Text>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {(['now', 'earlier'] as const).map((x) => (
+              <Pressable
+                key={x}
+                onPress={() => setWhen(x)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: when === x }}
+                style={{ height: 38, paddingHorizontal: 14, borderRadius: 12, backgroundColor: when === x ? A.white : k.card, borderWidth: when === x ? 0 : 2, borderColor: k.line, borderBottomWidth: 4, borderBottomColor: when === x ? 'rgba(0,0,0,0.35)' : k.line, justifyContent: 'center' }}
+              >
+                <Text style={{ fontSize: 12.5, ...BOLD, color: when === x ? A.ink : k.white }}>{x === 'now' ? 'Now' : 'Earlier…'}</Text>
+              </Pressable>
+            ))}
           </View>
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+        {when === 'earlier' && <TimePickerField value={at} onChange={setAt} />}
+      </View>
+
+      {plan.coffee !== 'no' && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile }}>
+          <View style={{ gap: 1 }}>
+            <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>What</Text>
+            <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>coffee & tea count as {plan.coffee === 'full' ? 'full' : 'half'}</Text>
+          </View>
+          <Seg options={[{ id: 'water', label: 'Water' }, { id: 'coffee', label: 'Coffee / tea' }]} value={kind} onChange={setKind} color="white" />
+        </View>
+      )}
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile }}>
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>Save as a button</Text>
+          <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>
+            adds a {value || 0} {units} quick-log next to {plan.buttons.map((b) => b.label).join(' / ')}
+          </Text>
+        </View>
+        <Toggle on={save} onToggle={() => setSave((s) => !s)} />
+      </View>
+    </Sheet>
   );
 }

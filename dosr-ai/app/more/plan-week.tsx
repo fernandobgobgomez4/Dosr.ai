@@ -1,227 +1,637 @@
-// Nutrition v2 Part 5 — Plan the week (canvas "Plan week · ask" + "proposal",
-// one screen). Pick the days, a style, any notes; the AI picks foods and recipes
-// per meal from the user's own list, lib/nutritionAi.ts sizes every portion to
-// that day's meal targets (training days included). Redo any day, then approve:
-// the plan drives Today's "Up next" and its missing foods go on the grocery list.
-// Pro.
+// Nutrition v2 Part 5 — Plan the week, as Alex's canvas draws it (PlanWeek =
+// the ask, PlanWeekResult = the proposal; one screen, two states). Pick the
+// days, how to build them, a cooking style and variety, flag the days that are
+// different, add a note. "Build it for me" asks the AI (lib/nutritionAi.ts sizes
+// every portion to that day's meal targets); "Repeat my usual week" and "Copy
+// one day" are built here from the log, no AI. Redo any day, then approve: the
+// plan drives Today's "Up next" and its missing foods go on the grocery list. Pro.
+import { aboutMe, useSavedAnswers } from '../../components/nutrition/onboarding/state';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import Svg, { Path, Rect } from 'react-native-svg';
 import { Pressable } from '../../components/Pressable';
-import { Card, Header, Kicker, Segment } from '../../components/water/parts';
+import { Icon } from '../../components/Icon';
 import { Toggle } from '../../components/Toggle';
-import { PrimaryButton, SecondaryButton, round, useOnAccent } from '../../components/nutrition/ui';
-import { amountLabel } from '../../components/nutrition/amount';
-import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { A, BOLD, Btn, Chev, Chip, Chips, CornerBtn, Footer, Hint, IconBtn, Label, MACRO_COLOR, MONO, NoteBox, OptionCard, SCREEN_PAD, useKit } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
 import { useWinFeedback } from '../../components/winFeedback';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
+import { useAppData } from '../../lib/AppDataContext';
 import { localDateStr, shiftDays } from '../../lib/dates';
-import { mealTargets, mealsForDay, timeLabel, useNutrition } from '../../lib/nutritionPlan';
-import { useKitchen, type Planned } from '../../lib/kitchen';
-import { AI_FAIL_TEXT, planDays, sizedLabel, sumSized, toPlanned, type Sized, type WeekDay } from '../../lib/nutritionAi';
+import { mealTargets, mealsForDay, timeLabel, useNutrition, type PlanMeal, type Totals } from '../../lib/nutritionPlan';
+import { useKitchen, type Planned, type PlannedEntry, type Recipe } from '../../lib/kitchen';
+import { portionMult, type Food } from '../../lib/foods';
+import { AI_FAIL_TEXT, fromPlanned, planDays, sizedLabel, sumSized, toPlanned, type Sized, type WeekDay } from '../../lib/nutritionAi';
 
-type Style = 'variety' | 'meal prep' | 'quick';
-const dayName = (d: string, long = false) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, long ? { weekday: 'long', month: 'short', day: 'numeric' } : { weekday: 'short' });
+// ── Small bits the kit doesn't have (the canvas's own glyphs) ────────────────
+const Spark = ({ size = 14, color }: { size?: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
+    <Path d="M12 2l2.2 6.3L21 10.5l-6.8 2.2L12 19l-2.2-6.3L3 10.5l6.8-2.2z" />
+  </Svg>
+);
+const Refresh = ({ size = 14, color }: { size?: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={size >= 18 ? 2.4 : 2.6} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M4 12a8 8 0 0114-5.3M20 12a8 8 0 01-14 5.3M18 3v4h-4M6 21v-4h4" />
+  </Svg>
+);
+const Copy = ({ size = 18, color }: { size?: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+    <Rect x={8} y={8} width={12} height={12} rx={2} />
+    <Path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2" />
+  </Svg>
+);
+const Mic = ({ color }: { color: string }) => (
+  <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+    <Rect x={9} y={3} width={6} height={11} rx={3} />
+    <Path d="M5 11a7 7 0 0014 0M12 18v3" />
+  </Svg>
+);
+/** The 30 px "Pro" chip in the header's right slot. */
+function ProTag() {
+  const k = useKit();
+  return (
+    <View style={{ height: 30, paddingHorizontal: 10, borderRadius: 10, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontSize: 11.5, ...BOLD, color: k.onAccent }}>Pro</Text>
+    </View>
+  );
+}
+
+// ── Dates ────────────────────────────────────────────────────────────────────
+const dayShort = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' });
+const dayLong = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long' });
+const dayNum = (d: string) => Number(d.slice(8));
+const fmtCal = (n: number) => Math.round(n).toLocaleString();
+
+/** The row of seven tiles: this week Mon–Sun; on a weekend, the seven days ahead. */
+function weekDates(today: string) {
+  const dow = new Date(today + 'T12:00:00').getDay();
+  const back = dow === 0 || dow === 6 ? 0 : (dow + 6) % 7;
+  return Array.from({ length: 7 }, (_, i) => shiftDays(i - back));
+}
+
+const SHORT_MEAL: Record<string, string> = { Breakfast: 'Bfast', 'Pre-workout': 'Pre', 'Post-workout': 'Post', Snacks: 'Snack' };
+const shortMeal = (label: string) => SHORT_MEAL[label] ?? label;
+
+type How = 'build' | 'repeat' | 'copy';
+type Cooking = 'prep' | 'daily' | 'mix';
+type Variety = 'same' | 'mix' | 'new';
+type DayMeal = PlanMeal & { target: Totals };
+/** One day as the proposal needs it: its meals and targets, and what makes it different. */
+type DayCtx = { date: string; meals: DayMeal[]; training: boolean; trainingTime?: string; eatOut?: string; prep: boolean };
+type Proposal = Record<string, Record<string, Sized[]>>;
 
 export default function PlanWeekScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
-  const onAccent = useOnAccent();
+  const k = useKit();
   const win = useWinFeedback();
   const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
+  const { nutritionLogs } = useAppData();
   const n = useNutrition();
   const kitchen = useKitchen();
   const today = localDateStr();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const dates = useMemo(() => Array.from({ length: 7 }, (_, i) => shiftDays(i)), [today]);
-  const [picked, setPicked] = useState<string[]>(() => dates.slice(1, 4));
-  const [style, setStyle] = useState<Style>('variety');
+   
+  const dates = useMemo(() => weekDates(today), [today]);
+  const [picked, setPicked] = useState<string[]>(() => {
+    const ahead = dates.filter((d) => d > today);
+    return ahead.length ? ahead : [today];
+  });
+  const [how, setHow] = useState<How>('build');
+  const [copyFrom, setCopyFrom] = useState<string | null>(null);
+  const [cooking, setCooking] = useState<Cooking>('prep');
+  const [variety, setVariety] = useState<Variety>('same');
+  const [trainingOff, setTrainingOff] = useState<string[]>([]);
+  const [eatOut, setEatOut] = useState(false);
+  const [eatOutDay, setEatOutDay] = useState<string | null>(null);
+  const [custom, setCustom] = useState<{ text: string; on: boolean }[]>([]);
+  const [adding, setAdding] = useState(false);
+  const [customText, setCustomText] = useState('');
   const [notes, setNotes] = useState('');
-  const [toGrocery, setToGrocery] = useState(true);
+  // What the nutrition onboarding was told (notes, can't-eats, cooking) rides along to the AI.
+  const [savedAnswers] = useSavedAnswers();
+  const [voiceHint, setVoiceHint] = useState(false);
   const [busy, setBusy] = useState<string | null>(null); // 'all' or a date being redone
   const [error, setError] = useState<{ text: string; paywall?: boolean } | null>(null);
-  const [proposal, setProposal] = useState<Record<string, Record<string, Sized[]>> | null>(null);
+  const [proposal, setProposal] = useState<{ days: DayCtx[]; meals: Proposal; how: How; from?: string } | null>(null);
   const locked = entitlementsKnown && !isPaid;
 
-  // Each day's meals and targets, the same way Today works them out.
-  const weekDay = (date: string): WeekDay => {
-    const meals = mealsForDay(n.plan, date, false).filter((m) => m.on);
+  const sorted = [...picked].sort();
+  const range = sorted.length ? (sorted.length === 1 ? dayShort(sorted[0]) : `${dayShort(sorted[0])} – ${dayShort(sorted[sorted.length - 1])}`) : 'No days';
+  const training = n.plan.training;
+  const trainingDays = sorted.filter((d) => training && training.days.includes(new Date(d + 'T12:00:00').getDay()));
+  const eatOutOn = eatOut && sorted.length > 0;
+  const eatOutDate = eatOutOn ? (eatOutDay && sorted.includes(eatOutDay) ? eatOutDay : sorted[0]) : null;
+
+  // Each day's meals and targets, the way Today works them out; a training day the
+  // user switched off loses its pre/post meals; an eating-out night leaves dinner open.
+  const dayCtx = (date: string): DayCtx => {
+    const isTraining = trainingDays.includes(date) && !trainingOff.includes(date);
+    let meals = mealsForDay(n.plan, date, false).filter((m) => m.on);
+    if (!isTraining) meals = meals.filter((m) => m.kind !== 'pre' && m.kind !== 'post');
     const per = mealTargets(meals, n.targets);
-    return { date, meals: meals.map((m) => ({ id: m.id, label: m.label, time: m.time, target: per[m.id] })) };
+    const regular = meals.filter((m) => m.kind === 'regular');
+    const dinner = regular[regular.length - 1] ?? meals[meals.length - 1];
+    const prepDay = (sorted.find((d) => !trainingDays.includes(d)) ?? sorted[0]) === date && cooking !== 'daily';
+    return {
+      date,
+      meals: meals.map((m) => ({ ...m, target: per[m.id] ?? { cal: 0, p: 0, c: 0, f: 0 } })),
+      training: isTraining,
+      trainingTime: isTraining ? training?.time : undefined,
+      eatOut: date === eatOutDate && dinner ? dinner.id : undefined,
+      prep: prepDay,
+    };
+  };
+  const toWeekDay = (d: DayCtx): WeekDay => {
+    const parts: string[] = [];
+    if (d.training && d.trainingTime) parts.push(`training at ${timeLabel(d.trainingTime)}, bigger day, carbs around the session`);
+    if (d.eatOut) parts.push('eating out for dinner, leave it open and plan the rest around it');
+    if (d.prep && cooking === 'prep') parts.push('prep day');
+    return {
+      date: d.date,
+      meals: d.meals.filter((m) => m.id !== d.eatOut).map((m) => ({ id: m.id, label: m.label, time: m.time, kind: m.kind, target: m.target })),
+      note: parts.length ? `${dayLong(d.date)}: ${parts.join('; ')}` : undefined,
+    };
   };
   const ctx = { recent: n.recentFoods, favorites: n.favorites, kitchen, find: kitchen.find };
+  const allNotes = [notes.trim(), ...custom.filter((c) => c.on).map((c) => c.text), aboutMe(savedAnswers)].filter(Boolean).join('. ');
+  const legacyStyle = cooking === 'prep' ? 'meal prep' : cooking === 'daily' ? 'quick' : 'variety';
+
+  // Days with something logged, newest first — the source for "repeat" and "copy".
+  const loggedDays = useMemo(() => {
+    const set = new Set<string>();
+    for (const l of nutritionLogs) if (l.date < today || l.date === today) set.add(l.date);
+    return [...set].sort().reverse().slice(0, 7);
+  }, [nutritionLogs, today]);
+  const logsOf = (date: string): Record<string, PlannedEntry[]> => {
+    const out: Record<string, PlannedEntry[]> = {};
+    for (const l of nutritionLogs) {
+      if (l.date !== date) continue;
+      (out[l.meal] = out[l.meal] ?? []).push({ foodId: l.foodId, servings: l.servings });
+    }
+    return out;
+  };
+  /** A logged day pasted onto a planned day: meals the day has, foods looked up again. */
+  const paste = (source: string, day: DayCtx): Record<string, Sized[]> => {
+    const logs = logsOf(source);
+    const out: Record<string, Sized[]> = {};
+    for (const m of day.meals) {
+      if (m.id === day.eatOut) continue;
+      const xs = fromPlanned(logs[m.id] ?? [], kitchen.find, kitchen.recipes);
+      if (xs.length) out[m.id] = xs;
+    }
+    return out;
+  };
 
   const run = async (only?: string) => {
     if (!isPaid) return presentPaywall();
-    const days = (only ? [only] : [...picked].sort()).map(weekDay);
+    const days = (only ? [only] : sorted).map(dayCtx);
     if (!days.length) return;
-    setBusy(only ?? 'all');
     setError(null);
-    const r = await planDays(days, style, notes, ctx);
+    const mode = only ? 'build' : how;
+    if (mode === 'repeat' || mode === 'copy') {
+      if (mode === 'copy' && !copyFrom) return setError({ text: 'Pick the day to copy first.' });
+      if (!loggedDays.length) return setError({ text: 'Nothing logged in the last week to repeat yet.' });
+      const meals: Proposal = {};
+      days.forEach((d, i) => {
+        // Repeat: the most recent logged day with the same weekday, else walk the logged days.
+        const wd = new Date(d.date + 'T12:00:00').getDay();
+        const same = loggedDays.find((x) => new Date(x + 'T12:00:00').getDay() === wd);
+        const src = mode === 'copy' ? copyFrom! : same ?? loggedDays[i % loggedDays.length];
+        meals[d.date] = paste(src, d);
+      });
+      if (!Object.values(meals).some((m) => Object.keys(m).length)) return setError({ text: 'Those days have nothing logged to repeat.' });
+      haptic('success');
+      setProposal({ days, meals, how: mode, from: mode === 'copy' ? copyFrom! : undefined });
+      return;
+    }
+    setBusy(only ?? 'all');
+    const r = await planDays(days.map(toWeekDay), legacyStyle, allNotes, ctx, { cooking, variety });
     setBusy(null);
     if (!r.ok) return setError({ text: AI_FAIL_TEXT[r.reason], paywall: r.reason === 'pro_required' });
     if (!Object.keys(r.data).length) return setError({ text: 'Nothing came back that fits. Try again.' });
     haptic('success');
-    setProposal((p) => ({ ...(only ? p ?? {} : {}), ...r.data }));
+    setProposal((p) => (only && p ? { ...p, meals: { ...p.meals, ...r.data } } : { days, meals: r.data, how: 'build' }));
   };
 
-  const approve = () => {
+  // ── The proposal, summed up ──
+  const foodsIn = (meals: Proposal) => {
+    const foods = new Map<string, Food>();
+    const recipes = new Map<string, { recipe: Recipe; servings: number }>();
+    for (const day of Object.values(meals))
+      for (const xs of Object.values(day))
+        for (const x of xs) {
+          if (x.food) foods.set(x.food.id, x.food);
+          if (x.recipe) {
+            recipes.set(x.recipe.id, { recipe: x.recipe, servings: (recipes.get(x.recipe.id)?.servings ?? 0) + x.servings });
+            for (const ing of x.recipe.ingredients) {
+              const f = kitchen.find(ing.foodId);
+              if (f) foods.set(f.id, f);
+            }
+          }
+        }
+    return { foods: [...foods.values()], recipes: [...recipes.values()] };
+  };
+  /** What addPlannedToGrocery would add: foods the pantry doesn't have and the list doesn't hold. */
+  const groceryCount = (meals: Proposal) =>
+    foodsIn(meals).foods.filter((f) => {
+      const p = kitchen.inPantry(f);
+      return !((p && p.status !== 'out') || kitchen.grocery.some((g) => g.foodId === f.id));
+    }).length;
+
+  const approve = (onlyDate?: string) => {
     if (!proposal) return;
     const plan: Planned = {};
-    for (const [d, meals] of Object.entries(proposal)) {
+    for (const [d, meals] of Object.entries(proposal.meals)) {
+      if (onlyDate && d !== onlyDate) continue;
       plan[d] = {};
       for (const [mid, xs] of Object.entries(meals)) plan[d][mid] = toPlanned(xs);
     }
     kitchen.savePlanned(plan);
-    const added = toGrocery ? kitchen.addPlannedToGrocery(plan) : 0;
-    win.small({ title: `${Object.keys(plan).length} days planned${added ? ` · ${added} on your list` : ''}`, icon: 'check' });
+    const added = kitchen.addPlannedToGrocery(plan);
+    const count = Object.keys(plan).length;
+    win.small({ title: `${count} day${count === 1 ? '' : 's'} planned${added ? ` · ${added} on your list` : ''}`, icon: 'check' });
     router.back();
   };
 
-  // Already-approved days ahead, for the empty state.
-  const ahead = Object.keys(kitchen.planned).filter((d) => d >= today && Object.keys(kitchen.planned[d] ?? {}).length).sort();
+  const star = <Spark size={14} color={k.onAccent} />;
+  const mic = (
+    <CornerBtn label="Voice note" onPress={() => setVoiceHint(true)}>
+      <Mic color={k.white} />
+    </CornerBtn>
+  );
 
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <Header title="Plan the week" sub={proposal ? `${Object.keys(proposal).length} days to review` : `${round(n.targets.cal).toLocaleString()} cal a day`} onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 6, paddingBottom: 190, gap: 12 }} keyboardShouldPersistTaps="handled">
-        {!proposal && (
-          <>
-            <Kicker text="Which days" />
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              {dates.map((d) => {
-                const on = picked.includes(d);
-                return (
-                  <Pressable
-                    key={d}
-                    onPress={() => {
-                      haptic('light');
-                      setPicked((p) => (on ? p.filter((x) => x !== d) : [...p, d]));
-                    }}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                    accessibilityLabel={dayName(d, true)}
-                    style={{ flex: 1, height: 52, borderRadius: 11, backgroundColor: on ? colors.em : colors.card, borderWidth: 1, borderColor: on ? colors.em : '#23232b', alignItems: 'center', justifyContent: 'center' }}
-                  >
-                    <Text style={{ fontSize: 11, fontFamily: fonts.bold, color: on ? onAccent : colors.mutedHi }}>{d === today ? 'Today' : dayName(d)}</Text>
-                    <Text style={{ fontSize: 14, fontFamily: fonts.mono, color: on ? onAccent : colors.white }}>{Number(d.slice(8))}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <Kicker text="Style" />
-            <Segment
-              options={[
-                { id: 'variety', label: 'Variety' },
-                { id: 'meal prep', label: 'Meal prep' },
-                { id: 'quick', label: 'Quick' },
-              ]}
-              value={style}
-              color={colors.em}
-              onChange={setStyle}
-            />
-            <Kicker text="Anything to know (optional)" />
-            <TextInput
-              value={notes}
-              onChangeText={setNotes}
-              multiline
-              maxLength={300}
-              placeholder="Family dinner Sunday. No fish."
-              placeholderTextColor={colors.muted}
-              style={{ minHeight: 70, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: notes ? colors.em : colors.border, padding: 12, color: colors.white, fontFamily: fonts.regular, fontSize: 14, textAlignVertical: 'top' }}
-            />
-            <Card style={{ gap: 6 }}>
-              <Text style={{ fontSize: 12.5, lineHeight: 18, fontFamily: fonts.regular, color: colors.mutedHi }}>
-                Built from foods you eat, your pantry and your recipes, sized to each day&apos;s targets
-                {n.plan.training ? ', training days included' : ''}. You review every day before it&apos;s saved.
-              </Text>
-              {locked && <Text style={{ fontSize: 12, fontFamily: fonts.bold, color: colors.em }}>Pro</Text>}
-            </Card>
-            {ahead.length > 0 && (
-              <Text style={{ fontSize: 12, fontFamily: fonts.regular, color: colors.muted }}>
-                Already planned: {ahead.map((d) => (d === today ? 'today' : dayName(d))).join(', ')}. Planning a day again replaces it.
-              </Text>
-            )}
-          </>
-        )}
+  // ═════════════════════════════ Proposal ═════════════════════════════
+  if (proposal) {
+    const { days, meals } = proposal;
+    const dayCal = (d: DayCtx) => {
+      const got = sumSized(Object.values(meals[d.date] ?? {}).flat()).cal;
+      const open = d.eatOut ? d.meals.find((m) => m.id === d.eatOut)?.target.cal ?? 0 : 0;
+      return got + open;
+    };
+    const cals = days.map(dayCal);
+    const avg = cals.length ? cals.reduce((s, v) => s + v, 0) / cals.length : 0;
+    const highIdx = cals.findIndex((c) => avg > 0 && c > avg * 1.05);
+    const grocery = groceryCount(meals);
+    const { recipes } = foodsIn(meals);
+    const prepMin = recipes.reduce((s, r) => s + (r.recipe.minutes ?? 0), 0);
+    const prepDay = days.find((d) => d.prep) ?? days[0];
+    const prepName = prepDay ? dayLong(prepDay.date) : 'Sunday';
+    const sub = proposal.how === 'build' ? 'built for you' : proposal.how === 'repeat' ? 'your usual week, shifted' : `${dayShort(proposal.from!)} pasted across`;
+    const first = days[0];
 
-        {proposal &&
-          Object.keys(proposal)
-            .sort()
-            .map((d) => {
-              const day = weekDay(d);
-              const meals = proposal[d];
-              const all = Object.values(meals).flat();
-              const got = sumSized(all);
-              return (
-                <Card key={d} style={{ gap: 10 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <View>
-                      <Text style={{ fontSize: 16, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>{d === today ? 'Today' : dayName(d, true)}</Text>
-                      <Text style={{ fontSize: 11.5, fontFamily: fonts.mono, color: colors.mutedHi }}>
-                        {round(got.cal).toLocaleString()} / {round(n.targets.cal).toLocaleString()} cal · P {round(got.p)}/{round(n.targets.p)}
-                      </Text>
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: 8, paddingBottom: 230, gap: 12 }}>
+          <HeaderRow title="Your week" sub={`${range} · ${sub}`} onBack={() => setProposal(null)} />
+
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <StatTile value={fmtCal(avg)} unit="avg" label={highIdx >= 0 ? `${dayShort(days[highIdx].date)} runs higher on purpose` : 'same every day'} />
+            <StatTile value={`+${grocery}`} label="grocery items" color={k.accent} />
+            <StatTile value={prepMin ? String(prepMin) : '—'} unit={prepMin ? 'min' : undefined} label={`${prepName} prep`} />
+          </View>
+
+          {days.map((d) => {
+            const dm = meals[d.date] ?? {};
+            const picks = Object.values(dm).flat();
+            const hasPre = d.meals.some((m) => m.kind === 'pre' && dm[m.id]?.length);
+            const hasPost = d.meals.some((m) => m.kind === 'post' && dm[m.id]?.length);
+            const used = picks.filter((x) => x.recipe).map((x) => x.recipe!.name);
+            const openCal = d.eatOut ? d.meals.find((m) => m.id === d.eatOut)?.target.cal ?? 0 : 0;
+            const line = d.training && d.trainingTime
+              ? { text: `Training ${timeLabel(d.trainingTime)} · ${d.eatOut ? 'eat-out dinner left open' : 'bigger day'}`, color: A.gray }
+              : d.eatOut
+                ? { text: 'Eat-out dinner left open', color: A.amber }
+                : { text: d.prep ? 'Rest · prep day' : 'Rest day', color: A.muted };
+            const notes: string[] = [];
+            if (hasPre && hasPost) notes.push('Carbs stacked before the game, protein right after.');
+            else if (hasPost) notes.push('Protein right after the session.');
+            if (d.eatOut) notes.push(`"Aim ~${fmtCal(openCal)}" is the calorie room left for the restaurant, so you know what to order.`);
+            if (used.length) notes.push(`${[...new Set(used)].join(', ')} from your recipes.`);
+            if (!notes.length) notes.push(`Sized to ${fmtCal(dayCal(d))} cal across ${d.meals.length} meals.`);
+            const regular = d.meals.filter((m) => m.kind === 'regular');
+            const last = regular[regular.length - 1]?.id;
+            return (
+              <View key={d.date} style={{ backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: 22, paddingTop: 14, paddingHorizontal: 14, paddingBottom: 12, gap: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                    <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: k.tile, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ fontSize: 9.5, ...BOLD, color: A.muted }}>{dayShort(d.date).toUpperCase()}</Text>
+                      <Text style={{ fontSize: 15, ...BOLD, color: k.white, lineHeight: 16 }}>{dayNum(d.date)}</Text>
                     </View>
-                    <Pressable onPress={() => run(d)} disabled={!!busy} accessibilityRole="button" accessibilityLabel={`Redo ${dayName(d, true)}`} hitSlop={6}>
-                      {busy === d ? <ActivityIndicator size="small" color={colors.em} /> : <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, color: colors.em }}>Redo day</Text>}
-                    </Pressable>
+                    <View style={{ gap: 1, flex: 1 }}>
+                      <Text style={{ fontSize: 15, ...BOLD, color: k.white }}>
+                        {fmtCal(dayCal(d))}
+                        <Text style={{ fontSize: 12, color: A.muted }}> cal</Text>
+                      </Text>
+                      <Text style={{ fontSize: 11.5, ...BOLD, color: line.color }} numberOfLines={1}>{line.text}</Text>
+                    </View>
                   </View>
-                  {day.meals.map((m) => {
-                    const xs = meals[m.id] ?? [];
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    <IconBtn size={36} label={`Redo ${dayLong(d.date)}`} onPress={() => run(d.date)}>
+                      {busy === d.date ? <ActivityIndicator size="small" color={k.white} /> : <Refresh size={14} color={k.white} />}
+                    </IconBtn>
+                    <IconBtn size={36} name="edit" iconSize={14} label={`Edit ${dayLong(d.date)} on the plate`} onPress={() => router.push({ pathname: '/more/plate', params: { date: d.date } })} />
+                  </View>
+                </View>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  {d.meals.map((m) => {
+                    const xs = dm[m.id] ?? [];
+                    const isOut = m.id === d.eatOut;
+                    const recipe = xs.some((x) => x.recipe);
+                    const color = isOut ? A.amber : m.kind === 'pre' ? MACRO_COLOR.c : m.kind === 'post' ? MACRO_COLOR.p : recipe ? k.accent : m.id === last ? A.gray : k.white;
+                    const bordered = isOut || m.kind === 'pre' || m.kind === 'post' || recipe || (m.id === last && m.id !== d.eatOut && !isOut && false);
+                    const names = isOut ? `Eating out · aim ~${fmtCal(m.target.cal)}` : xs.length ? xs.map(sizedLabel).join(', ') : 'Nothing picked';
                     return (
-                      <View key={m.id} style={{ gap: 3, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border }}>
-                        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                          <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, color: colors.mutedHi }}>{m.label} · {timeLabel(m.time)}</Text>
-                          <Text style={{ fontSize: 11.5, fontFamily: fonts.mono, color: colors.muted }}>{round(sumSized(xs).cal)}/{round(m.target.cal)}</Text>
+                      <View key={m.id} style={{ flex: 1, minWidth: 0, paddingVertical: 8, paddingHorizontal: 9, borderRadius: 11, backgroundColor: k.tile, borderWidth: 2, borderColor: bordered ? color : k.line2, gap: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }} />
+                          <Text style={{ fontSize: 11.5, ...BOLD, color: k.white, flex: 1 }} numberOfLines={1}>{shortMeal(m.label)}</Text>
                         </View>
-                        {xs.length ? (
-                          xs.map((x, i) => (
-                            <Text key={i} style={{ fontSize: 13, fontFamily: fonts.regular, color: colors.text }} numberOfLines={1}>
-                              {sizedLabel(x)}
-                              <Text style={{ fontFamily: fonts.mono, color: colors.muted }}> · {x.food ? amountLabel(x.food, x.servings, true) : `${x.servings} serving`}</Text>
-                            </Text>
-                          ))
-                        ) : (
-                          <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.muted }}>Nothing planned. You&apos;ll build this one on the day.</Text>
-                        )}
+                        <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted, lineHeight: 13 }} numberOfLines={3}>{names}</Text>
                       </View>
                     );
                   })}
-                </Card>
+                </View>
+                <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>{notes.join(' ')}</Text>
+              </View>
+            );
+          })}
+
+          {recipes.length > 0 && (
+            <Pressable
+              onPress={() => router.push('/more/recipes')}
+              accessibilityRole="button"
+              accessibilityLabel="Open recipes"
+              feel="dim"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 20, backgroundColor: k.card, borderWidth: 2, borderColor: k.accent }}
+            >
+              <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="clock" size={18} color={k.onAccent} strokeWidth={2.6} />
+              </View>
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>
+                  {prepName} prep{prepMin ? ` · ${prepMin} min` : ''}
+                </Text>
+                <Text style={{ fontSize: 12, ...BOLD, color: A.muted }} numberOfLines={2}>
+                  {recipes.map((r) => `${Math.round(r.servings)} ${r.recipe.name}`).join(' · ')}
+                </Text>
+              </View>
+              <Chev size={16} />
+            </Pressable>
+          )}
+
+          {error && (
+            <View style={{ gap: 8 }}>
+              <Hint text={error.text} />
+              {error.paywall && <Btn kind="primary" label="See Pro" onPress={() => presentPaywall()} />}
+            </View>
+          )}
+        </ScrollView>
+
+        <Footer>
+          {busy === 'all' ? (
+            <View style={{ height: 54, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 }}>
+              <ActivityIndicator color={k.accent} />
+              <Text style={{ fontSize: 13.5, ...BOLD, color: A.muted }}>Planning {days.length} days…</Text>
+            </View>
+          ) : (
+            <Btn kind="primary" size="xl" label={grocery ? `Approve week · add ${grocery} to grocery` : 'Approve week'} onPress={() => approve()} />
+          )}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Btn size="lg" label="Try another" onPress={() => setProposal(null)} flex={1} />
+            <Btn size="lg" label={`Approve only ${first ? dayShort(first.date) : 'one'}`} onPress={() => first && approve(first.date)} flex={1} disabled={!first} />
+          </View>
+        </Footer>
+      </SafeAreaView>
+    );
+  }
+
+  // ═════════════════════════════ Ask ═════════════════════════════
+  const count = sorted.length;
+  const diffRows: { id: string; dot: string; title: string; sub: string; on: boolean; onToggle: () => void }[] = [
+    ...trainingDays.map((d) => ({
+      id: `t-${d}`,
+      dot: A.gray,
+      title: `${dayLong(d)} · training ${training ? timeLabel(training.time) : ''}`.trim(),
+      sub: 'bigger day, carbs around the session',
+      on: !trainingOff.includes(d),
+      onToggle: () => setTrainingOff((xs) => (xs.includes(d) ? xs.filter((x) => x !== d) : [...xs, d])),
+    })),
+    {
+      id: 'eatout',
+      dot: A.amber,
+      title: 'Eating out one night',
+      sub: 'leave dinner open, plan the rest around it',
+      on: eatOut,
+      onToggle: () => setEatOut((v) => !v),
+    },
+    ...custom.map((c, i) => ({
+      id: `c-${i}`,
+      dot: k.white,
+      title: c.text,
+      sub: 'noted for the plan',
+      on: c.on,
+      onToggle: () => setCustom((xs) => xs.map((x, j) => (j === i ? { ...x, on: !x.on } : x))),
+    })),
+  ];
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: 8, paddingBottom: 190, gap: 14 }} keyboardShouldPersistTaps="handled">
+        <HeaderRow title="Plan the week" sub={`${range} · ${count} day${count === 1 ? '' : 's'} open`} onBack={() => router.back()} />
+
+        <View style={{ gap: 8 }}>
+          <Label text="Which days" />
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {dates.map((d) => {
+              const past = d < today;
+              const on = picked.includes(d);
+              return (
+                <Pressable
+                  key={d}
+                  disabled={past}
+                  onPress={() => {
+                    haptic('light');
+                    setPicked((p) => (on ? p.filter((x) => x !== d) : [...p, d]));
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on, disabled: past }}
+                  accessibilityLabel={`${dayLong(d)} ${dayNum(d)}`}
+                  style={{ flex: 1, height: 58, borderRadius: 14, backgroundColor: on ? k.accent : k.tile, borderBottomWidth: on ? 4 : 0, borderBottomColor: k.accentEdge, alignItems: 'center', justifyContent: 'center', gap: 2, opacity: past ? 0.45 : 1 }}
+                >
+                  <Text style={{ fontSize: 10.5, ...BOLD, color: on ? k.onAccent : A.muted }}>{dayShort(d).toUpperCase()}</Text>
+                  <Text style={{ fontSize: 15, ...BOLD, color: on ? k.onAccent : A.gray }}>{dayNum(d)}</Text>
+                </Pressable>
               );
             })}
-        {proposal && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <Text style={{ flex: 1, fontSize: 13, fontFamily: fonts.bold, color: colors.white }}>Put what I don&apos;t have on my grocery list</Text>
-            <Toggle on={toGrocery} onToggle={() => setToGrocery((v) => !v)} />
           </View>
-        )}
+        </View>
+
+        <View style={{ gap: 8 }}>
+          <Label text="How" />
+          <OptionCard
+            title="Build it for me"
+            sub="From your pantry and recipes, sized to each day's training"
+            on={how === 'build'}
+            onPress={() => setHow('build')}
+            icon={<Spark size={18} color={how === 'build' ? k.onAccent : k.white} />}
+          />
+          <OptionCard
+            title="Repeat my usual week"
+            sub={loggedDays.length > 1 ? `What you ate ${dayShort(loggedDays[loggedDays.length - 1])}–${dayShort(loggedDays[0])}, shifted to these days` : 'What you ate this week, shifted to these days'}
+            on={how === 'repeat'}
+            onPress={() => setHow('repeat')}
+            icon={<Refresh size={18} color={how === 'repeat' ? k.onAccent : k.white} />}
+          />
+          <OptionCard title="Copy one day" sub="Pick a day and paste it across" on={how === 'copy'} onPress={() => setHow('copy')} icon={<Copy size={18} color={how === 'copy' ? k.onAccent : k.white} />}>
+            {how === 'copy' && (
+              <Chips>
+                {loggedDays.length ? (
+                  loggedDays.map((d) => <Chip key={d} label={d === today ? 'Today' : `${dayShort(d)} ${dayNum(d)}`} on={copyFrom === d} onPress={() => setCopyFrom(d)} height={34} />)
+                ) : (
+                  <Hint text="Nothing logged yet to copy" style={{ textAlign: 'left' }} />
+                )}
+              </Chips>
+            )}
+          </OptionCard>
+        </View>
+
+        <View style={{ gap: 8 }}>
+          <Label text="Cooking style" />
+          <Chips style={{ gap: 8 }}>
+            <Chip label="Prep Sunday, eat all week" on={cooking === 'prep'} onPress={() => setCooking('prep')} />
+            <Chip label="Cook each day" on={cooking === 'daily'} onPress={() => setCooking('daily')} />
+            <Chip label="Mix" on={cooking === 'mix'} onPress={() => setCooking('mix')} />
+          </Chips>
+        </View>
+
+        <View style={{ gap: 8 }}>
+          <Label text="Variety" />
+          <Chips style={{ gap: 8 }}>
+            <Chip label="Same meals, less thinking" color="white" on={variety === 'same'} onPress={() => setVariety('same')} />
+            <Chip label="Mix it up" color="white" on={variety === 'mix'} onPress={() => setVariety('mix')} />
+            <Chip label="New recipe once" color="white" on={variety === 'new'} onPress={() => setVariety('new')} />
+          </Chips>
+        </View>
+
+        <View style={{ gap: 8 }}>
+          <Label text="Days that are different" />
+          {diffRows.map((r) => (
+            <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: r.dot }} />
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text style={{ fontSize: 13.5, ...BOLD, color: k.white }}>{r.title}</Text>
+                <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>{r.sub}</Text>
+              </View>
+              <Toggle on={r.on} onToggle={r.onToggle} />
+            </View>
+          ))}
+          {eatOutOn && sorted.length > 1 && (
+            <Chips>
+              {sorted.map((d) => (
+                <Chip key={d} label={dayShort(d)} color={A.amber} on={eatOutDate === d} onPress={() => setEatOutDay(d)} height={34} />
+              ))}
+            </Chips>
+          )}
+          {adding ? (
+            <NoteBox
+              minHeight={56}
+              corner={
+                <CornerBtn
+                  name="plus"
+                  label="Add this day"
+                  onPress={() => {
+                    const t = customText.trim();
+                    if (t) setCustom((xs) => [...xs, { text: t, on: true }]);
+                    setCustomText('');
+                    setAdding(false);
+                  }}
+                />
+              }
+            >
+              <TextInput
+                value={customText}
+                onChangeText={setCustomText}
+                autoFocus
+                maxLength={80}
+                placeholder='"Thursday · late shift"'
+                placeholderTextColor={A.dim}
+                style={{ fontSize: 14, ...BOLD, color: k.white, padding: 0, lineHeight: 20 }}
+              />
+            </NoteBox>
+          ) : (
+            <Chips>
+              <Chip label="+ add" onPress={() => setAdding(true)} height={34} />
+            </Chips>
+          )}
+        </View>
+
+        <NoteBox corner={mic}>
+          <TextInput
+            value={notes}
+            onChangeText={setNotes}
+            multiline
+            maxLength={300}
+            placeholder={'Anything for these days? "Family dinner Sunday" · "No fish"'}
+            placeholderTextColor={A.dim}
+            style={{ fontSize: 14, ...BOLD, color: k.white, lineHeight: 20, padding: 0, minHeight: 48, textAlignVertical: 'top' }}
+          />
+        </NoteBox>
+        {voiceHint && <Hint text="Voice is coming" />}
+
         {error && (
           <View style={{ gap: 8 }}>
-            <Text style={{ fontSize: 13, fontFamily: fonts.regular, color: colors.text }}>{error.text}</Text>
-            {error.paywall && <PrimaryButton label="See Pro" onPress={() => presentPaywall()} />}
+            <Hint text={error.text} />
+            {error.paywall && <Btn kind="primary" label="See Pro" onPress={() => presentPaywall()} />}
           </View>
         )}
       </ScrollView>
 
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 34, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.border, gap: 8 }}>
+      <Footer>
         {busy === 'all' ? (
-          <View style={{ height: 50, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 }}>
-            <ActivityIndicator color={colors.em} />
-            <Text style={{ fontSize: 13.5, fontFamily: fonts.bold, color: colors.mutedHi }}>Planning {picked.length} days…</Text>
+          <View style={{ height: 54, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 }}>
+            <ActivityIndicator color={k.accent} />
+            <Text style={{ fontSize: 13.5, ...BOLD, color: A.muted }}>Planning {count} days…</Text>
           </View>
-        ) : proposal ? (
-          <>
-            <PrimaryButton label={`Save ${Object.keys(proposal).length} days`} onPress={approve} />
-            <SecondaryButton label="Start over" onPress={() => setProposal(null)} />
-          </>
         ) : (
-          <PrimaryButton label={locked ? 'Unlock with Pro' : `Plan ${picked.length} day${picked.length === 1 ? '' : 's'}`} onPress={() => run()} disabled={!picked.length} />
+          <Btn kind="primary" size="xl" left={locked ? undefined : star} label={locked ? 'Unlock with Pro' : `Plan ${count} day${count === 1 ? '' : 's'}`} onPress={() => run()} disabled={!count} />
         )}
-      </View>
+        <Hint text="Nothing is saved until you approve the week" />
+      </Footer>
     </SafeAreaView>
   );
 }
+
+/** The canvas's sub-screen header with the Pro chip at right. */
+function HeaderRow({ title, sub, onBack }: { title: string; sub: string; onBack: () => void }) {
+  const k = useKit();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <IconBtn name="chevL" label="Back" onPress={onBack} iconSize={16} />
+      <View style={{ alignItems: 'center', gap: 2, flex: 1, paddingHorizontal: 8 }}>
+        <Text style={{ fontSize: 22, ...BOLD, color: k.white, letterSpacing: -0.6, lineHeight: 24 }} numberOfLines={1}>{title}</Text>
+        <Text style={{ fontSize: 12, ...BOLD, color: A.muted }} numberOfLines={1}>{sub}</Text>
+      </View>
+      <ProTag />
+    </View>
+  );
+}
+
+/** "2,250 avg / Sat runs higher on purpose" — the proposal's three stat tiles. */
+function StatTile({ value, unit, label, color }: { value: string; unit?: string; label: string; color?: string }) {
+  const k = useKit();
+  return (
+    <View style={{ flex: 1, gap: 2, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
+      <Text style={{ fontSize: 17, ...MONO, color: color ?? k.white }} numberOfLines={1}>
+        {value}
+        {unit ? <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}> {unit}</Text> : null}
+      </Text>
+      <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }} numberOfLines={2}>{label}</Text>
+    </View>
+  );
+}
+
+// Keep the portion helper referenced for the light-food rule used by Fill; the
+// week tiles only need names, so nothing else from foods.ts is used here.
+void portionMult;
