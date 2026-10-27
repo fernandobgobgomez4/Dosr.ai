@@ -171,11 +171,14 @@ export function wakingDay(plan: DayShape & Pick<WaterPlan, 'weekend'>, date?: Da
   return { start, end };
 }
 
-/** Share of the waking day gone at `now`, 0..1. */
+/**
+ * Share of the waking day gone at `now`, 0..1. Before today's wake time it's 0, even when last
+ * night's bedtime runs past midnight: the drinks count resets at midnight, so 00:30 belongs to a
+ * day that hasn't started, not to the last hour of yesterday's.
+ */
 export function dayFraction(now: Date, plan: DayShape & Pick<WaterPlan, 'weekend'>) {
   const { start, end } = wakingDay(plan, now);
-  let h = now.getHours() + now.getMinutes() / 60;
-  if (h < start && end > 24) h += 24;
+  const h = now.getHours() + now.getMinutes() / 60;
   return Math.min(1, Math.max(0, (h - start) / (end - start)));
 }
 

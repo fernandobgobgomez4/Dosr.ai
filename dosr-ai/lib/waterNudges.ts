@@ -55,6 +55,10 @@ export function planNudges(totalOz: number, goalOz: number, plan: WaterPlan, now
   return out;
 }
 
+// Each reschedule takes a number; an older one still awaiting stops once a newer one has started,
+// so two quick logs can't leave the first one's stale "behind" nudges scheduled.
+let generation = 0;
+
 export async function rescheduleWaterNudges({
   totalOz,
   goalOz,
@@ -64,13 +68,15 @@ export async function rescheduleWaterNudges({
   goalOz: number;
   plan: WaterPlan;
 }) {
+  const mine = ++generation;
   await cancelWaterNudges();
   if (!plan.nudge || totalOz >= goalOz) return;
-  if (!(await hasNotificationPermission())) return;
+  if (!(await hasNotificationPermission()) || mine !== generation) return;
   try {
     await ensureAndroidChannel();
     const slots = planNudges(totalOz, goalOz, plan);
     for (const [i, s] of slots.entries()) {
+      if (mine !== generation) return;
       await Notifications.scheduleNotificationAsync({
         identifier: `${WATER_ID_PREFIX}${i}`,
         content: { title: 'Water', body: `You're about ${fmt(s.behindOz, plan.units)} behind today's pace.` },
