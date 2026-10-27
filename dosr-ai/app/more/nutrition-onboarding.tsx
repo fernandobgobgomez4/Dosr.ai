@@ -9,12 +9,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAppData } from '../../lib/AppDataContext';
-import { useNutrition } from '../../lib/nutritionPlan';
+import { dayTargets, useNutrition } from '../../lib/nutritionPlan';
 import { useWater } from '../../lib/water';
 import { useKitchen } from '../../lib/kitchen';
 import { parseQuickLog } from '../../lib/quickParse';
 import { useWinFeedback } from '../../components/winFeedback';
-import { initialAnswers, demographicsOf, planOf, useNutritionOnboarded, useSavedAnswers, type Answers } from '../../components/nutrition/onboarding/state';
+import { initialAnswers, demographicsOf, planOf, redoAnswers, useNutritionOnboarded, useSavedAnswers, type Answers } from '../../components/nutrition/onboarding/state';
 import { BodyStep, GoalStep, Start, Voice } from '../../components/nutrition/onboarding/StepsAbout';
 import { AnythingStep, MealsStep, PantryStep, TrainingStep, WaterStep, YourPlan } from '../../components/nutrition/onboarding/StepsLife';
 
@@ -24,19 +24,26 @@ const ORDER: Step[] = ['goal', 'body', 'training', 'meals', 'pantry', 'water', '
 export default function NutritionOnboarding() {
   const router = useRouter();
   const win = useWinFeedback();
-  const { demographics, setDemographics, unitSystem, setUnitSystem } = useAppData();
+  const { demographics, setDemographics, unitSystem, setUnitSystem, nutritionGoals } = useAppData();
   const n = useNutrition();
   const water = useWater();
   const kitchen = useKitchen();
   const [, setDone] = useNutritionOnboarded();
   const [saved, setSaved] = useSavedAnswers();
-  const [a, setA] = useState<Answers>(() => saved ?? initialAnswers({ demo: demographics, metric: unitSystem === 'metric', plan: n.plan, water: water.plan }));
+  // A redo starts from today's settings plus the earlier answers the settings don't hold, so it
+  // never walks Goals or Water changes back.
+  const startingAnswers = () => {
+    const fresh = initialAnswers({ demo: demographics, metric: unitSystem === 'metric', plan: n.plan, water: water.plan });
+    return saved ? redoAnswers(saved, fresh, n.plan) : fresh;
+  };
+  const [a, setA] = useState<Answers>(startingAnswers);
   // Saved data loads a beat after the first render. Until the user touches an answer,
   // keep re-filling from what the app knows (profile, plan, water), or the last answers.
   const touched = useRef(false);
   useEffect(() => {
     if (touched.current) return;
-    setA(saved ?? initialAnswers({ demo: demographics, metric: unitSystem === 'metric', plan: n.plan, water: water.plan }));
+    setA(startingAnswers());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saved, demographics, unitSystem, n.plan, water.plan]);
   const [history, setHistory] = useState<Step[]>(['start']);
   const step = history[history.length - 1];
@@ -71,7 +78,10 @@ export default function NutritionOnboarding() {
     const demo = demographicsOf(a, demographics);
     if (demo) setDemographics(demo);
     setUnitSystem(a.units === 'metric' ? 'metric' : 'imperial');
-    n.savePlan(planOf(a));
+    // Targets from the NEW body stats: savePlan's own fallback would read the profile from before
+    // this tap, and the synced goals would keep the old weight.
+    const plan = planOf(a, n.plan);
+    n.savePlan(plan, dayTargets(plan, demo ?? demographics, nutritionGoals));
     water.setPlan((p) => ({
       ...p,
       buttons: a.water.buttons,
@@ -86,7 +96,8 @@ export default function NutritionOnboarding() {
     }));
     for (const label of a.pantry) {
       const food = parseQuickLog(label)[0]?.food;
-      if (food) kitchen.addToPantry(food);
+      // Already on a shelf: leave it, so a "low" or "out" isn't flipped back to "have".
+      if (food && !kitchen.pantry.some((i) => i.foodId === food.id)) kitchen.addToPantry(food);
     }
     setSaved(a);
     setDone(true);

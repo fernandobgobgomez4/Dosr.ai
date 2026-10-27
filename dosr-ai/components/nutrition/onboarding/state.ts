@@ -92,7 +92,7 @@ export function initialAnswers(opts: {
   demo: Demographics | null;
   metric: boolean;
   plan: NutritionPlan;
-  water: { buttons: WaterButton[]; wake?: string; wakeTo?: string; bed?: string; bedTo?: string; units: 'oz' | 'ml'; coffee?: CoffeeCount; nudge: boolean };
+  water: { buttons: WaterButton[]; wake?: string; wakeTo?: string; bed?: string; bedTo?: string; weekend?: Answers['water']['weekend']; units: 'oz' | 'ml'; coffee?: CoffeeCount; nudge: boolean };
 }): Answers {
   const { demo, metric, plan, water } = opts;
   const toW = (kg?: number | null) => (kg ? String(Math.round(metric ? kg : kg * LB)) : '');
@@ -129,7 +129,7 @@ export function initialAnswers(opts: {
     cooking: 'cook',
     pantry: [],
     groceryRun: 'weekly',
-    water: { buttons: water.buttons, wake: water.wake ?? '07:00', wakeTo: water.wakeTo, bed: water.bed ?? '22:30', bedTo: water.bedTo, units: water.units, coffee: water.coffee ?? 'half', nudge: water.nudge },
+    water: { buttons: water.buttons, wake: water.wake ?? '07:00', wakeTo: water.wakeTo, bed: water.bed ?? '22:30', bedTo: water.bedTo, weekend: water.weekend, units: water.units, coffee: water.coffee ?? 'half', nudge: water.nudge },
     notes: '',
     tags: [],
   };
@@ -219,17 +219,47 @@ export function targetDateOf(a: Answers): string | null {
   return localDateStr(new Date(Date.now() + weeks * 7 * 86_400_000));
 }
 
-export function planOf(a: Answers): NutritionPlan {
+/** The answers as a plan. `prev` keeps what the walkthrough doesn't ask: the macro preset, and the start date while the phase stays the same. */
+export function planOf(a: Answers, prev?: NutritionPlan): NutritionPlan {
   const training = trainingOf(a);
+  const phase = phaseOf(a);
   return {
     mode: 'body',
-    phase: phaseOf(a),
-    startDate: localDateStr(),
+    phase,
+    startDate: prev?.startDate && prev.mode === 'body' && prev.phase === phase ? prev.startDate : localDateStr(),
     goalWeightKg: weightKgOf(a, 'goal'),
     targetDate: targetDateOf(a),
-    preset: 'high',
+    preset: prev?.preset ?? 'high',
     meals: mealsOf(a, training).length ? mealsOf(a, training) : DEFAULT_MEALS,
     training,
+  };
+}
+
+/**
+ * Starting answers for a walkthrough that was done before: the app's current settings (Goals and
+ * Water may have changed them since), plus the earlier answers the settings don't hold (notes,
+ * tags, cooking, pantry picks, body-fat, steps). The earlier training week is kept only while it
+ * still matches the plan's training days.
+ */
+export function redoAnswers(saved: Answers, fresh: Answers, plan: NutritionPlan): Answers {
+  const sameTraining = JSON.stringify(trainingOf(saved) ?? null) === JSON.stringify(plan.training ?? null);
+  return {
+    ...fresh,
+    goalText: saved.goalText,
+    bodyFat: saved.bodyFat,
+    bfMethod: saved.bfMethod,
+    dayType: saved.dayType,
+    steps: saved.steps,
+    sameWeek: sameTraining ? saved.sameWeek : fresh.sameWeek,
+    week: sameTraining ? saved.week : fresh.week,
+    variesAsk: saved.variesAsk,
+    sizing: saved.sizing,
+    avoid: saved.avoid,
+    cooking: saved.cooking,
+    pantry: saved.pantry,
+    groceryRun: saved.groceryRun,
+    notes: saved.notes,
+    tags: saved.tags,
   };
 }
 
