@@ -8,6 +8,13 @@
 // old card and the cloud row stay roughly right while both exist.
 //
 // Water is always blue (#22d3ee), whatever the accent (Fernando, 10-24).
+//
+// 10-26: back to Alex's full settings (Fernando's call). The plan grew
+// additively — every new key is optional so a doc saved before today still
+// loads: wake/bed became ranges (`wake`/`bed` stay the range START, so every
+// existing reader keeps working; `wakeTo`/`bedTo` are the end), a weekend
+// schedule, coffee & tea counting, quiet hours, a manual rest-day goal and the
+// last custom amount. The pace line runs between the range midpoints.
 import { useCallback, useEffect, useMemo } from 'react';
 import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
@@ -21,27 +28,51 @@ export const WATER_LINE = 'rgba(34,211,238,0.32)';
 
 const ML_PER_OZ = 29.5735;
 const LB_PER_KG = 2.20462;
+export const OZ_PER_CUP = 8;
+export const TRAINING_BONUS_OZ = 24;
 
 // The pace line runs from when you wake to when you go to bed: drinking evenly
 // across that window is "on pace". Defaults until the user sets their own day.
 export const DEFAULT_WAKE = '07:00';
 export const DEFAULT_BED = '22:30';
+export const DEFAULT_QUIET_FROM = '21:00';
+export const DEFAULT_QUIET_TO = '07:00';
 
 export type WaterButtonKind = 'bottle' | 'glass' | 'cup' | 'custom';
 export type WaterButton = { id: string; label: string; kind: WaterButtonKind; oz: number };
 
+/** How a coffee or tea entry counts toward the day: half, not at all, or in full. */
+export type CoffeeCount = 'half' | 'no' | 'full';
+
+/** A wake/bed pair. `wake`/`bed` are the range START; `wakeTo`/`bedTo` the end (absent or equal = an exact time). */
+export type DayShape = { wake?: string; wakeTo?: string; bed?: string; bedTo?: string };
+
 export type WaterPlan = {
   goalMode: 'auto' | 'manual';
+  /** The manual goal on a training day (and on rest days when `restOz` is unset). */
   manualOz: number;
+  /** The manual goal on a rest day. Auto mode: rest = base, training = base + 24. */
+  restOz?: number;
   units: 'oz' | 'ml';
   buttons: WaterButton[];
   nudge: boolean;
   nudgeEveryMin: number;
-  wake?: string; // HH:MM
-  bed?: string; // HH:MM
+  wake?: string; // HH:MM — the start of the wake range
+  wakeTo?: string; // HH:MM — the end; absent or equal to `wake` = an exact time
+  bed?: string; // HH:MM — the start of the bed range
+  bedTo?: string; // HH:MM
+  /** A separate weekend day shape. Absent = "Weekends: same". */
+  weekend?: { wake: string; wakeTo?: string; bed: string; bedTo?: string };
+  /** Coffee & tea count as … (default 'half'). */
+  coffee?: CoffeeCount;
+  /** No nudges between these (HH:MM, wraps midnight). Defaults 21:00 → 07:00. */
+  quietFrom?: string;
+  quietTo?: string;
+  /** The last amount logged from the custom sheet, in oz. */
+  lastCustomOz?: number;
 };
 
-export const NUDGE_INTERVALS = [60, 120, 180, 240];
+export const NUDGE_INTERVALS = [15, 90, 120];
 
 export const DEFAULT_PLAN: WaterPlan = {
   goalMode: 'auto',
@@ -53,14 +84,18 @@ export const DEFAULT_PLAN: WaterPlan = {
     { id: 'cup', label: 'Cup', kind: 'cup', oz: 8 },
   ],
   nudge: false,
-  nudgeEveryMin: 120,
+  nudgeEveryMin: 90,
   wake: DEFAULT_WAKE,
   bed: DEFAULT_BED,
+  coffee: 'half',
+  quietFrom: DEFAULT_QUIET_FROM,
+  quietTo: DEFAULT_QUIET_TO,
 };
 
 export const MAX_BUTTONS = 4;
 
-export type WaterEntry = { t: number; oz: number };
+export type WaterEntryKind = 'water' | 'coffee';
+export type WaterEntry = { t: number; oz: number; kind?: WaterEntryKind };
 export type WaterDay = { date: string; entries: WaterEntry[] };
 // Totals for past days, newest last, trimmed to HISTORY_DAYS — enough for the week row.
 export type WaterHistory = Record<string, number>;
@@ -75,7 +110,32 @@ export const EMPTY_WATER_DAY: WaterDay = { date: '', entries: [] };
 /** Half an ounce per pound of bodyweight, plus 24 oz on a day a lift is logged. */
 export function autoGoal(weightKg: number | null | undefined, liftedToday: boolean) {
   const base = weightKg && weightKg > 0 ? Math.round(weightKg * LB_PER_KG * 0.5) : 64;
-  return { base, training: liftedToday ? 24 : 0, total: base + (liftedToday ? 24 : 0), fromWeight: !!weightKg };
+  const training = liftedToday ? TRAINING_BONUS_OZ : 0;
+  return { base, training, total: base + training, fromWeight: !!weightKg, weightLb: weightKg ? Math.round(weightKg * LB_PER_KG) : null };
+}
+
+/**
+ * The "−19 from food · est." tile: the DRIs count about a fifth of water as
+ * coming from food. Shown in the goal breakdown only — NOT subtracted from the
+ * goal (founder's call pending).
+ */
+export function foodWaterOz(goalBase: number) {
+  return Math.round(goalBase * 0.2);
+}
+
+/** What one oz of coffee or tea counts for, by the plan. */
+export function coffeeFactor(plan: Pick<WaterPlan, 'coffee'>) {
+  const c = plan.coffee ?? 'half';
+  return c === 'full' ? 1 : c === 'no' ? 0 : 0.5;
+}
+
+/** The ounces an entry counts for (coffee by the plan's setting). */
+export function entryOz(e: WaterEntry, plan: Pick<WaterPlan, 'coffee'>) {
+  return e.kind === 'coffee' ? e.oz * coffeeFactor(plan) : e.oz;
+}
+
+export function sumOz(entries: WaterEntry[], plan: Pick<WaterPlan, 'coffee'>) {
+  return Math.round(entries.reduce((s, e) => s + entryOz(e, plan), 0) * 10) / 10;
 }
 
 export const hours = (hhmm: string | undefined, fallback: string) => {
@@ -83,24 +143,44 @@ export const hours = (hhmm: string | undefined, fallback: string) => {
   return (h || 0) + (m || 0) / 60;
 };
 
-/** The waking window in hours, from the plan (bed past midnight wraps). */
-export function wakingDay(plan: Pick<WaterPlan, 'wake' | 'bed'>) {
-  const start = hours(plan.wake, DEFAULT_WAKE);
-  let end = hours(plan.bed, DEFAULT_BED);
+export const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
+
+/** The wake/bed shape that applies on `date` — the weekend one when set. */
+export function shapeFor(plan: DayShape & Pick<WaterPlan, 'weekend'>, date?: Date): DayShape {
+  if (date && plan.weekend && isWeekend(date)) return plan.weekend;
+  return plan;
+}
+
+/** The midpoint of a range (end missing or before the start = exact time). */
+function mid(from: string | undefined, to: string | undefined, fallback: string) {
+  const a = hours(from, fallback);
+  if (!to) return a;
+  const b = hours(to, fallback);
+  return b >= a ? (a + b) / 2 : a;
+}
+
+/**
+ * The waking window in hours, from the plan (bed past midnight wraps). Ranges
+ * use their midpoints; a weekend uses the weekend shape when `date` is given.
+ */
+export function wakingDay(plan: DayShape & Pick<WaterPlan, 'weekend'>, date?: Date) {
+  const s = shapeFor(plan, date);
+  const start = mid(s.wake, s.wakeTo, DEFAULT_WAKE);
+  let end = mid(s.bed, s.bedTo, DEFAULT_BED);
   if (end <= start) end += 24;
   return { start, end };
 }
 
 /** Share of the waking day gone at `now`, 0..1. */
-export function dayFraction(now: Date, plan: Pick<WaterPlan, 'wake' | 'bed'>) {
-  const { start, end } = wakingDay(plan);
+export function dayFraction(now: Date, plan: DayShape & Pick<WaterPlan, 'weekend'>) {
+  const { start, end } = wakingDay(plan, now);
   let h = now.getHours() + now.getMinutes() / 60;
   if (h < start && end > 24) h += 24;
   return Math.min(1, Math.max(0, (h - start) / (end - start)));
 }
 
 /** Ounces you'd have had by `now` drinking evenly between waking and bed. */
-export function expectedBy(now: Date, goalOz: number, plan: Pick<WaterPlan, 'wake' | 'bed'>) {
+export function expectedBy(now: Date, goalOz: number, plan: DayShape & Pick<WaterPlan, 'weekend'>) {
   return Math.round(goalOz * dayFraction(now, plan));
 }
 
@@ -109,6 +189,54 @@ export function clockLabel(hhmm: string | undefined, fallback: string) {
   const v = hours(hhmm, fallback) % 24;
   const h = Math.floor(v), m = Math.round((v - h) * 60);
   return `${((h + 11) % 12) + 1}${m ? ':' + String(m).padStart(2, '0') : ''}${h < 12 ? 'am' : 'pm'}`;
+}
+
+/** "7:00", "11:00" — the canvas's bare clock (no meridian). */
+export function shortClock(hhmm: string | undefined, fallback: string) {
+  const v = hours(hhmm, fallback) % 24;
+  const h = Math.floor(v), m = Math.round((v - h) * 60);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}`;
+}
+
+/** "6:30 – 7:30 am", "11:30 pm – 12:30 am"; an exact time reads "7:00 am". */
+export function rangeLabel(from: string | undefined, to: string | undefined, fallback: string) {
+  const a = hours(from, fallback) % 24;
+  const b = to ? hours(to, fallback) % 24 : a;
+  const mer = (h: number) => (h < 12 ? 'am' : 'pm');
+  if (!to || Math.abs(a - b) < 1 / 120) return `${shortClock(from, fallback)} ${mer(a)}`;
+  if (mer(a) === mer(b)) return `${shortClock(from, fallback)} – ${shortClock(to, fallback)} ${mer(a)}`;
+  return `${shortClock(from, fallback)} ${mer(a)} – ${shortClock(to, fallback)} ${mer(b)}`;
+}
+
+/** "9:00p – 7:00a" — the quiet-hours pill. */
+export function quietLabel(plan: Pick<WaterPlan, 'quietFrom' | 'quietTo'>) {
+  const one = (v: string | undefined, fb: string) => `${shortClock(v, fb)}${hours(v, fb) % 24 < 12 ? 'a' : 'p'}`;
+  return `${one(plan.quietFrom, DEFAULT_QUIET_FROM)} – ${one(plan.quietTo, DEFAULT_QUIET_TO)}`;
+}
+
+/** "9 pm" — the quiet start as the Water screen's reminder line says it. */
+export function quietAfterLabel(plan: Pick<WaterPlan, 'quietFrom'>) {
+  const v = hours(plan.quietFrom, DEFAULT_QUIET_FROM) % 24;
+  const h = Math.floor(v), m = Math.round((v - h) * 60);
+  return `${((h + 11) % 12) + 1}${m ? ':' + String(m).padStart(2, '0') : ''} ${h < 12 ? 'am' : 'pm'}`;
+}
+
+/** "90 min", "2 h", "15 min" */
+export const everyLabel = (min: number) => (min >= 60 && min % 60 === 0 ? `${min / 60} h` : `${min} min`);
+
+/** "about two cups", "about half a cup", "about 1½ cups" — a cup is 8 oz. */
+export function cupsLabel(oz: number) {
+  const c = oz / OZ_PER_CUP;
+  if (c <= 0) return '';
+  if (c < 0.375) return 'a few sips';
+  if (c < 0.75) return 'about half a cup';
+  const words = ['', 'a', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+  const whole = Math.floor(c + 0.25);
+  const half = c - whole >= 0.25 && c - whole < 0.75;
+  if (half) return `about ${whole === 0 ? '½' : `${whole}½`} cups`;
+  const n = Math.round(c);
+  if (n === 1) return 'about a cup';
+  return `about ${words[n] ?? n} cups`;
 }
 
 export function toUnit(oz: number, units: WaterPlan['units']) {
@@ -123,28 +251,36 @@ export function fmt(oz: number, units: WaterPlan['units']) {
   return `${toUnit(oz, units).toLocaleString()} ${units}`;
 }
 
+/** The plan with every newer optional key filled in, so old docs read like new ones. */
+export function withDefaults(p: WaterPlan): WaterPlan {
+  return { ...DEFAULT_PLAN, ...p };
+}
+
 // ── State ────────────────────────────────────────────────────────────────────
 
 export function useWater() {
   const { userId } = useLocalUserId();
   const k = (base: string) => scopedKey(base, userId);
   const { demographics, liftSessions, setWater } = useAppData();
-  const [plan, setPlan] = usePersistentState<WaterPlan>(k(WATER_KEYS.plan), DEFAULT_PLAN);
+  const [storedPlan, setPlan] = usePersistentState<WaterPlan>(k(WATER_KEYS.plan), DEFAULT_PLAN);
   const [day, setDay] = usePersistentState<WaterDay>(k(WATER_KEYS.day), EMPTY_WATER_DAY);
   const [history, setHistory] = usePersistentState<WaterHistory>(k(WATER_KEYS.history), {});
+  const plan = useMemo(() => withDefaults(storedPlan), [storedPlan]);
 
   const today = localDateStr();
   const entries = useMemo(() => (day.date === today ? day.entries : []), [day, today]);
-  const totalOz = entries.reduce((s, e) => s + e.oz, 0);
+  const totalOz = sumOz(entries, plan);
 
   const liftedToday = liftSessions.some((s) => s.date === today);
   const auto = autoGoal(demographics?.weightKg, liftedToday);
-  const goalOz = plan.goalMode === 'manual' ? plan.manualOz : auto.total;
+  const goalTraining = plan.goalMode === 'manual' ? plan.manualOz : auto.base + TRAINING_BONUS_OZ;
+  const goalRest = plan.goalMode === 'manual' ? (plan.restOz ?? plan.manualOz) : auto.base;
+  const goalOz = liftedToday ? goalTraining : goalRest;
 
   // A new day: fold yesterday's total into history before today starts empty.
   useEffect(() => {
     if (!day.date || day.date === today) return;
-    const done = day.entries.reduce((s, e) => s + e.oz, 0);
+    const done = sumOz(day.entries, plan);
     setHistory((h) => {
       const next = { ...h, [day.date]: done };
       const keys = Object.keys(next).sort();
@@ -152,23 +288,24 @@ export function useWater() {
       return next;
     });
     setDay({ date: today, entries: [] });
-  }, [day, today, setDay, setHistory]);
+  }, [day, today, plan, setDay, setHistory]);
 
   const writeEntries = useCallback(
     (fn: (prev: WaterEntry[]) => WaterEntry[]) => {
       const date = localDateStr();
       setDay((d) => {
         const next = fn(d.date === date ? d.entries : []);
-        setWater(Math.round(next.reduce((s, e) => s + e.oz, 0) / 8));
+        setWater(Math.round(sumOz(next, plan) / OZ_PER_CUP));
         return { date, entries: next };
       });
     },
-    [setDay, setWater],
+    [setDay, setWater, plan],
   );
 
-  /** Log a drink, now or at an earlier time today (`at` = ms). */
+  /** Log a drink, now or at an earlier time today (`at` = ms); coffee/tea by `kind`. */
   const log = useCallback(
-    (oz: number, at?: number) => writeEntries((p) => [...p, { t: at ?? Date.now(), oz }].sort((a, b) => a.t - b.t)),
+    (oz: number, at?: number, kind?: WaterEntryKind) =>
+      writeEntries((p) => [...p, { t: at ?? Date.now(), oz, ...(kind && kind !== 'water' ? { kind } : {}) }].sort((a, b) => a.t - b.t)),
     [writeEntries],
   );
   const remove = useCallback((t: number) => writeEntries((p) => p.filter((e) => e.t !== t)), [writeEntries]);
@@ -181,6 +318,7 @@ export function useWater() {
   const now = new Date();
   const expected = expectedBy(now, goalOz, plan);
   const behindOz = Math.max(0, expected - totalOz);
+  const lastDrink = entries.length ? entries[entries.length - 1] : null;
 
-  return { plan, setPlan, entries, totalOz, goalOz, auto, expected, behindOz, history, log, remove, today };
+  return { plan, setPlan, entries, totalOz, goalOz, goalTraining, goalRest, liftedToday, auto, expected, behindOz, lastDrink, history, log, remove, today };
 }

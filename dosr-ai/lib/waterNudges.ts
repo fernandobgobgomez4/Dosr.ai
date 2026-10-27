@@ -3,15 +3,16 @@
 // drinking enough quietly cancels the ones that no longer apply.
 //
 // Local notifications can't check your intake when they fire, which is why the
-// plan is rebuilt on every change instead. Nothing is scheduled past bedtime;
-// the next time the app opens, the next day's plan is made.
+// plan is rebuilt on every change instead. Nothing is scheduled past bedtime or
+// inside quiet hours (plan.quietFrom → quietTo, wrapping midnight); the next
+// time the app opens, the next day's plan is made.
 //
 // Every id starts with WATER_ID_PREFIX so the dose reminder's cancel
 // (lib/notifications.ts → cancelDailyReminder) leaves these alone, and these
 // never touch the dose reminders.
 import * as Notifications from 'expo-notifications';
 import { ensureAndroidChannel, hasNotificationPermission, ANDROID_CHANNEL_ID } from './notifications';
-import { expectedBy, fmt, wakingDay, type WaterPlan } from './water';
+import { DEFAULT_QUIET_FROM, DEFAULT_QUIET_TO, expectedBy, fmt, hours, wakingDay, type WaterPlan } from './water';
 
 export const WATER_ID_PREFIX = 'water-';
 const MIN_BEHIND_OZ = 8; // under a cup behind isn't worth a buzz
@@ -29,15 +30,25 @@ export async function cancelWaterNudges() {
   }
 }
 
+/** True inside the plan's quiet hours (a window that may wrap midnight). */
+export function isQuiet(at: Date, plan: Pick<WaterPlan, 'quietFrom' | 'quietTo'>) {
+  const from = hours(plan.quietFrom, DEFAULT_QUIET_FROM);
+  const to = hours(plan.quietTo, DEFAULT_QUIET_TO);
+  const h = at.getHours() + at.getMinutes() / 60;
+  if (from === to) return false;
+  return from < to ? h >= from && h < to : h >= from || h < to;
+}
+
 /** The times later today a nudge would fire, and how far behind you'd be at each. */
 export function planNudges(totalOz: number, goalOz: number, plan: WaterPlan, now = new Date()) {
-  const everyMin = plan.nudgeEveryMin;
+  const everyMin = Math.max(5, plan.nudgeEveryMin || 90);
   const day = new Date(now);
   day.setHours(0, 0, 0, 0);
-  const end = new Date(day.getTime() + wakingDay(plan).end * 3_600_000);
+  const end = new Date(day.getTime() + wakingDay(plan, now).end * 3_600_000);
   const out: { at: Date; behindOz: number }[] = [];
   for (let t = now.getTime() + everyMin * 60_000; t <= end.getTime(); t += everyMin * 60_000) {
     const at = new Date(t);
+    if (isQuiet(at, plan)) continue;
     const behindOz = expectedBy(at, goalOz, plan) - totalOz;
     if (behindOz >= MIN_BEHIND_OZ) out.push({ at, behindOz });
   }
