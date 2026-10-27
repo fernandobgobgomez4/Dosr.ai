@@ -16,6 +16,7 @@ import { TimePickerField } from '../../components/TimePickerField';
 import { DatePickerField } from '../../components/DatePickerField';
 import { DemographicsSheet } from '../../components/DemographicsSheet';
 import { A, Bar, BOLD, Btn, Chev, Chip, Chips, MacroDot, MONO, Stepper, useKit } from '../../components/nutrition/kit';
+import { useNutritionOnboarded } from '../../components/nutrition/onboarding/state';
 import { useAppData } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
 import { MACROS, MEAL_TEMPLATES, PHASES, dayTargets, isTrainingDay, mealTargets, toMinutes, useNutrition, type NutritionPlan, type PlanMeal } from '../../lib/nutritionPlan';
@@ -27,6 +28,7 @@ const r0 = (n: number) => Math.round(n);
 
 export default function NutritionGoalsScreen() {
   const router = useRouter();
+  const [onboarded] = useNutritionOnboarded();
   const k = useKit();
   const n = useNutrition();
   const { nutritionGoals, setDemographics, unitSystem, liftSessions } = useAppData();
@@ -127,6 +129,21 @@ export default function NutritionGoalsScreen() {
               <Icon name="x" size={14} color={k.white} strokeWidth={3} />
             </Pressable>
           </View>
+
+          {/* The walkthrough, any time: the one way back to it once Today's card is gone */}
+          <Pressable
+            onPress={() => router.push('/more/nutrition-onboarding')}
+            accessibilityRole="button"
+            accessibilityLabel={onboarded ? 'Redo the setup walkthrough' : 'Set up with the walkthrough'}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile }}
+          >
+            <Icon name="spark" size={16} color={k.accent} strokeWidth={2.4} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>{onboarded ? 'Redo setup' : 'Set it up for me'}</Text>
+              <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>A few questions, then your numbers, meals and water</Text>
+            </View>
+            <Chev color={A.muted} />
+          </Pressable>
 
           {/* PHASE */}
           <View style={{ gap: 10 }}>

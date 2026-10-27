@@ -550,13 +550,16 @@ export function Fraction({ value, goal, color, size = 14, unit }: { value: numbe
 
 // ── Headers ──────────────────────────────────────────────────────────────────
 /** Today / Plan: a small date line, the big 28 px title, and a control at right. */
-export function HeaderA({ kicker, title, right }: { kicker: string; title: string; right?: React.ReactNode }) {
+export function HeaderA({ kicker, title, right, onBack }: { kicker: string; title: string; right?: React.ReactNode; onBack?: () => void }) {
   const k = useKit();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-      <View style={{ gap: 2 }}>
-        <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{kicker}</Text>
-        <Text style={{ fontSize: 28, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 30 }}>{title}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
+        {onBack && <IconBtn name="chevL" label="Back" onPress={onBack} iconSize={16} />}
+        <View style={{ gap: 2, flexShrink: 1 }}>
+          <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{kicker}</Text>
+          <Text style={{ fontSize: 28, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 30 }}>{title}</Text>
+        </View>
       </View>
       {right}
     </View>

@@ -13,10 +13,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
-import { A, BOLD, MONO, Bar, Btn, Card, Chev, Fraction, Rule, Seg, round, useKit } from '../../components/nutrition/kit';
+import { A, BOLD, MONO, Bar, Btn, Card, Chev, Fraction, IconBtn, Rule, Seg, round, useKit } from '../../components/nutrition/kit';
 import { PlateCard, stickersOf } from '../../components/nutrition/plate';
 import { MacroRows } from '../../components/nutrition/ui';
-import { useNutritionOnboarded } from '../../components/nutrition/onboarding/state';
+import { useNutritionOnboarded, useOnboardingCardHidden } from '../../components/nutrition/onboarding/state';
 import { MACROS, timeLabel, useNutrition, type MealState } from '../../lib/nutritionPlan';
 import { daysBetween, localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
@@ -38,6 +38,7 @@ export default function NutritionToday() {
   const dateLine = parseLocalDate(viewDate).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
   const dayWord = !past ? 'today' : daysBetween(viewDate, todayStr) === 1 ? 'yesterday' : parseLocalDate(viewDate).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   const [onboarded] = useNutritionOnboarded();
+  const [cardHidden, setCardHidden] = useOnboardingCardHidden();
 
   // ── Calories ──
   const left = Math.max(0, targets.cal - eaten.cal);
@@ -109,15 +110,18 @@ export default function NutritionToday() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 40, gap: 16 }} showsVerticalScrollIndicator={false}>
         {/* Header — the canvas's HeaderA, with the past-day arrows folded into the date line */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ gap: 2 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: -4 }}>
-              {dayArrow('l')}
-              <Pressable onPress={() => setViewDate(todayStr)} accessibilityRole="button" accessibilityLabel="Back to today" disabled={!past}>
-                <Text style={{ fontSize: 12, ...BOLD, color: past ? k.white : A.muted }}>{dateLine}</Text>
-              </Pressable>
-              {dayArrow('r')}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
+            <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
+            <View style={{ gap: 2, flexShrink: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: -4 }}>
+                {dayArrow('l')}
+                <Pressable onPress={() => setViewDate(todayStr)} accessibilityRole="button" accessibilityLabel="Back to today" disabled={!past}>
+                  <Text style={{ fontSize: 12, ...BOLD, color: past ? k.white : A.muted }}>{dateLine}</Text>
+                </Pressable>
+                {dayArrow('r')}
+              </View>
+              <Text style={{ fontSize: 28, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 30 }}>Nutrition</Text>
             </View>
-            <Text style={{ fontSize: 28, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 30 }}>Nutrition</Text>
           </View>
           <Seg
             options={[
@@ -129,8 +133,8 @@ export default function NutritionToday() {
           />
         </View>
 
-        {/* Build your plan — one self-contained block, shown until the walkthrough is done */}
-        {!onboarded && !past && (
+        {/* Build your plan — one self-contained block, shown until the walkthrough is done or the card is closed (Goals still links to it) */}
+        {!onboarded && !cardHidden && !past && (
           <Card border={k.accent} pad={16} onPress={() => router.push('/more/nutrition-onboarding')} accessibilityLabel="Build your plan" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="spark" size={18} color={k.onAccent} strokeWidth={2.4} />
@@ -139,7 +143,7 @@ export default function NutritionToday() {
               <Text style={{ fontSize: 14.5, ...BOLD, color: k.white }}>Build your plan</Text>
               <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>Calories, macros, meals, water · a few minutes</Text>
             </View>
-            <Chev color={A.muted} />
+            <IconBtn name="x" label="Hide this card. You can set up your plan from Goals any time" size={34} iconSize={12} onPress={() => setCardHidden(true)} />
           </Card>
         )}
 

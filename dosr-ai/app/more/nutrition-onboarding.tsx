@@ -91,13 +91,14 @@ export default function NutritionOnboarding() {
     setSaved(a);
     setDone(true);
     win.small({ title: 'Your plan is set', icon: 'check' });
-    router.replace('/more/food');
+    // Back to Today, closing anything stacked on it (Goals, when the walkthrough was opened from there).
+    router.dismissTo('/more/food');
   };
 
   const props = { a, set, next, back };
   switch (step) {
     case 'start':
-      return <Start onTalk={() => go('voice')} onQuestions={() => go('goal')} />;
+      return <Start onTalk={() => go('voice')} onQuestions={() => go('goal')} onClose={() => router.back()} />;
     case 'voice':
       return <Voice {...props} />;
     case 'goal':

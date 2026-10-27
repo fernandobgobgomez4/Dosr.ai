@@ -148,6 +148,7 @@ export default function NutritionPlanScreen() {
         <HeaderA
           kicker={kicker}
           title="Nutrition"
+          onBack={() => router.back()}
           right={
             <Seg
               options={[

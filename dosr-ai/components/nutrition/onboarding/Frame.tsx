@@ -3,6 +3,7 @@
 import React from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { A, BOLD, Btn, IconBtn, StepBars, useKit } from '../kit';
 import type { Answers } from './state';
 
@@ -38,6 +39,8 @@ export function Frame({
   children: React.ReactNode;
 }) {
   const k = useKit();
+  // Leaving drops the unsaved answers, the same as Back from the first step.
+  const router = useRouter();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -48,6 +51,7 @@ export function Frame({
             <Text style={{ width: 34, textAlign: 'right', fontSize: 12, ...BOLD, color: A.muted }}>
               {step}/{TOTAL}
             </Text>
+            <IconBtn name="x" label="Leave setup" onPress={() => router.back()} iconSize={14} />
           </View>
           <View style={{ gap: 6 }}>
             <Text style={{ fontSize: 28, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 32 }}>{title}</Text>

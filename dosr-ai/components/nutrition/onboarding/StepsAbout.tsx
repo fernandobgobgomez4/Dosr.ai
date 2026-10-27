@@ -6,7 +6,7 @@ import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Pressable } from '../../Pressable';
 import { DatePickerField } from '../../DatePickerField';
-import { A, BOLD, Btn, Chip, Chips, CornerBtn, MONO, NoteBox, OptionCard, Seg, Tag, useKit } from '../kit';
+import { A, BOLD, Btn, Chip, Chips, CornerBtn, IconBtn, MONO, NoteBox, OptionCard, Seg, Tag, useKit } from '../kit';
 import { STICKERS } from '../plate';
 import { haptic } from '../../../lib/haptics';
 import { MACROS } from '../../../lib/nutritionPlan';
@@ -18,11 +18,12 @@ const CARBS = MACROS[1].color;
 const FAT = MACROS[2].color;
 
 // ── Start (Ob0) ──────────────────────────────────────────────────────────────
-export function Start({ onTalk, onQuestions }: { onTalk: () => void; onQuestions: () => void }) {
+export function Start({ onTalk, onQuestions, onClose }: { onTalk: () => void; onQuestions: () => void; onClose: () => void }) {
   const k = useKit();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top', 'bottom']}>
       <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 18, gap: 18 }}>
+        <IconBtn name="x" label="Not now" onPress={onClose} iconSize={14} style={{ alignSelf: 'flex-end' }} />
         <View style={{ flex: 1, justifyContent: 'center', gap: 28 }}>
           <View style={{ alignItems: 'center' }}>
             <Svg viewBox="0 0 220 170" width={220} height={170}>
