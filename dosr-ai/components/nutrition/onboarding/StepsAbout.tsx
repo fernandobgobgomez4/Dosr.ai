@@ -66,7 +66,7 @@ export function Start({ onTalk, onQuestions, onClose }: { onTalk: () => void; on
             </View>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>Just talk it through</Text>
-              <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Tell us your situation in your own words · ~2 min</Text>
+              <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Voice is coming soon · type it in your own words for now</Text>
             </View>
             <Tag text="Pro" />
           </Pressable>
@@ -99,7 +99,7 @@ export function Voice({ a, set, next, back }: StepProps) {
     [A.white, 'anything weird about your week'],
   ];
   return (
-    <Frame step={1} title="Tell us about you" sub="Talk naturally. We turn it into the same answers as the questions, and you check every one before the plan is built." onBack={back} cta="Review my answers" onNext={next} below="Goes through the same screens, pre-filled. Nothing is final until you say so.">
+    <Frame step={1} title="Tell us about you" sub="Voice is coming soon. For now, type it: what you write stays with your plan and goes along with every fill-in and week plan." onBack={back} cta="On to the questions" onNext={next} below="The questions come next, pre-filled from what the app knows. Nothing is final until you say so.">
       <View style={{ gap: 14 }}>
         <View style={{ gap: 8, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 20, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
