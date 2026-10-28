@@ -18,6 +18,8 @@ export const ONBOARDED_KEY = 'nutritionOnboarded_v1';
 export const ANSWERS_KEY = 'nutritionOnboardingAnswers_v1';
 /** The "Build your plan" card on Today was closed without doing the walkthrough. Goals still links to it. */
 export const CARD_HIDDEN_KEY = 'nutritionOnboardingCardHidden_v1';
+/** Voice capture isn't built yet. Off hides every mic and "coming soon" line (App Review 2.1); flip it on when voice ships. */
+export const VOICE_READY = false;
 
 export function useNutritionOnboarded() {
   const { userId } = useLocalUserId();

@@ -18,7 +18,7 @@ import { photoToText } from '../../../lib/nutritionAi';
 import { parseQuickLog } from '../../../lib/quickParse';
 import { Frame, Q, type StepProps } from './Frame';
 import { MicIcon } from './StepsAbout';
-import { DAYS, SESSION_TYPES, clock, demographicsOf, planOf, sid, trainingOf, weightKgOf, type ObMeal, type Session, type Sizing } from './state';
+import { DAYS, SESSION_TYPES, VOICE_READY, clock, demographicsOf, planOf, sid, trainingOf, weightKgOf, type ObMeal, type Session, type Sizing } from './state';
 
 const PROTEIN = MACROS[0].color;
 const CARBS = MACROS[1].color;
@@ -295,7 +295,7 @@ export function PantryStep({ a, set, next, back }: StepProps) {
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
           {[
             { l: snap === 'busy' ? 'Looking…' : 'Snap kitchen', icon: snap === 'busy' ? <ActivityIndicator size="small" color={k.white} /> : <Icon name="camera" size={16} color={k.white} strokeWidth={2.4} />, on: snapKitchen },
-            { l: 'Say it', icon: <MicIcon color={k.white} />, on: () => setVoice(true) },
+            ...(VOICE_READY ? [{ l: 'Say it', icon: <MicIcon color={k.white} />, on: () => setVoice(true) }] : []),
           ].map((b) => (
             <View key={b.l} style={{ flex: 1 }}>
               <Btn label={b.l} onPress={b.on} size="xl" left={b.icon} style={{ height: 52 }} />
@@ -475,9 +475,9 @@ export function AnythingStep({ a, set, next, back }: StepProps) {
   const k = useKit();
   const [voice, setVoice] = useState(false);
   return (
-    <Frame step={7} title="Anything else we should know?" sub="The stuff a template would miss. Type it or say it. We read it before building the plan." onBack={back} cta="Build my plan" onNext={next}>
+    <Frame step={7} title="Anything else we should know?" sub={`The stuff a template would miss. ${VOICE_READY ? 'Type it or say it.' : 'Type it in your own words.'} We read it before building the plan.`} onBack={back} cta="Build my plan" onNext={next}>
       <View style={{ gap: 14 }}>
-        <NoteBox minHeight={170} corner={<CornerBtn label="Say it" onPress={() => setVoice(true)}><MicIcon color={k.white} /></CornerBtn>}>
+        <NoteBox minHeight={170} corner={VOICE_READY ? <CornerBtn label="Say it" onPress={() => setVoice(true)}><MicIcon color={k.white} /></CornerBtn> : undefined}>
           <TextInput
             value={a.notes}
             onChangeText={(v) => set((x) => ({ ...x, notes: v }))}

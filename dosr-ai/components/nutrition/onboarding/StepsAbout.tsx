@@ -11,7 +11,7 @@ import { STICKERS } from '../plate';
 import { haptic } from '../../../lib/haptics';
 import { MACROS } from '../../../lib/nutritionPlan';
 import { Frame, Q, type StepProps } from './Frame';
-import type { Answers, DayType, Goal, Steps } from './state';
+import { VOICE_READY, type Answers, type DayType, type Goal, type Steps } from './state';
 
 const PROTEIN = MACROS[0].color;
 const CARBS = MACROS[1].color;
@@ -52,24 +52,26 @@ export function Start({ onTalk, onQuestions, onClose }: { onTalk: () => void; on
           </View>
         </View>
         <View style={{ gap: 10 }}>
-          <Pressable
-            onPress={() => {
-              haptic('light');
-              onTalk();
-            }}
-            accessibilityRole="button"
-            feel="dim"
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 20, backgroundColor: k.card, borderWidth: 2, borderColor: k.accent, borderBottomWidth: 5 }}
-          >
-            <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
-              <MicIcon color={k.onAccent} size={22} />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>Just talk it through</Text>
-              <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Voice is coming soon · type it in your own words for now</Text>
-            </View>
-            <Tag text="Pro" />
-          </Pressable>
+          {VOICE_READY && (
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                onTalk();
+              }}
+              accessibilityRole="button"
+              feel="dim"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 20, backgroundColor: k.card, borderWidth: 2, borderColor: k.accent, borderBottomWidth: 5 }}
+            >
+              <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
+                <MicIcon color={k.onAccent} size={22} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>Just talk it through</Text>
+                <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Voice is coming soon · type it in your own words for now</Text>
+              </View>
+              <Tag text="Pro" />
+            </Pressable>
+          )}
           <Btn label="Answer a few questions" onPress={onQuestions} size="xl" style={{ height: 52 }} />
         </View>
       </View>
