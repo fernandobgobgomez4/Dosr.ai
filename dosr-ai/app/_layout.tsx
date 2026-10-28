@@ -20,6 +20,7 @@ import {
   cancelDailyReminder,
 } from '../lib/notifications';
 import { MascotProvider } from '../components/Mascot';
+import { PandaProvider } from '../components/Panda';
 import { GlossaryProvider } from '../components/Glossary';
 import { CelebrationProvider } from '../components/Celebration';
 import { MoreWheelProvider, MoreWheelOverlay } from '../components/MoreWheel';
@@ -295,6 +296,7 @@ function RootLayout() {
               <SessionProvider>
                 <RevenueCatProvider>
                 <MascotProvider>
+                <PandaProvider>
                   <GlossaryProvider>
                     <CelebrationProvider>
                       <MoreWheelProvider>
@@ -319,6 +321,7 @@ function RootLayout() {
                       </MoreWheelProvider>
                     </CelebrationProvider>
                   </GlossaryProvider>
+                </PandaProvider>
                 </MascotProvider>
                 </RevenueCatProvider>
               </SessionProvider>

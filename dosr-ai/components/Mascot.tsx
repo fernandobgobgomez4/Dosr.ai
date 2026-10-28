@@ -21,7 +21,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import Animated, {
   Easing,
@@ -35,6 +35,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useRouter, usePathname } from 'expo-router';
+import { PandaFigure, usePanda } from './Panda';
 import Svg, {
   Circle,
   Defs,
@@ -644,19 +645,32 @@ const HIDDEN_ROUTES = [
   '/sign-in',
   '/sign-up',
   '/more/assistant',
+  // Never on the Social feed (mascot spec).
+  '/social',
 ];
 
 export function MascotCorner() {
   const { colors } = useTheme();
-  const { pose, bubble, dismissBubble } = useMascot();
+  const { bubble, dismissBubble } = useMascot();
   const router = useRouter();
   const pathname = usePathname();
   const tour = useTourFlags();
+  const panda = usePanda();
+  // Hidden while the keyboard is up, so he never sits on an input.
+  const [keyboard, setKeyboard] = useState(false);
+  useEffect(() => {
+    const a = Keyboard.addListener('keyboardWillShow', () => setKeyboard(true));
+    const b = Keyboard.addListener('keyboardWillHide', () => setKeyboard(false));
+    const c = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
+    const d = Keyboard.addListener('keyboardDidHide', () => setKeyboard(false));
+    return () => [a, b, c, d].forEach((x) => x.remove());
+  }, []);
+  const onHome = pathname === '/';
   // One mascot on screen, ever (TOUR_SPEC_V2 §2.1): while the tour runs the
   // card's jar is the mascot — the corner hides, EXCEPT on the corner-mascot
   // step, where the corner is the hole's subject and the card jar hides.
   const hidden =
-    HIDDEN_ROUTES.includes(pathname) || (tour.active && !tour.cornerStep);
+    HIDDEN_ROUTES.includes(pathname) || keyboard || (tour.active && !tour.cornerStep);
 
   // Tour target (step 11). The corner is absolutely positioned and never
   // scrolls, so one measurement per layout is enough. All hooks sit above
@@ -689,6 +703,11 @@ export function MascotCorner() {
       dismissBubble();
       return;
     }
+    // Sulking on Home: taps get a shrug until something is logged.
+    if (onHome && panda?.sulking) {
+      panda.shrug();
+      return;
+    }
     // While the tour runs, the tap's job is completing the gate; the tour
     // owns navigation, so skip the Coach push (no sub-second screen flash,
     // and the free tier's coach surface is never opened by the tour).
@@ -719,7 +738,7 @@ export function MascotCorner() {
           accessibilityLabel="Open AI Coach"
           style={styles.mascotBtn}
         >
-          <Mascot pose={pose} size={76} />
+          <PandaFigure home={onHome} sweatband={pathname.startsWith('/more/lift')} />
         </Pressable>
       </View>
     </View>
@@ -738,12 +757,12 @@ const styles = StyleSheet.create({
     bottom: 0,
     zIndex: 20,
   },
-  // Down in the bottom-left corner, just clearing the tab bar.
+  // Bottom-right, peeking over the tab bar: the screen area ends at its top edge.
   cornerInner: {
     position: 'absolute',
-    left: 10,
-    bottom: 16,
-    alignItems: 'flex-start',
+    right: 10,
+    bottom: 0,
+    alignItems: 'flex-end',
     gap: 8,
   },
   // Bubble + tail colors come from the theme at render time (colors.card), so
@@ -764,7 +783,7 @@ const styles = StyleSheet.create({
   bubbleTail: {
     position: 'absolute',
     bottom: -5,
-    left: 24,
+    right: 34,
     width: 10,
     height: 10,
     borderRightWidth: 1,
@@ -772,9 +791,8 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '45deg' }],
   },
   mascotBtn: {
-    width: 76,
-    height: 76,
-    alignItems: 'center',
-    justifyContent: 'center',
+    minWidth: 84,
+    alignItems: 'flex-end',
+    justifyContent: 'flex-end',
   },
 });

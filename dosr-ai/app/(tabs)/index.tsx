@@ -29,7 +29,6 @@ import {
 import { useTourFlags } from '../../lib/tourFlags';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { VerifyEmailBanner } from '../../components/VerifyEmailBanner';
-import { useMascot } from '../../components/Mascot';
 import { StreakDetailModal } from '../../components/StreakFlame';
 import { StreakChip } from '../../components/home/StreakChip';
 import { NextDoseCard } from '../../components/home/NextDoseCard';
@@ -47,7 +46,6 @@ export default function HomeScreen() {
   const recordDose = useRecordDose();
   const showFirstDosePaywall = useFirstDosePaywall();
   const celebrate = useCelebrate();
-  const { reactMascot, say } = useMascot();
   const { active: tutorialActive } = useTourFlags();
 
   const [showStreakDetail, setShowStreakDetail] = useState(false);
@@ -170,27 +168,7 @@ export default function HomeScreen() {
     // Their first dose ever: the Pro sheet, once, after the toast below has run.
     showFirstDosePaywall();
 
-    // Mascot reaction — milestone wins, else a cheer.
-    if (isMilestone) {
-      reactMascot('celebrating', 2500);
-      say(`${newStreak}-day streak. That's real.`, {
-        duration: 5500,
-        pose: 'celebrating',
-        urgent: true,
-      });
-    } else if (willCompleteDay) {
-      reactMascot('cheering', 1500);
-      say('Day complete. All scheduled doses logged.', {
-        duration: 4500,
-        pose: 'cheering',
-        urgent: true,
-      });
-    } else if (willBeFirstToday) {
-      reactMascot('cheering', 1500);
-      say('First dose today — streak alive.', { duration: 4000, pose: 'happy', urgent: true });
-    } else {
-      reactMascot('cheering', 1500);
-    }
+    // No mascot here: the panda is never attached to dose logging (mascot spec).
 
     // Log confirmation. Milestones (day complete, then first dose of the day)
     // get Ring → Shutter; every other dose gets the Shutter. Either fires the

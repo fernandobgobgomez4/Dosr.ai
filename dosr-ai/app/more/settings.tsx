@@ -27,6 +27,7 @@ import { useAppData } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
 import { Icon } from '../../components/Icon';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
+import { usePanda } from '../../components/Panda';
 import { Toggle } from '../../components/Toggle';
 import { TimePickerField } from '../../components/TimePickerField';
 import { usePersistentState } from '../../lib/storage';
@@ -54,6 +55,7 @@ const UNITS = [
 ];
 
 export default function SettingsScreen() {
+  const panda = usePanda();
   const router = useRouter();
   const { colors, accentKey, setAccentKey } = useTheme();
   const {
@@ -494,6 +496,31 @@ export default function SettingsScreen() {
               </Text>
             </View>
             <Toggle on={mascotChatter} onToggle={() => setMascotChatter(!mascotChatter)} />
+          </View>
+          <View
+            style={{
+              backgroundColor: colors.card,
+              ...CARD_DEPTH,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 14,
+              paddingVertical: 12,
+              paddingHorizontal: 13,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              marginTop: 8,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+                Calm mascot
+              </Text>
+              <Text style={{ fontSize: 11, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
+                He stays put as your coach button, but stops reacting and moving around.
+              </Text>
+            </View>
+            <Toggle on={!!panda?.calm} onToggle={() => panda?.setCalm(!panda.calm)} />
           </View>
           <Text
             style={{
