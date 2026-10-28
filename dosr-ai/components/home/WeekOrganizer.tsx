@@ -57,7 +57,7 @@ export function WeekOrganizer({ onStacks, stacksRef, onLayout }: { onStacks: () 
   return (
     <View style={[styles.card, depth.card, { borderColor: colors.border }]}>
       <View style={styles.head}>
-        <Text style={[TYPE.kicker, { color: colors.mutedHi }]}>This week</Text>
+        <Text style={[TYPE.kicker, { color: colors.em }]}>This week</Text>
         <View ref={stacksRef} onLayout={onLayout} collapsable={false}>
           <Pressable onPress={onStacks} hitSlop={6} style={styles.link}>
             <Text style={[styles.linkText, { color: colors.em }]}>Stacks</Text>
@@ -105,6 +105,24 @@ export function WeekOrganizer({ onStacks, stacksRef, onLayout }: { onStacks: () 
           </View>
         ))}
       </View>
+      <View style={styles.legend}>
+        <View style={styles.key}>
+          <View style={[styles.pip, { backgroundColor: colors.em, borderColor: colors.em }]} />
+          <Text style={[styles.keyText, { color: colors.mutedHi }]}>Logged</Text>
+        </View>
+        <View style={styles.key}>
+          <View style={[styles.pip, { borderColor: MISSED }]} />
+          <Text style={[styles.keyText, { color: colors.mutedHi }]}>Missed</Text>
+        </View>
+        <View style={styles.key}>
+          <View style={[styles.pip, { borderColor: colors.muted }]} />
+          <Text style={[styles.keyText, { color: colors.mutedHi }]}>To do</Text>
+        </View>
+        <View style={styles.key}>
+          <Dumbbell color={colors.mutedHi} />
+          <Text style={[styles.keyText, { color: colors.mutedHi }]}>Training</Text>
+        </View>
+      </View>
     </View>
   );
 }
@@ -124,4 +142,7 @@ const styles = StyleSheet.create({
   pip: { width: 7, height: 7, borderRadius: 4, borderWidth: 1.5 },
   rest: { fontSize: 8, fontFamily: fonts.mono },
   day: { fontSize: 9, fontFamily: fonts.mono },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 10 },
+  key: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  keyText: { fontSize: 10, fontFamily: fonts.mono },
 });

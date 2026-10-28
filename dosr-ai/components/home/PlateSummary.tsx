@@ -26,7 +26,7 @@ export function PlateSummary() {
   return (
     <Pressable onPress={go} style={[styles.card, depth.card, { borderColor: colors.border }]}>
       <View style={styles.head}>
-        <Text style={[TYPE.kicker, { color: colors.mutedHi }]}>Today&apos;s plate</Text>
+        <Text style={[TYPE.kicker, { color: KCAL }]}>Today&apos;s plate</Text>
         <Text style={[styles.mono, { color: colors.mutedHi }]}>
           {Math.round(eaten.cal).toLocaleString()} / {Math.round(targets.cal).toLocaleString()} kcal
         </Text>

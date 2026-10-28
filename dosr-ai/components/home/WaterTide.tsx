@@ -2,7 +2,8 @@
 // level is today's water, drawn as water: two wave layers sliding at different
 // speeds over a deepening body. The dashed line is where the pace (wake→bed,
 // the same one the water nudges use) says you should be by now; when you're
-// behind, the gap above the water tints amber. + logs the first water button.
+// behind, the gap above the water tints amber. + logs the first water button,
+// − takes the last drink back off (a mis-tap shouldn't need the Water page).
 import React, { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -14,7 +15,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, TYPE } from '../../lib/theme';
@@ -54,12 +55,13 @@ export function WaterTide() {
   const { colors } = useTheme();
   const depth = useDepth();
   const reduced = useReducedMotion();
-  const { totalOz, goalOz, expected, behindOz, plan, log } = useWater();
+  const { totalOz, goalOz, expected, behindOz, plan, log, remove, lastDrink } = useWater();
   const [w, setW] = React.useState(0);
   const frac = goalOz > 0 ? Math.min(1, totalOz / goalOz) : 0;
   const paceFrac = goalOz > 0 ? Math.min(1, expected / goalOz) : 0;
   const done = totalOz >= goalOz && goalOz > 0;
-  const behind = !done && behindOz > 4;
+  const behindN = Math.round(behindOz);
+  const behind = !done && behindN >= 1;
   const addOz = plan.buttons?.[0]?.oz ?? 8;
 
   // A small slosh when a drink is logged.
@@ -70,15 +72,32 @@ export function WaterTide() {
     log(addOz);
     if (!reduced) slosh.value = withSequence(withTiming(-2.4, { duration: 160 }), withTiming(1.5, { duration: 220 }), withTiming(0, { duration: 320 }));
   };
+  const undo = () => {
+    if (!lastDrink) return;
+    haptic('light');
+    remove(lastDrink.t);
+  };
 
   const level = TANK_H * frac;
   return (
     <View style={[styles.card, depth.card, { borderColor: colors.border }]}>
       <View style={styles.head}>
-        <Text style={[TYPE.kicker, { color: colors.mutedHi }]}>Water</Text>
-        <Pressable onPress={add} hitSlop={6} style={[styles.add, { backgroundColor: WATER_DIM, borderColor: WATER_LINE }]}>
-          <Text style={[styles.addText, { color: WATER }]}>+ {addOz} oz</Text>
-        </Pressable>
+        <Text style={[TYPE.kicker, { color: WATER }]}>Water</Text>
+        <View style={styles.btns}>
+          {lastDrink && (
+            <Pressable
+              onPress={undo}
+              hitSlop={6}
+              accessibilityLabel={`Remove the last ${Math.round(lastDrink.oz)} oz`}
+              style={[styles.add, { backgroundColor: 'transparent', borderColor: colors.border }]}
+            >
+              <Text style={[styles.addText, { color: colors.mutedHi }]}>− {Math.round(lastDrink.oz)}</Text>
+            </Pressable>
+          )}
+          <Pressable onPress={add} hitSlop={6} style={[styles.add, { backgroundColor: WATER_DIM, borderColor: WATER_LINE }]}>
+            <Text style={[styles.addText, { color: WATER }]}>+ {addOz} oz</Text>
+          </Pressable>
+        </View>
       </View>
       <View style={styles.top}>
         <Text style={[styles.oz, { color: colors.white }]}>
@@ -86,7 +105,7 @@ export function WaterTide() {
         </Text>
         <View style={{ alignItems: 'flex-end' }}>
           <Text style={[styles.pace, { color: behind ? BEHIND : WATER }]}>
-            {done ? 'Goal hit' : behind ? `${Math.round(behindOz)} oz behind pace` : 'On pace'}
+            {done ? 'Goal hit' : behind ? `${behindN} oz behind pace` : 'On pace'}
           </Text>
           {!done && <Text style={[styles.mono, { color: colors.mutedHi }]}>pace {Math.round(expected)} oz by now</Text>}
         </View>
@@ -114,8 +133,19 @@ export function WaterTide() {
             <Wave width={w} len={64} amp={3} color="#0e7490" period={3600} />
           </View>
         )}
-        {!done && goalOz > 0 && (
-          <View style={[styles.paceLine, { bottom: TANK_H * paceFrac, borderTopColor: behind ? BEHIND : '#a1a1aa' }]} />
+        {/* The pace line is drawn in SVG: a dashed border on one side of a View doesn't render on iOS. */}
+        {!done && goalOz > 0 && w > 0 && (
+          <Svg width={w} height={TANK_H} style={StyleSheet.absoluteFill} pointerEvents="none">
+            <Line
+              x1={0}
+              x2={w}
+              y1={TANK_H * (1 - paceFrac)}
+              y2={TANK_H * (1 - paceFrac)}
+              stroke={behind ? BEHIND : '#a1a1aa'}
+              strokeWidth={1.5}
+              strokeDasharray={[4, 4]}
+            />
+          </Svg>
         )}
       </Animated.View>
     </View>
@@ -125,6 +155,7 @@ export function WaterTide() {
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 16, padding: 14 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  btns: { flexDirection: 'row', gap: 6 },
   add: { borderWidth: 1, borderRadius: 9, paddingVertical: 6, paddingHorizontal: 11 },
   addText: { fontSize: 12, fontWeight: '800', fontFamily: fonts.bold },
   top: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 6 },
@@ -133,5 +164,4 @@ const styles = StyleSheet.create({
   pace: { fontSize: 12, fontWeight: '700', fontFamily: fonts.bold },
   mono: { fontSize: 10, fontFamily: fonts.mono, marginTop: 3 },
   tank: { height: TANK_H, borderRadius: 12, borderWidth: 1, marginTop: 10, overflow: 'hidden' },
-  paceLine: { position: 'absolute', left: 0, right: 0, height: 0, borderTopWidth: 1.3, borderStyle: 'dashed' },
 });
