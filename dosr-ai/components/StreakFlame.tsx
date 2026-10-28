@@ -29,15 +29,15 @@ import { AnimatedNumber } from './AnimatedNumber';
 
 // The signature, in a 100×100 box. It starts at the dot (50,86) and ends at
 // (51.2,82.2), inside the flame's heart. SIG_LEN is its measured length (279).
-const SIG =
+export const SIG =
   'M50 86 C38 86 30.5 76 30.5 63 C30.5 49 41 42.5 44.5 30 C46.6 38 50.5 41.5 55 43.2 C55 33 53 24 57.5 14 C64 27 72 40 72 58 C72 75 62 86 50 86 C44 86 40 81 40 74.5 C40 66.5 47 62 50 53.5 C53.4 61.5 58.5 66 58.5 73.5 C58.5 79 55 82.2 51.2 82.2';
-const SIG_LEN = 280;
-const EMBER = '#c2410c';
+export const SIG_LEN = 280;
+export const EMBER = '#c2410c';
 
 // Ink per tier, keyed by tier.min. The light theme gets deeper inks so the
 // line holds on white. `num` colours the day count under the flame.
-type Ink = { line: string; heart: string; num: string };
-const INKS: Record<number, { dark: Ink; light: Ink }> = {
+export type Ink = { line: string; heart: string; num: string };
+export const INKS: Record<number, { dark: Ink; light: Ink }> = {
   1: { dark: { line: '#fb923c', heart: '#fed7aa', num: '#fff7ed' }, light: { line: '#f97316', heart: '#f97316', num: '#9a3412' } },
   3: { dark: { line: '#f97316', heart: '#fcd34d', num: '#fff7ed' }, light: { line: '#ea580c', heart: '#ea580c', num: '#9a3412' } },
   7: { dark: { line: '#ef4444', heart: '#fde047', num: '#fef2f2' }, light: { line: '#dc2626', heart: '#dc2626', num: '#991b1b' } },
