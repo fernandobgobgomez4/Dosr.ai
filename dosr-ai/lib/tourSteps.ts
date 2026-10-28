@@ -230,7 +230,7 @@ export const TOUR_STEPS: TourStep[] = [
   },
   // 15 — Nutrition.
   {
-    body: 'Food lives here too — meals and macros logged next to your protocol.',
+    body: 'Nutrition lives here too — meals, macros and water, logged next to your protocol.',
     pose: 'explaining',
     route: '/more/food',
   },

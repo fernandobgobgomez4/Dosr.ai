@@ -1,0 +1,813 @@
+// The Plate Planner kit — Alex's canvas (Tz1bwzZZjSn4w7nrmXk4Ya), as React Native
+// primitives. Every nutrition screen builds from these so the look is the
+// canvas's, not an approximation of it:
+//   · cards: #15151a, 2 px #2d2d36 border, 24 px radius, 18–20 px padding
+//   · inner tiles: #0b0b0e, 14–16 px radius
+//   · every button has a chunky bottom edge (2 px border + 4 px bottom; 5 px
+//     on the big 50–54 px ones); the primary one is the accent with a darker
+//     accent edge, the white one sits on #a1a1aa
+//   · chips: 40 px tall, 12 px radius; selected = filled with an edge
+//   · segment: 2 px border, 16 px radius, 3 px padding; selected pill = accent
+//   · bars: dark track, filled with a faint white stripe along the top
+//   · labels: 12 px bold #71717a, sentence case; titles 800 white
+// Accent = the app's accent (lib/ThemeContext): the canvas's own accent swatches
+// aren't the app's, so {{accent}} maps to colors.em everywhere. Water is always
+// #22d3ee. Macros: protein #fb7185, carbs #fbbf24, fat #a78bfa (violet is the
+// one change from the canvas, Fernando 10-26).
+import React from 'react';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View, type TextStyle, type ViewStyle } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { Pressable, type PressFeel } from '../Pressable';
+import { Icon } from '../Icon';
+import { useTheme } from '../../lib/ThemeContext';
+import { fonts } from '../../lib/theme';
+import { haptic } from '../../lib/haptics';
+import { MACROS, type Macro } from '../../lib/nutritionPlan';
+
+// ── Palette ──────────────────────────────────────────────────────────────────
+/** The canvas's exact colours. Surfaces follow the theme (useKit); the rest are fixed. */
+export const A = {
+  bg: '#070709',
+  card: '#15151a',
+  tile: '#0b0b0e',
+  line: '#2d2d36',
+  line2: '#22222a',
+  hair: '#3f3f4a',
+  text: '#dcdce0',
+  muted: '#71717a',
+  dim: '#52525b',
+  white: '#ffffff',
+  ink: '#070709',
+  water: '#22d3ee',
+  waterEdge: '#0e7490',
+  amber: '#f59e0b',
+  red: '#f43f5e',
+  gray: '#a1a1aa',
+  lime: '#84cc16',
+  whiteEdge: '#a1a1aa',
+} as const;
+
+export const MACRO_COLOR: Record<Macro, string> = { p: MACROS[0].color, c: MACROS[1].color, f: MACROS[2].color };
+
+/** Darken a #rrggbb colour; the bottom edge of a filled button. */
+export function shade(hex: string, amt = 0.38): string {
+  const n = parseInt(hex.replace('#', ''), 16);
+  if (Number.isNaN(n)) return hex;
+  const f = (v: number) => Math.max(0, Math.min(255, Math.round(v * (1 - amt))));
+  const r = f((n >> 16) & 255), g = f((n >> 8) & 255), b = f(n & 255);
+  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
+}
+
+/** Text on an accent fill: dark, except white on Crimson. */
+export function useOnAccent() {
+  const { accentKey } = useTheme();
+  return accentKey === 'rose' ? '#ffffff' : A.ink;
+}
+
+/**
+ * The kit's colours for this theme. On the dark theme they are the canvas's
+ * hexes exactly; Midnight and Light swap the surfaces from the theme.
+ */
+export function useKit() {
+  const { colors, themeKey, accentKey } = useTheme();
+  const dark = themeKey === 'dark';
+  const light = themeKey === 'light';
+  const accent = colors.em;
+  return {
+    colors,
+    accent,
+    accentEdge: shade(accent),
+    onAccent: accentKey === 'rose' ? '#ffffff' : A.ink,
+    bg: dark ? A.bg : colors.bg,
+    card: dark ? A.card : colors.card,
+    tile: dark ? A.tile : light ? '#e9e9ec' : colors.surface,
+    line: dark ? A.line : light ? '#d4d4d8' : colors.borderHi,
+    line2: dark ? A.line2 : light ? '#e4e4e7' : colors.border,
+    hair: A.hair,
+    text: colors.text,
+    muted: A.muted,
+    dim: A.dim,
+    white: light ? '#18181b' : A.white,
+    ink: light ? '#ffffff' : A.ink,
+    water: A.water,
+    amber: A.amber,
+    red: A.red,
+    gray: A.gray,
+  };
+}
+export type Kit = ReturnType<typeof useKit>;
+
+export const round = (n: number) => Math.round(n);
+
+// ── Text ─────────────────────────────────────────────────────────────────────
+/** 800-weight text, the canvas's default. Only Regular/Bold are bundled, so 800 → bold. */
+export const BOLD: TextStyle = { fontFamily: fonts.bold, fontWeight: '700' };
+export const MONO: TextStyle = { fontFamily: fonts.mono, fontWeight: '700' };
+
+/** "Daily goal", "How", "By when?" — the canvas's section label: 12 px bold #71717a. */
+export function Label({ text, right, style }: { text: string; right?: React.ReactNode; style?: ViewStyle }) {
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, style]}>
+      <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{text}</Text>
+      {right}
+    </View>
+  );
+}
+
+/** Centered helper line under a control: 12 px bold #71717a. */
+export function Hint({ text, style, children }: { text?: string; style?: TextStyle; children?: React.ReactNode }) {
+  return (
+    <Text style={[{ fontSize: 12, lineHeight: 16, ...BOLD, color: A.muted, textAlign: 'center' }, style]}>
+      {text}
+      {children}
+    </Text>
+  );
+}
+
+// ── Surfaces ─────────────────────────────────────────────────────────────────
+export function Card({
+  children,
+  style,
+  pad = 20,
+  border,
+  onPress,
+  feel = 'dim',
+  accessibilityLabel,
+}: {
+  children: React.ReactNode;
+  style?: ViewStyle;
+  pad?: number;
+  /** Border colour; the accent for a selected / hero card. */
+  border?: string;
+  onPress?: () => void;
+  feel?: PressFeel;
+  accessibilityLabel?: string;
+}) {
+  const k = useKit();
+  const s: ViewStyle = { backgroundColor: k.card, borderWidth: 2, borderColor: border ?? k.line, borderRadius: 24, padding: pad, gap: 14 };
+  if (onPress)
+    return (
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} feel={feel} style={[s, style]}>
+        {children}
+      </Pressable>
+    );
+  return <View style={[s, style]}>{children}</View>;
+}
+
+/** The dark inner tile (#0b0b0e) a card holds numbers and rows in. */
+export function Tile({ children, style, radius = 14, border }: { children: React.ReactNode; style?: ViewStyle; radius?: number; border?: string }) {
+  const k = useKit();
+  return (
+    <View style={[{ backgroundColor: k.tile, borderRadius: radius, paddingVertical: 10, paddingHorizontal: 12, borderWidth: border ? 2 : 0, borderColor: border }, style]}>
+      {children}
+    </View>
+  );
+}
+
+/** A big number with a small unit after it, as the canvas's tiles show them. */
+export function Stat({ value, unit, label, color, mono = true, size = 16 }: { value: string | number; unit?: string; label: string; color?: string; mono?: boolean; size?: number }) {
+  const k = useKit();
+  return (
+    <View style={{ gap: 2 }}>
+      <Text style={{ fontSize: size, ...(mono ? MONO : BOLD), color: color ?? k.white, letterSpacing: mono ? 0 : -0.5 }}>
+        {value}
+        {unit ? <Text style={{ fontSize: 10.5, color: A.muted, ...BOLD }}> {unit}</Text> : null}
+      </Text>
+      <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>{label}</Text>
+    </View>
+  );
+}
+
+/** The 2 px rule between a card's sections. */
+export function Rule({ style }: { style?: ViewStyle }) {
+  const k = useKit();
+  return <View style={[{ height: 2, backgroundColor: k.line2, borderRadius: 1 }, style]} />;
+}
+
+// ── Buttons ──────────────────────────────────────────────────────────────────
+export type BtnKind = 'primary' | 'secondary' | 'white' | 'water' | 'color';
+
+/**
+ * The canvas's button: 2 px border with a 4 px bottom edge (5 px when big).
+ *   primary   accent fill, darker accent edge, dark text
+ *   secondary card fill, #2d2d36 border
+ *   white     white fill, #a1a1aa edge
+ *   water     cyan fill, teal edge
+ *   color     any fill (`color`), its own darker edge
+ */
+export function Btn({
+  label,
+  onPress,
+  kind = 'secondary',
+  color,
+  size = 'md',
+  left,
+  right,
+  style,
+  disabled,
+  accessibilityLabel,
+  textColor,
+  flex,
+}: {
+  label?: string;
+  onPress: () => void;
+  kind?: BtnKind;
+  color?: string;
+  size?: 'sm' | 'md' | 'lg' | 'xl';
+  left?: React.ReactNode;
+  right?: React.ReactNode;
+  style?: ViewStyle;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+  textColor?: string;
+  flex?: number;
+}) {
+  const k = useKit();
+  const h = size === 'sm' ? 36 : size === 'md' ? 42 : size === 'lg' ? 46 : 54;
+  const radius = size === 'xl' ? 16 : size === 'sm' ? 12 : 14;
+  const edge = size === 'xl' ? 5 : 4;
+  const fs = size === 'sm' ? 12.5 : size === 'xl' ? 15 : size === 'lg' ? 14 : 13;
+  const fill = kind === 'primary' ? k.accent : kind === 'white' ? A.white : kind === 'water' ? A.water : kind === 'color' ? (color ?? k.accent) : k.card;
+  const edgeColor =
+    kind === 'primary' ? k.accentEdge : kind === 'white' ? A.whiteEdge : kind === 'water' ? A.waterEdge : kind === 'color' ? shade(color ?? k.accent) : k.line;
+  const text = textColor ?? (kind === 'primary' ? k.onAccent : kind === 'secondary' ? k.white : A.ink);
+  return (
+    <Pressable
+      onPress={() => {
+        if (disabled) return;
+        haptic('light');
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
+      style={[
+        {
+          height: h,
+          borderRadius: radius,
+          backgroundColor: fill,
+          borderWidth: kind === 'secondary' ? 2 : 0,
+          borderColor: k.line,
+          borderBottomWidth: edge,
+          borderBottomColor: edgeColor,
+          paddingHorizontal: size === 'sm' ? 12 : 14,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 7,
+          opacity: disabled ? 0.5 : 1,
+          flex,
+        },
+        style,
+      ]}
+    >
+      {left}
+      {label ? <Text style={{ fontSize: fs, ...BOLD, color: text }}>{label}</Text> : null}
+      {right}
+    </Pressable>
+  );
+}
+
+/** The 42 × 42 icon button (back, options, search). `primary` fills it with the accent. */
+export function IconBtn({
+  name,
+  onPress,
+  label,
+  size = 42,
+  primary,
+  color,
+  iconSize,
+  style,
+  children,
+}: {
+  name?: React.ComponentProps<typeof Icon>['name'];
+  onPress: () => void;
+  label: string;
+  size?: number;
+  primary?: boolean;
+  color?: string;
+  iconSize?: number;
+  style?: ViewStyle;
+  children?: React.ReactNode;
+}) {
+  const k = useKit();
+  return (
+    <Pressable
+      onPress={() => {
+        haptic('light');
+        onPress();
+      }}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={[
+        {
+          width: size,
+          height: size,
+          borderRadius: size >= 42 ? 14 : 11,
+          backgroundColor: primary ? k.accent : k.card,
+          borderWidth: primary ? 0 : 2,
+          borderColor: k.line,
+          borderBottomWidth: 4,
+          borderBottomColor: primary ? k.accentEdge : k.line,
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
+        style,
+      ]}
+    >
+      {children ?? (name ? <Icon name={name} size={iconSize ?? (size >= 42 ? 17 : 15)} color={color ?? (primary ? k.onAccent : k.white)} strokeWidth={2.6} /> : null)}
+    </Pressable>
+  );
+}
+
+/** The chevron that sits inside "All meals ›", "Open ›" buttons. */
+export function Chev({ color, size = 14, dir = 'r' }: { color?: string; size?: number; dir?: 'r' | 'l' | 'd' }) {
+  const k = useKit();
+  return <Icon name={dir === 'r' ? 'chevR' : dir === 'l' ? 'chevL' : 'chevD'} size={size} color={color ?? k.white} strokeWidth={2.6} />;
+}
+
+/**
+ * A chip: 40 px, 12 px radius. Selected = filled (`color`: 'accent' | 'white' |
+ * a hex) with a darker bottom edge; unselected = card with the 2 px border.
+ */
+export function Chip({
+  label,
+  on,
+  onPress,
+  color = 'accent',
+  dot,
+  left,
+  right,
+  height = 40,
+  style,
+  accessibilityLabel,
+  dimmed,
+}: {
+  label: string;
+  on?: boolean;
+  onPress?: () => void;
+  color?: 'accent' | 'white' | string;
+  /** A small colour dot before the label (the canvas's "● Low · 3"). */
+  dot?: string;
+  left?: React.ReactNode;
+  right?: React.ReactNode;
+  height?: number;
+  style?: ViewStyle;
+  accessibilityLabel?: string;
+  dimmed?: boolean;
+}) {
+  const k = useKit();
+  const fill = color === 'accent' ? k.accent : color === 'white' ? A.white : color;
+  const edge = color === 'accent' ? k.accentEdge : color === 'white' ? A.whiteEdge : 'rgba(0,0,0,0.35)';
+  const text = on ? (color === 'accent' ? k.onAccent : A.ink) : k.white;
+  const fs = height <= 34 ? 12 : height <= 38 ? 12.5 : 13;
+  return (
+    <Pressable
+      onPress={() => {
+        if (!onPress) return;
+        haptic('light');
+        onPress();
+      }}
+      disabled={!onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!on }}
+      accessibilityLabel={accessibilityLabel}
+      style={[
+        {
+          height,
+          paddingHorizontal: height <= 34 ? 11 : 14,
+          borderRadius: 12,
+          backgroundColor: on ? fill : k.card,
+          borderWidth: on ? 0 : 2,
+          borderColor: k.line,
+          borderBottomWidth: 4,
+          borderBottomColor: on ? edge : k.line,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 7,
+          opacity: dimmed ? 0.55 : 1,
+        },
+        style,
+      ]}
+    >
+      {dot ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dot }} /> : null}
+      {left}
+      <Text style={{ fontSize: fs, ...BOLD, color: text }} numberOfLines={1}>
+        {label}
+      </Text>
+      {right}
+    </Pressable>
+  );
+}
+
+/** A row of chips that wraps (the canvas's "flex-wrap" groups). */
+export function Chips({ children, style, wrap = true }: { children: React.ReactNode; style?: ViewStyle; wrap?: boolean }) {
+  return <View style={[{ flexDirection: 'row', flexWrap: wrap ? 'wrap' : 'nowrap', gap: 6 }, style]}>{children}</View>;
+}
+
+/** The Today / Plan switch: 2 px border, 16 px radius, 3 px padding, accent pill. */
+export function Seg<T extends string>({ options, value, onChange, color, style }: { options: { id: T; label: string }[]; value: T; onChange: (v: T) => void; color?: 'accent' | 'white'; style?: ViewStyle }) {
+  const k = useKit();
+  const fill = color === 'white' ? A.white : k.accent;
+  const onText = color === 'white' ? A.ink : k.onAccent;
+  return (
+    <View style={[{ flexDirection: 'row', backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: 16, padding: 3 }, style]}>
+      {options.map((o) => {
+        const on = o.id === value;
+        return (
+          <Pressable
+            key={o.id}
+            onPress={() => {
+              haptic('light');
+              onChange(o.id);
+            }}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 12, backgroundColor: on ? fill : 'transparent' }}
+          >
+            <Text style={{ fontSize: 13, ...BOLD, color: on ? onText : A.muted }}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** "Pro", "Fills it", "2 low" — the small filled tag: 10.5 px bold, 9 px radius. */
+export function Tag({ text, color, textColor, style }: { text: string; color?: string; textColor?: string; style?: ViewStyle }) {
+  const k = useKit();
+  const fill = color ?? k.accent;
+  return (
+    <View style={[{ paddingVertical: 5, paddingHorizontal: 9, borderRadius: 9, backgroundColor: fill }, style]}>
+      <Text style={{ fontSize: 10.5, ...BOLD, color: textColor ?? (fill === k.accent ? k.onAccent : A.ink) }}>{text}</Text>
+    </View>
+  );
+}
+
+/** The outlined pill ("22 g to go"): tile fill, 2 px border, 12 px radius. */
+export function Pill({ text, color, border, style }: { text: string; color?: string; border?: string; style?: ViewStyle }) {
+  const k = useKit();
+  return (
+    <View style={[{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: k.tile, borderWidth: 2, borderColor: border ?? k.line }, style]}>
+      <Text style={{ fontSize: 12, ...BOLD, color: color ?? k.white }}>{text}</Text>
+    </View>
+  );
+}
+
+/** 34 × 34 − / + pair with a mono value between (the canvas's steppers). */
+export function Stepper({ value, onMinus, onPlus, color, size = 34, minWidth = 48, minusLabel = 'Less', plusLabel = 'More' }: { value: string; onMinus: () => void; onPlus: () => void; color?: string; size?: number; minWidth?: number; minusLabel?: string; plusLabel?: string }) {
+  const k = useKit();
+  const btn = (s: '−' | '+', on: () => void, label: string) => (
+    <Pressable
+      onPress={() => {
+        haptic('light');
+        on();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={4}
+      style={{ width: size, height: size, borderRadius: size >= 34 ? 10 : 9, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Text style={{ fontSize: size >= 34 ? 16 : 15, ...BOLD, color: k.white }}>{s}</Text>
+    </Pressable>
+  );
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      {btn('−', onMinus, minusLabel)}
+      <Text style={{ fontSize: 14, ...MONO, color: color ?? k.white, minWidth, textAlign: 'center' }}>{value}</Text>
+      {btn('+', onPlus, plusLabel)}
+    </View>
+  );
+}
+
+// ── Bars ─────────────────────────────────────────────────────────────────────
+/**
+ * A progress bar as the canvas draws it: dark track, filled bar with a faint
+ * white stripe along its top, and an optional white pace line with a "now" tag.
+ */
+export function Bar({
+  pct,
+  color,
+  height = 18,
+  pace,
+  paceTag = 'now',
+  style,
+}: {
+  pct: number;
+  color: string;
+  height?: number;
+  /** 0..1 along the track; draws the white line + tag. */
+  pace?: number | null;
+  paceTag?: string;
+  style?: ViewStyle;
+}) {
+  const k = useKit();
+  const w = Math.max(0, Math.min(1, pct));
+  const stripeTop = height >= 24 ? 6 : 4;
+  const stripeH = height >= 24 ? 4 : 3;
+  const showPace = pace !== undefined && pace !== null && pace > 0.02 && pace < 0.98;
+  return (
+    <View style={[{ height, borderRadius: height / 2, backgroundColor: k.tile, marginTop: showPace ? 22 : 0 }, style]}>
+      <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${w * 100}%`, borderRadius: height / 2, backgroundColor: color, overflow: 'hidden' }}>
+        {w > 0.12 && <View style={{ position: 'absolute', left: 8, right: 8, top: stripeTop, height: stripeH, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.22)' }} />}
+      </View>
+      {showPace && (
+        <>
+          <View style={{ position: 'absolute', left: `${pace * 100}%`, top: -5, bottom: -5, width: 3, marginLeft: -1.5, borderRadius: 2, backgroundColor: k.white }} />
+          <View style={{ position: 'absolute', left: `${pace * 100}%`, top: -24, transform: [{ translateX: -16 }], width: 32, height: 16, borderRadius: 8, backgroundColor: k.white, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 9.5, ...BOLD, color: A.ink }}>{paceTag}</Text>
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+/** The macro's coloured circle with its letter. */
+export function MacroDot({ k, size = 34 }: { k: Macro; size?: number }) {
+  const m = MACROS.find((x) => x.k === k)!;
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: m.color, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontSize: Math.round(size * 0.41), ...BOLD, color: A.ink }}>{m.letter}</Text>
+    </View>
+  );
+}
+
+/** "84/200" in mono, the value coloured, the goal muted. */
+export function Fraction({ value, goal, color, size = 14, unit }: { value: number | string; goal: number | string; color: string; size?: number; unit?: string }) {
+  return (
+    <Text style={{ fontSize: size, ...MONO, color }}>
+      {value}
+      <Text style={{ fontSize: Math.round(size * 0.78), color: A.muted }}>
+        /{goal}
+        {unit ? ` ${unit}` : ''}
+      </Text>
+    </Text>
+  );
+}
+
+// ── Headers ──────────────────────────────────────────────────────────────────
+/** Today / Plan: a small date line, the big 28 px title, and a control at right. */
+export function HeaderA({ kicker, title, right, onBack }: { kicker: string; title: string; right?: React.ReactNode; onBack?: () => void }) {
+  const k = useKit();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
+        {onBack && <IconBtn name="chevL" label="Back" onPress={onBack} iconSize={16} />}
+        <View style={{ gap: 2, flexShrink: 1 }}>
+          <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{kicker}</Text>
+          <Text style={{ fontSize: 28, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 30 }}>{title}</Text>
+        </View>
+      </View>
+      {right}
+    </View>
+  );
+}
+
+/** Sub-screens: back button, centered title (22 px) with a line above or below, a right button. */
+export function HeaderB({
+  title,
+  sub,
+  subAbove,
+  onBack,
+  right,
+  titleRight,
+  titleLeft,
+  subColor,
+}: {
+  title: string;
+  sub?: React.ReactNode;
+  /** The canvas puts the time/day ABOVE the meal name on the Plate, below it elsewhere. */
+  subAbove?: boolean;
+  onBack?: () => void;
+  right?: React.ReactNode;
+  titleRight?: React.ReactNode;
+  titleLeft?: React.ReactNode;
+  subColor?: string;
+}) {
+  const k = useKit();
+  const subNode = sub ? (
+    typeof sub === 'string' ? (
+      <Text style={{ fontSize: 12, ...BOLD, color: subColor ?? A.muted }}>{sub}</Text>
+    ) : (
+      sub
+    )
+  ) : null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      {onBack ? <IconBtn name="chevL" label="Back" onPress={onBack} iconSize={16} /> : <View style={{ width: 42 }} />}
+      <View style={{ alignItems: 'center', gap: 2, flex: 1, paddingHorizontal: 8 }}>
+        {subAbove && subNode}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {titleLeft}
+          <Text style={{ fontSize: 22, ...BOLD, color: k.white, letterSpacing: -0.6, lineHeight: 24 }} numberOfLines={1}>
+            {title}
+          </Text>
+          {titleRight}
+        </View>
+        {!subAbove && subNode}
+      </View>
+      {right ?? <View style={{ width: 42 }} />}
+    </View>
+  );
+}
+
+// ── Rows ─────────────────────────────────────────────────────────────────────
+/** A settings row: title + sub at left, a control at right, on the dark tile. */
+export function Row({ title, sub, children, style, titleNode }: { title?: string; sub?: string; children?: React.ReactNode; style?: ViewStyle; titleNode?: React.ReactNode }) {
+  const k = useKit();
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 54, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile }, style]}>
+      <View style={{ flex: 1, gap: 1 }}>
+        {titleNode ?? (title ? <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>{title}</Text> : null)}
+        {sub ? <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>{sub}</Text> : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** The check circle at the right of a selectable card: filled accent + check, or a 2 px ring. */
+export function Check({ on, size = 26 }: { on: boolean; size?: number }) {
+  const k = useKit();
+  if (!on) return <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: k.line }} />;
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name="check" size={Math.round(size * 0.54)} color={k.onAccent} strokeWidth={3.5} />
+    </View>
+  );
+}
+
+/**
+ * A pick-one card (goal, "How", measurement): 18 px radius, 2 px border that
+ * turns accent when chosen, 5 px bottom edge, an optional 40 px icon square.
+ */
+export function OptionCard({
+  title,
+  sub,
+  on,
+  onPress,
+  icon,
+  children,
+  style,
+  edge = 5,
+  radius = 18,
+}: {
+  title: string;
+  sub?: string;
+  on: boolean;
+  onPress: () => void;
+  icon?: React.ReactNode;
+  children?: React.ReactNode;
+  style?: ViewStyle;
+  edge?: number;
+  radius?: number;
+}) {
+  const k = useKit();
+  return (
+    <Pressable
+      onPress={() => {
+        haptic('light');
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      feel="dim"
+      style={[{ gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius, backgroundColor: k.card, borderWidth: 2, borderColor: on ? k.accent : k.line, borderBottomWidth: edge }, style]}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        {icon ? (
+          <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: on ? k.accent : k.card, borderWidth: on ? 0 : 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
+        ) : null}
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontSize: 14.5, ...BOLD, color: k.white }}>{title}</Text>
+          {sub ? <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted, lineHeight: 15 }}>{sub}</Text> : null}
+        </View>
+        <Check on={on} />
+      </View>
+      {children}
+    </Pressable>
+  );
+}
+
+/** The canvas's text box: dark tile, 2 px border, 14 px radius, a mic/other button bottom-right. */
+export function NoteBox({ children, corner, minHeight = 76, style }: { children: React.ReactNode; corner?: React.ReactNode; minHeight?: number; style?: ViewStyle }) {
+  const k = useKit();
+  return (
+    <View style={[{ minHeight, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, paddingVertical: 12, paddingLeft: 14, paddingRight: corner ? 56 : 14 }, style]}>
+      {children}
+      {corner ? <View style={{ position: 'absolute', right: 10, bottom: 10 }}>{corner}</View> : null}
+    </View>
+  );
+}
+
+/** The 36 × 36 square button inside a NoteBox corner (mic, send). */
+export function CornerBtn({ name, label, onPress, children }: { name?: React.ComponentProps<typeof Icon>['name']; label: string; onPress: () => void; children?: React.ReactNode }) {
+  const k = useKit();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6} style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
+      {children ?? (name ? <Icon name={name} size={16} color={k.white} strokeWidth={2.4} /> : null)}
+    </Pressable>
+  );
+}
+
+/** The onboarding progress: 8 px bars, the done ones accent. */
+export function StepBars({ step, total }: { step: number; total: number }) {
+  const k = useKit();
+  return (
+    <View style={{ flex: 1, flexDirection: 'row', gap: 5 }}>
+      {Array.from({ length: total }, (_, i) => (
+        <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: i < step ? k.accent : k.card }} />
+      ))}
+    </View>
+  );
+}
+
+// ── Sheet ────────────────────────────────────────────────────────────────────
+/**
+ * The bottom sheet: card fill, 2 px border, 28 px top radius, a 44 × 5 handle.
+ * `top` = how far down it starts (the canvas's half = 446 px, full = 64 px).
+ */
+export function Sheet({
+  children,
+  onClose,
+  top = 'half',
+  scroll = true,
+  footer,
+}: {
+  children: React.ReactNode;
+  onClose: () => void;
+  top?: 'half' | 'full' | number;
+  scroll?: boolean;
+  footer?: React.ReactNode;
+}) {
+  const k = useKit();
+  const maxH = top === 'full' ? '92%' : top === 'half' ? '58%' : `${top}%`;
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' }}>
+          <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" feel="none" />
+          <View style={{ backgroundColor: k.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 2, borderBottomWidth: 0, borderColor: k.line, maxHeight: maxH as ViewStyle['maxHeight'] }}>
+            <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: k.line, alignSelf: 'center', marginTop: 12 }} />
+            {scroll ? (
+              <ScrollView contentContainerStyle={{ paddingTop: 12, paddingHorizontal: 20, paddingBottom: footer ? 12 : 34, gap: 12 }} keyboardShouldPersistTaps="handled">
+                {children}
+              </ScrollView>
+            ) : (
+              <View style={{ paddingTop: 12, paddingHorizontal: 20, paddingBottom: footer ? 12 : 34, gap: 12 }}>{children}</View>
+            )}
+            {footer ? <View style={{ paddingHorizontal: 20, paddingBottom: 34, paddingTop: 4, gap: 8 }}>{footer}</View> : null}
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+/** The sheet's title row: 24 px title + 12 px sub at left, a 38 px close square at right. */
+export function SheetTitle({ title, sub, onClose }: { title: string; sub?: string; onClose: () => void }) {
+  const k = useKit();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ gap: 2, flex: 1 }}>
+        <Text style={{ fontSize: 24, ...BOLD, color: k.white, letterSpacing: -0.7 }}>{title}</Text>
+        {sub ? <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{sub}</Text> : null}
+      </View>
+      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={6} style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name="x" size={14} color={k.white} strokeWidth={3} />
+      </Pressable>
+    </View>
+  );
+}
+
+/** The fixed bottom action area every full screen ends with. */
+export function Footer({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
+  const k = useKit();
+  return <View style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 34, backgroundColor: k.bg, gap: 8 }, style]}>{children}</View>;
+}
+
+/** Screen padding as the canvas has it: 20 px sides. */
+export const SCREEN_PAD = 20;
+
+/** The cart (grocery) icon the canvas draws inline. */
+export function CartIcon({ color, size = 15 }: { color: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M3 4h2l2.5 11h11L21 7H6" />
+      <Circle cx={9} cy={20} r={1.6} />
+      <Circle cx={17} cy={20} r={1.6} />
+    </Svg>
+  );
+}
+
+/** The four-point star the canvas puts on AI buttons. */
+export function SparkIcon({ color, size = 14 }: { color: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
+      <Path d="M12 2l2.2 6.3L21 10.5l-6.8 2.2L12 19l-2.2-6.3L3 10.5l6.8-2.2z" />
+    </Svg>
+  );
+}

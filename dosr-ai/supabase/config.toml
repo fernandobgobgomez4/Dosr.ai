@@ -17,6 +17,9 @@ verify_jwt = true
 [functions.scan-bloodwork]
 verify_jwt = true
 
+[functions.nutrition-ai]
+verify_jwt = true
+
 [functions.delete-account]
 verify_jwt = true
 

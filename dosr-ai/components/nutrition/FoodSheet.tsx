@@ -1,0 +1,764 @@
+// The Plate's food panel (canvas "Sheet · half", "Sheet · full", "Sheet · size").
+// Opens half way: the three macro buttons, search, and the foods that fill
+// what's left of the macro, sized for you. Tap the handle, search, or browse and
+// it goes full height with Pantry / Recent / Favorites / Recipes. Tap a food and
+// it opens in place to size it: quick sizes, a gram slider with a mark where it
+// fills the macro exactly, and what the macro reads after it.
+// Search covers the built-in list (USDA-backed whole foods), USDA FoodData
+// Central and Open Food Facts; the barcode button scans or takes a typed UPC.
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { PanResponder, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { Pressable } from '../Pressable';
+import { Icon } from '../Icon';
+import { haptic } from '../../lib/haptics';
+import { FOOD_DB, portionMult, portionOf, servGrams, type Food } from '../../lib/foods';
+import { isBarcode, lookupBarcodeFood, searchFoodDatabase, searchUsda } from '../../lib/foodSearch';
+import { MACROS, dominantMacro, macroOf, type Macro, type Totals } from '../../lib/nutritionPlan';
+import { recipeTotals, useKitchen, type Recipe } from '../../lib/kitchen';
+import { amountLabel, fillSuggestions, niceNumber } from './amount';
+import { A, BOLD, Btn, IconBtn, Label, MacroDot, MONO, Sheet, Tag, shade, useKit } from './kit';
+
+type Props = {
+  mealLabel: string;
+  macro: Macro;
+  target: Totals;
+  eaten: Totals;
+  recent: Food[];
+  favorites: string[];
+  onClose: () => void;
+  /** `close` is false when the user added with "Add to plate" and may add more. */
+  onAdd: (food: Food, servings: number, close?: boolean) => void;
+  /** Open straight on the barcode scanner. */
+  startOnScan?: boolean;
+  /** The size step's button. Default "Add to plate". */
+  addLabel?: string;
+  /** Skip the size step: hand back the food as soon as it's tapped (pantry, grocery). */
+  pickOnly?: boolean;
+  /** Show the Recipes tab; picking one logs a serving of it. */
+  onAddRecipe?: (recipe: Recipe) => void;
+};
+
+type Tab = 'pantry' | 'recent' | 'favs' | 'recipes' | 'all';
+type Open = { food: Food; servings: number; key: string };
+
+const r0 = (n: number) => Math.round(n);
+
+export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recent, favorites, onClose, onAdd, startOnScan, addLabel, pickOnly, onAddRecipe }: Props) {
+  const k = useKit();
+  const kitchen = useKitchen();
+  const [macro, setMacro] = useState<Macro>(initialMacro);
+  const [q, setQ] = useState('');
+  const [full, setFull] = useState(false);
+  const [tab, setTab] = useState<Tab>('pantry');
+  const [open, setOpen] = useState<Open | null>(null);
+  const [scan, setScan] = useState(!!startOnScan);
+  const [scanned, setScanned] = useState<Food | null>(null);
+  const [usda, setUsda] = useState<Food[]>([]);
+  const [off, setOff] = useState<Food[]>([]);
+  const [online, setOnline] = useState<'idle' | 'loading' | 'error'>('idle');
+  const m = macroOf(macro);
+  const gap = Math.max(0, target[macro] - eaten[macro]);
+  const expanded = full || !!q || !!open;
+
+  // Online search (USDA + Open Food Facts), debounced.
+  useEffect(() => {
+    const text = q.trim();
+    if (text.length < 2) {
+      setUsda([]);
+      setOff([]);
+      setOnline('idle');
+      return;
+    }
+    let cancelled = false;
+    setOnline('loading');
+    const timer = setTimeout(async () => {
+      const [u, o] = await Promise.allSettled([searchUsda(text), searchFoodDatabase(text)]);
+      if (cancelled) return;
+      setUsda(u.status === 'fulfilled' ? u.value.slice(0, 10) : []);
+      setOff(o.status === 'fulfilled' ? o.value.slice(0, 15) : []);
+      setOnline(u.status === 'rejected' && o.status === 'rejected' ? 'error' : 'idle');
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [q]);
+
+  const inMacro = (f: Food) => dominantMacro(f) === macro && f[macro] > 0;
+  const favFoods = useMemo(() => FOOD_DB.filter((f) => favorites.includes(f.id)), [favorites]);
+  const pantryFoods = useMemo(
+    () => kitchen.pantry.filter((i) => i.status !== 'out' && i.foodId).map((i) => kitchen.find(i.foodId!)).filter((f): f is Food => !!f),
+    [kitchen],
+  );
+  const fills = useMemo(
+    () => fillSuggestions([...pantryFoods, ...recent, ...favFoods, ...FOOD_DB].filter(inMacro), macro, gap, pantryFoods.length + recent.length),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [macro, gap, recent, favFoods, pantryFoods],
+  );
+  const browse = useMemo(() => {
+    const base =
+      tab === 'pantry' ? pantryFoods.filter(inMacro) : tab === 'recent' ? recent.filter(inMacro) : tab === 'favs' ? favFoods.filter(inMacro) : tab === 'all' ? FOOD_DB.filter(inMacro) : [];
+    return base.filter((f) => !fills.some((x) => x.f.id === f.id)).slice(0, 40);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, macro, recent, favFoods, pantryFoods, fills]);
+  const matches = useMemo(() => {
+    const text = q.trim().toLowerCase();
+    if (!text) return [];
+    return FOOD_DB.filter((f) => f.name.toLowerCase().includes(text) || f.brand.toLowerCase().includes(text)).slice(0, 30);
+  }, [q]);
+  const pantryInMacro = pantryFoods.filter(inMacro).length;
+
+  const tap = (food: Food, servings: number, key: string) => {
+    haptic('light');
+    if (pickOnly) return onAdd(food, servings);
+    setOpen(open?.key === key ? null : { food, servings, key });
+  };
+
+  const row = (food: Food, sub: React.ReactNode, key: string, servings: number, fillsIt?: boolean) =>
+    open?.key === key ? (
+      <SizeCard
+        key={key}
+        food={food}
+        servings={open.servings}
+        macro={macro}
+        target={target}
+        eaten={eaten}
+        fillsIt={fillsIt}
+        label={addLabel ?? 'Add to plate'}
+        onChange={(s) => setOpen({ ...open, servings: s })}
+        onCollapse={() => setOpen(null)}
+        onAdd={(close) => {
+          onAdd(food, open.servings, close);
+          setOpen(null);
+        }}
+      />
+    ) : (
+      <FoodRow key={key} food={food} sub={sub} tag={fillsIt ? m.color : undefined} onPress={() => tap(food, servings, key)} />
+    );
+
+  // ── Scan ──
+  if (scan) {
+    return (
+      <Sheet onClose={onClose} top="full">
+        <Scanner
+          onBack={() => setScan(false)}
+          onFound={(food) => {
+            setScan(false);
+            setScanned(food);
+            setFull(true);
+            if (pickOnly) onAdd(food, portionMult(food));
+            else setOpen({ food, servings: portionMult(food), key: `scan-${food.id}` });
+          }}
+        />
+      </Sheet>
+    );
+  }
+
+  return (
+    <Sheet onClose={onClose} top={expanded ? 'full' : 'half'} footer={<View style={{ height: 0 }}>
+      {/* The floating barcode button, bottom-right, as on the canvas */}
+      <Pressable
+        onPress={() => {
+          haptic('light');
+          setScan(true);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="Scan barcode"
+        style={{ position: 'absolute', right: 0, bottom: 24, width: 58, height: 58, borderRadius: 20, backgroundColor: k.accent, borderBottomWidth: 5, borderBottomColor: k.accentEdge, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <BarcodeIcon color={k.onAccent} />
+      </Pressable>
+      </View>}>
+      {/* The handle grows the panel; the summary only shows full height */}
+      {!expanded && (
+        <Pressable onPress={() => setFull(true)} accessibilityRole="button" accessibilityLabel="Show more foods" feel="none" style={{ position: 'absolute', top: -18, left: 0, right: 0, height: 26 }} />
+      )}
+      {expanded && !pickOnly && target[macro] > 0 && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 16, backgroundColor: k.tile }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+            <MacroDot k={macro} size={30} />
+            <Text style={{ fontSize: 14, ...BOLD, color: k.white }} numberOfLines={1}>
+              {mealLabel}
+            </Text>
+            <Text style={{ fontSize: 12.5, ...MONO, color: m.color }}>
+              {r0(eaten[macro])}
+              <Text style={{ color: A.muted }}> / {r0(target[macro])} g</Text>
+            </Text>
+          </View>
+          <View style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
+            <Text style={{ fontSize: 11.5, ...BOLD, color: k.white }}>{gap > 0 ? `${r0(gap)} g to go` : 'Filled'}</Text>
+          </View>
+        </View>
+      )}
+
+      <MacroButtons value={macro} onChange={(x) => { setMacro(x); setOpen(null); }} />
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 56, paddingHorizontal: 18, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: q ? k.accent : k.line, borderBottomWidth: 4 }}>
+        <Icon name="search" size={20} color={k.white} strokeWidth={2.8} />
+        <TextInput
+          value={q}
+          onChangeText={(v) => {
+            setQ(v);
+            setOpen(null);
+          }}
+          placeholder={`Search ${m.l.toLowerCase()}`}
+          placeholderTextColor={A.muted}
+          style={{ flex: 1, color: k.white, fontSize: 15, ...BOLD }}
+        />
+        {!!q && (
+          <Pressable onPress={() => setQ('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
+            <Icon name="x" size={15} color={A.muted} strokeWidth={2.6} />
+          </Pressable>
+        )}
+      </View>
+
+      {scanned && !q && (
+        <View style={{ gap: 8 }}>
+          <Label text="Scanned" />
+          {row(scanned, `${scanned.brand} · ${r0(scanned.cal)} cal per 100 g`, `scan-${scanned.id}`, portionMult(scanned))}
+        </View>
+      )}
+
+      {!q && !pickOnly && fills.length > 0 && (
+        <View style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>Fills the {r0(gap)} g</Text>
+            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>sized for you</Text>
+          </View>
+          {fills.map((x) =>
+            row(
+              x.f,
+              <>
+                {sizeWords(x.f, x.servings)} · {r0(x.f.cal * x.servings)} cal ·{' '}
+                <Text style={{ color: m.color }}>
+                  {r0(x.got)} g {m.l.toLowerCase()}
+                </Text>
+              </>,
+              `fill-${x.f.id}`,
+              x.servings,
+              true,
+            ),
+          )}
+        </View>
+      )}
+
+      {!expanded && (
+        <Pressable onPress={() => setFull(true)} accessibilityRole="button" feel="none">
+          <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>Tap a food to size it · drag one from the tray onto the plate · see all ›</Text>
+        </Pressable>
+      )}
+
+      {expanded && !q && (
+        <View style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}>
+            <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>Browse</Text>
+            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{pantryInMacro} in your pantry</Text>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {(
+              [
+                ['pantry', 'Pantry'],
+                ['recent', 'Recent'],
+                ['favs', 'Favorites'],
+                ...(onAddRecipe ? ([['recipes', 'Recipes']] as const) : []),
+                ['all', `All ${m.l.toLowerCase()}`],
+              ] as const
+            ).map(([id, l]) => {
+              const on = tab === id;
+              return (
+                <Pressable
+                  key={id}
+                  onPress={() => {
+                    haptic('light');
+                    setTab(id);
+                    setOpen(null);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  style={{ height: 36, paddingHorizontal: 14, borderRadius: 12, backgroundColor: on ? A.white : k.tile, borderWidth: on ? 0 : 2, borderColor: k.line, justifyContent: 'center' }}
+                >
+                  <Text style={{ fontSize: 12.5, ...BOLD, color: on ? A.ink : k.white }}>{l}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {tab === 'recipes' && onAddRecipe ? (
+            kitchen.recipes.length === 0 ? (
+              <Text style={{ fontSize: 12.5, ...BOLD, color: A.muted, paddingVertical: 8 }}>No recipes yet. Make one from Plan → Recipes.</Text>
+            ) : (
+              kitchen.recipes.map((rc) => {
+                const t = recipeTotals(rc, kitchen.find).perServing;
+                return (
+                  <Pressable
+                    key={rc.id}
+                    onPress={() => onAddRecipe(rc)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Log a serving of ${rc.name}`}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}
+                  >
+                    <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name="book" size={16} color={k.white} strokeWidth={2.2} />
+                    </View>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={{ fontSize: 14, ...BOLD, color: k.white }} numberOfLines={1}>
+                        {rc.name || 'Untitled recipe'}
+                      </Text>
+                      <Text style={{ fontSize: 11.5, ...MONO, color: A.muted }} numberOfLines={1}>
+                        1 serving · {r0(t.cal)} cal · P {r0(t.p)} · C {r0(t.c)} · F {r0(t.f)}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })
+            )
+          ) : browse.length === 0 ? (
+            <Text style={{ fontSize: 12.5, ...BOLD, color: A.muted, paddingVertical: 8 }}>
+              {tab === 'pantry'
+                ? `No ${m.l.toLowerCase()} in your pantry. Add some from Plan → Pantry.`
+                : tab === 'recent'
+                  ? `Nothing in ${m.l.toLowerCase()} logged yet.`
+                  : tab === 'favs'
+                    ? 'No favorites here yet.'
+                    : 'Nothing here.'}
+            </Text>
+          ) : (
+            browse.map((f) =>
+              row(
+                f,
+                <>
+                  {sizeWords(f, portionMult(f))} · {r0(f.cal * portionMult(f))} cal ·{' '}
+                  <Text style={{ color: m.color }}>
+                    {r0(f[macro] * portionMult(f))} g {m.l.toLowerCase()}
+                  </Text>
+                </>,
+                `b-${f.id}`,
+                portionMult(f),
+              ),
+            )
+          )}
+        </View>
+      )}
+
+      {!!q && (
+        <View style={{ gap: 8 }}>
+          {matches.length > 0 && <Label text="In DOSR-AI" right={<Text style={{ fontSize: 11.5, ...MONO, color: A.muted }}>{matches.length}</Text>} />}
+          {matches.map((f) => row(f, `${sizeWords(f, portionMult(f))} · ${r0(f.cal * portionMult(f))} cal${f.source === 'usda' ? ' · USDA' : ''}`, `q-${f.id}`, portionMult(f)))}
+          {q.trim().length >= 2 && (
+            <>
+              <Label text="From USDA" right={<Text style={{ fontSize: 11.5, ...MONO, color: A.muted }}>{online === 'loading' ? 'searching…' : `${usda.length}`}</Text>} />
+              {usda.map((f) => row(f, `generic (USDA) · ${r0(f.cal)} cal per 100 g`, `u-${f.id}`, 1))}
+              <Label text="Packaged foods" right={<Text style={{ fontSize: 11.5, ...MONO, color: A.muted }}>{online === 'loading' ? 'searching…' : online === 'error' ? 'offline' : `${off.length}`}</Text>} />
+              {online === 'error' && <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Couldn&apos;t reach the food databases. Check your connection.</Text>}
+              {off.map((f) => row(f, `${f.brand} · ${r0(f.cal)} cal per 100 g`, `o-${f.id}`, 1))}
+            </>
+          )}
+        </View>
+      )}
+
+      <View style={{ height: 64 }} />
+    </Sheet>
+  );
+}
+
+/** "1 medium", "½ cup dry", "3 scoops" — the portion in words; grams when there's no portion. */
+function sizeWords(f: Food, servings: number) {
+  const p = portionOf(f);
+  if (p) {
+    const n = servings / portionMult(f);
+    const unit = p.label.replace(/^1\s+/, '').replace(/^1\/2\s+/, '');
+    return n === 1 && /^1\s/.test(p.label) ? p.label : `${niceNumber(n)} ${unit}`;
+  }
+  return amountLabel(f, servings);
+}
+
+export function MacroButtons({ value, onChange }: { value: Macro; onChange: (m: Macro) => void }) {
+  const k = useKit();
+  return (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      {MACROS.map((x) => {
+        const on = x.k === value;
+        return (
+          <Pressable
+            key={x.k}
+            onPress={() => {
+              haptic('light');
+              onChange(x.k);
+            }}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            style={{
+              flex: 1,
+              height: 44,
+              borderRadius: 14,
+              backgroundColor: on ? x.color : k.card,
+              borderWidth: on ? 0 : 2,
+              borderColor: k.line,
+              borderBottomWidth: 4,
+              borderBottomColor: on ? shade(x.color) : k.line,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 7,
+            }}
+          >
+            {!on && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: x.color }} />}
+            <Text style={{ fontSize: 13, ...BOLD, color: on ? A.ink : k.white }}>{x.l}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function FoodRow({ food, sub, tag, onPress }: { food: Food; sub: React.ReactNode; tag?: string; onPress: () => void }) {
+  const k = useKit();
+  const mc = macroOf(dominantMacro(food)).color;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" feel="dim" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
+      <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: mc }} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ fontSize: 14, ...BOLD, color: k.white }} numberOfLines={1}>
+          {food.name}
+        </Text>
+        <Text style={{ fontSize: 11.5, ...MONO, color: A.muted }} numberOfLines={1}>
+          {sub}
+        </Text>
+      </View>
+      {tag ? <Tag text="Fills it" color={tag} textColor={A.ink} /> : null}
+    </Pressable>
+  );
+}
+
+/** The food opened in place to size it (canvas "Sheet · size"). */
+function SizeCard({
+  food,
+  servings,
+  macro,
+  target,
+  eaten,
+  fillsIt,
+  label,
+  onChange,
+  onCollapse,
+  onAdd,
+}: {
+  food: Food;
+  servings: number;
+  macro: Macro;
+  target: Totals;
+  eaten: Totals;
+  fillsIt?: boolean;
+  label: string;
+  onChange: (servings: number) => void;
+  onCollapse: () => void;
+  onAdd: (close: boolean) => void;
+}) {
+  const k = useKit();
+  const m = macroOf(macro);
+  const g1 = servGrams(food);
+  const portion = portionOf(food);
+  const pm = portionMult(food);
+  const unit = portion ? portion.label.replace(/^1\s+/, '') : food.serv.replace(/^1\s+/, '');
+  const grams = g1 ? servings * g1 : null;
+  const [custom, setCustom] = useState(false);
+  const [typed, setTyped] = useState('');
+
+  const note = food.name.match(/\((.*?)\)/)?.[1];
+  const per = portion && g1 ? `per ${unit} ${r0(portion.grams)} g` : g1 && !/^\d+\s*g$/i.test(food.serv) ? `per ${food.serv} ${r0(g1)} g` : g1 ? `per ${r0(g1)} g` : `per ${food.serv}`;
+  const sub = [note, per].filter(Boolean).join(' · ');
+
+  const gap = target[macro] - eaten[macro];
+  const fillGrams = g1 && food[macro] > 0 && gap > 0 ? ((gap / food[macro]) * g1) : null;
+  const max = g1 ? Math.max(200, Math.ceil(((portion?.grams ?? g1) * 2.5) / 50) * 50, fillGrams ? Math.ceil((fillGrams * 1.6) / 50) * 50 : 0) : 0;
+  const after = eaten[macro] + food[macro] * servings;
+  const over = after - target[macro];
+  const others = MACROS.filter((x) => x.k !== macro).sort((a, b) => food[b.k] - food[a.k])[0];
+
+  const quick = [0.5, 1, 2].map((n) => ({ n, s: n * pm, l: `${niceNumber(n)} ${n === 1 ? unit : plural(unit)}` }));
+
+  return (
+    <View style={{ gap: 12, padding: 14, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: m.color }}>
+      <Pressable onPress={onCollapse} accessibilityRole="button" accessibilityLabel={`Close ${food.name}`} feel="none" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: macroOf(dominantMacro(food)).color }} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontSize: 15, ...BOLD, color: k.white }} numberOfLines={1}>
+            {food.name.replace(/\s*\(.*?\)/g, '')}
+          </Text>
+          <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }} numberOfLines={1}>
+            {sub}
+            {food.source === 'usda' ? ' · USDA' : ''}
+          </Text>
+        </View>
+        {fillsIt ? <Tag text="Fills it" color={m.color} textColor={A.ink} /> : null}
+      </Pressable>
+
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {quick.map((x) => {
+          const on = !custom && Math.abs(servings - x.s) < 1e-6;
+          return (
+            <Pressable
+              key={x.n}
+              onPress={() => {
+                haptic('light');
+                setCustom(false);
+                onChange(x.s);
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              style={{ flex: 1, height: 38, borderRadius: 12, backgroundColor: on ? A.white : k.card, borderWidth: on ? 0 : 2, borderColor: k.line, borderBottomWidth: 4, borderBottomColor: on ? A.whiteEdge : k.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}
+            >
+              <Text style={{ fontSize: 11.5, ...BOLD, color: on ? A.ink : k.white }} numberOfLines={1}>
+                {x.l}
+              </Text>
+            </Pressable>
+          );
+        })}
+        <Pressable
+          onPress={() => {
+            haptic('light');
+            setCustom(true);
+            setTyped(grams ? String(r0(grams)) : String(servings));
+          }}
+          accessibilityRole="button"
+          accessibilityState={{ selected: custom }}
+          style={{ flex: 1, height: 38, borderRadius: 12, backgroundColor: custom ? A.white : k.card, borderWidth: custom ? 0 : 2, borderColor: k.line, borderBottomWidth: 4, borderBottomColor: custom ? A.whiteEdge : k.line, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text style={{ fontSize: 12, ...BOLD, color: custom ? A.ink : k.white }}>Custom</Text>
+        </Pressable>
+      </View>
+
+      {custom && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <TextInput
+            value={typed}
+            autoFocus
+            onChangeText={(v) => {
+              setTyped(v);
+              const n = parseFloat(v);
+              if (n > 0) onChange(g1 ? n / g1 : n);
+            }}
+            keyboardType="decimal-pad"
+            accessibilityLabel={g1 ? 'Grams' : 'Servings'}
+            style={{ flex: 1, height: 42, borderRadius: 12, backgroundColor: k.card, borderWidth: 2, borderColor: k.accent, color: k.white, fontSize: 15, paddingHorizontal: 12, ...MONO }}
+          />
+          <Text style={{ fontSize: 13, ...MONO, color: A.muted }}>{g1 ? 'g' : `× ${food.serv}`}</Text>
+        </View>
+      )}
+
+      {g1 ? (
+        <View style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <Text style={{ fontSize: 22, ...MONO, color: k.white, letterSpacing: -0.6 }}>
+              {r0(grams!)}
+              <Text style={{ fontSize: 12, color: A.muted, ...BOLD }}> g</Text>
+            </Text>
+            <Text style={{ fontSize: 12, ...MONO, color: A.muted }}>
+              {r0(food.cal * servings)} cal · <Text style={{ color: m.color }}>{r0(food[macro] * servings)} g {m.l.toLowerCase()}</Text> · {r0(food[others.k] * servings)} g {others.l.toLowerCase()}
+            </Text>
+          </View>
+          <GramSlider
+            grams={grams!}
+            max={max}
+            fill={fillGrams}
+            color={m.color}
+            onChange={(g) => {
+              setCustom(false);
+              onChange(Math.max(1, g) / g1);
+            }}
+          />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text style={{ fontSize: 11, ...BOLD, color: A.muted }}>0 g</Text>
+            {fillGrams && fillGrams <= max ? <Text style={{ fontSize: 11, ...BOLD, color: A.muted }}>| {r0(fillGrams)} g fills it exactly</Text> : <View />}
+            <Text style={{ fontSize: 11, ...BOLD, color: A.muted }}>{max} g</Text>
+          </View>
+        </View>
+      ) : (
+        <Text style={{ fontSize: 12, ...MONO, color: A.muted }}>
+          {r0(food.cal * servings)} cal · <Text style={{ color: m.color }}>{r0(food[macro] * servings)} g {m.l.toLowerCase()}</Text>
+        </Text>
+      )}
+
+      {target[macro] > 0 && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: k.card }}>
+          <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{m.l} after this</Text>
+          <Text style={{ fontSize: 13, ...MONO, color: m.color }}>
+            {r0(after)}
+            <Text style={{ color: A.muted }}> / {r0(target[macro])} g</Text>
+            {over > 2 ? <Text style={{ color: A.amber }}> · {r0(over)} g over</Text> : over >= -2 ? <Text style={{ color: A.muted }}> · fills it</Text> : <Text style={{ color: A.muted }}> · {r0(-over)} g to go</Text>}
+          </Text>
+        </View>
+      )}
+
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Btn label={label} onPress={() => onAdd(false)} kind="color" color={m.color} size="lg" flex={1} disabled={!(servings > 0)} />
+        <IconBtn label="Add and go back to the plate" onPress={() => onAdd(true)} size={46}>
+          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={k.white} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
+            <Path d="M12 5v14M5 12l7-7 7 7" />
+          </Svg>
+        </IconBtn>
+      </View>
+    </View>
+  );
+}
+
+const plural = (u: string) => (/(s|oz|g)$/.test(u) || /\s/.test(u) ? u : `${u}s`);
+
+/** The gram slider: macro-coloured fill, white knob, a muted tick where the food fills the macro exactly. */
+function GramSlider({ grams, max, fill, color, onChange }: { grams: number; max: number; fill: number | null; color: string; onChange: (g: number) => void }) {
+  const k = useKit();
+  const width = useRef(1);
+  const startG = useRef(grams);
+  const gRef = useRef(grams);
+  gRef.current = grams;
+  const step = max > 400 ? 10 : 5;
+  const snap = (g: number) => Math.min(max, Math.max(0, Math.round(g / step) * step));
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: (e) => {
+          const g = snap((e.nativeEvent.locationX / width.current) * max);
+          startG.current = g;
+          onChange(g);
+        },
+        onPanResponderMove: (_e, s) => {
+          const g = snap(startG.current + (s.dx / width.current) * max);
+          if (g !== gRef.current) {
+            haptic('tick');
+            onChange(g);
+          }
+        },
+        onPanResponderTerminationRequest: () => false,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [max, onChange],
+  );
+  const pct = Math.min(1, grams / max);
+  return (
+    <View
+      {...pan.panHandlers}
+      onLayout={(e: LayoutChangeEvent) => (width.current = e.nativeEvent.layout.width || 1)}
+      accessibilityRole="adjustable"
+      accessibilityLabel={`${Math.round(grams)} grams`}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(e) => onChange(snap(grams + (e.nativeEvent.actionName === 'increment' ? step : -step)))}
+      style={{ height: 30, justifyContent: 'center' }}
+    >
+      <View style={{ height: 18, borderRadius: 9, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
+        <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${pct * 100}%`, borderRadius: 7, backgroundColor: color }} />
+        <View style={{ position: 'absolute', left: 0, top: 0, width: `${pct * 100}%`, height: 3, borderTopLeftRadius: 7, borderTopRightRadius: 7, backgroundColor: 'rgba(255,255,255,0.25)' }} />
+        {fill && fill <= max ? <View style={{ position: 'absolute', left: `${(fill / max) * 100}%`, top: -3, width: 2, height: 20, marginLeft: -1, backgroundColor: A.muted, borderRadius: 1 }} /> : null}
+        <View pointerEvents="none" style={{ position: 'absolute', left: `${pct * 100}%`, top: -8, width: 26, height: 26, marginLeft: -13, borderRadius: 13, backgroundColor: A.white, borderWidth: 3, borderColor: A.ink }} />
+      </View>
+    </View>
+  );
+}
+
+function BarcodeIcon({ color, size = 26 }: { color: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.6} strokeLinecap="round">
+      <Path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M8 9v6M12 9v6M16 9v6" />
+    </Svg>
+  );
+}
+
+/** Live camera scan plus a typed-number fallback. Hands back the looked-up food. */
+function Scanner({ onBack, onFound }: { onBack: () => void; onFound: (food: Food) => void }) {
+  const k = useKit();
+  const [permission, requestPermission] = useCameraPermissions();
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  // onBarcodeScanned fires on every frame; one read at a time.
+  const lock = useRef(false);
+
+  useEffect(() => {
+    if (permission && !permission.granted && permission.canAskAgain) void requestPermission();
+  }, [permission, requestPermission]);
+
+  const look = async (raw: string) => {
+    const digits = raw.replace(/\D/g, '');
+    if (!isBarcode(digits)) {
+      setError('Barcodes are 8 to 14 digits. That one looks off.');
+      setTimeout(() => (lock.current = false), 1200);
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const food = await lookupBarcodeFood(digits);
+      if (food) onFound(food);
+      else setError(`${digits} isn't in the food database. Search it by name instead.`);
+    } catch {
+      setError("Couldn't reach the food database. Check your connection.");
+    } finally {
+      setBusy(false);
+      setTimeout(() => (lock.current = false), 1200);
+    }
+  };
+
+  return (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <IconBtn name="chevL" label="Back to foods" onPress={onBack} iconSize={16} />
+        <Text style={{ flex: 1, fontSize: 22, ...BOLD, color: k.white, letterSpacing: -0.6 }}>Scan a barcode</Text>
+      </View>
+      {permission?.granted ? (
+        <View style={{ height: 240, borderRadius: 20, overflow: 'hidden', borderWidth: 2, borderColor: k.line, backgroundColor: '#000' }}>
+          <CameraView
+            style={{ flex: 1 }}
+            barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39'] }}
+            onBarcodeScanned={(r) => {
+              if (lock.current) return;
+              lock.current = true;
+              haptic('success');
+              setCode(r.data);
+              void look(r.data);
+            }}
+          />
+          <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: '72%', height: 90, borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)', borderRadius: 14 }} />
+          </View>
+          {busy && (
+            <View style={{ position: 'absolute', bottom: 10, alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.7)' }}>
+              <Text style={{ fontSize: 12, ...BOLD, color: '#fff' }}>Looking it up…</Text>
+            </View>
+          )}
+        </View>
+      ) : (
+        <View style={{ padding: 14, borderRadius: 16, backgroundColor: k.tile, gap: 10 }}>
+          <Text style={{ fontSize: 13, ...BOLD, color: k.text }}>
+            {permission && !permission.canAskAgain
+              ? 'Camera access is off. Turn it on for DOSR-AI in your phone Settings, or type the number below.'
+              : 'DOSR-AI needs the camera to read barcodes.'}
+          </Text>
+          {permission?.canAskAgain !== false && <Btn label="Allow camera" onPress={() => void requestPermission()} kind="primary" size="lg" />}
+        </View>
+      )}
+      <Label text="Or type the number" />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <TextInput
+          value={code}
+          onChangeText={(v) => {
+            setCode(v);
+            setError('');
+          }}
+          placeholder="8 to 14 digits"
+          placeholderTextColor={A.muted}
+          keyboardType="number-pad"
+          accessibilityLabel="Barcode number"
+          style={{ flex: 1, height: 46, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: code ? k.accent : k.line, color: k.white, fontSize: 15, paddingHorizontal: 12, ...MONO }}
+        />
+        <Btn label={busy ? '…' : 'Look up'} onPress={() => void look(code)} disabled={!code.trim() || busy} kind="primary" size="lg" style={{ width: 110 }} />
+      </View>
+      {!!error && <Text style={{ fontSize: 12.5, ...BOLD, color: A.red }}>{error}</Text>}
+    </>
+  );
+}
