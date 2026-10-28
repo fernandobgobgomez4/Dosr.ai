@@ -5,7 +5,7 @@ export const C = {
   surface:   '#0e0e11',
   card:      '#15151a',
   cardHi:    '#1a1a20',
-  border:    '#22222a',
+  border:    '#1d1d24',   // 10-28: a tad darker (was #22222a)
   borderHi:  '#2d2d36',
   em:        '#10b981',
   emHi:      '#34d399',

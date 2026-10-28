@@ -42,7 +42,7 @@ export function useDepth(): { card: ViewStyle; hero: ViewStyle } {
     () => ({
       card: {
         backgroundColor: colors.card,
-        borderColor: '#23232b',
+        borderColor: '#1d1d24',
         ...CARD_DEPTH,
       },
       hero: {
