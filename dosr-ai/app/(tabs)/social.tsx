@@ -23,7 +23,7 @@ import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-n
 import { Redirect, useRouter } from 'expo-router';
 import { LEARN_TAB, SOCIAL_ENABLED, SOCIAL_PLACEHOLDER } from '../../lib/featureFlags';
 import { SocialComingSoon } from '../../components/SocialComingSoon';
-import { LearnGuides } from '../../components/LearnGuides';
+import { LearnHome } from '../../components/learn/LearnHome';
 import { SignedImage } from '../../components/SignedImage';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
@@ -2416,7 +2416,7 @@ export default function SocialScreen() {
   // ABOVE every feed hook below (useTheme/useAppData/composer/DM state), so no
   // feed data, no feed state, and no DM path can run when the slot is Learn.
   if (!SOCIAL_ENABLED && SOCIAL_PLACEHOLDER) return <SocialComingSoon />;
-  if (!SOCIAL_ENABLED && LEARN_TAB) return <LearnGuides />;
+  if (!SOCIAL_ENABLED && LEARN_TAB) return <LearnHome />;
   if (!SOCIAL_ENABLED) return <Redirect href="/" />;
   const { colors } = useTheme();
   const win = useWinFeedback();

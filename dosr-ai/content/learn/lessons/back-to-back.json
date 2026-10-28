@@ -1,0 +1,26 @@
+{
+  "id": "back-to-back",
+  "path": "splits",
+  "order": 3,
+  "title": "Back-to-back days",
+  "summary": "Why the same muscle usually wants a day off between sessions.",
+  "minutes": 1,
+  "evidence": "Mixed",
+  "cards": [
+    {
+      "type": "scale",
+      "title": "You trained legs hard on Monday. Is Tuesday a good leg day?",
+      "options": [
+        { "label": "Yes", "title": "Usually not", "body": "Hard-trained muscles tend to need about 48 hours before they're ready to push again." },
+        { "label": "Light", "title": "Light is fine", "body": "An easy walk, a bike or mobility work helps recovery more than it hurts it.", "sweet": true },
+        { "label": "No", "title": "Right: train something else", "body": "Tuesday can be upper body. That's exactly how Upper / Lower works.", "sweet": true }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "Use the gap",
+      "body": "Most splits are built around that gap. If you move a day, check you haven't put the same big muscles on two days in a row."
+    }
+  ],
+  "source": "NSCA Essentials of Strength Training and Conditioning, 4th ed., ch. 17 and ch. 21"
+}

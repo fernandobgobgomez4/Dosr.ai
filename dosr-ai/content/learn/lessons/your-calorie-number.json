@@ -1,0 +1,32 @@
+{
+  "id": "your-calorie-number",
+  "path": "nutrition",
+  "order": 1,
+  "title": "Where your calorie number comes from",
+  "summary": "Your maintenance, the gap for your goal, and why it's a starting point.",
+  "minutes": 1,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Start from maintenance",
+      "body": "Your [[maintenance]] is about what you burn in a day. DOSR estimates it from your height, weight, age and how active you are. Estimates like this usually land within about 10% of the real number."
+    },
+    {
+      "type": "scale",
+      "title": "You want to lose fat. How far under maintenance?",
+      "options": [
+        { "label": "A little", "title": "Slow and easy", "body": "About 250 under. Easy to keep up, but the scale moves slowly." },
+        { "label": "Some", "title": "Where most people start", "body": "About 500 under. Roughly a pound a week at first, and still livable.", "sweet": true },
+        { "label": "A lot", "title": "Hard to keep", "body": "1,000 or more under. Fast at first, but hunger and tiredness usually win." }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "Then let your weight correct it",
+      "body": "The first number is a guess. Weigh in for two or three weeks: if nothing moved, adjust a little. Your plan does the math; you just give it real numbers."
+    }
+  ],
+  "action": { "kind": "open", "label": "Build my plan", "route": "/more/nutrition-onboarding", "done": "Opened your plan setup" },
+  "source": "Mifflin et al., 1990, Am J Clin Nutr (resting energy equation); Hall and Chow, 2013, Int J Obes (why the 3,500-calorie rule is only a starting point)"
+}

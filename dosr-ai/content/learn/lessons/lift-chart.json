@@ -1,0 +1,33 @@
+{
+  "id": "lift-chart",
+  "path": "lifting",
+  "order": 2,
+  "title": "How your lift chart reads",
+  "summary": "Why one more rep at the same weight still counts as progress.",
+  "minutes": 1,
+  "evidence": "Mixed",
+  "trigger": { "kind": "sessions", "atLeast": 5, "why": "You've logged 5 workouts" },
+  "cards": [
+    {
+      "type": "text",
+      "title": "One number for every set",
+      "body": "DOSR turns each set into an estimated [[1RM]]: the most you could likely lift once. That way 8 reps and 5 reps can sit on the same chart."
+    },
+    {
+      "type": "scale",
+      "title": "Last week: 185 lb × 8. Today: 185 lb × 9. What did your estimated 1RM do?",
+      "options": [
+        { "label": "Down", "title": "Not quite", "body": "Same weight, more reps means you're stronger, so the estimate goes up." },
+        { "label": "Same", "title": "Close", "body": "The weight didn't change, but the reps did. More reps at the same weight raises the estimate." },
+        { "label": "Up", "title": "Right: about 234 → 240 lb", "body": "One extra rep is real progress. Your chart shows it even before you add weight.", "sweet": true }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "Watch the slope, not the day",
+      "body": "Any one session can be off: bad sleep, a long day. The line over 4 to 8 weeks is what tells you if your training is working."
+    }
+  ],
+  "action": { "kind": "open", "label": "Open my progress", "route": "/more/progress", "done": "Opened Progress" },
+  "source": "Epley formula (est. 1RM = weight × (1 + reps / 30)) · NSCA Essentials, 4th ed., ch. 18"
+}
