@@ -53,7 +53,7 @@ export const WHEEL_ITEMS: WheelItem[] = [
   { route: 'safety',   l: 'Safety',   c: '#fb7185', ic: 'warn' },
   { route: 'progress', l: 'Progress', c: '#84cc16', ic: 'trend' },
   { route: 'labs',     l: 'Labs',     c: '#ef4444', ic: 'droplet' },
-  { route: 'food',     l: 'Food',     c: '#f97316', ic: 'flame' },
+  { route: 'food',     l: 'Nutrition', c: '#f97316', ic: 'flame' },
 ];
 
 // ── Dial geometry ──────────────────────────────────────────────────────────

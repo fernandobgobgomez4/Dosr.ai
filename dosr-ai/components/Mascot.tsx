@@ -639,6 +639,8 @@ export function MascotProvider({ children }: { children: React.ReactNode }) {
 const HIDDEN_ROUTES = [
   '/disclaimer',
   '/onboarding',
+  // The nutrition walkthrough is full-screen; the corner mascot would sit on its Continue button.
+  '/more/nutrition-onboarding',
   '/sign-in',
   '/sign-up',
   '/more/assistant',

@@ -95,6 +95,21 @@ export default function MoreLayout() {
           <Stack.Screen name="lift" options={{ headerShown: false }} />
           <Stack.Screen name="labs" options={{ headerShown: false }} />
           <Stack.Screen name="food" options={{ headerShown: false }} />
+          <Stack.Screen name="water" options={{ headerShown: false }} />
+          <Stack.Screen name="water-settings" options={{ headerShown: false }} />
+          <Stack.Screen name="plate" options={{ headerShown: false }} />
+          <Stack.Screen name="meals" options={{ headerShown: false }} />
+          <Stack.Screen name="quick-log" options={{ headerShown: false }} />
+          <Stack.Screen name="nutrition-goals" options={{ headerShown: false }} />
+          <Stack.Screen name="nutrition-plan" options={{ headerShown: false }} />
+          <Stack.Screen name="pantry" options={{ headerShown: false }} />
+          <Stack.Screen name="recipes" options={{ headerShown: false }} />
+          <Stack.Screen name="recipe" options={{ headerShown: false }} />
+          <Stack.Screen name="grocery" options={{ headerShown: false }} />
+          <Stack.Screen name="fill" options={{ headerShown: false }} />
+          <Stack.Screen name="plan-week" options={{ headerShown: false }} />
+          <Stack.Screen name="week" options={{ headerShown: false }} />
+          <Stack.Screen name="nutrition-onboarding" options={{ headerShown: false }} />
           <Stack.Screen name="assistant" options={{ headerShown: false }} />
           <Stack.Screen name="settings" options={{ headerShown: false }} />
         </Stack>

@@ -64,7 +64,26 @@ import {
   pushCustomFoods,
   pullNutritionPrefs,
   pushNutritionPrefs,
+  pullNutritionV2,
+  pushNutritionV2,
+  pullKitchen,
+  pushKitchen,
+  type NutritionV2,
+  type WaterV2,
 } from './nutritionSync';
+import { merge3By, merge3Record, merge3Set, pick3 } from './merge3';
+import { usePersistentState } from './storage';
+import { scopedKey } from './localUserId';
+import { DEFAULT_PLAN as DEFAULT_NUTRITION_PLAN, NUTRITION_PLAN_KEY, type NutritionPlan } from './nutritionPlan';
+import {
+  DEFAULT_PLAN as DEFAULT_WATER_PLAN,
+  EMPTY_WATER_DAY,
+  WATER_KEYS,
+  type WaterDay,
+  type WaterHistory,
+  type WaterPlan,
+} from './water';
+import { EMPTY_KITCHEN, KITCHEN_KEY, type Kitchen } from './kitchen';
 import { localDateStr } from './dates';
 import { pullDemographics, pushDemographics } from './demographicsSync';
 import { pullSettings, pushSettings } from './settingsSync';
@@ -959,6 +978,175 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [userId, hydrated, nutritionPrefsSyncReady, nutritionGoals, water, waterDate, foodFavorites]);
+
+  // ── Nutrition v2: the plan + water tracker (nutrition_prefs.plan_v2 / water_v2) ──
+  // These live in their own storage keys (lib/nutritionPlan.ts, lib/water.ts),
+  // not AppDataContext, so this reads the same keys; instances of a key are
+  // shared, so writes here reach the screens. Pull is a three-way merge against
+  // the last version both sides agreed on (lib/merge3.ts): the plan and water
+  // settings stay local only if they changed here since then (an offline edit);
+  // today's drinks merge by timestamp, so one undone here stays undone; history
+  // keeps the larger total per day. A failed pull (e.g. 0026 not run yet) leaves
+  // pushing off.
+  const v2Key = (base: string) => scopedKey(base, userId ?? '');
+  const [nutritionPlanV2, setNutritionPlanV2, planV2Hydrated] = usePersistentState<NutritionPlan>(
+    v2Key(NUTRITION_PLAN_KEY),
+    DEFAULT_NUTRITION_PLAN,
+  );
+  const [waterPlanV2, setWaterPlanV2, waterPlanV2Hydrated] = usePersistentState<WaterPlan>(
+    v2Key(WATER_KEYS.plan),
+    DEFAULT_WATER_PLAN,
+  );
+  const [waterDayV2, setWaterDayV2, waterDayV2Hydrated] = usePersistentState<WaterDay>(
+    v2Key(WATER_KEYS.day),
+    EMPTY_WATER_DAY,
+  );
+  const [waterHistoryV2, setWaterHistoryV2, waterHistoryV2Hydrated] = usePersistentState<WaterHistory>(
+    v2Key(WATER_KEYS.history),
+    {},
+  );
+  // The last doc this device and the cloud agreed on: the cloud's copy after a pull, the sent doc after a push.
+  const [nutritionV2Base, setNutritionV2Base, nutritionV2BaseHydrated] = usePersistentState<NutritionV2 | null>(
+    v2Key('nutritionV2_synced'),
+    null,
+  );
+  const v2Hydrated = planV2Hydrated && waterPlanV2Hydrated && waterDayV2Hydrated && waterHistoryV2Hydrated && nutritionV2BaseHydrated;
+  // The newest local values, read when the pull answers: anything logged while it was in flight
+  // (a glass of water tapped on launch) is merged, not overwritten by the copy from when it started.
+  const v2Latest = useRef({ plan: nutritionPlanV2, waterPlan: waterPlanV2, day: waterDayV2, history: waterHistoryV2 });
+  useEffect(() => {
+    v2Latest.current = { plan: nutritionPlanV2, waterPlan: waterPlanV2, day: waterDayV2, history: waterHistoryV2 };
+  });
+  const [nutritionV2SyncReady, setNutritionV2SyncReady] = useState(false);
+  const nutritionV2SnapshotRef = useRef('');
+
+  useEffect(() => {
+    setNutritionV2SyncReady(false);
+    nutritionV2SnapshotRef.current = '';
+    if (!userId || !hydrated || !v2Hydrated) return;
+    let active = true;
+    (async () => {
+      const cloud = await pullNutritionV2(userId);
+      if (!active || !cloud) return;
+      const local = v2Latest.current;
+      const base = nutritionV2Base ?? undefined;
+      const plan = pick3(base?.plan ?? undefined, cloud.plan, local.plan);
+      const cw = cloud.water;
+      let day = local.day;
+      if (cw && cw.day.date === local.day.date) {
+        const baseEntries = base?.water?.day.date === local.day.date ? base.water.day.entries : undefined;
+        const entries = merge3By(baseEntries, cw.day.entries, local.day.entries, (e) => String(e.t));
+        day = { date: local.day.date, entries: entries.sort((a, b) => a.t - b.t) };
+      } else if (cw && cw.day.date > local.day.date) {
+        day = cw.day;
+      }
+      const history: WaterHistory = { ...(cw?.history ?? {}) };
+      for (const [d, oz] of Object.entries(local.history)) history[d] = Math.max(oz, history[d] ?? 0);
+      const waterDoc: WaterV2 = { plan: pick3(base?.water?.plan, cw?.plan, local.waterPlan), day, history };
+      setNutritionPlanV2(plan);
+      setWaterPlanV2(waterDoc.plan);
+      setWaterDayV2(day);
+      setWaterHistoryV2(history);
+      setNutritionV2Base(cloud);
+      const merged = JSON.stringify({ plan, water: waterDoc });
+      // Push only if the merge added something the cloud lacks.
+      nutritionV2SnapshotRef.current = merged === JSON.stringify({ plan: cloud.plan, water: cw }) ? merged : '';
+      setNutritionV2SyncReady(true);
+    })();
+    return () => {
+      active = false;
+    };
+    // Keyed on user + hydration, like the main pull above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, hydrated, v2Hydrated]);
+
+  useEffect(() => {
+    if (!userId || !hydrated || !nutritionV2SyncReady) return;
+    const doc = {
+      plan: nutritionPlanV2,
+      water: { plan: waterPlanV2, day: waterDayV2, history: waterHistoryV2 },
+    };
+    const current = JSON.stringify(doc);
+    if (current === nutritionV2SnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushNutritionV2(userId, doc)
+        .then((ok) => {
+          if (!ok) return;
+          nutritionV2SnapshotRef.current = current;
+          setNutritionV2Base(doc);
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+    // setNutritionV2Base is stable (usePersistentState).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, hydrated, nutritionV2SyncReady, nutritionPlanV2, waterPlanV2, waterDayV2, waterHistoryV2]);
+
+  // ── Kitchen: pantry + recipes + grocery (nutrition_prefs.kitchen_v2, 0027) ──
+  // Pull is the same three-way merge by id (lib/merge3.ts), so a deletion here
+  // (a finished shop, a removed recipe) stays deleted and one made on another
+  // device arrives. Same failed-pull rule: no pull, no push.
+  const [kitchen, setKitchen, kitchenHydratedOwn] = usePersistentState<Kitchen>(v2Key(KITCHEN_KEY), EMPTY_KITCHEN);
+  const [kitchenBase, setKitchenBase, kitchenBaseHydrated] = usePersistentState<Kitchen | null>(v2Key(`${KITCHEN_KEY}_synced`), null);
+  const kitchenHydrated = kitchenHydratedOwn && kitchenBaseHydrated;
+  const kitchenLatest = useRef(kitchen);
+  useEffect(() => {
+    kitchenLatest.current = kitchen;
+  });
+  const [kitchenSyncReady, setKitchenSyncReady] = useState(false);
+  const kitchenSnapshotRef = useRef('');
+
+  useEffect(() => {
+    setKitchenSyncReady(false);
+    kitchenSnapshotRef.current = '';
+    if (!userId || !hydrated || !kitchenHydrated) return;
+    let active = true;
+    (async () => {
+      const res = await pullKitchen(userId);
+      if (!active || !res) return;
+      const cloud = res.kitchen;
+      const local = kitchenLatest.current;
+      const b = kitchenBase ?? undefined;
+      const id = (x: { id: string | number }) => String(x.id);
+      const merged: Kitchen = cloud
+        ? {
+            pantry: merge3By(b?.pantry, cloud.pantry, local.pantry, id),
+            recipes: merge3By(b?.recipes, cloud.recipes, local.recipes, id),
+            grocery: merge3By(b?.grocery, cloud.grocery, local.grocery, id),
+            basket: merge3Set(b?.basket, cloud.basket, local.basket),
+            planned: merge3Record(b ? (b.planned ?? {}) : undefined, cloud.planned ?? {}, local.planned ?? {}),
+          }
+        : local;
+      setKitchen(merged);
+      if (cloud) setKitchenBase(cloud);
+      const json = JSON.stringify(merged);
+      kitchenSnapshotRef.current = cloud && json === JSON.stringify(cloud) ? json : '';
+      setKitchenSyncReady(true);
+    })();
+    return () => {
+      active = false;
+    };
+    // Keyed on user + hydration, like the main pull above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, hydrated, kitchenHydrated]);
+
+  useEffect(() => {
+    if (!userId || !hydrated || !kitchenSyncReady) return;
+    const current = JSON.stringify(kitchen);
+    if (current === kitchenSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushKitchen(userId, kitchen)
+        .then((ok) => {
+          if (!ok) return;
+          kitchenSnapshotRef.current = current;
+          setKitchenBase(kitchen);
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+    // setKitchenBase is stable (usePersistentState).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, hydrated, kitchenSyncReady, kitchen]);
 
   // ── Mirror demographics up (debounced, echo-guarded, jsonb upsert) ────────
   useEffect(() => {

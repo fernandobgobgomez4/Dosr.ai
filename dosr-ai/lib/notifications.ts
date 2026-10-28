@@ -20,7 +20,7 @@ export const REMINDER_TITLE = 'DOSR-AI';
 export const REMINDER_BODY = 'Time to log your doses.';
 
 // Android notification channel id (required on Android; ignored on iOS).
-const ANDROID_CHANNEL_ID = 'daily-reminder';
+export const ANDROID_CHANNEL_ID = 'daily-reminder';
 
 /**
  * Ask for notification permission. Returns true only when granted. Checks the
@@ -102,18 +102,21 @@ export async function scheduleDailyReminder(
 /**
  * Cancel the daily reminder.
  *
- * Uses cancelAll because there is exactly ONE scheduled notification in the app
- * today. This is SAFE ONLY while the daily reminder is the app's only scheduled
- * notification (verified: no other scheduleNotificationAsync calls exist). If a
- * second notification feature is ever added, switch this to cancel a tracked
- * notification id instead, or cancel-all here will clobber the other feature's
- * notifications. cancel-all (vs an in-memory id) is deliberate: a scheduled
- * notification survives app restarts but an in-memory id would not, so id-only
- * tracking could fail to cancel after a restart and let reminders stack.
+ * Cancels every scheduled notification EXCEPT the water nudges (ids starting
+ * `water-`, lib/waterNudges.ts), which the water screen plans on its own. Read
+ * from the OS's scheduled list rather than an in-memory id on purpose: a
+ * scheduled notification survives app restarts but an in-memory id would not,
+ * so id-only tracking could fail to cancel after a restart and let reminders
+ * stack. A new notification feature gets its own id prefix and is skipped here.
  */
 export async function cancelDailyReminder(): Promise<void> {
   try {
-    await Notifications.cancelAllScheduledNotificationsAsync();
+    const all = await Notifications.getAllScheduledNotificationsAsync();
+    await Promise.all(
+      all
+        .filter((n) => !n.identifier.startsWith('water-'))
+        .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+    );
   } catch {
     // Fail-soft — nothing to do if cancellation fails.
   }
