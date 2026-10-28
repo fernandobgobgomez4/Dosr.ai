@@ -109,9 +109,11 @@ export default function FirstDosePaywall({
   const pw = usePaywallPurchase({ visible, onClose });
   const reduced = useReducedMotion();
 
-  // Entry #1 — the dose just saved (addDose appends; take the newest id to be safe).
+  // Entry #1 — their first dose ever: the one just saved when this opens
+  // after it, the oldest one when it opens from an Upgrade button (10-28: this
+  // is now the only paywall).
   const entry = useMemo(
-    () => (doses.length ? doses.reduce((a, b) => (b.id > a.id ? b : a)) : null),
+    () => (doses.length ? doses.reduce((a, b) => (((b.date || '').localeCompare(a.date || '') || b.id - a.id) < 0 ? b : a)) : null),
     [doses],
   );
   const doseLine = entry ? `${entry.amount ?? ''} ${entry.unit ?? ''}`.trim() : '';
