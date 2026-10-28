@@ -162,8 +162,13 @@ export type ScheduledItem = {
 
 // Derive the compounds scheduled today from active stacks, deduped.
 export function getScheduledToday(protocols: Protocol[]): ScheduledItem[] {
+  return getScheduledOn(protocols, new Date());
+}
+
+// The same, for any day (Home's week organizer reads the whole week).
+export function getScheduledOn(protocols: Protocol[], day: Date): ScheduledItem[] {
   if (!protocols || protocols.length === 0) return [];
-  const today = new Date();
+  const today = day;
   const todayDow = today.getDay();
   const out = new Map<string, ScheduledItem>();
 
