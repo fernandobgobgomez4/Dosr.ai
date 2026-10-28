@@ -101,7 +101,7 @@ export function WaterTide() {
         </View>
       </View>
       <View style={styles.top}>
-        <Text style={[styles.oz, { color: colors.white }]}>
+        <Text style={[styles.oz, { color: WATER }]}>
           {Math.round(totalOz)} <Text style={[styles.ozUnit, { color: colors.mutedHi }]}>/ {Math.round(goalOz)} oz</Text>
         </Text>
         <View style={{ alignItems: 'flex-end' }}>

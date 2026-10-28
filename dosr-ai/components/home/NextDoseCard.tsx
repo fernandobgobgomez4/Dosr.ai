@@ -13,7 +13,6 @@ import { fonts, TYPE } from '../../lib/theme';
 import { useDepth } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { allSiteStatuses, nextSite, SITE_STATE_COLOR, SITE_STATE_LABEL, type InjectionSite } from '../../lib/sites';
-import { parseLocalDate } from '../../lib/dates';
 import { rotationNext, rotationSites, useSiteRotation } from '../../lib/siteRotation';
 import type { ScheduledItem } from '../../lib/streak';
 
@@ -57,90 +56,57 @@ export function NextDoseCard({
   logRef?: React.Ref<View>;
   onLayout?: () => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, accent } = useTheme();
   const depth = useDepth();
-  const { doses } = useAppData();
   const { site, statuses, sites, gender } = useNextSite(next?.compound ?? upcoming?.item.compound);
   const stat = site ? statuses[site.id] : undefined;
 
+  // Text on an accent fill: dark on the light accents, white on Crimson (luminance of the accent's rgb).
+  const [ar, ag, ab] = accent.rgb.split(',').map(Number);
+  const onAccent = 0.2126 * ar + 0.7152 * ag + 0.0722 * ab > 110 ? '#000' : '#fff';
+  const logButton = (
+    <View ref={logRef} onLayout={onLayout} collapsable={false} style={{ marginTop: 14 }}>
+      <Pressable
+        onPress={() => {
+          haptic('medium');
+          onLog(next ? { compound: next.compound, dose: next.dose, siteId: site?.id } : null);
+        }}
+        style={[styles.btn, { backgroundColor: colors.em }]}
+      >
+        <Icon name="plus" size={18} color={onAccent} strokeWidth={2.8} />
+        <Text style={[styles.btnLabel, { color: onAccent }]}>Log a dose</Text>
+      </Pressable>
+    </View>
+  );
+
   if (!next) {
-    // A weekly doser sees this most days, so it counts down to the next dose: when, the last one and where it
-    // went, and the site the rotation will suggest. (10-28: the plain "rest day" card read as empty.)
-    const c = upcoming?.item.compound;
-    const last = c ? [...(doses || [])].filter((d) => d.peptide === c).sort((a, b) => (a.date < b.date ? 1 : -1))[0] : undefined;
-    const lastSite = last?.site ? sites.find((x) => x.id === last.site) : undefined;
-    const sinceLast = last ? Math.max(0, Math.round((Date.now() - parseLocalDate(last.date).getTime()) / 86400000)) : null;
-    const span = upcoming ? Math.min(14, (sinceLast ?? 0) + upcoming.daysAway) : 0;
+    // Compact (dose-states lab B, 10-28): a weekly doser sees this most days, so it stays short and lets the
+    // plate and water lead: a date tile for the next dose, when it is, and Log a dose.
+    const when = upcoming ? new Date(Date.now() + upcoming.daysAway * 86400000) : null;
     return (
-      <View style={[styles.card, depth.card, { borderColor: colors.border }]}>
-        <View style={styles.head}>
-          <Text style={[TYPE.kicker, { color: colors.em }]}>{doneToday ? 'All done today' : upcoming ? 'Next dose' : 'Rest day'}</Text>
-          {upcoming && <Text style={[styles.sub, { color: colors.mutedHi, marginTop: 0 }]}>{upcoming.label}</Text>}
-        </View>
-        {upcoming ? (
-          <>
-            <Text style={[styles.big, { color: colors.white }]} numberOfLines={1}>
-              {upcoming.item.compound}
+      <View style={[styles.card, depth.card, { borderColor: colors.border, padding: 14 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {when && (
+            <View style={[styles.tile, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}>
+              <Text style={[styles.tileDay, { color: colors.em }]}>
+                {when.toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase()}
+              </Text>
+              <Text style={[styles.tileNum, { color: colors.white }]}>{when.getDate()}</Text>
+            </View>
+          )}
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={[TYPE.kicker, { color: colors.mutedHi }]}>{doneToday ? 'All done today' : 'No dose today'}</Text>
+            <Text style={[styles.compactLine, { color: colors.white }]} numberOfLines={1}>
+              {upcoming ? `${upcoming.item.compound} ${upcoming.daysAway === 1 ? 'tomorrow' : `on ${upcoming.label}`}` : 'Nothing scheduled'}
             </Text>
-            <Text style={[styles.sub, { color: colors.mutedHi }]}>
-              in {upcoming.daysAway} {upcoming.daysAway === 1 ? 'day' : 'days'}
-              {upcoming.item.stackName ? ` · ${upcoming.item.stackName}` : ''}
-            </Text>
-            {span > 1 && (
-              <View style={styles.marks} accessibilityLabel={`${span - upcoming.daysAway} of ${span} days since the last dose`}>
-                {Array.from({ length: span }, (_, i) => {
-                  const done = i < span - upcoming.daysAway;
-                  const isNext = i === span - 1;
-                  return (
-                    <View
-                      key={i}
-                      style={[styles.mark, { backgroundColor: done ? colors.em : isNext ? 'transparent' : colors.border, borderColor: isNext ? colors.em : 'transparent' }]}
-                    />
-                  );
-                })}
-              </View>
-            )}
-            {last && (
-              <Text style={[styles.lastLine, { color: colors.mutedHi }]} numberOfLines={1}>
-                Last: {parseLocalDate(last.date).toLocaleDateString(undefined, { weekday: 'long' })}
-                {lastSite ? ` · ${lastSite.name}` : ''}
+            {upcoming && (
+              <Text style={[styles.sub, { color: colors.mutedHi, marginTop: 2 }]}>
+                in {upcoming.daysAway} {upcoming.daysAway === 1 ? 'day' : 'days'}
               </Text>
             )}
-            {site && (
-              <View style={[styles.site, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <View style={styles.fig}>
-                  <BodyMap view={site.view} gender={gender} sites={sites} statuses={statuses} selectedId={site.id} height={112} />
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={[TYPE.kicker, { color: colors.mutedHi, fontSize: 9 }]}>Next site</Text>
-                  <Text style={[styles.siteName, { color: colors.white }]} numberOfLines={2}>
-                    {site.name}
-                  </Text>
-                  {stat && (
-                    <Text style={[styles.siteState, { color: SITE_STATE_COLOR[stat.state] }]}>
-                      {SITE_STATE_LABEL[stat.state]}
-                      {stat.daysAgo != null && stat.state !== 'today' ? ` · rested ${stat.daysAgo} d` : ''}
-                    </Text>
-                  )}
-                </View>
-              </View>
-            )}
-          </>
-        ) : (
-          <Text style={[styles.big, { color: colors.white, fontSize: 24 }]}>Nothing scheduled</Text>
-        )}
-        <View ref={logRef} onLayout={onLayout} collapsable={false} style={{ marginTop: 14 }}>
-          <Pressable
-            onPress={() => {
-              haptic('light');
-              onLog(null);
-            }}
-            style={[styles.secBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-          >
-            <Icon name="plus" size={16} color={colors.white} strokeWidth={2.6} />
-            <Text style={[styles.secLabel, { color: colors.white }]}>Log a dose anyway</Text>
-          </Pressable>
+          </View>
         </View>
+        {logButton}
       </View>
     );
   }
@@ -182,18 +148,7 @@ export function NextDoseCard({
         </View>
       )}
 
-      <View ref={logRef} onLayout={onLayout} collapsable={false} style={{ marginTop: 14 }}>
-        <Pressable
-          onPress={() => {
-            haptic('medium');
-            onLog({ compound: next.compound, dose: next.dose, siteId: site?.id });
-          }}
-          style={[styles.btn, { backgroundColor: colors.em }]}
-        >
-          <Icon name="plus" size={18} color="#000" strokeWidth={2.8} />
-          <Text style={styles.btnLabel}>Log dose</Text>
-        </Pressable>
-      </View>
+      {logButton}
     </View>
   );
 }
@@ -207,13 +162,12 @@ const styles = StyleSheet.create({
   sub: { fontSize: 11.5, fontFamily: fonts.mono, marginTop: 4 },
   site: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, padding: 8, paddingRight: 12, borderRadius: 13, borderWidth: 1 },
   fig: { width: 56, height: 112, borderRadius: 9, overflow: 'hidden' },
-  marks: { flexDirection: 'row', gap: 4, marginTop: 12 },
-  mark: { flex: 1, height: 6, borderRadius: 3, borderWidth: 1.5 },
-  lastLine: { fontSize: 11.5, fontFamily: fonts.mono, marginTop: 10 },
   siteName: { fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold, marginTop: 3 },
   siteState: { fontSize: 11, fontFamily: fonts.mono, marginTop: 3 },
   btn: { height: 50, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   btnLabel: { fontSize: 16, fontWeight: '900', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.3 },
-  secBtn: { height: 44, borderRadius: 12, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  secLabel: { fontSize: 14, fontWeight: '800', fontFamily: fonts.bold },
+  tile: { width: 46, height: 52, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  tileDay: { fontSize: 9, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.7 },
+  tileNum: { fontSize: 20, lineHeight: 22, fontWeight: '800', fontFamily: fonts.bold },
+  compactLine: { fontSize: 17, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.3, marginTop: 3 },
 });

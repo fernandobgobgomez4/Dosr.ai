@@ -304,7 +304,7 @@ export default function HomeScreen() {
             {dayName} · {greeting.toLowerCase()}
           </Text>
           <Text
-            style={{ fontSize: 22, lineHeight: 26, fontWeight: '800', fontFamily: fonts.bold, color: colors.white, letterSpacing: -0.66, marginTop: 4 }}
+            style={{ fontSize: 22, lineHeight: 26, fontWeight: '800', fontFamily: fonts.bold, color: colors.em, letterSpacing: -0.66, marginTop: 4 }}
           >
             {line}
           </Text>
@@ -330,7 +330,7 @@ export default function HomeScreen() {
               </View>
               <View ref={logdoseWrapRef} onLayout={measureTargets} collapsable={false} style={{ marginTop: 8 }}>
                 <Pressable onPress={() => openLog(null)} style={{ height: 40, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontSize: 13, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Log a dose without a stack</Text>
+                  <Text style={{ fontSize: 13, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Log a dose</Text>
                 </Pressable>
               </View>
             </View>

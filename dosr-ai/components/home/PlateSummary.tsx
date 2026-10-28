@@ -34,7 +34,7 @@ export function PlateSummary() {
       <View style={styles.row}>
         <PlateCard target={targets} eaten={eaten} width={172} stickers={stickersOf(items, 3)} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[styles.left, { color: colors.white }]}>{Math.abs(left).toLocaleString()}</Text>
+          <Text style={[styles.left, { color: colors.em }]}>{Math.abs(left).toLocaleString()}</Text>
           <Text style={[styles.leftUnit, { color: colors.mutedHi }]}>{left >= 0 ? 'kcal left' : 'kcal over'}</Text>
           <View style={styles.macros}>
             {MACROS.map((m) => {
@@ -61,7 +61,7 @@ export function PlateSummary() {
         <Text style={[styles.next, { color: colors.text }]} numberOfLines={1}>
           {next ? (
             <>
-              Next: <Text style={{ color: colors.white, fontWeight: '800' }}>{next.label}</Text> · {timeLabel(next.time)}
+              Next: <Text style={{ color: colors.em, fontWeight: '800' }}>{next.label}</Text> · {timeLabel(next.time)}
             </>
           ) : (
             'All meals logged'

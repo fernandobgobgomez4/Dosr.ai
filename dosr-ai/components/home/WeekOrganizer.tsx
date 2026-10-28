@@ -1,6 +1,6 @@
 // This week — Home v2's pill organizer (home lab, 10-28). Seven compartments,
 // Monday to Sunday: a pip per scheduled dose (filled when logged, amber when a
-// past one was missed), a small dumbbell on training days, and today's lid
+// past one was missed shows an X), a small grey dumbbell on training days, and today's lid
 // lifted. The Stacks link (a tour target) sits in its header.
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -22,6 +22,15 @@ function Dumbbell({ color }: { color: string }) {
   return (
     <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round">
       <Path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11" />
+    </Svg>
+  );
+}
+
+/** A missed dose: an X in the pip's place. */
+function Missed({ color }: { color: string }) {
+  return (
+    <Svg width={8} height={8} viewBox="0 0 8 8">
+      <Path d="M1 1 L7 7 M7 1 L1 7" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
     </Svg>
   );
 }
@@ -83,22 +92,21 @@ export function WeekOrganizer({ onStacks, stacksRef, onLayout }: { onStacks: () 
             >
               <Text style={[styles.lidText, { color: d.today ? colors.em : colors.mutedHi }]}>{d.label}</Text>
             </View>
-            <View style={styles.liftSlot}>{d.training && <Dumbbell color={d.today ? colors.em : colors.mutedHi} />}</View>
+            <View style={styles.liftSlot}>{d.training && <Dumbbell color={colors.mutedHi} />}</View>
             <View style={styles.pips}>
               {d.pips.length === 0 ? (
                 <Text style={[styles.rest, { color: colors.muted }]}>rest</Text>
               ) : (
-                d.pips.slice(0, 4).map((on, k) => (
-                  <View
-                    key={k}
-                    style={[
-                      styles.pip,
-                      on
-                        ? { backgroundColor: colors.em, borderColor: colors.em }
-                        : { borderColor: d.past ? MISSED : colors.muted },
-                    ]}
-                  />
-                ))
+                d.pips.slice(0, 4).map((on, k) =>
+                  !on && d.past ? (
+                    <Missed key={k} color={MISSED} />
+                  ) : (
+                    <View
+                      key={k}
+                      style={[styles.pip, on ? { backgroundColor: colors.em, borderColor: colors.em } : { borderColor: colors.muted }]}
+                    />
+                  ),
+                )
               )}
             </View>
             <Text style={[styles.day, { color: d.today ? colors.em : colors.muted }]}>{d.n}</Text>
@@ -111,7 +119,7 @@ export function WeekOrganizer({ onStacks, stacksRef, onLayout }: { onStacks: () 
           <Text style={[styles.keyText, { color: colors.mutedHi }]}>Logged</Text>
         </View>
         <View style={styles.key}>
-          <View style={[styles.pip, { borderColor: MISSED }]} />
+          <Missed color={MISSED} />
           <Text style={[styles.keyText, { color: colors.mutedHi }]}>Missed</Text>
         </View>
         <View style={styles.key}>
