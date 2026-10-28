@@ -921,7 +921,8 @@ function InsightCard({ marker, value }: { marker: EnrichedMarker; value: number 
 
 // ── Bloodwork — full screen content
 function BloodworkView() {
-  const { colors } = useTheme();
+  const { colors, accentKey } = useTheme();
+  const onAccent = accentKey === 'rose' ? '#fff' : '#000';
   // bloodworkDraws lives in AppDataContext now so the Supabase mirror can
   // observe + sync it (same AsyncStorage key as before).
   const { bloodworkDraws: draws, setBloodworkDraws: setDraws } = useAppData();
@@ -1016,39 +1017,6 @@ function BloodworkView() {
 
   return (
     <View style={{ gap: 12 }}>
-      {/* Action row: Upload centered */}
-      <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
-        <Pressable
-          onPress={() => {
-            haptic('light');
-            setShowUpload(true);
-          }}
-          style={{
-            backgroundColor: colors.em,
-            borderRadius: 10,
-            paddingVertical: 12,
-            paddingHorizontal: 16,
-            minHeight: 44,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 5,
-          }}
-        >
-          <Icon name="save" size={13} color="#000" strokeWidth={2.5} />
-          <Text
-            style={{
-              fontSize: 11.5,
-              fontWeight: '800',
-              fontFamily: fonts.bold,
-              color: '#000',
-              letterSpacing: -0.115,
-            }}
-          >
-            Upload
-          </Text>
-        </Pressable>
-      </View>
-
       {/* 4-tab strip */}
       <View
         style={{
@@ -1095,6 +1063,82 @@ function BloodworkView() {
           );
         })}
       </View>
+
+      {/* Your uploads: Upload first, then every draw oldest → newest, one row */}
+      {sortedDraws.length > 0 && (
+        <View style={{ gap: 8 }}>
+          <Text style={kicker}>Your uploads</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 6, alignItems: 'stretch', paddingRight: 4 }}
+          >
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                setShowUpload(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Upload a lab"
+              style={{
+                backgroundColor: colors.em,
+                borderRadius: 10,
+                paddingVertical: 9,
+                paddingHorizontal: 13,
+                minHeight: 44,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+              }}
+            >
+              <Icon name="plus" size={13} color={onAccent} strokeWidth={2.6} />
+              <Text style={{ fontSize: 11.5, fontWeight: '800', fontFamily: fonts.bold, color: onAccent }}>Upload</Text>
+            </Pressable>
+            {sortedDraws.map((d, i) => {
+              const locked = i < lockBefore;
+              if (locked) {
+                // Visible-but-locked draw: label/date obscured, tap → paywall.
+                return (
+                  <Pressable
+                    key={d.id}
+                    onPress={() => {
+                      haptic('light');
+                      presentPaywall();
+                    }}
+                    style={{
+                      backgroundColor: colors.card,
+                      ...CARD_DEPTH,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      borderRadius: 10,
+                      paddingVertical: 7,
+                      paddingHorizontal: 11,
+                      opacity: 0.55,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minWidth: 56,
+                    }}
+                  >
+                    <Text style={{ fontSize: 14 }}>🔒</Text>
+                    <View style={{ height: 7, width: 30, borderRadius: 4, backgroundColor: colors.sub, marginTop: 4 }} />
+                  </Pressable>
+                );
+              }
+              return (
+                <OverviewDrawChip
+                  key={d.id}
+                  draw={d}
+                  selected={drawIdx === i}
+                  onPress={() => {
+                    haptic('tick');
+                    setDrawIdx(i);
+                  }}
+                />
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
 
       {/* Empty state if no draws */}
       {sortedDraws.length === 0 ? (
@@ -1177,55 +1221,6 @@ function BloodworkView() {
           {/* ── OVERVIEW ─────────────────────────────────────────────── */}
           {tab === 'overview' && (
             <>
-              {/* Draw selector — centered chips that wrap into rows */}
-              <Animated.View entering={FadeInDown.duration(360).delay(0)}>
-              <View
-                style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, paddingBottom: 2 }}
-              >
-                {sortedDraws.map((d, i) => {
-                  const locked = i < lockBefore;
-                  if (locked) {
-                    // Visible-but-locked draw: label/date obscured, tap → paywall.
-                    return (
-                      <Pressable
-                        key={d.id}
-                        onPress={() => {
-                          haptic('light');
-                          presentPaywall();
-                        }}
-                        style={{
-                          backgroundColor: colors.card,
-                          ...CARD_DEPTH,
-                          borderWidth: 1,
-                          borderColor: colors.border,
-                          borderRadius: 10,
-                          paddingVertical: 7,
-                          paddingHorizontal: 11,
-                          opacity: 0.55,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          minWidth: 56,
-                        }}
-                      >
-                        <Text style={{ fontSize: 14 }}>🔒</Text>
-                        <View style={{ height: 7, width: 30, borderRadius: 4, backgroundColor: colors.sub, marginTop: 4 }} />
-                      </Pressable>
-                    );
-                  }
-                  return (
-                    <OverviewDrawChip
-                      key={d.id}
-                      draw={d}
-                      selected={drawIdx === i}
-                      onPress={() => {
-                        haptic('tick');
-                        setDrawIdx(i);
-                      }}
-                    />
-                  );
-                })}
-              </View>
-              </Animated.View>
 
               {/* Free-tier wall affordance — only when older draws are actually locked. */}
               {entitlementsKnown && !isPaid && sortedDraws.length > FREE_DRAW_LIMIT && (
