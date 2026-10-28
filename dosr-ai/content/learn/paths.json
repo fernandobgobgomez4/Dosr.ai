@@ -29,14 +29,12 @@
     "id": "nutrition",
     "title": "Nutrition",
     "icon": "heart",
-    "blurb": "Your calorie number, protein, building a plate and reading a label.",
-    "held": "After the nutrition rework"
+    "blurb": "Your calorie number, protein, building a plate and reading a label."
   },
   {
     "id": "hydration",
     "title": "Hydration",
     "icon": "droplet",
-    "blurb": "How much to drink, and whether coffee counts.",
-    "held": "After the nutrition rework"
+    "blurb": "How much to drink, and whether coffee counts."
   }
 ]
