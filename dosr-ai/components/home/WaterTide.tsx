@@ -62,7 +62,8 @@ export function WaterTide() {
   const done = totalOz >= goalOz && goalOz > 0;
   const behindN = Math.round(behindOz);
   const behind = !done && behindN >= 1;
-  const addOz = plan.buttons?.[0]?.oz ?? 8;
+  // Home steps by the SMALLEST water button (the first is often a 24 oz bottle; too big a step here).
+  const addOz = plan.buttons?.length ? Math.min(...plan.buttons.map((b) => b.oz).filter((x) => x > 0)) || 8 : 8;
 
   // A small slosh when a drink is logged.
   const slosh = useSharedValue(0);

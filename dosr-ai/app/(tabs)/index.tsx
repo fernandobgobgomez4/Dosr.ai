@@ -219,14 +219,19 @@ export default function HomeScreen() {
     }
   };
 
-  // When nothing is left today: the next day with a dose, as "Tomorrow" / "Friday".
-  const nextDayLabel = useMemo(() => {
+  // When nothing is left today: the next scheduled dose (up to two weeks out), for the countdown card.
+  const upcoming = useMemo(() => {
     if (!protocols || protocols.length === 0) return null;
     const now = new Date();
-    for (let i = 1; i <= 7; i++) {
+    for (let i = 1; i <= 14; i++) {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
-      if (getScheduledOn(protocols, d).length > 0)
-        return i === 1 ? 'Tomorrow' : d.toLocaleDateString(undefined, { weekday: 'long' });
+      const items = getScheduledOn(protocols, d);
+      if (items.length > 0)
+        return {
+          item: items[0],
+          daysAway: i,
+          label: i === 1 ? 'Tomorrow' : d.toLocaleDateString(undefined, { weekday: 'long' }),
+        };
     }
     return null;
   }, [protocols]);
@@ -332,7 +337,8 @@ export default function HomeScreen() {
           ) : (
             <NextDoseCard
               next={next}
-              stackDayLabel={scheduled.length > 0 ? nextDayLabel : null}
+              upcoming={upcoming}
+              doneToday={scheduled.length > 0}
               onLog={(p) => openLog(p)}
               logRef={logdoseWrapRef}
               onLayout={measureTargets}
