@@ -28,7 +28,6 @@ import { TourProvider, TourOverlay } from '../components/TourOverlay';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Splash } from '../components/Splash';
 import { TabBar } from '../components/TabBar';
-import Paywall from '../components/Paywall';
 import FirstDosePaywall from '../components/FirstDosePaywall';
 import ProWelcome from '../components/ProWelcome';
 import { UpdateNudge } from '../components/UpdateNudge';
@@ -251,7 +250,6 @@ function ReminderRearm() {
 function RootPaywall() {
   const {
     paywallVisible,
-    paywallVariant,
     dismissPaywall,
     isPaid,
     welcomeVisible,
@@ -265,11 +263,8 @@ function RootPaywall() {
   }, [isPaid, paywallVisible, presentWelcome]);
   return (
     <>
-      <Paywall visible={paywallVisible && paywallVariant === 'default'} onClose={dismissPaywall} />
-      <FirstDosePaywall
-        visible={paywallVisible && paywallVariant === 'first-dose'}
-        onClose={dismissPaywall}
-      />
+      {/* One paywall for every entry point since 10-28: the personal sheet. */}
+      <FirstDosePaywall visible={paywallVisible} onClose={dismissPaywall} />
       <ProWelcome visible={welcomeVisible} onClose={dismissWelcome} />
     </>
   );
