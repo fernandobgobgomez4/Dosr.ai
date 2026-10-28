@@ -33,6 +33,7 @@ import { useWater } from '../lib/water';
 import { useNutrition } from '../lib/nutritionPlan';
 import { localDateStr } from '../lib/dates';
 import { sessionBest1RM } from '../lib/lifts';
+import { playSound, setSoundsEnabled, type SoundName } from '../lib/sound';
 
 const IMG = {
   'peek-neutral': require('../assets/mascot/peek-neutral.png'),
@@ -115,6 +116,9 @@ type PandaCtx = {
   /** A tap while he sulks: a small shrug, nothing opens. */
   shrug: () => void;
   shrugId: number;
+  /** Soft sounds on reactions and logs (Settings, default on). */
+  sounds: boolean;
+  setSounds: (v: boolean) => void;
 };
 
 const Ctx = createContext<PandaCtx | null>(null);
@@ -122,14 +126,19 @@ export const usePanda = () => useContext(Ctx);
 
 export function PandaProvider({ children }: { children: React.ReactNode }) {
   const [calm, setCalm] = usePersistentState<boolean>('mascotCalm', false);
+  const [sounds, setSounds] = usePersistentState<boolean>('soundsOn', true);
+  useEffect(() => setSoundsEnabled(sounds), [sounds]);
   const [reduced, setReduced] = useState(false);
   const [playing, setPlaying] = useState<Reaction | null>(null);
   const [playId, setPlayId] = useState(0);
   const [asleep, setAsleep] = useState(false);
   const [sulking, setSulking] = useState(false);
   const [shrugId, setShrugId] = useState(0);
-  const shrug = useCallback(() => setShrugId((n) => n + 1), []);
-  const queue = useRef<Reaction[]>([]);
+  const shrug = useCallback(() => {
+    playSound('shrug');
+    setShrugId((n) => n + 1);
+  }, []);
+  const queue = useRef<{ r: Reaction; sound: SoundName }[]>([]);
   const busy = useRef(false);
   const last = useRef<Partial<Record<string, number>>>({});
   const lastWater = useRef(0);
@@ -166,7 +175,8 @@ export function PandaProvider({ children }: { children: React.ReactNode }) {
     }
     busy.current = true;
     setAsleep(false);
-    setPlaying(next);
+    playSound(next.sound);
+    setPlaying(next.r);
     setPlayId((n) => n + 1);
   }, []);
 
@@ -194,15 +204,17 @@ export function PandaProvider({ children }: { children: React.ReactNode }) {
       if (r.kind === 'none') return;
       haptic(event === 'pr' ? 'medium' : 'light');
       if (queue.current.length >= 2) return; // max two waiting; extras drop
-      queue.current.push(r);
+      const sound: SoundName =
+        event === 'pr' ? 'pr' : event === 'goal' ? 'chime' : event === 'water' ? 'sip' : key === 'meal-first' ? 'patter' : event === 'meal' ? 'munch' : 'pop';
+      queue.current.push({ r, sound });
       if (!busy.current) playNext();
     },
     [calm, playNext],
   );
 
   const value = useMemo<PandaCtx>(
-    () => ({ triggerMascot, playing, playId, sulking, calm, setCalm, reduced, poke, asleep, done: playNext, shrug, shrugId }),
-    [triggerMascot, playing, playId, sulking, calm, setCalm, reduced, poke, asleep, playNext, shrug, shrugId],
+    () => ({ triggerMascot, playing, playId, sulking, calm, setCalm, reduced, poke, asleep, done: playNext, shrug, shrugId, sounds, setSounds }),
+    [triggerMascot, playing, playId, sulking, calm, setCalm, reduced, poke, asleep, playNext, shrug, shrugId, sounds, setSounds],
   );
 
   return (
@@ -458,7 +470,12 @@ function Run({ width, reduced, onDone }: { width: number; reduced: boolean; onDo
       withDelay(EAT_MS, withTiming(0, { duration: RUN_MS, easing: Easing.inOut(Easing.quad) }, (f) => f && runOnJS(onDone)())),
     );
     for (let k = 1; k <= 6; k++) timers.push(setTimeout(() => setPrints((ps) => [...ps, { id: k, x: (far * k) / 7 }]), (RUN_MS * k) / 7));
-    timers.push(setTimeout(() => setPhase('eat'), RUN_MS));
+    timers.push(
+      setTimeout(() => {
+        setPhase('eat');
+        playSound('munch');
+      }, RUN_MS),
+    );
     timers.push(setTimeout(() => setPhase('back'), RUN_MS + EAT_MS));
     return () => timers.forEach(clearTimeout);
     // One run per mount.

@@ -522,6 +522,31 @@ export default function SettingsScreen() {
             </View>
             <Toggle on={!!panda?.calm} onToggle={() => panda?.setCalm(!panda.calm)} />
           </View>
+          <View
+            style={{
+              backgroundColor: colors.card,
+              ...CARD_DEPTH,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 14,
+              paddingVertical: 12,
+              paddingHorizontal: 13,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              marginTop: 8,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+                Sounds
+              </Text>
+              <Text style={{ fontSize: 11, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
+                Soft sounds when you log something and when the mascot reacts. Follows your silent switch.
+              </Text>
+            </View>
+            <Toggle on={panda?.sounds ?? true} onToggle={() => panda?.setSounds(!panda.sounds)} />
+          </View>
           <Text
             style={{
               fontSize: 10.5,

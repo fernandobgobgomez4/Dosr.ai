@@ -18,6 +18,7 @@
 import { useMemo } from 'react';
 import { useCelebrate } from './Celebration';
 import { useMascot, type MascotPose } from './Mascot';
+import { playSound } from '../lib/sound';
 import { haptic } from '../lib/haptics';
 import type { IconName } from './Icon';
 
@@ -53,6 +54,7 @@ export function useWinFeedback() {
       // Routine win — the Shutter toast. It fires the haptic itself, on the
       // frame the logo completes.
       small(opts: WinOpts = {}) {
+        playSound('logged');
         celebrate({
           level: 'shutter',
           title: opts.title ?? 'Logged',
@@ -64,6 +66,7 @@ export function useWinFeedback() {
 
       // Earned win — Ring → Shutter + cheer. Haptic fires as the ring closes.
       milestone(opts: WinOpts = {}) {
+        playSound('logged');
         celebrate({
           level: 'ring',
           title: opts.title ?? 'Nice work!',
