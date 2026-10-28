@@ -276,8 +276,8 @@ export default function HomeScreen() {
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <DosrLogo size={26} />
-            <DosrWordmark size={14} />
+            <DosrLogo size={26} accent={colors.em} />
+            <DosrWordmark size={14} accent={colors.em} />
           </View>
           <View ref={streakWrapRef} onLayout={measureTargets} collapsable={false}>
             <StreakChip

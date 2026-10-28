@@ -485,7 +485,7 @@ export function Stepper({ value, onMinus, onPlus, color, size = 34, minWidth = 4
 // ── Bars ─────────────────────────────────────────────────────────────────────
 /**
  * A progress bar as the canvas draws it: dark track, filled bar with a faint
- * white stripe along its top, and an optional white pace line with a "now" tag.
+ * white stripe along its top, and an optional accent pace line with a "now" tag.
  */
 export function Bar({
   pct,
@@ -498,7 +498,7 @@ export function Bar({
   pct: number;
   color: string;
   height?: number;
-  /** 0..1 along the track; draws the white line + tag. */
+  /** 0..1 along the track; draws the accent line + tag. */
   pace?: number | null;
   paceTag?: string;
   style?: ViewStyle;
@@ -515,9 +515,9 @@ export function Bar({
       </View>
       {showPace && (
         <>
-          <View style={{ position: 'absolute', left: `${pace * 100}%`, top: -5, bottom: -5, width: 3, marginLeft: -1.5, borderRadius: 2, backgroundColor: k.white }} />
-          <View style={{ position: 'absolute', left: `${pace * 100}%`, top: -24, transform: [{ translateX: -16 }], width: 32, height: 16, borderRadius: 8, backgroundColor: k.white, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: 9.5, ...BOLD, color: A.ink }}>{paceTag}</Text>
+          <View style={{ position: 'absolute', left: `${pace * 100}%`, top: -5, bottom: -5, width: 5, marginLeft: -2.5, borderRadius: 3, borderWidth: 1, borderColor: k.tile, backgroundColor: k.accent }} />
+          <View style={{ position: 'absolute', left: `${pace * 100}%`, top: -24, transform: [{ translateX: -16 }], width: 32, height: 16, borderRadius: 8, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 9.5, ...BOLD, color: k.onAccent }}>{paceTag}</Text>
           </View>
         </>
       )}

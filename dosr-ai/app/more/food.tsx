@@ -165,7 +165,7 @@ export default function NutritionToday() {
             <View style={{ gap: 2 }}>
               <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>{past ? `Calories · ${dayWord}` : 'Calories today'}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-                <Text style={{ fontSize: 44, lineHeight: 46, ...BOLD, color: k.white, letterSpacing: -2 }}>{round(eaten.cal).toLocaleString()}</Text>
+                <Text style={{ fontSize: 44, lineHeight: 46, ...BOLD, color: k.accent, letterSpacing: -2 }}>{round(eaten.cal).toLocaleString()}</Text>
                 <Text style={{ fontSize: 15, ...BOLD, color: A.muted }}>/ {round(targets.cal).toLocaleString()}</Text>
               </View>
             </View>
