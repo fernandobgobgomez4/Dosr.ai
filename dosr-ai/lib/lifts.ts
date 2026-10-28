@@ -199,7 +199,7 @@ export const LIFT_EXERCISES: LiftExercise[] = [
   { id: 'bbpreacher', l: 'Barbell Preacher Curl', cat: 'pull', muscle: 'Biceps', equip: 'barbell' },
 
   // ── Legs (extras) ────────────────────────────────────────────────────────
-  { id: 'sumosq', l: 'Sumo Squat', cat: 'legs', muscle: 'Quads', equip: 'barbell' },
+  { id: 'sumosq', l: 'Sumo Squat', cat: 'legs', muscle: 'Quads', equip: 'dumbbell' },
   { id: 'pausesq', l: 'Pause Squat', cat: 'legs', muscle: 'Quads', equip: 'barbell' },
   { id: 'boxsq', l: 'Box Squat', cat: 'legs', muscle: 'Quads', equip: 'barbell' },
   { id: 'smithsq', l: 'Smith Machine Squat', cat: 'legs', muscle: 'Quads', equip: 'machine' },
