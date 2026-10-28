@@ -27,6 +27,12 @@ import orderYourWorkout from '../../content/learn/lessons/order-your-workout.jso
 import progressiveOverload from '../../content/learn/lessons/progressive-overload.json';
 import setsRepsRest from '../../content/learn/lessons/sets-reps-rest.json';
 import twiceAWeek from '../../content/learn/lessons/twice-a-week.json';
+import yourCalorieNumber from '../../content/learn/lessons/your-calorie-number.json';
+import proteinPerDay from '../../content/learn/lessons/protein-per-day.json';
+import buildAPlate from '../../content/learn/lessons/build-a-plate.json';
+import servingSizes from '../../content/learn/lessons/serving-sizes.json';
+import howMuchWater from '../../content/learn/lessons/how-much-water.json';
+import doesCoffeeCount from '../../content/learn/lessons/does-coffee-count.json';
 
 // A new bundled lesson is one import above and one entry here.
 const BUNDLED_RAW: unknown[] = [
@@ -41,6 +47,12 @@ const BUNDLED_RAW: unknown[] = [
   twiceAWeek,
   choosingASplit,
   backToBack,
+  yourCalorieNumber,
+  proteinPerDay,
+  buildAPlate,
+  servingSizes,
+  howMuchWater,
+  doesCoffeeCount,
 ];
 
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;

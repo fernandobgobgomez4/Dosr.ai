@@ -30,5 +30,13 @@
   "split": {
     "meaning": "How you divide your training across the week, like Upper / Lower or Push / Pull / Legs.",
     "lesson": "choosing-a-split"
+  },
+  "maintenance": {
+    "meaning": "About how many calories you burn in a day. Eat this much and your weight holds steady.",
+    "lesson": "your-calorie-number"
+  },
+  "macros": {
+    "meaning": "Short for macronutrients: protein, carbs and fat, the three things food's calories come from.",
+    "lesson": "build-a-plate"
   }
 }

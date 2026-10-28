@@ -1,0 +1,32 @@
+{
+  "id": "serving-sizes",
+  "path": "nutrition",
+  "order": 4,
+  "title": "Serving sizes and labels",
+  "summary": "Why the label's serving and your spoonful are rarely the same.",
+  "minutes": 1,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Every number on a label is for one serving",
+      "body": "Read the serving size first. The calories, protein, carbs and fat underneath all describe that amount, not the whole package."
+    },
+    {
+      "type": "scale",
+      "title": "Peanut butter says 2 tbsp is 190 calories. You use one big spoonful from the drawer. What did you have?",
+      "options": [
+        { "label": "Less", "title": "Usually not", "body": "A drawer spoon heaped with peanut butter is rarely smaller than a measuring tablespoon." },
+        { "label": "About 2 tbsp", "title": "Often right", "body": "A heaped spoon is often close to the full serving.", "sweet": true },
+        { "label": "No idea", "title": "Weigh it once", "body": "Put the jar on a kitchen scale, take a spoonful, and see how much it dropped. After one try your eye gets much better.", "sweet": true }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "Log what you ate, in your words",
+      "body": "Quick log understands \"1 tbsp\", \"1/2 cup\" or \"180 g\", and the barcode scanner reads the label for you."
+    }
+  ],
+  "action": { "kind": "open", "label": "Try Quick log", "route": "/more/quick-log", "done": "Opened Quick log" },
+  "source": "FDA, Nutrition Facts label rules (21 CFR 101.9); USDA FoodData Central"
+}

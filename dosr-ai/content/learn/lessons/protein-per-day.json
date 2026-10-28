@@ -1,0 +1,33 @@
+{
+  "id": "protein-per-day",
+  "path": "nutrition",
+  "order": 2,
+  "title": "How much protein?",
+  "summary": "The daily range that supports muscle when you lift.",
+  "minutes": 1,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Count it per pound of body weight",
+      "body": "Protein needs scale with your size, so the useful number is grams per pound you weigh, eaten across the day."
+    },
+    {
+      "type": "slider",
+      "title": "Protein per pound of body weight, per day",
+      "min": 0.2,
+      "max": 1.4,
+      "step": 0.1,
+      "start": 0.8,
+      "unit": "g / lb",
+      "zones": [
+        { "upTo": 0.4, "label": "Floor", "title": "The general minimum", "body": "About 0.36 g per lb is the everyday minimum for adults. It isn't set with lifting in mind." },
+        { "upTo": 0.6, "label": "Some", "title": "Better, not quite there", "body": "More than the minimum, but under the range studies find best for building muscle." },
+        { "upTo": 1.0, "label": "Typical", "title": "Where lifters do best", "body": "About 0.7 to 1.0 g per lb is the range most research supports when you train. Your plan sits here." },
+        { "upTo": 1.4, "label": "High", "title": "Fine, but not extra muscle", "body": "Above about 1 g per lb, the extra doesn't seem to build more. It can still help you feel full on a cut." }
+      ]
+    }
+  ],
+  "action": { "kind": "open", "label": "See my protein target", "route": "/more/nutrition-goals", "done": "Opened your goals" },
+  "source": "Morton et al., 2018, Br J Sports Med (protein and resistance training meta-analysis); Jäger et al., 2017, J Int Soc Sports Nutr (ISSN position stand); NASEM 2005 DRIs (the 0.8 g/kg minimum)"
+}
