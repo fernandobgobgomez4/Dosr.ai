@@ -88,7 +88,52 @@
         }
       ],
       "expo-notifications",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-alternate-app-icons",
+        [
+        {
+          "name": "Emerald",
+          "ios": "./assets/images/app-icons/emerald-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/emerald-android-fg.png",
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "name": "Violet",
+          "ios": "./assets/images/app-icons/violet-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/violet-android-fg.png",
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "name": "Cyan",
+          "ios": "./assets/images/app-icons/cyan-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/cyan-android-fg.png",
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "name": "Amber",
+          "ios": "./assets/images/app-icons/amber-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/amber-android-fg.png",
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "name": "Crimson",
+          "ios": "./assets/images/app-icons/crimson-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/crimson-android-fg.png",
+            "backgroundColor": "#000000"
+          }
+        }
+        ]
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

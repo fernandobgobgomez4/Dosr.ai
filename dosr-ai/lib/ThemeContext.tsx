@@ -8,6 +8,7 @@
 import React, { createContext, useCallback, useContext, useMemo } from 'react';
 import { View } from 'react-native';
 import { usePersistentState } from './storage';
+import { setAppIconForAccent } from './appIcon';
 import {
   C,
   ACCENTS,
@@ -39,7 +40,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   );
   const [themeKey, setThemeKeyRaw, themeHydrated] = usePersistentState<ThemeKey>('theme', 'dark');
 
-  const setAccentKey = useCallback((k: AccentKey) => setAccentKeyRaw(k), [setAccentKeyRaw]);
+  const setAccentKey = useCallback(
+    (k: AccentKey) => {
+      setAccentKeyRaw(k);
+      // The home-screen icon follows (a no-op in a build without the native module).
+      void setAppIconForAccent(k);
+    },
+    [setAccentKeyRaw],
+  );
   const setThemeKey = useCallback((k: ThemeKey) => setThemeKeyRaw(k), [setThemeKeyRaw]);
 
   const value = useMemo<ThemeContextValue>(() => {
