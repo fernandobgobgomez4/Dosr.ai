@@ -48,6 +48,7 @@ import { Bounce } from '../../components/Bounce';
 import { useWinFeedback } from '../../components/winFeedback';
 import { SYMPTOMS, symIcon, type Symptom } from '../../lib/symptoms';
 import { parseLocalDate } from '../../lib/dates';
+import { LibraryLifts } from '../../components/lifts/LibraryLifts';
 
 // Free-tier cap: max custom compounds a free user can create (paid = unlimited).
 // (Locked product spec.) Enforced at the single add call site below — if a CSV/import
@@ -2056,6 +2057,7 @@ export default function LibraryScreen() {
   const [selected, setSelected] = useState<Compound | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [showRequest, setShowRequest] = useState(false);
+  const [section, setSection] = useState<'compounds' | 'lifts'>('compounds');
 
   // ── Tour target wiring (tour revamp §4.2) ──────────────────────────────────
   // 'library:firstRow' is measured off the first rendered row. FlatList
@@ -2135,6 +2137,32 @@ export default function LibraryScreen() {
   ];
 
   if (selected) return <DetailView compound={selected} onBack={() => setSelected(null)} />;
+
+  // Compounds | Lifts — one switch, drawn the same on both views.
+  const switcher = (
+    <View style={{ flexDirection: 'row', gap: 4, backgroundColor: colors.card, ...CARD_DEPTH, padding: 4, borderRadius: 11, borderWidth: 1, borderColor: colors.border }}>
+      {(['compounds', 'lifts'] as const).map((t) => {
+        const active = section === t;
+        return (
+          <Pressable
+            key={t}
+            onPress={() => {
+              haptic('tick');
+              setSection(t);
+            }}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            style={{ flex: 1, backgroundColor: active ? colors.em : 'transparent', borderRadius: 8, paddingVertical: 11, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: fonts.bold, color: active ? '#000' : colors.mutedHi }}>
+              {t === 'compounds' ? 'Compounds' : 'Lifts'}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+  if (section === 'lifts') return <LibraryLifts switcher={switcher} />;
 
   // Header element (not a component) so the search field keeps focus across
   // keystrokes — FlatList reconciles an element but remounts a component.
@@ -2247,6 +2275,8 @@ export default function LibraryScreen() {
           </Pressable>
         </View>
       </Animated.View>
+
+      {switcher}
 
       {/* Search */}
       <Animated.View entering={FadeInDown.duration(360).delay(55)} style={{ position: 'relative' }}>
