@@ -4,9 +4,14 @@
   "order": 1,
   "title": "Why twice a week works",
   "summary": "How often to train each muscle, and why it's flexible.",
-  "minutes": 1,
+  "minutes": 2,
   "evidence": "Mixed",
   "cards": [
+    {
+      "type": "text",
+      "title": "Why twice",
+      "body": "A hard session switches muscle building on for roughly a day or two, then it settles back down. Training the same muscle again a few days later switches it back on, so twice a week gives you two growth windows instead of one."
+    },
     {
       "type": "slider",
       "title": "Days each muscle gets trained, per week",
@@ -15,16 +20,36 @@
       "start": 2,
       "unit": "× a week",
       "zones": [
-        { "upTo": 1, "label": "Once", "title": "Works, with enough sets", "body": "One big day per muscle can grow it. It just packs a lot of sets into one session." },
-        { "upTo": 2, "label": "Twice", "title": "The easy default", "body": "Twice a week spreads your sets out, so each session stays shorter and each set stays good." },
-        { "upTo": 4, "label": "3+", "title": "Fine if you recover well", "body": "More often is OK when total sets stay sensible. Each session gets lighter for that muscle." }
+        {
+          "upTo": 1,
+          "label": "Once",
+          "title": "Works, with enough sets",
+          "body": "One big day per muscle can grow it. It just packs a lot of sets into one session."
+        },
+        {
+          "upTo": 2,
+          "label": "Twice",
+          "title": "The easy default",
+          "body": "Twice a week spreads your sets out, so each session stays shorter and each set stays good."
+        },
+        {
+          "upTo": 4,
+          "label": "3+",
+          "title": "Fine if you recover well",
+          "body": "More often is OK when total sets stay sensible. Each session gets lighter for that muscle."
+        }
       ]
     },
     {
       "type": "text",
       "title": "Total sets matter more",
       "body": "When total weekly sets are equal, how often you train a muscle matters less. Twice a week is simply an easy way to fit enough [[hard sets]] in."
+    },
+    {
+      "type": "text",
+      "title": "How many sets?",
+      "body": "Around 10 or more [[hard sets]] per muscle each week is where growth is reliably good in the research. Twice a week means about 5 per session, which keeps each one manageable."
     }
   ],
-  "source": "Schoenfeld, Ogborn and Krieger, 2016, Sports Med · Schoenfeld, Grgic and Krieger, 2019, J Sports Sci (frequency meta-analyses)"
+  "source": "MacDougall et al., 1995, Can J Appl Physiol (protein synthesis after training) · Schoenfeld, Ogborn and Krieger, 2016, Sports Med, and Schoenfeld, Grgic and Krieger, 2019, J Sports Sci (frequency) · Schoenfeld, Ogborn and Krieger, 2017, J Sports Sci (weekly sets dose-response)"
 }

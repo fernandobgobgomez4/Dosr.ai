@@ -1,0 +1,37 @@
+{
+  "id": "why-water-matters",
+  "path": "hydration",
+  "order": 1,
+  "title": "Why water matters",
+  "summary": "What water does in your body, and what running low costs you.",
+  "minutes": 2,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "You are mostly water",
+      "body": "Water is about 60% of an adult man's body weight and a bit over half of a woman's. It is the blood that carries oxygen and nutrients to your muscles, the sweat that cools you down, and the fluid your kidneys use to flush waste out."
+    },
+    {
+      "type": "text",
+      "title": "Small losses already show",
+      "body": "Lose about 2% of your body weight as water (3.6 lb for a 180 lb person) and endurance drops: your heart works harder at the same pace and the effort feels harder. Studies found even around 1.5% left people moodier, more tired and more prone to headaches."
+    },
+    {
+      "type": "scale",
+      "title": "You lifted hard for an hour and feel a dull headache after. What's the first thing to try?",
+      "options": [
+        { "label": "Painkiller", "title": "Treats the signal, not the cause", "body": "If you're low on water, the headache is the warning. A pill hides it and you stay dehydrated." },
+        { "label": "Drink water", "title": "Start here", "body": "Sweat losses of 0.5 to 2 liters an hour are normal in training. Drink, and a dehydration headache usually eases within half an hour to a few hours.", "sweet": true },
+        { "label": "Wait it out", "title": "Slow, and you keep losing", "body": "Your body keeps losing water through breath and urine, so waiting usually makes it worse first." }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "It protects your kidneys",
+      "body": "Drinking enough keeps urine dilute, so minerals can't clump into kidney stones. In a 5-year trial, people who drank enough to pass about 2 liters of urine a day had less than half the stone comebacks of those who didn't."
+    }
+  ],
+  "action": { "kind": "open", "label": "Open Water", "route": "/more/water", "done": "Opened Water" },
+  "source": "Jéquier and Constant, 2010, Eur J Clin Nutr (water as an essential nutrient) · ACSM position stand, Sawka et al., 2007, Med Sci Sports Exerc (exercise and fluid replacement) · Armstrong et al., 2012, J Nutr, and Ganio et al., 2011, Br J Nutr (mild dehydration and mood) · Borghi et al., 1996, J Urol (water intake and kidney stone recurrence)"
+}

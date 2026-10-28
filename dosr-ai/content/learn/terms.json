@@ -38,5 +38,9 @@
   "macros": {
     "meaning": "Short for macronutrients: protein, carbs and fat, the three things food's calories come from.",
     "lesson": "build-a-plate"
+  },
+  "hyponatremia": {
+    "meaning": "Too little sodium in your blood, usually from drinking far more water than you sweat out. It causes headache, nausea and swelling, and can be dangerous in severe cases.",
+    "lesson": "too-much-water"
   }
 }

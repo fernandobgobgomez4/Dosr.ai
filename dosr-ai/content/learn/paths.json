@@ -9,7 +9,7 @@
     "id": "splits",
     "title": "Splits",
     "icon": "cal",
-    "blurb": "How to spread your training across the week."
+    "blurb": "Spread your training across the week, whatever you train."
   },
   {
     "id": "peptides",
@@ -35,6 +35,6 @@
     "id": "hydration",
     "title": "Hydration",
     "icon": "droplet",
-    "blurb": "How much to drink, and whether coffee counts."
+    "blurb": "Why water matters, how much to drink, and when it's too much."
   }
 ]

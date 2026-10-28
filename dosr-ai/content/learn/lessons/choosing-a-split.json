@@ -3,27 +3,86 @@
   "path": "splits",
   "order": 2,
   "title": "Choosing a split",
-  "summary": "Start from the days you can really make, then pick the split.",
-  "minutes": 1,
+  "summary": "Start from what you train and the days you can make. Your split can be your own.",
+  "minutes": 2,
   "evidence": "Mixed",
   "cards": [
     {
       "type": "text",
-      "title": "Days first, split second",
-      "body": "A [[split]] only works if you show up for it. Count the days you can train most weeks, then pick the split that fits that number."
+      "title": "One rule under every split",
+      "body": "Each muscle you care about gets trained about twice a week, with enough [[hard sets]]. A split is just how you spread that across your days. Any week that does it works, including one you made up."
     },
     {
       "type": "scale",
-      "title": "How many days can you train most weeks?",
+      "title": "What do you want to train?",
       "options": [
-        { "label": "2", "title": "Full body ×2", "body": "Two full-body days hit every muscle twice a week. The guideline, met in two sessions." },
-        { "label": "3", "title": "Full body ×3", "body": "The classic beginner week: every lift practised three times, every muscle hit three times.", "sweet": true },
-        { "label": "4", "title": "Upper / Lower", "body": "Every muscle twice a week, with each half of the body resting while the other works.", "sweet": true },
-        { "label": "5", "title": "Upper / Lower + Push / Pull / Legs", "body": "A popular hybrid. Most muscles land twice a week." },
-        { "label": "6", "title": "Push / Pull / Legs ×2", "body": "Every muscle twice a week, with a short gap between similar days." }
+        {
+          "label": "Everything",
+          "title": "Pick by days",
+          "body": "Use the day picker below: full body for 2 or 3 days, Upper / Lower for 4, Push / Pull / Legs for 6.",
+          "sweet": true
+        },
+        {
+          "label": "Upper only",
+          "title": "Two upper days, done twice",
+          "body": "Run Push (chest, shoulders, triceps) and Pull (back, biceps), twice a week each, or two full upper days. Every upper muscle gets its two hits. Skipping legs is your call: nothing breaks, you just won't build them."
+        },
+        {
+          "label": "Lower focus",
+          "title": "Two leg days, plus upper",
+          "body": "Two lower days hit quads, hamstrings, glutes and calves twice. Add one or two upper days to keep the rest, or train upper twice too if you have the days."
+        },
+        {
+          "label": "My own mix",
+          "title": "Build it yourself",
+          "body": "List the muscles you care about, give each 2 days a week, then group ones that work together (chest with triceps, back with biceps) so sessions stay short. Leave a day between hard sessions for the same muscle."
+        }
       ]
+    },
+    {
+      "type": "scale",
+      "title": "Training everything? How many days can you make most weeks?",
+      "options": [
+        {
+          "label": "2",
+          "title": "Full body ×2",
+          "body": "Two full-body days hit every muscle twice a week. The guideline, met in two sessions."
+        },
+        {
+          "label": "3",
+          "title": "Full body ×3",
+          "body": "The classic beginner week: every lift practised three times, every muscle hit three times.",
+          "sweet": true
+        },
+        {
+          "label": "4",
+          "title": "Upper / Lower",
+          "body": "Every muscle twice a week, with each half of the body resting while the other works.",
+          "sweet": true
+        },
+        {
+          "label": "5",
+          "title": "Upper / Lower + Push / Pull / Legs",
+          "body": "A popular hybrid. Most muscles land twice a week."
+        },
+        {
+          "label": "6",
+          "title": "Push / Pull / Legs ×2",
+          "body": "Every muscle twice a week, with a short gap between similar days."
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "There's no best split",
+      "body": "Studies comparing full-body weeks with body-part splits find about the same strength and muscle gains when the weekly sets match. So pick the split you'll actually show up for, and change it when your schedule changes."
     }
   ],
-  "action": { "kind": "open", "label": "Go to Lifts", "route": "/more/lifts", "done": "Opened Lifts" },
-  "source": "NSCA Essentials of Strength Training and Conditioning, 4th ed., ch. 17"
+  "action": {
+    "kind": "open",
+    "label": "Go to Lifts",
+    "route": "/more/lifts",
+    "done": "Opened Lifts"
+  },
+  "source": "Ramos-Campo et al., 2024, J Strength Cond Res (split vs full-body meta-analysis) · Schoenfeld, Grgic and Krieger, 2019, J Sports Sci (training frequency) · NSCA Essentials of Strength Training and Conditioning, 4th ed."
 }

@@ -1,7 +1,7 @@
 {
   "id": "does-coffee-count",
   "path": "hydration",
-  "order": 2,
+  "order": 4,
   "title": "Does coffee count?",
   "summary": "Coffee, tea and the dehydration myth.",
   "minutes": 1,
@@ -11,9 +11,22 @@
       "type": "scale",
       "title": "You drank a big mug of coffee. Does it count toward your water?",
       "options": [
-        { "label": "Not at all", "title": "That's the myth", "body": "Caffeine makes you pee a bit more, but nowhere near enough to cancel the water in the cup." },
-        { "label": "Mostly", "title": "Right for most people", "body": "For regular coffee drinkers, a few cups a day hydrate about as well as the same amount of water.", "sweet": true },
-        { "label": "Fully", "title": "Close, but play it safe", "body": "It's near enough that counting part of it is a fair middle ground, which is what DOSR does by default." }
+        {
+          "label": "Not at all",
+          "title": "That's the myth",
+          "body": "Caffeine makes you pee a bit more, but nowhere near enough to cancel the water in the cup."
+        },
+        {
+          "label": "Mostly",
+          "title": "Right for most people",
+          "body": "For regular coffee drinkers, a few cups a day hydrate about as well as the same amount of water.",
+          "sweet": true
+        },
+        {
+          "label": "Fully",
+          "title": "Close, but play it safe",
+          "body": "It's near enough that counting part of it is a fair middle ground, which is what DOSR does by default."
+        }
       ]
     },
     {
@@ -22,6 +35,11 @@
       "body": "In Water settings you can count coffee and tea fully, half or not at all. Tea works the same way."
     }
   ],
-  "action": { "kind": "open", "label": "Set coffee counting", "route": "/more/water-settings", "done": "Opened Water settings" },
+  "action": {
+    "kind": "open",
+    "label": "Set coffee counting",
+    "route": "/more/water-settings",
+    "done": "Opened Water settings"
+  },
   "source": "Killer, Blannin and Jeukendrup, 2014, PLoS One (coffee vs water hydration); Maughan et al., 2016, Am J Clin Nutr (beverage hydration index)"
 }

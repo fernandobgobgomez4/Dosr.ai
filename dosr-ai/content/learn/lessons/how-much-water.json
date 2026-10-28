@@ -1,7 +1,7 @@
 {
   "id": "how-much-water",
   "path": "hydration",
-  "order": 1,
+  "order": 2,
   "title": "How much water?",
   "summary": "What the guidelines say, and how your goal is built.",
   "minutes": 1,
@@ -21,18 +21,43 @@
       "start": 64,
       "unit": "oz",
       "zones": [
-        { "upTo": 48, "label": "Low", "title": "Below most adults' needs", "body": "Many people get by here, but most adults need more, especially if they train." },
-        { "upTo": 72, "label": "Some", "title": "The old 8 glasses", "body": "64 oz is the famous rule. It's a fine floor, but under the guidelines for most men." },
-        { "upTo": 104, "label": "Typical", "title": "Where most adults land", "body": "Roughly 74 oz of drinks for women and 100 oz for men match the guidelines." },
-        { "upTo": 160, "label": "More", "title": "Training and heat", "body": "Sweaty sessions and hot days push it up. Your goal adds water on training days for that reason." }
+        {
+          "upTo": 48,
+          "label": "Low",
+          "title": "Below most adults' needs",
+          "body": "Many people get by here, but most adults need more, especially if they train."
+        },
+        {
+          "upTo": 72,
+          "label": "Some",
+          "title": "The old 8 glasses",
+          "body": "64 oz is the famous rule. It's a fine floor, but under the guidelines for most men."
+        },
+        {
+          "upTo": 104,
+          "label": "Typical",
+          "title": "Where most adults land",
+          "body": "Roughly 74 oz of drinks for women and 100 oz for men match the guidelines."
+        },
+        {
+          "upTo": 160,
+          "label": "More",
+          "title": "Training and heat",
+          "body": "Sweaty sessions and hot days push it up. Your goal adds water on training days for that reason."
+        }
       ]
     },
     {
       "type": "text",
-      "title": "Day to day, check the simple signs",
-      "body": "Treat your goal as a starting point. Thirst, and urine that's pale rather than dark, are good everyday guides."
+      "title": "Training adds to it",
+      "body": "Sweat rates in exercise run from about half a liter to over two liters an hour, depending on heat, effort and your body. That's why your goal adds water on training days. Thirst and pale urine tell you if the number fits you."
     }
   ],
-  "action": { "kind": "open", "label": "Set my water goal", "route": "/more/water", "done": "Opened Water" },
-  "source": "NASEM, 2005, Dietary Reference Intakes for Water, Potassium, Sodium, Chloride and Sulfate"
+  "action": {
+    "kind": "open",
+    "label": "Set my water goal",
+    "route": "/more/water",
+    "done": "Opened Water"
+  },
+  "source": "NASEM, 2005, Dietary Reference Intakes for Water, Potassium, Sodium, Chloride and Sulfate · ACSM position stand, Sawka et al., 2007, Med Sci Sports Exerc (sweat rates)"
 }

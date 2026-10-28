@@ -33,6 +33,8 @@ import buildAPlate from '../../content/learn/lessons/build-a-plate.json';
 import servingSizes from '../../content/learn/lessons/serving-sizes.json';
 import howMuchWater from '../../content/learn/lessons/how-much-water.json';
 import doesCoffeeCount from '../../content/learn/lessons/does-coffee-count.json';
+import whyWaterMatters from '../../content/learn/lessons/why-water-matters.json';
+import tooMuchWater from '../../content/learn/lessons/too-much-water.json';
 
 // A new bundled lesson is one import above and one entry here.
 const BUNDLED_RAW: unknown[] = [
@@ -51,7 +53,9 @@ const BUNDLED_RAW: unknown[] = [
   proteinPerDay,
   buildAPlate,
   servingSizes,
+  whyWaterMatters,
   howMuchWater,
+  tooMuchWater,
   doesCoffeeCount,
 ];
 

@@ -1,0 +1,43 @@
+{
+  "id": "too-much-water",
+  "path": "hydration",
+  "order": 3,
+  "title": "Too little, too much",
+  "summary": "How to tell where you are, and why more isn't always better.",
+  "minutes": 2,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Read your own signs",
+      "body": "Thirst and urine color are good everyday guides: pale straw is about right, dark yellow means drink more. Clear all day long can mean you're drinking more than you need."
+    },
+    {
+      "type": "slider",
+      "title": "Weigh in before and after a session. How much did you lose?",
+      "min": 0,
+      "max": 5,
+      "step": 0.5,
+      "start": 1,
+      "unit": "lb",
+      "zones": [
+        { "upTo": 0.5, "label": "Little", "title": "You kept up", "body": "What you drank roughly matched what you sweated. Keep doing what you did." },
+        { "upTo": 2, "label": "Some", "title": "Drink it back over the next hours", "body": "Sports guidelines say about 24 oz for every pound lost, since you keep peeing some out while you rehydrate." },
+        { "upTo": 3.5, "label": "A lot", "title": "Near the 2% line", "body": "For a 180 lb person, 3.6 lb is 2% of body weight, where performance starts to slip. Drink more during the next session." },
+        { "upTo": 5, "label": "Too much", "title": "Past 2% for most people", "body": "Bring water to the next session and sip through it. Heat and long sessions are usually the reason." }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "Yes, you can drink too much",
+      "body": "Drink far more than you sweat out, fast, and the sodium in your blood gets diluted. It's called [[hyponatremia]]. Early signs are headache, nausea, bloating and swollen hands; severe cases cause confusion and seizures. Your kidneys can only clear roughly a liter an hour."
+    },
+    {
+      "type": "text",
+      "title": "Who it actually happens to",
+      "body": "It's rare in normal life. It shows up in long endurance events: in one Boston Marathon study, 13% of finishers had low blood sodium, and gaining weight during the race was the biggest warning sign. The fix is simple: drink to thirst, and don't force fluids beyond it."
+    }
+  ],
+  "action": { "kind": "open", "label": "Check my water goal", "route": "/more/water", "done": "Opened Water" },
+  "source": "ACSM position stand, Sawka et al., 2007, Med Sci Sports Exerc · Cheuvront and Kenefick, 2014, Compr Physiol (dehydration and assessment) · Hew-Butler et al., 2015, Clin J Sport Med (exercise-associated hyponatremia consensus) · Almond et al., 2005, N Engl J Med (hyponatremia in Boston Marathon runners)"
+}
