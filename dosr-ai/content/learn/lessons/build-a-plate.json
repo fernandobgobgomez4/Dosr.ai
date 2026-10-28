@@ -1,0 +1,32 @@
+{
+  "id": "build-a-plate",
+  "path": "nutrition",
+  "order": 3,
+  "title": "Building a plate",
+  "summary": "Protein, carbs and fat, and how a meal fills its share of the day.",
+  "minutes": 1,
+  "evidence": "Mixed",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Three slices of one plate",
+      "body": "Every food is mostly protein, carbs or fat, your [[macros]]. DOSR splits your day's target across your meals, so each meal is a plate with three slices to fill."
+    },
+    {
+      "type": "scale",
+      "title": "Lunch is a big bowl of rice and a few bites of chicken. What fills it out?",
+      "options": [
+        { "label": "More rice", "title": "Carbs are already covered", "body": "The rice has the carb slice handled. More of it pushes calories up without fixing the gap." },
+        { "label": "More chicken", "title": "Right: protein is the gap", "body": "A palm-sized piece of chicken, fish or tofu fills the protein slice most meals come up short on.", "sweet": true },
+        { "label": "Some oil", "title": "Fat sneaks in anyway", "body": "Cooking oil and sauces usually cover the fat slice on their own." }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "Fill what's left, not what's easy",
+      "body": "When a meal is open, the plate shows which slice is still empty and suggests foods that fill it."
+    }
+  ],
+  "action": { "kind": "open", "label": "Build a plate", "route": "/more/plate", "done": "Opened your plate" },
+  "source": "Dietary Guidelines for Americans 2020 to 2025 (USDA and HHS); NASEM 2005 DRIs (4, 4 and 9 calories per gram)"
+}

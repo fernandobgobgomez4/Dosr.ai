@@ -1,0 +1,334 @@
+// Learn tab home (lab v2 section 09, v3 sections 02-06). Top to bottom, smallest
+// ask first: today's minute (with Surprise me), lessons that found you from
+// your own logs, the paths, then the older app guides and the disclaimer.
+//
+// Colour is accent only (decision 09): paths are told apart by icon and name.
+// No red dots or counters anywhere on Learn (clutter budget, lab section 08).
+import React, { useMemo, useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import { AnimatedRing } from '../AnimatedRing';
+import { Icon, type IconName } from '../Icon';
+import { GuideDetail } from '../LearnGuides';
+import { Pressable } from '../Pressable';
+import { Toggle } from '../Toggle';
+import { useTheme } from '../../lib/ThemeContext';
+import { useAppData } from '../../lib/AppDataContext';
+import { CARD_DEPTH } from '../../lib/depth';
+import { EDUCATIONAL_DISCLAIMER } from '../../lib/disclaimers';
+import { haptic } from '../../lib/haptics';
+import { LEARN_GUIDES } from '../../lib/learnGuides';
+import { fonts, TYPE } from '../../lib/theme';
+import { lessonsInPath, PATHS, useLessons } from '../../lib/learn/content';
+import { pathScore, useLearnProgress } from '../../lib/learn/progress';
+import { foundYou } from '../../lib/learn/triggers';
+import type { Lesson } from '../../lib/learn/types';
+
+const OPEN_PATHS = PATHS.filter((p) => !p.held);
+
+function Kicker({ children }: { children: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 6 }}>
+      <View style={{ width: 10, height: 3, borderRadius: 2, backgroundColor: colors.em }} />
+      <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>{children}</Text>
+    </View>
+  );
+}
+
+export function LearnHome() {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const lessons = useLessons();
+  const { liftSessions } = useAppData();
+  const { progress, stateOf, setTermsOff, resetTerms } = useLearnProgress();
+  const [guideId, setGuideId] = useState<string | null>(null);
+
+  const openLessons = useMemo(() => lessons.filter((l) => OPEN_PATHS.some((p) => p.id === l.path)), [lessons]);
+
+  const found = useMemo(() => foundYou(openLessons, liftSessions, progress.read).slice(0, 2), [openLessons, liftSessions, progress.read]);
+
+  // Today's minute: the next unread lesson in path order, so a new user starts
+  // at the beginning, skipping any already showing under Found you. Surprise me
+  // steps through the rest in a shuffled order.
+  const pool = useMemo(() => {
+    const unread = openLessons.filter((l) => !progress.read[l.id]);
+    const fresh = unread.filter((l) => !found.includes(l));
+    return fresh.length ? fresh : unread.length ? unread : openLessons;
+  }, [openLessons, progress.read, found]);
+  const [spin, setSpin] = useState(0);
+  const minute: Lesson | undefined = pool.length ? pool[(spin * 7) % pool.length] : undefined;
+
+  const doneCount = openLessons.filter((l) => stateOf(l) === 'done').length;
+  const knownCount = Object.keys(progress.known).length;
+
+  const guide = LEARN_GUIDES.find((g) => g.id === guideId);
+  if (guide) return <GuideDetail guide={guide} onBack={() => setGuideId(null)} />;
+
+  const open = (l: Lesson) => {
+    haptic('light');
+    router.push({ pathname: '/learn/[id]', params: { id: l.id } });
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 130, gap: 11 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Animated.View entering={FadeInDown.duration(340)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ ...TYPE.kicker, color: colors.em }}>Educational</Text>
+            <Text style={{ fontSize: 28, fontFamily: fonts.bold, color: colors.white, lineHeight: 31, marginTop: 3, letterSpacing: -0.84 }}>
+              Learn
+            </Text>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 22, lineHeight: 26, letterSpacing: -0.6, color: colors.em, fontVariant: ['tabular-nums'] }}>
+              {doneCount}
+              <Text style={{ fontSize: 13, color: colors.mutedHi }}>/{openLessons.length}</Text>
+            </Text>
+            <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>
+              {knownCount ? `lessons · ${knownCount} words` : 'lessons'}
+            </Text>
+          </View>
+        </Animated.View>
+
+        {/* Today's minute: the one solid-accent card on the screen. Flat fill,
+            no glow: the colour itself is the emphasis. */}
+        {minute ? (
+          <Animated.View entering={FadeInDown.duration(340).delay(50)}>
+            <View style={{ backgroundColor: colors.em, borderRadius: 18, padding: 16, gap: 12, overflow: 'hidden' }}>
+              {/* The lesson's number, big and faint in the corner: character without an asset */}
+              <Text
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  right: -6,
+                  top: -22,
+                  fontFamily: fonts.bold,
+                  fontSize: 120,
+                  lineHeight: 130,
+                  letterSpacing: -6,
+                  color: 'rgba(0,0,0,0.09)',
+                }}
+              >
+                {String(minute.order).padStart(2, '0')}
+              </Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{ ...TYPE.kicker, color: 'rgba(0,0,0,0.62)' }}>Today&apos;s minute</Text>
+                <Text style={{ fontFamily: fonts.mono, fontSize: 10.5, color: 'rgba(0,0,0,0.62)' }}>
+                  {PATHS.find((p) => p.id === minute.path)?.title}
+                </Text>
+              </View>
+              <Animated.View key={minute.id} entering={FadeIn.duration(200)} style={{ minHeight: 48, gap: 4 }}>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 21, lineHeight: 26, letterSpacing: -0.5, color: '#000' }}>
+                  {minute.title}
+                </Text>
+                <Text style={{ ...TYPE.caption, fontSize: 12.5, lineHeight: 17, color: 'rgba(0,0,0,0.7)' }}>{minute.summary}</Text>
+              </Animated.View>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Pressable
+                  onPress={() => open(minute)}
+                  style={{ flex: 1, backgroundColor: '#000', borderRadius: 12, minHeight: 46, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Text style={{ fontFamily: fonts.bold, fontSize: 13.5, color: colors.em }}>Start · {minute.minutes} min</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    haptic('tick');
+                    setSpin((s) => s + 1);
+                  }}
+                  accessibilityLabel="Surprise me with another lesson"
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 7,
+                    borderWidth: 1.5,
+                    borderColor: 'rgba(0,0,0,0.28)',
+                    borderRadius: 12,
+                    paddingHorizontal: 13,
+                    minHeight: 46,
+                  }}
+                >
+                  <Icon name="rotate" size={14} color="#000" strokeWidth={2.2} />
+                  <Text style={{ fontFamily: fonts.bold, fontSize: 12.5, color: '#000' }}>Surprise me</Text>
+                </Pressable>
+              </View>
+            </View>
+          </Animated.View>
+        ) : null}
+
+        {/* Found you: earned by the user's own logs, and says why */}
+        {found.length ? (
+          <Animated.View entering={FadeInDown.duration(340).delay(100)} style={{ gap: 8 }}>
+            <Kicker>Found you</Kicker>
+            {found.map((l) => (
+              <Pressable
+                key={l.id}
+                feel="dim"
+                onPress={() => open(l)}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 11,
+                  backgroundColor: colors.card,
+                  ...CARD_DEPTH,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 14,
+                  paddingVertical: 12,
+                  paddingRight: 13,
+                  paddingLeft: 17,
+                  overflow: 'hidden',
+                }}
+              >
+                <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 4, backgroundColor: colors.em }} />
+                <View style={{ flex: 1, gap: 3 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Icon name="spark" size={11} color={colors.em} strokeWidth={2.2} />
+                    <Text style={{ ...TYPE.caption, color: colors.em }}>{l.trigger?.why}</Text>
+                  </View>
+                  <Text style={{ ...TYPE.rowTitle, fontSize: 13.5, color: colors.white }}>{l.title}</Text>
+                </View>
+                <Icon name="chevR" size={14} color={colors.em} strokeWidth={2.2} />
+              </Pressable>
+            ))}
+          </Animated.View>
+        ) : null}
+
+        {/* Paths */}
+        <Animated.View entering={FadeInDown.duration(340).delay(150)} style={{ gap: 8 }}>
+          <Kicker>Paths</Kicker>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {PATHS.map((p) => {
+              const ls = lessonsInPath(lessons, p.id);
+              const score = pathScore(ls, stateOf);
+              const held = !!p.held;
+              return (
+                <Pressable
+                  key={p.id}
+                  feel={held ? 'none' : 'scale'}
+                  disabled={held}
+                  onPress={() => {
+                    haptic('light');
+                    router.push({ pathname: '/learn/path/[id]', params: { id: p.id } });
+                  }}
+                  accessibilityLabel={held ? `${p.title}, ${p.held}` : `${p.title}, ${Math.floor(score)} of ${ls.length} lessons`}
+                  style={{
+                    width: '48.6%',
+                    flexGrow: 1,
+                    padding: 13,
+                    gap: 10,
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderStyle: held ? 'dashed' : 'solid',
+                    borderColor: held ? colors.borderHi : colors.border,
+                    ...(held ? { backgroundColor: 'transparent' } : { backgroundColor: colors.card, ...CARD_DEPTH }),
+                  }}
+                >
+                  {held ? (
+                    <View
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 17,
+                        borderWidth: 2,
+                        borderStyle: 'dashed',
+                        borderColor: colors.borderHi,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Icon name={p.icon as IconName} size={14} color={colors.muted} strokeWidth={2} />
+                    </View>
+                  ) : (
+                    <AnimatedRing pct={ls.length ? (score / ls.length) * 100 : 0} size={38} stroke={3.5} color={colors.em}>
+                      <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colors.emDim, alignItems: 'center', justifyContent: 'center' }}>
+                        <Icon name={p.icon as IconName} size={13} color={colors.em} strokeWidth={2.2} />
+                      </View>
+                    </AnimatedRing>
+                  )}
+                  <View style={{ gap: 2 }}>
+                    <Text style={{ ...TYPE.rowTitle, fontSize: 13.5, color: held ? colors.mutedHi : colors.white }}>{p.title}</Text>
+                    {held ? (
+                      <Text style={{ fontFamily: fonts.mono, fontSize: 10.5, color: colors.mutedHi }}>{p.held}</Text>
+                    ) : (
+                      <Text style={{ fontFamily: fonts.mono, fontSize: 10.5, color: colors.mutedHi }}>
+                        <Text style={{ color: colors.em }}>{Math.floor(score)}</Text> of {ls.length} lessons
+                      </Text>
+                    )}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Animated.View>
+
+        {/* The older text guides, kept: they carry the app-use and safety basics */}
+        <Animated.View entering={FadeInDown.duration(340).delay(200)} style={{ gap: 8 }}>
+          <Kicker>App guides</Kicker>
+          <View style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: 14 }}>
+            {LEARN_GUIDES.map((g, k) => (
+              <Pressable
+                key={g.id}
+                feel="dim"
+                onPress={() => {
+                  haptic('light');
+                  setGuideId(g.id);
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  paddingVertical: 13,
+                  paddingHorizontal: 14,
+                  borderTopWidth: k === 0 ? 0 : 1,
+                  borderColor: colors.border,
+                }}
+              >
+                <Text style={{ ...TYPE.body, flex: 1, color: colors.text }}>{g.title}</Text>
+                <Icon name="chevR" size={14} color={colors.muted} strokeWidth={2.2} />
+              </Pressable>
+            ))}
+          </View>
+        </Animated.View>
+
+        {/* Glossary switch. Moves to Settings when Learn is wired in (decision 08). */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            paddingVertical: 12,
+            paddingHorizontal: 14,
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: colors.border,
+            marginTop: 6,
+          }}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ ...TYPE.rowTitle, fontSize: 13, color: colors.white }}>Underline new words</Text>
+            <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>
+              {Object.keys(progress.known).length} learned. Tap an underlined word for its meaning.
+            </Text>
+          </View>
+          <Toggle on={!progress.termsOff} onToggle={() => setTermsOff(!progress.termsOff)} />
+        </View>
+        {Object.keys(progress.known).length ? (
+          <Pressable onPress={resetTerms} style={{ alignSelf: 'center', paddingVertical: 6 }}>
+            <Text style={{ ...TYPE.caption, color: colors.mutedHi, textDecorationLine: 'underline' }}>Show learned words again</Text>
+          </Pressable>
+        ) : null}
+
+        <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 4, marginTop: 4 }}>
+          <Icon name="info" size={13} color={colors.mutedHi} strokeWidth={2} />
+          <Text style={{ ...TYPE.caption, flex: 1, color: colors.mutedHi }}>{EDUCATIONAL_DISCLAIMER}</Text>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

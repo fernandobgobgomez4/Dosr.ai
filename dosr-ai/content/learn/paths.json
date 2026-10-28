@@ -1,0 +1,42 @@
+[
+  {
+    "id": "lifting",
+    "title": "Lifting",
+    "icon": "activity",
+    "blurb": "Reps, effort, progress and how to read your own chart."
+  },
+  {
+    "id": "splits",
+    "title": "Splits",
+    "icon": "cal",
+    "blurb": "How to spread your training across the week."
+  },
+  {
+    "id": "peptides",
+    "title": "Peptide literacy",
+    "icon": "flask",
+    "blurb": "What is studied, what is approved, and how to read a headline.",
+    "held": "Being reviewed line by line"
+  },
+  {
+    "id": "bloodwork",
+    "title": "Bloodwork basics",
+    "icon": "droplet",
+    "blurb": "Reading a reference range before your results come back.",
+    "held": "Being reviewed line by line"
+  },
+  {
+    "id": "nutrition",
+    "title": "Nutrition",
+    "icon": "heart",
+    "blurb": "Your calorie number, protein, building a plate and reading a label.",
+    "held": "After the nutrition rework"
+  },
+  {
+    "id": "hydration",
+    "title": "Hydration",
+    "icon": "droplet",
+    "blurb": "How much to drink, and whether coffee counts.",
+    "held": "After the nutrition rework"
+  }
+]

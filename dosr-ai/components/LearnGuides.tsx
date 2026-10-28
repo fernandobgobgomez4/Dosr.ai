@@ -159,7 +159,7 @@ function LearnChip({
 }
 
 // ─── DETAIL ──────────────────────────────────────────────────────────────────
-function GuideDetail({ guide, onBack }: { guide: LearnGuide; onBack: () => void }) {
+export function GuideDetail({ guide, onBack }: { guide: LearnGuide; onBack: () => void }) {
   const { colors } = useTheme();
   const meta = catMeta(guide.category, colors);
   return (

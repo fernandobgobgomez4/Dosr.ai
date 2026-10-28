@@ -1,0 +1,33 @@
+{
+  "id": "compound-vs-isolation",
+  "path": "lifting",
+  "order": 4,
+  "title": "Compound vs isolation",
+  "summary": "Every lift is joints moving. Count them and you know the lift.",
+  "minutes": 1,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Every lift is joints moving",
+      "body": "Your skeleton is a chain of hinges. A lift is just which hinges open and close. More than one moving makes it [[compound]]; one makes it [[isolation]]."
+    },
+    {
+      "type": "scale",
+      "title": "Tap a lift. Which joints move?",
+      "options": [
+        { "label": "Squat", "title": "Compound: hips, knees, ankles", "body": "Three joints share the load, so quads, glutes and hamstrings all work.", "sweet": true },
+        { "label": "Bench", "title": "Compound: shoulders, elbows", "body": "Chest, front delts and triceps work together.", "sweet": true },
+        { "label": "Curl", "title": "Isolation: elbow only", "body": "Almost all the work lands on the biceps." },
+        { "label": "Leg ext.", "title": "Isolation: knee only", "body": "Only the knee straightens, so the quads do the work." }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "So compounds go first",
+      "body": "Compound lifts use the most muscle and the heaviest weights, so do them while you're fresh. Isolation lifts finish off the muscles they target."
+    }
+  ],
+  "action": { "kind": "open", "label": "Browse lifts in Library", "route": "/library", "done": "Opened Library" },
+  "source": "NSCA Essentials of Strength Training and Conditioning, 4th ed., ch. 2 and ch. 17"
+}

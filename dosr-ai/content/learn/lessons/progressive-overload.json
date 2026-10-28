@@ -1,0 +1,38 @@
+{
+  "id": "progressive-overload",
+  "path": "lifting",
+  "order": 3,
+  "title": "Progressive overload",
+  "summary": "The one rule behind every program: ask for a little more over time.",
+  "minutes": 2,
+  "evidence": "Strong",
+  "trigger": { "kind": "pr", "withinDays": 7, "why": "You hit a new personal record" },
+  "doneWhen": { "kind": "pr", "withinDays": 30 },
+  "cards": [
+    {
+      "type": "text",
+      "title": "More, a little at a time",
+      "body": "Muscles adapt to what you ask of them, then stop. [[progressive overload]] means asking a bit more: one more rep, a little more weight, or one more set."
+    },
+    {
+      "type": "slider",
+      "title": "Your target is 8 to 12 reps. How many did your top set get?",
+      "min": 6,
+      "max": 14,
+      "start": 9,
+      "unit": "reps",
+      "zones": [
+        { "upTo": 7, "label": "Below", "title": "Weight is a bit heavy", "body": "Keep the weight and build up to 8 clean reps first." },
+        { "upTo": 11, "label": "In range", "title": "Add a rep next time", "body": "Same weight, one more rep. That's progress your chart will show." },
+        { "upTo": 14, "label": "Top", "title": "Add weight next time", "body": "You've earned the jump. Add the smallest step your gym has, and you'll drop back to about 8 reps." }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "This has a name",
+      "body": "Reps first, then weight, is called double progression. It works on any lift, and it means you always know what to try next."
+    }
+  ],
+  "action": { "kind": "open", "label": "Log your next set", "route": "/more/lifts", "done": "Opened Lifts" },
+  "source": "ACSM position stand, Ratamess et al., 2009, Med Sci Sports Exerc (progression models)"
+}

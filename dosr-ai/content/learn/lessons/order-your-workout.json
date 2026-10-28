@@ -1,0 +1,27 @@
+{
+  "id": "order-your-workout",
+  "path": "lifting",
+  "order": 6,
+  "title": "Order your workout",
+  "summary": "Big before small, and what you care about most goes first.",
+  "minutes": 1,
+  "evidence": "Mixed",
+  "cards": [
+    {
+      "type": "scale",
+      "title": "You have squats, leg press and leg extensions today. What goes first?",
+      "options": [
+        { "label": "Squat", "title": "Right: biggest lift first", "body": "It needs the most skill and the most energy, so it gets you at your freshest.", "sweet": true },
+        { "label": "Leg press", "title": "Works, but second best", "body": "A good second lift. Starting here leaves you tired for the one that needs the most care." },
+        { "label": "Leg ext.", "title": "Better saved for last", "body": "Tiring the quads first makes every heavier lift after it harder." }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "The exception",
+      "body": "Whatever you most want to improve can go first, even a small lift. Order is a priority list, not a law."
+    }
+  ],
+  "action": { "kind": "open", "label": "Plan today's lifts", "route": "/more/lifts", "done": "Opened Lifts" },
+  "source": "ACSM position stand, Ratamess et al., 2009, Med Sci Sports Exerc · NSCA Essentials, 4th ed., ch. 17"
+}

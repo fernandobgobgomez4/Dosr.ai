@@ -1,0 +1,38 @@
+{
+  "id": "deload-weeks",
+  "path": "lifting",
+  "order": 8,
+  "title": "Deload weeks: when to back off",
+  "summary": "A planned easy week, so the hard ones keep working.",
+  "minutes": 2,
+  "evidence": "Mixed",
+  "trigger": { "kind": "noPr", "weeks": 4, "why": "No new record in 4 weeks" },
+  "cards": [
+    {
+      "type": "text",
+      "title": "A planned lighter week",
+      "body": "A [[deload]] is a lighter week. You keep training, with less weight or fewer sets, so tired joints and nerves catch up."
+    },
+    {
+      "type": "slider",
+      "title": "How light? (% of your usual sets)",
+      "min": 30,
+      "max": 100,
+      "step": 10,
+      "start": 60,
+      "unit": "%",
+      "zones": [
+        { "upTo": 40, "label": "Very light", "title": "Almost a week off", "body": "Fine after a hard block or a rough week of sleep. You'll feel fresh, maybe a little rusty." },
+        { "upTo": 70, "label": "Typical", "title": "The usual deload", "body": "About half to two thirds of your sets, at your usual weights. Enough to keep the groove, light enough to recover." },
+        { "upTo": 100, "label": "Not a deload", "title": "That's a normal week", "body": "Go a bit lower. If it doesn't feel easy, it isn't doing its job." }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "When to take one",
+      "body": "Every 4 to 8 weeks of hard training, or when your numbers stall and everything feels heavy. Your chart going flat is a good hint."
+    }
+  ],
+  "action": { "kind": "open", "label": "Look at my lifts", "route": "/more/lifts", "done": "Opened Lifts" },
+  "source": "NSCA Essentials of Strength Training and Conditioning, 4th ed., ch. 21 (periodization)"
+}
