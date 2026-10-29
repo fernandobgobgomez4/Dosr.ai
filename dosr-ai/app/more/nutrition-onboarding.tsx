@@ -14,6 +14,7 @@ import { useWater } from '../../lib/water';
 import { useKitchen } from '../../lib/kitchen';
 import { parseQuickLog } from '../../lib/quickParse';
 import { useWinFeedback } from '../../components/winFeedback';
+import { useProfile } from '../../lib/profile';
 import { initialAnswers, demographicsOf, planOf, redoAnswers, useNutritionOnboarded, useSavedAnswers, type Answers } from '../../components/nutrition/onboarding/state';
 import { BodyStep, GoalStep, Start, Voice } from '../../components/nutrition/onboarding/StepsAbout';
 import { AnythingStep, MealsStep, PantryStep, TrainingStep, WaterStep, YourPlan } from '../../components/nutrition/onboarding/StepsLife';
@@ -30,10 +31,11 @@ export default function NutritionOnboarding() {
   const kitchen = useKitchen();
   const [, setDone] = useNutritionOnboarded();
   const [saved, setSaved] = useSavedAnswers();
+  const [profile] = useProfile();
   // A redo starts from today's settings plus the earlier answers the settings don't hold, so it
   // never walks Goals or Water changes back.
   const startingAnswers = () => {
-    const fresh = initialAnswers({ demo: demographics, metric: unitSystem === 'metric', plan: n.plan, water: water.plan });
+    const fresh = initialAnswers({ demo: demographics, metric: unitSystem === 'metric', plan: n.plan, water: water.plan, profile });
     return saved ? redoAnswers(saved, fresh, n.plan) : fresh;
   };
   const [a, setA] = useState<Answers>(startingAnswers);
@@ -44,7 +46,7 @@ export default function NutritionOnboarding() {
     if (touched.current) return;
     setA(startingAnswers());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [saved, demographics, unitSystem, n.plan, water.plan]);
+  }, [saved, demographics, unitSystem, n.plan, water.plan, profile]);
   const [history, setHistory] = useState<Step[]>(['start']);
   const step = history[history.length - 1];
 

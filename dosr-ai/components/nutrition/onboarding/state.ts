@@ -12,6 +12,7 @@ import { localDateStr } from '../../../lib/dates';
 import type { ActivityId, Demographics, Gender } from '../../../lib/demographics';
 import { DEFAULT_MEALS, type MealKind, type NutritionPlan, type Phase, type PlanMeal, type Training } from '../../../lib/nutritionPlan';
 import type { CoffeeCount, WaterButton } from '../../../lib/water';
+import type { Profile } from '../../../lib/profile';
 
 export const ONBOARDED_KEY = 'nutritionOnboarded_v1';
 /** The answers themselves, kept so the plan builder and fill-ins can read the notes later. */
@@ -90,29 +91,38 @@ export const DEFAULT_OB_MEALS: ObMeal[] = [
 ];
 
 /** Starting answers, pre-filled from whatever the app already knows. */
+// Onboarding's "Foods you skip" chips, in this walk's own words ('No dairy', 'Vegetarian').
+const AVOID_FROM_ONBOARDING: Record<string, string> = { Meat: 'Vegetarian', Dairy: 'No dairy' };
+
 export function initialAnswers(opts: {
   demo: Demographics | null;
   metric: boolean;
   plan: NutritionPlan;
   water: { buttons: WaterButton[]; wake?: string; wakeTo?: string; bed?: string; bedTo?: string; weekend?: Answers['water']['weekend']; units: 'oz' | 'ml'; coffee?: CoffeeCount; nudge: boolean };
+  /** The main onboarding's answers (lib/profile.ts). They fill only what the plan doesn't already hold. */
+  profile?: Profile | null;
 }): Answers {
-  const { demo, metric, plan, water } = opts;
+  const { demo, metric, plan, water, profile } = opts;
   const toW = (kg?: number | null) => (kg ? String(Math.round(metric ? kg : kg * LB)) : '');
   const t = plan.training;
+  // Training days: the plan's own if it has them, else the days tapped in onboarding (0 = Monday, like DAYS).
+  const fromProfile = !t?.days.length && !!profile?.trainingDays.length;
   const week: Session[][] = DAYS.map((_, i) => {
+    if (fromProfile) return profile!.trainingDays.includes(i) ? [{ id: sid(), type: 'Lift', time: null, mins: 60 }] : [];
     const day = (i + 1) % 7;
     return t?.days.includes(day) ? [{ id: sid(), type: 'Lift', time: t.time, mins: 60 }] : [];
   });
+  const planGoal: Goal | null = plan.mode === 'body' ? (plan.phase === 'cut' ? 'fat' : plan.phase === 'recomp' ? 'both' : plan.phase === 'maintain' ? 'maintain' : 'muscle') : null;
   const meals = DEFAULT_OB_MEALS.map((m) => {
     const have = plan.meals.find((p) => p.id === m.id || (p.kind === m.kind && m.kind !== 'regular'));
     return have ? { ...m, on: have.on, time: m.kind === 'pre' || m.kind === 'post' ? null : have.time, share: have.share } : m;
   });
   return {
-    goal: plan.mode === 'body' ? (plan.phase === 'cut' ? 'fat' : plan.phase === 'recomp' ? 'both' : plan.phase === 'maintain' ? 'maintain' : 'muscle') : null,
+    goal: planGoal ?? profile?.direction ?? null,
     goalText: '',
     units: metric ? 'metric' : 'imperial',
     weightNow: toW(demo?.weightKg),
-    weightGoal: toW(plan.goalWeightKg),
+    weightGoal: toW(plan.goalWeightKg ?? profile?.goalWeightKg),
     by: plan.targetDate ? 'date' : 'best',
     targetDate: plan.targetDate,
     heightCm: demo?.heightCm ?? null,
@@ -127,7 +137,7 @@ export function initialAnswers(opts: {
     variesAsk: true,
     meals,
     sizing: 'plan',
-    avoid: [],
+    avoid: (profile?.avoid ?? []).map((v) => AVOID_FROM_ONBOARDING[v] ?? `No ${v.toLowerCase()}`),
     cooking: 'cook',
     pantry: [],
     groceryRun: 'weekly',
