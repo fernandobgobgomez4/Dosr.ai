@@ -12,6 +12,7 @@ import { useAppData } from '../../lib/AppDataContext';
 import { fonts, TYPE } from '../../lib/theme';
 import { useDepth } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
+import { useRouter } from 'expo-router';
 import { allSiteStatuses, nextSite, SITE_STATE_COLOR, SITE_STATE_LABEL, type InjectionSite } from '../../lib/sites';
 import { rotationNext, rotationSites, useSiteRotation } from '../../lib/siteRotation';
 import type { ScheduledItem } from '../../lib/streak';
@@ -57,6 +58,7 @@ export function NextDoseCard({
   onLayout?: () => void;
 }) {
   const { colors, accent } = useTheme();
+  const router = useRouter();
   const depth = useDepth();
   const { site, statuses, sites, gender } = useNextSite(next?.compound ?? upcoming?.item.compound);
   const stat = site ? statuses[site.id] : undefined;
@@ -124,9 +126,24 @@ export function NextDoseCard({
       <Text style={[styles.big, { color: colors.white }]} numberOfLines={1}>
         {next.compound}
       </Text>
-      <Text style={[styles.sub, { color: colors.mutedHi }]} numberOfLines={1}>
-        {[next.dose, next.stackName].filter(Boolean).join(' · ')}
-      </Text>
+      {next.dose ? (
+        <Text style={[styles.sub, { color: colors.mutedHi }]} numberOfLines={1}>
+          {[next.dose, next.stackName].filter(Boolean).join(' · ')}
+        </Text>
+      ) : (
+        // Picked in onboarding with no dose (10-29: never invent one). Home asks for it here.
+        <Pressable
+          onPress={() => {
+            haptic('tick');
+            router.push('/more/stacks');
+          }}
+          hitSlop={8}
+        >
+          <Text style={[styles.sub, { color: colors.amber }]} numberOfLines={1}>
+            Set your dose ›
+          </Text>
+        </Pressable>
+      )}
 
       {site && (
         <View style={[styles.site, { backgroundColor: colors.surface, borderColor: colors.border }]}>

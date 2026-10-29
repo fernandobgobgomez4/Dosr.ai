@@ -1,1373 +1,1056 @@
-// Onboarding — fresh port of the web build's OnboardingFlow (App.jsx.txt:15856).
-// A 7-step wizard: 0 welcome, 1 name + experience, 2 demographics, 3 goals,
-// 4 current compounds, 5 starter protocol, 6 done. Reached after sign-up; on
-// finish it persists the user's name, demographics + nutrition goals, seeds a
-// "Stack 1" protocol, marks onboarding done, and enters the app.
-import React, { useState } from 'react';
+// Onboarding — 1.0.4 (lab EyViHUJiWgYTe1H4xQ95uR, v5, approved 10-29). Replaces
+// the peptide-only 7-step wizard. Up to 8 screens:
+//   welcome+name → here for → your level → about you → goal → [stack] → [food plan] → your file
+// "Stack" shows only if Compounds was picked, "Food plan" only if Nutrition was.
+// The shutter fills a blade per answer (header mark + the big watermark), the
+// user's file builds in the strip under the header, the panda peeks once on
+// "your level" and hops in on the last screen, and the end is the shutter
+// finale instead of confetti.
+//
+// What it saves: name (setUserName), body stats + activity + goal
+// (setDemographics, which Nutrition and the 3D player read), picked compounds
+// into "Stack 1" with NO dose (Home asks for it), any typed compound as a
+// custom compound, and the rest (lib/profile.ts). It no longer writes
+// nutritionGoals: Nutrition's own setup does that math.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { Pressable } from '../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import Animated, { FadeIn, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  Easing,
+  FadeIn,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { Pressable } from '../components/Pressable';
+import { Icon } from '../components/Icon';
+import { PillarArt } from '../components/onboarding/PillarArt';
+import { ShutterFinale, ShutterMark, ShutterOpen, ShutterWatermark } from '../components/onboarding/Shutter';
 import { useTheme } from '../lib/ThemeContext';
-import { CARD_DEPTH } from '../lib/depth';
 import { useAppData } from '../lib/AppDataContext';
 import { useOnboarded } from '../lib/onboardingFlag';
 import { useSession } from '../lib/SessionContext';
 import { usePendingEmail } from '../lib/pendingEmail';
+import { useProfile, type GoalDirection, type Pillar } from '../lib/profile';
+import { TEXT_RULES, applyRule, type TextRule } from '../lib/textRules';
+import { LIBRARY } from '../lib/compounds';
+import type { ActivityId, GoalId } from '../lib/demographics';
 import { fonts } from '../lib/theme';
-import { compoundByName } from '../lib/compounds';
-import { commitField, decimalInput, digitsOnly, readField } from '../lib/numericField';
-import { DosrLogo, DosrWordmark } from '../components/Brand';
-import { Icon, type IconName } from '../components/Icon';
-import { Bounce } from '../components/Bounce';
-import { useSelectPop } from '../components/SelectPop';
-import { useWinFeedback } from '../components/winFeedback';
+import { haptic } from '../lib/haptics';
 
-// ── Data, ported verbatim from App.jsx.txt:14971+ ──────────────────────────
-const STARTER_PROTOCOLS: Record<string, { l: string; sub: string; cmpds: string[] }> = {
-  healing: { l: 'Healing Stack', sub: 'Tendon, gut, soft tissue', cmpds: ['BPC-157', 'TB-500'] },
-  gh: { l: 'GH Optimization', sub: 'Pulse + release synergy', cmpds: ['Ipamorelin', 'CJC-1295 no DAC'] },
-  cognition: { l: 'Cognitive', sub: 'Focus & anti-anxiety', cmpds: ['Selank', 'Semax'] },
-  longevity: { l: 'Longevity', sub: 'Anti-aging + sleep', cmpds: ['Epithalon', 'DSIP'] },
-  immune: { l: 'Immune', sub: 'Antiviral & immunity', cmpds: ['Thymosin Alpha-1', 'LL-37'] },
-  recovery: { l: 'Full Recovery', sub: 'Multi-tissue regeneration', cmpds: ['BPC-157', 'TB-500', 'GHK-Cu'] },
+const PANDA = {
+  neutral: require('../assets/mascot/peek-neutral.png'),
+  look: require('../assets/mascot/peek-look.png'),
+  blink: require('../assets/mascot/peek-blink.png'),
+  jump: require('../assets/mascot/jump.png'),
 };
 
-const GOAL_OPTIONS = [
-  { id: 'recovery', l: 'Recovery', ic: 'activity' as const },
-  { id: 'healing', l: 'Healing', ic: 'heart' as const },
-  { id: 'gh', l: 'GH Optimization', ic: 'spark' as const },
-  { id: 'cognition', l: 'Cognition', ic: 'eye' as const },
-  { id: 'sleep', l: 'Sleep', ic: 'clock' as const },
-  { id: 'longevity', l: 'Anti-aging', ic: 'star' as const },
-  { id: 'composition', l: 'Body Comp', ic: 'flame' as const },
-  { id: 'immune', l: 'Immune', ic: 'shield' as const },
+type Step = 'welcome' | 'focus' | 'level' | 'body' | 'goal' | 'stack' | 'plan' | 'done';
+const STEP_NAME: Record<Step, string> = {
+  welcome: 'welcome', focus: 'here for', level: 'your level', body: 'about you',
+  goal: 'goal', stack: 'stack', plan: 'food plan', done: 'done',
+};
+
+const PILLARS: { id: Pillar; l: string; sub: string }[] = [
+  { id: 'lift', l: 'Lifting', sub: '235 lifts, 162 in 3D. Plates, PRs, form.' },
+  { id: 'food', l: 'Nutrition', sub: 'A plate that keeps pace. Macros, water.' },
+  { id: 'cmpd', l: 'Compounds', sub: 'Anything you dose. Doses, sites, the math.' },
 ];
-
-const COMMON_COMPOUNDS = [
-  'BPC-157', 'TB-500', 'Ipamorelin', 'CJC-1295 no DAC', 'Selank', 'Thymosin Alpha-1',
-  'DSIP', 'Epithalon', 'Melanotan II', 'PT-141', 'GHK-Cu', 'Semax', 'LL-37',
-  'Tesamorelin', 'MOTS-c',
+const LEVELS: Record<Pillar, [string, string, string]> = {
+  lift: ['New', '1–3 yrs', '3+ yrs'],
+  food: ['Never tracked', 'Tried it', 'Track daily'],
+  cmpd: ['Starting', 'A cycle or two', 'Advanced'],
+};
+const FOCUS_QUIP = ['', 'One lane. Clean.', 'Two-for-one. Nice.', 'The full DOSR. Respect.'];
+const DAYS_QUIP = [
+  '', 'Once is a start.', "Twice a week works. There's a lesson on it.", 'Three days. Classic.',
+  'Four days. Serious.', 'Five days. You live there.', 'Six days. Recovery matters too.', "Seven? We'll talk about rest.",
 ];
-
-const EXP_OPTIONS = [
-  { id: 'new', l: 'New to peptides', sub: 'Just researching or starting soon', ic: 'spark' as const },
-  { id: 'some', l: 'Some experience', sub: 'Ran a cycle or two, learning the math', ic: 'book' as const },
-  { id: 'adv', l: 'Advanced', sub: 'Multi-compound stacks, blends, blood work', ic: 'badge' as const },
+const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const SKIP = ['Nothing', 'Seed oils', 'Meat', 'Dairy', 'Gluten', 'Seafood', 'Nuts'];
+const DIRECTIONS: { id: GoalDirection; l: string; sub: string }[] = [
+  { id: 'fat', l: 'Lose fat', sub: 'Cut, keep muscle' },
+  { id: 'muscle', l: 'Build muscle', sub: 'Lean surplus' },
+  { id: 'both', l: 'Both', sub: 'Recomp, slower' },
+  { id: 'maintain', l: 'Maintain', sub: 'Hold and perform' },
 ];
+const EXTRAS = ['Strength', 'Endurance', 'Recovery', 'Energy & sleep', 'Learn the basics', 'Look better'];
+const DAY_TYPES: { id: 'sedentary' | 'light' | 'active'; l: string }[] = [
+  { id: 'sedentary', l: 'Desk' },
+  { id: 'light', l: 'On my feet' },
+  { id: 'active', l: 'Physical job' },
+];
+const POPULAR = ['BPC-157', 'TB-500', 'Retatrutide', 'Tirzepatide'];
+const DIRECTION_GOAL: Record<GoalDirection, GoalId> = { fat: 'cut', muscle: 'bulk', both: 'maintain', maintain: 'maintain' };
+const PILLAR_TAG: Record<Pillar, string> = { lift: 'LIFT', food: 'FOOD', cmpd: 'CMPD' };
 
-const TOTAL = 7;
-
-type NutritionGoals = { cal: number; p: number; c: number; f: number; fib: number; water: number };
-
-// One progress pill in the header — the active step's pill widens to 18px.
-function StepDot({ index, step }: { index: number; step: number }) {
-  const { colors } = useTheme();
-  const w = useSharedValue(index === step ? 18 : 5);
-  React.useEffect(() => {
-    w.value = withTiming(index === step ? 18 : 5, { duration: 240 });
-  }, [index, step, w]);
-  const style = useAnimatedStyle(() => ({ width: w.value }));
-  return (
-    <Animated.View
-      style={[
-        { height: 5, borderRadius: 3, backgroundColor: index <= step ? colors.em : colors.sub },
-        style,
-      ]}
-    />
-  );
+/** Day type + training days → the app's activity level, so nobody picks "Moderate" off a list. */
+function activityOf(dayType: string | null, days: number): ActivityId {
+  const base = dayType === 'active' ? 2 : dayType === 'light' ? 1 : 0;
+  const score = base + (days >= 6 ? 2 : days >= 3 ? 1 : 0);
+  return (['sedentary', 'light', 'moderate', 'active', 'athlete'] as const)[Math.min(score, 4)];
 }
 
-// Draggable age slider — the stand-in for the web build's <input type="range">.
-// The web has no built-in equivalent in React Native, so this is hand-built on
-// gesture-handler: a 6px track, a fill, and a draggable thumb. 0–100 range.
-function AgeSlider({
-  value,
-  onChange,
-  accentColor,
-  trackColor,
-}: {
-  value: number;
-  onChange: (v: number) => void;
-  accentColor: string;
-  trackColor: string;
-}) {
-  const { colors } = useTheme();
-  const [w, setW] = useState(0);
-  const trackW = Math.max(0, w - 22); // inset by the thumb radius on each side
-
-  const setFromX = (x: number) => {
-    if (trackW <= 0) return;
-    const t = Math.max(0, Math.min(1, (x - 11) / trackW));
-    onChange(Math.round(t * 100));
-  };
-
-  const pan = Gesture.Pan()
-    .onBegin((e) => runOnJS(setFromX)(e.x))
-    .onUpdate((e) => runOnJS(setFromX)(e.x));
-
-  const pct = value / 100;
-
-  return (
-    <GestureDetector gesture={pan}>
-      <View
-        style={{ height: 28, justifyContent: 'center' }}
-        onLayout={(e) => setW(e.nativeEvent.layout.width)}
-      >
-        <View
-          style={{
-            marginHorizontal: 11,
-            height: 6,
-            borderRadius: 3,
-            backgroundColor: trackColor,
-          }}
-        >
-          <View
-            style={{
-              height: 6,
-              borderRadius: 3,
-              width: pct * trackW,
-              backgroundColor: accentColor,
-            }}
-          />
-        </View>
-        <View
-          style={{
-            position: 'absolute',
-            left: pct * trackW,
-            width: 22,
-            height: 22,
-            borderRadius: 11,
-            backgroundColor: accentColor,
-            borderWidth: 3,
-            borderColor: colors.bg,
-          }}
-        />
-      </View>
-    </GestureDetector>
-  );
+/** "5'10", 5'10", "5 10" or "5" → cm. */
+function imperialToCm(v: string): number | null {
+  const m = v.match(/^\s*(\d)\D*(\d{1,2})?/);
+  if (!m) return null;
+  const ft = +m[1];
+  const inch = m[2] ? +m[2] : 0;
+  if (ft < 3 || ft > 8 || inch > 11) return null;
+  return Math.round((ft * 12 + inch) * 2.54);
 }
 
-// One ft/cm or lb/kg toggle button. Its own component so useSelectPop is called
-// once per button (not inside the unitToggle .map()), giving a scale-pop on the
-// false→true select transition. Outer Pressable + layout stay unchanged.
-function UnitButton({
-  unit,
-  selected,
-  onPick,
-}: {
-  unit: string;
-  selected: boolean;
-  onPick: (u: string) => void;
-}) {
-  const { colors } = useTheme();
-  const popStyle = useSelectPop(selected);
-  return (
-    <Pressable
-      onPress={() => onPick(unit)}
-      hitSlop={6}
-      style={{
-        backgroundColor: selected ? colors.em : 'transparent',
-        borderRadius: 5,
-        paddingVertical: 9,
-        paddingHorizontal: 12,
-      }}
-    >
-      <Animated.View style={popStyle}>
-        <Text
-          style={{
-            color: selected ? '#000' : colors.mutedHi,
-            fontSize: 10,
-            fontWeight: '800',
-            fontFamily: fonts.mono,
-            letterSpacing: 0.4,
-          }}
-        >
-          {unit.toUpperCase()}
-        </Text>
-      </Animated.View>
-    </Pressable>
-  );
-}
-
-// One goal-selection chip. Its own component so useSelectPop is called once per
-// chip (not inside the goals .map()); the chip content scale-pops on select.
-function GoalChip({
-  goal,
-  selected,
-  onToggle,
-}: {
-  goal: { id: string; l: string; ic: IconName };
-  selected: boolean;
-  onToggle: (id: string) => void;
-}) {
-  const { colors } = useTheme();
-  const popStyle = useSelectPop(selected);
-  return (
-    <Pressable
-      onPress={() => onToggle(goal.id)}
-      style={{
-        flexBasis: '47%',
-        flexGrow: 1,
-        backgroundColor: selected ? colors.emDim : colors.card,
-        borderWidth: 1,
-        borderColor: selected ? colors.em : colors.border,
-        borderRadius: 13,
-        paddingVertical: 14,
-        paddingHorizontal: 12,
-        alignItems: 'center',
-      }}
-    >
-      <Animated.View style={[{ alignItems: 'center' }, popStyle]}>
-        <View
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: 11,
-            backgroundColor: selected ? colors.em : colors.sub,
-            borderWidth: 1,
-            borderColor: selected ? colors.em : colors.border,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Icon name={goal.ic} size={19} color={selected ? '#000' : colors.mutedHi} strokeWidth={2} />
-        </View>
-        <Text
-          style={{
-            fontSize: 12,
-            color: selected ? colors.em : colors.text,
-            fontWeight: '700',
-            fontFamily: fonts.bold,
-            marginTop: 6,
-            letterSpacing: -0.12,
-          }}
-        >
-          {goal.l}
-        </Text>
-      </Animated.View>
-    </Pressable>
-  );
-}
+type Route = Parameters<ReturnType<typeof useRouter>['push']>[0];
 
 export default function Onboarding() {
-  const { colors } = useTheme();
+  const { colors, accent } = useTheme();
   const router = useRouter();
-  const { setUserName, nickname, protocols, addProtocol, setNutritionGoals, setDemographics } =
-    useAppData();
+  const reduced = useReducedMotion();
+  const {
+    nickname, setUserName, protocols, addProtocol, customCompounds, addCustomCompound,
+    setDemographics, unitSystem, setUnitSystem,
+  } = useAppData();
   const { setOnboarded } = useOnboarded();
   const { session } = useSession();
   const [pendingEmail] = usePendingEmail();
+  const [, setProfile] = useProfile();
+  const metric = unitSystem === 'metric';
 
-  // Where onboarding hands off. A signup pending email confirmation has no
-  // session, and this is the first moment the confirm prompt can be shown
-  // without the startup gate stealing the route: `username` is set (sign-up
-  // step 1) and `onboarded` has just been set true, so the gate falls through
-  // every branch. Anyone with a session goes straight Home — an unconfirmed
-  // signed-in user is caught by VerifyEmailBanner instead.
-  const handoffRoute = (): string =>
-    !session && pendingEmail ? '/verify-email' : '/';
-  const win = useWinFeedback();
+  // Text on an accent fill: dark on the light accents, white on Crimson.
+  const [ar, ag, ab] = accent.rgb.split(',').map(Number);
+  const onAccent = 0.2126 * ar + 0.7152 * ag + 0.0722 * ab > 110 ? '#000' : '#fff';
 
-  const [step, setStep] = useState(0);
+  // ── Answers ────────────────────────────────────────────────────────────────
   const [name, setName] = useState(nickname || '');
-  const [exp, setExp] = useState<string | null>(null);
-  const [goals, setGoals] = useState<string[]>([]);
-  const [current, setCurrent] = useState<string[]>([]);
-  const [starter, setStarter] = useState<string | null>(null);
+  const [focus, setFocus] = useState<Pillar[]>([]);
+  const [level, setLevel] = useState<Partial<Record<Pillar, 0 | 1 | 2>>>({});
+  const [days, setDays] = useState<number[]>([]);
+  const [trainsAt, setTrainsAt] = useState<'gym' | 'home' | 'both' | null>(null);
+  const [avoid, setAvoid] = useState<string[]>([]);
+  const [mixes, setMixes] = useState<'yes' | 'premixed' | 'notyet' | null>(null);
+  const [sex, setSex] = useState<'male' | 'female' | null>(null);
+  const [age, setAge] = useState('');
+  const [height, setHeight] = useState('');
+  const [weight, setWeight] = useState('');
+  const [dayType, setDayType] = useState<'sedentary' | 'light' | 'active' | null>(null);
+  const [direction, setDirection] = useState<GoalDirection | null>(null);
+  const [extras, setExtras] = useState<string[]>([]);
+  const [goalWeight, setGoalWeight] = useState('');
+  const [stack, setStack] = useState<string[]>([]);
+  const [query, setQuery] = useState('');
+  const [plan, setPlan] = useState<'now' | 'later' | null>(null);
+  const [quip, setQuip] = useState('');
+  const [hint, setHint] = useState('');
 
-  // Demographics
-  const [age, setAge] = useState(28);
-  const [gender, setGender] = useState<string | null>(null);
-  // Height/weight are held as the RAW STRING being typed, not as numbers. A
-  // numeric state forces the box to re-render whatever the last parse produced,
-  // so backspacing to empty wrote the default straight back in — the field
-  // could never be cleared. Parsing and clamping happen on blur and on submit.
-  const [heightUnit, setHeightUnit] = useState<'ft' | 'cm'>('ft');
-  const [heightFt, setHeightFt] = useState('5');
-  const [heightIn, setHeightIn] = useState('10');
-  const [heightCm, setHeightCm] = useState('178');
-  const [weightUnit, setWeightUnit] = useState<'lb' | 'kg'>('lb');
-  const [weightLb, setWeightLb] = useState('180');
-  const [weightKg, setWeightKg] = useState('82');
+  const steps = useMemo<Step[]>(() => {
+    const s: Step[] = ['welcome', 'focus', 'level', 'body', 'goal'];
+    if (focus.includes('cmpd')) s.push('stack');
+    if (focus.includes('food')) s.push('plan');
+    s.push('done');
+    return s;
+  }, [focus]);
+  const [index, setIndex] = useState(0);
+  const step = steps[Math.min(index, steps.length - 1)];
+  const questions = steps.length - 2;
+  const lit = step === 'done' ? 6 : Math.round((Math.max(0, index - 1) / questions) * 6);
 
-  // Resolved body stats in the units the app actually stores (cm/kg), or null
-  // while the active fields aren't usable yet. Inches left blank counts as 0 so
-  // a flat "6 ft" is a complete answer; feet itself is required.
-  const ftValue = readField(heightFt, 'ft');
-  const inValue = readField(heightIn, 'in');
-  const resolvedHeightCm =
-    heightUnit === 'ft'
-      ? ftValue === null
-        ? null
-        : Math.round((ftValue * 12 + (inValue ?? 0)) * 2.54)
-      : readField(heightCm, 'cm');
-  const resolvedWeightKg =
-    weightUnit === 'lb'
-      ? (() => {
-          const lb = readField(weightLb, 'lb');
-          return lb === null ? null : Math.round(lb / 2.205);
-        })()
-      : readField(weightKg, 'kg');
-  const bodyStatsReady = resolvedHeightCm !== null && resolvedWeightKg !== null;
-
-  const next = () => setStep((s) => Math.min(TOTAL - 1, s + 1));
-  const back = () => setStep((s) => Math.max(0, s - 1));
-
-  const toggleGoal = (id: string) =>
-    setGoals((g) => (g.includes(id) ? g.filter((x) => x !== id) : [...g, id]));
-  const toggleCmp = (n: string) =>
-    setCurrent((c) => (c.includes(n) ? c.filter((x) => x !== n) : [...c, n]));
-
-  // Mifflin-St Jeor BMR → TDEE → macro targets. Takes the already-resolved
-  // cm/kg rather than re-deriving them, so it can't disagree with what finish()
-  // stores in demographics.
-  const computeNutritionGoals = (cm: number, kg: number): NutritionGoals => {
-    const bmr =
-      gender === 'female'
-        ? 10 * kg + 6.25 * cm - 5 * age - 161
-        : 10 * kg + 6.25 * cm - 5 * age + 5;
-    const tdee = Math.round(bmr * 1.55); // moderate activity
-    return {
-      cal: tdee,
-      p: Math.round(kg * 2),
-      c: Math.round((tdee * 0.4) / 4),
-      f: Math.round((tdee * 0.3) / 9),
-      fib: 35,
-      water: 8,
-    };
-  };
-
-  const finish = () => {
-    // Step 2's Continue is gated on bodyStatsReady, so these are populated by
-    // the time finish() is reachable; the fallbacks are purely defensive and
-    // match the previous defaults.
-    const cm = resolvedHeightCm ?? 178;
-    const kg = resolvedWeightKg ?? 82;
-    setUserName(name.trim());
-    setDemographics({ age, gender: gender as 'male' | 'female' | null, heightCm: cm, weightKg: kg });
-    if (gender) setNutritionGoals(computeNutritionGoals(cm, kg));
-    // Seed Stack 1 with whatever the user is already running, or the starter.
-    // Skipped if a "Stack 1" already exists: finish() is reachable more than
-    // once (re-run onboarding, a redirect bouncing back into it), and each pass
-    // used to append another identical protocol.
-    const compounds = current.length ? current : starter ? STARTER_PROTOCOLS[starter].cmpds : [];
-    const hasStackOne = protocols.some((p) => p.name === 'Stack 1');
-    if (compounds.length > 0 && !hasStackOne) {
-      const items = compounds.map((nm) => {
-        const cmp = compoundByName(nm);
-        const dose =
-          cmp?.unit === 'mcg'
-            ? '250mcg'
-            : cmp?.unit === 'mg'
-              ? '10mg'
-              : cmp?.unit === 'IU'
-                ? '2IU'
-                : '100mg';
-        return { compound: nm, dose, freq: 'Daily' };
-      });
-      addProtocol({ name: 'Stack 1', items, startDate: new Date().toISOString() });
+  // ── Validation ─────────────────────────────────────────────────────────────
+  const heightCm = metric ? (+height >= 120 && +height <= 230 ? +height : null) : imperialToCm(height);
+  const weightKg = (() => {
+    const n = +weight;
+    if (!n) return null;
+    const kg = metric ? n : n / 2.205;
+    return kg >= 30 && kg <= 300 ? Math.round(kg) : null;
+  })();
+  const ready = (() => {
+    switch (step) {
+      case 'welcome': return name.trim().length > 0;
+      case 'focus': return focus.length > 0;
+      case 'level': return focus.every((f) => level[f] != null) && (!focus.includes('lift') || days.length > 0);
+      case 'body': return !!sex && +age >= 13 && +age <= 100 && heightCm !== null && weightKg !== null && !!dayType;
+      case 'goal': return !!direction;
+      case 'plan': return plan !== null;
+      default: return true;
     }
-    setOnboarded(true);
-    win.big({
-      title: 'Welcome to DOSR-AI!',
-      icon: 'spark',
-      confetti: true,
-      line: "You're all set — let's get started.",
+  })();
+
+  // ── Text boxes: every change (typing or a paste) goes through its rule ─────
+  const ruled = (rule: TextRule, set: (v: string) => void) => (raw: string) => {
+    const { value, trimmed } = applyRule(rule, raw);
+    set(value);
+    setHint(trimmed ? rule.hint : '');
+  };
+
+  // ── Toggles ────────────────────────────────────────────────────────────────
+  const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const pickFocus = (p: Pillar) => {
+    const on = !focus.includes(p);
+    haptic(on ? 'medium' : 'soft');
+    const next = PILLARS.map((x) => x.id).filter((id) => (id === p ? on : focus.includes(id)));
+    setFocus(next);
+    setQuip(FOCUS_QUIP[next.length] ?? '');
+  };
+  const pickDay = (d: number) => {
+    haptic(days.includes(d) ? 'soft' : 'tick');
+    const next = toggle(days, d).sort((a, b) => a - b);
+    setDays(next);
+    setQuip(DAYS_QUIP[next.length] ?? '');
+  };
+  const pickAvoid = (v: string) => {
+    haptic(avoid.includes(v) ? 'soft' : 'tick');
+    if (v === 'Nothing') return setAvoid(avoid.includes('Nothing') ? [] : ['Nothing']);
+    setAvoid(toggle(avoid.filter((x) => x !== 'Nothing'), v));
+  };
+  const pickExtra = (v: string) => {
+    if (!extras.includes(v) && extras.length >= 2) return haptic('double');
+    haptic(extras.includes(v) ? 'soft' : 'tick');
+    setExtras(toggle(extras, v));
+  };
+  const pickCompound = (v: string) => {
+    haptic(stack.includes(v) ? 'soft' : 'light');
+    setStack(toggle(stack, v));
+  };
+  const addOwn = () => {
+    const v = query.trim();
+    if (!v || stack.some((c) => c.toLowerCase() === v.toLowerCase())) return;
+    haptic('success');
+    setStack([...stack, v]);
+    setQuery('');
+  };
+
+  // ── Save (entering the last screen) and leave ──────────────────────────────
+  const saved = useRef(false);
+  const save = useCallback(() => {
+    if (saved.current) return;
+    saved.current = true;
+    if (name.trim()) setUserName(name.trim());
+    if (sex && heightCm !== null && weightKg !== null && +age) {
+      setDemographics({
+        age: +age,
+        gender: sex,
+        heightCm,
+        weightKg,
+        activity: activityOf(dayType, days.length),
+        ...(direction ? { goal: DIRECTION_GOAL[direction] } : {}),
+      });
+    }
+    const gw = +goalWeight ? Math.round(metric ? +goalWeight : +goalWeight / 2.205) : null;
+    setProfile({
+      focus, level, trainingDays: days, trainsAt, avoid: avoid.filter((x) => x !== 'Nothing'),
+      mixesOwn: mixes, direction, extras, goalWeightKg: gw, openedAt: new Date().toISOString(),
     });
-    router.replace(handoffRoute() as Parameters<typeof router.replace>[0]);
-  };
+    // Typed-in compounds join the library as customs so logging and the stack can find them.
+    const known = new Set([...LIBRARY.map((c) => c.name.toLowerCase()), ...customCompounds.map((c) => c.name.toLowerCase())]);
+    stack
+      .filter((c) => !known.has(c.toLowerCase()))
+      .forEach((c, i) =>
+        addCustomCompound({
+          id: 1000 + Date.now() + i, name: c, cat: 'peptide', cls: '', hl: '—', risk: 'Low',
+          unit: 'mg', route: 'SubQ', desc: '', custom: true,
+        }),
+      );
+    // Stack 1 with no doses: we never invent one. Home's next-dose card asks for it.
+    if (stack.length && !protocols.some((p) => p.name === 'Stack 1')) {
+      addProtocol({
+        name: 'Stack 1',
+        items: stack.map((compound) => ({ compound, dose: '', freq: 'Daily' })),
+        startDate: new Date().toISOString(),
+      });
+    }
+  }, [name, sex, heightCm, weightKg, age, dayType, days, direction, goalWeight, metric, focus, level, trainsAt, avoid,
+    mixes, extras, stack, protocols, customCompounds, setUserName, setDemographics, setProfile, addCustomCompound, addProtocol]);
 
-  const onSkip = () => {
+  const go = (i: number) => {
+    setQuip('');
+    setHint('');
+    setIndex(Math.max(0, Math.min(i, steps.length - 1)));
+  };
+  useEffect(() => {
+    if (step === 'done') save();
+  }, [step, save]);
+
+  // A signup still waiting on its email confirmation goes to /verify-email first (see the gate in _layout).
+  const leave = (to?: Route) => {
+    haptic('light');
     setOnboarded(true);
-    router.replace(handoffRoute() as Parameters<typeof router.replace>[0]);
+    if (!session && pendingEmail) {
+      router.replace('/verify-email');
+      return;
+    }
+    router.replace('/');
+    if (to) setTimeout(() => router.push(to), 60);
   };
 
-  // ── Shared styles ──────────────────────────────────────────────────────────
-  const stepTitle = {
-    fontSize: 24,
-    fontWeight: '800' as const,
-    fontFamily: fonts.bold,
-    color: colors.white,
-    letterSpacing: -0.72,
-    lineHeight: 27.6,
-    marginBottom: 8,
-  };
-  const stepSub = {
-    fontSize: 13,
-    color: colors.mutedHi,
-    fontFamily: fonts.regular,
-    marginBottom: 22,
-  };
-  const fieldLabel = {
-    fontSize: 10,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase' as const,
-  };
-  const numBox = {
-    flex: 1,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 11,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    flexDirection: 'row' as const,
-    alignItems: 'baseline' as const,
-    gap: 6,
-  };
-  const numInput = {
-    flex: 1,
-    color: colors.white,
-    fontSize: 22,
-    fontFamily: fonts.bold,
-    fontWeight: '800' as const,
-    letterSpacing: -0.44,
-    padding: 0,
-  };
-  const unitSuffix = {
-    fontSize: 12,
-    color: colors.mutedHi,
-    fontWeight: '600' as const,
-    fontFamily: fonts.mono,
-  };
+  // ── The last screen: the shutter finale, then the user's file ──────────────
+  const [finale, setFinale] = useState(false);
+  useEffect(() => {
+    if (step === 'done' && !reduced) setFinale(true);
+  }, [step, reduced]);
+  const endFinale = useCallback(() => setFinale(false), []);
 
-  // Accent-fill CTA — the web's gradient button reduced to a solid accent fill.
-  const primaryBtn = (label: string, onPress: () => void, disabled = false, withArrow = false) => (
-    <Bounce
+  const order: Pillar[] = focus.length ? focus : ['lift'];
+  const first: { title: string; sub: string; to: Route } =
+    order[0] === 'lift'
+      ? {
+          title: 'Open your first lift in 3D',
+          sub: `${trainsAt === 'home' ? 'Goblet Squat' : 'Back Squat'} · watch it, then log a set`,
+          to: { pathname: '/more/lift-guide', params: { id: trainsAt === 'home' ? 'gobletsq' : 'squat' } },
+        }
+      : order[0] === 'food'
+        ? { title: 'Log your first meal', sub: 'Snap it, scan it or type it', to: '/more/food' }
+        : stack[0]
+          ? {
+              title: `Set your ${stack[0]} dose`,
+              sub: mixes === 'yes' ? 'The calculator does the draw for you' : 'Then log it, and the site rotation starts',
+              to: '/more/stacks',
+            }
+          : { title: 'Log your first dose', sub: 'The calculator does the draw for you', to: '/?openLog=1' };
+
+  // ── Shared bits ────────────────────────────────────────────────────────────
+  const firstName = name.trim() || 'you';
+  const em = (t: string) => <Text style={{ color: colors.em }}>{t}</Text>;
+  const title = (children: React.ReactNode) => <Text style={[s.title, { color: colors.white }]}>{children}</Text>;
+  const sub = (t: string) => <Text style={[s.sub, { color: colors.mutedHi }]}>{t}</Text>;
+  const label = (t: string) => <Text style={[s.label, { color: colors.mutedHi }]}>{t}</Text>;
+  const note = (t: string, warn = false) => <Text style={[s.note, { color: warn ? colors.amber : colors.muted }]}>{t}</Text>;
+  const quipLine = quip ? <Text style={[s.quip, { color: colors.em }]}>{quip}</Text> : <View style={{ height: 18 }} />;
+
+  function seg<T extends string | number>(options: readonly { id: T; l: string }[], value: T | null | undefined, onPick: (v: T) => void) {
+    return (
+      <View style={[s.seg, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        {options.map((o) => {
+          const on = value === o.id;
+          return (
+            <Pressable
+              key={String(o.id)}
+              onPress={() => {
+                haptic('tick');
+                onPick(o.id);
+              }}
+              style={[s.segBtn, on && { backgroundColor: colors.cardHi, borderColor: colors.emLine }]}
+            >
+              <Text style={[s.segText, { color: on ? colors.em : colors.mutedHi }]} numberOfLines={1}>
+                {o.l}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  }
+  const chip = (text: string, on: boolean, onPress: () => void) => (
+    <Pressable
+      key={text}
       onPress={onPress}
-      disabled={disabled}
-      style={{
-        width: '100%',
-        backgroundColor: disabled ? colors.sub : colors.em,
-        paddingVertical: 16,
-        minHeight: 52,
-        borderRadius: 13,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 8,
-      }}
+      style={[s.chip, { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border }]}
     >
-      <Text
-        style={{
-          fontSize: 15,
-          fontWeight: '800',
-          fontFamily: fonts.bold,
-          letterSpacing: -0.14,
-          color: disabled ? colors.muted : '#000',
-        }}
-      >
-        {label}
-      </Text>
-      {withArrow && (
-        <Icon name="arrowR" size={16} color={disabled ? colors.muted : '#000'} strokeWidth={2.5} />
-      )}
-    </Bounce>
+      <Text style={[s.chipText, { color: on ? colors.em : colors.text }]}>{text}</Text>
+    </Pressable>
   );
-
-  // Unit toggle (ft/cm, lb/kg).
-  const unitToggle = (units: string[], selected: string, onPick: (u: string) => void) => (
-    <View
-      style={{
-        flexDirection: 'row',
-        gap: 3,
-        backgroundColor: colors.card,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 8,
-        padding: 3,
-      }}
-    >
-      {units.map((u) => (
-        <UnitButton key={u} unit={u} selected={selected === u} onPick={onPick} />
-      ))}
+  const check = (on: boolean) => (
+    <View style={[s.check, { borderColor: on ? colors.em : colors.borderHi, backgroundColor: on ? colors.em : 'transparent' }]}>
+      {on && <Icon name="check" size={12} color={onAccent} strokeWidth={3} />}
     </View>
   );
+  const block = (heading: string, children: React.ReactNode) => (
+    <View style={[s.block, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <Text style={[s.blockTitle, { color: colors.white }]}>{heading}</Text>
+      {children}
+    </View>
+  );
+  const levelSeg = (p: Pillar) =>
+    seg(
+      LEVELS[p].map((l, i) => ({ id: i as 0 | 1 | 2, l })),
+      level[p],
+      (v) => setLevel({ ...level, [p]: v }),
+    );
 
-  const under18 = age < 18;
-
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        {/* Header — back chevron, 7 progress pills, Skip */}
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            paddingHorizontal: 22,
-            paddingTop: 22,
-            paddingBottom: 16,
-          }}
-        >
-          <Pressable
-            onPress={back}
-            disabled={step === 0}
-            hitSlop={6}
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 10,
-              alignItems: 'center',
-              justifyContent: 'center',
-              opacity: step === 0 ? 0 : 1,
-            }}
-          >
-            <Icon name="chevL" size={18} color={colors.mutedHi} />
-          </Pressable>
-          <View style={{ flexDirection: 'row', gap: 5 }}>
-            {Array.from({ length: TOTAL }).map((_, i) => (
-              <StepDot key={i} index={i} step={step} />
-            ))}
-          </View>
-          <Pressable
-            onPress={onSkip}
-            hitSlop={6}
-            style={{
-              paddingVertical: 12,
-              paddingHorizontal: 16,
-              minHeight: 44,
-              justifyContent: 'center',
-            }}
-          >
-            <Text
-              style={{
-                color: colors.mutedHi,
-                fontSize: 12,
-                fontWeight: '700',
-                fontFamily: fonts.bold,
-                letterSpacing: 0.48,
-              }}
-            >
-              Skip
-            </Text>
-          </Pressable>
-        </View>
-
-        <ScrollView
-          style={{ flex: 1 }}
-          contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 8, paddingBottom: 32 }}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-        >
-          <Animated.View key={step} entering={FadeIn.duration(400)}>
-            {/* ── Step 0 — welcome ─────────────────────────────────────── */}
-            {step === 0 && (
-              <View style={{ alignItems: 'center', paddingTop: 40 }}>
-                <View style={{ marginBottom: 18 }}>
-                  <DosrLogo size={140} />
-                </View>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'baseline',
-                    justifyContent: 'center',
-                    gap: 12,
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 32,
-                      fontWeight: '700',
-                      color: '#E8F0EA',
-                      fontFamily: fonts.bold,
-                      letterSpacing: -1.28,
-                      lineHeight: 33.6,
-                    }}
-                  >
-                    Welcome to
+  // ── Screens ────────────────────────────────────────────────────────────────
+  const screen = () => {
+    switch (step) {
+      case 'welcome':
+        return (
+          <>
+            <View style={{ marginTop: 18, marginBottom: 22 }}>
+              <ShutterOpen size={92} reduced={reduced} />
+            </View>
+            {title(<>One app for your {em('training')}, your {em('food')} and your {em('stack')}.</>)}
+            <View style={s.ticker}>
+              {[['235', 'lifts'], ['162', 'in 3D'], [String(LIBRARY.length), 'compounds']].map(([n, l]) => (
+                <View key={l} style={[s.tick, { borderColor: colors.border }]}>
+                  <Text style={[s.tickText, { color: colors.mutedHi }]}>
+                    <Text style={{ color: colors.white, fontFamily: fonts.bold }}>{n}</Text> {l}
                   </Text>
-                  <DosrWordmark size={32} />
                 </View>
-                <Text
-                  style={{
-                    fontSize: 14,
-                    color: colors.mutedHi,
-                    fontFamily: fonts.regular,
-                    marginTop: 14,
-                    lineHeight: 21.7,
-                    maxWidth: 280,
-                    textAlign: 'center',
-                  }}
-                >
-                  The most precise peptide tracker built for serious researchers. Let&apos;s set
-                  you up in under a minute.
-                </Text>
-                <View style={{ marginTop: 36, width: '100%' }}>
-                  {primaryBtn('Get Started', next, false, true)}
-                </View>
-              </View>
-            )}
-
-            {/* ── Step 1 — name + experience ───────────────────────────── */}
-            {step === 1 && (
-              <View>
-                <Text style={stepTitle}>What should we call you?</Text>
-                <Text style={stepSub}>And how experienced are you with peptides?</Text>
-
-                <View style={{ position: 'relative', marginBottom: 20 }}>
-                  <TextInput
-                    value={name}
-                    onChangeText={setName}
-                    placeholder="Your name"
-                    placeholderTextColor={colors.muted}
-                    autoFocus
-                    maxLength={40}
-                    style={{
-                      width: '100%',
-                      backgroundColor: colors.card,
-                      borderWidth: 1,
-                      borderColor: name.trim() ? colors.em : colors.border,
-                      borderRadius: 11,
-                      paddingVertical: 14,
-                      paddingHorizontal: 15,
-                      color: colors.white,
-                      fontSize: 14,
-                      fontFamily: fonts.regular,
-                      fontWeight: '500',
-                    }}
-                  />
-                  {!name.trim() && (
-                    <View
-                      style={{
-                        position: 'absolute',
-                        right: 14,
-                        top: 0,
-                        bottom: 0,
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 9.5,
-                          color: colors.muted,
-                          fontWeight: '700',
-                          fontFamily: fonts.bold,
-                          letterSpacing: 0.76,
-                          textTransform: 'uppercase',
-                        }}
-                      >
-                        Required
-                      </Text>
-                    </View>
-                  )}
-                </View>
-
-                <Text style={[fieldLabel, { marginBottom: 10 }]}>Experience Level</Text>
-                <View style={{ gap: 8 }}>
-                  {EXP_OPTIONS.map((o) => {
-                    const sel = exp === o.id;
-                    return (
-                      <Pressable
-                        key={o.id}
-                        onPress={() => setExp(o.id)}
-                        style={{
-                          backgroundColor: sel ? colors.cardHi : colors.card,
-                          borderWidth: 1,
-                          borderColor: sel ? colors.em : colors.border,
-                          borderRadius: 13,
-                          paddingVertical: 14,
-                          paddingHorizontal: 15,
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 13,
-                        }}
-                      >
-                        <View
-                          style={{
-                            width: 38,
-                            height: 38,
-                            borderRadius: 10,
-                            backgroundColor: sel ? colors.em : colors.sub,
-                            borderWidth: 1,
-                            borderColor: sel ? colors.em : colors.border,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <Icon name={o.ic} size={17} color={sel ? '#000' : colors.mutedHi} strokeWidth={2} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text
-                            style={{
-                              fontSize: 14,
-                              fontWeight: '700',
-                              color: colors.white,
-                              fontFamily: fonts.bold,
-                              letterSpacing: -0.21,
-                            }}
-                          >
-                            {o.l}
-                          </Text>
-                          <Text
-                            style={{
-                              fontSize: 11.5,
-                              color: colors.mutedHi,
-                              fontFamily: fonts.regular,
-                              marginTop: 2,
-                              lineHeight: 16.1,
-                            }}
-                          >
-                            {o.sub}
-                          </Text>
-                        </View>
-                        {sel && (
-                          <View
-                            style={{
-                              width: 20,
-                              height: 20,
-                              borderRadius: 10,
-                              backgroundColor: colors.em,
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            <Icon name="check" size={12} color="#000" strokeWidth={3} />
-                          </View>
-                        )}
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                <View style={{ marginTop: 28 }}>
-                  {primaryBtn('Continue', next, !name.trim() || !exp)}
-                </View>
-              </View>
-            )}
-
-            {/* ── Step 2 — demographics ────────────────────────────────── */}
-            {step === 2 && (
-              <View>
-                <Text style={stepTitle}>About you</Text>
-                <Text style={stepSub}>So we can personalize calories, macros, and dose math.</Text>
-
-                {/* Age */}
-                <View style={{ marginBottom: 20 }}>
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      alignItems: 'baseline',
-                      marginBottom: 9,
-                    }}
+              ))}
+            </View>
+            {label('First, what do we call you?')}
+            <TextInput
+              value={name}
+              onChangeText={ruled(TEXT_RULES.name, setName)}
+              maxLength={TEXT_RULES.name.max}
+              placeholder="Your first name"
+              placeholderTextColor={colors.muted}
+              autoComplete="given-name"
+              autoCorrect={false}
+              returnKeyType="next"
+              onSubmitEditing={() => ready && go(index + 1)}
+              style={[s.field, { backgroundColor: colors.card, borderColor: name ? colors.em : colors.border, color: colors.white }]}
+            />
+            {note(hint || "Your name is what the coach calls you. That's it.", !!hint)}
+          </>
+        );
+      case 'focus':
+        return (
+          <>
+            {title(<>What are you here for, {em(firstName)}?</>)}
+            {sub('Pick any. The rest stay a tap away.')}
+            {quipLine}
+            <View style={{ gap: 10 }}>
+              {PILLARS.map((p) => {
+                const on = focus.includes(p.id);
+                return (
+                  <Pressable
+                    key={p.id}
+                    onPress={() => pickFocus(p.id)}
+                    style={[s.opt, { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border }]}
                   >
-                    <Text style={fieldLabel}>Age</Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-                      <Text
-                        style={{
-                          fontSize: 28,
-                          color: under18 ? '#fb7185' : colors.white,
-                          fontWeight: '800',
-                          fontFamily: fonts.bold,
-                          letterSpacing: -0.84,
-                        }}
-                      >
-                        {age}
-                      </Text>
-                      <Text
-                        style={{
-                          fontSize: 11,
-                          color: colors.mutedHi,
-                          fontWeight: '600',
-                          fontFamily: fonts.mono,
-                        }}
-                      >
-                        yrs
-                      </Text>
+                    <PillarArt pillar={p.id} on={on} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={[s.optTitle, { color: on ? colors.em : colors.white }]}>{p.l}</Text>
+                      <Text style={[s.optSub, { color: colors.mutedHi }]}>{p.sub}</Text>
                     </View>
-                  </View>
-                  <AgeSlider
-                    value={age}
-                    onChange={setAge}
-                    accentColor={under18 ? '#fb7185' : colors.em}
-                    trackColor={colors.sub}
-                  />
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      marginTop: 5,
-                    }}
-                  >
-                    {['0', '50', '100'].map((t) => (
-                      <Text
-                        key={t}
-                        style={{
-                          fontSize: 9.5,
-                          color: colors.mutedHi,
-                          fontFamily: fonts.mono,
-                          fontWeight: '600',
-                        }}
-                      >
-                        {t}
-                      </Text>
-                    ))}
-                  </View>
-                  {under18 && (
-                    <View
-                      style={{
-                        marginTop: 10,
-                        paddingVertical: 9,
-                        paddingHorizontal: 11,
-                        backgroundColor: 'rgba(251,113,133,0.1)',
-                        borderWidth: 1,
-                        borderColor: 'rgba(251,113,133,0.3)',
-                        borderRadius: 9,
-                        flexDirection: 'row',
-                        alignItems: 'flex-start',
-                        gap: 8,
-                      }}
-                    >
-                      <Icon name="warn" size={13} color="#fb7185" strokeWidth={2} />
-                      <Text
-                        style={{
-                          flex: 1,
-                          fontSize: 11,
-                          color: '#fb7185',
-                          fontFamily: fonts.bold,
-                          fontWeight: '600',
-                          lineHeight: 15.95,
-                        }}
-                      >
-                        You must be 18 or older to use DOSR-AI. Please adjust your age to
-                        continue.
-                      </Text>
-                    </View>
-                  )}
-                </View>
-
-                {/* Gender */}
-                <View style={{ marginBottom: 20 }}>
-                  <Text style={[fieldLabel, { marginBottom: 9 }]}>Gender</Text>
-                  <View style={{ flexDirection: 'row', gap: 7 }}>
-                    {[
-                      { id: 'male', l: 'Male', e: '♂' },
-                      { id: 'female', l: 'Female', e: '♀' },
-                    ].map((g) => {
-                      const sel = gender === g.id;
+                    {check(on)}
+                  </Pressable>
+                );
+              })}
+            </View>
+            {note('Sets what Home leads with and which Learn path opens first.')}
+          </>
+        );
+      case 'level':
+        return (
+          <>
+            {title('Where are you starting?')}
+            {sub('So Learn starts at your level, not at zero.')}
+            {quipLine}
+            {focus.includes('lift') &&
+              block(
+                'Lifting',
+                <>
+                  {levelSeg('lift')}
+                  {label('Days you train · tap them')}
+                  <View style={s.days}>
+                    {DAY_LETTERS.map((d, i) => {
+                      const on = days.includes(i);
                       return (
                         <Pressable
-                          key={g.id}
-                          onPress={() => setGender(g.id)}
-                          hitSlop={6}
-                          style={{
-                            flex: 1,
-                            backgroundColor: sel ? colors.em : colors.card,
-                            borderWidth: 1,
-                            borderColor: sel ? 'transparent' : colors.border,
-                            borderRadius: 11,
-                            paddingVertical: 12,
-                            paddingHorizontal: 6,
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 6,
-                          }}
+                          key={DAY_NAMES[i]}
+                          onPress={() => pickDay(i)}
+                          accessibilityLabel={DAY_NAMES[i]}
+                          style={[s.day, { backgroundColor: on ? colors.em : colors.card, borderColor: on ? colors.em : colors.border }]}
                         >
-                          <Text style={{ fontSize: 16, color: sel ? '#000' : colors.text }}>
-                            {g.e}
-                          </Text>
-                          <Text
-                            style={{
-                              fontSize: 12.5,
-                              fontWeight: '800',
-                              fontFamily: fonts.bold,
-                              letterSpacing: -0.125,
-                              color: sel ? '#000' : colors.text,
-                            }}
-                          >
-                            {g.l}
-                          </Text>
+                          <Text style={[s.dayText, { color: on ? onAccent : colors.mutedHi }]}>{d}</Text>
                         </Pressable>
                       );
                     })}
                   </View>
+                  {seg([{ id: 'gym', l: 'Gym' }, { id: 'home', l: 'Home' }, { id: 'both', l: 'Both' }] as const, trainsAt, setTrainsAt)}
+                </>,
+              )}
+            {focus.includes('food') &&
+              block(
+                'Nutrition',
+                <>
+                  {levelSeg('food')}
+                  {label('Foods you skip')}
+                  <View style={s.chips}>{SKIP.map((v) => chip(v, avoid.includes(v), () => pickAvoid(v)))}</View>
+                </>,
+              )}
+            {focus.includes('cmpd') &&
+              block(
+                'Compounds',
+                <>
+                  {levelSeg('cmpd')}
+                  {label('Do you mix your own vials?')}
+                  {seg([{ id: 'yes', l: 'Yes' }, { id: 'premixed', l: 'Pre-mixed' }, { id: 'notyet', l: 'Not yet' }] as const, mixes, setMixes)}
+                </>,
+              )}
+          </>
+        );
+      case 'body': {
+        const fields = [
+          { k: 'Age', v: age, set: setAge, rule: TEXT_RULES.digits3, ph: '28', kb: 'number-pad' as const },
+          {
+            k: 'Height', v: height, set: setHeight, rule: metric ? TEXT_RULES.digits3 : TEXT_RULES.height,
+            ph: metric ? '178' : "5'10", kb: metric ? ('number-pad' as const) : ('numbers-and-punctuation' as const),
+          },
+          { k: metric ? 'Kg' : 'Lb', v: weight, set: setWeight, rule: TEXT_RULES.digits3, ph: metric ? '82' : '180', kb: 'number-pad' as const },
+        ];
+        return (
+          <>
+            {title('About you')}
+            {sub('Asked once. Nutrition builds your numbers from this, and the 3D player shows the matching body.')}
+            <View style={s.rowBetween}>
+              {label('Body')}
+              <Pressable
+                onPress={() => {
+                  haptic('tick');
+                  setUnitSystem(metric ? 'imperial' : 'metric');
+                  setHeight('');
+                  setWeight('');
+                  setGoalWeight('');
+                }}
+                hitSlop={8}
+              >
+                <Text style={[s.label, { color: colors.em }]}>{metric ? 'cm · kg' : 'ft · lb'} ⇄</Text>
+              </Pressable>
+            </View>
+            {seg([{ id: 'male', l: 'Male' }, { id: 'female', l: 'Female' }] as const, sex, setSex)}
+            <View style={s.nums}>
+              {fields.map((f) => (
+                <View key={f.k} style={[s.num, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Text style={[s.numLabel, { color: colors.mutedHi }]}>{f.k}</Text>
+                  <TextInput
+                    value={f.v}
+                    onChangeText={ruled(f.rule, f.set)}
+                    maxLength={f.rule.max}
+                    placeholder={f.ph}
+                    placeholderTextColor={colors.muted}
+                    keyboardType={f.kb}
+                    style={[s.numInput, { color: colors.white }]}
+                  />
                 </View>
-
-                {/* Height */}
-                <View style={{ marginBottom: 20 }}>
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      marginBottom: 9,
+              ))}
+            </View>
+            {label('Outside the gym, your day is mostly')}
+            {seg(DAY_TYPES, dayType, setDayType)}
+            {dayType ? <Text style={[s.quip, { color: colors.em }]}>activity → {activityOf(dayType, days.length)}</Text> : null}
+            {note(hint || 'No calorie number here on purpose. Nutrition does that math when the plan is built.', !!hint)}
+          </>
+        );
+      }
+      case 'goal': {
+        const showGw = direction === 'fat' || direction === 'muscle';
+        const delta = +goalWeight && +weight ? +goalWeight - +weight : null;
+        const unit = metric ? 'kg' : 'lb';
+        const base = +weight || (metric ? 82 : 180);
+        return (
+          <>
+            {title('What are you going for?')}
+            {sub('One direction, then up to two extras.')}
+            <View style={s.dirs}>
+              {DIRECTIONS.map((d) => {
+                const on = direction === d.id;
+                return (
+                  <Pressable
+                    key={d.id}
+                    onPress={() => {
+                      haptic(on ? 'soft' : 'medium');
+                      setDirection(d.id);
+                      if (d.id !== 'fat' && d.id !== 'muscle') setGoalWeight('');
                     }}
+                    style={[s.dir, { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border }]}
                   >
-                    <Text style={fieldLabel}>Height</Text>
-                    {unitToggle(['ft', 'cm'], heightUnit, (u) => setHeightUnit(u as 'ft' | 'cm'))}
-                  </View>
-                  {heightUnit === 'ft' ? (
-                    <View style={{ flexDirection: 'row', gap: 8 }}>
-                      <View style={numBox}>
-                        <TextInput
-                          keyboardType="number-pad"
-                          value={heightFt}
-                          onChangeText={(t) => setHeightFt(digitsOnly(t))}
-                          onBlur={commitField(heightFt, 'ft', setHeightFt)}
-                          selectTextOnFocus
-                          maxLength={1}
-                          placeholder="5"
-                          placeholderTextColor={colors.muted}
-                          style={numInput}
-                        />
-                        <Text style={unitSuffix}>ft</Text>
-                      </View>
-                      <View style={numBox}>
-                        <TextInput
-                          keyboardType="number-pad"
-                          value={heightIn}
-                          onChangeText={(t) => setHeightIn(digitsOnly(t))}
-                          onBlur={commitField(heightIn, 'in', setHeightIn)}
-                          selectTextOnFocus
-                          maxLength={2}
-                          placeholder="0"
-                          placeholderTextColor={colors.muted}
-                          style={numInput}
-                        />
-                        <Text style={unitSuffix}>in</Text>
-                      </View>
-                    </View>
-                  ) : (
-                    <View style={numBox}>
-                      <TextInput
-                        keyboardType="decimal-pad"
-                        value={heightCm}
-                        onChangeText={(t) => setHeightCm(decimalInput(t))}
-                        onBlur={commitField(heightCm, 'cm', setHeightCm)}
-                        selectTextOnFocus
-                        maxLength={6}
-                        placeholder="178"
-                        placeholderTextColor={colors.muted}
-                        style={numInput}
-                      />
-                      <Text style={unitSuffix}>cm</Text>
-                    </View>
-                  )}
-                </View>
-
-                {/* Weight */}
-                <View style={{ marginBottom: 24 }}>
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      marginBottom: 9,
-                    }}
+                    <Text style={[s.optTitle, { color: on ? colors.em : colors.white }]}>{d.l}</Text>
+                    <Text style={[s.optSub, { color: colors.mutedHi }]}>{d.sub}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {showGw && (
+              <View style={[s.gw, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[s.optSub, { color: colors.mutedHi }]}>Goal weight</Text>
+                <TextInput
+                  value={goalWeight}
+                  onChangeText={ruled(TEXT_RULES.digits3, setGoalWeight)}
+                  maxLength={3}
+                  keyboardType="number-pad"
+                  placeholder={String(base + (direction === 'fat' ? (metric ? -7 : -15) : metric ? 5 : 10))}
+                  placeholderTextColor={colors.muted}
+                  style={[s.gwInput, { color: colors.white }]}
+                />
+                <Text style={[s.optSub, { color: colors.mutedHi }]}>{unit}</Text>
+                <Text style={[s.gwDelta, { color: colors.em }]}>
+                  {delta !== null ? `${delta > 0 ? '+' : ''}${delta} ${unit}` : 'optional'}
+                </Text>
+              </View>
+            )}
+            {label('Also')}
+            <View style={s.chips}>{EXTRAS.map((v) => chip(v, extras.includes(v), () => pickExtra(v)))}</View>
+          </>
+        );
+      }
+      case 'stack': {
+        const q = query.trim().toLowerCase();
+        const hits = q ? LIBRARY.map((c) => c.name).filter((n) => n.toLowerCase().includes(q)).slice(0, 5) : POPULAR;
+        const exact = !q || LIBRARY.some((c) => c.name.toLowerCase() === q) || stack.some((c) => c.toLowerCase() === q);
+        return (
+          <>
+            {title('Running anything now?')}
+            {sub('Optional. Search the library, or add your own. You set each dose on Home.')}
+            <View style={[s.search, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Icon name="search" size={16} color={colors.mutedHi} />
+              <TextInput
+                value={query}
+                onChangeText={ruled(TEXT_RULES.compound, setQuery)}
+                maxLength={TEXT_RULES.compound.max}
+                placeholder={`Search ${LIBRARY.length} compounds`}
+                placeholderTextColor={colors.muted}
+                autoCorrect={false}
+                autoCapitalize="none"
+                returnKeyType="done"
+                onSubmitEditing={() => {
+                  if (!exact) addOwn();
+                }}
+                style={[s.searchInput, { color: colors.white }]}
+              />
+            </View>
+            {hint ? note(hint, true) : null}
+            {!q && label('Most logged')}
+            <View style={{ gap: 4, marginBottom: 12 }}>
+              {hits.map((c) => {
+                const on = stack.includes(c);
+                return (
+                  <Pressable
+                    key={c}
+                    onPress={() => pickCompound(c)}
+                    style={[s.res, { backgroundColor: colors.card, borderColor: on ? colors.em : colors.border }]}
                   >
-                    <Text style={fieldLabel}>Weight</Text>
-                    {unitToggle(['lb', 'kg'], weightUnit, (u) => setWeightUnit(u as 'lb' | 'kg'))}
-                  </View>
-                  {weightUnit === 'lb' ? (
-                    <View style={numBox}>
-                      <TextInput
-                        keyboardType="number-pad"
-                        value={weightLb}
-                        onChangeText={(t) => setWeightLb(digitsOnly(t))}
-                        onBlur={commitField(weightLb, 'lb', setWeightLb)}
-                        selectTextOnFocus
-                        maxLength={3}
-                        placeholder="180"
-                        placeholderTextColor={colors.muted}
-                        style={numInput}
-                      />
-                      <Text style={unitSuffix}>lb</Text>
-                    </View>
-                  ) : (
-                    <View style={numBox}>
-                      <TextInput
-                        keyboardType="decimal-pad"
-                        value={weightKg}
-                        onChangeText={(t) => setWeightKg(decimalInput(t))}
-                        onBlur={commitField(weightKg, 'kg', setWeightKg)}
-                        selectTextOnFocus
-                        maxLength={6}
-                        placeholder="82"
-                        placeholderTextColor={colors.muted}
-                        style={numInput}
-                      />
-                      <Text style={unitSuffix}>kg</Text>
-                    </View>
-                  )}
-                </View>
-
-                {/* Age guard */}
-                {under18 && (
-                  <View
-                    style={{
-                      backgroundColor: 'rgba(239,68,68,0.1)',
-                      borderWidth: 1,
-                      borderColor: 'rgba(239,68,68,0.32)',
-                      borderRadius: 10,
-                      paddingVertical: 10,
-                      paddingHorizontal: 12,
-                      marginBottom: 14,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 8,
-                    }}
+                    <Text style={[s.resText, { color: on ? colors.em : colors.text }]}>{c}</Text>
+                    <Text style={[s.resMeta, { color: colors.mutedHi }]}>{on ? 'added' : '+ add'}</Text>
+                  </Pressable>
+                );
+              })}
+              {!exact && (
+                <Pressable onPress={addOwn} style={[s.res, { borderColor: colors.em, borderStyle: 'dashed', backgroundColor: 'transparent' }]}>
+                  <Text style={[s.resText, { color: colors.em }]} numberOfLines={1}>
+                    + Add “{query.trim()}”
+                  </Text>
+                  <Text style={[s.resMeta, { color: colors.mutedHi }]}>custom</Text>
+                </Pressable>
+              )}
+            </View>
+            <View style={[s.stack, { borderColor: colors.borderHi }]}>
+              <View style={[s.stackHead, { backgroundColor: colors.surface }]}>
+                <Text style={[s.label, { color: colors.mutedHi, marginBottom: 0 }]}>Stack 1</Text>
+                <Text style={[s.label, { color: colors.mutedHi, marginBottom: 0 }]}>{stack.length}</Text>
+              </View>
+              {stack.length ? (
+                stack.map((c) => (
+                  <Animated.View
+                    key={c}
+                    entering={reduced ? undefined : FadeIn.duration(200)}
+                    style={[s.stackRow, { borderTopColor: colors.border }]}
                   >
-                    <Icon name="warn" size={14} color="#ef4444" />
-                    <Text
-                      style={{
-                        fontSize: 11.5,
-                        color: '#ef4444',
-                        fontFamily: fonts.bold,
-                        fontWeight: '700',
-                      }}
-                    >
-                      You must be 18 or older to use DOSR.
+                    <Text style={[s.resText, { color: colors.white, flex: 1 }]} numberOfLines={1}>
+                      {c}
                     </Text>
-                  </View>
-                )}
-
-                {/* Blank height/weight blocks Continue rather than being
-                    back-filled with a default — 5'10"/180 lb silently standing
-                    in for a real body stat would feed the whole TDEE/macro
-                    calculation. Says why, so the disabled button isn't a
-                    mystery. */}
-                {!under18 && !bodyStatsReady && (
-                  <View
-                    style={{
-                      backgroundColor: 'rgba(251,191,36,0.1)',
-                      borderWidth: 1,
-                      borderColor: 'rgba(251,191,36,0.3)',
-                      borderRadius: 10,
-                      paddingVertical: 10,
-                      paddingHorizontal: 12,
-                      marginBottom: 14,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 8,
+                    <Text style={[s.resMeta, { color: colors.amber }]}>dose · set on Home</Text>
+                    <Pressable onPress={() => pickCompound(c)} hitSlop={10} accessibilityLabel={`Remove ${c}`}>
+                      <Icon name="x" size={14} color={colors.muted} />
+                    </Pressable>
+                  </Animated.View>
+                ))
+              ) : (
+                <Text style={[s.empty, { color: colors.muted, borderTopColor: colors.border }]}>Nothing yet. That&apos;s fine.</Text>
+              )}
+            </View>
+          </>
+        );
+      }
+      case 'plan':
+        return (
+          <>
+            {title('Build your food plan now?')}
+            {sub('About two minutes. Your stats and training days are already in.')}
+            <View style={{ gap: 10 }}>
+              {(
+                [
+                  { id: 'now', l: 'Build it now', sub: 'Meals, water, then your targets' },
+                  { id: 'later', l: 'Later', sub: 'A Build-your-plan card waits on Food' },
+                ] as const
+              ).map((o) => {
+                const on = plan === o.id;
+                return (
+                  <Pressable
+                    key={o.id}
+                    onPress={() => {
+                      haptic(on ? 'soft' : 'medium');
+                      setPlan(o.id);
                     }}
+                    style={[s.opt, { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border }]}
                   >
-                    <Icon name="warn" size={14} color="#fbbf24" />
-                    <Text
-                      style={{
-                        flex: 1,
-                        fontSize: 11.5,
-                        color: '#fbbf24',
-                        fontFamily: fonts.bold,
-                        fontWeight: '600',
-                        lineHeight: 16,
-                      }}
-                    >
-                      {heightUnit === 'ft'
-                        ? 'Enter your height (4–7 ft) and weight to continue.'
-                        : 'Enter your height (120–250 cm) and weight to continue.'}
-                    </Text>
-                  </View>
-                )}
-
-                {primaryBtn('Continue', next, under18 || !gender || !bodyStatsReady)}
-              </View>
-            )}
-
-            {/* ── Step 3 — goals ───────────────────────────────────────── */}
-            {step === 3 && (
-              <View>
-                <Text style={stepTitle}>What are your goals?</Text>
-                <Text style={stepSub}>Select all that apply — we&apos;ll tailor your dashboard.</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
-                  {GOAL_OPTIONS.map((g) => (
-                    <GoalChip
-                      key={g.id}
-                      goal={g}
-                      selected={goals.includes(g.id)}
-                      onToggle={toggleGoal}
-                    />
-                  ))}
-                </View>
-                <Text
-                  style={{
-                    marginTop: 24,
-                    fontSize: 11,
-                    color: colors.mutedHi,
-                    fontFamily: fonts.regular,
-                    textAlign: 'center',
-                  }}
-                >
-                  {goals.length} selected
-                </Text>
-                <View style={{ marginTop: 16 }}>
-                  {primaryBtn('Continue', next, goals.length === 0)}
-                </View>
-              </View>
-            )}
-
-            {/* ── Step 4 — current compounds ───────────────────────────── */}
-            {step === 4 && (
-              <View>
-                <Text style={stepTitle}>Currently running anything?</Text>
-                <Text style={stepSub}>
-                  Tap any compounds you&apos;re already on. Skip if starting fresh.
-                </Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                  {COMMON_COMPOUNDS.map((n) => {
-                    const sel = current.includes(n);
-                    return (
-                      <Pressable
-                        key={n}
-                        onPress={() => toggleCmp(n)}
-                        hitSlop={6}
-                        style={{
-                          backgroundColor: sel ? colors.emDim : colors.card,
-                          borderWidth: 1,
-                          borderColor: sel ? colors.em : colors.border,
-                          borderRadius: 9,
-                          paddingVertical: 9,
-                          paddingHorizontal: 13,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            fontWeight: '600',
-                            fontFamily: fonts.regular,
-                            color: sel ? colors.em : colors.text,
-                            letterSpacing: -0.12,
-                          }}
-                        >
-                          {n}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                <View style={{ marginTop: 24 }}>{primaryBtn('Continue', next)}</View>
-              </View>
-            )}
-
-            {/* ── Step 5 — starter protocol ────────────────────────────── */}
-            {step === 5 && (
-              <View>
-                <Text style={stepTitle}>Starter protocol?</Text>
-                <Text style={stepSub}>
-                  We&apos;ll pre-fill your library with these compounds. You can change anything
-                  later.
-                </Text>
-                <View style={{ gap: 9 }}>
-                  {Object.entries(STARTER_PROTOCOLS).map(([k, p]) => {
-                    const sel = starter === k;
-                    return (
-                      <Pressable
-                        key={k}
-                        onPress={() => setStarter(sel ? null : k)}
-                        style={{
-                          backgroundColor: sel ? colors.cardHi : colors.card,
-                          borderWidth: 1,
-                          borderColor: sel ? colors.em : colors.border,
-                          borderRadius: 13,
-                          paddingVertical: 13,
-                          paddingHorizontal: 14,
-                        }}
-                      >
-                        <View
-                          style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}
-                        >
-                          <View style={{ flex: 1 }}>
-                            <Text
-                              style={{
-                                fontSize: 14,
-                                fontWeight: '700',
-                                color: colors.white,
-                                fontFamily: fonts.bold,
-                                letterSpacing: -0.21,
-                              }}
-                            >
-                              {p.l}
-                            </Text>
-                            <Text
-                              style={{
-                                fontSize: 11.5,
-                                color: colors.mutedHi,
-                                fontFamily: fonts.regular,
-                                marginTop: 1.5,
-                              }}
-                            >
-                              {p.sub}
-                            </Text>
-                            <View
-                              style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 8 }}
-                            >
-                              {p.cmpds.map((c) => (
-                                <Text
-                                  key={c}
-                                  style={{
-                                    fontSize: 9.5,
-                                    fontFamily: fonts.mono,
-                                    color: sel ? colors.em : colors.mutedHi,
-                                    backgroundColor: sel ? colors.emDim : colors.surface,
-                                    paddingVertical: 2,
-                                    paddingHorizontal: 7,
-                                    borderRadius: 5,
-                                    fontWeight: '600',
-                                    letterSpacing: 0.19,
-                                    overflow: 'hidden',
-                                  }}
-                                >
-                                  {c}
-                                </Text>
-                              ))}
-                            </View>
-                          </View>
-                          {sel && (
-                            <View
-                              style={{
-                                width: 20,
-                                height: 20,
-                                borderRadius: 10,
-                                backgroundColor: colors.em,
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                marginLeft: 8,
-                              }}
-                            >
-                              <Icon name="check" size={12} color="#000" strokeWidth={3} />
-                            </View>
-                          )}
-                        </View>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <View style={{ marginTop: 24 }}>{primaryBtn('Continue', next)}</View>
-              </View>
-            )}
-
-            {/* ── Step 6 — done ────────────────────────────────────────── */}
-            {step === 6 && (
-              <View style={{ alignItems: 'center', paddingTop: 40 }}>
-                <View
-                  style={{
-                    width: 80,
-                    height: 80,
-                    borderRadius: 40,
-                    backgroundColor: colors.em,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    marginBottom: 18,
-                  }}
-                >
-                  <Icon name="check" size={38} color="#000" strokeWidth={3} />
-                </View>
-                <Text
-                  style={{
-                    fontSize: 28,
-                    fontWeight: '800',
-                    color: colors.white,
-                    fontFamily: fonts.bold,
-                    letterSpacing: -0.84,
-                  }}
-                >
-                  You&apos;re all set!
-                </Text>
-                <Text
-                  style={{
-                    fontSize: 13,
-                    color: colors.mutedHi,
-                    fontFamily: fonts.regular,
-                    marginTop: 10,
-                    lineHeight: 20.15,
-                    maxWidth: 280,
-                    textAlign: 'center',
-                  }}
-                >
-                  Your dashboard is configured around your goals. Tap below to start tracking.
-                </Text>
-
-                {/* Summary */}
-                <View
-                  style={{
-                    backgroundColor: colors.card,
-                    ...CARD_DEPTH,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: 14,
-                    paddingVertical: 14,
-                    paddingHorizontal: 16,
-                    marginTop: 24,
-                    width: '100%',
-                  }}
-                >
-                  <Text style={[fieldLabel, { marginBottom: 10 }]}>Your setup</Text>
-                  <View style={{ gap: 7 }}>
-                    {[
-                      { l: 'Name', v: name || 'Friend' },
-                      {
-                        l: 'Experience',
-                        v: exp === 'new' ? 'New' : exp === 'some' ? 'Some experience' : 'Advanced',
-                      },
-                      { l: 'Goals', v: goals.length ? `${goals.length} selected` : '—' },
-                      {
-                        l: 'Starting',
-                        v: `${
-                          current.length || (starter ? STARTER_PROTOCOLS[starter].cmpds.length : 0)
-                        } compounds`,
-                      },
-                    ].map((s) => (
-                      <View
-                        key={s.l}
-                        style={{
-                          flexDirection: 'row',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 11.5,
-                            color: colors.mutedHi,
-                            fontFamily: fonts.regular,
-                            fontWeight: '600',
-                          }}
-                        >
-                          {s.l}
-                        </Text>
-                        <Text
-                          style={{
-                            fontSize: 12.5,
-                            color: colors.white,
-                            fontFamily: fonts.bold,
-                            fontWeight: '700',
-                            letterSpacing: -0.125,
-                          }}
-                        >
-                          {s.v}
-                        </Text>
+                    {o.id === 'now' ? (
+                      <PillarArt pillar="food" on={on} />
+                    ) : (
+                      <View style={{ width: 64, alignItems: 'center' }}>
+                        <Icon name="clock" size={26} color={colors.mutedHi} />
                       </View>
-                    ))}
-                  </View>
-                </View>
+                    )}
+                    <View style={{ flex: 1 }}>
+                      <Text style={[s.optTitle, { color: on ? colors.em : colors.white }]}>{o.l}</Text>
+                      <Text style={[s.optSub, { color: colors.mutedHi }]}>{o.sub}</Text>
+                    </View>
+                    {check(on)}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
+        );
+      case 'done':
+        return doneScreen();
+    }
+  };
 
-                <View style={{ marginTop: 28, width: '100%' }}>
-                  {primaryBtn('Open my dashboard', finish, false, true)}
-                </View>
+  function doneScreen() {
+    const opened = new Date();
+    const date = `${String(opened.getMonth() + 1).padStart(2, '0')}.${String(opened.getDate()).padStart(2, '0')}.${opened.getFullYear()}`;
+    const dir = DIRECTIONS.find((d) => d.id === direction)?.l;
+    const unit = metric ? 'kg' : 'lb';
+    const rows = [
+      ['Here for', order.map((f) => PILLARS.find((p) => p.id === f)?.l).join(' · ')],
+      days.length ? ['Trains', `${days.length}×/wk${trainsAt ? ` · ${trainsAt}` : ''}`] : null,
+      sex ? ['Body', `${sex === 'male' ? 'Male' : 'Female'} · ${age} · ${height}${metric ? ' cm' : ''} · ${weight} ${unit}`] : null,
+      dir ? ['Goal', `${dir}${+goalWeight ? ` → ${goalWeight} ${unit}` : ''}${extras.length ? ` + ${extras.join(', ').toLowerCase()}` : ''}`] : null,
+      focus.includes('cmpd') ? ['Stack', stack.length ? stack.join(', ') : 'empty for now'] : null,
+    ].filter(Boolean) as [string, string][];
+    const base = reduced ? 0 : 1150; // the file appears as the shutter opens
+    return (
+      <>
+        <Reveal delay={base && base - 150}>
+          {title(<>You&apos;re in, {em(firstName)}.</>)}
+          {sub("Here's your file. It grows every time you log.")}
+        </Reveal>
+        <Rise delay={base}>
+          <View style={[s.file, { backgroundColor: colors.cardHi, borderColor: colors.borderHi }]}>
+            <View style={s.rowBetween}>
+              <Text style={[s.fileKicker, { color: colors.mutedHi }]}>DOSR-AI · FILE · OPENED {date}</Text>
+              <ShutterMark size={22} lit={6} />
+            </View>
+            <Text style={[s.fileName, { color: colors.white }]}>{name.trim() || 'You'}</Text>
+            {rows.map(([k, v]) => (
+              <View key={k} style={s.fileRow}>
+                <Text style={[s.fileKey, { color: colors.muted }]}>{k}</Text>
+                <Text style={[s.fileVal, { color: colors.text }]}>{v}</Text>
               </View>
-            )}
-          </Animated.View>
+            ))}
+            <Text style={[s.fileId, { color: colors.muted }]}>
+              No. {(name.trim() || 'YOU').slice(0, 2).toUpperCase()}·{date.replace(/\./g, '').slice(0, 4)}·{String(opened.getFullYear()).slice(2)}
+            </Text>
+            {!reduced && <Sheen delay={base + 600} />}
+            <Stamp delay={base && base + 650} color={colors.em} />
+          </View>
+        </Rise>
+        <Reveal delay={base && base + 850}>
+          <Pressable onPress={() => leave(first.to)} style={[s.next, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}>
+            <Text style={[s.label, { color: colors.em, marginBottom: 2 }]}>Your first step · day 1 of 7</Text>
+            <Text style={[s.optTitle, { color: colors.white }]}>{first.title} ›</Text>
+            <Text style={[s.optSub, { color: colors.mutedHi }]}>{first.sub}</Text>
+          </Pressable>
+        </Reveal>
+        <View style={s.coach}>
+          <Hop delay={base && base + 1050}>
+            <Image source={PANDA.jump} style={{ width: 88, height: 88 }} resizeMode="contain" accessibilityLabel="The red panda coach" />
+          </Hop>
+          <Reveal delay={base && base + 1450} style={{ flex: 1 }}>
+            <View style={[s.bubble, { backgroundColor: colors.cardHi, borderColor: colors.borderHi }]}>
+              <Text style={[s.bubbleText, { color: colors.text }]}>
+                Told you I&apos;d be back. I&apos;m your coach. Tap me in the corner whenever you&apos;re stuck.
+              </Text>
+            </View>
+          </Reveal>
+        </View>
+      </>
+    );
+  }
+
+  // ── Frame ──────────────────────────────────────────────────────────────────
+  const strip = [(name.trim() || '—').toUpperCase()];
+  if (focus.length) strip.push(focus.map((f) => PILLAR_TAG[f]).join('+'));
+  if (days.length) strip.push(`${days.length}×/WK`);
+  if (sex) strip.push(`${sex[0].toUpperCase()} ${age || '?'}`);
+  if (weight) strip.push(`${weight}${metric ? 'KG' : 'LB'}`);
+  if (direction) strip.push((DIRECTIONS.find((d) => d.id === direction)?.l ?? '').toUpperCase());
+  if (stack.length) strip.push(`${stack.length} IN STACK`);
+
+  const ctaLabel =
+    step === 'welcome'
+      ? name.trim() ? `Let's go, ${name.trim()}` : "Let's go"
+      : step === 'stack'
+        ? stack.length ? 'Continue' : 'Skip for now'
+        : step === 'done'
+          ? plan === 'now' ? 'Build my food plan' : 'Go to Home'
+          : 'Continue';
+  const onCta = () => {
+    if (!ready) return;
+    if (step === 'done') {
+      leave(plan === 'now' ? '/more/nutrition-onboarding' : undefined);
+      return;
+    }
+    haptic('medium');
+    go(index + 1);
+  };
+  const chrome = step !== 'welcome' && step !== 'done';
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
+      <ShutterWatermark lit={lit} step={index} visible={chrome} />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={s.head}>
+          <Pressable
+            onPress={() => go(index - 1)}
+            disabled={index === 0 || step === 'done'}
+            hitSlop={10}
+            style={{ width: 56, opacity: index === 0 || step === 'done' ? 0 : 1 }}
+          >
+            <Text style={[s.headText, { color: colors.mutedHi }]}>Back</Text>
+          </Pressable>
+          <View style={s.prog}>
+            {step !== 'welcome' && <ShutterMark size={30} lit={lit} />}
+            <Text style={[s.progText, { color: colors.mutedHi }]}>
+              {step === 'welcome' ? '' : step === 'done' ? 'done' : `${index} of ${questions} · ${STEP_NAME[step]}`}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => {
+              haptic('soft');
+              go(steps.length - 1);
+            }}
+            disabled={!chrome}
+            hitSlop={10}
+            style={{ width: 56, alignItems: 'flex-end', opacity: chrome ? 1 : 0 }}
+          >
+            <Text style={[s.headText, { color: colors.muted }]}>Skip</Text>
+          </Pressable>
+        </View>
+        {chrome && (
+          <View style={[s.strip, { borderColor: colors.borderHi }]}>
+            <Text style={[s.stripText, { color: colors.mutedHi }]} numberOfLines={1}>
+              FILE · <Text style={{ color: colors.em, fontFamily: fonts.bold }}>{strip[0]}</Text>
+              {strip
+                .slice(1)
+                .map((b) => ` · ${b}`)
+                .join('')}
+            </Text>
+          </View>
+        )}
+        <ScrollView
+          key={step}
+          style={{ flex: 1 }}
+          contentContainerStyle={s.body}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <Animated.View entering={reduced ? undefined : FadeIn.duration(260)}>{screen()}</Animated.View>
         </ScrollView>
+        <View style={s.foot}>
+          <Pressable
+            onPress={onCta}
+            disabled={!ready}
+            style={[
+              s.cta,
+              { backgroundColor: ready ? colors.em : colors.sub },
+              ready && { shadowColor: colors.em, shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 0 } },
+            ]}
+          >
+            <Text style={[s.ctaText, { color: ready ? onAccent : colors.muted }]}>{ctaLabel}</Text>
+          </Pressable>
+        </View>
       </KeyboardAvoidingView>
+      {step === 'level' && <PandaPeek name={name.trim()} reduced={reduced} />}
+      {finale && <ShutterFinale onDone={endFinale} />}
     </SafeAreaView>
   );
 }
+
+// ── Motion helpers ───────────────────────────────────────────────────────────
+function Reveal({ delay, children, style }: { delay: number; children: React.ReactNode; style?: object }) {
+  const t = useSharedValue(delay > 0 ? 0 : 1);
+  useEffect(() => {
+    if (delay > 0) t.value = withDelay(delay, withTiming(1, { duration: 350 }));
+  }, [delay, t]);
+  const a = useAnimatedStyle(() => ({ opacity: t.value, transform: [{ translateY: 8 * (1 - t.value) }] }));
+  return <Animated.View style={[style, a]}>{children}</Animated.View>;
+}
+
+function Rise({ delay, children }: { delay: number; children: React.ReactNode }) {
+  const t = useSharedValue(delay > 0 ? 0 : 1);
+  useEffect(() => {
+    if (delay > 0) t.value = withDelay(delay, withTiming(1, { duration: 600, easing: Easing.bezier(0.2, 0.9, 0.3, 1) }));
+  }, [delay, t]);
+  const a = useAnimatedStyle(() => ({
+    opacity: t.value,
+    transform: [{ translateY: 30 * (1 - t.value) }, { rotate: `${-2 * (1 - t.value)}deg` }],
+  }));
+  return <Animated.View style={a}>{children}</Animated.View>;
+}
+
+function Hop({ delay, children }: { delay: number; children: React.ReactNode }) {
+  const y = useSharedValue(delay > 0 ? 40 : 0);
+  const o = useSharedValue(delay > 0 ? 0 : 1);
+  useEffect(() => {
+    if (delay <= 0) return;
+    o.value = withDelay(delay, withTiming(1, { duration: 200 }));
+    y.value = withDelay(delay, withSequence(withTiming(-10, { duration: 420 }), withSpring(0, { damping: 8 })));
+  }, [delay, y, o]);
+  const a = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ translateY: y.value }] }));
+  return <Animated.View style={a}>{children}</Animated.View>;
+}
+
+function Stamp({ delay, color }: { delay: number; color: string }) {
+  const t = useSharedValue(delay > 0 ? 0 : 1);
+  useEffect(() => {
+    if (delay <= 0) return;
+    t.value = withDelay(delay, withSpring(1, { damping: 7, stiffness: 220 }));
+    const id = setTimeout(() => haptic('medium'), delay + 60);
+    return () => clearTimeout(id);
+  }, [delay, t]);
+  const a = useAnimatedStyle(() => ({
+    opacity: Math.min(1, t.value * 1.5),
+    transform: [{ rotate: '-8deg' }, { scale: 2.2 - 1.2 * t.value }],
+  }));
+  return (
+    <Animated.View style={[s.stamp, { borderColor: color }, a]}>
+      <Text style={[s.stampText, { color }]}>DAY 1</Text>
+    </Animated.View>
+  );
+}
+
+function Sheen({ delay }: { delay: number }) {
+  const x = useSharedValue(-1);
+  useEffect(() => {
+    x.value = withDelay(delay, withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.quad) }));
+  }, [delay, x]);
+  const a = useAnimatedStyle(() => ({
+    opacity: x.value >= 1 ? 0 : 1,
+    transform: [{ translateX: x.value * 360 }, { skewX: '-18deg' }],
+  }));
+  return <Animated.View pointerEvents="none" style={[s.sheen, a]} />;
+}
+
+// Panda visit 1 of 2: peeks up over the button on "your level", says hi, ducks away by itself.
+function PandaPeek({ name, reduced }: { name: string; reduced: boolean }) {
+  const { colors } = useTheme();
+  const [frame, setFrame] = useState<keyof typeof PANDA>('neutral');
+  const y = useSharedValue(140);
+  const say = useSharedValue(0);
+  const shown = useRef(false);
+  useEffect(() => {
+    if (shown.current || reduced) return;
+    shown.current = true;
+    y.value = withDelay(450, withSequence(withSpring(42, { damping: 11 }), withDelay(3700, withTiming(160, { duration: 380 }))));
+    say.value = withDelay(900, withSequence(withTiming(1, { duration: 280 }), withDelay(3100, withTiming(0, { duration: 280 }))));
+    const timers = [
+      setTimeout(() => haptic('soft'), 500),
+      setTimeout(() => setFrame('look'), 1700),
+      setTimeout(() => setFrame('blink'), 2500),
+      setTimeout(() => setFrame('neutral'), 2650),
+    ];
+    return () => timers.forEach(clearTimeout);
+  }, [reduced, y, say]);
+  const body = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  const bubble = useAnimatedStyle(() => ({ opacity: say.value, transform: [{ translateY: 6 * (1 - say.value) }] }));
+  if (reduced) return null;
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Animated.View style={[s.peekBubble, { backgroundColor: colors.cardHi, borderColor: colors.borderHi }, bubble]}>
+        <Text style={[s.bubbleText, { color: colors.text }]}>
+          Psst{name ? `, ${name}` : ''}. I&apos;m the coach. You&apos;ll see me around.
+        </Text>
+      </Animated.View>
+      <Animated.View style={[s.peek, body]}>
+        <Image source={PANDA[frame]} style={{ width: 104, height: 99 }} resizeMode="contain" />
+      </Animated.View>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, height: 48 },
+  headText: { fontSize: 13, fontFamily: fonts.regular },
+  prog: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  progText: { fontSize: 11, fontFamily: fonts.mono },
+  strip: { marginHorizontal: 22, borderWidth: 1, borderStyle: 'dashed', borderRadius: 10, paddingVertical: 6, paddingHorizontal: 10 },
+  stripText: { fontSize: 10.5, fontFamily: fonts.mono, letterSpacing: 0.4 },
+  body: { paddingHorizontal: 22, paddingTop: 14, paddingBottom: 20 },
+  foot: { paddingHorizontal: 22, paddingTop: 8, paddingBottom: 8 },
+  cta: { borderRadius: 14, minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  ctaText: { fontSize: 15, fontFamily: fonts.bold, fontWeight: '700' },
+  title: { fontSize: 24, lineHeight: 28, letterSpacing: -0.7, fontFamily: fonts.bold, fontWeight: '700', marginBottom: 6 },
+  sub: { fontSize: 13, lineHeight: 18, fontFamily: fonts.regular, marginBottom: 14 },
+  label: { fontSize: 10, letterSpacing: 1.2, textTransform: 'uppercase', fontFamily: fonts.mono, marginBottom: 6 },
+  note: { fontSize: 11.5, lineHeight: 16, fontFamily: fonts.regular, paddingTop: 10 },
+  quip: { fontSize: 11.5, fontFamily: fonts.mono, minHeight: 18, marginBottom: 8 },
+  field: { borderWidth: 1, borderRadius: 12, padding: 14, fontSize: 16, fontFamily: fonts.regular },
+  ticker: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6, marginBottom: 18 },
+  tick: { borderWidth: 1, borderRadius: 6, paddingVertical: 3, paddingHorizontal: 7 },
+  tickText: { fontSize: 11, fontFamily: fonts.mono },
+  opt: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14 },
+  optTitle: { fontSize: 15, fontFamily: fonts.bold, fontWeight: '700' },
+  optSub: { fontSize: 12, lineHeight: 16, fontFamily: fonts.regular },
+  check: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  block: { borderWidth: 1, borderRadius: 16, padding: 12, paddingBottom: 2, marginBottom: 10 },
+  blockTitle: { fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', marginBottom: 8 },
+  seg: { flexDirection: 'row', borderWidth: 1, borderRadius: 11, padding: 3, gap: 3, marginBottom: 12 },
+  segBtn: { flex: 1, borderRadius: 8, paddingVertical: 8, alignItems: 'center', borderWidth: 1, borderColor: 'transparent' },
+  segText: { fontSize: 12, fontFamily: fonts.bold, fontWeight: '700' },
+  days: { flexDirection: 'row', gap: 4, marginBottom: 12 },
+  day: { flex: 1, aspectRatio: 1, borderRadius: 9, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  dayText: { fontSize: 11, fontFamily: fonts.mono, fontWeight: '700' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
+  chip: { borderWidth: 1, borderRadius: 20, paddingVertical: 7, paddingHorizontal: 12 },
+  chipText: { fontSize: 12, fontFamily: fonts.bold, fontWeight: '700' },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  nums: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+  num: { flex: 1, borderWidth: 1, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 11 },
+  numLabel: { fontSize: 9.5, letterSpacing: 1, textTransform: 'uppercase', fontFamily: fonts.mono },
+  numInput: { fontSize: 19, fontFamily: fonts.mono, fontWeight: '700', paddingVertical: 2, paddingHorizontal: 0 },
+  dirs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
+  dir: { flexBasis: '47%', flexGrow: 1, borderWidth: 1, borderRadius: 14, padding: 12, gap: 4 },
+  gw: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, marginBottom: 12 },
+  gwInput: { width: 64, fontSize: 18, fontFamily: fonts.mono, fontWeight: '700', paddingVertical: 2 },
+  gwDelta: { marginLeft: 'auto', fontSize: 11, fontFamily: fonts.mono },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, marginBottom: 6 },
+  searchInput: { flex: 1, fontSize: 15, fontFamily: fonts.regular, paddingVertical: 12 },
+  res: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12, gap: 8 },
+  resText: { fontSize: 13, fontFamily: fonts.regular, flexShrink: 1 },
+  resMeta: { fontSize: 11, fontFamily: fonts.mono },
+  stack: { borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
+  stackHead: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, paddingHorizontal: 12 },
+  stackRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 12, borderTopWidth: 1 },
+  empty: { fontSize: 12, fontFamily: fonts.regular, padding: 12, borderTopWidth: 1 },
+  file: { borderWidth: 1, borderRadius: 18, padding: 14, paddingBottom: 10, overflow: 'hidden' },
+  fileKicker: { fontSize: 10, letterSpacing: 1.3, fontFamily: fonts.mono },
+  fileName: { fontSize: 22, letterSpacing: -0.4, fontFamily: fonts.bold, fontWeight: '700', marginTop: 8, marginBottom: 6 },
+  fileRow: { flexDirection: 'row', gap: 12, paddingVertical: 1.5 },
+  fileKey: { width: 64, fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', fontFamily: fonts.mono, paddingTop: 2 },
+  fileVal: { flex: 1, fontSize: 12, lineHeight: 17, fontFamily: fonts.regular },
+  fileId: { marginTop: 10, fontSize: 10, letterSpacing: 1.3, fontFamily: fonts.mono },
+  stamp: { position: 'absolute', right: 12, bottom: 10, borderWidth: 1.5, borderRadius: 6, paddingVertical: 3, paddingHorizontal: 7 },
+  stampText: { fontSize: 10, letterSpacing: 1.4, fontFamily: fonts.mono, fontWeight: '700' },
+  sheen: { position: 'absolute', top: -20, bottom: -20, left: 0, width: 70, backgroundColor: 'rgba(255,255,255,0.07)' },
+  next: { borderWidth: 1, borderRadius: 14, paddingVertical: 11, paddingHorizontal: 14, marginTop: 12 },
+  coach: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 12 },
+  bubble: { borderWidth: 1, borderRadius: 14, borderBottomLeftRadius: 4, paddingVertical: 9, paddingHorizontal: 12, marginBottom: 22 },
+  bubbleText: { fontSize: 12.5, lineHeight: 17, fontFamily: fonts.regular },
+  peek: { position: 'absolute', right: 18, bottom: 60 },
+  peekBubble: { position: 'absolute', right: 112, bottom: 96, maxWidth: 180, borderWidth: 1, borderRadius: 14, borderBottomRightRadius: 4, paddingVertical: 8, paddingHorizontal: 11 },
+});

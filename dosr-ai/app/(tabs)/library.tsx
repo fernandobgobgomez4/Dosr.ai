@@ -49,6 +49,7 @@ import { useWinFeedback } from '../../components/winFeedback';
 import { SYMPTOMS, symIcon, type Symptom } from '../../lib/symptoms';
 import { parseLocalDate } from '../../lib/dates';
 import { LibraryLifts } from '../../components/lifts/LibraryLifts';
+import { TEXT_RULES, applyRule } from '../../lib/textRules';
 
 // Free-tier cap: max custom compounds a free user can create (paid = unlimited).
 // (Locked product spec.) Enforced at the single add call site below — if a CSV/import
@@ -1357,8 +1358,9 @@ function CustomCompoundSheet({
                   <Text style={LS}>Compound name *</Text>
                   <TextInput
                     value={name}
-                    onChangeText={setName}
-                    placeholder="e.g. Custom Peptide X"
+                    onChangeText={(t) => setName(applyRule(TEXT_RULES.compound, t).value)}
+                    maxLength={TEXT_RULES.compound.max}
+                    placeholder="e.g. Custom Compound X"
                     placeholderTextColor={colors.muted}
                     autoFocus
                     style={IS}

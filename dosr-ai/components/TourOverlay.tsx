@@ -58,6 +58,8 @@ import {
 import { setTourFlags } from '../lib/tourFlags';
 import { TOUR_GATE_INDEXES, TOUR_STEPS, TOUR_STEP_COUNT, type TourStep } from '../lib/tourSteps';
 
+const TOUR_AUTO_START = false;
+
 // Staleness canary: shows up in the Metro terminal the moment a device runs
 // THIS bundle. Bump the tag when chasing "did my phone actually update?".
 if (__DEV__) console.log('[tour] bundle marker: v7-dockdata-settleholes');
@@ -121,7 +123,10 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   }, [active, step]);
 
   // Auto-start after onboarding (or resume a tour quit mid-way) — once.
+  // Off since the 1.0.4 onboarding (10-29): it now ends on the user's first step, and 16 tour
+  // steps on top of it was too much. Profile's "Retake tutorial" still runs it on demand.
   useEffect(() => {
+    if (!TOUR_AUTO_START) return;
     if (!onboardedHydrated || !doneHydrated || !resumeHydrated) return;
     if (autoStartedRef.current) return;
     if (!onboarded || tourDone || step !== 0) return;
