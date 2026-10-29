@@ -172,6 +172,7 @@ export function AssistLoader({
               <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 2 }}>Needed to work out the load. It goes in your Body log too.</Text>
             </View>
             <TextInput
+              maxLength={8}
               value={bwText}
               onChangeText={(t) => {
                 setBwText(t);

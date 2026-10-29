@@ -1407,6 +1407,7 @@ function CustomCompoundSheet({
                 <View>
                   <Text style={LS}>Class / Description</Text>
                   <TextInput
+                    maxLength={80}
                     value={cls}
                     onChangeText={setCls}
                     placeholder="Optional — e.g. GHRP, SARM"
@@ -1420,6 +1421,7 @@ function CustomCompoundSheet({
                   <View style={{ flex: 1 }}>
                     <Text style={LS}>Half-life</Text>
                     <TextInput
+                      maxLength={80}
                       value={hl}
                       onChangeText={setHl}
                       placeholder="~2h"
@@ -1456,6 +1458,7 @@ function CustomCompoundSheet({
                 <View>
                   <Text style={LS}>Notes / description</Text>
                   <TextInput
+                    maxLength={1000}
                     value={desc}
                     onChangeText={setDesc}
                     placeholder="Optional context, mechanism, warnings…"
@@ -1754,6 +1757,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   <View>
                     <Text style={LS}>Compound name *</Text>
                     <TextInput
+                      maxLength={80}
                       value={name}
                       onChangeText={setName}
                       placeholder="e.g. Retatrutide, PQQ, NAD+ patch"
@@ -1823,6 +1827,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                       </Text>
                     </Text>
                     <TextInput
+                      maxLength={1000}
                       value={notes}
                       onChangeText={setNotes}
                       placeholder="Where did you hear about it? Links, half-life, dosing range, or context that could help us research it…"
@@ -2295,6 +2300,7 @@ export default function LibraryScreen() {
           <Icon name="search" size={14} color={colors.mutedHi} />
         </View>
         <TextInput
+          maxLength={80}
           value={q}
           onChangeText={setQ}
           placeholder="Search compounds, classes…"

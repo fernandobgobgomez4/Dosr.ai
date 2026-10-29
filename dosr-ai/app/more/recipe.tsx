@@ -65,6 +65,7 @@ export default function RecipeScreen() {
           </View>
           <Card style={{ gap: 12, paddingVertical: 18 }}>
             <TextInput
+              maxLength={80}
               value={draft.name}
               onChangeText={(name) => set({ name })}
               autoFocus={!saved}
@@ -81,6 +82,7 @@ export default function RecipeScreen() {
               <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>Time</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <TextInput
+                  maxLength={8}
                   value={draft.minutes ? String(draft.minutes) : ''}
                   onChangeText={(v) => set({ minutes: parseInt(v, 10) > 0 ? parseInt(v, 10) : null })}
                   placeholder="—"
@@ -138,6 +140,7 @@ export default function RecipeScreen() {
 
           <Label text="Steps (optional) · one per line" />
           <TextInput
+            maxLength={1000}
             value={stepsText}
             onChangeText={setStepsText}
             multiline

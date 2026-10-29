@@ -280,6 +280,7 @@ export default function FillScreen() {
           </Chips>
           <NoteBox minHeight={64} corner={<CornerBtn name="msg" label="Say it" onPress={() => setVoiceHint(true)} />}>
             <TextInput
+              maxLength={1000}
               value={notes}
               onChangeText={setNotes}
               multiline

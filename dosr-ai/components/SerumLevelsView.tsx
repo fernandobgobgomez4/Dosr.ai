@@ -267,6 +267,7 @@ export function SerumLevelsView() {
                   }}
                 >
                   <TextInput
+                    maxLength={8}
                     value={draftWeight}
                     onChangeText={setDraftWeight}
                     keyboardType="decimal-pad"

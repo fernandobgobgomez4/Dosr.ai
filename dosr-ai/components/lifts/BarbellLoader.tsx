@@ -271,6 +271,7 @@ export function BarbellLoader({
           {isCustom && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <TextInput
+                maxLength={8}
                 value={customText ?? (barOptions.includes(bar) ? '' : fmt(bar))}
                 onChangeText={typeBar}
                 keyboardType="decimal-pad"

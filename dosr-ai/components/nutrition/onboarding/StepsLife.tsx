@@ -221,6 +221,7 @@ export function MealsStep({ a, set, next, back }: StepProps) {
           </Chips>
           {otherAvoid !== null && (
             <TextInput
+              maxLength={80}
               value={otherAvoid}
               onChangeText={setOtherAvoid}
               autoFocus
@@ -322,6 +323,7 @@ export function PantryStep({ a, set, next, back }: StepProps) {
               </Chips>
               {adding === g.l && (
                 <TextInput
+                  maxLength={80}
                   value={text}
                   onChangeText={setText}
                   autoFocus
@@ -479,6 +481,7 @@ export function AnythingStep({ a, set, next, back }: StepProps) {
       <View style={{ gap: 14 }}>
         <NoteBox minHeight={170} corner={VOICE_READY ? <CornerBtn label="Say it" onPress={() => setVoice(true)}><MicIcon color={k.white} /></CornerBtn> : undefined}>
           <TextInput
+            maxLength={1000}
             value={a.notes}
             onChangeText={(v) => set((x) => ({ ...x, notes: v }))}
             multiline

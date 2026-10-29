@@ -652,6 +652,7 @@ export function DemographicsSheet({
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <View style={numCard}>
                       <TextInput
+                        maxLength={8}
                         value={heightFt}
                         onChangeText={(v) => setHeightFt(digitsOnly(v))}
                         onBlur={commitField(heightFt, 'ft', setHeightFt)}
@@ -664,6 +665,7 @@ export function DemographicsSheet({
                     </View>
                     <View style={numCard}>
                       <TextInput
+                        maxLength={8}
                         value={heightIn}
                         onChangeText={(v) => setHeightIn(digitsOnly(v))}
                         onBlur={commitField(heightIn, 'in', setHeightIn)}
@@ -678,6 +680,7 @@ export function DemographicsSheet({
                 ) : (
                   <View style={numCard}>
                     <TextInput
+                      maxLength={8}
                       value={heightCm}
                       onChangeText={(v) => setHeightCm(decimalInput(v))}
                       onBlur={commitField(heightCm, 'cm', setHeightCm)}
@@ -726,6 +729,7 @@ export function DemographicsSheet({
                 </View>
                 <View style={numCard}>
                   <TextInput
+                    maxLength={8}
                     value={weightUnit === 'lb' ? weightLb : weightKg}
                     onChangeText={(v) => {
                       if (weightUnit === 'lb') setWeightLb(digitsOnly(v));

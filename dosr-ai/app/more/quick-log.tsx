@@ -239,6 +239,7 @@ export default function QuickLogScreen() {
           {/* input */}
           <NoteBox minHeight={92} style={{ borderRadius: 16, borderColor: focused || text ? k.white : k.line }}>
             <TextInput
+              maxLength={1000}
               value={text}
               onChangeText={(v) => {
                 setText(v);

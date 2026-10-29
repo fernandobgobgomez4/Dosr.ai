@@ -228,6 +228,7 @@ function InputRow({
         {label}
       </Text>
       <TextInput
+        maxLength={8}
         keyboardType="decimal-pad"
         placeholderTextColor={colors.muted}
         {...input}
@@ -479,6 +480,7 @@ function CostCard({
             <View style={{ flex: 1.2 }}>
               <Text style={LS}>Vial price $</Text>
               <TextInput
+                maxLength={8}
                 value={cost.price}
                 onChangeText={(v) => setCost({ ...cost, price: v })}
                 placeholder="45"
@@ -490,6 +492,7 @@ function CostCard({
             <View style={{ flex: 1 }}>
               <Text style={LS}>Doses/wk</Text>
               <TextInput
+                maxLength={8}
                 value={cost.perWeek}
                 onChangeText={(v) => setCost({ ...cost, perWeek: v })}
                 placeholderTextColor={colors.muted}
@@ -500,6 +503,7 @@ function CostCard({
             <View style={{ flex: 1 }}>
               <Text style={LS}>Cycle wks</Text>
               <TextInput
+                maxLength={8}
                 value={cost.cycleWeeks}
                 onChangeText={(v) => setCost({ ...cost, cycleWeeks: v })}
                 placeholderTextColor={colors.muted}
@@ -734,6 +738,7 @@ function ReconCalc({
               {showSave && (
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, paddingHorizontal: 12 }}>
                   <TextInput
+                    maxLength={80}
                     value={name}
                     onChangeText={setName}
                     placeholder="Name it, e.g. BPC-157 10mg"
@@ -908,6 +913,7 @@ function BlendCalc() {
         <View style={{ flex: 1 }}>
           <Text style={LS}>Bac Water (mL)</Text>
           <TextInput
+            maxLength={8}
             value={bac}
             onChangeText={setBac}
             placeholder="3"
@@ -919,6 +925,7 @@ function BlendCalc() {
         <View style={{ flex: 1 }}>
           <Text style={LS}>Draw per dose (mL)</Text>
           <TextInput
+            maxLength={8}
             value={draw}
             onChangeText={setDraw}
             placeholder="0.2"
@@ -972,6 +979,7 @@ function BlendCalc() {
                     </Text>
                   </View>
                   <TextInput
+                    maxLength={80}
                     value={c.n}
                     onChangeText={(v) => setComp(i, 'n', v)}
                     placeholder={isPrimary ? 'Primary compound' : `Compound ${i + 1}`}
@@ -979,6 +987,7 @@ function BlendCalc() {
                     style={[IS, { flex: 2, fontFamily: fonts.regular, paddingVertical: 8, paddingHorizontal: 10, fontSize: 12.5 }]}
                   />
                   <TextInput
+                    maxLength={8}
                     value={c.mg}
                     onChangeText={(v) => setComp(i, 'mg', v)}
                     placeholder="mg"
@@ -1275,6 +1284,7 @@ function ConvertCalc() {
           <View>
             <Text style={LS}>Value</Text>
             <TextInput
+              maxLength={8}
               value={m.val}
               onChangeText={(v) => setM({ ...m, val: v })}
               keyboardType="decimal-pad"
@@ -1315,6 +1325,7 @@ function ConvertCalc() {
           <View>
             <Text style={LS}>Value</Text>
             <TextInput
+              maxLength={8}
               value={hgh.val}
               onChangeText={(v) => setHgh({ ...hgh, val: v })}
               keyboardType="decimal-pad"
@@ -1341,6 +1352,7 @@ function ConvertCalc() {
           <View>
             <Text style={LS}>Vial Strength (IU)</Text>
             <TextInput
+              maxLength={8}
               value={hcg.vialIU}
               onChangeText={(v) => setHcg({ ...hcg, vialIU: v })}
               keyboardType="decimal-pad"
@@ -1351,6 +1363,7 @@ function ConvertCalc() {
           <View>
             <Text style={LS}>Bac Water (mL)</Text>
             <TextInput
+              maxLength={8}
               value={hcg.bac}
               onChangeText={(v) => setHcg({ ...hcg, bac: v })}
               keyboardType="decimal-pad"
@@ -1361,6 +1374,7 @@ function ConvertCalc() {
           <View>
             <Text style={LS}>Target Dose (IU)</Text>
             <TextInput
+              maxLength={8}
               value={hcg.dose}
               onChangeText={(v) => setHcg({ ...hcg, dose: v })}
               keyboardType="decimal-pad"
@@ -1376,6 +1390,7 @@ function ConvertCalc() {
           <View>
             <Text style={LS}>Volume (mL)</Text>
             <TextInput
+              maxLength={8}
               value={ins.ml}
               onChangeText={(v) => setIns({ ...ins, ml: v })}
               keyboardType="decimal-pad"

@@ -46,7 +46,7 @@ export default function RecipesScreen() {
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 52, paddingHorizontal: 16, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: q ? k.accent : k.line, borderBottomWidth: 4 }}>
           <Icon name="search" size={18} color={k.white} strokeWidth={2.8} />
-          <TextInput value={q} onChangeText={setQ} placeholder="Search recipes" placeholderTextColor={A.muted} style={{ flex: 1, fontSize: 14, ...BOLD, color: k.white }} />
+          <TextInput maxLength={80} value={q} onChangeText={setQ} placeholder="Search recipes" placeholderTextColor={A.muted} style={{ flex: 1, fontSize: 14, ...BOLD, color: k.white }} />
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 20 }} style={{ marginRight: -20 }}>

@@ -853,6 +853,7 @@ export function BloodworkUploadSheet({
                     <View>
                       <Text style={LS}>Label (optional)</Text>
                       <TextInput
+                        maxLength={80}
                         value={drawLabel}
                         onChangeText={setDrawLabel}
                         placeholder="e.g. Mid-cycle"
@@ -924,6 +925,7 @@ export function BloodworkUploadSheet({
                             }}
                           >
                             <TextInput
+                              maxLength={8}
                               value={String(val)}
                               onChangeText={(v) => updateValue(id, v)}
                               keyboardType="decimal-pad"
@@ -1028,6 +1030,7 @@ export function BloodworkUploadSheet({
                     <View>
                       <Text style={LS}>Label</Text>
                       <TextInput
+                        maxLength={80}
                         value={drawLabel}
                         onChangeText={setDrawLabel}
                         placeholder="e.g. Mid-cycle"
@@ -1156,6 +1159,7 @@ export function BloodworkUploadSheet({
                             }}
                           >
                             <TextInput
+                              maxLength={8}
                               value={hasValue ? String(v) : ''}
                               onChangeText={(val) => updateValue(m.id, val)}
                               keyboardType="decimal-pad"

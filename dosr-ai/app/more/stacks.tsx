@@ -330,6 +330,7 @@ function CompoundPicker({
         >
           <Icon name="search" size={16} color={colors.mutedHi} />
           <TextInput
+            maxLength={80}
             autoFocus
             value={search}
             onChangeText={setSearch}
@@ -699,6 +700,7 @@ function CreateProtocolSheet({
                   <View>
                     <Text style={LS}>Stack name *</Text>
                     <TextInput
+                      maxLength={80}
                       value={name}
                       onChangeText={setName}
                       placeholder="e.g. Wolverine, Recomp Q1"
@@ -709,6 +711,7 @@ function CreateProtocolSheet({
                   <View>
                     <Text style={LS}>Cycle length (weeks, optional)</Text>
                     <TextInput
+                      maxLength={8}
                       value={weeks}
                       onChangeText={setWeeks}
                       placeholder="Leave blank for ongoing"
@@ -721,6 +724,7 @@ function CreateProtocolSheet({
                     <Text style={LS}>Cycle on / off (optional)</Text>
                     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                       <TextInput
+                        maxLength={8}
                         value={cycleOn}
                         onChangeText={setCycleOn}
                         placeholder="Weeks on"
@@ -730,6 +734,7 @@ function CreateProtocolSheet({
                       />
                       <Text style={{ color: colors.muted, fontSize: 14, fontWeight: '700' }}>/</Text>
                       <TextInput
+                        maxLength={8}
                         value={cycleOff}
                         onChangeText={setCycleOff}
                         placeholder="Weeks rest"
@@ -808,6 +813,7 @@ function CreateProtocolSheet({
                           </Pressable>
                         </View>
                         <TextInput
+                          maxLength={80}
                           value={it.dose}
                           onChangeText={(v) => updateItem(i, 'dose', v)}
                           placeholder="250mcg"
@@ -926,6 +932,7 @@ function CompoundEditRow({
         <Text style={subLabel}>Dose</Text>
         <View style={{ flexDirection: 'row', gap: 7, alignItems: 'center' }}>
           <TextInput
+            maxLength={8}
             value={dose.num}
             onChangeText={(v) => onUpdate('dose', combineDose(v, dose.unit))}
             placeholder="250"
@@ -996,6 +1003,7 @@ function CompoundEditRow({
         />
         {customMode && (
           <TextInput
+            maxLength={80}
             value={titrationStr}
             onChangeText={(v) => onUpdate('titration', v)}
             placeholder="e.g. 0.25 → 1.0 mg over 4 weeks"
@@ -1134,6 +1142,7 @@ function EditStackSheet({
                       Stack name
                     </Text>
                     <TextInput
+                      maxLength={80}
                       value={stack.name}
                       onChangeText={(v) => updateProtocol(stack.id, { name: v })}
                       placeholder="e.g. Wolverine"
@@ -1198,6 +1207,7 @@ function EditStackSheet({
                           Weeks on
                         </Text>
                         <TextInput
+                          maxLength={8}
                           value={stack.cycleOnWeeks?.toString() ?? ''}
                           onChangeText={setCycleOn}
                           placeholder="—"
@@ -1211,6 +1221,7 @@ function EditStackSheet({
                           Weeks off
                         </Text>
                         <TextInput
+                          maxLength={8}
                           value={stack.cycleOffWeeks?.toString() ?? ''}
                           onChangeText={setCycleOff}
                           placeholder="—"

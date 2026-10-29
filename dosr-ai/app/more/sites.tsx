@@ -711,6 +711,7 @@ function SiteLogModal({
                     </Text>
                   </Text>
                   <TextInput
+                    maxLength={80}
                     value={dose}
                     onChangeText={setDose}
                     placeholder="e.g. 100mg, 0.5mg, 250mcg"
@@ -821,6 +822,7 @@ function SiteLogModal({
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 11, paddingHorizontal: 13, minHeight: 44, marginBottom: 14 }}>
                     <Icon name="search" size={16} color={colors.mutedHi} />
                     <TextInput
+                      maxLength={80}
                       autoFocus
                       value={search}
                       onChangeText={setSearch}

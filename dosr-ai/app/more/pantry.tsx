@@ -197,6 +197,7 @@ export default function PantryScreen() {
                 {own === shelf.id && (
                   <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 14 }}>
                     <TextInput
+                      maxLength={80}
                       value={ownText}
                       onChangeText={setOwnText}
                       autoFocus
@@ -316,7 +317,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 52, paddingHorizontal: 16, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: q ? k.accent : k.line, borderBottomWidth: 4 }}>
           <Icon name="search" size={18} color={k.white} strokeWidth={2.8} />
-          <TextInput value={q} onChangeText={setQ} placeholder={`Search ${shelf === 'veg' ? 'veg & extras' : meta.l.toLowerCase()}`} placeholderTextColor={A.muted} style={{ flex: 1, fontSize: 14, ...BOLD, color: k.white }} />
+          <TextInput maxLength={80} value={q} onChangeText={setQ} placeholder={`Search ${shelf === 'veg' ? 'veg & extras' : meta.l.toLowerCase()}`} placeholderTextColor={A.muted} style={{ flex: 1, fontSize: 14, ...BOLD, color: k.white }} />
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 20 }} style={{ marginRight: -20 }}>
@@ -393,6 +394,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
         <Sheet onClose={() => setEditing(null)}>
           <SheetTitle title={editing.name} sub="amount and notes" onClose={() => setEditing(null)} />
           <TextInput
+            maxLength={200}
             value={note}
             onChangeText={setNote}
             autoFocus

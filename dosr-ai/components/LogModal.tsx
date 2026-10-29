@@ -381,6 +381,7 @@ export function LogModal({
                   >
                     <Icon name="search" size={16} color={colors.mutedHi} />
                     <TextInput
+                      maxLength={80}
                       autoFocus
                       value={search}
                       onChangeText={setSearch}
@@ -593,6 +594,7 @@ export function LogModal({
               <View style={styles.doseRow}>
                 <View style={[styles.doseField, { backgroundColor: colors.bg, borderColor: colors.border }]}>
                   <TextInput
+                    maxLength={8}
                     value={f.amount}
                     onChangeText={(v) => {
                       setDoseHint('');
@@ -751,6 +753,7 @@ export function LogModal({
               )}
               {noteOpen && (
                 <TextInput
+                  maxLength={1000}
                   value={f.notes}
                   onChangeText={set('notes')}
                   autoFocus

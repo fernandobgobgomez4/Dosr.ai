@@ -198,6 +198,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 56, paddingHorizontal: 18, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: q ? k.accent : k.line, borderBottomWidth: 4 }}>
         <Icon name="search" size={20} color={k.white} strokeWidth={2.8} />
         <TextInput
+          maxLength={80}
           value={q}
           onChangeText={(v) => {
             setQ(v);
@@ -536,6 +537,7 @@ function SizeCard({
       {custom && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <TextInput
+            maxLength={8}
             value={typed}
             autoFocus
             onChangeText={(v) => {
@@ -745,6 +747,7 @@ function Scanner({ onBack, onFound }: { onBack: () => void; onFound: (food: Food
       <Label text="Or type the number" />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <TextInput
+          maxLength={8}
           value={code}
           onChangeText={(v) => {
             setCode(v);

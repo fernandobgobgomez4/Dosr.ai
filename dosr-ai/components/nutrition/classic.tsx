@@ -561,6 +561,7 @@ export function AddFoodSheet({
                   {tab === 'search' && (
                     <>
                       <TextInput
+                        maxLength={80}
                         value={search}
                         onChangeText={setSearch}
                         placeholder="Search foods & drinks…"
@@ -731,6 +732,7 @@ export function AddFoodSheet({
                       </Text>
                       <View style={{ flexDirection: 'row', gap: 6 }}>
                         <TextInput
+                          maxLength={8}
                           value={barcodeInput}
                           onChangeText={(v) => {
                             setBarcodeInput(v);
@@ -1005,6 +1007,7 @@ export function AddFoodSheet({
                         }}
                       >
                         <TextInput
+                          maxLength={8}
                           value={amount}
                           onChangeText={setAmount}
                           keyboardType="decimal-pad"
@@ -1401,6 +1404,7 @@ function GoalsSheet({
                       {field.l}
                     </Text>
                     <TextInput
+                      maxLength={8}
                       value={String(g[field.k])}
                       onChangeText={(v) => setG({ ...g, [field.k]: parseInt(v, 10) || 0 })}
                       keyboardType="number-pad"

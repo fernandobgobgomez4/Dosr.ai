@@ -188,6 +188,7 @@ function CustomExerciseSheet({
               <View style={{ marginBottom: 14 }}>
                 <Text style={labelStyle}>Exercise name</Text>
                 <TextInput
+                  maxLength={80}
                   value={name}
                   onChangeText={setName}
                   placeholder="e.g. Cable Pullover, Trap Bar Carry"
@@ -866,6 +867,7 @@ export function LogLiftSheet({
                       </Text>
                     </Pressable>
                     <TextInput
+                      maxLength={80}
                       value={search}
                       onChangeText={setSearch}
                       placeholder="Search exercises, muscle, equipment…"
@@ -1267,6 +1269,7 @@ export function LogLiftSheet({
                         </Pressable>
                         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
                           <TextInput
+                            maxLength={8}
                             value={weightText}
                             onChangeText={setWeightText}
                             keyboardType="decimal-pad"
@@ -1597,6 +1600,7 @@ export function LogLiftSheet({
                   <View>
                     <Text style={LS}>Notes (optional)</Text>
                     <TextInput
+                      maxLength={1000}
                       value={notes}
                       onChangeText={setNotes}
                       placeholder="How did it feel? RPE, form notes…"

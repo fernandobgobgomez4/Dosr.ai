@@ -155,6 +155,7 @@ function CycleCard({ stack }: { stack: Protocol }) {
             </View>
             <Text style={[styles.fieldLabel, { color: colors.mutedHi }]}>LENGTH (WEEKS)</Text>
             <TextInput
+              maxLength={8}
               value={draftWeeks}
               onChangeText={setDraftWeeks}
               keyboardType="number-pad"

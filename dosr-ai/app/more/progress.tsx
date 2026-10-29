@@ -307,6 +307,7 @@ function RepMaxCalc({ weightUnit }: { weightUnit: string }) {
                   {f.l}
                 </Text>
                 <TextInput
+                  maxLength={80}
                   value={f.v}
                   onChangeText={f.set}
                   keyboardType={f.kb}
@@ -577,6 +578,7 @@ function WeightSheet({
               <DatePickerField value={date} onChange={setDate} />
             </View>
             <TextInput
+              maxLength={8}
               value={draft}
               onChangeText={setDraft}
               keyboardType="decimal-pad"

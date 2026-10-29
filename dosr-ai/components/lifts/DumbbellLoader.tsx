@@ -107,6 +107,7 @@ export function DumbbellLoader({
         label="Each hand"
         value={
           <TextInput
+            maxLength={8}
             value={weight ? fmt(weight) : ''}
             onChangeText={(t) => {
               const v = parseFloat(t);

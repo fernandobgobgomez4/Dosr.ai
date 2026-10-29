@@ -234,6 +234,7 @@ export default function GroceryScreen() {
         <Sheet onClose={() => setAdding(false)}>
           <SheetTitle title="Add an item" sub="type it, or find it in the food list" onClose={() => setAdding(false)} />
           <TextInput
+            maxLength={80}
             value={text}
             onChangeText={setText}
             onSubmitEditing={addTyped}

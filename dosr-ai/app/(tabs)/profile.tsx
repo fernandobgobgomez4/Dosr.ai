@@ -388,6 +388,7 @@ function EditProfileModal({
                     </Text>
                   </View>
                   <TextInput
+                    maxLength={80}
                     value={usernameVal}
                     onChangeText={(v) => setUsernameVal(v.replace(/^@/, ''))}
                     editable={!usernameLocked}
@@ -441,6 +442,7 @@ function EditProfileModal({
               <View style={{ marginBottom: 18 }}>
                 <Text style={labelStyle}>Nickname</Text>
                 <TextInput
+                  maxLength={80}
                   value={nicknameVal}
                   onChangeText={setNicknameVal}
                   placeholder="What people call you"
@@ -1292,6 +1294,7 @@ export default function ProfileScreen() {
               Type DELETE to confirm
             </Text>
             <TextInput
+              maxLength={80}
               value={deleteConfirmText}
               onChangeText={setDeleteConfirmText}
               placeholder="DELETE"

@@ -155,6 +155,7 @@ export default function VerifyEmail() {
                   Email
                 </Text>
                 <TextInput
+                  maxLength={80}
                   autoFocus
                   autoCapitalize="none"
                   keyboardType="email-address"

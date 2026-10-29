@@ -126,6 +126,7 @@ export function Voice({ a, set, next, back }: StepProps) {
         <View style={{ minHeight: 150, padding: 16, borderRadius: 20, backgroundColor: k.card, borderWidth: 2, borderColor: typing ? k.accent : k.line, gap: 10 }}>
           {typing ? (
             <TextInput
+              maxLength={1000}
               value={a.notes}
               onChangeText={(v) => set((x) => ({ ...x, notes: v }))}
               multiline
@@ -198,7 +199,7 @@ export function GoalStep({ a, set, next, back }: StepProps) {
     <View style={{ flex: 1, gap: 6 }}>
       <Q text={label} />
       <View style={{ height: 54, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 }}>
-        <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={A.dim} accessibilityLabel={`${label} weight`} style={{ flex: 1, fontSize: 18, ...MONO, color: k.white, padding: 0 }} />
+        <TextInput maxLength={8} value={value} onChangeText={onChange} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={A.dim} accessibilityLabel={`${label} weight`} style={{ flex: 1, fontSize: 18, ...MONO, color: k.white, padding: 0 }} />
         <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{unit}</Text>
       </View>
     </View>
@@ -212,6 +213,7 @@ export function GoalStep({ a, set, next, back }: StepProps) {
             {g.id === 'other' && a.goal === 'other' && (
               <NoteBox minHeight={84} corner={<CornerBtn label="Say it" onPress={() => undefined}><MicIcon color={k.white} size={16} /></CornerBtn>}>
                 <TextInput
+                  maxLength={1000}
                   value={a.goalText}
                   onChangeText={(v) => set((x) => ({ ...x, goalText: v }))}
                   multiline
@@ -288,7 +290,7 @@ export function BodyStep({ a, set, next, back }: StepProps) {
     </View>
   );
   const num = (value: string, onChange: (v: string) => void, label: string, width?: number) => (
-    <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={A.dim} accessibilityLabel={label} style={{ fontSize: 18, ...MONO, color: k.white, padding: 0, width }} />
+    <TextInput maxLength={8} value={value} onChangeText={onChange} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={A.dim} accessibilityLabel={label} style={{ fontSize: 18, ...MONO, color: k.white, padding: 0, width }} />
   );
   const icon = (d: string) => (
     <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={A.ink} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round">
@@ -361,7 +363,7 @@ export function BodyStep({ a, set, next, back }: StepProps) {
             <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
               {typingBf ? (
                 <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-                  <TextInput autoFocus value={a.bodyFat ? String(a.bodyFat) : ''} onChangeText={(v) => set((x) => ({ ...x, bodyFat: Math.min(BF_MAX, parseFloat(v) || 0) || null }))} keyboardType="decimal-pad" style={{ fontSize: 26, ...MONO, color: k.white, padding: 0, minWidth: 40 }} />
+                  <TextInput maxLength={8} autoFocus value={a.bodyFat ? String(a.bodyFat) : ''} onChangeText={(v) => set((x) => ({ ...x, bodyFat: Math.min(BF_MAX, parseFloat(v) || 0) || null }))} keyboardType="decimal-pad" style={{ fontSize: 26, ...MONO, color: k.white, padding: 0, minWidth: 40 }} />
                   <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>%</Text>
                 </View>
               ) : (

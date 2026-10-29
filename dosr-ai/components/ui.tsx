@@ -88,6 +88,7 @@ export function TextField({
     <View style={{ gap: 6 }}>
       {label ? <Text style={[ui.fieldLabel, { color: colors.mutedHi }]}>{label}</Text> : null}
       <TextInput
+        maxLength={props.multiline ? 1000 : 80}
         placeholderTextColor={colors.muted}
         {...props}
         style={[

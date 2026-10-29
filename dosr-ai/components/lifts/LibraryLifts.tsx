@@ -62,6 +62,7 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
           <Icon name="search" size={14} color={colors.mutedHi} />
         </View>
         <TextInput
+          maxLength={80}
           value={q}
           onChangeText={setQ}
           placeholder="Search lifts, muscles, equipment…"

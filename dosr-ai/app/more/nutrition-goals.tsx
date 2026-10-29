@@ -226,6 +226,7 @@ export default function NutritionGoalsScreen() {
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                       <Text style={{ fontSize: 12.5, ...BOLD, color: A.muted }}>Goal weight</Text>
                       <TextInput
+                        maxLength={8}
                         value={goalText}
                         onChangeText={(v) => {
                           setGoalText(v);

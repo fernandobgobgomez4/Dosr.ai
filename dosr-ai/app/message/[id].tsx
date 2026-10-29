@@ -718,6 +718,7 @@ export default function MessageThreadScreen() {
             <Icon name="camera" size={17} color={colors.mutedHi} strokeWidth={1.8} />
           </Pressable>
           <TextInput
+            maxLength={2000}
             value={draft}
             onChangeText={setDraft}
             placeholder={`Message ${firstName}…`}

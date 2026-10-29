@@ -738,6 +738,7 @@ export default function AssistantScreen() {
           }}
         >
           <TextInput
+            maxLength={2000}
             value={draft}
             onChangeText={setDraft}
             placeholder="Ask anything…"

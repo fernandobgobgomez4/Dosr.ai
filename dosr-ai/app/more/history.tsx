@@ -279,6 +279,7 @@ function EditDoseSheet({
                 <View>
                   <Text style={LS}>Amount</Text>
                   <TextInput
+                    maxLength={8}
                     value={f.amount}
                     onChangeText={(v) => setF({ ...f, amount: v })}
                     keyboardType="decimal-pad"
@@ -311,6 +312,7 @@ function EditDoseSheet({
                 <View>
                   <Text style={LS}>Notes</Text>
                   <TextInput
+                    maxLength={1000}
                     value={f.notes}
                     onChangeText={(v) => setF({ ...f, notes: v })}
                     placeholder="Pre-workout, post-injury, etc."

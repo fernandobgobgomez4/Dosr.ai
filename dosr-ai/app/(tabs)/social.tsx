@@ -591,6 +591,7 @@ function PostCard({
                     {replyTo === cm.id && (
                       <View style={{ flexDirection: 'row', gap: 7, marginTop: 7, alignItems: 'center' }}>
                         <TextInput
+                          maxLength={80}
                           autoFocus
                           value={replyDraft}
                           onChangeText={setReplyDraft}
@@ -637,6 +638,7 @@ function PostCard({
           {/* Top-level comment composer */}
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <TextInput
+              maxLength={80}
               value={draft}
               onChangeText={setDraft}
               onSubmitEditing={submitComment}
@@ -1332,6 +1334,7 @@ function PublishStackModal({
 
               <Text style={label}>Description (optional)</Text>
               <TextInput
+                maxLength={1000}
                 value={desc}
                 onChangeText={setDesc}
                 placeholder="Tell people what this stack is for and how it worked for you…"
@@ -1608,6 +1611,7 @@ function PostComposer({
 
                   <Text style={labelStyle}>Your post</Text>
                   <TextInput
+                    maxLength={1000}
                     value={body}
                     onChangeText={setBody}
                     placeholder="What are you thinking about?"
@@ -1879,6 +1883,7 @@ function DiscoverTab({
           <Icon name="search" size={15} color={colors.mutedHi} />
         </View>
         <TextInput
+          maxLength={80}
           value={q}
           onChangeText={setQ}
           placeholder="Search by name, handle, or bio…"

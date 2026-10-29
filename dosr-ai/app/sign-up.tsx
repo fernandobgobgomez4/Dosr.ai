@@ -326,6 +326,7 @@ export default function SignUp() {
 
                 <Text style={LS}>Email</Text>
                 <TextInput
+                  maxLength={254}
                   autoFocus
                   autoCapitalize="none"
                   keyboardType="email-address"
@@ -342,6 +343,7 @@ export default function SignUp() {
                 <View style={{ marginTop: 16 }}>
                   <Text style={LS}>Password</Text>
                   <TextInput
+                    maxLength={128}
                     secureTextEntry
                     textContentType="newPassword"
                     autoComplete="new-password"
@@ -460,6 +462,7 @@ export default function SignUp() {
                 <View style={{ marginTop: 16 }}>
                   <Text style={LS}>Nickname</Text>
                   <TextInput
+                    maxLength={80}
                     textContentType="nickname"
                     autoComplete="name"
                     value={nick}

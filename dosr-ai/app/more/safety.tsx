@@ -434,6 +434,7 @@ function LogSymptomSheet({
               {step === 'pick' && (
                 <>
                   <TextInput
+                    maxLength={80}
                     value={search}
                     onChangeText={setSearch}
                     placeholder="Search symptoms…"
@@ -587,6 +588,7 @@ function LogSymptomSheet({
                   <View>
                     <Text style={LS}>Name *</Text>
                     <TextInput
+                      maxLength={80}
                       value={customName}
                       onChangeText={setCustomName}
                       placeholder="e.g. Calf cramps"
@@ -753,6 +755,7 @@ function LogSymptomSheet({
                   <View>
                     <Text style={LS}>Notes</Text>
                     <TextInput
+                      maxLength={1000}
                       value={notes}
                       onChangeText={setNotes}
                       placeholder="Onset time, location, what triggered it…"
