@@ -1,0 +1,42 @@
+{
+  "id": "pre-workout-fuel",
+  "path": "nutrition",
+  "order": 6,
+  "title": "Fuel before the gym",
+  "summary": "What to eat, and when, so you train hard instead of running on empty.",
+  "minutes": 2,
+  "evidence": "Mixed",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Carbs are the fuel",
+      "body": "Hard sets run mostly on carbs stored in your muscles. A meal with carbs and some protein a few hours before training tops that up, so later sets don't fade early."
+    },
+    {
+      "type": "slider",
+      "title": "How long before you train?",
+      "min": 0,
+      "max": 4,
+      "step": 0.5,
+      "start": 2,
+      "unit": "hours",
+      "zones": [
+        { "upTo": 0.5, "label": "Right before", "title": "Keep it small and simple", "body": "A banana, toast with honey, or a small fruit snack. Easy carbs digest fast; fat and fiber sit heavy this close to a set." },
+        { "upTo": 1.5, "label": "Snack", "title": "A light snack", "body": "Carbs plus a little protein, like yogurt with fruit or a small shake and a piece of fruit." },
+        { "upTo": 4, "label": "Meal", "title": "A full meal", "body": "A normal plate: a carb (rice, potatoes, oats, bread), a protein, some vegetables. This is the easiest window for most people." }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "Protein around the session",
+      "body": "Getting protein in the meal before and the meal after matters more than an exact minute. Your daily total is still the biggest lever."
+    },
+    {
+      "type": "text",
+      "title": "Caffeine and creatine",
+      "body": "Caffeine before training helps many people push harder; if your pre-workout already has it, skip the extra coffee. Creatine is different: it works daily, so time it whenever you'll remember."
+    }
+  ],
+  "action": { "kind": "open", "label": "See my meals", "route": "/more/meals", "done": "Opened your meals" },
+  "source": "Kerksick et al., 2017, J Int Soc Sports Nutr (ISSN position stand: nutrient timing); Thomas, Erdman & Burke, 2016, J Acad Nutr Diet (ACSM/AND/DC joint position: nutrition and athletic performance); Guest et al., 2021, J Int Soc Sports Nutr (ISSN position stand: caffeine)"
+}

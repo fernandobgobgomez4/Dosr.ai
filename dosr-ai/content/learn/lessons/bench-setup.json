@@ -1,0 +1,42 @@
+{
+  "id": "bench-setup",
+  "path": "lifting",
+  "order": 9,
+  "title": "Bench setup: arch and leg drive",
+  "summary": "The four setup steps that make the bench press stronger and kinder to your shoulders.",
+  "minutes": 2,
+  "evidence": "Mixed",
+  "cards": [
+    {
+      "type": "text",
+      "title": "1. Shoulder blades back and down",
+      "body": "Before you unrack, pull your shoulder blades together and down toward your back pockets, like tucking them into your rear pockets. This makes a stable shelf and keeps the strain off the front of your shoulders."
+    },
+    {
+      "type": "text",
+      "title": "2. A natural arch",
+      "body": "Keep your upper back pinned and let your lower back lift slightly off the bench, with your butt staying down. A modest arch shortens the bar's path and puts your chest in a stronger line. It doesn't need to be extreme."
+    },
+    {
+      "type": "text",
+      "title": "3. Leg drive",
+      "body": "Plant your feet flat and push them into the floor, as if sliding yourself up the bench toward the rack. Your legs don't lift the bar; they keep your whole body tight so your chest and arms can."
+    },
+    {
+      "type": "scale",
+      "title": "4. Where does the bar touch?",
+      "options": [
+        { "label": "Neck", "title": "Too high", "body": "Touching up near the collarbone flares the elbows and loads the shoulder joint." },
+        { "label": "Lower chest", "title": "Right: around the nipple line", "body": "Lower the bar to your lower chest with elbows tucked a little, then press up and slightly back over your shoulders. The path is a gentle diagonal, not a straight line.", "sweet": true },
+        { "label": "Belly", "title": "Too low", "body": "Below the sternum the wrists bend back and the bar drifts away from your shoulders." }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "Breathe and brace",
+      "body": "Take a big breath at the top, hold it on the way down and through the press, then breathe at the top again. Same idea as the belly-breath lesson."
+    }
+  ],
+  "action": { "kind": "open", "label": "Watch the bench in 3D", "route": "/more/lift-guide?id=bench", "done": "Opened the bench press" },
+  "source": "NSCA Essentials of Strength Training and Conditioning, 4th ed., ch. 15 (bench press technique); Jeff Nippard, bench press technique tutorial (YouTube), used as a coaching reference for setup cues"
+}

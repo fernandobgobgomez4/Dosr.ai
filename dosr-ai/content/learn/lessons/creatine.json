@@ -1,0 +1,36 @@
+{
+  "id": "creatine",
+  "path": "nutrition",
+  "order": 5,
+  "title": "Creatine, plainly",
+  "summary": "The most studied supplement in the gym, and what it really does.",
+  "minutes": 2,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "What it is",
+      "body": "Creatine is made in your body and found in meat and fish. Your muscles store it to refill energy during short, hard efforts, like a heavy set or a sprint. A supplement tops those stores up."
+    },
+    {
+      "type": "text",
+      "title": "What it does for lifters",
+      "body": "With training, it helps you squeeze out a rep or two more per set, and over weeks that adds up to a bit more strength and muscle. It works best for people who eat little meat, since they start with lower stores."
+    },
+    {
+      "type": "scale",
+      "title": "Which of these is true?",
+      "options": [
+        { "label": "Daily", "title": "Right: take it every day", "body": "It works by building up in the muscle over a few weeks, so the habit matters more than the timing. Before or after the gym both work.", "sweet": true },
+        { "label": "Loading", "title": "Optional", "body": "A loading week fills the stores faster. Skipping it gets you to the same place in about a month." },
+        { "label": "Water weight", "title": "A little, inside the muscle", "body": "Expect a small jump on the scale early on. It's water stored in the muscle, not fat or bloating under the skin." }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "Safety and what to buy",
+      "body": "In healthy people it has a long safety record. Plain creatine monohydrate is the form the research uses; fancier forms haven't beaten it. If you have kidney problems, ask a clinician first."
+    }
+  ],
+  "source": "Kreider et al., 2017, J Int Soc Sports Nutr (ISSN position stand: creatine); Antonio et al., 2021, J Int Soc Sports Nutr (common questions and misconceptions about creatine)"
+}
