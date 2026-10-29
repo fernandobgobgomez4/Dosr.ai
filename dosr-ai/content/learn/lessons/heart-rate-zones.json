@@ -1,0 +1,43 @@
+{
+  "id": "heart-rate-zones",
+  "path": "cardio",
+  "order": 1,
+  "title": "Heart-rate zones",
+  "summary": "What zones 1 to 5 mean, and how to breathe through each one.",
+  "minutes": 2,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Zones are a share of your max",
+      "body": "Each zone is a slice of your maximum heart rate. A rough guess at your max is 220 minus your age; a watch or a test is more accurate. The talk test below works with no watch at all."
+    },
+    {
+      "type": "slider",
+      "title": "Effort, as a % of max heart rate",
+      "min": 50,
+      "max": 100,
+      "step": 5,
+      "start": 65,
+      "unit": "% max",
+      "zones": [
+        { "upTo": 60, "label": "Zone 1", "title": "Very easy", "body": "Walking, warm-ups, recovery days. You could chat for an hour. Breathe through your nose." },
+        { "upTo": 70, "label": "Zone 2", "title": "Easy, but working", "body": "You can still talk in full sentences. This builds your aerobic base and helps you recover between sets. Most of your cardio should live here." },
+        { "upTo": 80, "label": "Zone 3", "title": "Steady and harder", "body": "Short sentences only. Useful, but easy to drift into on every run; mix it in rather than living here." },
+        { "upTo": 90, "label": "Zone 4", "title": "Hard", "body": "A few words at a time. Intervals of a few minutes. Breathe out fully and let the inhale come on its own." },
+        { "upTo": 100, "label": "Zone 5", "title": "All out", "body": "Short sprints, under a minute. No talking. Rest fully between efforts." }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "Breathing on cardio",
+      "body": "Easy zones: nose breathing keeps you honest; if you have to open your mouth, you've left zone 2. Hard zones: breathe in a steady rhythm with your steps or strokes, and focus on the exhale so you don't gasp."
+    },
+    {
+      "type": "text",
+      "title": "A simple week",
+      "body": "Most endurance athletes do about 80% of their cardio easy and 20% hard. For lifters, two or three easy sessions a week plus one harder one is plenty, and it won't cost you strength."
+    }
+  ],
+  "source": "ACSM's Guidelines for Exercise Testing and Prescription, 11th ed., 2021 (intensity zones); Seiler, 2010, Int J Sports Physiol Perform (training intensity distribution in endurance athletes); Tanaka et al., 2001, J Am Coll Cardiol (age-predicted maximal heart rate); Reed & Pipe, 2014, Ann Fam Med (the talk test)"
+}

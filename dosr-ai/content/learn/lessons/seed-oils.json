@@ -1,0 +1,37 @@
+{
+  "id": "seed-oils",
+  "path": "nutrition",
+  "order": 7,
+  "title": "Seed oils: what the evidence says",
+  "summary": "Why a lot of people skip them, and what the research actually shows.",
+  "minutes": 2,
+  "evidence": "Mixed",
+  "cards": [
+    {
+      "type": "text",
+      "title": "What they are",
+      "body": "Seed oils are oils pressed from seeds: canola, soybean, corn, sunflower, safflower, cottonseed. They're cheap, so they're in most fried food, chips, baked snacks and restaurant cooking."
+    },
+    {
+      "type": "scale",
+      "title": "Where do most seed oils in a diet come from?",
+      "options": [
+        { "label": "Cooking", "title": "A small share", "body": "A spoon of oil in a pan at home is a small part of most people's intake." },
+        { "label": "Processed food", "title": "Right: most of it", "body": "Fried food, fast food and packaged snacks carry most of it. That's why cutting seed oils usually means cutting those foods.", "sweet": true },
+        { "label": "Salad dressing", "title": "Some", "body": "Bottled dressings and mayo add up, but less than fried and packaged food." }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "What the research shows",
+      "body": "Large reviews find that swapping butter and other saturated fats for these oils lowers LDL cholesterol and heart-disease risk. Claims that they cause hormone problems or acne haven't held up in human studies so far."
+    },
+    {
+      "type": "text",
+      "title": "Why skipping them can still help",
+      "body": "People who skip seed oils end up eating far less fried and ultra-processed food, and that part is well supported: in a controlled study, people on ultra-processed diets ate about 500 more calories a day without noticing. Cooking at home with olive oil gets you both."
+    }
+  ],
+  "action": { "kind": "open", "label": "Build a plate", "route": "/more/plate", "done": "Opened your plate" },
+  "source": "Sacks et al., 2017, Circulation (AHA Presidential Advisory: dietary fats and cardiovascular disease); Hooper et al., 2020, Cochrane Database Syst Rev (reducing saturated fat intake); Marklund et al., 2019, Circulation (omega-6 linoleic acid biomarkers and cardiovascular disease, 30 cohorts); Hall et al., 2019, Cell Metabolism (ultra-processed diet and calorie intake)"
+}

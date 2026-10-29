@@ -36,5 +36,11 @@
     "title": "Hydration",
     "icon": "droplet",
     "blurb": "Why water matters, how much to drink, and when it's too much."
+  },
+  {
+    "id": "cardio",
+    "title": "Cardio",
+    "icon": "trend",
+    "blurb": "Heart-rate zones, breathing, and how much cardio a lifter needs."
   }
 ]

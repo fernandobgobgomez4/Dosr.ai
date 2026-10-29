@@ -35,6 +35,11 @@ import howMuchWater from '../../content/learn/lessons/how-much-water.json';
 import doesCoffeeCount from '../../content/learn/lessons/does-coffee-count.json';
 import whyWaterMatters from '../../content/learn/lessons/why-water-matters.json';
 import tooMuchWater from '../../content/learn/lessons/too-much-water.json';
+import creatine from '../../content/learn/lessons/creatine.json';
+import preWorkoutFuel from '../../content/learn/lessons/pre-workout-fuel.json';
+import seedOils from '../../content/learn/lessons/seed-oils.json';
+import heartRateZones from '../../content/learn/lessons/heart-rate-zones.json';
+import benchSetup from '../../content/learn/lessons/bench-setup.json';
 
 // A new bundled lesson is one import above and one entry here.
 const BUNDLED_RAW: unknown[] = [
@@ -46,6 +51,7 @@ const BUNDLED_RAW: unknown[] = [
   orderYourWorkout,
   bracing,
   deloadWeeks,
+  benchSetup,
   twiceAWeek,
   choosingASplit,
   backToBack,
@@ -53,10 +59,14 @@ const BUNDLED_RAW: unknown[] = [
   proteinPerDay,
   buildAPlate,
   servingSizes,
+  creatine,
+  preWorkoutFuel,
+  seedOils,
   whyWaterMatters,
   howMuchWater,
   tooMuchWater,
   doesCoffeeCount,
+  heartRateZones,
 ];
 
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
