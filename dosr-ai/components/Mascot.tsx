@@ -21,7 +21,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import { Image, Keyboard, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import Animated, {
   Easing,
@@ -54,6 +54,7 @@ import { haptic } from '../lib/haptics';
 import { emitTourEvent, isTourEventsActive } from '../lib/tourEvents';
 import { registerTourRemeasureHandler, registerTourTarget } from '../lib/tourTargets';
 import { useTourFlags } from '../lib/tourFlags';
+import { SOCIAL_ENABLED } from '../lib/featureFlags';
 
 export type MascotPose =
   | 'idle'
@@ -450,7 +451,41 @@ type MascotProps = {
   sparkle?: boolean;
 };
 
-export function Mascot({
+// The red panda stands in for the jar everywhere <Mascot> is drawn (empty states, the coach's
+// avatar, Labs, the celebration popup): each jar pose maps to the closest panda pose. The jar
+// below stays as JarMascot for reference; nothing renders it.
+const PANDA_POSE: Record<MascotPose, number> = {
+  idle: require('../assets/mascot/peek-neutral.png'),
+  waving: require('../assets/mascot/peek-neutral.png'),
+  explaining: require('../assets/mascot/peek-neutral.png'),
+  encouraging: require('../assets/mascot/peek-neutral.png'),
+  happy: require('../assets/mascot/peek-neutral.png'),
+  cheering: require('../assets/mascot/jump.png'),
+  celebrating: require('../assets/mascot/jump.png'),
+  proud: require('../assets/mascot/flex.png'),
+  success: require('../assets/mascot/flex.png'),
+  impressed: require('../assets/mascot/flex.png'),
+  worried: require('../assets/mascot/peek-sad.png'),
+  sad: require('../assets/mascot/peek-sad.png'),
+  thinking: require('../assets/mascot/peek-look.png'),
+  scanning: require('../assets/mascot/peek-look.png'),
+  searching: require('../assets/mascot/peek-look.png'),
+  sleeping: require('../assets/mascot/peek-sleep.png'),
+  empty: require('../assets/mascot/peek-sleep.png'),
+};
+
+export function Mascot({ pose = 'idle', size = 96 }: MascotProps) {
+  return (
+    <Image
+      source={PANDA_POSE[pose] ?? PANDA_POSE.idle}
+      style={{ width: size, height: size }}
+      resizeMode="contain"
+      accessibilityIgnoresInvertColors
+    />
+  );
+}
+
+export function JarMascot({
   pose = 'idle',
   size = 96,
   accent,
@@ -645,8 +680,9 @@ const HIDDEN_ROUTES = [
   '/sign-in',
   '/sign-up',
   '/more/assistant',
-  // Never on the Social feed (mascot spec).
-  '/social',
+  // Never on the Social feed (mascot spec). While social is off that route renders Learn,
+  // where he belongs, so it is only hidden when the feed is on.
+  ...(SOCIAL_ENABLED ? ['/social'] : []),
 ];
 
 export function MascotCorner() {
@@ -712,7 +748,7 @@ export function MascotCorner() {
     // owns navigation, so skip the Coach push (no sub-second screen flash,
     // and the free tier's coach surface is never opened by the tour).
     if (isTourEventsActive()) return;
-    router.push('/more/assistant');
+    router.push({ pathname: '/more/assistant', params: { from: 'panda' } });
   };
 
   return (

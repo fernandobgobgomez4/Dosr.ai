@@ -288,11 +288,17 @@ export function useNutrition(date = localDateStr()) {
       if (m.id === on[on.length - 1]?.id) mi.push(...orphans);
       return { ...m, target: perMeal[m.id] ?? { ...ZERO }, items: mi, eaten: mi.reduce((s, i) => addTotals(s, i.t), { ...ZERO }) };
     });
-    // Status: the first meal not ~done whose time has come is "now"; after it, "next".
+    // Status: the LATEST meal whose time has come is "now" if it isn't ~done; otherwise the first
+    // unfinished meal after it. Taking the first due meal kept a skipped breakfast as "now" all
+    // afternoon (10-29); earlier uneaten meals fall to "missed" below instead.
     let nowIdx = -1;
     if (isToday) {
-      nowIdx = list.findIndex((m) => m.eaten.cal < m.target.cal * 0.85 && toMinutes(m.time) <= nowMin + 60);
-      if (nowIdx === -1) nowIdx = list.findIndex((m) => m.eaten.cal < m.target.cal * 0.85);
+      const open = (m: (typeof list)[number]) => m.eaten.cal < m.target.cal * 0.85;
+      let lastDue = -1;
+      list.forEach((m, i) => {
+        if (toMinutes(m.time) <= nowMin + 60) lastDue = i;
+      });
+      nowIdx = lastDue >= 0 && open(list[lastDue]) ? lastDue : list.findIndex((m, i) => i > lastDue && open(m));
     }
     return list.map((m, i) => ({
       ...m,

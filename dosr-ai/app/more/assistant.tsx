@@ -24,7 +24,8 @@ import {
 import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { PandaTakeoff } from '../../components/PandaTakeoff';
 import Animated, {
   Easing,
   FadeIn,
@@ -167,6 +168,8 @@ function ThinkingDot({ delayMs }: { delayMs: number }) {
 export default function AssistantScreen() {
   const { colors } = useTheme();
   const router = useRouter();
+  // Opened by tapping the panda: he takes off and pulls this screen up behind him.
+  const { from } = useLocalSearchParams<{ from?: string }>();
   // ── User context — what the coach knows about you ────────────────────────
   const {
     doses, protocols, userName, weights, liftSessions, customExercises,
@@ -468,6 +471,7 @@ export default function AssistantScreen() {
   }, []);
 
   return (
+    <PandaTakeoff active={from === 'panda'}>
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -903,5 +907,6 @@ export default function AssistantScreen() {
         </Modal>
       )}
     </SafeAreaView>
+    </PandaTakeoff>
   );
 }
