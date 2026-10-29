@@ -18,7 +18,7 @@ import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, sessionBest1RM, type LiftSession } from '../../lib/lifts';
 import { summarise, shortDate } from '../../lib/liftStats';
-import { liftAnim, liftMuscles } from '../../lib/liftAnim';
+import { liftAnim, liftMuscles, liftPoster } from '../../lib/liftAnim';
 
 export default function LiftGuideScreen() {
   const { colors, accentKey } = useTheme();
@@ -91,7 +91,7 @@ export default function LiftGuideScreen() {
 
         {/* Player: the lift, or the muscle view when it has no animation yet */}
         <View>
-          <LiftPlayer lift={anim?.a ?? null} muscles={muscles} body={body} accent={colors.em} onPhase={setPhase} style={{ height: 360, borderWidth: 1, borderColor: colors.border }} />
+          <LiftPlayer lift={anim?.a ?? null} muscles={muscles} poster={liftPoster(lift.id, body)} body={body} accent={colors.em} onPhase={setPhase} style={{ height: 360, borderWidth: 1, borderColor: colors.border }} />
           <View style={{ position: 'absolute', top: 10, right: 10, flexDirection: 'row', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 3, gap: 3 }}>
             {(['m', 'f'] as const).map((b) => (
               <Pressable

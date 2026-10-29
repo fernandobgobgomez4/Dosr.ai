@@ -14,8 +14,13 @@
 // No `lift` means no animation yet: the player shows a standing body with
 // `muscles` lit in the accent, turning slowly. react-native-webview is native code, so it has to
 // be in the store build; everything that uses it can then ship by OTA.
+//
+// The first open downloads the body, the motion and the script (~2 MB), so
+// `poster`, the lift's still frame, covers the player until the page says
+// 'loaded', then fades out. The list rows already cached it, so it's instant.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Animated, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image } from 'expo-image';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { useTheme } from '../lib/ThemeContext';
 
@@ -33,12 +38,13 @@ type PlayerEvent =
   | { ev: 'loading'; lift: string }
   | { ev: 'loaded'; lift: string }
   | { ev: 'phase'; name: string }
-  | { ev: 'error'; message?: string }
+  | { ev: 'error'; msg?: string; message?: string }
   | { ev: 'stats'; [k: string]: unknown };
 
 export function LiftPlayer({
   lift,
   muscles,
+  poster,
   body = 'm',
   accent,
   speed = 1,
@@ -52,6 +58,8 @@ export function LiftPlayer({
   lift: string | null;
   /** Muscle view only: the player's muscle names to light (Chest, Lats, Front delts…). */
   muscles?: string[];
+  /** The still frame shown until the 3D view has loaded. None: a quiet spinner. */
+  poster?: string | null;
   body?: 'm' | 'f';
   accent?: string;
   speed?: number;
@@ -64,6 +72,8 @@ export function LiftPlayer({
   const { colors } = useTheme();
   const ref = useRef<WebView>(null);
   const [ready, setReady] = useState(false);
+  const [covered, setCovered] = useState(true);
+  const fade = useRef(new Animated.Value(1)).current;
   const send = useCallback((m: Record<string, unknown>) => ref.current?.postMessage(JSON.stringify(m)), []);
 
   // Every prop maps to one command; each is re-sent when it changes, once the page is ready.
@@ -85,10 +95,13 @@ export function LiftPlayer({
       let m: PlayerEvent;
       try { m = JSON.parse(e.nativeEvent.data); } catch { return; }
       if (m.ev === 'ready') setReady(true);
-      else if (m.ev === 'phase') onPhase?.(m.name);
-      else if (m.ev === 'error') onError?.(m.message);
+      else if (m.ev === 'loaded') {
+        // 'loaded' lands just before the first frame is drawn; give it a beat
+        Animated.timing(fade, { toValue: 0, duration: 260, delay: 80, useNativeDriver: true }).start(({ finished }) => finished && setCovered(false));
+      } else if (m.ev === 'phase') onPhase?.(m.name);
+      else if (m.ev === 'error') onError?.(m.msg ?? m.message);
     },
-    [onPhase, onError],
+    [onPhase, onError, fade],
   );
 
   return (
@@ -106,10 +119,19 @@ export function LiftPlayer({
         setSupportMultipleWindows={false}
         style={{ backgroundColor: 'transparent' }}
       />
+      {covered && (
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: colors.bg, opacity: fade }]}>
+          {poster ? <Image source={{ uri: poster }} style={styles.poster} contentFit="contain" /> : null}
+          <ActivityIndicator style={styles.spinner} size="small" color={colors.mutedHi} />
+        </Animated.View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { overflow: 'hidden', borderRadius: 18 },
+  cover: { alignItems: 'center', justifyContent: 'center' },
+  poster: { width: '100%', height: '100%' },
+  spinner: { position: 'absolute', bottom: 14, right: 14 },
 });
