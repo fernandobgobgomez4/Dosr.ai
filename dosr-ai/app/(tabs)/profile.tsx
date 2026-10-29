@@ -55,6 +55,7 @@ import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { useTour } from '../../components/TourOverlay';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { Toggle } from '../../components/Toggle';
+import { SOCIAL_ENABLED } from '../../lib/featureFlags';
 
 // Uppercase card-section label with the short accent rule — the web `label()`
 // helper (App.jsx:2749).
@@ -889,6 +890,7 @@ export default function ProfileScreen() {
               >
                 {displayName}
               </Text>
+              {SOCIAL_ENABLED && (
               <Text
                 style={{
                   fontSize: 12,
@@ -900,6 +902,7 @@ export default function ProfileScreen() {
               >
                 {handleAt}
               </Text>
+              )}
             </View>
             <Pressable
               onPress={() => {
@@ -933,7 +936,8 @@ export default function ProfileScreen() {
             </Text>
           ) : null}
 
-          {/* Followers / Following */}
+          {/* Followers / Following (only with the social feed on) */}
+          {SOCIAL_ENABLED && (
           <View
             style={{
               flexDirection: 'row',
@@ -973,6 +977,7 @@ export default function ProfileScreen() {
               </View>
             ))}
           </View>
+          )}
         </Animated.View>
 
         {/* Achievements — 3x2 streak tier grid */}

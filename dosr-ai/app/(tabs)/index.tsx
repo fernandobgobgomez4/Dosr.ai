@@ -37,6 +37,7 @@ import { WaterTide } from '../../components/home/WaterTide';
 import { WeekOrganizer } from '../../components/home/WeekOrganizer';
 import { LogModal, type LogModalPrefill } from '../../components/LogModal';
 import { useCelebrate } from '../../components/Celebration';
+import { useProfile } from '../../lib/profile';
 
 // ── Screen ───────────────────────────────────────────────────────────────────
 export default function HomeScreen() {
@@ -215,9 +216,17 @@ export default function HomeScreen() {
   }, [protocols, doses]);
 
   const noStack = !protocols || protocols.length === 0;
+  // Onboarding asked what they came for. Someone who didn't pick Compounds and has no stack
+  // isn't greeted with "Add your first stack"; Home leads with their plate and water instead.
+  const [profile] = useProfile();
+  const skipsCompounds = noStack && profile.focus.length > 0 && !profile.focus.includes('cmpd');
   const next = pendingScheduled[0] ?? null;
   const dayName = new Date().toLocaleDateString(undefined, { weekday: 'long' });
-  const line = noStack
+  const line = skipsCompounds
+    ? profile.focus[0] === 'lift'
+      ? "Let's get a lift in."
+      : "Let's eat on pace today."
+    : noStack
     ? "Let's set up your first stack."
     : next
       ? `${next.compound} is next.`
@@ -288,6 +297,7 @@ export default function HomeScreen() {
           </Text>
         </Animated.View>
 
+        {!skipsCompounds && (
         <Animated.View entering={FadeInDown.duration(360).delay(MOTION.stagger)}>
           {noStack ? (
             <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: 16, padding: 16 }}>
@@ -323,6 +333,7 @@ export default function HomeScreen() {
             />
           )}
         </Animated.View>
+        )}
 
         <Animated.View entering={FadeInDown.duration(360).delay(MOTION.stagger * 2)}>
           <PlateSummary />
