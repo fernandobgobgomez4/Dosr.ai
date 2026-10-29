@@ -80,7 +80,7 @@ const POOLS: Record<MascotEvent | 'meal-first', Reaction[]> = {
   pr: [
     { kind: 'pop', steps: [{ pose: 'squat-strain', ms: 1100 }, { pose: 'overhead', ms: 1600 }] },
     { kind: 'pop', steps: [{ pose: 'jump', ms: 1800 }] },
-    { kind: 'pop', steps: [{ pose: 'flex-sweatband', ms: 2000 }] },
+    { kind: 'pop', steps: [{ pose: 'flex', ms: 2000 }] },
   ],
   goal: [
     { kind: 'pop', steps: [{ pose: 'jump', ms: 1800 }] },

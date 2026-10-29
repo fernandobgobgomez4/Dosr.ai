@@ -778,7 +778,8 @@ export function MascotCorner() {
           accessibilityLabel="Open AI Coach"
           style={styles.mascotBtn}
         >
-          <PandaFigure home={onHome} sweatband={pathname.startsWith('/more/lift')} />
+          {/* Sweatband off until Alex's DOSR-AI headband art lands (10-29); it read as a stray accent strip. */}
+          <PandaFigure home={onHome} sweatband={false} />
         </Pressable>
       </View>
     </View>
