@@ -93,6 +93,7 @@ export default function MoreLayout() {
           <Stack.Screen name="progress" options={{ headerShown: false }} />
           <Stack.Screen name="lifts" options={{ headerShown: false }} />
           <Stack.Screen name="lift" options={{ headerShown: false }} />
+          <Stack.Screen name="lift-guide" options={{ headerShown: false }} />
           <Stack.Screen name="labs" options={{ headerShown: false }} />
           <Stack.Screen name="food" options={{ headerShown: false }} />
           <Stack.Screen name="water" options={{ headerShown: false }} />
