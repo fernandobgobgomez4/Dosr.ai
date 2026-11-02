@@ -2,11 +2,15 @@
 // the app, searchable, filtered by push / pull / legs / core. Lifts you've
 // logged float to the top. A row shows the lift's poster frame; a lift with no
 // animation yet shows a body glyph instead, and its page opens the muscle view.
-import React, { useMemo, useState } from 'react';
-import { FlatList, ScrollView, Text, TextInput, View } from 'react-native';
+//
+// A lift's page slides in OVER the list instead of being pushed as a route
+// (11-02): one LiftGuideView stays mounted after the first open and only its
+// `id` changes, so the 3D player's WebView (browser start, 600 KB script, WebGL,
+// body model) boots once per Library visit. Later lifts only fetch their motion.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, BackHandler, Easing, FlatList, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
@@ -15,6 +19,8 @@ import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, type LiftExercise } from '../../lib/lifts';
 import { liftPoster } from '../../lib/liftAnim';
+import { LiftGuideView } from './LiftGuideView';
+import { useHideMascotCorner } from '../Mascot';
 
 const CATS = [
   { id: 'all', l: 'All' },
@@ -26,8 +32,30 @@ const CATS = [
 
 export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
   const { colors } = useTheme();
-  const router = useRouter();
   const { liftSessions, customExercises } = useAppData();
+  const { width } = useWindowDimensions();
+  // openId: the page on screen now. shownId: the page kept mounted (the last one opened).
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [shownId, setShownId] = useState<string | null>(null);
+  const slide = useRef(new Animated.Value(0)).current;
+  const openLift = (id: string) => {
+    setShownId(id);
+    setOpenId(id);
+    Animated.timing(slide, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  };
+  const closeLift = useCallback(() => {
+    setOpenId(null);
+    Animated.timing(slide, { toValue: 0, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start();
+  }, [slide]);
+  useEffect(() => {
+    if (!openId) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      closeLift();
+      return true;
+    });
+    return () => sub.remove();
+  }, [openId, closeLift]);
+  useHideMascotCorner(openId !== null);
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<(typeof CATS)[number]['id']>('all');
 
@@ -114,6 +142,7 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
   );
 
   return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <FlatList
         data={list}
@@ -123,12 +152,23 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         initialNumToRender={14}
-        renderItem={({ item }) => <LiftRow lift={item} logged={logged.get(item.id) ?? 0} onPress={() => router.push({ pathname: '/more/lift-guide', params: { id: item.id } })} />}
+        renderItem={({ item }) => <LiftRow lift={item} logged={logged.get(item.id) ?? 0} onPress={() => openLift(item.id)} />}
         ListEmptyComponent={
           <Text style={{ fontSize: 13, color: colors.muted, textAlign: 'center', paddingVertical: 32, fontFamily: fonts.regular }}>No lifts match that</Text>
         }
       />
     </SafeAreaView>
+      {shownId && (
+        <Animated.View
+          pointerEvents={openId ? 'auto' : 'none'}
+          accessibilityElementsHidden={!openId}
+          importantForAccessibility={openId ? 'auto' : 'no-hide-descendants'}
+          style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg, transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [width, 0] }) }] }]}
+        >
+          <LiftGuideView id={shownId} onBack={closeLift} active={openId !== null} />
+        </Animated.View>
+      )}
+    </View>
   );
 }
 

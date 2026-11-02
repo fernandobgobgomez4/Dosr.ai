@@ -15,7 +15,8 @@
 // `muscles` lit in the accent, turning slowly. react-native-webview is native code, so it has to
 // be in the store build; everything that uses it can then ship by OTA.
 //
-// The first open downloads the body, the motion and the script (~2 MB), so
+// The first open downloads the body, the motion and the script (~2 MB) and boots
+// the WebView, so the Library keeps one player mounted and swaps lifts in it. So
 // `poster`, the lift's still frame, covers the player until the page says
 // 'loaded', then fades out. The list rows already cached it, so it's instant.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -81,6 +82,18 @@ export function LiftPlayer({
   useEffect(() => { if (ready && accent) send({ cmd: 'accent', hex: accent }); }, [ready, accent, send]);
   const fig = body === 'f' ? 'F' : 'M';
   const muscleKey = (muscles || []).join(',');
+  // The Library keeps one player alive and swaps lifts in it (11-02): a new lift
+  // brings the still-frame cover back until that lift says 'loaded'. A body
+  // swap (M/F) keeps the current picture, as before.
+  const shownKey = lift ?? `muscles:${muscleKey}`;
+  const lastKey = useRef(shownKey);
+  useEffect(() => {
+    if (lastKey.current === shownKey) return;
+    lastKey.current = shownKey;
+    fade.stopAnimation();
+    fade.setValue(1);
+    setCovered(true);
+  }, [shownKey, fade]);
   useEffect(() => {
     if (!ready) return;
     if (lift) send({ cmd: 'load', lift, fig });

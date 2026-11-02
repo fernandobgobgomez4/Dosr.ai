@@ -20,6 +20,7 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { Image, Keyboard, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
@@ -689,7 +690,30 @@ const HIDDEN_ROUTES = [
   ...(SOCIAL_ENABLED ? ['/social'] : []),
 ];
 
+// Views that sit over a route without being one (the Library's kept lift page,
+// 11-02) hide the corner the same way: useHideMascotCorner(true) while shown.
+let viewHides = 0;
+const viewHideSubs = new Set<() => void>();
+const subscribeViewHides = (f: () => void) => {
+  viewHideSubs.add(f);
+  return () => {
+    viewHideSubs.delete(f);
+  };
+};
+export function useHideMascotCorner(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    viewHides += 1;
+    viewHideSubs.forEach((f) => f());
+    return () => {
+      viewHides -= 1;
+      viewHideSubs.forEach((f) => f());
+    };
+  }, [on]);
+}
+
 export function MascotCorner() {
+  const hiddenByView = useSyncExternalStore(subscribeViewHides, () => viewHides > 0);
   const { colors } = useTheme();
   const { bubble, dismissBubble } = useMascot();
   const router = useRouter();
@@ -710,7 +734,7 @@ export function MascotCorner() {
   // card's jar is the mascot — the corner hides, EXCEPT on the corner-mascot
   // step, where the corner is the hole's subject and the card jar hides.
   const hidden =
-    HIDDEN_ROUTES.includes(pathname) || keyboard || (tour.active && !tour.cornerStep);
+    HIDDEN_ROUTES.includes(pathname) || hiddenByView || keyboard || (tour.active && !tour.cornerStep);
 
   // Tour target (step 11). The corner is absolutely positioned and never
   // scrolls, so one measurement per layout is enough. All hooks sit above
