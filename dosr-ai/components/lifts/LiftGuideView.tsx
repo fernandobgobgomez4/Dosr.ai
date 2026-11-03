@@ -1,0 +1,223 @@
+// A lift's page in the Library (lab F3vXRMtEtLFFLJr2Ymy2CF, approved 10-28):
+// the 3D player (drag to turn, Male / Female), the rep's phases lighting up as
+// it plays, the muscles, three cues and the common mistake, your history once
+// you've logged it, and Log this lift. A lift with no animation yet gets the
+// muscle view: a standing body with that lift's muscles lit.
+//
+// A view, not a route, so the Library can keep ONE of these mounted and just
+// change `id` (11-02): the 3D player's WebView then boots once per Library
+// visit instead of once per lift. The /more/lift-guide route wraps it for the
+// other ways in (onboarding).
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Pressable } from '../Pressable';
+import { Icon } from '../Icon';
+import { LiftPlayer } from '../LiftPlayer';
+import { LogLiftSheet } from './LogLiftSheet';
+import { useWinFeedback } from '../winFeedback';
+import { useTheme } from '../../lib/ThemeContext';
+import { fonts } from '../../lib/theme';
+import { haptic } from '../../lib/haptics';
+import { useAppData } from '../../lib/AppDataContext';
+import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, sessionBest1RM, type LiftSession } from '../../lib/lifts';
+import { summarise, shortDate } from '../../lib/liftStats';
+import { liftAnim, liftMuscles, liftPoster } from '../../lib/liftAnim';
+
+export function LiftGuideView({ id, onBack, active = true }: { id?: string; onBack: () => void; active?: boolean }) {
+  const { colors, accentKey } = useTheme();
+  const onAccent = accentKey === 'rose' ? '#fff' : '#000';
+  const router = useRouter();
+  const win = useWinFeedback();
+  const { liftSessions, setLiftSessions, customExercises, setCustomExercises, unitSystem } = useAppData();
+  const [body, setBody] = useState<'m' | 'f'>('m');
+  const [phase, setPhase] = useState<string | null>(null);
+  const [logging, setLogging] = useState(false);
+  const scroll = useRef<ScrollView>(null);
+
+  // A new lift in the same (kept) view starts at the top, with no stale phase or open sheet.
+  useEffect(() => {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+    setPhase(null);
+    setLogging(false);
+  }, [id]);
+
+  const lift = [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === id);
+  const anim = id ? liftAnim(id) : null;
+  const summary = useMemo(() => (id ? summarise(liftSessions).get(id) : undefined), [liftSessions, id]);
+  const sessions = useMemo(() => liftSessions.filter((s) => s.exerciseId === id), [liftSessions, id]);
+  const isImperial = unitSystem === 'imperial';
+  const unit = isImperial ? 'lb' : 'kg';
+  const show = (kg: number) => Math.round(isImperial ? kg * 2.20462 : kg);
+
+  const back = (
+    <Pressable
+      onPress={onBack}
+      hitSlop={6}
+      accessibilityRole="button"
+      style={{ alignSelf: 'flex-start', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingVertical: 12, paddingLeft: 10, paddingRight: 14, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5 }}
+    >
+      <Icon name="chevL" size={14} color={colors.em} strokeWidth={2.4} />
+      <Text style={{ fontSize: 13, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Library</Text>
+    </Pressable>
+  );
+
+  if (!lift) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+        <View style={{ padding: 16, gap: 16 }}>
+          {back}
+          <Text style={{ color: colors.text, fontFamily: fonts.regular, textAlign: 'center' }}>That lift is not in the library.</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const muscles = liftMuscles(lift.id, lift.muscle);
+  const save = (session: Omit<LiftSession, 'id'>) => {
+    const priorBest = summary?.best1RM ?? 0;
+    const newBest = sessionBest1RM(session.sets);
+    setLiftSessions((prev) => [...prev, { id: `ls_${Date.now()}`, ...session }].sort((a, b) => a.date.localeCompare(b.date)));
+    setLogging(false);
+    if (session.exerciseId === lift.id && priorBest > 0 && newBest > priorBest) {
+      win.milestone({ title: 'New PR', body: `${lift.l} · est. 1RM ${show(newBest)} ${unit}`, pose: 'celebrating' });
+    } else {
+      win.small({ title: 'Lift logged', body: `${lift.l} · ${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}` });
+    }
+  };
+
+  const kicker = { fontSize: 10, color: colors.mutedHi, fontWeight: '700' as const, fontFamily: fonts.bold, letterSpacing: 1.2, textTransform: 'uppercase' as const };
+  const card = { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 16 };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+      <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, gap: 11, paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
+        {back}
+        <View style={{ gap: 3, marginTop: 4 }}>
+          <Text style={kicker}>
+            {lift.muscle} · {LIFT_EQUIP_LABEL[lift.equip] ?? lift.equip}
+          </Text>
+          <Text style={{ fontSize: 26, fontWeight: '800', fontFamily: fonts.bold, color: colors.white, letterSpacing: -0.8 }}>{lift.l}</Text>
+        </View>
+
+        {/* Player: the lift, or the muscle view when it has no animation yet */}
+        <View>
+          <LiftPlayer lift={anim?.a ?? null} muscles={muscles} poster={liftPoster(lift.id, body)} body={body} accent={colors.em} paused={!active} onPhase={setPhase} style={{ height: 360, borderWidth: 1, borderColor: colors.border }} />
+          <View style={{ position: 'absolute', top: 10, right: 10, flexDirection: 'row', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 3, gap: 3 }}>
+            {(['m', 'f'] as const).map((b) => (
+              <Pressable
+                key={b}
+                onPress={() => {
+                  haptic('tick');
+                  setBody(b);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={b === 'm' ? 'Male body' : 'Female body'}
+                style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 7, backgroundColor: body === b ? colors.em : 'transparent' }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.bold, color: body === b ? onAccent : colors.mutedHi }}>{b === 'm' ? 'M' : 'F'}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {!anim && (
+            <View style={{ position: 'absolute', left: 12, bottom: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 10 }}>
+              <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Muscles worked</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Phases of one rep, the current one lit */}
+        {anim && anim.phases.length > 0 && (
+          <View style={{ flexDirection: 'row', gap: 4 }}>
+            {anim.phases.map((p) => {
+              const on = p === phase;
+              return (
+                <View key={p} style={{ flex: 1, alignItems: 'center', gap: 5 }}>
+                  <View style={{ alignSelf: 'stretch', height: 4, borderRadius: 2, backgroundColor: on ? colors.em : colors.border }} />
+                  <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: on ? colors.em : colors.mutedHi }} numberOfLines={1}>
+                    {p}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        )}
+
+        {/* Muscles */}
+        <View style={[card, { gap: 10 }]}>
+          <Text style={kicker}>Muscles</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {muscles.map((m) => (
+              <View key={m} style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 10 }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>{m}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {/* Cues + the common mistake */}
+        {anim && anim.cues.length > 0 && (
+          <View style={[card, { gap: 12 }]}>
+            <Text style={kicker}>Cues</Text>
+            {anim.cues.map((c, i) => (
+              <View key={c} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                <Text style={{ width: 18, fontSize: 13, fontWeight: '800', fontFamily: fonts.mono, color: colors.em }}>{i + 1}</Text>
+                <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, fontFamily: fonts.regular, color: colors.text }}>{c}</Text>
+              </View>
+            ))}
+            {!!anim.mistake && (
+              <View style={{ marginTop: 2, padding: 12, borderRadius: 12, backgroundColor: 'rgba(251,191,36,0.08)', borderWidth: 1, borderColor: 'rgba(251,191,36,0.28)', gap: 4 }}>
+                <Text style={{ fontSize: 10, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1.2, textTransform: 'uppercase', color: '#fbbf24' }}>Common mistake</Text>
+                <Text style={{ fontSize: 13.5, lineHeight: 19, fontFamily: fonts.regular, color: colors.text }}>{anim.mistake}</Text>
+              </View>
+            )}
+          </View>
+        )}
+
+        {/* Your history, once it's been logged */}
+        {summary && (
+          <Pressable
+            onPress={() => router.push({ pathname: '/more/lift', params: { id: lift.id } })}
+            accessibilityRole="button"
+            accessibilityLabel="Your history, open"
+            style={[card, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}
+          >
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text style={kicker}>Your history</Text>
+              <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: colors.white }}>
+                {summary.metric === 'weight' ? `Best ${show(summary.best)} ${unit}` : `Best ${summary.best} reps`} · {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}
+              </Text>
+              <Text style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.mutedHi }}>Last logged {shortDate(summary.lastDate)}</Text>
+            </View>
+            <Icon name="chevR" size={13} color={colors.mutedHi} />
+          </Pressable>
+        )}
+
+        <Pressable
+          onPress={() => {
+            haptic('light');
+            setLogging(true);
+          }}
+          accessibilityRole="button"
+          style={{ backgroundColor: colors.em, borderRadius: 14, minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+        >
+          <Icon name="plus" size={16} color={onAccent} strokeWidth={2.8} />
+          <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: onAccent }}>Log this lift</Text>
+        </Pressable>
+      </ScrollView>
+
+      {logging && (
+        <LogLiftSheet
+          unitSystem={unitSystem}
+          customExercises={customExercises}
+          addCustomExercise={(ex) => setCustomExercises((prev) => [...prev, ex])}
+          sessions={liftSessions}
+          startExerciseId={lift.id}
+          onClose={() => setLogging(false)}
+          onSave={save}
+        />
+      )}
+    </SafeAreaView>
+  );
+}
