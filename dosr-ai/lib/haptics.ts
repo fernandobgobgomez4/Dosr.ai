@@ -14,6 +14,16 @@ export type HapticIntensity =
   | 'success'
   | 'error';
 
+/**
+ * The Pro unlock's rhythm (components/ProUnlock.tsx): `count` light ticks
+ * `gap` ms apart, then a success. Reused for streak milestones (queue #22) so
+ * the big moments feel the same in the hand.
+ */
+export function hapticRhythm(count = 5, gap = 110) {
+  for (let i = 0; i < count; i++) setTimeout(() => haptic('tick'), i * gap);
+  setTimeout(() => haptic('success'), count * gap + 60);
+}
+
 export function haptic(intensity: HapticIntensity = 'light') {
   try {
     switch (intensity) {

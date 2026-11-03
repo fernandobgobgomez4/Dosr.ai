@@ -34,6 +34,7 @@ import { useNutrition } from '../lib/nutritionPlan';
 import { localDateStr } from '../lib/dates';
 import { sessionBest1RM } from '../lib/lifts';
 import { playSound, setSoundsEnabled, type SoundName } from '../lib/sound';
+import { useRevenueCat } from '../lib/RevenueCatContext';
 
 const IMG = {
   'peek-neutral': require('../assets/mascot/peek-neutral.png'),
@@ -58,7 +59,7 @@ const IMG = {
 } as const;
 type Pose = keyof typeof IMG;
 
-export type MascotEvent = 'meal' | 'workout' | 'pr' | 'goal' | 'water';
+export type MascotEvent = 'meal' | 'workout' | 'pr' | 'goal' | 'water' | 'pro';
 
 // A reaction: 'peek' swaps the peeking face, 'pop' springs the full body up
 // from behind the tab bar, 'run' is the first-meal trip across the screen.
@@ -87,6 +88,8 @@ const POOLS: Record<MascotEvent | 'meal-first', Reaction[]> = {
     { kind: 'pop', steps: [{ pose: 'proud', ms: 1800 }] },
     { kind: 'pop', steps: [{ pose: 'belly-pat', ms: 2000 }] },
   ],
+  // Someone just bought Pro (queue #22): he hops up for it.
+  pro: [{ kind: 'pop', steps: [{ pose: 'jump', ms: 1800 }, { pose: 'proud', ms: 1600 }] }],
   water: [
     { kind: 'pop', steps: [{ pose: 'sip', ms: 1600 }] },
     { kind: 'peek', pose: 'peek-blink', ms: 900 },
@@ -205,7 +208,7 @@ export function PandaProvider({ children }: { children: React.ReactNode }) {
       haptic(event === 'pr' ? 'medium' : 'light');
       if (queue.current.length >= 2) return; // max two waiting; extras drop
       const sound: SoundName =
-        event === 'pr' ? 'pr' : event === 'goal' ? 'chime' : event === 'water' ? 'sip' : key === 'meal-first' ? 'patter' : event === 'meal' ? 'munch' : 'pop';
+        event === 'pr' ? 'pr' : event === 'goal' || event === 'pro' ? 'chime' : event === 'water' ? 'sip' : key === 'meal-first' ? 'patter' : event === 'meal' ? 'munch' : 'pop';
       queue.current.push({ r, sound });
       if (!busy.current) playNext();
     },
@@ -249,6 +252,16 @@ function PandaWatcher({ onEvent, onSulk }: { onEvent: (e: MascotEvent) => void; 
     const t = setTimeout(() => setSettled(true), SETTLE_MS);
     return () => clearTimeout(t);
   }, []);
+
+  // Pro: a free account turning paid while the app is open is a purchase (or a
+  // restore), never the launch-time entitlement load, which happens before `settled`.
+  const { isPaid, entitlementsKnown } = useRevenueCat();
+  const wasPaid = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!entitlementsKnown) return;
+    if (settled && wasPaid.current === false && isPaid) onEvent('pro');
+    wasPaid.current = isPaid;
+  }, [isPaid, entitlementsKnown, settled, onEvent]);
 
   const today = localDateStr();
 

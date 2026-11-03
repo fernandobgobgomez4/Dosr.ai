@@ -16,7 +16,7 @@ import { useRecordDose } from '../../lib/useRecordDose';
 import { useFirstDosePaywall } from '../../lib/useFirstDosePaywall';
 import { useStreak } from '../../lib/useStreak';
 import { localDateStr } from '../../lib/dates';
-import { haptic } from '../../lib/haptics';
+import { haptic, hapticRhythm } from '../../lib/haptics';
 import { fonts, TYPE } from '../../lib/theme';
 import { MOTION } from '../../lib/motion';
 import { emitTourEvent, isTourEventsActive } from '../../lib/tourEvents';
@@ -194,8 +194,9 @@ export default function HomeScreen() {
       celebrate({ level: 'shutter', title: 'Dose logged', body: doseLine });
     }
 
-    // Modal — streak milestones only.
+    // Modal — streak milestones only, with the Pro unlock's 5-tick rhythm.
     if (isMilestone) {
+      hapticRhythm();
       celebrate({
         level: 'modal',
         title: `${newStreak}-day streak!`,
