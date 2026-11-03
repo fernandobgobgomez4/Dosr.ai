@@ -31,7 +31,7 @@ import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { VerifyEmailBanner } from '../../components/VerifyEmailBanner';
 import { StreakDetailModal } from '../../components/StreakFlame';
 import { StreakChip } from '../../components/home/StreakChip';
-import { NextDoseCard } from '../../components/home/NextDoseCard';
+import { NextDoseCard, useNextSite } from '../../components/home/NextDoseCard';
 import { PlateSummary } from '../../components/home/PlateSummary';
 import { WaterTide } from '../../components/home/WaterTide';
 import { WeekOrganizer } from '../../components/home/WeekOrganizer';
@@ -39,7 +39,11 @@ import { LogModal, type LogModalPrefill } from '../../components/LogModal';
 import { useCelebrate } from '../../components/Celebration';
 import { useProfile } from '../../lib/profile';
 import * as Notifications from 'expo-notifications';
-import { VIAL_ID_PREFIX } from '../../lib/useVials';
+import { VIAL_ID_PREFIX, useVials } from '../../lib/useVials';
+import { ACTION_LOG, ACTION_SNOOZE, snoozeReminder } from '../../lib/notifications';
+import { doseKey, nextVial } from '../../lib/vials';
+import { LIBRARY } from '../../lib/compounds';
+import { nowHHMM } from '../../components/TimePickerField';
 
 // ── Screen ───────────────────────────────────────────────────────────────────
 // Notification taps already acted on (one launch can replay the same response).
@@ -226,6 +230,11 @@ export default function HomeScreen() {
   const [profile] = useProfile();
   const skipsCompounds = noStack && profile.focus.length > 0 && !profile.focus.includes('cmpd');
   const next = pendingScheduled[0] ?? null;
+  // What a one-tap "Log it" would save: the vial's dose (else the stack's), at the next site.
+  const { vials, take } = useVials();
+  const nextRoute =
+    ((next && [...LIBRARY, ...(customCompounds || [])].find((c) => c.name === next.compound)) as { route?: string } | undefined)?.route || 'SubQ';
+  const { site: nextSiteForLog } = useNextSite(next?.compound, nextRoute);
   const dayName = new Date().toLocaleDateString(undefined, { weekday: 'long' });
   const line = skipsCompounds
     ? profile.focus[0] === 'lift'
@@ -247,16 +256,52 @@ export default function HomeScreen() {
     emitTourEvent('nav:arrived', { pathname: '/more/stacks' });
   };
 
+  // "Log it" on the reminder: save the next dose without the sheet. False when there's no dose to
+  // log (nothing due, or a stack item with no dose yet), and the caller opens Log Dose instead.
+  const quickLog = () => {
+    if (!next) return false;
+    const v = nextVial(vials, next.compound);
+    const m = v ? null : (next.dose || '').match(/(\d+(?:\.\d+)?)\s*(mcg|mg|g|IU|mL)/i);
+    if (!v && !m) return false;
+    const takesSite = nextRoute === 'SubQ' || nextRoute === 'IM';
+    const dose = {
+      id: Date.now(),
+      peptide: next.compound,
+      amount: v ? v.dose : m![1],
+      unit: v ? v.doseUnit : m![2],
+      date: localDateStr(),
+      time: nowHHMM(),
+      route: nextRoute,
+      notes: '',
+      siteId: takesSite ? nextSiteForLog?.id : undefined,
+    };
+    handleDoseSaved(dose);
+    if (v && takesSite) take(next.compound, doseKey(dose));
+    return true;
+  };
+
   // Tapping a notification: the dose reminder opens Log Dose already filled with the next dose
   // (from its vial, locked, when there is one) so it's tap + Save; a restock reminder opens My vials.
   const lastResponse = Notifications.useLastNotificationResponse();
   useEffect(() => {
-    if (!lastResponse || lastResponse.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    if (!lastResponse) return;
+    const act = lastResponse.actionIdentifier;
     const n = lastResponse.notification;
     const key = `${n.request.identifier}@${n.date}`;
     if (HANDLED_TAPS.has(key)) return;
     HANDLED_TAPS.add(key);
     const id = n.request.identifier;
+    if (act === ACTION_SNOOZE) {
+      snoozeReminder().then((at) => {
+        if (at) celebrate({ level: 'shutter', title: 'Snoozed', body: `Back at ${at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` });
+      });
+      return;
+    }
+    if (act === ACTION_LOG) {
+      if (!quickLog()) openLog(next ? { compound: next.compound, dose: next.dose } : null);
+      return;
+    }
+    if (act !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
     if (id.startsWith('water-')) return;
     if (id.startsWith(VIAL_ID_PREFIX)) {
       router.push('/more/calc?tab=vials' as never);

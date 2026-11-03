@@ -19,6 +19,42 @@ import * as Notifications from 'expo-notifications';
 export const REMINDER_TITLE = 'DOSR-AI';
 export const REMINDER_BODY = 'Time to log your doses.';
 
+// The reminder's buttons (11-03): "Log it" logs the next dose in one tap, "Snooze" brings the
+// reminder back in 30 minutes. Both open the app for a moment: there's no background task module
+// in the build, and the app's JS is what knows the dose, the vial and the next site.
+export const DOSE_CATEGORY = 'dose-reminder';
+export const ACTION_LOG = 'log-it';
+export const ACTION_SNOOZE = 'snooze';
+export const SNOOZE_MIN = 30;
+
+async function ensureDoseCategory() {
+  try {
+    await Notifications.setNotificationCategoryAsync(DOSE_CATEGORY, [
+      { identifier: ACTION_LOG, buttonTitle: 'Log it', options: { opensAppToForeground: true } },
+      { identifier: ACTION_SNOOZE, buttonTitle: `Snooze ${SNOOZE_MIN} min`, options: { opensAppToForeground: true } },
+    ]);
+  } catch {
+    // fail-soft: the reminder still fires, just without buttons
+  }
+}
+
+/** The reminder again in SNOOZE_MIN minutes. Returns when it will fire. */
+export async function snoozeReminder(): Promise<Date | null> {
+  try {
+    await ensureDoseCategory();
+    await ensureAndroidChannel();
+    const at = new Date(Date.now() + SNOOZE_MIN * 60_000);
+    await Notifications.scheduleNotificationAsync({
+      identifier: 'dose-snooze',
+      content: { title: REMINDER_TITLE, body: REMINDER_BODY, categoryIdentifier: DOSE_CATEGORY },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: ANDROID_CHANNEL_ID },
+    });
+    return at;
+  } catch {
+    return null;
+  }
+}
+
 // Android notification channel id (required on Android; ignored on iOS).
 export const ANDROID_CHANNEL_ID = 'daily-reminder';
 
@@ -84,8 +120,9 @@ export async function scheduleDailyReminder(
   try {
     await cancelDailyReminder(); // clear any prior reminder so we never stack
     await ensureAndroidChannel(); // Android: channel must exist before scheduling
+    await ensureDoseCategory();
     await Notifications.scheduleNotificationAsync({
-      content: { title: REMINDER_TITLE, body: REMINDER_BODY },
+      content: { title: REMINDER_TITLE, body: REMINDER_BODY, categoryIdentifier: DOSE_CATEGORY },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
         hour,
