@@ -1,0 +1,53 @@
+{
+  "id": "how-to-reconstitute",
+  "path": "peptides",
+  "order": 1,
+  "title": "How to reconstitute",
+  "summary": "Mix a powder vial cleanly, step by step, and keep it good.",
+  "minutes": 4,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "What you need",
+      "body": "Set it all out before you open anything. Check both labels and their expiry dates.\n\n• The vial of powder\n• Bacteriostatic water (BAC water). Plain sterile water has no preservative and is meant for one use only.\n• Alcohol swabs\n• A syringe to move the water\n• A new insulin syringe for every dose\n• A clean surface and a sharps container"
+    },
+    {
+      "type": "text",
+      "title": "Do the math first",
+      "body": "Use the calculator to work out how much water to add before you start. It uses your vial and your dose. More water makes each unit on the syringe weaker, so small doses are easier to measure."
+    },
+    {
+      "type": "text",
+      "title": "Clean",
+      "body": "Wash your hands. Flip the plastic caps off both vials. Scrub each rubber stopper with a fresh alcohol swab. Let it dry on its own, because the alcohol finishes working as it dries. Don't blow on it, since that puts germs back."
+    },
+    {
+      "type": "text",
+      "title": "Draw the water",
+      "body": "Pull the plunger back to fill the syringe with air, as much air as the water you need. Push that air into the BAC water vial so it doesn't form a vacuum that fights you. Flip the vial upside down, keep the needle tip under the water, and draw slowly. Tap any big bubbles up and push them back out."
+    },
+    {
+      "type": "text",
+      "title": "Add it slowly, down the glass",
+      "body": "Put the needle into the powder vial at an angle, so the water runs down the inside wall. Don't spray it straight onto the powder. Many powder vials are sealed with a vacuum and can pull the plunger in by themselves, so hold it and let the water in slowly."
+    },
+    {
+      "type": "text",
+      "title": "Swirl, don't shake",
+      "body": "Gently swirl or roll the vial. Don't shake it, because shaking foams the liquid and can damage delicate compounds. Some powders take a few minutes to dissolve, so be patient. A little foam settles on its own. It's ready when the liquid is clear. If it stays cloudy, has bits floating in it, or changes color, don't use it."
+    },
+    {
+      "type": "text",
+      "title": "Label it, keep it cold",
+      "body": "Write the date you mixed it on the vial. Keep the mixed vial in the fridge at 2–8°C, away from light. Unopened BAC water can stay at room temperature. Once a multi-dose vial has been punctured, the standard rule is to use it within 28 days unless its label says otherwise. A mixed compound can go bad sooner, so follow your source."
+    },
+    {
+      "type": "text",
+      "title": "Every dose after this",
+      "body": "Use a new needle and syringe every time, even for the same vial. Swab the stopper before each draw. Never leave a needle sitting in the stopper, and never share syringes or vials. Used syringes go straight into the sharps container. Then save the vial in the calculator, and DOSR-AI counts down every dose for you."
+    }
+  ],
+  "action": { "kind": "open", "label": "Open the calculator", "route": "/more/calc", "done": "Save your vial and it counts down for you." },
+  "source": "CDC Injection Safety (multi-dose vials); USP <797> beyond-use dating for punctured multi-dose vials; Hospira Bacteriostatic Water for Injection label; manufacturer reconstitution instructions for lyophilized biologics (Cimzia, Herceptin)"
+}

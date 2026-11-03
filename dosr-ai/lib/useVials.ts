@@ -1,0 +1,112 @@
+// useVials — the user's vials (lib/vials.ts), kept on this device per account
+// (same scoped storage as the calculator's presets), plus the 7-day restock
+// reminders. Every change re-plans the reminders, the same way water nudges are
+// re-planned on every log (lib/waterNudges.ts).
+import { useCallback } from 'react';
+import * as Notifications from 'expo-notifications';
+import { usePersistentState } from './storage';
+import { scopedKey, useLocalUserId } from './localUserId';
+import { useAppData } from './AppDataContext';
+import { localDateStr } from './dates';
+import { ensureAndroidChannel, hasNotificationPermission, ANDROID_CHANNEL_ID } from './notifications';
+import type { Protocol } from './AppDataContext';
+import type { Dose } from './streak';
+import { RESTOCK_DAYS, newVialId, returnDose, runway, shelfCompounds, takeDose, type Vial } from './vials';
+
+/** Every restock reminder id starts with this, so the dose reminder's cancel leaves them alone. */
+export const VIAL_ID_PREFIX = 'vial-';
+const REMIND_HOUR = 10;
+
+async function cancelRestockReminders() {
+  try {
+    const all = await Notifications.getAllScheduledNotificationsAsync();
+    await Promise.all(
+      all
+        .filter((n) => n.identifier.startsWith(VIAL_ID_PREFIX))
+        .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+    );
+  } catch {
+    // fail-soft
+  }
+}
+
+let generation = 0;
+async function planRestockReminders(vials: Vial[], protocols: Protocol[], doses: Dose[]) {
+  const mine = ++generation;
+  await cancelRestockReminders();
+  if (!(await hasNotificationPermission()) || mine !== generation) return;
+  try {
+    await ensureAndroidChannel();
+    for (const c of shelfCompounds(vials)) {
+      const r = runway(vials, c, protocols, doses);
+      if (!r.out || r.left === 0) continue;
+      const [y, m, d] = r.out.split('-').map(Number);
+      const at = new Date(y, m - 1, d - RESTOCK_DAYS, REMIND_HOUR, 0, 0);
+      if (at.getTime() <= Date.now() || mine !== generation) continue;
+      await Notifications.scheduleNotificationAsync({
+        identifier: `${VIAL_ID_PREFIX}${c.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        content: {
+          title: `Restock ${c}`,
+          body: `${r.left} dose${r.left === 1 ? '' : 's'} left. You run out in ${RESTOCK_DAYS} days.`,
+        },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: ANDROID_CHANNEL_ID },
+      });
+    }
+  } catch {
+    // fail-soft
+  }
+}
+
+export function useVials() {
+  const { userId } = useLocalUserId();
+  const { protocols, doses } = useAppData();
+  const [all, setAll] = usePersistentState<Vial[]>(scopedKey('vials', userId), []);
+
+  const commit = useCallback(
+    (fn: (v: Vial[]) => Vial[]) => {
+      setAll((prev) => {
+        const next = fn(prev);
+        planRestockReminders(next, protocols || [], doses || []);
+        return next;
+      });
+    },
+    [setAll, protocols, doses],
+  );
+
+  /** Save a vial plus `spares` sealed copies of it. The first one counts as mixed today. */
+  const add = useCallback(
+    (v: Omit<Vial, 'id' | 'taken' | 'opened' | 'createdAt'>, spares: number) => {
+      const now = Date.now();
+      const made: Vial[] = Array.from({ length: 1 + Math.max(0, spares) }, (_, i) => ({
+        ...v,
+        id: newVialId(),
+        taken: 0,
+        opened: i === 0 ? localDateStr() : null,
+        createdAt: now + i,
+      }));
+      commit((p) => [...p, ...made]);
+    },
+    [commit],
+  );
+
+  const take = useCallback((compound: string) => commit((p) => takeDose(p, compound)), [commit]);
+  const giveBack = useCallback((compound: string) => commit((p) => returnDose(p, compound)), [commit]);
+  const remove = useCallback((id: string) => commit((p) => p.filter((v) => v.id !== id)), [commit]);
+  const update = useCallback(
+    (id: string, patch: Partial<Vial>) => commit((p) => p.map((v) => (v.id === id ? { ...v, ...patch } : v))),
+    [commit],
+  );
+  const clearUsed = useCallback(() => commit((p) => p.filter((v) => !v.emptied)), [commit]);
+
+  return {
+    vials: all.filter((v) => !v.emptied),
+    used: all.filter((v) => !!v.emptied),
+    all,
+    add,
+    take,
+    giveBack,
+    remove,
+    update,
+    clearUsed,
+  };
+}

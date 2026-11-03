@@ -114,7 +114,7 @@ export async function cancelDailyReminder(): Promise<void> {
     const all = await Notifications.getAllScheduledNotificationsAsync();
     await Promise.all(
       all
-        .filter((n) => !n.identifier.startsWith('water-'))
+        .filter((n) => !n.identifier.startsWith('water-') && !n.identifier.startsWith('vial-'))
         .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
     );
   } catch {

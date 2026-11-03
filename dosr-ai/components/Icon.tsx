@@ -61,6 +61,13 @@ const OUTLINE = {
   chevR: () => <Polyline points="9 18 15 12 9 6" />,
   chevL: () => <Polyline points="15 18 9 12 15 6" />,
   chevD: () => <Polyline points="6 9 12 15 18 9" />,
+  chevU: () => <Polyline points="6 15 12 9 18 15" />,
+  lock: () => (
+    <>
+      <Rect x={5} y={11} width={14} height={10} rx={2} />
+      <Path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </>
+  ),
   search: () => (
     <>
       <Circle cx={11} cy={11} r={8} />
