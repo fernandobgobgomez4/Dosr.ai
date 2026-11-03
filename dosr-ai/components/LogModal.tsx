@@ -20,6 +20,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { fonts, TYPE } from '../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES, type Compound } from '../lib/compounds';
+import { useRouter } from 'expo-router';
 import { useAppData, type CustomCompound, type Protocol } from '../lib/AppDataContext';
 import { daysBetween, localDateStr, parseLocalDate } from '../lib/dates';
 import {
@@ -120,6 +121,7 @@ export function LogModal({
   prefill?: LogModalPrefill;
 }) {
   const { colors } = useTheme();
+  const router = useRouter();
   const { doses, siteLogs, restPeriods, demographics } = useAppData();
   const today = localDateStr();
   const gender: 'male' | 'female' = demographics?.gender === 'female' ? 'female' : 'male';
@@ -626,6 +628,25 @@ export function LogModal({
                 </View>
               </View>
 
+              {/* The calculator's other door (the first is the More wheel):
+                  the moment you need it is mid-log, wondering what to draw.
+                  Injections only, since only they draw from a vial. */}
+              {takesSite && (
+                <Pressable
+                  onPress={() => {
+                    haptic('light');
+                    onClose();
+                    router.push('/more/calc' as never);
+                  }}
+                  hitSlop={8}
+                  style={styles.calcLink}
+                  accessibilityLabel="Open the calculator"
+                >
+                  <Icon name="calc" size={12} color={colors.em} />
+                  <Text style={[styles.link, { color: colors.em }]}>How much do I draw? Open calculator</Text>
+                </Pressable>
+              )}
+
               {/* Where — the route on one line, the site built in */}
               <View style={styles.kRow}>
                 <Text style={[TYPE.kicker, { color: colors.mutedHi }]}>
@@ -829,6 +850,7 @@ const styles = StyleSheet.create({
   unitGroup: { flexDirection: 'row', gap: 2, borderWidth: 1, borderRadius: 11, padding: 3 },
   unitPill: { borderRadius: 8, paddingHorizontal: 8, justifyContent: 'center', minWidth: 30, alignItems: 'center' },
   unitText: { fontSize: 11, fontWeight: '700', fontFamily: fonts.bold },
+  calcLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10 },
   kRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 14, marginBottom: 7 },
   link: { fontSize: 11.5, fontWeight: '700', fontFamily: fonts.bold },
   routeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },
