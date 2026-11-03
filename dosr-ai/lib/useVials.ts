@@ -11,7 +11,7 @@ import { localDateStr } from './dates';
 import { ensureAndroidChannel, hasNotificationPermission, ANDROID_CHANNEL_ID } from './notifications';
 import type { Protocol } from './AppDataContext';
 import type { Dose } from './streak';
-import { RESTOCK_DAYS, newVialId, returnDose, runway, shelfCompounds, takeDose, type Vial } from './vials';
+import { RESTOCK_DAYS, newVialId, returnDose, returnDoseByKey, runway, shelfCompounds, takeDose, type Vial } from './vials';
 
 /** Every restock reminder id starts with this, so the dose reminder's cancel leaves them alone. */
 export const VIAL_ID_PREFIX = 'vial-';
@@ -89,7 +89,8 @@ export function useVials() {
     [commit],
   );
 
-  const take = useCallback((compound: string) => commit((p) => takeDose(p, compound)), [commit]);
+  const take = useCallback((compound: string, key?: string) => commit((p) => takeDose(p, compound, localDateStr(), key)), [commit]);
+  const giveBackDose = useCallback((key: string) => commit((p) => returnDoseByKey(p, key)), [commit]);
   const giveBack = useCallback((compound: string) => commit((p) => returnDose(p, compound)), [commit]);
   const remove = useCallback((id: string) => commit((p) => p.filter((v) => v.id !== id)), [commit]);
   const update = useCallback(
@@ -105,6 +106,7 @@ export function useVials() {
     add,
     take,
     giveBack,
+    giveBackDose,
     remove,
     update,
     clearUsed,

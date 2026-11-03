@@ -16,6 +16,8 @@ import type { Protocol } from './AppDataContext';
 import { localDateStr } from './dates';
 
 export const RESTOCK_DAYS = 7;
+/** The standard use-by for a punctured multi-dose vial (USP <797>, via CDC): 28 days unless its label says otherwise. */
+export const MIXED_DAYS = 28;
 const HORIZON_DAYS = 366;
 
 export type Vial = {
@@ -44,7 +46,12 @@ export type Vial = {
   /** Lock the dose in Log Dose (on by default): tap to change it once. */
   locked: boolean;
   createdAt: number;
+  /** Keys of the logged doses drawn from this vial (doseKey), so deleting a log gives its dose back. */
+  drew?: string[];
 };
+
+/** Identifies a logged dose without its id (the id is minted where it's saved). */
+export const doseKey = (d: { date: string; time?: string; amount?: string }) => `${d.date}|${d.time ?? ''}|${d.amount ?? ''}`;
 
 export const left = (v: Vial) => Math.max(0, v.per - v.taken);
 export const isEmpty = (v: Vial) => !!v.emptied || left(v) === 0;
@@ -73,7 +80,7 @@ export function dosesLeft(vials: Vial[], compound: string): number {
 }
 
 /** Take one dose: from the oldest open vial, opening a sealed spare if needed. Empties move to Used. */
-export function takeDose(vials: Vial[], compound: string, today = localDateStr()): Vial[] {
+export function takeDose(vials: Vial[], compound: string, today = localDateStr(), key?: string): Vial[] {
   const v = nextVial(vials, compound);
   if (!v) return vials;
   return vials.map((x) => {
@@ -83,12 +90,22 @@ export function takeDose(vials: Vial[], compound: string, today = localDateStr()
       ...x,
       taken,
       opened: x.opened ?? today,
+      ...(key ? { drew: [...(x.drew ?? []), key].slice(-400) } : {}),
       ...(taken >= x.per ? { emptied: today } : {}),
     };
   });
 }
 
-/** Undo the last dose taken from a compound's vials (a deleted log). */
+/** A deleted log: give its dose back to the vial it came from. No-op if it didn't come from one. */
+export function returnDoseByKey(vials: Vial[], key: string): Vial[] {
+  const v = vials.find((x) => x.drew?.includes(key));
+  if (!v) return vials;
+  return vials.map((x) =>
+    x.id === v.id ? { ...x, taken: Math.max(0, x.taken - 1), emptied: undefined, drew: x.drew!.filter((k) => k !== key) } : x,
+  );
+}
+
+/** Undo the last dose taken from a compound's vials. */
 export function returnDose(vials: Vial[], compound: string): Vial[] {
   const cands = vials
     .filter((v) => sameCompound(v.compound, compound) && v.taken > 0)

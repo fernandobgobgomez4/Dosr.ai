@@ -24,7 +24,7 @@ import { useRouter } from 'expo-router';
 import { useVials } from '../lib/useVials';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
-import { left, nextVial, sameCompound, shelfCompounds } from '../lib/vials';
+import { doseKey, left, nextVial, sameCompound, shelfCompounds } from '../lib/vials';
 import { VialGlyph } from './VialGlyph';
 import { useAppData, type CustomCompound, type Protocol } from '../lib/AppDataContext';
 import { daysBetween, localDateStr, parseLocalDate } from '../lib/dates';
@@ -131,6 +131,7 @@ export function LogModal({
   const { colors } = useTheme();
   const router = useRouter();
   const { doses, siteLogs, restPeriods, demographics } = useAppData();
+  const { vials, take } = useVials();
   const today = localDateStr();
   const gender: 'male' | 'female' = demographics?.gender === 'female' ? 'female' : 'male';
   const { sites: positionedSites } = useSitePositions(gender);
@@ -145,9 +146,12 @@ export function LogModal({
   const parsedPrefill = useMemo(() => {
     if (!prefill) return {};
     const m = prefill.dose ? parseDose(prefill.dose) : null;
+    // A vial of this compound wins over the stack's dose: it's what's in the syringe.
+    const v = prefill.compound ? nextVial(vials, prefill.compound) : undefined;
     return {
+      ...(v ? { amount: v.dose, unit: v.doseUnit } : {}),
       ...(prefill.compound ? { peptide: prefill.compound } : {}),
-      ...(m ? { amount: m[1], unit: m[2] } : {}),
+      ...(m && !v ? { amount: m[1], unit: m[2] } : {}),
       // A site picked on the Sites page sets the route; otherwise the route the
       // compound is defined with (library/custom), not always SubQ.
       route: prefillSite?.route || (prefill.compound && routeOf(prefill.compound)) || 'SubQ',
@@ -187,7 +191,6 @@ export function LogModal({
   // with "Lock this dose" on (the default) shows the dose locked; tap it to
   // change it for this log only. Saving takes the dose from that vial.
   const { userId } = useLocalUserId();
-  const { vials, take } = useVials();
   const [calcPresets] = usePersistentState<CalcPreset[]>(scopedKey('reconPresets', userId), []);
   // Opened from a vial (My vials → Log a dose): starts locked when that vial is.
   const [doseLocked, setDoseLocked] = useState(() => !!(prefill?.compound && nextVial(vials, prefill.compound)?.locked));
@@ -354,7 +357,7 @@ export function LogModal({
     setDone(true);
     if (fromVial) {
       setVialCount(left(fromVial));
-      take(f.peptide);
+      take(f.peptide, doseKey(f));
     }
     // Let the celebration land — confetti runs 1.8s; close just after it
     // settles instead of cutting it off mid-air.

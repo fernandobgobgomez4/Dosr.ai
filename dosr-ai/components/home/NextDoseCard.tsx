@@ -5,6 +5,8 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
+import { useVials } from '../../lib/useVials';
+import { left, nextVial } from '../../lib/vials';
 import { Icon } from '../Icon';
 import { BodyMap, useSitePositions } from '../BodyMap';
 import { useTheme } from '../../lib/ThemeContext';
@@ -61,6 +63,8 @@ export function NextDoseCard({
   const router = useRouter();
   const depth = useDepth();
   const { site, statuses, sites, gender } = useNextSite(next?.compound ?? upcoming?.item.compound);
+  const { vials } = useVials();
+  const vial = next ? nextVial(vials, next.compound) : undefined;
   const stat = site ? statuses[site.id] : undefined;
 
   // Text on an accent fill: dark on the light accents, white on Crimson (luminance of the accent's rgb).
@@ -128,7 +132,7 @@ export function NextDoseCard({
       </Text>
       {next.dose ? (
         <Text style={[styles.sub, { color: colors.mutedHi }]} numberOfLines={1}>
-          {[next.dose, next.stackName].filter(Boolean).join(' · ')}
+          {[vial ? `${vial.dose} ${vial.doseUnit}` : next.dose, vial ? `vial · ${left(vial)} left` : next.stackName].filter(Boolean).join(' · ')}
         </Text>
       ) : (
         // Picked in onboarding with no dose (10-29: never invent one). Home asks for it here.

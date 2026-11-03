@@ -18,7 +18,7 @@ import { useAppData } from '../lib/AppDataContext';
 import { useRecordDose } from '../lib/useRecordDose';
 import { useVials } from '../lib/useVials';
 import { parseLocalDate } from '../lib/dates';
-import { drawOrder, left, runway, shelfCompounds, upcomingDoseDays, type Runway, type Vial } from '../lib/vials';
+import { MIXED_DAYS, drawOrder, left, runway, shelfCompounds, upcomingDoseDays, type Runway, type Vial } from '../lib/vials';
 
 const fmtDay = (day: string) => parseLocalDate(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 const daysAgo = (day: string) => Math.max(0, Math.round((Date.now() - parseLocalDate(day).getTime()) / 86_400_000));
@@ -143,7 +143,9 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
           {compounds.map((c, gi) => {
             const r = runways.get(c)!;
             const order = drawOrder(vials, c);
-            const warn = r.status !== 'ok';
+            // A vial mixed 28+ days ago is past the standard use-by (the reconstitute lesson, card 7).
+            const old = order.some((v) => v.opened && daysAgo(v.opened) >= MIXED_DAYS);
+            const warn = r.status !== 'ok' || old;
             const tone = r.status === 'red' ? colors.red : colors.amber;
             return (
               <View key={c} style={{ alignItems: 'center' }}>
@@ -187,7 +189,9 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
                     <Text style={{ fontFamily: fonts.bold, fontSize: 11.5, color: colors.white }} numberOfLines={1}>
                       {c}
                     </Text>
-                    <Text style={{ fontFamily: fonts.mono, fontSize: 9.5, color: warn ? tone : colors.mutedHi }}>{tagLine(r)}</Text>
+                    <Text style={{ fontFamily: fonts.mono, fontSize: 9.5, color: warn ? tone : colors.mutedHi }}>
+                      {r.status === 'ok' && old ? `Mixed ${MIXED_DAYS}+ days` : tagLine(r)}
+                    </Text>
                   </View>
                 </View>
               </View>
@@ -404,6 +408,20 @@ function VialSheet({
               </View>
             </View>
 
+            {!sealed && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                {daysAgo(vial.opened!) >= MIXED_DAYS && (
+                  <View style={{ width: 15, height: 15, borderRadius: 8, backgroundColor: colors.amber, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: '#000', fontSize: 10, fontWeight: '900', fontFamily: fonts.bold }}>!</Text>
+                  </View>
+                )}
+                <Text style={{ ...TYPE.caption, color: daysAgo(vial.opened!) >= MIXED_DAYS ? colors.amber : colors.mutedHi, flex: 1 }}>
+                  {daysAgo(vial.opened!) >= MIXED_DAYS
+                    ? `Mixed ${daysAgo(vial.opened!)} days ago. The standard rule for a punctured vial is ${MIXED_DAYS} days unless its label says otherwise.`
+                    : `Day ${daysAgo(vial.opened!) + 1} of ${MIXED_DAYS} since mixing. Some compounds go bad sooner, so follow your source.`}
+                </Text>
+              </View>
+            )}
             {!!say && <Text style={{ ...TYPE.body, color: colors.text, marginBottom: 14 }}>{say} Counts every vial of {vial.compound}, sealed spares too.</Text>}
 
             <Pressable onPress={onToggleLock} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}>
