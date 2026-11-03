@@ -15,7 +15,7 @@ import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { ClipPath, Defs, G, Line, Rect, Text as SvgText } from 'react-native-svg';
 import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH, heroGlow } from '../../lib/depth';
 import { fonts, TYPE } from '../../lib/theme';
@@ -23,9 +23,13 @@ import { haptic } from '../../lib/haptics';
 import { MOTION } from '../../lib/motion';
 import { usePersistentState } from '../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
-import { Icon, type IconName } from '../../components/Icon';
+import { Icon } from '../../components/Icon';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { INK, OUTLINE, SY, SYRINGES, SyringeBody, readingOf, type SyringeSpec } from '../../components/SyringeBody';
+import { MyVials } from '../../components/MyVials';
+import { SaveVialSheet, type VialDraft } from '../../components/SaveVialSheet';
+import { useVials } from '../../lib/useVials';
+import { wholeDoses } from '../../lib/vials';
 
 // Stagger helper for top-level calculator sections. Small delays so the whole
 // reveal lands in well under ~400ms.
@@ -547,6 +551,8 @@ function CostCard({
 // ── Reconstitution ─────────────────────────────────────────────────────────
 type Preset = {
   name: string;
+  /** Set when the preset came from a saved vial; Log Dose shows these. */
+  compound?: string;
   vialSize: string;
   vialUnit: string;
   bac: string;
@@ -554,7 +560,7 @@ type Preset = {
   doseUnit: string;
 };
 
-type ReconInputs = Omit<Preset, 'name'>;
+type ReconInputs = Omit<Preset, 'name' | 'compound'>;
 const RECON_DEFAULT: ReconInputs = { vialSize: '10', vialUnit: 'mg', bac: '2', dose: '250', doseUnit: 'mcg' };
 
 function ReconCalc({
@@ -565,8 +571,10 @@ function ReconCalc({
   cost,
   setCost,
   setPin,
+  onSaveVial,
 }: {
   userId: string;
+  onSaveVial: (d: VialDraft) => void;
   presets: Preset[];
   savePreset: (p: Preset) => void;
   deletePreset: (i: number) => void;
@@ -590,7 +598,7 @@ function ReconCalc({
   const valid = vialMcg > 0 && doseMcg > 0 && bacMl > 0;
   const concPerMl = valid ? vialMcg / bacMl : 0;
   const mlDraw = valid ? doseMcg / concPerMl : 0;
-  const dosesPerVial = valid ? Math.floor(vialMcg / doseMcg) : 0;
+  const dosesPerVial = valid ? wholeDoses(vialMcg, doseMcg) : 0;
 
   const spec = SYRINGES.find((s) => s.id === syrId) ?? SYRINGES[0];
   const reading = readingOf(spec, mlDraw);
@@ -700,13 +708,8 @@ function ReconCalc({
             <View style={{ paddingTop: 6, paddingBottom: 4 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12 }}>
                 <Text style={{ ...LS, marginBottom: 0 }}>Your vial</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  keyboardShouldPersistTaps="handled"
-                  style={{ flex: 1 }}
-                  contentContainerStyle={{ gap: 6, paddingRight: 12 }}
-                >
+                {/* Wraps, never scrolls sideways ("annoying and buggy", Fernando 11-03) */}
+                <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingRight: 12 }}>
                   {presets.map((p, i) => (
                     <Pressable
                       key={i}
@@ -733,7 +736,7 @@ function ReconCalc({
                       Save
                     </Text>
                   </Pressable>
-                </ScrollView>
+                </View>
               </View>
               {showSave && (
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, paddingHorizontal: 12 }}>
@@ -818,6 +821,13 @@ function ReconCalc({
         </InputCard>
       </Animated.View>
 
+      {valid && fits && (
+        <SaveVialButton
+          onPress={() =>
+            onSaveVial({ form: 'powder', label: `${r.vialSize} ${r.vialUnit}`, dose: r.dose, doseUnit: r.doseUnit, ml: mlDraw, per: dosesPerVial, bac: bacMl })
+          }
+        />
+      )}
       <CostCard dosesPerVial={dosesPerVial} cost={cost} setCost={setCost} />
     </View>
   );
@@ -1449,7 +1459,9 @@ function PremixCalc({
   cost,
   setCost,
   setPin,
+  onSaveVial,
 }: {
+  onSaveVial: (d: VialDraft) => void;
   cost: CostInputs;
   setCost: (c: CostInputs) => void;
   setPin: (p: PinInfo | null) => void;
@@ -1470,7 +1482,7 @@ function PremixCalc({
   const mlDraw = doseMcg / concMcgMl;
   const valid = isFinite(mlDraw) && mlDraw > 0;
   const dosesPerVial =
-    parseFloat(p.vialSize) > 0 && mlDraw > 0 ? Math.floor(parseFloat(p.vialSize) / mlDraw) : 0;
+    parseFloat(p.vialSize) > 0 && mlDraw > 0 ? wholeDoses(parseFloat(p.vialSize), mlDraw) : 0;
 
   const unitOpts = [
     { v: 'mg', l: 'mg' },
@@ -1600,28 +1612,65 @@ function PremixCalc({
         </InputCard>
       </Animated.View>
 
+      {valid && dosesPerVial > 0 && (
+        <SaveVialButton
+          onPress={() =>
+            onSaveVial({ form: 'liquid', label: `${p.conc} ${p.concUnit}/mL · ${p.vialSize} mL`, dose: p.dose, doseUnit: p.doseUnit, ml: mlDraw, per: dosesPerVial })
+          }
+        />
+      )}
       <CostCard dosesPerVial={dosesPerVial} cost={cost} setCost={setCost} />
     </View>
   );
 }
 
-// ── Shell ──────────────────────────────────────────────────────────────────
-// One calculator, not five tabs: "Powder vial" (Reconstitution) and "Liquid
-// vial" (Premixed) up top, named for what's in your hand, Cost built into both, Blend and Convert under
-// More tools. The old side-scrolling strip hid Cost at the far end.
-type Mode = 'recon' | 'premix' | 'blend' | 'convert';
+// ── Save as my vial ────────────────────────────────────────────────────────
+function SaveVialButton({ onPress }: { onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={() => {
+        haptic('light');
+        onPress();
+      }}
+      accessibilityLabel="Save as my vial"
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        borderWidth: 1,
+        borderColor: colors.emLine,
+        backgroundColor: colors.emDim,
+        borderRadius: 12,
+        paddingVertical: 13,
+      }}
+    >
+      <Icon name="vial" size={15} color={colors.em} />
+      <Text style={{ ...TYPE.rowTitle, fontSize: 14.5, color: colors.em }}>Save as my vial</Text>
+      <Text style={{ ...TYPE.rowSub, color: colors.mutedHi }}>counts down as you log</Text>
+    </Pressable>
+  );
+}
 
-const MORE_TOOLS: { id: Mode; l: string; d: string; ic: IconName }[] = [
-  { id: 'blend', l: 'Blend', d: 'Several compounds in one vial', ic: 'flask' },
-  { id: 'convert', l: 'Convert', d: 'mg ↔ mcg, IU, mL ↔ units', ic: 'calc' },
-];
+// ── Shell ──────────────────────────────────────────────────────────────────
+// Two pages, not four (Fernando 11-03, vial lab round 3): Calculate | My vials.
+// Calculate keeps every tool: Powder / Liquid / Blend on one switch, Convert in
+// a drawer at the bottom, Cost inside each calculator as before.
+type Mode = 'recon' | 'premix' | 'blend';
+type Tab = 'calc' | 'vials';
 
 export default function CalcScreen() {
   const { colors } = useTheme();
   const { LS } = useCalcStyles();
   const router = useRouter();
   const scrollRef = useRef<ScrollView>(null);
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>(params.tab === 'vials' ? 'vials' : 'calc');
   const [mode, setMode] = useState<Mode>('recon');
+  const [convertOpen, setConvertOpen] = useState(false);
+  const [vialDraft, setVialDraft] = useState<VialDraft | null>(null);
+  const { vials, add: addVial } = useVials();
   // Presets persist per account so they survive leaving the screen (tester
   // report 9/30: saved presets vanished on navigating away). Scoped keys, so
   // account deletion wipes them with the rest of this user's local data.
@@ -1636,7 +1685,11 @@ export default function CalcScreen() {
     setMode(m);
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   };
-  const tool = MORE_TOOLS.find((t) => t.id === mode);
+  const goTab = (t: Tab) => {
+    haptic('light');
+    setTab(t);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
@@ -1653,10 +1706,10 @@ export default function CalcScreen() {
           {/* Header */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
             <Pressable
-              onPress={() => (tool ? go('recon') : router.back())}
+              onPress={() => router.back()}
               hitSlop={6}
               accessibilityRole="button"
-              accessibilityLabel={tool ? 'Back to calculator' : 'Go back'}
+              accessibilityLabel="Go back"
               style={{
                 width: 36,
                 height: 36,
@@ -1670,93 +1723,111 @@ export default function CalcScreen() {
             >
               <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
             </Pressable>
-            <View>
-              {tool && (
-                <Text
-                  style={{
-                    fontSize: 11,
-                    color: colors.mutedHi,
-                    fontWeight: '600',
-                    fontFamily: fonts.bold,
-                    letterSpacing: 1.1,
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  Calculator
-                </Text>
-              )}
-              <Text
-                style={{
-                  fontSize: 24,
-                  fontWeight: '800',
-                  color: colors.white,
-                  fontFamily: fonts.bold,
-                  letterSpacing: -0.7,
-                }}
-              >
-                {tool ? tool.l : 'Calculator'}
-              </Text>
-            </View>
+            <Text
+              style={{
+                fontSize: 24,
+                fontWeight: '800',
+                color: colors.white,
+                fontFamily: fonts.bold,
+                letterSpacing: -0.7,
+              }}
+            >
+              Calculator
+            </Text>
           </View>
 
-          {!tool && (
-            <View style={{ marginBottom: 12 }}>
-              <Seg
-                value={mode}
-                onChange={(v) => go(v as Mode)}
-                options={[
-                  { v: 'recon', l: 'Powder vial' },
-                  { v: 'premix', l: 'Liquid vial' },
-                ]}
-              />
-            </View>
-          )}
-
-          {mode === 'recon' && (
-            <ReconCalc
-              userId={userId}
-              presets={presets}
-              savePreset={(p) => setPresets((s) => [...s, p])}
-              deletePreset={(i) => setPresets((s) => s.filter((_, j) => j !== i))}
-              cost={cost}
-              setCost={setCost}
-              setPin={setPin}
+          <View style={{ marginBottom: 12 }}>
+            <Seg
+              value={tab}
+              onChange={(v) => goTab(v as Tab)}
+              options={[
+                { v: 'calc', l: 'Calculate' },
+                { v: 'vials', l: vials.length ? `My vials · ${vials.length}` : 'My vials' },
+              ]}
             />
-          )}
-          {mode === 'premix' && <PremixCalc cost={cost} setCost={setCost} setPin={setPin} />}
-          {mode === 'blend' && <BlendCalc />}
-          {mode === 'convert' && <ConvertCalc />}
+          </View>
 
-          {/* More tools, one line */}
-          {!tool && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 }}>
-              <Text style={{ ...LS, marginBottom: 0, flex: 1 }}>More tools</Text>
-              {MORE_TOOLS.map((t) => (
+          {tab === 'vials' ? (
+            <MyVials onAddVial={() => goTab('calc')} />
+          ) : (
+            <>
+              <View style={{ marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Text style={{ ...LS, marginBottom: 0 }}>Vial</Text>
+                <View style={{ flex: 1 }}>
+                  <Seg
+                    value={mode}
+                    onChange={(v) => go(v as Mode)}
+                    options={[
+                      { v: 'recon', l: 'Powder' },
+                      { v: 'premix', l: 'Liquid' },
+                      { v: 'blend', l: 'Blend' },
+                    ]}
+                  />
+                </View>
+              </View>
+
+              {mode === 'recon' && (
+                <ReconCalc
+                  userId={userId}
+                  presets={presets}
+                  savePreset={(p) => setPresets((s) => [...s, p])}
+                  deletePreset={(i) => setPresets((s) => s.filter((_, j) => j !== i))}
+                  cost={cost}
+                  setCost={setCost}
+                  setPin={setPin}
+                  onSaveVial={setVialDraft}
+                />
+              )}
+              {mode === 'premix' && <PremixCalc cost={cost} setCost={setCost} setPin={setPin} onSaveVial={setVialDraft} />}
+              {mode === 'blend' && <BlendCalc />}
+
+              {/* Convert, folded into a drawer instead of its own page */}
+              <View style={{ marginTop: 14, backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: 14 }}>
                 <Pressable
-                  key={t.id}
-                  onPress={() => go(t.id)}
-                  accessibilityLabel={`${t.l}: ${t.d}`}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 6,
-                    backgroundColor: colors.card,
-                    ...CARD_DEPTH,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: 10,
-                    paddingVertical: 9,
-                    paddingHorizontal: 12,
+                  onPress={() => {
+                    haptic('light');
+                    setConvertOpen((o) => !o);
                   }}
+                  accessibilityLabel="Quick convert"
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingHorizontal: 14 }}
                 >
-                  <Icon name={t.ic} size={13} color={colors.em} />
-                  <Text style={{ ...TYPE.rowTitle, fontSize: 13, color: colors.white }}>{t.l}</Text>
+                  <Icon name="calc" size={13} color={colors.em} />
+                  <Text style={{ ...TYPE.rowTitle, fontSize: 13.5, color: colors.white, flex: 1 }}>Quick convert</Text>
+                  <Text style={{ ...TYPE.rowSub, color: colors.mutedHi }}>mg ↔ mcg · IU · units</Text>
+                  <Icon name={convertOpen ? 'chevU' : 'chevD'} size={13} color={colors.mutedHi} />
                 </Pressable>
-              ))}
-            </View>
+                {convertOpen && (
+                  <View style={{ paddingHorizontal: 10, paddingBottom: 12 }}>
+                    <ConvertCalc />
+                  </View>
+                )}
+              </View>
+            </>
           )}
         </ScrollView>
-        {pin && <PinnedAnswer pin={pin} />}
+        {pin && tab === 'calc' && <PinnedAnswer pin={pin} />}
+        {vialDraft && (
+          <SaveVialSheet
+            draft={vialDraft}
+            onClose={() => setVialDraft(null)}
+            onSave={(v, spares) => {
+              addVial(v, spares);
+              // Saving a vial saves its recipe too, so the next vial is one tap.
+              if (v.form === 'powder') {
+                const [vialSize, vialUnit] = v.label.split(' ');
+                const known = presets.some((p) => p.compound === v.compound && p.vialSize === vialSize && p.dose === v.dose);
+                if (!known)
+                  setPresets((s) => [
+                    ...s,
+                    { name: `${v.compound} ${vialSize}${vialUnit}`, compound: v.compound, vialSize, vialUnit, bac: String(v.bac ?? ''), dose: v.dose, doseUnit: v.doseUnit },
+                  ]);
+              }
+              setVialDraft(null);
+              setTab('vials');
+              scrollRef.current?.scrollTo({ y: 0, animated: false });
+            }}
+          />
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

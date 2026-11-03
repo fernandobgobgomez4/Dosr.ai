@@ -13,9 +13,9 @@
   },
   {
     "id": "peptides",
-    "title": "Peptide literacy",
+    "title": "Compound literacy",
     "icon": "flask",
-    "blurb": "What is studied, what is approved, and how to read a headline.",
+    "blurb": "Mixing and storing a vial, what is studied, and how to read a headline.",
     "held": "Being reviewed line by line"
   },
   {

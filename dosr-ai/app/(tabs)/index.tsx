@@ -38,8 +38,13 @@ import { WeekOrganizer } from '../../components/home/WeekOrganizer';
 import { LogModal, type LogModalPrefill } from '../../components/LogModal';
 import { useCelebrate } from '../../components/Celebration';
 import { useProfile } from '../../lib/profile';
+import * as Notifications from 'expo-notifications';
+import { VIAL_ID_PREFIX } from '../../lib/useVials';
 
 // ── Screen ───────────────────────────────────────────────────────────────────
+// Notification taps already acted on (one launch can replay the same response).
+const HANDLED_TAPS = new Set<string>();
+
 export default function HomeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
@@ -241,6 +246,25 @@ export default function HomeScreen() {
     // Step 9's gate. Hard no-op while the tour is inactive.
     emitTourEvent('nav:arrived', { pathname: '/more/stacks' });
   };
+
+  // Tapping a notification: the dose reminder opens Log Dose already filled with the next dose
+  // (from its vial, locked, when there is one) so it's tap + Save; a restock reminder opens My vials.
+  const lastResponse = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    if (!lastResponse || lastResponse.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const n = lastResponse.notification;
+    const key = `${n.request.identifier}@${n.date}`;
+    if (HANDLED_TAPS.has(key)) return;
+    HANDLED_TAPS.add(key);
+    const id = n.request.identifier;
+    if (id.startsWith('water-')) return;
+    if (id.startsWith(VIAL_ID_PREFIX)) {
+      router.push('/more/calc?tab=vials' as never);
+      return;
+    }
+    if (next) openLog({ compound: next.compound, dose: next.dose });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastResponse]);
 
   // Targets move as the cards fill in; re-measure when the data behind them changes.
   useEffect(() => {

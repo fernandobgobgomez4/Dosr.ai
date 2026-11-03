@@ -20,6 +20,12 @@ import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { fonts, TYPE } from '../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES, type Compound } from '../lib/compounds';
+import { useRouter } from 'expo-router';
+import { useVials } from '../lib/useVials';
+import { usePersistentState } from '../lib/storage';
+import { scopedKey, useLocalUserId } from '../lib/localUserId';
+import { doseKey, left, nextVial, sameCompound, shelfCompounds } from '../lib/vials';
+import { VialGlyph } from './VialGlyph';
 import { useAppData, type CustomCompound, type Protocol } from '../lib/AppDataContext';
 import { daysBetween, localDateStr, parseLocalDate } from '../lib/dates';
 import {
@@ -42,6 +48,9 @@ import { rotationNext, rotationSites, useSiteRotation } from '../lib/siteRotatio
 
 const UNITS = ['mcg', 'mg', 'g', 'IU', 'mL'];
 const SITE_ROUTES = ['SubQ', 'IM'];
+
+/** The calculator's saved presets (app/more/calc.tsx Preset); only ones with a compound show here. */
+type CalcPreset = { name: string; compound?: string; dose: string; doseUnit: string };
 
 export type LogModalPrefill = { compound?: string; dose?: string; siteId?: string } | null;
 
@@ -120,7 +129,9 @@ export function LogModal({
   prefill?: LogModalPrefill;
 }) {
   const { colors } = useTheme();
+  const router = useRouter();
   const { doses, siteLogs, restPeriods, demographics } = useAppData();
+  const { vials, take } = useVials();
   const today = localDateStr();
   const gender: 'male' | 'female' = demographics?.gender === 'female' ? 'female' : 'male';
   const { sites: positionedSites } = useSitePositions(gender);
@@ -135,9 +146,12 @@ export function LogModal({
   const parsedPrefill = useMemo(() => {
     if (!prefill) return {};
     const m = prefill.dose ? parseDose(prefill.dose) : null;
+    // A vial of this compound wins over the stack's dose: it's what's in the syringe.
+    const v = prefill.compound ? nextVial(vials, prefill.compound) : undefined;
     return {
+      ...(v ? { amount: v.dose, unit: v.doseUnit } : {}),
       ...(prefill.compound ? { peptide: prefill.compound } : {}),
-      ...(m ? { amount: m[1], unit: m[2] } : {}),
+      ...(m && !v ? { amount: m[1], unit: m[2] } : {}),
       // A site picked on the Sites page sets the route; otherwise the route the
       // compound is defined with (library/custom), not always SubQ.
       route: prefillSite?.route || (prefill.compound && routeOf(prefill.compound)) || 'SubQ',
@@ -172,6 +186,28 @@ export function LogModal({
 
   const set = (k: keyof LogForm) => (v: string) => setF((p) => ({ ...p, [k]: v }));
 
+  // ── Presets: your vials, then calculator presets (vial lab round 8) ─────────
+  // Tap one and the form fills: compound, dose, unit, route, next site. A vial
+  // with "Lock this dose" on (the default) shows the dose locked; tap it to
+  // change it for this log only. Saving takes the dose from that vial.
+  const { userId } = useLocalUserId();
+  const [calcPresets] = usePersistentState<CalcPreset[]>(scopedKey('reconPresets', userId), []);
+  // Opened from a vial (My vials → Log a dose): starts locked when that vial is.
+  const [doseLocked, setDoseLocked] = useState(() => !!(prefill?.compound && nextVial(vials, prefill.compound)?.locked));
+  const presetTiles = useMemo(() => {
+    const out: { key: string; compound: string; dose: string; unit: string; sub: string; locked: boolean }[] = [];
+    for (const c of shelfCompounds(vials)) {
+      const v = nextVial(vials, c);
+      if (!v) continue;
+      out.push({ key: `v-${v.id}`, compound: c, dose: v.dose, unit: v.doseUnit, sub: `vial · ${left(v)} left`, locked: v.locked });
+    }
+    for (const p of calcPresets) {
+      if (!p.compound || out.some((o) => sameCompound(o.compound, p.compound!))) continue;
+      out.push({ key: `p-${p.name}`, compound: p.compound, dose: p.dose, unit: p.doseUnit, sub: 'preset', locked: false });
+    }
+    return out.slice(0, 4);
+  }, [vials, calcPresets]);
+
   // ── Sites ──────────────────────────────────────────────────────────────────
   const statuses = useMemo(() => allSiteStatuses(siteLogs, restPeriods), [siteLogs, restPeriods]);
   const takesSite = SITE_ROUTES.includes(f.route);
@@ -192,6 +228,10 @@ export function LogModal({
   }, [rotation, siteLogs, routeSites, statuses, f.peptide, f.route]);
   const siteId = !takesSite ? undefined : siteTouched ? f.siteId : next?.id;
   const site = siteId ? INJECTION_SITES.find((s) => s.id === siteId) : undefined;
+  // Only an injection draws from a vial.
+  const fromVial = takesSite && f.peptide ? nextVial(vials, f.peptide) : undefined;
+  // Frozen at save, so the done screen shows the count before → after.
+  const [vialCount, setVialCount] = useState<number | null>(null);
   // The short list: the top four, always including the chosen site.
   const shortList = useMemo(() => {
     const top = ranked.slice(0, 4);
@@ -283,10 +323,25 @@ export function LogModal({
       route: route || p.route,
     }));
     setDoseHint(last?.amount ? 'same as last time' : m ? 'from your stack' : '');
+    const v = nextVial(vials, name);
+    if (v) {
+      setF((p) => ({ ...p, amount: v.dose, unit: v.doseUnit }));
+      setDoseHint('from your vial');
+    }
+    setDoseLocked(!!v?.locked);
     // A new route means the chosen site no longer fits: back to the suggestion.
     if (route && route !== f.route) setSiteTouched(false);
     setScreen('form');
     setSearch('');
+  };
+
+  const fillPreset = (t: { compound: string; dose: string; unit: string; locked: boolean; sub: string }) => {
+    haptic('light');
+    const route = routeOf(t.compound) || 'SubQ';
+    setF((p) => ({ ...p, peptide: t.compound, amount: t.dose, unit: t.unit, route }));
+    setSiteTouched(false);
+    setDoseLocked(t.locked);
+    setDoseHint(t.sub === 'preset' ? 'from your preset' : 'from your vial');
   };
 
   const pickRoute = (r: string) => {
@@ -300,6 +355,10 @@ export function LogModal({
     if (!f.peptide || !f.amount) return;
     haptic('double');
     setDone(true);
+    if (fromVial) {
+      setVialCount(left(fromVial));
+      take(f.peptide, doseKey(f));
+    }
     // Let the celebration land — confetti runs 1.8s; close just after it
     // settles instead of cutting it off mid-air.
     setTimeout(() => {
@@ -537,6 +596,12 @@ export function LogModal({
               <Text style={[styles.doneSub, { color: colors.em }]}>
                 +1 dose{site ? ` · ${shortName(site)}` : ''} · streak extended
               </Text>
+              {vialCount !== null && (
+                <Text style={[styles.doneSub, { color: colors.mutedHi, marginTop: 4 }]}>
+                  {f.peptide} vial · {vialCount} → {vialCount - 1}
+                  {vialCount - 1 === 0 ? ' · moved to Used' : ''}
+                </Text>
+              )}
             </View>
           ) : (
             <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 620 }}>
@@ -554,13 +619,37 @@ export function LogModal({
                 </Pressable>
               </View>
 
-              {/* Compound — recent and stack picks, Search for the rest */}
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={styles.chips}
-              >
+              {presetTiles.length > 0 && (
+                <View style={styles.presetGrid}>
+                  {presetTiles.map((t) => {
+                    const on = sameCompound(f.peptide, t.compound) && f.amount === t.dose && f.unit === t.unit;
+                    return (
+                      <Pressable
+                        key={t.key}
+                        onPress={() => fillPreset(t)}
+                        accessibilityLabel={`Fill ${t.compound} ${t.dose} ${t.unit}`}
+                        style={[styles.presetTile, { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border }]}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                          <Text style={[styles.chipName, { color: colors.white, flex: 1 }]} numberOfLines={1}>
+                            {t.compound}
+                          </Text>
+                          {t.locked && <Icon name="lock" size={11} color={colors.mutedHi} />}
+                        </View>
+                        <Text style={[styles.presetDose, { color: colors.white }]}>
+                          {t.dose}
+                          <Text style={{ fontSize: 12, color: colors.mutedHi }}> {t.unit}</Text>
+                        </Text>
+                        <Text style={[styles.chipSub, { color: colors.mutedHi }]}>{t.sub}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )}
+
+              {/* Compound — recent and stack picks, Search for the rest.
+                  Wraps, never scrolls sideways ("annoying and buggy", 11-03). */}
+              <View style={[styles.chips, styles.chipsWrap]}>
                 {quickPicks.map((q) => {
                   const on = f.peptide === q.name;
                   return (
@@ -588,12 +677,28 @@ export function LogModal({
                     {quickPicks.length ? 'Search' : 'Pick a compound'}
                   </Text>
                 </Pressable>
-              </ScrollView>
+              </View>
 
               {/* Dose amount + unit */}
               <View style={styles.doseRow}>
-                <View style={[styles.doseField, { backgroundColor: colors.bg, borderColor: colors.border }]}>
+                <View style={[styles.doseField, { backgroundColor: colors.bg, borderColor: doseLocked ? colors.emLine : colors.border }]}>
+                  {doseLocked && (
+                    <Pressable
+                      onPress={() => {
+                        haptic('light');
+                        setDoseLocked(false);
+                        setDoseHint('change it once');
+                      }}
+                      accessibilityLabel="Dose locked from your vial. Tap to change it once."
+                      style={styles.lockOverlay}
+                      feel="none"
+                    >
+                      <Text style={[styles.doseInput, { color: colors.white }]}>{f.amount}</Text>
+                      <Icon name="lock" size={14} color={colors.em} />
+                    </Pressable>
+                  )}
                   <TextInput
+                    editable={!doseLocked}
                     maxLength={8}
                     value={f.amount}
                     onChangeText={(v) => {
@@ -606,7 +711,7 @@ export function LogModal({
                     style={[styles.doseInput, { color: colors.white }]}
                   />
                   <Text style={[styles.doseHint, { color: colors.mutedHi }]}>
-                    Dose{doseHint ? ` · ${doseHint}` : ''}
+                    {doseLocked ? 'Dose · from your vial · tap to change once' : `Dose${doseHint ? ` · ${doseHint}` : ''}`}
                   </Text>
                 </View>
                 <View style={[styles.unitGroup, { backgroundColor: colors.bg, borderColor: colors.border }]}>
@@ -615,7 +720,7 @@ export function LogModal({
                     return (
                       <Pressable
                         key={u}
-                        onPress={() => setF((p) => ({ ...p, unit: u }))}
+                        onPress={() => !doseLocked && setF((p) => ({ ...p, unit: u }))}
                         hitSlop={4}
                         style={[styles.unitPill, active && { backgroundColor: colors.em }]}
                       >
@@ -625,6 +730,44 @@ export function LogModal({
                   })}
                 </View>
               </View>
+
+              {/* The calculator's other door (the first is the More wheel):
+                  the moment you need it is mid-log, wondering what to draw.
+                  Injections only, since only they draw from a vial. */}
+              {takesSite && (
+                <Pressable
+                  onPress={() => {
+                    haptic('light');
+                    onClose();
+                    router.push((fromVial ? '/more/calc?tab=vials' : '/more/calc') as never);
+                  }}
+                  hitSlop={8}
+                  style={styles.calcLink}
+                  accessibilityLabel={fromVial ? 'Open your vials' : 'Open the calculator'}
+                >
+                  <Icon name="calc" size={12} color={colors.em} />
+                  <Text style={[styles.link, { color: colors.em }]}>
+                    {fromVial ? `How much do I draw? Open your ${f.peptide} vial` : 'How much do I draw? Open calculator'}
+                  </Text>
+                </Pressable>
+              )}
+
+              {/* The vial this dose comes from */}
+              {fromVial && (
+                <View style={[styles.fromVial, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <VialGlyph vial={fromVial} height={44} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.chipName, { color: colors.white }]}>Takes 1 dose from your {f.peptide} vial</Text>
+                    <Text style={[styles.chipSub, { color: colors.mutedHi }]}>
+                      draw to {+(fromVial.ml * 100).toFixed(1)} units ·{' '}
+                      {fromVial.opened ? 'in use' : 'opens a sealed spare'}
+                    </Text>
+                  </View>
+                  <Text style={[styles.vialCount, { color: colors.white }]}>
+                    {left(fromVial)} <Text style={{ color: colors.mutedHi }}>→</Text> {left(fromVial) - 1}
+                  </Text>
+                </View>
+              )}
 
               {/* Where — the route on one line, the site built in */}
               <View style={styles.kRow}>
@@ -829,6 +972,14 @@ const styles = StyleSheet.create({
   unitGroup: { flexDirection: 'row', gap: 2, borderWidth: 1, borderRadius: 11, padding: 3 },
   unitPill: { borderRadius: 8, paddingHorizontal: 8, justifyContent: 'center', minWidth: 30, alignItems: 'center' },
   unitText: { fontSize: 11, fontWeight: '700', fontFamily: fonts.bold },
+  presetGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
+  presetTile: { width: '48.5%', borderWidth: 1, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 11, gap: 2 },
+  presetDose: { fontSize: 20, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -0.5 },
+  chipsWrap: { flexWrap: 'wrap' },
+  lockOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 },
+  fromVial: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, marginTop: 10 },
+  vialCount: { fontSize: 15, fontWeight: '700', fontFamily: fonts.mono },
+  calcLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10 },
   kRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 14, marginBottom: 7 },
   link: { fontSize: 11.5, fontWeight: '700', fontFamily: fonts.bold },
   routeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },

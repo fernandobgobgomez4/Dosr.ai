@@ -2,6 +2,8 @@
 // Dose sheet, and CSV bulk import. Ported fresh from the web build's
 // DoseLogScreen (App.jsx.txt:14193) and its EditDoseModal / CSVImportModal.
 import React, { useMemo, useState } from 'react';
+import { useVials } from '../../lib/useVials';
+import { doseKey } from '../../lib/vials';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -720,6 +722,7 @@ export default function DoseLogScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const { doses, removeDose, editDose, addDose } = useAppData();
+  const { giveBackDose } = useVials();
   const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
   // Free-tier history wall cutoff (local today − 30 days). Stable for the session.
   const historyCutoff = useMemo(() => freeHistoryCutoff(), []);
@@ -1158,6 +1161,8 @@ export default function DoseLogScreen() {
                             onPress={() => {
                               haptic('light');
                               removeDose(d.id);
+                              // A dose drawn from a vial goes back into it.
+                              giveBackDose(doseKey(d));
                             }}
                             hitSlop={12}
                             style={{ padding: 5 }}
