@@ -19,8 +19,9 @@
 // the WebView, so the Library keeps one player mounted and swaps lifts in it. So
 // `poster`, the lift's still frame, covers the player until the page says
 // 'loaded', then fades out. The list rows already cached it, so it's instant.
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable } from './Pressable';
 import { Image } from 'expo-image';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { useTheme } from '../lib/ThemeContext';
@@ -33,6 +34,11 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8">
 <style>html,body{margin:0;height:100%;background:#0d0d10;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
 #stage{position:fixed;inset:0}#stage canvas{display:block;width:100%;height:100%}</style></head>
 <body><div id="stage"></div><script src="player.js"></script></body></html>`;
+
+// The pose the player stands in for the muscle view (player.js STILL_POSE).
+const STILL_POSE = 'jumping_jack';
+// No 'loaded' by then (bad signal, stalled download): offer a retry instead of an endless spinner.
+const LOAD_TIMEOUT_MS = 20000;
 
 type PlayerEvent =
   | { ev: 'ready' }
@@ -74,6 +80,8 @@ export function LiftPlayer({
   const ref = useRef<WebView>(null);
   const [ready, setReady] = useState(false);
   const [covered, setCovered] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [boot, setBoot] = useState(0); // bumped to reload the page after iOS/Android kills it
   const fade = useRef(new Animated.Value(1)).current;
   const send = useCallback((m: Record<string, unknown>) => ref.current?.postMessage(JSON.stringify(m)), []);
 
@@ -87,18 +95,52 @@ export function LiftPlayer({
   // swap (M/F) keeps the current picture, as before.
   const shownKey = lift ?? `muscles:${muscleKey}`;
   const lastKey = useRef(shownKey);
-  useEffect(() => {
+  // The lift id the player will answer 'loaded' with; a late 'loaded' for another lift is ignored.
+  const waitingFor = useRef<string>(lift ?? STILL_POSE);
+  const fadeArmed = useRef(false);
+  // Layout effect, not effect: the cover is back BEFORE the first frame of the new lift's page is
+  // drawn, so the previous lift never flashes while the page slides in.
+  useLayoutEffect(() => {
     if (lastKey.current === shownKey) return;
     lastKey.current = shownKey;
     fade.stopAnimation();
     fade.setValue(1);
     setCovered(true);
+    setFailed(false);
   }, [shownKey, fade]);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!ready) return;
+    waitingFor.current = lift ?? STILL_POSE;
+    fadeArmed.current = false;
     if (lift) send({ cmd: 'load', lift, fig });
     else send({ cmd: 'muscles', groups: muscleKey ? muscleKey.split(',') : [], fig });
-  }, [ready, lift, muscleKey, fig, send]);
+  }, [ready, lift, muscleKey, fig, send, attempt]);
+  // While the cover is up, a load that never answers turns into "Try again".
+  useEffect(() => {
+    if (!covered || failed) return;
+    const t = setTimeout(() => setFailed(true), LOAD_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [covered, failed, shownKey, attempt, boot]);
+  const retry = () => {
+    setFailed(false);
+    if (ready) setAttempt((n) => n + 1);
+    else setBoot((n) => n + 1);
+  };
+  // The page was killed (iOS drops a background WebView under memory pressure): boot it again,
+  // under the cover, instead of leaving a black box.
+  const restart = useCallback(() => {
+    setReady(false);
+    fade.stopAnimation();
+    fade.setValue(1);
+    setCovered(true);
+    setBoot((n) => n + 1);
+  }, [fade]);
+  const reveal = useCallback(() => {
+    if (!fadeArmed.current) return;
+    fadeArmed.current = false;
+    Animated.timing(fade, { toValue: 0, duration: 260, useNativeDriver: true }).start(({ finished }) => finished && setCovered(false));
+  }, [fade]);
   useEffect(() => { if (ready) send({ cmd: 'speed', x: speed }); }, [ready, speed, send]);
   useEffect(() => { if (ready) send({ cmd: 'path', on: path }); }, [ready, path, send]);
   useEffect(() => { if (ready) send({ cmd: 'paused', on: paused }); }, [ready, paused, send]);
@@ -109,18 +151,31 @@ export function LiftPlayer({
       try { m = JSON.parse(e.nativeEvent.data); } catch { return; }
       if (m.ev === 'ready') setReady(true);
       else if (m.ev === 'loaded') {
-        // 'loaded' lands just before the first frame is drawn; give it a beat
-        Animated.timing(fade, { toValue: 0, duration: 260, delay: 80, useNativeDriver: true }).start(({ finished }) => finished && setCovered(false));
-      } else if (m.ev === 'phase') onPhase?.(m.name);
-      else if (m.ev === 'error') onError?.(m.msg ?? m.message);
+        if (m.lift !== waitingFor.current) return; // a lift we already left
+        setFailed(false);
+        // 'loaded' lands before the first frame is drawn, and on a phone that frame compiles the
+        // shaders. Fade once the player reports its first phase (sent from inside a drawn frame);
+        // the muscle view has no phases, so a short fallback covers it.
+        fadeArmed.current = true;
+        setTimeout(reveal, 450);
+      } else if (m.ev === 'phase') {
+        reveal();
+        onPhase?.(m.name);
+      } else if (m.ev === 'error') {
+        setFailed(true);
+        onError?.(m.msg ?? m.message);
+      }
     },
-    [onPhase, onError, fade],
+    [onPhase, onError, reveal],
   );
 
   return (
     <View style={[styles.wrap, { backgroundColor: colors.bg }, style]}>
       <WebView
+        key={boot}
         ref={ref}
+        onContentProcessDidTerminate={restart}
+        onRenderProcessGone={restart}
         source={{ html: PAGE, baseUrl: LIFT_PLAYER_URL }}
         onMessage={onMessage}
         originWhitelist={['https://*']}
@@ -135,8 +190,14 @@ export function LiftPlayer({
       {covered && (
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: colors.bg, opacity: fade }]}>
           {poster ? <Image source={{ uri: poster }} style={styles.poster} contentFit="contain" /> : null}
-          <ActivityIndicator style={styles.spinner} size="small" color={colors.mutedHi} />
+          {!failed && <ActivityIndicator style={styles.spinner} size="small" color={colors.mutedHi} />}
         </Animated.View>
+      )}
+      {covered && failed && (
+        <Pressable onPress={retry} accessibilityRole="button" accessibilityLabel="Couldn't load the 3D view. Try again" style={[styles.retry, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.retryText, { color: colors.text }]}>Couldn&apos;t load the 3D view</Text>
+          <Text style={[styles.retryText, { color: colors.em }]}>Try again</Text>
+        </Pressable>
       )}
     </View>
   );
@@ -147,4 +208,6 @@ const styles = StyleSheet.create({
   cover: { alignItems: 'center', justifyContent: 'center' },
   poster: { width: '100%', height: '100%' },
   spinner: { position: 'absolute', bottom: 14, right: 14 },
+  retry: { position: 'absolute', left: 12, right: 12, bottom: 12, borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  retryText: { fontSize: 13, fontWeight: '700' },
 });

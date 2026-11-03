@@ -21,6 +21,7 @@ import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, type LiftExercise } from '../../lib/l
 import { liftPoster } from '../../lib/liftAnim';
 import { LiftGuideView } from './LiftGuideView';
 import { useHideMascotCorner } from '../Mascot';
+import { useIsFocused } from '@react-navigation/native';
 
 const CATS = [
   { id: 'all', l: 'All' },
@@ -56,6 +57,8 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
     return () => sub.remove();
   }, [openId, closeLift]);
   useHideMascotCorner(openId !== null);
+  // Another tab on screen: the kept player stops drawing (battery, and no lag elsewhere).
+  const focused = useIsFocused();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<(typeof CATS)[number]['id']>('all');
 
@@ -165,7 +168,7 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
           importantForAccessibility={openId ? 'auto' : 'no-hide-descendants'}
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg, transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [width, 0] }) }] }]}
         >
-          <LiftGuideView id={shownId} onBack={closeLift} active={openId !== null} />
+          <LiftGuideView id={shownId} onBack={closeLift} active={openId !== null && focused} />
         </Animated.View>
       )}
     </View>
