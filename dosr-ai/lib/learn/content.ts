@@ -41,6 +41,7 @@ import seedOils from '../../content/learn/lessons/seed-oils.json';
 import heartRateZones from '../../content/learn/lessons/heart-rate-zones.json';
 import benchSetup from '../../content/learn/lessons/bench-setup.json';
 import howToReconstitute from '../../content/learn/lessons/how-to-reconstitute.json';
+import howToPin from '../../content/learn/lessons/how-to-pin.json';
 
 // A new bundled lesson is one import above and one entry here.
 const BUNDLED_RAW: unknown[] = [
@@ -54,6 +55,7 @@ const BUNDLED_RAW: unknown[] = [
   deloadWeeks,
   benchSetup,
   howToReconstitute,
+  howToPin,
   twiceAWeek,
   choosingASplit,
   backToBack,

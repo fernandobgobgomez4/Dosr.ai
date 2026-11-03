@@ -272,27 +272,38 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
   );
 }
 
+// The compound path is still held in Learn, so its lessons open from here.
+const LESSONS: { id: string; title: string; icon: 'flask' | 'droplet' }[] = [
+  { id: 'how-to-reconstitute', title: 'New to mixing? How to reconstitute', icon: 'flask' },
+  { id: 'how-to-pin', title: 'Then: how to pin', icon: 'droplet' },
+];
+
 function LessonLink() {
   const { colors } = useTheme();
   const router = useRouter();
   return (
-    <Pressable
-      onPress={() => {
-        haptic('light');
-        router.push({ pathname: '/learn/[id]', params: { id: 'how-to-reconstitute' } } as never);
-      }}
-      accessibilityLabel="Learn how to reconstitute a vial"
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: 14, padding: 12 }}
-    >
-      <View style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: colors.emDim, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="flask" size={15} color={colors.em} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={{ ...TYPE.rowTitle, color: colors.white, fontSize: 13.5 }}>New to mixing? How to reconstitute</Text>
-        <Text style={{ ...TYPE.rowSub, color: colors.mutedHi }}>Learn · 4 min · 8 steps</Text>
-      </View>
-      <Icon name="chevR" size={14} color={colors.mutedHi} />
-    </Pressable>
+    <View style={{ backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: 14 }}>
+      {LESSONS.map((l, i) => (
+        <Pressable
+          key={l.id}
+          onPress={() => {
+            haptic('light');
+            router.push({ pathname: '/learn/[id]', params: { id: l.id } } as never);
+          }}
+          accessibilityLabel={l.title}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}
+        >
+          <View style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: colors.emDim, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name={l.icon} size={15} color={colors.em} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ ...TYPE.rowTitle, color: colors.white, fontSize: 13.5 }}>{l.title}</Text>
+            <Text style={{ ...TYPE.rowSub, color: colors.mutedHi }}>Learn · 4 min · 8 steps</Text>
+          </View>
+          <Icon name="chevR" size={14} color={colors.mutedHi} />
+        </Pressable>
+      ))}
+    </View>
   );
 }
 

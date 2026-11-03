@@ -1,0 +1,53 @@
+{
+  "id": "how-to-pin",
+  "path": "peptides",
+  "order": 2,
+  "title": "How to pin",
+  "summary": "A shot under the skin, step by step: where, how, and what to watch for after.",
+  "minutes": 4,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Pick your spot",
+      "body": "Subcutaneous means into the fat just under the skin, not the muscle. The usual spots:\n\n• Belly: below the ribs, above the hip bones, at least 2 inches (5 cm) from your belly button\n• Outer upper thighs\n• Back or side of the upper arm, away from the shoulder and elbow\n• Skip any skin that is bruised, red, swollen, scarred, or hard and lumpy"
+    },
+    {
+      "type": "text",
+      "title": "Move it every time",
+      "body": "Put each shot at least 1 inch from the last one. Using the same spot over and over builds hard, fatty lumps under the skin, and medicine soaks in worse there. DOSR-AI's Sites map tracks this and picks your next spot."
+    },
+    {
+      "type": "text",
+      "title": "Clean",
+      "body": "Wash your hands. Swab the vial's rubber stopper, then the spot on your skin. Let both air-dry before you go in."
+    },
+    {
+      "type": "text",
+      "title": "Draw your dose",
+      "body": "Use a new syringe. Draw to the mark the calculator gave you, then tap any bubbles to the top and push them out. Check the mark one more time before you go in."
+    },
+    {
+      "type": "text",
+      "title": "Pinch",
+      "body": "Gently pinch about an inch of skin and fat between your thumb and finger. You are lifting the fat away from the muscle underneath."
+    },
+    {
+      "type": "text",
+      "title": "In at the right angle",
+      "body": "Go in quickly, in one smooth motion. Straight in (90°) is the usual way. If there isn't much fat at that spot, go in at a slant (45°) instead so you stay out of the muscle."
+    },
+    {
+      "type": "text",
+      "title": "Push slowly, then wait",
+      "body": "Push the plunger slowly, all the way down. Wait a few seconds before pulling out so nothing leaks back. Let go of the pinch and pull straight out. If it bleeds a little, press with gauze. Don't rub the spot."
+    },
+    {
+      "type": "text",
+      "title": "After",
+      "body": "Put the syringe straight into the sharps container. Don't recap it, and never reuse it. A little soreness is normal. Call a doctor if you see spreading redness, swelling, red streaks, or warmth, or you get a fever. Then log the dose, and your Sites map moves you to the next spot."
+    }
+  ],
+  "action": { "kind": "open", "label": "Open the Sites map", "route": "/more/sites", "done": "See where your next shot goes." },
+  "source": "MedlinePlus (US National Library of Medicine), Giving a subcutaneous injection; FIT/FITTER Forward injection-technique recommendations; National Hemophilia Foundation subcutaneous injection guideline; Johns Hopkins self-injection instructions"
+}
