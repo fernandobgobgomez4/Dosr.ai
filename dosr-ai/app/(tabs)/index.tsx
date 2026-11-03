@@ -34,7 +34,7 @@ import { StreakChip } from '../../components/home/StreakChip';
 import { NextDoseCard, useNextSite } from '../../components/home/NextDoseCard';
 import { PlateSummary } from '../../components/home/PlateSummary';
 import { WaterTide } from '../../components/home/WaterTide';
-import { WeekOrganizer } from '../../components/home/WeekOrganizer';
+import { NextLiftCard } from '../../components/home/NextLiftCard';
 import { LogModal, type LogModalPrefill } from '../../components/LogModal';
 import { useCelebrate } from '../../components/Celebration';
 import { useProfile } from '../../lib/profile';
@@ -52,7 +52,7 @@ const HANDLED_TAPS = new Set<string>();
 export default function HomeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { doses, protocols, customCompounds } = useAppData();
+  const { doses, protocols, customCompounds, liftSessions } = useAppData();
   const recordDose = useRecordDose();
   const showFirstDosePaywall = useFirstDosePaywall();
   const celebrate = useCelebrate();
@@ -399,6 +399,8 @@ export default function HomeScreen() {
               onLog={(p) => openLog(p)}
               logRef={logdoseWrapRef}
               onLayout={measureTargets}
+              onStacks={goStacks}
+              stacksRef={stacksWrapRef}
             />
           )}
         </Animated.View>
@@ -410,9 +412,11 @@ export default function HomeScreen() {
         <Animated.View entering={FadeInDown.duration(360).delay(MOTION.stagger * 3)}>
           <WaterTide />
         </Animated.View>
-        {!noStack && (
+        {/* Lifting, one tap from Home (quick-log lab, 11-03): replaces the This week organizer.
+            Shown to anyone who lifts or came for lifting. */}
+        {(liftSessions.length > 0 || profile.focus.includes('lift')) && (
           <Animated.View entering={FadeInDown.duration(360).delay(MOTION.stagger * 4)}>
-            <WeekOrganizer onStacks={goStacks} stacksRef={stacksWrapRef} onLayout={measureTargets} />
+            <NextLiftCard />
           </Animated.View>
         )}
       </ScrollView>

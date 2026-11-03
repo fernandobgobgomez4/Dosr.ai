@@ -1,6 +1,8 @@
 // Today's plate — Home v2's food card (home lab, 10-28). The same tilted plate
 // as the nutrition page (PlateCard + its stickers), calories left beside it,
-// the three macros, and the next meal. Tapping opens Nutrition.
+// the three macros, and the next meal. Tapping opens Nutrition. The last row
+// (quick-log lab, 11-03) opens Quick log straight from Home: no trip through the
+// Nutrition page to log a meal.
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -72,6 +74,24 @@ export function PlateSummary() {
           <Icon name="chevR" size={11} color={KCAL} />
         </View>
       </View>
+      <View style={styles.quick}>
+        <Pressable
+          onPress={() => router.push('/more/quick-log' as never)}
+          accessibilityLabel="Quick log a meal"
+          style={[styles.qbtn, { borderColor: 'rgba(249,115,22,0.35)', backgroundColor: 'rgba(249,115,22,0.1)' }]}
+        >
+          <Icon name="plus" size={14} color={KCAL} strokeWidth={2.6} />
+          <Text style={[styles.qText, { color: KCAL }]}>Quick log</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => router.push({ pathname: '/more/quick-log', params: { snap: '1' } } as never)}
+          accessibilityLabel="Snap a photo of your meal"
+          style={[styles.qbtn, { borderColor: colors.borderHi, backgroundColor: colors.cardHi }]}
+        >
+          <Icon name="camera" size={14} color={colors.text} strokeWidth={2.2} />
+          <Text style={[styles.qText, { color: colors.text }]}>Snap it</Text>
+        </Pressable>
+      </View>
     </Pressable>
   );
 }
@@ -91,5 +111,8 @@ const styles = StyleSheet.create({
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 10, paddingTop: 10, borderTopWidth: 1 },
   next: { flex: 1, fontSize: 12, fontFamily: fonts.regular },
   link: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  quick: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  qbtn: { flex: 1, height: 42, borderRadius: 12, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  qText: { fontSize: 13.5, fontWeight: '800', fontFamily: fonts.bold },
   linkText: { fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.6, textTransform: 'uppercase' },
 });

@@ -48,6 +48,8 @@ export function NextDoseCard({
   onLog,
   logRef,
   onLayout,
+  onStacks,
+  stacksRef,
 }: {
   /** The first pending dose today, or null when today's are done / it's a rest day. */
   next: ScheduledItem | null;
@@ -58,6 +60,9 @@ export function NextDoseCard({
   onLog: (prefill: { compound: string; dose: string; siteId?: string } | null) => void;
   logRef?: React.Ref<View>;
   onLayout?: () => void;
+  /** The Stacks link (it lived on the This week card until 11-03); a tour target. */
+  onStacks?: () => void;
+  stacksRef?: React.Ref<View>;
 }) {
   const { colors, accent } = useTheme();
   const router = useRouter();
@@ -85,6 +90,15 @@ export function NextDoseCard({
     </View>
   );
 
+  const stacksLink = onStacks ? (
+    <View ref={stacksRef} onLayout={onLayout} collapsable={false}>
+      <Pressable onPress={onStacks} hitSlop={8} accessibilityRole="button" accessibilityLabel="Your stacks" style={styles.stacks}>
+        <Text style={[styles.stacksText, { color: colors.em }]}>Stacks</Text>
+        <Icon name="chevR" size={11} color={colors.em} />
+      </Pressable>
+    </View>
+  ) : null;
+
   if (!next) {
     // Compact (dose-states lab B, 10-28): a weekly doser sees this most days, so it stays short and lets the
     // plate and water lead: a date tile for the next dose, when it is, and Log a dose.
@@ -101,7 +115,10 @@ export function NextDoseCard({
             </View>
           )}
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={[TYPE.kicker, { color: colors.mutedHi }]}>{doneToday ? 'All done today' : 'No dose today'}</Text>
+            <View style={styles.head}>
+              <Text style={[TYPE.kicker, { color: colors.mutedHi }]}>{doneToday ? 'All done today' : 'No dose today'}</Text>
+              {stacksLink}
+            </View>
             <Text style={[styles.compactLine, { color: colors.white }]} numberOfLines={1}>
               {upcoming ? `${upcoming.item.compound} ${upcoming.daysAway === 1 ? 'tomorrow' : `on ${upcoming.label}`}` : 'Nothing scheduled'}
             </Text>
@@ -121,11 +138,14 @@ export function NextDoseCard({
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
       <View style={styles.head}>
         <Text style={[TYPE.kicker, { color: colors.em }]}>Next up</Text>
-        {!!next.slot && next.slot !== 'anytime' && (
-          <View style={[styles.chip, { backgroundColor: `${slotColor(next.slot)}1a`, borderColor: `${slotColor(next.slot)}33` }]}>
-            <Text style={[styles.chipText, { color: slotColor(next.slot) }]}>{next.slot}</Text>
-          </View>
-        )}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {!!next.slot && next.slot !== 'anytime' && (
+            <View style={[styles.chip, { backgroundColor: `${slotColor(next.slot)}1a`, borderColor: `${slotColor(next.slot)}33` }]}>
+              <Text style={[styles.chipText, { color: slotColor(next.slot) }]}>{next.slot}</Text>
+            </View>
+          )}
+          {stacksLink}
+        </View>
       </View>
       <Text style={[styles.big, { color: colors.white }]} numberOfLines={1}>
         {next.compound}
@@ -185,6 +205,8 @@ const styles = StyleSheet.create({
   fig: { width: 56, height: 112, borderRadius: 9, overflow: 'hidden' },
   siteName: { fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold, marginTop: 3 },
   siteState: { fontSize: 11, fontFamily: fonts.mono, marginTop: 3 },
+  stacks: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  stacksText: { fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.6, textTransform: 'uppercase' },
   btn: { height: 50, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   btnLabel: { fontSize: 16, fontWeight: '900', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.3 },
   tile: { width: 46, height: 52, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

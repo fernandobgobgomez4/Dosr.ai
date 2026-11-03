@@ -7,7 +7,7 @@
 // the same matcher, so the user sees and fixes it like anything typed. Scan
 // opens the food panel's barcode scanner and appends the food as an item.
 // Voice is on hold (Fernando): the mic only says so.
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
@@ -95,7 +95,7 @@ export default function QuickLogScreen() {
   const router = useRouter();
   const k = useKit();
   const win = useWinFeedback();
-  const params = useLocalSearchParams<{ date?: string }>();
+  const params = useLocalSearchParams<{ date?: string; snap?: string }>();
   const n = useNutrition(params.date || undefined);
   const { nutritionCustomFoods } = useAppData();
   const kitchen = useKitchen();
@@ -150,6 +150,14 @@ export default function QuickLogScreen() {
       setSnap({ error: 'Something went wrong with that photo. Try again, or type it.' });
     }
   };
+
+  // Opened from a Snap it button: straight to the camera, once.
+  const snapped = useRef(false);
+  useEffect(() => {
+    if (params.snap !== '1' || snapped.current) return;
+    snapped.current = true;
+    snapIt();
+  }, [params.snap]);
 
   const parsed = useMemo(() => parseQuickLog(text, nutritionCustomFoods), [text, nutritionCustomFoods]);
   const items: Item[] = [
