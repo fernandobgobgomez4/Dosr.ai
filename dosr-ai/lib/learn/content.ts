@@ -42,6 +42,13 @@ import heartRateZones from '../../content/learn/lessons/heart-rate-zones.json';
 import benchSetup from '../../content/learn/lessons/bench-setup.json';
 import howToReconstitute from '../../content/learn/lessons/how-to-reconstitute.json';
 import howToPin from '../../content/learn/lessons/how-to-pin.json';
+import anaBloodWork from '../../content/learn/lessons/anabolics-blood-work.json';
+import anaThickBlood from '../../content/learn/lessons/anabolics-thick-blood.json';
+import anaHeart from '../../content/learn/lessons/anabolics-heart.json';
+import anaLiverKidneys from '../../content/learn/lessons/anabolics-liver-kidneys.json';
+import anaComingOff from '../../content/learn/lessons/anabolics-coming-off.json';
+import anaFertility from '../../content/learn/lessons/anabolics-fertility.json';
+import anaMind from '../../content/learn/lessons/anabolics-mind.json';
 
 // A new bundled lesson is one import above and one entry here.
 const BUNDLED_RAW: unknown[] = [
@@ -71,6 +78,13 @@ const BUNDLED_RAW: unknown[] = [
   tooMuchWater,
   doesCoffeeCount,
   heartRateZones,
+  anaBloodWork,
+  anaThickBlood,
+  anaHeart,
+  anaLiverKidneys,
+  anaComingOff,
+  anaFertility,
+  anaMind,
 ];
 
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
@@ -81,7 +95,7 @@ function isCard(c: unknown): c is LessonCard {
   if (!x || typeof x !== 'object') return false;
   switch (x.type) {
     case 'text':
-      return isStr(x.body);
+      return isStr(x.body) && (x.panda === undefined || isStr(x.panda));
     case 'slider':
       return (
         isStr(x.title) &&

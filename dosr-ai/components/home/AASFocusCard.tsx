@@ -6,6 +6,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
+import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, TYPE } from '../../lib/theme';
@@ -25,6 +26,7 @@ const shortName = (n: string) => n.replace(/\s*\(.*\)\s*/, '').replace(/^Testost
 
 export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => void }) {
   const { colors } = useTheme();
+  const router = useRouter();
   const { entries, latest } = useBloodPressure();
   const recovery = useLatestMarkers(RECOVERY_LAB_IDS);
   const hctVal = useLatestMarkers(HCT_IDS).hct;
@@ -140,7 +142,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
             <View style={{ flex: 1 }}>
               <Text style={[styles.t, { color: colors.white }]}>Testosterone · LH · FSH</Text>
               <Text style={[styles.s, { color: colors.mutedHi }]}>
-                {labs ? (labs.days > 0 ? `Check in ${labs.days} days (6–8 weeks after stopping)` : 'Check now: 6–8 weeks after stopping') : 'Results logged · keep checking with your doctor'}
+                {labs ? (labs.days > 0 ? `Check in ${labs.days} days (about 3 months after stopping)` : 'Check now: about 3 months after stopping') : 'Results logged · keep checking with your doctor'}
               </Text>
             </View>
             {btn('Labs ›', () => setSheet('labs'))}
@@ -169,7 +171,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
             <View style={{ flex: 1 }}>
               <Text style={[styles.t, { color: colors.white }]}>{tt ? `Testosterone ${tt.v} ${TT.unit}${ttOk ? ' ✓' : ''}` : 'Testosterone'}</Text>
               <Text style={[styles.s, { color: tt ? (ttOk ? '#10b981' : colors.amber) : colors.mutedHi }]}>
-                {tt ? (ttOk ? 'Back in range' : 'Still below range') : 'Not logged yet'} · most men recover in 3–12 months
+                {tt ? (ttOk ? 'Back in range' : 'Still below range') : 'Not logged yet'} · most men recover within about 3 months
               </Text>
             </View>
             {btn('Labs ›', () => setSheet('labs'))}
@@ -194,6 +196,9 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
       >
         <Text style={styles.red}>⚠ Something feels wrong?</Text>
       </Pressable>
+      <Pressable onPress={() => router.push('/learn/path/anabolics' as never)} style={{ marginTop: 8, alignSelf: 'flex-start' }}>
+        <Text style={[styles.red, { color: colors.em }]}>Learn: Health on anabolics ›</Text>
+      </Pressable>
 
       {sheet === 'labs' && <AASLabsSheet onClose={() => setSheet(null)} />}
       {sheet === 'red' && <RedFlagSheet onClose={() => setSheet(null)} />}
@@ -208,7 +213,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
 const HCT_IDS = ['hct'] as const;
 const TONE = { ok: '#10b981', warn: '#f59e0b', high: '#ef4444' } as const;
 
-/** Green to 54, amber to 60, red past it; the white tick is their last value. */
+/** Green to 52, amber to 60, red past it; the white tick is their last value. */
 function HctGauge({ v }: { v: number }) {
   const { colors } = useTheme();
   const span = HCT.max - HCT.low;
@@ -223,7 +228,7 @@ function HctGauge({ v }: { v: number }) {
       </View>
       <View style={{ height: 14, marginTop: 3 }}>
         <Text style={[styles.gl, { color: colors.mutedHi, left: 0 }]}>{HCT.low}%</Text>
-        <Text style={[styles.gl, { color: colors.mutedHi, left: at(HCT.ask), transform: [{ translateX: -10 }] }]}>54 ask</Text>
+        <Text style={[styles.gl, { color: colors.mutedHi, left: at(HCT.ask), transform: [{ translateX: -10 }] }]}>52 ask</Text>
         <Text style={[styles.gl, { color: colors.mutedHi, left: at(HCT.urgent), transform: [{ translateX: -10 }] }]}>60 urgent</Text>
       </View>
     </View>

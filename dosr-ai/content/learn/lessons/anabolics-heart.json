@@ -1,0 +1,37 @@
+{
+  "id": "anabolics-heart",
+  "path": "anabolics",
+  "order": 3,
+  "title": "Your heart",
+  "summary": "Blood pressure, cholesterol and the heart muscle, and why years of use matter.",
+  "minutes": 3,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Blood pressure and cholesterol",
+      "body": "In the study that followed 100 men, blood pressure and LDL (\"bad\") cholesterol went up during the cycle, HDL (\"good\") cholesterol went down, and blood thickened. All of it was back to where it started about 3 months after stopping. Small changes, but they matter, especially cycle after cycle."
+    },
+    {
+      "type": "text",
+      "title": "The heart muscle",
+      "body": "A study of experienced lifters found the heart pumped weaker in steroid users: an ejection fraction of 52% versus 63% in non-users, and 49% in current users versus 58% in former users. Users also had more plaque in the arteries of the heart."
+    },
+    {
+      "type": "text",
+      "title": "Years add up",
+      "body": "In that study, the more years someone had used, the more plaque they had. That's why the app keeps your years of use. If you've used for years, ask a doctor whether a heart scan (an echocardiogram) makes sense for you."
+    },
+    {
+      "type": "text",
+      "title": "Check your blood pressure weekly",
+      "body": "Sit down, rest for 5 quiet minutes, arm at heart level, then measure. Log it in the app so you can see the trend across your phases."
+    },
+    {
+      "type": "text",
+      "title": "Red flags",
+      "body": "Chest pain or pressure, or shortness of breath: call 911. Don't wait to see if it passes."
+    }
+  ],
+  "source": "Smit et al., Prospective study on blood pressure, lipid metabolism and erythrocytosis during and after androgen abuse, Andrologia 2022; Baggish et al., Cardiovascular Toxicity of Illicit Anabolic-Androgenic Steroid Use, Circulation 2017"
+}

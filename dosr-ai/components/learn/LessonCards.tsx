@@ -14,6 +14,7 @@ import { haptic } from '../../lib/haptics';
 import { fonts, TYPE } from '../../lib/theme';
 import type { ScaleCard as ScaleCardT, SliderCard as SliderCardT, TextCard as TextCardT } from '../../lib/learn/types';
 import { LearnText, plain } from './LearnText';
+import { Mascot } from '../Mascot';
 
 export function CardTitle({ children }: { children: string }) {
   const { colors } = useTheme();
@@ -53,6 +54,14 @@ export function TextCard({ card }: { card: TextCardT }) {
     <View style={{ gap: 12 }}>
       {card.title ? <CardTitle>{card.title}</CardTitle> : null}
       <LearnText style={{ ...TYPE.body, fontSize: 15.5, lineHeight: 24, color: colors.text }}>{card.body}</LearnText>
+      {card.panda ? (
+        <Animated.View entering={FadeIn.duration(260).delay(200)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: 6 }}>
+          <Mascot pose="happy" size={58} />
+          <View style={{ flex: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: 14, borderBottomLeftRadius: 4, padding: 12 }}>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 14, lineHeight: 20, color: colors.white }}>{card.panda}</Text>
+          </View>
+        </Animated.View>
+      ) : null}
     </View>
   );
 }

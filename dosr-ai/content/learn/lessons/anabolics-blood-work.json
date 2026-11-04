@@ -1,0 +1,43 @@
+{
+  "id": "anabolics-blood-work",
+  "path": "anabolics",
+  "order": 1,
+  "title": "Blood work 101",
+  "summary": "Most of the harm is silent at first. Here's what to test, and when.",
+  "minutes": 3,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Whether you're using or just curious",
+      "body": "This path covers what anabolic steroids and SARMs do to your body, what to keep an eye on, and when to get help. No judgment, and nothing here tells you what to take.",
+      "panda": "Numbers don't judge. They just tell you where you are."
+    },
+    {
+      "type": "text",
+      "title": "Most of the harm is silent",
+      "body": "Thick blood, worse cholesterol and liver strain usually don't hurt until they've gone far. Blood tests catch them early, while there's time to act."
+    },
+    {
+      "type": "text",
+      "title": "When to test",
+      "body": "Before you start, during, and about 3 months after you stop. A study that followed 100 men through a cycle tested at exactly those points, and that's when the changes showed up, then faded."
+    },
+    {
+      "type": "text",
+      "title": "What to check",
+      "body": "A guideline written for doctors who see steroid users checks:\n\n• Full blood count, including hematocrit\n• Cholesterol (HDL, LDL, triglycerides)\n• Liver tests (ALT, AST, bilirubin)\n• Kidney tests\n• Estradiol\n• Blood pressure\n\nTestosterone itself is only worth testing once you've stopped."
+    },
+    {
+      "type": "text",
+      "title": "Reading your results",
+      "body": "The app shows each lab's normal range. A number outside it isn't a diagnosis. It's a reason to talk to a doctor."
+    },
+    {
+      "type": "text",
+      "title": "Tell your doctor what you take",
+      "body": "They can't read your results right without knowing. That same guideline tells doctors to ask about steroids when someone's \"good\" HDL cholesterol is very low, because steroids are a common cause. Being upfront gets you better care."
+    }
+  ],
+  "source": "Gibbons et al., Essential blood testing in the patient using androgenic anabolic steroids, Br J Gen Pract 2024 (PMC10962511); Smit et al., Prospective study on blood pressure, lipid metabolism and erythrocytosis during and after androgen abuse, Andrologia 2022"
+}

@@ -42,5 +42,11 @@
     "title": "Cardio",
     "icon": "trend",
     "blurb": "Heart-rate zones, breathing, and how much cardio a lifter needs."
+  },
+  {
+    "id": "anabolics",
+    "title": "Health on anabolics",
+    "icon": "shield",
+    "blurb": "What steroids and SARMs do to your body, what to watch, and when to get help. No judgment, nothing about what to take."
   }
 ]
