@@ -14,6 +14,8 @@ import { useNutrition } from '../../lib/nutritionPlan';
 import { localDateStr } from '../../lib/dates';
 import { modesOf, trtLabsDue, TRT_MARKERS } from '../../lib/compoundModes';
 import { BP_TONE, bpCategory, useBloodPressure } from '../../lib/bloodPressure';
+import { useAASMode } from '../../lib/aasMode';
+import { AASFocusCard } from './AASFocusCard';
 
 const LIFT_NUDGE = 2;
 
@@ -31,12 +33,16 @@ export function FocusCard({ onShowLift, onLogBP }: { onShowLift: () => void; onL
     return localDateStr(d);
   }, []);
   const liftDays = useMemo(() => new Set((liftSessions || []).filter((s) => s.date >= weekFrom).map((s) => s.date)).size, [liftSessions, weekFrom]);
+  const drawDates = useMemo(() => (bloodworkDraws || []).map((d) => d.date), [bloodworkDraws]);
+  // Steroid/SARM mode (11-04) takes over from the TRT card: same BP, more labs.
+  const aas = useAASMode(protocols, doses, customCompounds as { name: string; cat?: string }[], drawDates);
+  const trt = aas.on ? undefined : modes.trt;
   const labs = useMemo(
-    () => (modes.trt ? trtLabsDue({ doses, protocols, drawDates: (bloodworkDraws || []).map((d) => d.date) }) : null),
-    [modes.trt, doses, protocols, bloodworkDraws],
+    () => (trt ? trtLabsDue({ doses, protocols, drawDates }) : null),
+    [trt, doses, protocols, drawDates],
   );
 
-  if (!modes.glp1 && !modes.trt) return null;
+  if (!modes.glp1 && !trt && !aas.on) return null;
   const protein = Math.round(n.eaten.p);
   const proteinGoal = Math.round(n.targets.p);
 
@@ -86,9 +92,10 @@ export function FocusCard({ onShowLift, onLogBP }: { onShowLift: () => void; onL
           </Text>
         </View>
       )}
-      {modes.trt && (
+      {aas.on && <AASFocusCard mode={aas} onLogBP={onLogBP} />}
+      {trt && (
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
-          <Text style={[TYPE.kicker, { color: colors.em }]}>Focus · {modes.trt}</Text>
+          <Text style={[TYPE.kicker, { color: colors.em }]}>Focus · {trt}</Text>
           {labs && (
             <>
               <Text style={[styles.title, { color: labs.days < 0 ? colors.amber : colors.white }]}>
