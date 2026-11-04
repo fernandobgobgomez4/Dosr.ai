@@ -38,6 +38,10 @@ import { NextLiftCard } from '../../components/home/NextLiftCard';
 import { FirstWeekCard } from '../../components/home/FirstWeekCard';
 import { GoalReachedCard } from '../../components/home/GoalReachedCard';
 import { WeekRecapCard } from '../../components/home/WeekRecapCard';
+import { FocusCard } from '../../components/home/FocusCard';
+import { BPSheet } from '../../components/BPSheet';
+import { FeelSheet } from '../../components/FeelSheet';
+import { inGlp1CheckinWindow, isGlp1Name } from '../../lib/compoundModes';
 import { PulseRing } from '../../components/home/PulseRing';
 import { weekDay, type StepKey } from '../../lib/firstWeek';
 import { LogModal, type LogModalPrefill } from '../../components/LogModal';
@@ -46,6 +50,7 @@ import { useProfile } from '../../lib/profile';
 import * as Notifications from 'expo-notifications';
 import { VIAL_ID_PREFIX, useVials } from '../../lib/useVials';
 import { ACTION_LOG, ACTION_SNOOZE, snoozeReminder } from '../../lib/notifications';
+import { PREFIX } from '../../lib/notifyBudget';
 import { doseKey, nextVial } from '../../lib/vials';
 import { LIBRARY } from '../../lib/compounds';
 import { nowHHMM } from '../../components/TimePickerField';
@@ -180,6 +185,11 @@ export default function HomeScreen() {
 
     // The dose, plus its entry on the Sites map when a site was chosen.
     recordDose(dose);
+    // GLP-1 mode: a one-tap check-in for the first 4 weeks, after Log Dose has closed.
+    const custom = (customCompounds || []) as { name: string; cat?: string }[];
+    if (isGlp1Name(dose.peptide, custom) && inGlp1CheckinWindow(doses || [], custom)) {
+      setTimeout(() => setFeelFor(dose.peptide), 2400);
+    }
     // Their first dose ever: the Pro sheet, once, after the toast below has run.
     showFirstDosePaywall();
 
@@ -242,6 +252,9 @@ export default function HomeScreen() {
   // First week "Show": scroll to the real card and pulse it (queue #41).
   const cardY = useRef<Partial<Record<StepKey, number>>>({});
   const [pulse, setPulse] = useState<{ key: StepKey; n: number } | null>(null);
+  // Compound modes: the BP sheet and the GLP-1 "How's today?" check-in.
+  const [bpOpen, setBpOpen] = useState(false);
+  const [feelFor, setFeelFor] = useState<string | null>(null);
   const keepY = (key: StepKey) => (e: { nativeEvent: { layout: { y: number } } }) => {
     cardY.current[key] = e.nativeEvent.layout.y;
   };
@@ -323,6 +336,10 @@ export default function HomeScreen() {
     }
     if (act !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
     if (id.startsWith('water-')) return;
+    if (id.startsWith(PREFIX.bp)) {
+      setBpOpen(true);
+      return;
+    }
     if (id.startsWith(VIAL_ID_PREFIX)) {
       router.push('/more/calc?tab=vials' as never);
       return;
@@ -389,6 +406,7 @@ export default function HomeScreen() {
         <FirstWeekCard onShow={showCard} />
         <GoalReachedCard />
         <WeekRecapCard streak={streak} />
+        <FocusCard onShowLift={() => showCard('lift')} onLogBP={() => setBpOpen(true)} />
 
         {!skipsCompounds && (
         <Animated.View entering={FadeInDown.duration(360).delay(MOTION.stagger)} onLayout={keepY('dose')}>
@@ -448,6 +466,20 @@ export default function HomeScreen() {
           </Animated.View>
         )}
       </ScrollView>
+
+      {bpOpen && (
+        <BPSheet
+          onClose={() => setBpOpen(false)}
+          onSaved={(sys, dia) => celebrate({ level: 'shutter', title: 'Blood pressure saved', body: `${sys}/${dia}` })}
+        />
+      )}
+      {feelFor && (
+        <FeelSheet
+          compound={feelFor}
+          onClose={() => setFeelFor(null)}
+          onSaved={(names) => names.length && celebrate({ level: 'shutter', title: 'Saved to Symptoms', body: names.join(' · ') })}
+        />
+      )}
 
       {showStreakDetail && (
         <StreakDetailModal

@@ -184,7 +184,7 @@ export async function scheduleReminderPlan(
 export async function cancelDailyReminder(withSnooze = false): Promise<void> {
   try {
     const all = await Notifications.getAllScheduledNotificationsAsync();
-    const others = [PREFIX.water, PREFIX.vial];
+    const others = [PREFIX.water, PREFIX.vial, PREFIX.bp];
     await Promise.all(
       all
         .filter((n) => !others.some((p) => n.identifier.startsWith(p)))
@@ -193,6 +193,30 @@ export async function cancelDailyReminder(withSnooze = false): Promise<void> {
     );
   } catch {
     // Fail-soft — nothing to do if cancellation fails.
+  }
+}
+
+/** The weekly blood-pressure reminder (Sundays at the given time). Anyone can turn it on in Settings. */
+export const BP_REMINDER_ID = `${PREFIX.bp}weekly`;
+export async function scheduleBpReminder(hour: number, minute: number): Promise<boolean> {
+  try {
+    await cancelBpReminder();
+    await ensureAndroidChannel();
+    await Notifications.scheduleNotificationAsync({
+      identifier: BP_REMINDER_ID,
+      content: { title: 'Blood pressure check', body: 'Two minutes seated, then log it. Tap to log.' },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: 1, hour, minute, channelId: ANDROID_CHANNEL_ID },
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+export async function cancelBpReminder(): Promise<void> {
+  try {
+    await Notifications.cancelScheduledNotificationAsync(BP_REMINDER_ID);
+  } catch {
+    // fail-soft
   }
 }
 

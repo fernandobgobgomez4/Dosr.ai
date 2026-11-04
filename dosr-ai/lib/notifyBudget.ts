@@ -6,12 +6,13 @@
 //   dose-snooze  the reminder's Snooze button (kept when the plan re-plans)
 //   water-       water nudges (lib/waterNudges.ts)
 //   vial-        7-day restock reminders (lib/useVials.ts)
+//   bp-          the weekly blood-pressure reminder (Settings, anyone can turn it on)
 //
 // Quiet hours and the daily budget live here too, so features don't each
 // invent their own. The dose reminder itself fires at the time the user picked,
 // even inside quiet hours (they chose it); anything extra the app adds (follow-
 // ups, nudges) stays out of quiet hours and inside the budget.
-export const PREFIX = { dose: 'dose-', snooze: 'dose-snooze', water: 'water-', vial: 'vial-' } as const;
+export const PREFIX = { dose: 'dose-', snooze: 'dose-snooze', water: 'water-', vial: 'vial-', bp: 'bp-' } as const;
 
 /** App-wide quiet hours: 22:00 → 07:00. Water has its own (user-set) window on top. */
 export const QUIET_FROM = 22;

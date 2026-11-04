@@ -35,6 +35,8 @@ import { useWater } from '../../lib/water';
 import {
   requestNotificationPermission,
   cancelDailyReminder,
+  scheduleBpReminder,
+  cancelBpReminder,
 } from '../../lib/notifications';
 
 // The accent options are the app icon in each accent: components/AccentDot.tsx.
@@ -87,6 +89,21 @@ export default function SettingsScreen() {
   const [reminderEnabled, setReminderEnabled] = usePersistentState<boolean>('reminderEnabled', false);
   const [reminderTime, setReminderTime] = usePersistentState<string>('reminderTime', '09:00');
   const { setPlan: setWaterPlan } = useWater();
+  // Weekly blood-pressure reminder: anyone can turn it on (his call 11-03); Sundays 9:00.
+  const [bpReminder, setBpReminder] = usePersistentState<boolean>('bpReminder', false);
+  const toggleBpReminder = async () => {
+    if (bpReminder) {
+      setBpReminder(false);
+      await cancelBpReminder();
+      return;
+    }
+    if (!(await requestNotificationPermission())) {
+      Alert.alert('Notifications are off', 'Enable them in your device Settings to use reminders.');
+      return;
+    }
+    setBpReminder(true);
+    await scheduleBpReminder(9, 0);
+  };
   const [reminderDiscreet, setReminderDiscreet] = usePersistentState<boolean>('reminderDiscreet', false);
 
   // Turning ON asks for permission FIRST and only enables if granted — the
@@ -469,6 +486,30 @@ export default function SettingsScreen() {
               <Toggle on={reminderDiscreet} onToggle={() => setReminderDiscreet(!reminderDiscreet)} />
             </View>
           )}
+
+          <View
+            style={{
+              backgroundColor: colors.card,
+              ...CARD_DEPTH,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 14,
+              paddingVertical: 12,
+              paddingHorizontal: 13,
+              marginTop: 8,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>Blood pressure check</Text>
+              <Text style={{ fontSize: 11, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
+                A weekly nudge on Sundays. Tap it to log a reading.
+              </Text>
+            </View>
+            <Toggle on={bpReminder} onToggle={toggleBpReminder} />
+          </View>
         </View>
 
         {/* Mascot */}

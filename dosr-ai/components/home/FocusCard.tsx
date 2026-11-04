@@ -1,0 +1,137 @@
+// Focus — Home's compound-mode card, above Next up (lab DwX4Ba6ivUn3QbG3HsU3sf,
+// his calls 11-03). GLP-1: "Protect your muscle" (protein + lifts this week).
+// TRT: when labs are due + the last blood pressure. Both modes stack. Rules and
+// sources: lib/compoundModes.ts, vault Compound-Modes-Research.md.
+import React, { useMemo } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Pressable } from '../Pressable';
+import { useTheme } from '../../lib/ThemeContext';
+import { fonts, TYPE } from '../../lib/theme';
+import { haptic } from '../../lib/haptics';
+import { useAppData } from '../../lib/AppDataContext';
+import { useNutrition } from '../../lib/nutritionPlan';
+import { localDateStr } from '../../lib/dates';
+import { modesOf, trtLabsDue, TRT_MARKERS } from '../../lib/compoundModes';
+import { BP_TONE, bpCategory, useBloodPressure } from '../../lib/bloodPressure';
+
+const LIFT_NUDGE = 2;
+
+export function FocusCard({ onShowLift, onLogBP }: { onShowLift: () => void; onLogBP: () => void }) {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const { protocols, doses, customCompounds, liftSessions, bloodworkDraws } = useAppData();
+  const n = useNutrition();
+  const { latest } = useBloodPressure();
+  const modes = useMemo(() => modesOf(protocols, doses, customCompounds as { name: string; cat?: string }[]), [protocols, doses, customCompounds]);
+
+  const weekFrom = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 6);
+    return localDateStr(d);
+  }, []);
+  const liftDays = useMemo(() => new Set((liftSessions || []).filter((s) => s.date >= weekFrom).map((s) => s.date)).size, [liftSessions, weekFrom]);
+  const labs = useMemo(
+    () => (modes.trt ? trtLabsDue({ doses, protocols, drawDates: (bloodworkDraws || []).map((d) => d.date) }) : null),
+    [modes.trt, doses, protocols, bloodworkDraws],
+  );
+
+  if (!modes.glp1 && !modes.trt) return null;
+  const protein = Math.round(n.eaten.p);
+  const proteinGoal = Math.round(n.targets.p);
+
+  const btn = (label: string, onPress: () => void) => (
+    <Pressable
+      onPress={() => {
+        haptic('light');
+        onPress();
+      }}
+      style={[styles.btn, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}
+    >
+      <Text style={[styles.btnText, { color: colors.em }]}>{label}</Text>
+    </Pressable>
+  );
+  const bar = (frac: number, color: string) => (
+    <View style={[styles.bar, { backgroundColor: colors.border }]}>
+      <View style={{ width: `${Math.max(0, Math.min(1, frac)) * 100}%`, height: '100%', backgroundColor: color }} />
+    </View>
+  );
+
+  return (
+    <View style={{ gap: 18 }}>
+      {modes.glp1 && (
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
+          <Text style={[TYPE.kicker, { color: colors.em }]}>Focus · {modes.glp1}</Text>
+          <Text style={[styles.title, { color: colors.white }]}>Protect your muscle</Text>
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.t, { color: colors.white }]}>
+                Protein {protein} / {proteinGoal} g
+              </Text>
+              {bar(proteinGoal > 0 ? protein / proteinGoal : 0, '#fb7185')}
+            </View>
+            {btn('+ Log food', () => router.push('/more/quick-log' as never))}
+          </View>
+          <View style={[styles.row, { borderTopWidth: 1, borderTopColor: colors.border }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.t, { color: colors.white }]}>
+                Lifts this week {liftDays} / {LIFT_NUDGE}
+              </Text>
+              {bar(liftDays / LIFT_NUDGE, colors.em)}
+            </View>
+            {btn('Log a lift', onShowLift)}
+          </View>
+          <Text style={[styles.why, { color: colors.mutedHi }]}>
+            Weight lost on GLP-1s can include muscle. Protein and lifting are the best-supported ways to keep it.
+          </Text>
+        </View>
+      )}
+      {modes.trt && (
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
+          <Text style={[TYPE.kicker, { color: colors.em }]}>Focus · {modes.trt}</Text>
+          {labs && (
+            <>
+              <Text style={[styles.title, { color: labs.days < 0 ? colors.amber : colors.white }]}>
+                {labs.days < 0 ? `Labs ${-labs.days} days past due` : labs.days === 0 ? 'Labs due today' : `Labs due in ${labs.days} days`}
+              </Text>
+              <Text style={[styles.s, { color: colors.mutedHi }]}>
+                {labs.first ? '3-month check' : 'Yearly check'} · {TRT_MARKERS.join(', ').toLowerCase()}
+              </Text>
+            </>
+          )}
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.t, { color: colors.white }]}>Add your results</Text>
+              <Text style={[styles.s, { color: colors.mutedHi }]}>Labs page · or scan the report</Text>
+            </View>
+            {btn('Labs ›', () => router.push('/more/labs' as never))}
+          </View>
+          <View style={[styles.row, { borderTopWidth: 1, borderTopColor: colors.border }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.t, { color: colors.white }]}>{latest ? `Blood pressure ${latest.sys}/${latest.dia}` : 'Blood pressure'}</Text>
+              <Text style={[styles.s, { color: latest ? BP_TONE[bpCategory(latest.sys, latest.dia).tone] : colors.mutedHi }]}>
+                {latest ? bpCategory(latest.sys, latest.dia).label : 'Not logged yet'}
+              </Text>
+            </View>
+            {btn('Log BP', onLogBP)}
+          </View>
+          <Text style={[styles.why, { color: colors.mutedHi }]}>
+            Typical TRT monitoring (Endocrine Society): hematocrit and testosterone 3–6 months after starting, then yearly. Your provider sets your schedule.
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { borderWidth: 1, borderRadius: 16, padding: 14 },
+  title: { fontSize: 19, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.5, marginTop: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  t: { fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold },
+  s: { fontSize: 11, fontFamily: fonts.mono, marginTop: 2 },
+  bar: { height: 5, borderRadius: 3, marginTop: 6, overflow: 'hidden' },
+  btn: { borderWidth: 1, borderRadius: 9, paddingVertical: 7, paddingHorizontal: 11 },
+  btnText: { fontSize: 12, fontWeight: '800', fontFamily: fonts.bold },
+  why: { fontSize: 12, lineHeight: 17, fontFamily: fonts.regular, marginTop: 4 },
+});
