@@ -35,6 +35,9 @@ import { NextDoseCard, useNextSite } from '../../components/home/NextDoseCard';
 import { PlateSummary } from '../../components/home/PlateSummary';
 import { WaterTide } from '../../components/home/WaterTide';
 import { NextLiftCard } from '../../components/home/NextLiftCard';
+import { FirstWeekCard } from '../../components/home/FirstWeekCard';
+import { PulseRing } from '../../components/home/PulseRing';
+import { weekDay, type StepKey } from '../../lib/firstWeek';
 import { LogModal, type LogModalPrefill } from '../../components/LogModal';
 import { useCelebrate } from '../../components/Celebration';
 import { useProfile } from '../../lib/profile';
@@ -229,15 +232,29 @@ export default function HomeScreen() {
   // Onboarding asked what they came for. Someone who didn't pick Compounds and has no stack
   // isn't greeted with "Add your first stack"; Home leads with their plate and water instead.
   const [profile] = useProfile();
-  const skipsCompounds = noStack && profile.focus.length > 0 && !profile.focus.includes('cmpd');
+  // During the first week every card stays on Home, so the guide's crossed-out steps have somewhere to point.
+  const inFirstWeek = weekDay(profile.openedAt) != null;
+  const cameWithoutCompounds = noStack && profile.focus.length > 0 && !profile.focus.includes('cmpd');
+  const skipsCompounds = !inFirstWeek && cameWithoutCompounds;
   const next = pendingScheduled[0] ?? null;
+  // First week "Show": scroll to the real card and pulse it (queue #41).
+  const cardY = useRef<Partial<Record<StepKey, number>>>({});
+  const [pulse, setPulse] = useState<{ key: StepKey; n: number } | null>(null);
+  const keepY = (key: StepKey) => (e: { nativeEvent: { layout: { y: number } } }) => {
+    cardY.current[key] = e.nativeEvent.layout.y;
+  };
+  const showCard = (key: StepKey) => {
+    const y = cardY.current[key];
+    if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 90), animated: true });
+    setPulse((p) => ({ key, n: (p?.n ?? 0) + 1 }));
+  };
   // What a one-tap "Log it" would save: the vial's dose (else the stack's), at the next site.
   const { vials, take } = useVials();
   const nextRoute =
     ((next && [...LIBRARY, ...(customCompounds || [])].find((c) => c.name === next.compound)) as { route?: string } | undefined)?.route || 'SubQ';
   const { site: nextSiteForLog } = useNextSite(next?.compound, nextRoute);
   const dayName = new Date().toLocaleDateString(undefined, { weekday: 'long' });
-  const line = skipsCompounds
+  const line = cameWithoutCompounds
     ? profile.focus[0] === 'lift'
       ? "Let's get a lift in."
       : "Let's eat on pace today."
@@ -367,8 +384,11 @@ export default function HomeScreen() {
           </Text>
         </Animated.View>
 
+        <FirstWeekCard onShow={showCard} />
+
         {!skipsCompounds && (
-        <Animated.View entering={FadeInDown.duration(360).delay(MOTION.stagger)}>
+        <Animated.View entering={FadeInDown.duration(360).delay(MOTION.stagger)} onLayout={keepY('dose')}>
+          <PulseRing pulse={pulse?.key === 'dose' ? pulse.n : 0} />
           {noStack ? (
             <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: 16, padding: 16 }}>
               <Text style={{ ...TYPE.kicker, color: colors.em }}>Start here</Text>
@@ -407,17 +427,20 @@ export default function HomeScreen() {
         </Animated.View>
         )}
 
-        <Animated.View entering={FadeInDown.duration(360).delay(MOTION.stagger * 2)}>
+        <Animated.View entering={FadeInDown.duration(360).delay(MOTION.stagger * 2)} onLayout={keepY('food')}>
           <PlateSummary />
+          <PulseRing pulse={pulse?.key === 'food' ? pulse.n : 0} />
         </Animated.View>
-        <Animated.View entering={FadeInDown.duration(360).delay(MOTION.stagger * 3)}>
+        <Animated.View entering={FadeInDown.duration(360).delay(MOTION.stagger * 3)} onLayout={keepY('water')}>
           <WaterTide />
+          <PulseRing pulse={pulse?.key === 'water' ? pulse.n : 0} />
         </Animated.View>
         {/* Lifting, one tap from Home (quick-log lab, 11-03): replaces the This week organizer.
             Shown to anyone who lifts or came for lifting. */}
-        {(liftSessions.length > 0 || profile.focus.includes('lift')) && (
-          <Animated.View entering={FadeInDown.duration(360).delay(MOTION.stagger * 4)}>
+        {(liftSessions.length > 0 || profile.focus.includes('lift') || inFirstWeek) && (
+          <Animated.View entering={FadeInDown.duration(360).delay(MOTION.stagger * 4)} onLayout={keepY('lift')}>
             <NextLiftCard />
+            <PulseRing pulse={pulse?.key === 'lift' ? pulse.n : 0} />
           </Animated.View>
         )}
       </ScrollView>
