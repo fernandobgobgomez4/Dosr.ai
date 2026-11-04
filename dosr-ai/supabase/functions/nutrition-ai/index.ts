@@ -80,11 +80,11 @@ const macroLine = (m: Macros) => `${num(m.cal)} cal, P${num(m.p)} C${num(m.c)} F
 function menu(foods: FoodIn[], recipes: RecipeIn[]) {
   const f = foods
     .slice(0, MAX_FOODS)
-    .map((x) => `${x.id} | ${String(x.name).slice(0, 60)} | per ${String(x.serv).slice(0, 16)}: ${num(x.cal)} cal P${x.p} C${x.c} F${x.f}`)
+    .map((x) => `${String(x.id).slice(0, 40)} | ${String(x.name).slice(0, 60)} | per ${String(x.serv).slice(0, 16)}: ${num(x.cal)} cal P${num(x.p)} C${num(x.c)} F${num(x.f)}`)
     .join('\n');
   const r = recipes
     .slice(0, MAX_RECIPES)
-    .map((x) => `${x.id} | ${String(x.name).slice(0, 60)} | per serving: ${macroLine(x.perServing)}`)
+    .map((x) => `${String(x.id).slice(0, 40)} | ${String(x.name).slice(0, 60)} | per serving: ${macroLine(x.perServing)}`)
     .join('\n');
   return `FOODS (id | name | macros):\n${f || '(none)'}\n\nRECIPES (id | name | per serving):\n${r || '(none)'}`;
 }
@@ -110,7 +110,7 @@ function photoPrompt() {
 }
 
 function fillPrompt(meals: MealIn[], foods: FoodIn[], recipes: RecipeIn[], pantryNote: string) {
-  const ms = meals.map((m) => `${m.id} | ${String(m.label).slice(0, 30)} at ${m.time} | still needs ${macroLine(m.target)}`).join('\n');
+  const ms = meals.map((m) => `${String(m.id).slice(0, 40)} | ${String(m.label).slice(0, 30)} at ${String(m.time).slice(0, 8)} | still needs ${macroLine(m.target)}`).join('\n');
   return (
     `Suggest what to eat for the rest of today.\n\nMEALS LEFT (id | name | remaining target):\n${ms}\n\n` +
     `${menu(foods, recipes)}\n\n${pantryNote}\n\n${PICK_RULES}\n\n` +
@@ -191,7 +191,11 @@ serve(async (req: Request) => {
   // ── Input checks before any counter moves ──
   const foods = (Array.isArray(body.foods) ? body.foods : []) as FoodIn[];
   const recipes = (Array.isArray(body.recipes) ? body.recipes : []) as RecipeIn[];
-  const pantry = (Array.isArray(body.pantry) ? body.pantry : []).filter((x) => typeof x === 'string').slice(0, 60) as string[];
+  // Each pantry name capped too (security pass 2, 11-03), not just the count.
+  const pantry = (Array.isArray(body.pantry) ? body.pantry : [])
+    .filter((x) => typeof x === 'string')
+    .slice(0, 60)
+    .map((x: string) => x.replace(/[\r\n]+/g, ' ').slice(0, 40)) as string[];
   const pantryNote = pantry.length ? `In their pantry now: ${pantry.join(', ')}. Prefer these.` : '';
   let content: unknown[];
   if (task === 'photo') {

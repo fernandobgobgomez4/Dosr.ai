@@ -246,8 +246,11 @@ serve(async (req: Request) => {
   }
   const cappedMarkers = markers.slice(0, MAX_MARKERS);
 
+  // Every field capped too (security pass 2, 11-03): the list comes from the
+  // client, and an uncapped name could pad the prompt and the bill.
+  const cut = (v: unknown, n: number) => String(v ?? '').replace(/[\r\n]+/g, ' ').slice(0, n);
   const markerList = cappedMarkers
-    .map((m) => `- ${m.id}: ${m.name} (${m.unit})`)
+    .map((m) => `- ${cut(m.id, 24)}: ${cut(m.name, 60)} (${cut(m.unit, 16)})`)
     .join('\n');
 
   const prompt =
