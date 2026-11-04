@@ -17,6 +17,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   ScrollView,
@@ -25,6 +26,7 @@ import {
   View,
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
+import { PRIVACY_URL } from '../../components/Paywall';
 import { SignedImage } from '../../components/SignedImage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { clearPersistentCache } from '../../lib/storage';
@@ -1060,7 +1062,27 @@ export default function ProfileScreen() {
         {/* Data — both export buttons write a file and open the share sheet
             via expo-sharing. */}
         <Animated.View entering={FadeInDown.duration(360).delay(165)} style={card}>
-          <SectionLabel text="Data" colors={colors} />
+          <SectionLabel text="Your data" colors={colors} />
+          {/* The privacy promise (competitor research #6, 11-03): this audience logs
+              sensitive compounds, and rival trackers headline privacy. Every line
+              here must stay true: rows are owner-only (RLS, audited 11-03), there
+              are no ad/tracking SDKs, AI features go to Anthropic only to answer. */}
+          <View style={{ gap: 6, marginBottom: 12 }}>
+            {[
+              'Your logs live on your phone and in your private account, so they sync. Only you can read them.',
+              "We never sell your data or share it with advertisers.",
+              'AI features (coach, food photos, lab scans) send only what they need to answer you, to our AI provider.',
+              'Name compounds however you like. You never have to type a real product name.',
+            ].map((line) => (
+              <View key={line} style={{ flexDirection: 'row', gap: 8 }}>
+                <Icon name="shield" size={13} color={colors.em} />
+                <Text style={{ flex: 1, fontSize: 12.5, lineHeight: 18, color: colors.text, fontFamily: fonts.regular }}>{line}</Text>
+              </View>
+            ))}
+            <Pressable onPress={() => Linking.openURL(PRIVACY_URL)} hitSlop={6} style={{ alignSelf: 'flex-start', marginTop: 2 }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.em, fontFamily: fonts.bold }}>Read the privacy policy ›</Text>
+            </Pressable>
+          </View>
           <View style={{ gap: 8 }}>
             {(
               [
