@@ -132,7 +132,26 @@ function CoachAvatar({ size, pose }: { size: number; pose: MascotPose }) {
 // `suggestions` memo in the screen) — personalised to what's been logged, with
 // a shared default set for brand-new accounts.
 
-type Message = { id: string; role: 'user' | 'assistant'; text: string; ts: number; local?: boolean };
+type Message = { id: string; role: 'user' | 'assistant'; text: string; ts: number; local?: boolean; basis?: string };
+
+// Where a reply came from (competitor research #8, 11-03): 63% of people don't
+// trust AI health answers, and "based on YOUR data" is the coach's edge over a
+// generic chatbot, so every reply says what it was grounded in.
+function basisOf(ctx: CoachContext): string {
+  const from = new Date(Date.now() - 13 * 86400000);
+  const key = `${from.getFullYear()}-${String(from.getMonth() + 1).padStart(2, '0')}-${String(from.getDate()).padStart(2, '0')}`;
+  const recent = <T extends { date: string }>(xs: T[] | undefined) => (xs || []).filter((x) => (x.date || '') >= key);
+  const parts: string[] = [];
+  const d = recent(ctx.doses as { date: string }[]).length;
+  if (d) parts.push(`${d} dose${d === 1 ? '' : 's'}`);
+  const meals = new Set(recent(ctx.nutritionLogs as { date: string }[]).map((x) => x.date)).size;
+  if (meals) parts.push(`${meals} day${meals === 1 ? '' : 's'} of meals`);
+  const lifts = recent(ctx.liftSessions as { date: string }[]).length;
+  if (lifts) parts.push(`${lifts} lift${lifts === 1 ? '' : 's'}`);
+  const w = recent(ctx.weights as { date: string }[]).length;
+  if (w) parts.push(`${w} weigh-in${w === 1 ? '' : 's'}`);
+  return parts.length ? `Based on your last 14 days: ${parts.join(' · ')}` : 'General guidance · log a few days and answers get specific to you';
+}
 
 // 3-dot pulsing "thinking" indicator. Each dot opacity-cycles 0.3 → 1 → 0.3
 // on a 1.2s loop, staggered 150ms apart — mirrors the web's CSS keyframe.
@@ -408,6 +427,7 @@ export default function AssistantScreen() {
       text: replyText,
       ts: Date.now(),
       ...(cloud === null ? { local: true } : {}),
+      basis: basisOf(ctx),
     };
     setMessages((prev) => [...prev, reply]);
     setThinking(false);
@@ -609,6 +629,9 @@ export default function AssistantScreen() {
                   >
                     {m.text}
                   </Text>
+                  {!isUser && !!m.basis && (
+                    <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 6 }}>{m.basis}</Text>
+                  )}
                   {!isUser && m.local && (
                     <Text
                       style={{
