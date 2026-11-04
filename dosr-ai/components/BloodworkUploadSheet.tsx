@@ -27,6 +27,7 @@ import { Image } from 'expo-image';
 import Svg, { Defs, LinearGradient as SvgLinearGradient, Rect, Stop } from 'react-native-svg';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../lib/ThemeContext';
 import { CARD_DEPTH } from '../lib/depth';
@@ -269,11 +270,16 @@ export function BloodworkUploadSheet({
       setFilename('Lab photo');
       setStage('scanning');
 
-      const base64 = await FileSystem.readAsStringAsync(uri, {
-        encoding: FileSystem.EncodingType.Base64,
+      // Flaky scans (queue #11): a full-size phone photo often went over the
+      // function's 5 MB cap once base64'd, and library photos can be HEIC
+      // labelled as JPEG; both came back "unavailable". Send a 1600 px wide
+      // JPEG instead: small, always a real JPEG, still sharp enough for lab text.
+      const small = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: 1600 } }], {
+        compress: 0.8,
+        format: ImageManipulator.SaveFormat.JPEG,
+        base64: true,
       });
-      const mime = uri.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
-      const result = await scanBloodworkPhoto(base64, mime);
+      const result = await scanBloodworkPhoto(small.base64 ?? '', 'image/jpeg');
 
       if (result.source === 'ocr' && Object.keys(result.values).length > 0) {
         setExtracted(result.values);

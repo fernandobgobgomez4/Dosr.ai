@@ -31,6 +31,7 @@ import { usePanda } from '../../components/Panda';
 import { Toggle } from '../../components/Toggle';
 import { TimePickerField } from '../../components/TimePickerField';
 import { usePersistentState } from '../../lib/storage';
+import { useWater } from '../../lib/water';
 import {
   requestNotificationPermission,
   cancelDailyReminder,
@@ -85,6 +86,7 @@ export default function SettingsScreen() {
   // auto-cleaned on account deletion via the dosr_ filter, so no extra cleanup.
   const [reminderEnabled, setReminderEnabled] = usePersistentState<boolean>('reminderEnabled', false);
   const [reminderTime, setReminderTime] = usePersistentState<string>('reminderTime', '09:00');
+  const { setPlan: setWaterPlan } = useWater();
   const [reminderDiscreet, setReminderDiscreet] = usePersistentState<boolean>('reminderDiscreet', false);
 
   // Turning ON asks for permission FIRST and only enables if granted — the
@@ -285,6 +287,9 @@ export default function SettingsScreen() {
                   onPress={() => {
                     haptic('light');
                     setUnitSystem(u.id);
+                    // Water keeps its own unit; the app-wide switch carries it along (queue #11).
+                    // Water is stored in oz either way, so only the display unit changes.
+                    setWaterPlan((p) => ({ ...p, units: u.id === 'metric' ? 'ml' : 'oz' }));
                   }}
                   style={{
                     flex: 1,

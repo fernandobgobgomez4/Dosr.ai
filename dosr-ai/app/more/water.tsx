@@ -74,6 +74,24 @@ export default function WaterScreen() {
   const logged = week.filter((x) => x.oz !== undefined && x.oz > 0);
   const hits = logged.filter((x) => (x.oz ?? 0) >= goalOz).length;
 
+  // Full history (queue #11): every earlier week that has a drink in it, newest first,
+  // as the same 7 bars in a compact row. Up to 12 weeks on screen; "Show more" for the rest.
+  const [weeksShown, setWeeksShown] = React.useState(4);
+  const pastWeeks = React.useMemo(() => {
+    const days = Object.keys(w.history).filter((d) => d < shiftDays(-6)).sort();
+    if (!days.length) return [] as { start: string; days: { d: string; oz?: number }[]; hit: number; logged: number; avg: number }[];
+    const out = [];
+    for (let back = 1; ; back++) {
+      const start = shiftDays(-6 - back * 7);
+      if (start < days[0] && shiftDays(-back * 7) < days[0]) break;
+      const ds = Array.from({ length: 7 }, (_, i) => { const d = shiftDays(-6 - back * 7 + i); return { d, oz: w.history[d] }; });
+      const lg = ds.filter((x) => (x.oz ?? 0) > 0);
+      if (lg.length) out.push({ start, days: ds, hit: lg.filter((x) => (x.oz ?? 0) >= goalOz).length, logged: lg.length, avg: lg.reduce((a, x) => a + (x.oz ?? 0), 0) / lg.length });
+      if (back > 104) break;
+    }
+    return out;
+  }, [w.history, goalOz]);
+
   const food = foodWaterOz(w.auto.base);
   const manual = plan.goalMode === 'manual';
 
@@ -245,6 +263,40 @@ export default function WaterScreen() {
             })}
           </View>
         </Card>
+
+        {/* PAST WEEKS — full history */}
+        {pastWeeks.length > 0 && (
+          <Card style={{ paddingVertical: 18, gap: 14 }}>
+            <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>Past weeks</Text>
+            {pastWeeks.slice(0, weeksShown).map((wk) => (
+              <View key={wk.start} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <View style={{ width: 92 }}>
+                  <Text style={{ fontSize: 12, ...BOLD, color: k.white }}>
+                    {new Date(wk.start + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                  </Text>
+                  <Text style={{ fontSize: 10.5, color: A.muted, marginTop: 2 }}>
+                    {wk.hit}/{wk.logged} hit · avg {toUnit(wk.avg, u)}
+                  </Text>
+                </View>
+                <View style={{ flex: 1, flexDirection: 'row', gap: 4, alignItems: 'flex-end', height: 30 }}>
+                  {wk.days.map((x) => {
+                    const frac = x.oz ? Math.min(1, x.oz / goalOz) : 0;
+                    return (
+                      <View key={x.d} style={{ flex: 1, height: '100%', borderRadius: 5, backgroundColor: k.tile, overflow: 'hidden' }}>
+                        {frac > 0 && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${frac * 100}%`, backgroundColor: frac >= 1 ? A.water : A.amber }} />}
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            ))}
+            {pastWeeks.length > weeksShown && (
+              <Pressable onPress={() => setWeeksShown((n) => n + 8)} hitSlop={8} style={{ alignSelf: 'center' }}>
+                <Text style={{ fontSize: 12.5, ...BOLD, color: A.water }}>Show more</Text>
+              </Pressable>
+            )}
+          </Card>
+        )}
       </ScrollView>
 
       {sheet === 'custom' && <CustomSheet onClose={() => setSheet(null)} />}
