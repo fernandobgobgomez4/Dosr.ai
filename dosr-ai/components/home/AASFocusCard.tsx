@@ -1,0 +1,292 @@
+// Steroid / SARM focus card on Home (lab FX1FC5VGTKrscUjT5e7pUy, his calls 11-04):
+// on cycle = labs due, hematocrit gauge, BP, years of use; coming off = recovery
+// labs, weekly mood check, support + 988; off = recovery check, fertility, BP
+// chart with the phases as bands. "Something feels wrong?" on every phase.
+// Harm reduction only — never doses, cycles, stacks, PCT or sourcing.
+import React, { useMemo, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
+import { Pressable } from '../Pressable';
+import { useTheme } from '../../lib/ThemeContext';
+import { fonts, TYPE } from '../../lib/theme';
+import { haptic } from '../../lib/haptics';
+import { localDateStr, parseLocalDate } from '../../lib/dates';
+import { BP_TONE, bpCategory, useBloodPressure, type BPEntry } from '../../lib/bloodPressure';
+import { HCT, hctNote, PHASE_COLOR, PHASE_LABEL, phaseBands, phaseTag, RECOVERY_LAB_IDS, type PhaseMark, type useAASMode } from '../../lib/aasMode';
+import { BLOODWORK_PANELS, markerStatus } from '../../lib/bloodworkPanels';
+import { AASLabsSheet, PhaseSheet, useLatestMarkers } from '../AASSheets';
+import { RedFlagSheet } from '../RedFlagSheet';
+import { FeelSheet } from '../FeelSheet';
+
+type Mode = ReturnType<typeof useAASMode>;
+const TT = BLOODWORK_PANELS.flatMap((p) => p.markers).find((m) => m.id === 'tt')!;
+const daysAgo = (d: string) => Math.round((parseLocalDate(localDateStr()).getTime() - parseLocalDate(d).getTime()) / 86_400_000);
+const shortName = (n: string) => n.replace(/\s*\(.*\)\s*/, '').replace(/^Testosterone /, 'Test ');
+
+export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => void }) {
+  const { colors } = useTheme();
+  const { entries, latest } = useBloodPressure();
+  const recovery = useLatestMarkers(RECOVERY_LAB_IDS);
+  const hctVal = useLatestMarkers(HCT_IDS).hct;
+  const [sheet, setSheet] = useState<'labs' | 'phase' | 'red' | 'mood' | null>(null);
+  const { cur, labs, years, suggestion } = mode;
+  const pc = PHASE_COLOR[cur.phase];
+
+  const btn = (label: string, onPress: () => void) => (
+    <Pressable
+      onPress={() => {
+        haptic('light');
+        onPress();
+      }}
+      style={[styles.btn, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}
+    >
+      <Text style={[styles.btnText, { color: colors.em }]}>{label}</Text>
+    </Pressable>
+  );
+  const sep = { borderTopWidth: 1, borderTopColor: colors.border };
+
+  const bpRow = (
+    <Pressable onPress={onLogBP} feel="none" style={[styles.row, sep]}>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.t, { color: colors.white }]}>{latest ? `Blood pressure ${latest.sys}/${latest.dia}` : 'Blood pressure'}</Text>
+        <Text style={[styles.s, { color: latest ? BP_TONE[bpCategory(latest.sys, latest.dia).tone] : colors.mutedHi }]}>
+          {latest ? `${bpCategory(latest.sys, latest.dia).label} · ${daysAgo(latest.date) === 0 ? 'today' : `${daysAgo(latest.date)}d ago`}` : 'Weekly is enough · not logged yet'}
+        </Text>
+      </View>
+      {btn('Log BP', onLogBP)}
+    </Pressable>
+  );
+
+  const labsLine = labs && (
+    <>
+      <Text style={[styles.title, { color: labs.days < 0 ? colors.amber : colors.white }]}>
+        {labs.label} {labs.days < 0 ? `${-labs.days} days past due` : labs.days === 0 ? 'due today' : `in ${labs.days} days`}
+      </Text>
+      <Text style={[styles.s, { color: colors.mutedHi }]}>
+        {cur.phase === 'on' ? 'hematocrit · lipids · liver · kidney · estradiol' : 'testosterone · LH · FSH'}
+      </Text>
+    </>
+  );
+
+  const tt = recovery.tt;
+  const ttOk = tt ? markerStatus(tt.v, TT.range) !== 'low' && markerStatus(tt.v, TT.range) !== 'low-far' : false;
+
+  return (
+    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
+      <View style={styles.head}>
+        <Text style={[TYPE.kicker, { color: colors.em, flex: 1 }]} numberOfLines={1}>
+          Focus · {mode.compounds.slice(0, 2).map(shortName).join(' + ')}
+          {mode.compounds.length > 2 ? ` +${mode.compounds.length - 2}` : ''}
+        </Text>
+        <Pressable onPress={() => setSheet('phase')} style={[styles.phase, { borderColor: `${pc}55`, backgroundColor: `${pc}14` }]}>
+          <Text style={[styles.phaseText, { color: pc }]}>{phaseTag(cur)} ▾</Text>
+        </Pressable>
+      </View>
+
+      {suggestion && (
+        <View style={[styles.suggest, { borderColor: `${PHASE_COLOR[suggestion.to]}55`, backgroundColor: `${PHASE_COLOR[suggestion.to]}10` }]}>
+          <Text style={[styles.sugText, { color: colors.text }]}>{suggestion.text}</Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                mode.setPhase(suggestion.to);
+              }}
+              style={[styles.btn, { borderColor: `${PHASE_COLOR[suggestion.to]}66`, backgroundColor: `${PHASE_COLOR[suggestion.to]}1f` }]}
+            >
+              <Text style={[styles.btnText, { color: PHASE_COLOR[suggestion.to] }]}>Yes, {PHASE_LABEL[suggestion.to].toLowerCase()}</Text>
+            </Pressable>
+            <Pressable onPress={() => mode.dismiss(suggestion.key)} style={[styles.btn, { borderColor: colors.borderHi }]}>
+              <Text style={[styles.btnText, { color: colors.mutedHi }]}>Not now</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+
+      {cur.phase === 'on' && (
+        <>
+          {labsLine}
+          <Pressable onPress={() => setSheet('labs')} feel="none" style={[styles.row, { marginTop: 4 }]}>
+            <View style={{ flex: 1 }}>
+              {hctVal ? (
+                <>
+                  <Text style={[styles.t, { color: colors.white }]}>Hematocrit {hctVal.v}%</Text>
+                  <HctGauge v={hctVal.v} />
+                  <Text style={[styles.s, { color: TONE[hctNote(hctVal.v).tone] }]}>{hctNote(hctVal.v).text}</Text>
+                </>
+              ) : (
+                <>
+                  <Text style={[styles.t, { color: colors.white }]}>Hematocrit</Text>
+                  <Text style={[styles.s, { color: colors.mutedHi }]}>The number to watch on cycle · not logged yet</Text>
+                </>
+              )}
+            </View>
+            {btn('Labs ›', () => setSheet('labs'))}
+          </Pressable>
+          {bpRow}
+          <Pressable onPress={() => setSheet('phase')} feel="none" style={[styles.row, sep]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.t, { color: colors.white }]}>Years of use {years.toFixed(1)}</Text>
+              <Text style={[styles.s, { color: colors.mutedHi }]}>Heart risk builds with total years. Ask a doctor about a heart scan.</Text>
+            </View>
+          </Pressable>
+        </>
+      )}
+
+      {cur.phase === 'coming' && (
+        <>
+          <Text style={[styles.title, { color: colors.white }]}>Your recovery</Text>
+          <Pressable onPress={() => setSheet('labs')} feel="none" style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.t, { color: colors.white }]}>Testosterone · LH · FSH</Text>
+              <Text style={[styles.s, { color: colors.mutedHi }]}>
+                {labs ? (labs.days > 0 ? `Check in ${labs.days} days (6–8 weeks after stopping)` : 'Check now: 6–8 weeks after stopping') : 'Results logged · keep checking with your doctor'}
+              </Text>
+            </View>
+            {btn('Labs ›', () => setSheet('labs'))}
+          </Pressable>
+          <Pressable onPress={() => setSheet('mood')} feel="none" style={[styles.row, sep]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.t, { color: colors.white }]}>How&apos;s your mood this week?</Text>
+              <Text style={[styles.s, { color: colors.mutedHi }]}>Low mood, low drive and cravings are common now</Text>
+            </View>
+            {btn('Check in', () => setSheet('mood'))}
+          </Pressable>
+          {bpRow}
+          <View style={[styles.support, { borderColor: 'rgba(167,139,250,0.3)', backgroundColor: 'rgba(167,139,250,0.07)' }]}>
+            <Text style={[styles.why, { color: '#ddd6fe', marginTop: 0 }]}>
+              Coming off is hard for a lot of people, and it&apos;s temporary for most. If you&apos;re struggling, talk to someone. If you have thoughts of harming yourself, call or text{' '}
+              <Text style={{ fontFamily: fonts.bold, fontWeight: '800' }}>988</Text> (US) now.
+            </Text>
+          </View>
+        </>
+      )}
+
+      {cur.phase === 'off' && (
+        <>
+          <Text style={[styles.title, { color: colors.white }]}>Recovery check</Text>
+          <Pressable onPress={() => setSheet('labs')} feel="none" style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.t, { color: colors.white }]}>{tt ? `Testosterone ${tt.v} ${TT.unit}${ttOk ? ' ✓' : ''}` : 'Testosterone'}</Text>
+              <Text style={[styles.s, { color: tt ? (ttOk ? '#10b981' : colors.amber) : colors.mutedHi }]}>
+                {tt ? (ttOk ? 'Back in range' : 'Still below range') : 'Not logged yet'} · most men recover in 3–12 months
+              </Text>
+            </View>
+            {btn('Labs ›', () => setSheet('labs'))}
+          </Pressable>
+          <View style={[styles.row, sep]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.t, { color: colors.white }]}>Fertility</Text>
+              <Text style={[styles.s, { color: colors.mutedHi }]}>Sperm often takes about a year to recover. Planning kids? Talk to a doctor first.</Text>
+            </View>
+          </View>
+          {bpRow}
+          {entries.length >= 3 && <BPPhaseChart entries={entries} history={mode.history} cur={cur} />}
+        </>
+      )}
+
+      <Pressable
+        onPress={() => {
+          haptic('light');
+          setSheet('red');
+        }}
+        style={{ marginTop: 10, alignSelf: 'flex-start' }}
+      >
+        <Text style={styles.red}>⚠ Something feels wrong?</Text>
+      </Pressable>
+
+      {sheet === 'labs' && <AASLabsSheet onClose={() => setSheet(null)} />}
+      {sheet === 'red' && <RedFlagSheet onClose={() => setSheet(null)} />}
+      {sheet === 'mood' && <FeelSheet compound="" variant="mood" onClose={() => setSheet(null)} />}
+      {sheet === 'phase' && (
+        <PhaseSheet phase={cur.phase} priorYears={mode.priorYears} onPick={mode.setPhase} onPriorYears={mode.setPriorYears} onClose={() => setSheet(null)} />
+      )}
+    </View>
+  );
+}
+
+const HCT_IDS = ['hct'] as const;
+const TONE = { ok: '#10b981', warn: '#f59e0b', high: '#ef4444' } as const;
+
+/** Green to 54, amber to 60, red past it; the white tick is their last value. */
+function HctGauge({ v }: { v: number }) {
+  const { colors } = useTheme();
+  const span = HCT.max - HCT.low;
+  const at = (x: number) => `${((Math.max(HCT.low, Math.min(HCT.max, x)) - HCT.low) / span) * 100}%` as const;
+  return (
+    <View style={{ marginTop: 8 }}>
+      <View style={styles.gauge}>
+        <View style={{ flex: HCT.ask - HCT.low, backgroundColor: '#10b981', borderTopLeftRadius: 4, borderBottomLeftRadius: 4 }} />
+        <View style={{ flex: HCT.urgent - HCT.ask, backgroundColor: '#f59e0b' }} />
+        <View style={{ flex: HCT.max - HCT.urgent, backgroundColor: '#ef4444', borderTopRightRadius: 4, borderBottomRightRadius: 4 }} />
+        <View style={[styles.tick, { left: at(v) }]} />
+      </View>
+      <View style={{ height: 14, marginTop: 3 }}>
+        <Text style={[styles.gl, { color: colors.mutedHi, left: 0 }]}>{HCT.low}%</Text>
+        <Text style={[styles.gl, { color: colors.mutedHi, left: at(HCT.ask), transform: [{ translateX: -10 }] }]}>54 ask</Text>
+        <Text style={[styles.gl, { color: colors.mutedHi, left: at(HCT.urgent), transform: [{ translateX: -10 }] }]}>60 urgent</Text>
+      </View>
+    </View>
+  );
+}
+
+/** Blood pressure over the last 16 weeks with each phase as a band. */
+function BPPhaseChart({ entries, history, cur }: { entries: BPEntry[]; history: PhaseMark[]; cur: PhaseMark }) {
+  const today = localDateStr();
+  const fromD = new Date();
+  fromD.setDate(fromD.getDate() - 112);
+  const from = localDateStr(fromD);
+  const pts = useMemo(() => [...entries].filter((e) => e.date >= from).sort((a, b) => (a.date < b.date ? -1 : 1)), [entries, from]);
+  const bands = useMemo(() => phaseBands(history, cur, from, today), [history, cur, from, today]);
+  if (pts.length < 2) return null;
+  const W = 300;
+  const H = 74;
+  const t0 = parseLocalDate(from).getTime();
+  const t1 = parseLocalDate(today).getTime();
+  const x = (d: string) => 8 + ((parseLocalDate(d).getTime() - t0) / Math.max(1, t1 - t0)) * (W - 16);
+  const lo = Math.min(110, ...pts.map((p) => p.sys)) - 4;
+  const hi = Math.max(145, ...pts.map((p) => p.sys)) + 4;
+  const y = (v: number) => H - 8 - ((v - lo) / (hi - lo)) * (H - 20);
+  return (
+    <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{ marginTop: 6 }}>
+      <Rect x={0} y={0} width={W} height={H} rx={8} fill="#0b0b0f" />
+      {bands.map((b, i) => (
+        <React.Fragment key={i}>
+          <Rect x={x(b.from)} y={0} width={Math.max(1, x(b.to) - x(b.from))} height={H} fill={PHASE_COLOR[b.phase]} opacity={0.1} />
+          <SvgText x={x(b.from) + 4} y={10} fontSize={8} fill={PHASE_COLOR[b.phase]}>
+            {PHASE_LABEL[b.phase].toUpperCase()}
+          </SvgText>
+        </React.Fragment>
+      ))}
+      <Line x1={8} x2={W - 8} y1={y(130)} y2={y(130)} stroke="#f59e0b" strokeDasharray="3 3" strokeWidth={1} />
+      <SvgText x={W - 10} y={y(130) - 3} fontSize={8} textAnchor="end" fill="#f59e0b">
+        130
+      </SvgText>
+      <Polyline fill="none" stroke="#fff" strokeWidth={2} points={pts.map((p) => `${x(p.date)},${y(p.sys)}`).join(' ')} />
+      {pts.map((p) => (
+        <Circle key={p.id} cx={x(p.date)} cy={y(p.sys)} r={2.2} fill="#fff" />
+      ))}
+    </Svg>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { borderWidth: 1, borderRadius: 16, padding: 14 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  phase: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
+  phaseText: { fontSize: 9.5, fontWeight: '700', fontFamily: fonts.mono, letterSpacing: 0.8, textTransform: 'uppercase' },
+  title: { fontSize: 19, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.5, marginTop: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  t: { fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold },
+  s: { fontSize: 11, fontFamily: fonts.mono, marginTop: 2 },
+  btn: { borderWidth: 1, borderRadius: 9, paddingVertical: 7, paddingHorizontal: 11 },
+  btnText: { fontSize: 12, fontWeight: '800', fontFamily: fonts.bold },
+  why: { fontSize: 12, lineHeight: 17, fontFamily: fonts.regular, marginTop: 4 },
+  support: { borderWidth: 1, borderRadius: 12, padding: 10, marginTop: 4 },
+  suggest: { borderWidth: 1, borderRadius: 12, padding: 10, marginTop: 10 },
+  sugText: { fontSize: 13, fontFamily: fonts.regular, lineHeight: 18 },
+  red: { fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: '#f87171' },
+  gauge: { height: 8, borderRadius: 4, flexDirection: 'row', overflow: 'visible' },
+  tick: { position: 'absolute', top: -4, width: 3, height: 16, borderRadius: 2, backgroundColor: '#fff', borderWidth: 1, borderColor: '#000', marginLeft: -1.5 },
+  gl: { position: 'absolute', fontSize: 9.5, fontFamily: fonts.mono },
+});

@@ -18,18 +18,48 @@ const CHIPS: { l: string; id: string | null }[] = [
   { l: 'Tired', id: 'fatigue' },
   { l: 'Feeling fine', id: null },
 ];
+// Steroid/SARM mode, coming off (11-04): a weekly mood check. Cravings has no
+// symptom of its own, so it saves as Mood with a note.
+const MOOD_CHIPS: { l: string; id: string | null; note?: string }[] = [
+  { l: 'Low mood', id: 'mood', note: 'Low mood' },
+  { l: 'Irritable', id: 'irritability' },
+  { l: 'Low drive', id: 'libido', note: 'Low drive' },
+  { l: 'Cravings', id: 'mood', note: 'Cravings' },
+  { l: 'Poor sleep', id: 'sleep' },
+  { l: 'Doing okay', id: null },
+];
 // One tap means "a bit": the middle-low of the 1-10 scale the Safety page uses.
 const MILD = 3;
 
-export function FeelSheet({ compound, onClose, onSaved }: { compound: string; onClose: () => void; onSaved?: (names: string[]) => void }) {
+export function FeelSheet({
+  compound,
+  variant = 'dose',
+  onClose,
+  onSaved,
+}: {
+  compound: string;
+  variant?: 'dose' | 'mood';
+  onClose: () => void;
+  onSaved?: (names: string[]) => void;
+}) {
+  const chips: { l: string; id: string | null; note?: string }[] = variant === 'mood' ? MOOD_CHIPS : CHIPS;
+  const none = chips.find((c) => c.id === null)!.l;
   const { colors } = useTheme();
   const { addSymptomEntry } = useAppData();
   const [picked, setPicked] = useState<string[]>([]);
 
   const done = () => {
-    const chosen = CHIPS.filter((c) => picked.includes(c.l) && c.id);
+    const chosen = chips.filter((c) => picked.includes(c.l) && c.id);
     chosen.forEach((c, i) =>
-      addSymptomEntry({ id: `sx_${Date.now()}_${i}`, date: localDateStr(), time: nowHHMM(), symptomId: c.id!, severity: MILD, notes: `After ${compound}`, linkedDoseId: null }),
+      addSymptomEntry({
+        id: `sx_${Date.now()}_${i}`,
+        date: localDateStr(),
+        time: nowHHMM(),
+        symptomId: c.id!,
+        severity: MILD,
+        notes: variant === 'mood' ? `Mood check · ${c.note ?? c.l}` : `After ${compound}`,
+        linkedDoseId: null,
+      }),
     );
     if (chosen.length) haptic('success');
     onSaved?.(chosen.map((c) => c.l));
@@ -40,17 +70,19 @@ export function FeelSheet({ compound, onClose, onSaved }: { compound: string; on
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} feel="none">
         <Pressable onPress={(e) => e.stopPropagation()} feel="none" style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[TYPE.sheetTitle, { color: colors.white }]}>How&apos;s today?</Text>
-          <Text style={[styles.sub, { color: colors.mutedHi }]}>{compound} logged. One tap, so you can see patterns later.</Text>
+          <Text style={[TYPE.sheetTitle, { color: colors.white }]}>{variant === 'mood' ? "How's your mood?" : "How's today?"}</Text>
+          <Text style={[styles.sub, { color: colors.mutedHi }]}>
+            {variant === 'mood' ? 'One tap. It saves to Symptoms so you and your doctor can see the pattern.' : `${compound} logged. One tap, so you can see patterns later.`}
+          </Text>
           <View style={styles.chips}>
-            {CHIPS.map((c) => {
+            {chips.map((c) => {
               const on = picked.includes(c.l);
               return (
                 <Pressable
                   key={c.l}
                   onPress={() => {
                     haptic('tick');
-                    setPicked((p) => (c.id === null ? (on ? [] : [c.l]) : on ? p.filter((x) => x !== c.l) : [...p.filter((x) => x !== 'Feeling fine'), c.l]));
+                    setPicked((p) => (c.id === null ? (on ? [] : [c.l]) : on ? p.filter((x) => x !== c.l) : [...p.filter((x) => x !== none), c.l]));
                   }}
                   style={[styles.chip, on ? { backgroundColor: colors.emDim, borderColor: colors.emLine } : { backgroundColor: colors.cardHi, borderColor: colors.borderHi }]}
                 >

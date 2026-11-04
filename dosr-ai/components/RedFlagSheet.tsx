@@ -1,0 +1,147 @@
+// "Something feels wrong?" — steroid/SARM mode's red flags (lab FX1FC5VGTKrscUjT5e7pUy).
+// Any flag opens a full-screen "Get care now": 911 (or 988 for thoughts of
+// self-harm) and a big-text list of what they've been taking to show the ER,
+// because it changes how they're treated. Never advice beyond "get care".
+import React, { useMemo, useState } from 'react';
+import { Linking, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable } from './Pressable';
+import { useTheme } from '../lib/ThemeContext';
+import { fonts, TYPE } from '../lib/theme';
+import { haptic } from '../lib/haptics';
+import { useAppData } from '../lib/AppDataContext';
+import { localDateStr, parseLocalDate } from '../lib/dates';
+import { RED_FLAGS } from '../lib/aasMode';
+
+type Stage = { kind: 'list' } | { kind: 'care'; flag: string; mind: boolean } | { kind: 'compounds' };
+
+const fmtDay = (d: string) => parseLocalDate(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+export function RedFlagSheet({ onClose }: { onClose: () => void }) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { doses, protocols } = useAppData();
+  const [stage, setStage] = useState<Stage>({ kind: 'list' });
+
+  // Everything in their stacks + anything dosed in the last 90 days, newest first.
+  const list = useMemo(() => {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - 90);
+    const from = localDateStr(cutoff);
+    const byName = new Map<string, { name: string; last?: string; amount?: string; route?: string }>();
+    [...(doses || [])]
+      .filter((d) => d.date >= from)
+      .sort((a, b) => (a.date < b.date ? 1 : -1))
+      .forEach((d) => {
+        if (!byName.has(d.peptide)) byName.set(d.peptide, { name: d.peptide, last: d.date, amount: [d.amount ?? d.dose, d.unit].filter(Boolean).join(' '), route: d.route });
+      });
+    (protocols || []).forEach((p) => (p.items || []).forEach((i) => !byName.has(i.compound) && byName.set(i.compound, { name: i.compound })));
+    return [...byName.values()];
+  }, [doses, protocols]);
+
+  const call = (url: string) => {
+    haptic('heavy');
+    Linking.openURL(url).catch(() => {});
+  };
+
+  if (stage.kind === 'list') {
+    return (
+      <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+        <Pressable style={styles.backdrop} onPress={onClose} feel="none">
+          <Pressable onPress={(e) => e.stopPropagation()} feel="none" style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[TYPE.sheetTitle, { color: colors.white }]}>Something feels wrong?</Text>
+            <Text style={[styles.sub, { color: colors.mutedHi }]}>Tap what&apos;s happening. If any of these is happening now, don&apos;t wait.</Text>
+            <View style={{ marginTop: 10, gap: 6 }}>
+              {RED_FLAGS.map((f) => (
+                <Pressable
+                  key={f.l}
+                  onPress={() => {
+                    haptic('medium');
+                    setStage({ kind: 'care', flag: f.l, mind: !!f.mind });
+                  }}
+                  style={[styles.flag, { borderColor: colors.border }]}
+                >
+                  <Text style={[styles.flagText, { color: colors.white }]}>{f.l}</Text>
+                  <Text style={{ color: '#f87171', fontSize: 16, fontFamily: fonts.bold }}>›</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={[styles.sub, { color: colors.mutedHi, marginTop: 12 }]}>
+              Something else, but not urgent? Log it in Symptoms and bring it up with your doctor.
+            </Text>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal visible animationType="fade" onRequestClose={() => setStage({ kind: 'list' })}>
+      <View style={[styles.care, { paddingTop: insets.top + 28, paddingBottom: insets.bottom + 20 }]}>
+        {stage.kind === 'care' ? (
+          <>
+            <Text style={styles.careKick}>{stage.flag.toUpperCase()}</Text>
+            <Text style={styles.careTitle}>{stage.mind ? "You don't have to handle this alone." : 'Get care now.'}</Text>
+            <Text style={styles.careBody}>
+              {stage.mind
+                ? 'Call or text 988 (US) to reach the Suicide and Crisis Lifeline, any time. If you might act on it, call 911.'
+                : "This can be serious. Call 911 or go to the nearest emergency room. Tell them what you've been taking: it changes how they treat you."}
+            </Text>
+            <View style={{ flex: 1 }} />
+            <Pressable onPress={() => call(stage.mind ? 'tel:988' : 'tel:911')} style={[styles.cbtn, { backgroundColor: '#ef4444' }]}>
+              <Text style={[styles.cbtnText, { color: '#fff' }]}>{stage.mind ? 'Call 988' : 'Call 911'}</Text>
+            </Pressable>
+            {stage.mind && (
+              <Pressable onPress={() => call('sms:988')} style={[styles.cbtn, { borderWidth: 1, borderColor: 'rgba(239,68,68,0.4)' }]}>
+                <Text style={[styles.cbtnText, { color: '#fca5a5' }]}>Text 988</Text>
+              </Pressable>
+            )}
+            <Pressable onPress={() => setStage({ kind: 'compounds' })} style={[styles.cbtn, { borderWidth: 1, borderColor: 'rgba(239,68,68,0.4)' }]}>
+              <Text style={[styles.cbtnText, { color: '#fca5a5' }]}>Show my compounds list</Text>
+            </Pressable>
+            <Pressable onPress={onClose} style={styles.cbtn}>
+              <Text style={[styles.cbtnText, { color: '#a1a1aa' }]}>Back</Text>
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <Text style={styles.careKick}>SHOW THIS TO THE DOCTOR</Text>
+            <Text style={[styles.careTitle, { fontSize: 26 }]}>What I&apos;ve been taking</Text>
+            <Text style={styles.careBody}>From my DOSR-AI log, last 90 days.</Text>
+            <ScrollView style={{ flex: 1, marginTop: 8 }} contentContainerStyle={{ gap: 8 }}>
+              {list.length === 0 && <Text style={styles.careBody}>Nothing logged.</Text>}
+              {list.map((c) => (
+                <View key={c.name} style={styles.cRow}>
+                  <Text style={styles.cName}>{c.name}</Text>
+                  <Text style={styles.cMeta}>
+                    {c.last ? `Last: ${fmtDay(c.last)}${c.amount ? ` · ${c.amount}` : ''}${c.route ? ` · ${c.route}` : ''}` : 'In my stack, no recent dose logged'}
+                  </Text>
+                </View>
+              ))}
+            </ScrollView>
+            <Pressable onPress={() => setStage({ kind: 'list' })} style={styles.cbtn}>
+              <Text style={[styles.cbtnText, { color: '#a1a1aa' }]}>Back</Text>
+            </Pressable>
+          </>
+        )}
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
+  sheet: { borderWidth: 1, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, paddingBottom: 34 },
+  sub: { fontSize: 12.5, fontFamily: fonts.regular, marginTop: 2, lineHeight: 17 },
+  flag: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderWidth: 1, borderRadius: 12 },
+  flagText: { flex: 1, fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold },
+  care: { flex: 1, backgroundColor: '#160606', paddingHorizontal: 22 },
+  careKick: { fontSize: 11, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: 1.3, color: '#f87171' },
+  careTitle: { fontSize: 30, lineHeight: 33, fontWeight: '800', fontFamily: fonts.bold, color: '#fff', letterSpacing: -0.8, marginTop: 14, marginBottom: 8 },
+  careBody: { fontSize: 14, lineHeight: 21, fontFamily: fonts.regular, color: '#fca5a5' },
+  cbtn: { height: 54, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
+  cbtnText: { fontSize: 16, fontWeight: '900', fontFamily: fonts.bold },
+  cRow: { borderWidth: 1, borderColor: 'rgba(239,68,68,0.3)', borderRadius: 12, padding: 14 },
+  cName: { fontSize: 20, fontWeight: '800', fontFamily: fonts.bold, color: '#fff' },
+  cMeta: { fontSize: 13, fontFamily: fonts.mono, color: '#fca5a5', marginTop: 4 },
+});
