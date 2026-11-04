@@ -75,33 +75,44 @@ serve(async (req: Request) => {
   // ── 1) Storage cleanup FIRST (fail-fast; nothing irreversible yet) ─────────
   // List the user's subfolders dynamically rather than hardcoding the known set
   // (avatars / posts / dm / progress) so a future surface isn't silently missed.
-  const { data: subfolders, error: listErr } = await admin.storage
-    .from(BUCKET)
-    .list(uid);
-  if (listErr) {
-    return json({ error: 'storage list failed', detail: listErr.message }, 500);
+  // list() returns at most `limit` entries (default 100), so every listing pages
+  // until a short page: a user with 100+ progress photos must not leave the rest
+  // behind after deleting their account (security audit, 11-03).
+  const PAGE = 1000;
+  const listAll = async (prefix: string) => {
+    const out: { name: string }[] = [];
+    for (let offset = 0; ; offset += PAGE) {
+      const { data, error } = await admin.storage.from(BUCKET).list(prefix, { limit: PAGE, offset });
+      if (error) return { error };
+      out.push(...(data ?? []));
+      if (!data || data.length < PAGE) return { data: out };
+    }
+  };
+
+  const top = await listAll(uid);
+  if (top.error) {
+    console.error('[delete-account] storage list failed:', top.error.message);
+    return json({ error: 'storage list failed' }, 500);
   }
 
   const allPaths: string[] = [];
-  for (const folder of subfolders ?? []) {
-    const { data: files, error: folderErr } = await admin.storage
-      .from(BUCKET)
-      .list(`${uid}/${folder.name}`);
-    if (folderErr) {
-      return json(
-        { error: 'storage list failed', detail: folderErr.message },
-        500,
-      );
+  for (const folder of top.data ?? []) {
+    const files = await listAll(`${uid}/${folder.name}`);
+    if (files.error) {
+      console.error('[delete-account] storage list failed:', files.error.message);
+      return json({ error: 'storage list failed' }, 500);
     }
-    for (const file of files ?? []) {
+    for (const file of files.data ?? []) {
       allPaths.push(`${uid}/${folder.name}/${file.name}`);
     }
   }
 
-  if (allPaths.length > 0) {
-    const { error: rmErr } = await admin.storage.from(BUCKET).remove(allPaths);
+  // remove() in batches, so one huge request can't time out halfway.
+  for (let i = 0; i < allPaths.length; i += PAGE) {
+    const { error: rmErr } = await admin.storage.from(BUCKET).remove(allPaths.slice(i, i + PAGE));
     if (rmErr) {
-      return json({ error: 'storage remove failed', detail: rmErr.message }, 500);
+      console.error('[delete-account] storage remove failed:', rmErr.message);
+      return json({ error: 'storage remove failed' }, 500);
     }
   }
 
@@ -119,7 +130,8 @@ serve(async (req: Request) => {
   // (account intact, no orphaned images).
   const { error: delErr } = await admin.auth.admin.deleteUser(uid);
   if (delErr) {
-    return json({ error: 'account deletion failed', detail: delErr.message }, 500);
+    console.error('[delete-account] auth delete failed:', delErr.message);
+    return json({ error: 'account deletion failed' }, 500);
   }
 
   return json({ success: true });
