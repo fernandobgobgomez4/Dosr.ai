@@ -5,6 +5,7 @@
 import { useCallback } from 'react';
 import * as Notifications from 'expo-notifications';
 import { usePersistentState } from './storage';
+import { PREFIX } from './notifyBudget';
 import { scopedKey, useLocalUserId } from './localUserId';
 import { useAppData } from './AppDataContext';
 import { localDateStr } from './dates';
@@ -14,7 +15,7 @@ import type { Dose } from './streak';
 import { RESTOCK_DAYS, newVialId, returnDose, returnDoseByKey, runway, shelfCompounds, takeDose, type Vial } from './vials';
 
 /** Every restock reminder id starts with this, so the dose reminder's cancel leaves them alone. */
-export const VIAL_ID_PREFIX = 'vial-';
+export const VIAL_ID_PREFIX = PREFIX.vial;
 const REMIND_HOUR = 10;
 
 async function cancelRestockReminders() {

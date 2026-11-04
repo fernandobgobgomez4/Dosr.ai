@@ -33,7 +33,6 @@ import { TimePickerField } from '../../components/TimePickerField';
 import { usePersistentState } from '../../lib/storage';
 import {
   requestNotificationPermission,
-  scheduleDailyReminder,
   cancelDailyReminder,
 } from '../../lib/notifications';
 
@@ -86,16 +85,12 @@ export default function SettingsScreen() {
   // auto-cleaned on account deletion via the dosr_ filter, so no extra cleanup.
   const [reminderEnabled, setReminderEnabled] = usePersistentState<boolean>('reminderEnabled', false);
   const [reminderTime, setReminderTime] = usePersistentState<string>('reminderTime', '09:00');
-
-  // TimePickerField outputs "HH:MM"; split into the numbers the scheduler wants.
-  const parseHHMM = (t: string): { hour: number; minute: number } => {
-    const [h, m] = (t || '').split(':').map((x) => parseInt(x, 10));
-    return { hour: Number.isFinite(h) ? h : 9, minute: Number.isFinite(m) ? m : 0 };
-  };
+  const [reminderDiscreet, setReminderDiscreet] = usePersistentState<boolean>('reminderDiscreet', false);
 
   // Turning ON asks for permission FIRST and only enables if granted — the
   // toggle never claims a reminder is on when it can't actually fire. Turning
-  // OFF cancels the scheduled reminder.
+  // OFF cancels the scheduled reminders. Scheduling itself lives in
+  // ReminderRearm (app/_layout.tsx), which re-plans whenever these keys change.
   const handleToggleReminder = async () => {
     if (!reminderEnabled) {
       const granted = await requestNotificationPermission();
@@ -107,23 +102,13 @@ export default function SettingsScreen() {
         return; // keep the toggle OFF — no lying toggle
       }
       setReminderEnabled(true);
-      const { hour, minute } = parseHHMM(reminderTime);
-      await scheduleDailyReminder(hour, minute);
     } else {
       setReminderEnabled(false);
-      await cancelDailyReminder();
+      await cancelDailyReminder(true);
     }
   };
 
-  // Always store the new time; if the reminder is on, reschedule (the helper
-  // cancels-then-schedules, so reminders never stack).
-  const handleTimeChange = async (newTime: string) => {
-    setReminderTime(newTime);
-    if (reminderEnabled) {
-      const { hour, minute } = parseHHMM(newTime);
-      await scheduleDailyReminder(hour, minute);
-    }
-  };
+  const handleTimeChange = (newTime: string) => setReminderTime(newTime);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
@@ -413,7 +398,7 @@ export default function SettingsScreen() {
                   lineHeight: 16,
                 }}
               >
-                A daily nudge to log your doses
+                {"Names what's due, at the time you pick"}
               </Text>
             </View>
             <Toggle on={reminderEnabled} onToggle={handleToggleReminder} />
@@ -449,6 +434,34 @@ export default function SettingsScreen() {
               <View style={{ flex: 1 }}>
                 <TimePickerField value={reminderTime} onChange={handleTimeChange} />
               </View>
+            </View>
+          )}
+
+          {reminderEnabled && (
+            <View
+              style={{
+                backgroundColor: colors.card,
+                ...CARD_DEPTH,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 14,
+                paddingVertical: 12,
+                paddingHorizontal: 13,
+                marginTop: 8,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+                  Discreet
+                </Text>
+                <Text style={{ fontSize: 11, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
+                  Keeps compound names off your lock screen
+                </Text>
+              </View>
+              <Toggle on={reminderDiscreet} onToggle={() => setReminderDiscreet(!reminderDiscreet)} />
             </View>
           )}
         </View>

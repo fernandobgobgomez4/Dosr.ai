@@ -1,5 +1,6 @@
-// Daily reminder — a thin wrapper around expo-notifications for a SINGLE local
-// "time to log your doses" reminder at a user-picked time.
+// Dose reminders — a thin wrapper around expo-notifications. Since 11-03 the
+// reminder is a planned set (lib/reminderPlan.ts) that names what's due; the
+// rules shared by every notification feature live in lib/notifyBudget.ts.
 //
 // Design notes:
 //   - Local notifications only (no push / no remote / no Anthropic). Nothing
@@ -14,6 +15,8 @@
 //     not valid in this version).
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { PREFIX } from './notifyBudget';
+import { NO_STACK_COPY, type PlannedReminder } from './reminderPlan';
 
 // Neutral, emoji-free copy kept as top-level constants so it's trivial to tweak.
 export const REMINDER_TITLE = 'DOSR-AI';
@@ -45,7 +48,7 @@ export async function snoozeReminder(): Promise<Date | null> {
     await ensureAndroidChannel();
     const at = new Date(Date.now() + SNOOZE_MIN * 60_000);
     await Notifications.scheduleNotificationAsync({
-      identifier: 'dose-snooze',
+      identifier: PREFIX.snooze,
       content: { title: REMINDER_TITLE, body: REMINDER_BODY, categoryIdentifier: DOSE_CATEGORY },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: ANDROID_CHANNEL_ID },
     });
@@ -137,24 +140,67 @@ export async function scheduleDailyReminder(
 }
 
 /**
- * Cancel the daily reminder.
- *
- * Cancels every scheduled notification EXCEPT the water nudges (ids starting
- * `water-`, lib/waterNudges.ts), which the water screen plans on its own. Read
- * from the OS's scheduled list rather than an in-memory id on purpose: a
- * scheduled notification survives app restarts but an in-memory id would not,
- * so id-only tracking could fail to cancel after a restart and let reminders
- * stack. A new notification feature gets its own id prefix and is skipped here.
+ * Replace the scheduled dose reminders with a planned set (lib/reminderPlan.ts):
+ * one-shot reminders, each worded for its own day, carrying the Log it / Snooze
+ * buttons. With no plan (no stacks yet) it falls back to one repeating daily
+ * check-in. Cancel-then-schedule, so reminders never stack. Fail-soft.
  */
-export async function cancelDailyReminder(): Promise<void> {
+export async function scheduleReminderPlan(
+  plan: PlannedReminder[],
+  fallback: { hour: number; minute: number },
+): Promise<boolean> {
+  try {
+    await cancelDailyReminder();
+    await ensureAndroidChannel();
+    await ensureDoseCategory();
+    if (!plan.length) {
+      await Notifications.scheduleNotificationAsync({
+        identifier: `${PREFIX.dose}daily`,
+        content: { title: NO_STACK_COPY.title, body: NO_STACK_COPY.body },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: fallback.hour, minute: fallback.minute, channelId: ANDROID_CHANNEL_ID },
+      });
+      return true;
+    }
+    for (const r of plan) {
+      await Notifications.scheduleNotificationAsync({
+        identifier: r.id,
+        content: { title: r.title, subtitle: r.subtitle, body: r.body, categoryIdentifier: DOSE_CATEGORY },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: ANDROID_CHANNEL_ID },
+      });
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Cancel the dose reminders (the plan, its follow-ups, and the legacy
+ * unprefixed daily reminder older builds scheduled). Other features' ids
+ * (lib/notifyBudget.ts PREFIX: water-, vial-) are never touched, and neither is
+ * a pending Snooze unless `withSnooze`. Read from the OS's scheduled list rather
+ * than an in-memory id on purpose: scheduled notifications survive restarts.
+ */
+export async function cancelDailyReminder(withSnooze = false): Promise<void> {
   try {
     const all = await Notifications.getAllScheduledNotificationsAsync();
+    const others = [PREFIX.water, PREFIX.vial];
     await Promise.all(
       all
-        .filter((n) => !n.identifier.startsWith('water-') && !n.identifier.startsWith('vial-'))
+        .filter((n) => !others.some((p) => n.identifier.startsWith(p)))
+        .filter((n) => withSnooze || n.identifier !== PREFIX.snooze)
         .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
     );
   } catch {
     // Fail-soft — nothing to do if cancellation fails.
+  }
+}
+
+/** Drop a pending Snooze (nothing left to remind about). */
+export async function cancelSnooze(): Promise<void> {
+  try {
+    await Notifications.cancelScheduledNotificationAsync(PREFIX.snooze);
+  } catch {
+    // fail-soft
   }
 }

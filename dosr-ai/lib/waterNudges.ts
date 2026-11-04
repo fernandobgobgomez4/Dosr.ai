@@ -12,9 +12,10 @@
 // never touch the dose reminders.
 import * as Notifications from 'expo-notifications';
 import { ensureAndroidChannel, hasNotificationPermission, ANDROID_CHANNEL_ID } from './notifications';
+import { PREFIX, WATER_NUDGES_PER_DAY, spread } from './notifyBudget';
 import { DEFAULT_QUIET_FROM, DEFAULT_QUIET_TO, expectedBy, fmt, hours, wakingDay, type WaterPlan } from './water';
 
-export const WATER_ID_PREFIX = 'water-';
+export const WATER_ID_PREFIX = PREFIX.water;
 const MIN_BEHIND_OZ = 8; // under a cup behind isn't worth a buzz
 
 export async function cancelWaterNudges() {
@@ -52,7 +53,8 @@ export function planNudges(totalOz: number, goalOz: number, plan: WaterPlan, now
     const behindOz = expectedBy(at, goalOz, plan) - totalOz;
     if (behindOz >= MIN_BEHIND_OZ) out.push({ at, behindOz });
   }
-  return out;
+  // The daily budget (lib/notifyBudget.ts): a few well-spaced nudges, never one every interval.
+  return spread(out, WATER_NUDGES_PER_DAY);
 }
 
 // Each reschedule takes a number; an older one still awaiting stops once a newer one has started,
