@@ -1,0 +1,38 @@
+{
+  "id": "anabolics-mind",
+  "path": "anabolics",
+  "order": 7,
+  "title": "Your mind, and getting help",
+  "summary": "Mood on and off cycle, dependence, and what to do in a crisis.",
+  "minutes": 3,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "On cycle",
+      "body": "Some people get more irritable or aggressive, and a few get manic. Rarely, it causes psychosis. If people close to you say you've changed, take it seriously."
+    },
+    {
+      "type": "text",
+      "title": "Dependence is real",
+      "body": "Across studies of 653 users, about 3 in 10 became dependent: they kept using despite the harm and struggled to stop."
+    },
+    {
+      "type": "text",
+      "title": "Coming off",
+      "body": "It can bring depression, sometimes with thoughts of suicide, and a strong pull to start again just to feel normal. That's the withdrawal talking, and it passes. Getting help isn't weakness."
+    },
+    {
+      "type": "text",
+      "title": "If you're in a dark place",
+      "body": "Call or text 988 (US) to reach the Suicide and Crisis Lifeline. It's free, confidential, and open any time. If you might act on it, call 911."
+    },
+    {
+      "type": "text",
+      "title": "Get care now",
+      "body": "Chest pain, shortness of breath, a sudden severe headache, weakness or numbness on one side, yellow skin or eyes, an erection lasting 4+ hours, or thoughts of harming yourself. Call 911 or 988, and show them your compounds list in the app, because it changes how they treat you.",
+      "panda": "Asking for help is the strongest move on this list."
+    }
+  ],
+  "source": "Kanayama, Hudson & Pope, Illicit anabolic-androgenic steroid use, Horm Behav 2010 (PMC2883629); FDA consumer update, FDA Warns Against Using SARMs in Body-Building Products"
+}

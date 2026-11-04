@@ -12,7 +12,8 @@
 
 export type Evidence = 'Strong' | 'Mixed' | 'Early';
 
-export type TextCard = { type: 'text'; title?: string; body: string };
+/** `panda`: an optional line the panda says under the card (calm, not jokey). */
+export type TextCard = { type: 'text'; title?: string; body: string; panda?: string };
 
 /** One band of a slider: applies while the value is <= upTo. */
 export type SliderZone = { upTo: number; label: string; title: string; body: string };

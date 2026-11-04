@@ -104,10 +104,11 @@ export function yearsOfUse(history: PhaseMark[], priorYears: number, cur: PhaseM
 }
 
 /**
- * The next lab check. Many users test before, mid-way and after a cycle
- * (Harm Reduction Journal 2024); the app reminds, their doctor sets the real
- * schedule. On: 6 weeks into the phase, then every 12 weeks. Coming off:
- * recovery labs 6-8 weeks after the switch.
+ * The next lab check: before, during and ~3 months after a cycle, the points
+ * the HAARLEM cohort tested at (Smit, Andrologia 2022 / Hum Reprod 2021); the
+ * app reminds, their doctor sets the real schedule. On: 6 weeks into the
+ * phase, then every 12 weeks. Coming off: recovery labs 12 weeks after the
+ * switch (BJGP 2024 rechecks low testosterone at 12 weeks).
  */
 export function aasLabsDue(cur: PhaseMark, drawDates: string[], today = localDateStr()): { due: string; days: number; label: string } | null {
   const since = (drawDates || []).filter((d) => d >= cur.date).sort();
@@ -117,7 +118,7 @@ export function aasLabsDue(cur: PhaseMark, drawDates: string[], today = localDat
     return { due, days: daysBetween(today, due), label: last ? 'Next check' : 'Mid-cycle labs' };
   }
   if (cur.phase === 'coming' && !last) {
-    const due = addDays(cur.date, 42);
+    const due = addDays(cur.date, 84);
     return { due, days: daysBetween(today, due), label: 'Recovery labs' };
   }
   return null;
@@ -128,14 +129,15 @@ export const AAS_LAB_IDS = ['hct', 'hgb', 'hdl', 'ldl', 'tg', 'alt', 'ast', 'bil
 export const RECOVERY_LAB_IDS = ['tt', 'lh', 'fsh'] as const;
 
 /**
- * Hematocrit lines. 54%: the Endocrine Society's line for men on testosterone
- * (ask your doctor). 60% men / 56% women: a primary-care guideline's
- * stop-and-urgent-referral line (PMC10962511). Shown as "talk to a doctor".
+ * Hematocrit lines (men; women 48 / 56), from the primary-care guideline for
+ * steroid users (Gibbons, BJGP 2024, PMC10962511): above 52% cut back or stop
+ * and retest; above 60% stop + urgent haematology referral. (54% is the
+ * Endocrine Society's line for prescribed testosterone.) Shown as "talk to a doctor".
  */
-export const HCT = { low: 40, ask: 54, urgent: 60, urgentWomen: 56, max: 64 };
+export const HCT = { low: 40, ask: 52, urgent: 60, askWomen: 48, urgentWomen: 56, max: 64 };
 export function hctNote(v: number): { text: string; tone: 'ok' | 'warn' | 'high' } {
   if (v >= HCT.urgent) return { text: 'Past the urgent line: see a doctor now', tone: 'high' };
-  if (v >= HCT.ask) return { text: 'Past 54%: talk to a doctor soon', tone: 'warn' };
+  if (v > HCT.ask) return { text: 'Past 52%: talk to a doctor soon', tone: 'warn' };
   if (v > 48.6) return { text: 'Above the typical range', tone: 'warn' };
   return { text: 'In the typical range', tone: 'ok' };
 }

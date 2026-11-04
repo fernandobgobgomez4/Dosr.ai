@@ -1,0 +1,27 @@
+{
+  "id": "anabolics-fertility",
+  "path": "anabolics",
+  "order": 6,
+  "title": "Fertility",
+  "summary": "Why sperm takes much longer to recover than testosterone.",
+  "minutes": 2,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "The same switch",
+      "body": "The shutdown that stops your own testosterone also stops sperm production, so steroids can make you infertile while you're using."
+    },
+    {
+      "type": "text",
+      "title": "Sperm is slow to come back",
+      "body": "Much slower than testosterone: about a year on average (47 to 56 weeks) in the 100-man study, and up to 69 weeks in men whose numbers weren't normal to begin with."
+    },
+    {
+      "type": "text",
+      "title": "Planning kids?",
+      "body": "Plan ahead and see a doctor first. A semen analysis tells you where you actually stand."
+    }
+  ],
+  "source": "Smit et al., Disruption and recovery of testicular function during and after androgen abuse: the HAARLEM study, Hum Reprod 2021"
+}

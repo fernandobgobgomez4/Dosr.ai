@@ -1,0 +1,32 @@
+{
+  "id": "anabolics-thick-blood",
+  "path": "anabolics",
+  "order": 2,
+  "title": "Thick blood",
+  "summary": "Hematocrit: the number to watch on cycle, and the lines that matter.",
+  "minutes": 3,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "What hematocrit is",
+      "body": "Androgens make your body build more red blood cells. Hematocrit is the share of your blood made of them. Too high, and the blood gets thick, which raises the risk of clots and stroke."
+    },
+    {
+      "type": "text",
+      "title": "The lines (men / women)",
+      "body": "• Above 52% / 48%: the guideline for steroid users says cut back or stop, then retest.\n• Above 54%: doctors pause even prescribed testosterone until it comes down.\n• Above 60% / 56%: stop, and get an urgent referral to a blood specialist."
+    },
+    {
+      "type": "text",
+      "title": "You often can't feel it",
+      "body": "High hematocrit often causes no symptoms, so a blood test is the only way to know. Some people notice headaches, dizziness, a flushed face or blurry vision."
+    },
+    {
+      "type": "text",
+      "title": "What happens next is your doctor's call",
+      "body": "If your number is high, take it to a doctor. The app shows you where you are. It doesn't suggest fixes."
+    }
+  ],
+  "source": "Gibbons et al., Essential blood testing in the patient using androgenic anabolic steroids, Br J Gen Pract 2024 (PMC10962511); Bhasin et al., Testosterone Therapy in Men With Hypogonadism: An Endocrine Society Clinical Practice Guideline, J Clin Endocrinol Metab 2018"
+}

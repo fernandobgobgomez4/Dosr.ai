@@ -1,0 +1,32 @@
+{
+  "id": "anabolics-liver-kidneys",
+  "path": "anabolics",
+  "order": 4,
+  "title": "Your liver and kidneys",
+  "summary": "Why pills and SARMs are harder on the liver, and the kidney test to ask for.",
+  "minutes": 3,
+  "evidence": "Early",
+  "cards": [
+    {
+      "type": "text",
+      "title": "The liver",
+      "body": "Steroid pills (orals) and SARMs are the bigger liver risk. Since 2020, doctors have published about 20 reports of side effects from SARMs, most of them liver injury, often with jaundice. The FDA warns SARMs can cause liver injury and even liver failure."
+    },
+    {
+      "type": "text",
+      "title": "You may not get what the label says",
+      "body": "SARMs are sold as \"supplements\" or \"research chemicals\". In the US they can't legally be sold as either, and researchers note there's no quality control on what's actually in the bottle."
+    },
+    {
+      "type": "text",
+      "title": "Warning signs",
+      "body": "Yellow skin or eyes, dark urine, pale stools, itching all over, or pain under your right ribs. Any of these means get care now."
+    },
+    {
+      "type": "text",
+      "title": "The kidneys",
+      "body": "The usual kidney test, creatinine, comes from muscle, so very muscular people can look worse on paper than they are. Kidney guidelines suggest adding a second test, cystatin C, when creatinine may be off. It's worth asking for."
+    }
+  ],
+  "source": "Leciejewska et al., Selective androgen receptor modulator use and related adverse events including drug-induced liver injury, Eur J Clin Pharmacol 2024 (PMC10847181); FDA consumer update, FDA Warns Against Using SARMs in Body-Building Products; KDIGO 2024 Clinical Practice Guideline for the Evaluation and Management of CKD"
+}

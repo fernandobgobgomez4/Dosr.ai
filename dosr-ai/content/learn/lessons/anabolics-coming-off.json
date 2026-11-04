@@ -1,0 +1,37 @@
+{
+  "id": "anabolics-coming-off",
+  "path": "anabolics",
+  "order": 5,
+  "title": "Coming off",
+  "summary": "How your own hormones restart, how long it takes, and what it feels like.",
+  "minutes": 3,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Your body has to restart",
+      "body": "Steroids switch off your body's own testosterone. When you stop, it has to start up again. In the study that followed 100 men, most men's testosterone was back to normal within about 3 months."
+    },
+    {
+      "type": "text",
+      "title": "Longer use, slower recovery",
+      "body": "Men who had used for years recovered more slowly and less fully, and some were still low a year later."
+    },
+    {
+      "type": "text",
+      "title": "The in-between can feel rough",
+      "body": "Low energy, low sex drive, low mood and poor sleep are common while hormones restart. For most people it's temporary."
+    },
+    {
+      "type": "text",
+      "title": "Recovery labs",
+      "body": "Check testosterone, LH and FSH about 3 months after stopping. If testosterone is still low, the guideline has doctors recheck, and refer you to a hormone specialist (an endocrinologist) if it's still low at around 6 months."
+    },
+    {
+      "type": "text",
+      "title": "Watch it come back",
+      "body": "Set your phase to Coming off in the app. Your numbers and charts show what the cycle did, and that it's coming back down."
+    }
+  ],
+  "source": "Smit et al., Disruption and recovery of testicular function during and after androgen abuse: the HAARLEM study, Hum Reprod 2021; Gibbons et al., Essential blood testing in the patient using androgenic anabolic steroids, Br J Gen Pract 2024 (PMC10962511)"
+}
