@@ -4,9 +4,9 @@
 import { useCallback, useMemo } from 'react';
 import { useAppData } from './AppDataContext';
 import { localDateStr } from './dates';
-import { computeStreak, type Dose, type StreakExtras } from './streak';
+import { computeStreak, computeStreakDetail, type Dose, type StreakDetail, type StreakExtras } from './streak';
 
-export function useStreak(): { streak: number; streakWith: (dose: Dose) => number } {
+export function useStreak(): { streak: number; detail: StreakDetail; streakWith: (dose: Dose) => number } {
   const { doses, protocols, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, water, waterDate } =
     useAppData();
 
@@ -26,8 +26,9 @@ export function useStreak(): { streak: number; streakWith: (dose: Dose) => numbe
     [protocols, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, water, waterDate],
   );
 
-  const streak = useMemo(() => computeStreak(doses || [], extras), [doses, extras]);
+  const detail = useMemo(() => computeStreakDetail(doses || [], extras), [doses, extras]);
+  const streak = detail.streak;
   // The streak as it will be once this dose is saved (for milestone checks).
   const streakWith = useCallback((dose: Dose) => computeStreak([...(doses || []), dose], extras), [doses, extras]);
-  return { streak, streakWith };
+  return { streak, detail, streakWith };
 }

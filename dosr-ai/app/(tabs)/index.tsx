@@ -119,7 +119,7 @@ export default function HomeScreen() {
     [],
   );
 
-  const { streak, streakWith } = useStreak();
+  const { streak, detail: streakDetail, streakWith } = useStreak();
 
   const hour = new Date().getHours();
   const greeting =
@@ -449,6 +449,7 @@ export default function HomeScreen() {
         <StreakDetailModal
           count={streak}
           longest={streak}
+          detail={streakDetail}
           onClose={() => setShowStreakDetail(false)}
         />
       )}

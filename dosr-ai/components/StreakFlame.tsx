@@ -23,7 +23,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useTheme } from '../lib/ThemeContext';
-import { streakTier } from '../lib/streak';
+import { MAX_FREEZES, streakTier, type StreakDetail } from '../lib/streak';
+import { parseLocalDate } from '../lib/dates';
 import { Sparkles } from './Sparkles';
 import { AnimatedNumber } from './AnimatedNumber';
 
@@ -168,10 +169,13 @@ export function StreakFlame({
 export function StreakDetailModal({
   count,
   longest,
+  detail,
   onClose,
 }: {
   count: number;
   longest: number;
+  /** Freezes and the 45-day count (lib/streak.ts StreakDetail). */
+  detail?: StreakDetail;
   onClose: () => void;
 }) {
   const { colors } = useTheme();
@@ -242,7 +246,33 @@ export function StreakDetailModal({
               </>
             )}
           </View>
-          <Text style={[styles.started, { color: colors.muted }]}>Started {startedLabel}</Text>
+          {detail && (
+            <View style={[styles.nextCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={styles.nextHeader}>
+                <Text style={[styles.statLabel, { color: colors.mutedHi }]}>FREEZES</Text>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  {Array.from({ length: MAX_FREEZES }, (_, i) => (
+                    <View key={i} style={{ width: 14, height: 14, borderRadius: 4, borderWidth: 1.5, borderColor: '#22d3ee', backgroundColor: i < detail.freezes ? '#22d3ee' : 'transparent' }} />
+                  ))}
+                </View>
+              </View>
+              <Text style={[styles.nextNote, { color: colors.muted }]}>
+                {detail.frozen.length
+                  ? `A freeze covered ${detail.frozen.map((d) => parseLocalDate(d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })).join(', ')}. `
+                  : ''}
+                Every 7 days you keep earns one. A missed day spends it instead of ending your streak.
+              </Text>
+              <Text style={[styles.nextNote, { color: colors.muted, marginTop: 6 }]}>
+                Missed one? Log it with its real day (Log Dose → When) and the streak repairs itself.
+              </Text>
+            </View>
+          )}
+          {detail && (
+            <Text style={[styles.started, { color: colors.mutedHi }]}>
+              {detail.keptLast45} of the last 45 days kept · started {startedLabel}
+            </Text>
+          )}
+          {!detail && <Text style={[styles.started, { color: colors.muted }]}>Started {startedLabel}</Text>}
           <Pressable
             style={[styles.closeBtn, { backgroundColor: colors.sub, borderColor: colors.border }]}
             onPress={onClose}

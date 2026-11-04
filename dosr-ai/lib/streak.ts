@@ -93,6 +93,10 @@ export type StreakExtras = {
 // With no protocols and no other activity this is exactly the old rule:
 // consecutive days with a dose.
 export function computeStreak(doses: Dose[], extras: StreakExtras = {}): number {
+  return computeStreakInternal(doses, extras).streak;
+}
+
+function computeStreakInternal(doses: Dose[], extras: StreakExtras = {}): StreakDetail {
   // LOCAL date keys throughout (localDateStr, never toISOString) — a UTC key
   // would shift to the previous/next calendar day in some timezones and
   // miscount whether "today" has a dose, which stopped the streak counting at
@@ -113,7 +117,7 @@ export function computeStreak(doses: Dose[], extras: StreakExtras = {}): number 
     const k = dayKey(s);
     if (k) active.add(k);
   });
-  if (active.size === 0) return 0;
+  if (active.size === 0) return { streak: 0, freezes: 0, frozen: [], keptLast45: 0 };
 
   // Each scheduled compound, with the window its dose must land in and the
   // span it applies to. A compound with no known start is only held to its
@@ -140,15 +144,64 @@ export function computeStreak(doses: Dose[], extras: StreakExtras = {}): number 
       return true;
     });
   const kept = (day: string) => active.has(day) && !overdue(day);
+  return walk(kept, [...active].sort()[0]);
+}
 
-  let cursor = localDateStr();
-  if (!kept(cursor)) cursor = addDays(cursor, -1);
-  let count = 0;
-  while (count < 3650 && kept(cursor)) {
-    count++;
-    cursor = addDays(cursor, -1);
+/** Every 7 kept days earns a freeze; up to this many are held at once. */
+export const MAX_FREEZES = 2;
+const EARN_EVERY = 7;
+
+export type StreakDetail = {
+  streak: number;
+  /** Freezes held now. */
+  freezes: number;
+  /** Missed days inside the current streak that a freeze covered (oldest first). */
+  frozen: string[];
+  /** Kept days among the last 45 (today included once it counts). */
+  keptLast45: number;
+};
+
+// Forgiving streaks (competitor research #3, 11-03): a broken streak is the
+// thing that makes people quit, so a missed day spends a freeze (earned one per
+// 7 kept days, MAX_FREEZES held) instead of resetting. Back-dating the missed
+// log repairs it outright, because the streak is recomputed from the data.
+// Walks forward from the first log; today never breaks it (it isn't over yet).
+function walk(kept: (day: string) => boolean, first: string | undefined): StreakDetail {
+  const today = localDateStr();
+  if (!first) return { streak: 0, freezes: 0, frozen: [], keptLast45: 0 };
+  let streak = 0;
+  let run = 0;
+  let freezes = 0;
+  let frozen: string[] = [];
+  let keptLast45 = 0;
+  const from45 = addDays(today, -44);
+  for (let d = first; d <= today; d = addDays(d, 1)) {
+    const k = kept(d);
+    if (k && d >= from45) keptLast45++;
+    if (d === today) {
+      if (k) streak++;
+      break;
+    }
+    if (k) {
+      streak++;
+      run++;
+      if (run % EARN_EVERY === 0) freezes = Math.min(MAX_FREEZES, freezes + 1);
+    } else if (streak > 0 && freezes > 0) {
+      freezes--;
+      frozen.push(d);
+    } else {
+      streak = 0;
+      run = 0;
+      freezes = 0;
+      frozen = [];
+    }
   }
-  return count;
+  return { streak, freezes, frozen, keptLast45 };
+}
+
+/** The streak plus its freezes, for the streak sheet. Same rules as computeStreak. */
+export function computeStreakDetail(doses: Dose[], extras: StreakExtras = {}): StreakDetail {
+  return computeStreakInternal(doses, extras);
 }
 
 export type ScheduledItem = {
