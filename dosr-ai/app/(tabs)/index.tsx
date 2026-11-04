@@ -37,6 +37,7 @@ import { WaterTide } from '../../components/home/WaterTide';
 import { NextLiftCard } from '../../components/home/NextLiftCard';
 import { FirstWeekCard } from '../../components/home/FirstWeekCard';
 import { GoalReachedCard } from '../../components/home/GoalReachedCard';
+import { WeekRecapCard } from '../../components/home/WeekRecapCard';
 import { PulseRing } from '../../components/home/PulseRing';
 import { weekDay, type StepKey } from '../../lib/firstWeek';
 import { LogModal, type LogModalPrefill } from '../../components/LogModal';
@@ -387,6 +388,7 @@ export default function HomeScreen() {
 
         <FirstWeekCard onShow={showCard} />
         <GoalReachedCard />
+        <WeekRecapCard streak={streak} />
 
         {!skipsCompounds && (
         <Animated.View entering={FadeInDown.duration(360).delay(MOTION.stagger)} onLayout={keepY('dose')}>

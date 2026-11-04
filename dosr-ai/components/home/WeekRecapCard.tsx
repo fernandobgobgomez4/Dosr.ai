@@ -1,0 +1,113 @@
+// Your week — Home's Sunday recap with a Share button (competitor research #4,
+// 11-03). The research: people who have a real person in the loop log more, so
+// make it one tap to send the week to a friend, partner, trainer or doctor.
+// Text share for now (a real image card needs a native module: 1.0.6). Shows
+// on Sundays, dismissible per week, never during the first week (its Day 7
+// recap covers it).
+import React, { useMemo } from 'react';
+import { Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../Pressable';
+import { Icon } from '../Icon';
+import { useTheme } from '../../lib/ThemeContext';
+import { fonts, TYPE } from '../../lib/theme';
+import { haptic } from '../../lib/haptics';
+import { useAppData } from '../../lib/AppDataContext';
+import { useWater } from '../../lib/water';
+import { useProfile } from '../../lib/profile';
+import { usePersistentState } from '../../lib/storage';
+import { scopedKey, useLocalUserId } from '../../lib/localUserId';
+import { localDateStr } from '../../lib/dates';
+import { weekDay } from '../../lib/firstWeek';
+import { recapText, weekRecap } from '../../lib/weekRecap';
+
+export function WeekRecapCard({ streak }: { streak: number }) {
+  const { colors } = useTheme();
+  const { doses, nutritionLogs, liftSessions, customExercises, unitSystem } = useAppData();
+  const water = useWater();
+  const [profile] = useProfile();
+  const { userId } = useLocalUserId();
+  const today = localDateStr();
+  const [dismissedFor, setDismissedFor] = usePersistentState<string | null>(scopedKey('weekRecapDismissed', userId), null);
+
+  const recap = useMemo(
+    () =>
+      weekRecap({
+        doses: doses || [],
+        foodDates: (nutritionLogs || []).map((l) => l.date),
+        liftSessions: liftSessions || [],
+        customExercises,
+        waterByDay: { ...water.history, [water.today]: water.totalOz },
+        waterGoalOz: water.goalOz,
+        streak,
+        today,
+      }),
+    [doses, nutritionLogs, liftSessions, customExercises, water.history, water.today, water.totalOz, water.goalOz, streak, today],
+  );
+
+  const isSunday = new Date().getDay() === 0;
+  const anything = recap.doses + recap.daysEaten + recap.lifts + recap.waterDays > 0;
+  if (!isSunday || !anything || dismissedFor === today || weekDay(profile.openedAt) != null) return null;
+
+  const imperial = unitSystem === 'imperial';
+  const share = async () => {
+    haptic('light');
+    try {
+      await Share.share({ message: recapText(recap, imperial) });
+    } catch {
+      // the share sheet was closed; nothing to do
+    }
+  };
+  const cells = [
+    { n: recap.doses, l: 'doses' },
+    { n: recap.daysEaten, l: 'days eaten' },
+    { n: recap.lifts, l: 'lifts' },
+    { n: recap.waterDays, l: 'water goals' },
+  ];
+
+  return (
+    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
+      <View style={styles.head}>
+        <Text style={[TYPE.kicker, { color: colors.em }]}>Your week</Text>
+        <Pressable onPress={() => setDismissedFor(today)} hitSlop={8} accessibilityLabel="Dismiss your week">
+          <Icon name="x" size={14} color={colors.mutedHi} />
+        </Pressable>
+      </View>
+      <View style={styles.cells}>
+        {cells.map((c) => (
+          <View key={c.l} style={styles.cell}>
+            <Text style={[styles.n, { color: colors.white }]}>{c.n}</Text>
+            <Text style={[styles.l, { color: colors.mutedHi }]}>{c.l}</Text>
+          </View>
+        ))}
+      </View>
+      {(recap.byCompound.length > 0 || recap.bestLift) && (
+        <Text style={[styles.line, { color: colors.mutedHi }]} numberOfLines={2}>
+          {[
+            recap.byCompound.slice(0, 2).map((c) => `${c.name} ${c.n}×`).join(' · '),
+            recap.bestLift ? `best ${recap.bestLift.name} ${Math.round(imperial ? recap.bestLift.weight * 2.20462 : recap.bestLift.weight)} × ${recap.bestLift.reps}` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </Text>
+      )}
+      <Pressable onPress={share} accessibilityRole="button" style={[styles.btn, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}>
+        <Icon name="share" size={14} color={colors.em} />
+        <Text style={[styles.btnText, { color: colors.em }]}>Share my week</Text>
+      </Pressable>
+      <Text style={[styles.hint, { color: colors.muted }]}>Send it to a friend, your trainer or your doctor. Someone in the loop keeps you going.</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { borderWidth: 1, borderRadius: 16, padding: 14 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  cells: { flexDirection: 'row', marginTop: 10 },
+  cell: { flex: 1, alignItems: 'center' },
+  n: { fontSize: 22, fontWeight: '800', fontFamily: fonts.mono },
+  l: { fontSize: 10, fontFamily: fonts.mono, marginTop: 2 },
+  line: { fontSize: 11.5, fontFamily: fonts.mono, marginTop: 10, textAlign: 'center' },
+  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: 1, borderRadius: 12, height: 44, marginTop: 12 },
+  btnText: { fontSize: 14, fontWeight: '800', fontFamily: fonts.bold },
+  hint: { fontSize: 11, fontFamily: fonts.regular, marginTop: 8, textAlign: 'center' },
+});
