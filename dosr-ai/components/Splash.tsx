@@ -22,7 +22,9 @@ export function Splash({ onDone }: { onDone: () => void }) {
       withTiming(1.08, { duration: 520, easing: Easing.out(Easing.cubic) }),
       withTiming(1, { duration: 260, easing: Easing.inOut(Easing.ease) }),
     );
-    const timer = setTimeout(onDone, 1800);
+    // Leave right after the mark settles (780 ms). It used to hold to 1.8 s on
+    // every cold open; Apple says launch screens are not for branding (research 08 P1).
+    const timer = setTimeout(onDone, 850);
     return () => clearTimeout(timer);
   }, [onDone, opacity, scale]);
 
