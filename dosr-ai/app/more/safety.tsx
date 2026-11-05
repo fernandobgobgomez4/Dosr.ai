@@ -47,7 +47,7 @@ import { TimePickerField } from '../../components/TimePickerField';
 import { useSelectPop } from '../../components/SelectPop';
 import { MOTION } from '../../lib/motion';
 
-const sevC = (s: number) => (s >= 7 ? '#fb7185' : s >= 4 ? '#fbbf24' : '#10b981');
+const sevC = (s: number) => (s >= 7 ? '#ef4444' : s >= 4 ? '#fbbf24' : '#10b981');
 const QUICK_LOG_IDS = ['sleep', 'energy', 'mood', 'joint_pain', 'headache', 'libido'];
 const CUSTOM_IC_CHOICES = [
   'spark', 'warn', 'heart', 'flame', 'droplet', 'body',
@@ -1168,7 +1168,7 @@ function ClearConfirmSheet({
             </Pressable>
             <Pressable
               onPress={onConfirm}
-              style={{ flex: 1, backgroundColor: '#fb7185', paddingVertical: 16, minHeight: 52, justifyContent: 'center', borderRadius: 11, alignItems: 'center' }}
+              style={{ flex: 1, backgroundColor: '#ef4444', paddingVertical: 16, minHeight: 52, justifyContent: 'center', borderRadius: 11, alignItems: 'center' }}
             >
               <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: '#0e0e11', letterSpacing: -0.13 }}>
                 Clear all
@@ -1607,14 +1607,14 @@ export default function SymptomsScreen() {
                   <Icon
                     name="trend"
                     size={11}
-                    color={trendDir > 0 ? '#fb7185' : trendDir < 0 ? '#10b981' : colors.mutedHi}
+                    color={trendDir > 0 ? '#ef4444' : trendDir < 0 ? '#10b981' : colors.mutedHi}
                   />
                   <Text
                     style={{
                       fontSize: 11,
                       fontFamily: fonts.semibold,
                       fontWeight: '600',
-                      color: trendDir > 0 ? '#fb7185' : trendDir < 0 ? '#10b981' : colors.mutedHi,
+                      color: trendDir > 0 ? '#ef4444' : trendDir < 0 ? '#10b981' : colors.mutedHi,
                     }}
                   >
                     {trendDir > 0 ? 'Slightly worse' : trendDir < 0 ? 'Slightly better' : 'About the same'} vs last

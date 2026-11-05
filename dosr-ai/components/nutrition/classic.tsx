@@ -23,7 +23,7 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
-import { fonts } from '../../lib/theme';
+import { fonts, MACRO } from '../../lib/theme';
 import {
   FOOD_DB,
   MEAL_TYPES,
@@ -54,7 +54,7 @@ import { AnimatedBar } from '../../components/AnimatedBar';
 import { AnimatedRing } from '../../components/AnimatedRing';
 
 // GOALS_DEFAULT moved to lib/foods (shared with AppDataContext).
-const MACRO_COLORS = { p: '#fb7185', c: '#fbbf24', f: '#22d3ee', fib: '#84cc16' };
+const MACRO_COLORS = MACRO;
 
 // ── Meal icons — small custom SVGs (not in the shared icon set) ──────────────
 function MealIcon({ name, size, color }: { name: string; size: number; color: string }) {
@@ -777,14 +777,14 @@ export function AddFoodSheet({
                             gap: 8,
                             paddingVertical: 9,
                             paddingHorizontal: 11,
-                            backgroundColor: 'rgba(251,113,133,0.08)',
+                            backgroundColor: 'rgba(239,68,68,0.08)',
                             borderWidth: 1,
-                            borderColor: 'rgba(251,113,133,0.3)',
+                            borderColor: 'rgba(239,68,68,0.3)',
                             borderRadius: 10,
                           }}
                         >
-                          <Icon name="warn" size={12} color="#fb7185" />
-                          <Text style={{ flex: 1, fontSize: 11, color: '#fb7185', fontFamily: fonts.semibold, fontWeight: '600', lineHeight: 15.4 }}>
+                          <Icon name="warn" size={12} color="#ef4444" />
+                          <Text style={{ flex: 1, fontSize: 11, color: '#ef4444', fontFamily: fonts.semibold, fontWeight: '600', lineHeight: 15.4 }}>
                             {scanError}
                           </Text>
                         </View>

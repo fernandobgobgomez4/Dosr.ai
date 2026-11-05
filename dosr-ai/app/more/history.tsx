@@ -539,9 +539,9 @@ function CSVImportSheet({
                   <View
                     style={{
                       marginTop: 11,
-                      backgroundColor: 'rgba(251,113,133,0.1)',
+                      backgroundColor: 'rgba(239,68,68,0.1)',
                       borderWidth: 1,
-                      borderColor: 'rgba(251,113,133,0.3)',
+                      borderColor: 'rgba(239,68,68,0.3)',
                       borderRadius: 9,
                       paddingVertical: 9,
                       paddingHorizontal: 11,
@@ -550,9 +550,9 @@ function CSVImportSheet({
                       gap: 7,
                     }}
                   >
-                    <Icon name="warn" size={12} color="#fb7185" />
+                    <Icon name="warn" size={12} color="#ef4444" />
                     <Text
-                      style={{ flex: 1, fontSize: 11, color: '#fb7185', fontFamily: fonts.semibold, fontWeight: '600', lineHeight: 15.4 }}
+                      style={{ flex: 1, fontSize: 11, color: '#ef4444', fontFamily: fonts.semibold, fontWeight: '600', lineHeight: 15.4 }}
                     >
                       {error}
                     </Text>

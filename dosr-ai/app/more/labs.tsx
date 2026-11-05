@@ -1319,7 +1319,7 @@ function BloodworkView() {
                     style={{
                       fontSize: 30,
                       fontWeight: '800',
-                      color: flagged.length > 0 ? '#fb7185' : colors.em,
+                      color: flagged.length > 0 ? '#ef4444' : colors.em,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -1.2,
                     }}
@@ -1328,7 +1328,7 @@ function BloodworkView() {
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   <SummaryStat label="In range" count={inRange} color="#10b981" />
                   <SummaryStat label="Borderline" count={borderline.length} color="#fbbf24" />
-                  <SummaryStat label="Heads up" count={flagged.length} color="#fb7185" />
+                  <SummaryStat label="Heads up" count={flagged.length} color="#ef4444" />
                 </View>
               </Animated.View>
 
@@ -1526,9 +1526,9 @@ function BloodworkView() {
                       {flaggedInPanel > 0 && (
                         <View
                           style={{
-                            backgroundColor: 'rgba(251,113,133,0.12)',
+                            backgroundColor: 'rgba(239,68,68,0.12)',
                             borderWidth: 1,
-                            borderColor: 'rgba(251,113,133,0.32)',
+                            borderColor: 'rgba(239,68,68,0.32)',
                             paddingVertical: 3,
                             paddingHorizontal: 8,
                             borderRadius: 5,
@@ -1537,7 +1537,7 @@ function BloodworkView() {
                           <Text
                             style={{
                               fontSize: 10,
-                              color: '#fb7185',
+                              color: '#ef4444',
                               fontWeight: '800',
                               fontFamily: fonts.extrabold,
                               letterSpacing: 0.5,

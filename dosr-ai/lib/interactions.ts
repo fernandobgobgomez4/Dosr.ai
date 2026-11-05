@@ -394,18 +394,18 @@ export const recommendCounters = (names: string[]): Counter[] => {
 };
 
 export const sevColor = (s: Severity) =>
-  s === 'high' ? '#fb7185' : s === 'medium' ? '#fbbf24' : '#22d3ee';
+  s === 'high' ? '#ef4444' : s === 'medium' ? '#fbbf24' : '#22d3ee';
 export const sevLabel = (s: Severity) =>
   s === 'high' ? 'Danger' : s === 'medium' ? 'Watch' : 'Note';
 export const sevDim = (s: Severity) =>
   s === 'high'
-    ? 'rgba(251,113,133,0.12)'
+    ? 'rgba(239,68,68,0.12)'
     : s === 'medium'
       ? 'rgba(251,191,36,0.12)'
       : 'rgba(34,211,238,0.12)';
 export const sevLine = (s: Severity) =>
   s === 'high'
-    ? 'rgba(251,113,133,0.32)'
+    ? 'rgba(239,68,68,0.32)'
     : s === 'medium'
       ? 'rgba(251,191,36,0.32)'
       : 'rgba(34,211,238,0.32)';

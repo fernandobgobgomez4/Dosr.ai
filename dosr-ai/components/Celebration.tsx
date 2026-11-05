@@ -220,7 +220,7 @@ function CelebrationToast({
                 <Sparkles
                   count={32}
                   duration={1800}
-                  colors={['#fbbf24', '#f97316', colors.em, '#a855f7', '#ffffff']}
+                  colors={['#fbbf24', '#f59e0b', colors.em, '#a78bfa', '#ffffff']}
                 />
               </View>
             )}

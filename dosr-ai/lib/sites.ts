@@ -81,7 +81,7 @@ export const SITE_STATE_COLOR: Record<SiteState, string> = {
   resting: '#f59e0b',
   ready: '#10b981',
   fresh: '#22d3ee',
-  overused: '#a855f7',
+  overused: '#a78bfa',
 };
 export const SITE_STATE_LABEL: Record<SiteState, string> = {
   today: 'Used today',

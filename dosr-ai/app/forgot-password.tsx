@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.6, fontFamily: fonts.extrabold },
   sub: { fontSize: 14, textAlign: 'center', fontFamily: fonts.regular },
   errorText: {
-    color: '#fb7185',
+    color: '#ef4444',
     fontSize: 12.5,
     fontWeight: '600',
     textAlign: 'center',

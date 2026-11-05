@@ -57,13 +57,13 @@ export const SYMPTOMS: Symptom[] = [
 
 export const SYMPTOM_SYSTEMS: SymptomSystem[] = [
   { id: 'mood', l: 'Mood', c: '#a78bfa', ic: 'face' },
-  { id: 'sleep', l: 'Sleep', c: '#3b82f6', ic: 'clock' },
+  { id: 'sleep', l: 'Sleep', c: '#22d3ee', ic: 'clock' },
   { id: 'body', l: 'Body', c: '#f59e0b', ic: 'body' },
-  { id: 'skin', l: 'Skin', c: '#ec4899', ic: 'dna' },
-  { id: 'sex', l: 'Sexual', c: '#fb7185', ic: 'heart' },
+  { id: 'skin', l: 'Skin', c: '#ef4444', ic: 'dna' },
+  { id: 'sex', l: 'Sexual', c: '#ef4444', ic: 'heart' },
   { id: 'cv', l: 'CV', c: '#ef4444', ic: 'activity' },
   { id: 'meta', l: 'Metabolic', c: '#22d3ee', ic: 'flame' },
-  { id: 'inj', l: 'Injection', c: '#84cc16', ic: 'vial' },
+  { id: 'inj', l: 'Injection', c: '#34d399', ic: 'vial' },
   { id: 'misc', l: 'Other', c: '#71717a', ic: 'spark' },
 ];
 

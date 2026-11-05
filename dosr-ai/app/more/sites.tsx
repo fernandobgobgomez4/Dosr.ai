@@ -209,7 +209,7 @@ function SelectedSiteCard({
             v: stat.last ? (stat.daysAgo === 0 ? 'Today' : stat.daysAgo === 1 ? 'Yesterday' : `${stat.daysAgo}d ago`) : 'Never',
             c: colors.white,
           },
-          { l: '30d Uses', v: String(stat.count30), c: stat.count30 >= LIPO_WARN_THRESHOLD ? '#a855f7' : colors.white },
+          { l: '30d Uses', v: String(stat.count30), c: stat.count30 >= LIPO_WARN_THRESHOLD ? '#a78bfa' : colors.white },
           { l: 'Total', v: String(logs.length), c: colors.white },
         ].map((s) => (
           <View
@@ -1035,7 +1035,7 @@ export default function SiteTrackerScreen() {
             <View style={{ flexDirection: 'row', gap: 6 }}>
               <SiteSummaryStat label="Ready" count={readyCount} color="#10b981" />
               <SiteSummaryStat label="Resting" count={restingCount} color="#f59e0b" />
-              <SiteSummaryStat label="Overused" count={overusedCount} color="#a855f7" />
+              <SiteSummaryStat label="Overused" count={overusedCount} color="#a78bfa" />
             </View>
 
             {/* Front/Back + route filter */}
@@ -1234,7 +1234,7 @@ export default function SiteTrackerScreen() {
                 { l: 'Ready', c: '#10b981' },
                 { l: 'Resting', c: '#f59e0b' },
                 { l: 'Used today', c: '#ef4444' },
-                { l: 'Overused', c: '#a855f7' },
+                { l: 'Overused', c: '#a78bfa' },
                 { l: 'Never used', c: '#22d3ee' },
               ].map((item) => (
                 <View key={item.l} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -1270,9 +1270,9 @@ export default function SiteTrackerScreen() {
             {overusedCount > 0 && (
               <View
                 style={{
-                  backgroundColor: 'rgba(168,85,247,0.08)',
+                  backgroundColor: 'rgba(167,139,250,0.08)',
                   borderWidth: 1,
-                  borderColor: 'rgba(168,85,247,0.28)',
+                  borderColor: 'rgba(167,139,250,0.28)',
                   borderRadius: 12,
                   paddingVertical: 11,
                   paddingHorizontal: 13,
@@ -1286,14 +1286,14 @@ export default function SiteTrackerScreen() {
                     width: 30,
                     height: 30,
                     borderRadius: 9,
-                    backgroundColor: 'rgba(168,85,247,0.15)',
+                    backgroundColor: 'rgba(167,139,250,0.15)',
                     borderWidth: 1,
-                    borderColor: 'rgba(168,85,247,0.3)',
+                    borderColor: 'rgba(167,139,250,0.3)',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <Icon name="warn" size={15} color="#a855f7" />
+                  <Icon name="warn" size={15} color="#a78bfa" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold }}>

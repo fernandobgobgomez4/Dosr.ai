@@ -542,7 +542,7 @@ export default function FirstDosePaywall({
                 fontSize: 12.5,
                 fontWeight: '600',
                 fontFamily: fonts.semibold,
-                color: '#fb7185',
+                color: '#ef4444',
                 textAlign: 'center',
                 lineHeight: 17,
               }}

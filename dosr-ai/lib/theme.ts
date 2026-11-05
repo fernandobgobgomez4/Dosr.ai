@@ -150,5 +150,14 @@ export const THEMES: Record<string, Theme> = {
 };
 
 export type AccentKey = keyof typeof ACCENTS;
+
+/** Macro colours, each one an accent (Fernando 11-04): protein Crimson, carbs
+ *  Amber, fat Violet, fiber Emerald. Water stays Cyan (lib/water.ts). */
+export const MACRO = {
+  p: ACCENTS.rose.hi,
+  c: ACCENTS.amber.base,
+  f: ACCENTS.violet.base,
+  fib: ACCENTS.emerald.hi,
+} as const;
 export type ThemeKey = keyof typeof THEMES;
 export type Palette = typeof C;

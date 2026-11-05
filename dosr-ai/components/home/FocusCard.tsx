@@ -7,7 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TYPE } from '../../lib/theme';
+import { fonts, MACRO, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useNutrition } from '../../lib/nutritionPlan';
@@ -74,7 +74,7 @@ export function FocusCard({ onShowLift, onLogBP }: { onShowLift: () => void; onL
               <Text style={[styles.t, { color: colors.white }]}>
                 Protein {protein} / {proteinGoal} g
               </Text>
-              {bar(proteinGoal > 0 ? protein / proteinGoal : 0, '#fb7185')}
+              {bar(proteinGoal > 0 ? protein / proteinGoal : 0, MACRO.p)}
             </View>
             {btn('+ Log food', () => router.push('/more/quick-log' as never))}
           </View>

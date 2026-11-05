@@ -49,7 +49,7 @@ export const OUTLINE = 2.2;
 
 export function capColor(s: SyringeSpec) {
   if (!s.perMl) return '#52525b';
-  return s.perMl === 40 ? '#dc2626' : '#f97316';
+  return s.perMl === 40 ? '#dc2626' : '#f59e0b';
 }
 
 // Finger-grip wings at the back of the barrel.

@@ -12,8 +12,8 @@
 //   · labels: 12 px bold #71717a, sentence case; titles 800 white
 // Accent = the app's accent (lib/ThemeContext): the canvas's own accent swatches
 // aren't the app's, so {{accent}} maps to colors.em everywhere. Water is always
-// #22d3ee. Macros: protein #fb7185, carbs #fbbf24, fat #a78bfa (violet is the
-// one change from the canvas, Fernando 10-26).
+// #22d3ee. Macros: lib/theme.ts MACRO, all accents (protein Crimson, carbs
+// Amber, fat Violet; Fernando 11-04).
 import React from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -41,9 +41,9 @@ export const A = {
   water: '#22d3ee',
   waterEdge: '#0e7490',
   amber: '#f59e0b',
-  red: '#f43f5e',
+  red: '#ef4444',
   gray: '#a1a1aa',
-  lime: '#84cc16',
+  lime: '#34d399',
   whiteEdge: '#a1a1aa',
 } as const;
 

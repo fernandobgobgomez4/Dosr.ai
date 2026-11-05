@@ -653,19 +653,19 @@ export function BloodworkUploadSheet({
                         gap: 8,
                         paddingVertical: 10,
                         paddingHorizontal: 12,
-                        backgroundColor: 'rgba(251,113,133,0.08)',
+                        backgroundColor: 'rgba(239,68,68,0.08)',
                         borderWidth: 1,
-                        borderColor: 'rgba(251,113,133,0.3)',
+                        borderColor: 'rgba(239,68,68,0.3)',
                         borderRadius: 11,
                         marginBottom: 8,
                       }}
                     >
-                      <Icon name="warn" size={13} color="#fb7185" />
+                      <Icon name="warn" size={13} color="#ef4444" />
                       <Text
                         style={{
                           flex: 1,
                           fontSize: 11,
-                          color: '#fb7185',
+                          color: '#ef4444',
                           fontFamily: fonts.semibold,
                           lineHeight: 15.4,
                           fontWeight: '600',
@@ -878,7 +878,7 @@ export function BloodworkUploadSheet({
                         status === 'high' ||
                         status === 'low-far' ||
                         status === 'high-far'
-                          ? '#fb7185'
+                          ? '#ef4444'
                           : status === 'ok'
                             ? '#10b981'
                             : '#fbbf24';
@@ -1111,7 +1111,7 @@ export function BloodworkUploadSheet({
                         status === 'high' ||
                         status === 'low-far' ||
                         status === 'high-far'
-                          ? '#fb7185'
+                          ? '#ef4444'
                           : status === 'ok'
                             ? '#10b981'
                             : status

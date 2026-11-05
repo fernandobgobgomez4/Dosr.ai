@@ -20,16 +20,15 @@ import { useAppData } from './AppDataContext';
 import { FOOD_DB, type Food, type FoodLog, type Goals } from './foods';
 import { ACTIVITY_FACTORS, type Demographics } from './demographics';
 import { localDateStr } from './dates';
+import { MACRO } from './theme';
 
 // ── Macros ───────────────────────────────────────────────────────────────────
 export type Macro = 'p' | 'c' | 'f';
-// Protein and carbs keep the shipped Food page colors (MACRO_COLORS). Fat moved
-// off cyan to violet (10-24): water is always cyan now, and the two sat side by
-// side on Today. Violet is the theme's own violet (lib/theme.ts C.violet).
+// Every macro is an accent colour (lib/theme.ts MACRO, 11-04).
 export const MACROS: { k: Macro; l: string; letter: string; color: string; kcal: number }[] = [
-  { k: 'p', l: 'Protein', letter: 'P', color: '#fb7185', kcal: 4 },
-  { k: 'c', l: 'Carbs', letter: 'C', color: '#fbbf24', kcal: 4 },
-  { k: 'f', l: 'Fat', letter: 'F', color: '#a78bfa', kcal: 9 },
+  { k: 'p', l: 'Protein', letter: 'P', color: MACRO.p, kcal: 4 },
+  { k: 'c', l: 'Carbs', letter: 'C', color: MACRO.c, kcal: 4 },
+  { k: 'f', l: 'Fat', letter: 'F', color: MACRO.f, kcal: 9 },
 ];
 export const macroOf = (k: Macro) => MACROS.find((m) => m.k === k)!;
 

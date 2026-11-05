@@ -839,7 +839,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         {/* Side Effects — hidden when a custom compound supplies none. */}
         {showSideEffects && (
           <Animated.View entering={FadeIn.duration(360).delay(270)}>
-          {sectionHeader('Side Effects', '#fb7185', 'warn')}
+          {sectionHeader('Side Effects', '#ef4444', 'warn')}
           <View style={{ gap: 5 }}>
             {detail.sideEffects.map((s, i) => (
               <View
@@ -849,15 +849,15 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                   gap: 8,
                   paddingVertical: 7,
                   paddingHorizontal: 10,
-                  backgroundColor: 'rgba(251,113,133,0.06)',
+                  backgroundColor: 'rgba(239,68,68,0.06)',
                   borderWidth: 1,
-                  borderColor: 'rgba(251,113,133,0.18)',
+                  borderColor: 'rgba(239,68,68,0.18)',
                   borderRadius: 8,
                 }}
               >
                 <Text
                   style={{
-                    color: '#fb7185',
+                    color: '#ef4444',
                     fontWeight: '800',
                     fontFamily: fonts.mono,
                     fontSize: 11,
@@ -951,7 +951,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
             {sectionHeader('Your side-effect history', '#fbbf24', 'activity')}
             <View style={{ gap: 5 }}>
               {personalHistory.map((r) => {
-                const sevC = r.avg >= 7 ? '#fb7185' : r.avg >= 4 ? '#fbbf24' : colors.cyan;
+                const sevC = r.avg >= 7 ? '#ef4444' : r.avg >= 4 ? '#fbbf24' : colors.cyan;
                 return (
                   <View
                     key={r.sym.id}
@@ -1873,9 +1873,9 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   {status === 'error' && (
                     <View
                       style={{
-                        backgroundColor: 'rgba(251,113,133,0.08)',
+                        backgroundColor: 'rgba(239,68,68,0.08)',
                         borderWidth: 1,
-                        borderColor: 'rgba(251,113,133,0.3)',
+                        borderColor: 'rgba(239,68,68,0.3)',
                         borderRadius: 10,
                         paddingVertical: 9,
                         paddingHorizontal: 12,
@@ -1884,12 +1884,12 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                         gap: 8,
                       }}
                     >
-                      <Icon name="warn" size={13} color="#fb7185" />
+                      <Icon name="warn" size={13} color="#ef4444" />
                       <Text
                         style={{
                           flex: 1,
                           fontSize: 11,
-                          color: '#fb7185',
+                          color: '#ef4444',
                           fontFamily: fonts.semibold,
                           lineHeight: 16.5,
                           fontWeight: '600',

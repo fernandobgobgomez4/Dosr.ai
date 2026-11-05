@@ -437,7 +437,7 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
     <>
       {/* muscle fibers thickening + brightening = growth */}
       {[14, 28, 42, 56, 70].map((y, i) => (
-        <ThickLine key={y} x1={20} x2={220} y={y} color="#fb7185" period={1800} delay={i * 180} />
+        <ThickLine key={y} x1={20} x2={220} y={y} color="#ef4444" period={1800} delay={i * 180} />
       ))}
       <SvgText x={120} y={84} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">FIBER GROWTH</SvgText>
     </>
@@ -459,7 +459,7 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
         ),
       )}
       {[34, 46, 58].map((y, i) => (
-        <ThickLine key={y} x1={20} x2={220} y={y} color="#fb7185" period={1800} delay={i * 240} />
+        <ThickLine key={y} x1={20} x2={220} y={y} color="#ef4444" period={1800} delay={i * 240} />
       ))}
       <SvgText x={120} y={76} textAnchor="middle" fontSize={8} fill={a} fontFamily="Geist-Bold">TISSUE SELECTIVE</SvgText>
       <SvgText x={120} y={84} textAnchor="middle" fontSize={8.5} fill={MUTED} fontFamily="Geist-Regular">only some receptors bind</SvgText>
@@ -492,16 +492,16 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
     <>
       <Circle cx={34} cy={44} r={14} fill="none" stroke={a} strokeWidth={1.2} opacity={0.55} />
       <SvgText x={34} y={48} textAnchor="middle" fontSize={11} fontWeight="800" fill={a} fontFamily="Geist-Bold">T</SvgText>
-      <Circle cx={206} cy={44} r={14} fill="none" stroke="#fb7185" strokeWidth={1.2} opacity={0.35} />
-      <SvgText x={206} y={48} textAnchor="middle" fontSize={10} fontWeight="800" fill="#fb7185" fontFamily="Geist-Bold" opacity={0.5}>DHT</SvgText>
+      <Circle cx={206} cy={44} r={14} fill="none" stroke="#ef4444" strokeWidth={1.2} opacity={0.35} />
+      <SvgText x={206} y={48} textAnchor="middle" fontSize={10} fontWeight="800" fill="#ef4444" fontFamily="Geist-Bold" opacity={0.5}>DHT</SvgText>
       <G transform="translate(120 44)">
-        <Rect x={-22} y={-12} width={44} height={24} rx={6} fill="rgba(251,113,133,0.15)" stroke="#fb7185" strokeWidth={1.2} />
-        <SvgText x={0} y={3} textAnchor="middle" fontSize={8} fontWeight="800" fill="#fb7185" fontFamily="Geist-Bold">5α-R</SvgText>
+        <Rect x={-22} y={-12} width={44} height={24} rx={6} fill="rgba(239,68,68,0.15)" stroke="#ef4444" strokeWidth={1.2} />
+        <SvgText x={0} y={3} textAnchor="middle" fontSize={8} fontWeight="800" fill="#ef4444" fontFamily="Geist-Bold">5α-R</SvgText>
       </G>
       {/* pulsing X block */}
       <FadeG o0={0.75} o1={1} period={2000}>
-        <Line x1={104} y1={36} x2={136} y2={52} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
-        <Line x1={136} y1={36} x2={104} y2={52} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
+        <Line x1={104} y1={36} x2={136} y2={52} stroke="#ef4444" strokeWidth={2.4} strokeLinecap="round" />
+        <Line x1={136} y1={36} x2={104} y2={52} stroke="#ef4444" strokeWidth={2.4} strokeLinecap="round" />
       </FadeG>
       {/* testosterone approaches the enzyme, is rejected, bounces back */}
       <BounceDot y={32} xA={52} xB={100} r={2.6} color={a} period={2400} />
@@ -536,13 +536,13 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
       <Circle cx={206} cy={44} r={14} fill="none" stroke="#a78bfa" strokeWidth={1.2} opacity={0.3} />
       <SvgText x={206} y={48} textAnchor="middle" fontSize={11} fontWeight="800" fill="#a78bfa" fontFamily="Geist-Bold" opacity={0.45}>E2</SvgText>
       <G transform="translate(120 44)">
-        <Rect x={-26} y={-12} width={52} height={24} rx={6} fill="rgba(251,113,133,0.15)" stroke="#fb7185" strokeWidth={1.2} />
-        <SvgText x={0} y={3} textAnchor="middle" fontSize={8} fontWeight="800" fill="#fb7185" fontFamily="Geist-Bold">AROMATASE</SvgText>
+        <Rect x={-26} y={-12} width={52} height={24} rx={6} fill="rgba(239,68,68,0.15)" stroke="#ef4444" strokeWidth={1.2} />
+        <SvgText x={0} y={3} textAnchor="middle" fontSize={8} fontWeight="800" fill="#ef4444" fontFamily="Geist-Bold">AROMATASE</SvgText>
       </G>
       {/* pulsing X block */}
       <FadeG o0={0.75} o1={1} period={2000}>
-        <Line x1={102} y1={36} x2={138} y2={52} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
-        <Line x1={138} y1={36} x2={102} y2={52} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
+        <Line x1={102} y1={36} x2={138} y2={52} stroke="#ef4444" strokeWidth={2.4} strokeLinecap="round" />
+        <Line x1={138} y1={36} x2={102} y2={52} stroke="#ef4444" strokeWidth={2.4} strokeLinecap="round" />
       </FadeG>
       {/* testosterone approaches aromatase, is rejected, bounces back */}
       <BounceDot y={32} xA={52} xB={94} r={2.6} color={a} period={2400} />
@@ -559,7 +559,7 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
       <G transform="translate(64 44)">
         <Rect x={0} y={-6} width={14} height={12} rx={2} fill="rgba(167,139,250,0.18)" stroke="#a78bfa" strokeWidth={1.2} />
         <SvgText x={7} y={3} textAnchor="middle" fontSize={8} fontWeight="800" fill="#a78bfa" fontFamily="Geist-Bold">E</SvgText>
-        <Line x1={0} y1={-6} x2={14} y2={6} stroke="#fb7185" strokeWidth={2} strokeLinecap="round" />
+        <Line x1={0} y1={-6} x2={14} y2={6} stroke="#ef4444" strokeWidth={2} strokeLinecap="round" />
       </G>
       {/* gonadotropins rising in response */}
       <RiseText x={150} y0={34} y1={24} text="LH ↑" color={a} size={10} anchor="start" period={1900} />
@@ -573,9 +573,9 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
       <Ellipse cx={64} cy={32} rx={26} ry={16} fill="none" stroke={a} strokeWidth={1.3} opacity={0.55} />
       <SvgText x={64} y={35} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">PITUITARY</SvgText>
       {/* prolactin drops fall from the pituitary, then fade = suppressed */}
-      <FlowDot x0={56} y0={48} x1={56} y1={72} r={2.4} color="#fb7185" period={2200} peak={0.9} />
-      <FlowDot x0={64} y0={48} x1={64} y1={72} r={2.4} color="#fb7185" period={2200} delay={700} peak={0.9} />
-      <FlowDot x0={72} y0={48} x1={72} y1={72} r={2.4} color="#fb7185" period={2200} delay={1400} peak={0.9} />
+      <FlowDot x0={56} y0={48} x1={56} y1={72} r={2.4} color="#ef4444" period={2200} peak={0.9} />
+      <FlowDot x0={64} y0={48} x1={64} y1={72} r={2.4} color="#ef4444" period={2200} delay={700} peak={0.9} />
+      <FlowDot x0={72} y0={48} x1={72} y1={72} r={2.4} color="#ef4444" period={2200} delay={1400} peak={0.9} />
       <G transform="translate(120 44)">
         <BreatheCircle cx={0} cy={0} r0={4} r1={5.4} o0={1} o1={0.7} color={a} period={1300} />
         <SvgText x={0} y={3} textAnchor="middle" fontSize={8} fontWeight="800" fill="#0e0e11" fontFamily="Geist-Bold">DA</SvgText>
@@ -590,7 +590,7 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
       {/* debris cleared as autophagy vacuoles expand around each speck */}
       {[{ x: 80, y: 36, d: 0 }, { x: 110, y: 50, d: 600 }, { x: 140, y: 34, d: 1200 }, { x: 168, y: 50, d: 1800 }].map((p) => (
         <G key={p.x}>
-          <Debris cx={p.x} cy={p.y} color="#fb7185" period={2400} delay={p.d} />
+          <Debris cx={p.x} cy={p.y} color="#ef4444" period={2400} delay={p.d} />
           <VacuoleRing cx={p.x} cy={p.y} color={a} period={2400} delay={p.d} />
         </G>
       ))}
@@ -652,7 +652,7 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
       <FlexLine x1={10} x2={230} y={60} dy={6} color={a} sw={1.4} opacity={0.7} period={3000} />
       {/* blood streaming through the dilated vessel */}
       {[0, 1, 2, 3].map((i) => (
-        <FlowDot key={i} x0={10} y0={44} x1={230} y1={44} r={2.4} color="#fb7185" period={1700} delay={i * 420} />
+        <FlowDot key={i} x0={10} y0={44} x1={230} y1={44} r={2.4} color="#ef4444" period={1700} delay={i * 420} />
       ))}
       <SvgText x={120} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">VASODILATION · FLOW UP</SvgText>
     </>
@@ -670,9 +670,9 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
         </FadeG>
       ))}
       <G transform="translate(174 44)">
-        <Rect x={-5} y={-7} width={10} height={14} rx={2} fill="rgba(251,113,133,0.18)" stroke="#fb7185" strokeWidth={1.2} />
-        <Line x1={-4} y1={-6} x2={4} y2={6} stroke="#fb7185" strokeWidth={1.6} strokeLinecap="round" />
-        <Line x1={4} y1={-6} x2={-4} y2={6} stroke="#fb7185" strokeWidth={1.6} strokeLinecap="round" />
+        <Rect x={-5} y={-7} width={10} height={14} rx={2} fill="rgba(239,68,68,0.18)" stroke="#ef4444" strokeWidth={1.2} />
+        <Line x1={-4} y1={-6} x2={4} y2={6} stroke="#ef4444" strokeWidth={1.6} strokeLinecap="round" />
+        <Line x1={4} y1={-6} x2={-4} y2={6} stroke="#ef4444" strokeWidth={1.6} strokeLinecap="round" />
       </G>
       <SvgText x={120} y={82} textAnchor="middle" fontSize={7} fill={MUTED} fontFamily="Geist-Bold">REUPTAKE BLOCKED · ALERTNESS UP</SvgText>
     </>
@@ -734,12 +734,12 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
   adaptogen: ({ a }) => (
     <>
       <Rect x={100} y={14} width={40} height={60} rx={6} fill="rgba(0,0,0,0.4)" stroke={a} strokeWidth={1.3} opacity={0.7} />
-      <Rect x={102} y={16} width={36} height={20} rx={3} fill="#fb7185" opacity={0.3} />
+      <Rect x={102} y={16} width={36} height={20} rx={3} fill="#ef4444" opacity={0.3} />
       <Rect x={102} y={36} width={36} height={20} fill="#fbbf24" opacity={0.3} />
       <Rect x={102} y={56} width={36} height={18} rx={3} fill="#10b981" opacity={0.3} />
       {/* stress needle drifts from the HIGH zone down to CALM and back */}
       <FlexLine x1={98} x2={142} y={24} dy={44} color={a} sw={3} opacity={1} period={3400} cap="round" />
-      <SvgText x={160} y={24} fontSize={8} fontWeight="800" fill="#fb7185" fontFamily="Geist-Bold">HIGH</SvgText>
+      <SvgText x={160} y={24} fontSize={8} fontWeight="800" fill="#ef4444" fontFamily="Geist-Bold">HIGH</SvgText>
       <SvgText x={160} y={48} fontSize={8} fontWeight="800" fill="#fbbf24" fontFamily="Geist-Bold">MID</SvgText>
       <SvgText x={160} y={70} fontSize={8} fontWeight="800" fill="#10b981" fontFamily="Geist-Bold">CALM</SvgText>
       <SvgText x={120} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">CORTISOL DOWN</SvgText>
@@ -749,8 +749,8 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
   omega: ({ a }) => (
     <>
       {/* inflamed core cools from red to blue = inflammation resolving */}
-      <CoolRing cx={120} cy={44} r={26} c0="#fb7185" c1="#60a5fa" fill="rgba(251,113,133,0.10)" sw={1.4} period={3000} />
-      <CoolRing cx={120} cy={44} r={34} c0="#fb7185" c1="#60a5fa" sw={0.8} opacity={0.35} period={3000} />
+      <CoolRing cx={120} cy={44} r={26} c0="#ef4444" c1="#22d3ee" fill="rgba(239,68,68,0.10)" sw={1.4} period={3000} />
+      <CoolRing cx={120} cy={44} r={34} c0="#ef4444" c1="#22d3ee" sw={0.8} opacity={0.35} period={3000} />
       {/* mediators drawn inward and resolved */}
       {[0, 72, 144, 216, 288].map((deg, i) => {
         const ox = 120 + Math.cos((deg * Math.PI) / 180) * 38;
@@ -856,7 +856,7 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
       <BreatheCircle cx={40} cy={62} r0={2.4} r1={3.8} o0={0.6} o1={1} color={a} period={1500} />
       <DockKey x0={66} y0={34} x1={40} y1={40} color={a} period={1900} />
       {[26, 40, 54].map((y, i) => (
-        <ThickLine key={y} x1={96} x2={214} y={y} color="#fb7185" period={1700} delay={i * 200} />
+        <ThickLine key={y} x1={96} x2={214} y={y} color="#ef4444" period={1700} delay={i * 200} />
       ))}
       <SvgText x={40} y={80} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">IGF-1R</SvgText>
       <SvgText x={154} y={80} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">DIRECT FIBER GROWTH</SvgText>
@@ -896,10 +896,10 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
       <Rect x={58} y={34} width={8} height={20} rx={2} fill={a} opacity={0.3} />
       <GrowLine x1={70} y1={44} x2a={150} x2b={210} y2={44} color={a} sw={10} period={2400} />
       <FadeG o0={0.7} o1={1} period={2000}>
-        <Line x1={54} y1={30} x2={70} y2={58} stroke="#fb7185" strokeWidth={2.2} strokeLinecap="round" />
-        <Line x1={70} y1={30} x2={54} y2={58} stroke="#fb7185" strokeWidth={2.2} strokeLinecap="round" />
+        <Line x1={54} y1={30} x2={70} y2={58} stroke="#ef4444" strokeWidth={2.2} strokeLinecap="round" />
+        <Line x1={70} y1={30} x2={54} y2={58} stroke="#ef4444" strokeWidth={2.2} strokeLinecap="round" />
       </FadeG>
-      <SvgText x={62} y={22} textAnchor="middle" fontSize={8} fontWeight="800" fill="#fb7185" fontFamily="Geist-Bold">FGFR3</SvgText>
+      <SvgText x={62} y={22} textAnchor="middle" fontSize={8} fontWeight="800" fill="#ef4444" fontFamily="Geist-Bold">FGFR3</SvgText>
       <SvgText x={132} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">GROWTH PLATE · BONE LENGTHENS</SvgText>
     </>
   ),
@@ -909,15 +909,15 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
   myostatin: ({ a }) => (
     <>
       <G transform="translate(44 44)">
-        <Rect x={-26} y={-11} width={52} height={22} rx={6} fill="rgba(251,113,133,0.15)" stroke="#fb7185" strokeWidth={1.2} />
-        <SvgText x={0} y={3} textAnchor="middle" fontSize={7.5} fontWeight="800" fill="#fb7185" fontFamily="Geist-Bold">MSTN</SvgText>
+        <Rect x={-26} y={-11} width={52} height={22} rx={6} fill="rgba(239,68,68,0.15)" stroke="#ef4444" strokeWidth={1.2} />
+        <SvgText x={0} y={3} textAnchor="middle" fontSize={7.5} fontWeight="800" fill="#ef4444" fontFamily="Geist-Bold">MSTN</SvgText>
       </G>
       <FadeG o0={0.7} o1={1} period={2000}>
-        <Line x1={22} y1={34} x2={66} y2={54} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
-        <Line x1={66} y1={34} x2={22} y2={54} stroke="#fb7185" strokeWidth={2.4} strokeLinecap="round" />
+        <Line x1={22} y1={34} x2={66} y2={54} stroke="#ef4444" strokeWidth={2.4} strokeLinecap="round" />
+        <Line x1={66} y1={34} x2={22} y2={54} stroke="#ef4444" strokeWidth={2.4} strokeLinecap="round" />
       </FadeG>
       {[28, 42, 56].map((y, i) => (
-        <ThickLine key={y} x1={90} x2={216} y={y} color="#fb7185" swMin={3} swMax={8} period={1700} delay={i * 200} />
+        <ThickLine key={y} x1={90} x2={216} y={y} color="#ef4444" swMin={3} swMax={8} period={1700} delay={i * 200} />
       ))}
       <SvgText x={150} y={82} textAnchor="middle" fontSize={8} fill={MUTED} fontFamily="Geist-Bold">MYOSTATIN BLOCKED · GROWTH</SvgText>
     </>
@@ -928,7 +928,7 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
   aas19nor: ({ a }) => (
     <>
       {[16, 30, 44].map((y, i) => (
-        <ThickLine key={y} x1={20} x2={176} y={y} color="#fb7185" period={1800} delay={i * 180} />
+        <ThickLine key={y} x1={20} x2={176} y={y} color="#ef4444" period={1800} delay={i * 180} />
       ))}
       <G transform="translate(202 40)">
         <Circle cx={0} cy={0} r={13} fill="none" stroke="#a78bfa" strokeWidth={1.2} opacity={0.5} />
@@ -945,14 +945,14 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
   aasdht: ({ a }) => (
     <>
       {[16, 30, 44].map((y, i) => (
-        <ThickLine key={y} x1={20} x2={176} y={y} color="#fb7185" period={1700} delay={i * 170} />
+        <ThickLine key={y} x1={20} x2={176} y={y} color="#ef4444" period={1700} delay={i * 170} />
       ))}
       <G transform="translate(202 40)">
         <Circle cx={0} cy={0} r={13} fill="none" stroke="#a78bfa" strokeWidth={1.2} opacity={0.3} />
         <SvgText x={0} y={3} textAnchor="middle" fontSize={8} fontWeight="800" fill="#a78bfa" fontFamily="Geist-Bold" opacity={0.5}>E2</SvgText>
         <FadeG o0={0.7} o1={1} period={2000}>
-          <Line x1={-9} y1={-9} x2={9} y2={9} stroke="#fb7185" strokeWidth={2} strokeLinecap="round" />
-          <Line x1={9} y1={-9} x2={-9} y2={9} stroke="#fb7185" strokeWidth={2} strokeLinecap="round" />
+          <Line x1={-9} y1={-9} x2={9} y2={9} stroke="#ef4444" strokeWidth={2} strokeLinecap="round" />
+          <Line x1={9} y1={-9} x2={-9} y2={9} stroke="#ef4444" strokeWidth={2} strokeLinecap="round" />
         </FadeG>
       </G>
       <SvgText x={98} y={66} textAnchor="middle" fontSize={8} fill={a} fontFamily="Geist-Bold">DRY / HARD</SvgText>

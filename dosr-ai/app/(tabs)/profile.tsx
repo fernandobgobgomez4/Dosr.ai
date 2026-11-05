@@ -671,7 +671,7 @@ export default function ProfileScreen() {
     { ic: 'flame', l: '3 Days', unlocked: streak >= 3, c: colors.amber },
     { ic: 'star', l: '1 Week', unlocked: streak >= 7, c: colors.cyan },
     { ic: 'badge', l: '2 Weeks', unlocked: streak >= 14, c: colors.violet },
-    { ic: 'flame', l: '1 Month', unlocked: streak >= 30, c: '#fb7185' },
+    { ic: 'flame', l: '1 Month', unlocked: streak >= 30, c: '#ef4444' },
     { ic: 'shield', l: '2 Months', unlocked: streak >= 60, c: colors.em },
   ];
 

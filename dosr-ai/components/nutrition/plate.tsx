@@ -52,8 +52,8 @@ export const STICKERS: Record<StickerId, () => React.ReactElement> = {
   salmon: () => (
     <G stroke={INK} strokeWidth={3} strokeLinejoin="round">
       <Ellipse cx={0} cy={14} rx={30} ry={7} fill="#000" opacity={0.6} stroke="none" />
-      <Path d="M-20 0 C-10 -12 10 -12 18 0 C10 12 -10 12 -20 0 Z" fill="#fb923c" />
-      <Path d="M18 0 L28 -9 L28 9 Z" fill="#fb923c" />
+      <Path d="M-20 0 C-10 -12 10 -12 18 0 C10 12 -10 12 -20 0 Z" fill="#f59e0b" />
+      <Path d="M18 0 L28 -9 L28 9 Z" fill="#f59e0b" />
     </G>
   ),
   sweetPotato: () => (
@@ -69,7 +69,7 @@ export const STICKERS: Record<StickerId, () => React.ReactElement> = {
         <Rect x={-4} y={2} width={8} height={18} rx={3} fill="#a3e635" />
         <Circle cx={-10} cy={-4} r={9} fill="#16a34a" />
         <Circle cx={10} cy={-4} r={9} fill="#16a34a" />
-        <Circle cx={0} cy={-12} r={10} fill="#22c55e" />
+        <Circle cx={0} cy={-12} r={10} fill="#34d399" />
       </G>
     </G>
   ),
@@ -111,7 +111,7 @@ export const STICKERS: Record<StickerId, () => React.ReactElement> = {
       <Ellipse cx={0} cy={22} rx={22} ry={5} fill="#000" opacity={0.5} />
       <G {...SW}>
         <Rect x={-14} y={-10} width={28} height={30} rx={7} fill="#f4f4f5" />
-        <Rect x={-17} y={-16} width={34} height={10} rx={4} fill="#60a5fa" />
+        <Rect x={-17} y={-16} width={34} height={10} rx={4} fill="#22d3ee" />
       </G>
     </G>
   ),
@@ -120,7 +120,7 @@ export const STICKERS: Record<StickerId, () => React.ReactElement> = {
       <Ellipse cx={0} cy={22} rx={22} ry={5} fill="#000" opacity={0.5} />
       <G {...SW}>
         <Rect x={-22} y={-8} width={44} height={26} rx={5} fill="#fecdd3" />
-        <Path d="M-16 -2 C-10 -8 10 -8 16 -2 C14 8 -14 8 -16 -2 Z" fill="#f43f5e" stroke="none" />
+        <Path d="M-16 -2 C-10 -8 10 -8 16 -2 C14 8 -14 8 -16 -2 Z" fill="#ef4444" stroke="none" />
       </G>
     </G>
   ),
@@ -137,7 +137,7 @@ export const STICKERS: Record<StickerId, () => React.ReactElement> = {
     <G>
       <Ellipse cx={0} cy={22} rx={22} ry={5} fill="#000" opacity={0.5} />
       <G {...SW}>
-        <Path d="M-16 -14 C-16 -22 16 -22 16 -14 L14 16 L-14 16 Z" fill="#60a5fa" />
+        <Path d="M-16 -14 C-16 -22 16 -22 16 -14 L14 16 L-14 16 Z" fill="#22d3ee" />
         <Ellipse cx={0} cy={-14} rx={16} ry={5} fill="#93c5fd" />
       </G>
     </G>
@@ -204,7 +204,7 @@ export const STICKERS: Record<StickerId, () => React.ReactElement> = {
       <Ellipse cx={0} cy={22} rx={22} ry={5} fill="#000" opacity={0.5} />
       <G {...SW}>
         <Rect x={-15} y={-8} width={30} height={28} rx={7} fill="#b45309" />
-        <Rect x={-12} y={-16} width={24} height={10} rx={3} fill="#f43f5e" />
+        <Rect x={-12} y={-16} width={24} height={10} rx={3} fill="#ef4444" />
         <Rect x={-9} y={0} width={18} height={12} rx={2} fill="#fde68a" stroke="none" />
       </G>
     </G>
@@ -213,7 +213,7 @@ export const STICKERS: Record<StickerId, () => React.ReactElement> = {
     <G>
       <Ellipse cx={0} cy={22} rx={22} ry={5} fill="#000" opacity={0.5} />
       <G {...SW}>
-        <Ellipse cx={0} cy={2} rx={14} ry={18} fill="#84cc16" />
+        <Ellipse cx={0} cy={2} rx={14} ry={18} fill="#34d399" />
         <Ellipse cx={0} cy={4} rx={9} ry={12} fill="#d9f99d" stroke="none" />
         <Circle cx={0} cy={6} r={5} fill="#a16207" strokeWidth={2} />
       </G>
@@ -272,7 +272,7 @@ export const STICKERS: Record<StickerId, () => React.ReactElement> = {
       <Ellipse cx={0} cy={22} rx={22} ry={5} fill="#000" opacity={0.5} />
       <G {...SW}>
         <Rect x={-16} y={-14} width={32} height={34} rx={6} fill="#18181b" />
-        <Rect x={-12} y={-20} width={24} height={9} rx={3} fill="#fb7185" />
+        <Rect x={-12} y={-20} width={24} height={9} rx={3} fill="#ef4444" />
       </G>
     </G>
   ),
@@ -280,7 +280,7 @@ export const STICKERS: Record<StickerId, () => React.ReactElement> = {
     <G>
       <Ellipse cx={0} cy={22} rx={22} ry={5} fill="#000" opacity={0.5} />
       <G {...SW}>
-        <Path d="M-14 -8 C4 -16 20 -4 14 10 C8 18 -8 16 -10 6" fill="none" stroke="#fb7185" strokeWidth={7} />
+        <Path d="M-14 -8 C4 -16 20 -4 14 10 C8 18 -8 16 -10 6" fill="none" stroke="#ef4444" strokeWidth={7} />
       </G>
     </G>
   ),
@@ -288,8 +288,8 @@ export const STICKERS: Record<StickerId, () => React.ReactElement> = {
   bowl: () => (
     <G transform="translate(-20 -18)">
       <Ellipse cx={20} cy={28} rx={18} ry={5} fill="#000" opacity={0.5} />
-      <Path d="M2 14 L38 14 C38 26 30 32 20 32 C10 32 2 26 2 14 Z" fill="#f43f5e" stroke={INK} strokeWidth={2.5} />
-      <Ellipse cx={20} cy={14} rx={18} ry={6} fill="#fb7185" stroke={INK} strokeWidth={2.5} />
+      <Path d="M2 14 L38 14 C38 26 30 32 20 32 C10 32 2 26 2 14 Z" fill="#ef4444" stroke={INK} strokeWidth={2.5} />
+      <Ellipse cx={20} cy={14} rx={18} ry={6} fill="#ef4444" stroke={INK} strokeWidth={2.5} />
       <Circle cx={14} cy={13} r={3} fill="#ffffff" />
       <Circle cx={24} cy={12} r={3} fill="#ffffff" />
       <Circle cx={20} cy={16} r={2.5} fill="#fbbf24" />
@@ -299,9 +299,9 @@ export const STICKERS: Record<StickerId, () => React.ReactElement> = {
     <G>
       <Ellipse cx={0} cy={22} rx={22} ry={5} fill="#000" opacity={0.5} />
       <G {...SW}>
-        <Path d="M-18 8 C-16 -8 -2 -16 2 -18 C8 -10 10 2 4 12 C-2 18 -12 16 -18 8 Z" fill="#22c55e" />
+        <Path d="M-18 8 C-16 -8 -2 -16 2 -18 C8 -10 10 2 4 12 C-2 18 -12 16 -18 8 Z" fill="#34d399" />
         <Path d="M2 -14 C0 -4 -4 4 -10 10" fill="none" stroke="#166534" strokeWidth={2} />
-        <Path d="M6 -2 C14 -8 22 -6 20 2 C16 10 8 8 4 4 Z" fill="#4ade80" />
+        <Path d="M6 -2 C14 -8 22 -6 20 2 C16 10 8 8 4 4 Z" fill="#34d399" />
       </G>
     </G>
   ),
@@ -311,7 +311,7 @@ export const STICKERS: Record<StickerId, () => React.ReactElement> = {
       <G {...SW}>
         <Path d="M-16 -2 C-16 -14 -6 -16 0 -10 C6 -16 16 -14 16 -2 C16 10 8 18 0 18 C-8 18 -16 10 -16 -2 Z" fill="#ef4444" />
         <Path d="M0 -10 L2 -18" stroke="#78350f" strokeWidth={2.5} />
-        <Path d="M2 -16 C8 -20 12 -16 10 -12 C6 -12 4 -14 2 -16 Z" fill="#4ade80" stroke="none" />
+        <Path d="M2 -16 C8 -20 12 -16 10 -12 C6 -12 4 -14 2 -16 Z" fill="#34d399" stroke="none" />
       </G>
     </G>
   ),

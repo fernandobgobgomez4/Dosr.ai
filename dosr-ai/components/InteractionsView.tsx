@@ -139,7 +139,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
       ? { bg: 'rgba(16,185,129,0.10)', line: 'rgba(16,185,129,0.35)', fg: '#10b981' }
       : vc === 'amber'
         ? { bg: 'rgba(251,191,36,0.10)', line: 'rgba(251,191,36,0.35)', fg: '#fbbf24' }
-        : { bg: 'rgba(251,113,133,0.10)', line: 'rgba(251,113,133,0.35)', fg: '#fb7185' };
+        : { bg: 'rgba(239,68,68,0.10)', line: 'rgba(239,68,68,0.35)', fg: '#ef4444' };
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -327,11 +327,11 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                 </ScanSection>
 
                 {/* Side effects */}
-                <ScanSection title="Side effects to watch" icon="warn" iconColor="#fb7185">
+                <ScanSection title="Side effects to watch" icon="warn" iconColor="#ef4444">
                   <View style={{ gap: 5 }}>
                     {analysis.sideEffects.map((s, i) => (
                       <View key={i} style={{ flexDirection: 'row', gap: 7 }}>
-                        <Text style={{ color: '#fb7185', fontSize: 11.5, fontFamily: fonts.regular }}>•</Text>
+                        <Text style={{ color: '#ef4444', fontSize: 11.5, fontFamily: fonts.regular }}>•</Text>
                         <Text style={{ flex: 1, fontSize: 11.5, color: colors.text, fontFamily: fonts.medium, lineHeight: 17.25, fontWeight: '500' }}>
                           {s}
                         </Text>
@@ -357,21 +357,21 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
 
                 {/* Concerns */}
                 {analysis.concerns.length > 0 && (
-                  <ScanSection title="Specific concerns" icon="warn" iconColor="#fb7185">
+                  <ScanSection title="Specific concerns" icon="warn" iconColor="#ef4444">
                     <View style={{ gap: 7 }}>
                       {analysis.concerns.map((c, i) => (
                         <View
                           key={i}
                           style={{
-                            backgroundColor: 'rgba(251,113,133,0.06)',
+                            backgroundColor: 'rgba(239,68,68,0.06)',
                             borderWidth: 1,
-                            borderColor: 'rgba(251,113,133,0.2)',
+                            borderColor: 'rgba(239,68,68,0.2)',
                             borderRadius: 8,
                             paddingVertical: 8,
                             paddingHorizontal: 11,
                           }}
                         >
-                          <Text style={{ fontSize: 11, color: '#fb7185', fontWeight: '800', fontFamily: fonts.extrabold, marginBottom: 3 }}>
+                          <Text style={{ fontSize: 11, color: '#ef4444', fontWeight: '800', fontFamily: fonts.extrabold, marginBottom: 3 }}>
                             {c.title}
                           </Text>
                           <Text style={{ fontSize: 10.5, color: colors.text, fontFamily: fonts.medium, lineHeight: 15.75, fontWeight: '500' }}>
@@ -671,7 +671,7 @@ export function InteractionsView() {
           style={{
             backgroundColor: colors.cardHi,
             borderWidth: 1,
-            borderColor: hasHigh ? 'rgba(251,113,133,0.32)' : colors.border,
+            borderColor: hasHigh ? 'rgba(239,68,68,0.32)' : colors.border,
             borderRadius: 16,
             paddingVertical: 15,
             paddingHorizontal: 16,
@@ -857,16 +857,16 @@ export function InteractionsView() {
                         {i.category === 'supplement' && (
                           <View
                             style={{
-                              backgroundColor: 'rgba(132,204,22,0.12)',
+                              backgroundColor: 'rgba(52,211,153,0.12)',
                               borderWidth: 1,
-                              borderColor: 'rgba(132,204,22,0.3)',
+                              borderColor: 'rgba(52,211,153,0.3)',
                               paddingVertical: 2.5,
                               paddingHorizontal: 6,
                               borderRadius: 4,
                             }}
                           >
                             <Text
-                              style={{ fontSize: 8.5, color: '#84cc16', fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.51, textTransform: 'uppercase' }}
+                              style={{ fontSize: 8.5, color: '#34d399', fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.51, textTransform: 'uppercase' }}
                             >
                               Supp
                             </Text>

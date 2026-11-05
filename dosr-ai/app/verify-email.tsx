@@ -220,7 +220,7 @@ export default function VerifyEmail() {
             {!!resender.error && (
               <Text
                 style={{
-                  color: '#fb7185',
+                  color: '#ef4444',
                   fontSize: 12,
                   fontWeight: '600',
                   marginTop: 12,

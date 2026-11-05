@@ -49,11 +49,11 @@ export const WHEEL_ITEMS: WheelItem[] = [
   { route: 'settings', l: 'Settings', c: '#a78bfa', ic: 'face' },
   { route: 'calc',     l: 'Calc',     c: '#10b981', ic: 'calc' },
   { route: 'history',  l: 'History',  c: '#f59e0b', ic: 'check' },
-  { route: 'sites',    l: 'Sites',    c: '#a855f7', ic: 'body' },
-  { route: 'safety',   l: 'Safety',   c: '#fb7185', ic: 'warn' },
-  { route: 'progress', l: 'Progress', c: '#84cc16', ic: 'trend' },
-  { route: 'labs',     l: 'Labs',     c: '#ef4444', ic: 'droplet' },
-  { route: 'food',     l: 'Nutrition', c: '#f97316', ic: 'flame' },
+  { route: 'sites',    l: 'Sites',    c: '#c4b5fd', ic: 'body' },
+  { route: 'safety',   l: 'Safety',   c: '#ef4444', ic: 'warn' },
+  { route: 'progress', l: 'Progress', c: '#34d399', ic: 'trend' },
+  { route: 'labs',     l: 'Labs',     c: '#dc2626', ic: 'droplet' },
+  { route: 'food',     l: 'Nutrition', c: '#fbbf24', ic: 'flame' },
 ];
 
 // ── Dial geometry ──────────────────────────────────────────────────────────

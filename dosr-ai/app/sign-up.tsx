@@ -370,7 +370,7 @@ export default function SignUp() {
                 {!!error && (
                   <Text
                     style={{
-                      color: '#fb7185',
+                      color: '#ef4444',
                       fontSize: 12.5,
                       fontWeight: '600',
                       marginTop: 14,

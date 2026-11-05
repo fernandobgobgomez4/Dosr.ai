@@ -964,12 +964,12 @@ export default function ProgressScreen() {
                         <Icon
                           name="trend"
                           size={11}
-                          color={trend < 0 ? '#10b981' : trend > 0 ? '#fb7185' : colors.mutedHi}
+                          color={trend < 0 ? '#10b981' : trend > 0 ? '#ef4444' : colors.mutedHi}
                         />
                         <Text
                           style={{
                             fontSize: 11,
-                            color: trend < 0 ? '#10b981' : trend > 0 ? '#fb7185' : colors.mutedHi,
+                            color: trend < 0 ? '#10b981' : trend > 0 ? '#ef4444' : colors.mutedHi,
                             fontWeight: '700',
                             fontFamily: fonts.mono,
                           }}

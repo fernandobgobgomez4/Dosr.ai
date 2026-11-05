@@ -14,7 +14,7 @@ import { fonts, TYPE } from '../../lib/theme';
 import { useDepth } from '../../lib/depth';
 import { MACROS, timeLabel, useNutrition } from '../../lib/nutritionPlan';
 
-const KCAL = '#f97316';
+const KCAL = '#f59e0b';
 
 export function PlateSummary() {
   const { colors } = useTheme();
@@ -78,7 +78,7 @@ export function PlateSummary() {
         <Pressable
           onPress={() => router.push('/more/quick-log' as never)}
           accessibilityLabel="Quick log a meal"
-          style={[styles.qbtn, { borderColor: 'rgba(249,115,22,0.35)', backgroundColor: 'rgba(249,115,22,0.1)' }]}
+          style={[styles.qbtn, { borderColor: 'rgba(245,158,11,0.35)', backgroundColor: 'rgba(245,158,11,0.1)' }]}
         >
           <Icon name="plus" size={14} color={KCAL} strokeWidth={2.6} />
           <Text style={[styles.qText, { color: KCAL }]}>Quick log</Text>

@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.semibold,
   },
   errorText: {
-    color: '#fb7185',
+    color: '#ef4444',
     fontSize: 12.5,
     fontWeight: '600',
     textAlign: 'center',

@@ -539,7 +539,7 @@ export function DemographicsSheet({
                     <Text
                       style={{
                         fontSize: 26,
-                        color: age < 18 ? '#fb7185' : colors.white,
+                        color: age < 18 ? '#ef4444' : colors.white,
                         fontWeight: '800',
                         fontFamily: fonts.extrabold,
                         letterSpacing: -0.78,
@@ -558,7 +558,7 @@ export function DemographicsSheet({
                 <AgeSlider
                   value={age}
                   onChange={setAge}
-                  accentColor={age < 18 ? '#fb7185' : colors.em}
+                  accentColor={age < 18 ? '#ef4444' : colors.em}
                   trackColor={colors.sub}
                 />
                 {age < 18 && (
@@ -567,21 +567,21 @@ export function DemographicsSheet({
                       marginTop: 8,
                       paddingVertical: 7,
                       paddingHorizontal: 10,
-                      backgroundColor: 'rgba(251,113,133,0.1)',
+                      backgroundColor: 'rgba(239,68,68,0.1)',
                       borderWidth: 1,
-                      borderColor: 'rgba(251,113,133,0.3)',
+                      borderColor: 'rgba(239,68,68,0.3)',
                       borderRadius: 8,
                       flexDirection: 'row',
                       alignItems: 'flex-start',
                       gap: 7,
                     }}
                   >
-                    <Icon name="warn" size={12} color="#fb7185" strokeWidth={2} />
+                    <Icon name="warn" size={12} color="#ef4444" strokeWidth={2} />
                     <Text
                       style={{
                         flex: 1,
                         fontSize: 10.5,
-                        color: '#fb7185',
+                        color: '#ef4444',
                         fontFamily: fonts.semibold,
                         fontWeight: '600',
                         lineHeight: 14.7,

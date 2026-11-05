@@ -38,10 +38,10 @@ const COMPOUND_COLORS = [
   '#a78bfa',
   '#22d3ee',
   '#fbbf24',
-  '#fb7185',
-  '#f97316',
-  '#84cc16',
-  '#3b82f6',
+  '#ef4444',
+  '#f59e0b',
+  '#34d399',
+  '#22d3ee',
 ];
 
 // Chart geometry (matches App.jsx:9310).

@@ -36,12 +36,12 @@ export const CATEGORIES: Category[] = [
   { id: 'steroid', l: 'Steroids', c: '#ef4444' },
   { id: 'glp1', l: 'GLP-1s', c: '#22d3ee' },
   { id: 'ai', l: 'AIs / SERMs', c: '#f59e0b' },
-  { id: 'prolactin', l: 'Prolactin', c: '#ec4899' },
-  { id: 'fgfr3', l: 'FGFR3', c: '#8b5cf6' },
-  { id: 'hormone', l: 'Hormones', c: '#fb923c' },
-  { id: 'medication', l: 'Medications', c: '#3b82f6' },
-  { id: 'vitamin', l: 'Vitamins', c: '#84cc16' },
-  { id: 'supplement', l: 'Supplements', c: '#06b6d4' },
+  { id: 'prolactin', l: 'Prolactin', c: '#ef4444' },
+  { id: 'fgfr3', l: 'FGFR3', c: '#a78bfa' },
+  { id: 'hormone', l: 'Hormones', c: '#f59e0b' },
+  { id: 'medication', l: 'Medications', c: '#22d3ee' },
+  { id: 'vitamin', l: 'Vitamins', c: '#34d399' },
+  { id: 'supplement', l: 'Supplements', c: '#22d3ee' },
   { id: 'other', l: 'Other', c: '#71717a' },
 ];
 

@@ -80,7 +80,7 @@ export const BLOODWORK_PANELS: Panel[] = [
     ],
   },
   {
-    id: 'cbc', label: 'CBC', color: '#fb7185', icon: 'chart',
+    id: 'cbc', label: 'CBC', color: '#ef4444', icon: 'chart',
     markers: [
       { id: 'hct', name: 'Hematocrit', unit: '%',    range: [38.3, 48.6], priority: true, alert: 'Hematocrit is above the typical range — often associated with TRT, and blood donation is a commonly discussed way to manage it; worth raising with your provider.' },
       { id: 'hgb', name: 'Hemoglobin', unit: 'g/dL', range: [13.5, 17.5] },
@@ -98,7 +98,7 @@ export const BLOODWORK_PANELS: Panel[] = [
     ],
   },
   {
-    id: 'thyroid', label: 'Thyroid', color: '#60a5fa', icon: 'spark',
+    id: 'thyroid', label: 'Thyroid', color: '#22d3ee', icon: 'spark',
     markers: [
       { id: 'tsh', name: 'TSH',        unit: 'μIU/mL', range: [0.4, 4.0] },
       { id: 'ft3', name: 'Free T3',    unit: 'pg/mL',  range: [2.0, 4.4] },
@@ -107,7 +107,7 @@ export const BLOODWORK_PANELS: Panel[] = [
     ],
   },
   {
-    id: 'vitamins', label: 'Vitamins', color: '#84cc16', icon: 'pill',
+    id: 'vitamins', label: 'Vitamins', color: '#34d399', icon: 'pill',
     markers: [
       { id: 'vd',  name: 'Vitamin D',   unit: 'ng/mL', range: [30, 100] },
       { id: 'b12', name: 'Vitamin B12', unit: 'pg/mL', range: [200, 1100] },
@@ -140,7 +140,7 @@ export function markerStatus(value: number, range: MarkerRange): MarkerStatus {
 export function statusColor(s: MarkerStatus): string {
   if (s === 'ok') return '#10b981';
   if (s === 'borderline-low' || s === 'borderline-high') return '#fbbf24';
-  return '#fb7185';
+  return '#ef4444';
 }
 
 export function statusLabel(s: MarkerStatus): string {

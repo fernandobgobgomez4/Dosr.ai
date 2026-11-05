@@ -70,7 +70,7 @@ type SparklesProps = {
 export function Sparkles({
   count = 20,
   duration = 1500,
-  colors = ['#fbbf24', '#10b981', '#a855f7', '#ffffff'],
+  colors = ['#fbbf24', '#10b981', '#a78bfa', '#ffffff'],
 }: SparklesProps) {
   // Particle params are generated once per mount; re-mount the component to replay.
   const particles = useRef<ParticleData[] | undefined>(undefined);

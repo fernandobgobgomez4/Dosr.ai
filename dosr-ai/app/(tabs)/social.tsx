@@ -96,7 +96,7 @@ function PostMenuPopover({
         backgroundColor: pressed ? colors.sub : 'transparent',
       })}
     >
-      <Icon name={icon} size={14} color={danger ? '#fb7185' : colors.mutedHi} strokeWidth={2} />
+      <Icon name={icon} size={14} color={danger ? '#ef4444' : colors.mutedHi} strokeWidth={2} />
       <Text style={{ fontSize: 13, fontWeight: '600', fontFamily: fonts.semibold, color }}>
         {label}
       </Text>
@@ -127,7 +127,7 @@ function PostMenuPopover({
         >
           {row('Copy text', colors.text, 'file', onCopy)}
           <View style={{ height: 1, backgroundColor: colors.sub }} />
-          {row('Delete post', '#fb7185', 'x', onDelete, true)}
+          {row('Delete post', '#ef4444', 'x', onDelete, true)}
         </Animated.View>
       </Pressable>
     </Modal>
@@ -393,8 +393,8 @@ function PostCard({
           hitSlop={6}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
         >
-          <Icon name="heart" size={16} color={liked ? '#fb7185' : colors.mutedHi} filled={liked} />
-          <Text style={{ fontSize: 11.5, fontWeight: '600', fontFamily: fonts.mono, color: liked ? '#fb7185' : colors.mutedHi }}>
+          <Icon name="heart" size={16} color={liked ? '#ef4444' : colors.mutedHi} filled={liked} />
+          <Text style={{ fontSize: 11.5, fontWeight: '600', fontFamily: fonts.mono, color: liked ? '#ef4444' : colors.mutedHi }}>
             {post.likes + (liked ? 1 : 0)}
           </Text>
         </Pressable>
@@ -505,9 +505,9 @@ function PostCard({
                         hitSlop={5}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
                       >
-                        <Icon name="heart" size={11} color={cm.liked ? '#fb7185' : colors.mutedHi} filled={cm.liked} />
+                        <Icon name="heart" size={11} color={cm.liked ? '#ef4444' : colors.mutedHi} filled={cm.liked} />
                         <Text
-                          style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.mono, color: cm.liked ? '#fb7185' : colors.mutedHi }}
+                          style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.mono, color: cm.liked ? '#ef4444' : colors.mutedHi }}
                         >
                           {cm.likes || 0}
                         </Text>
@@ -574,9 +574,9 @@ function PostCard({
                                 hitSlop={5}
                                 style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2, paddingHorizontal: 4, paddingVertical: 2 }}
                               >
-                                <Icon name="heart" size={10} color={rp.liked ? '#fb7185' : colors.mutedHi} filled={rp.liked} />
+                                <Icon name="heart" size={10} color={rp.liked ? '#ef4444' : colors.mutedHi} filled={rp.liked} />
                                 <Text
-                                  style={{ fontSize: 9.5, fontWeight: '700', fontFamily: fonts.mono, color: rp.liked ? '#fb7185' : colors.mutedHi }}
+                                  style={{ fontSize: 9.5, fontWeight: '700', fontFamily: fonts.mono, color: rp.liked ? '#ef4444' : colors.mutedHi }}
                                 >
                                   {rp.likes || 0}
                                 </Text>
@@ -1122,9 +1122,9 @@ function TemplatesTab() {
                   hitSlop={5}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
                 >
-                  <Icon name="heart" size={13} color={isLiked ? '#fb7185' : colors.mutedHi} filled={isLiked} />
+                  <Icon name="heart" size={13} color={isLiked ? '#ef4444' : colors.mutedHi} filled={isLiked} />
                   <Text
-                    style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.mono, color: isLiked ? '#fb7185' : colors.mutedHi }}
+                    style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.mono, color: isLiked ? '#ef4444' : colors.mutedHi }}
                   >
                     {formatNum(c.likes)}
                   </Text>
