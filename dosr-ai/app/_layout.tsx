@@ -28,6 +28,7 @@ import { CelebrationProvider } from '../components/Celebration';
 import { MoreWheelProvider, MoreWheelOverlay } from '../components/MoreWheel';
 import { TourProvider, TourOverlay } from '../components/TourOverlay';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import { MilestoneMoments } from '../components/MilestoneMoments';
 import { Splash } from '../components/Splash';
 import { TabBar } from '../components/TabBar';
 import FirstDosePaywall from '../components/FirstDosePaywall';
@@ -322,6 +323,7 @@ function RootLayout() {
                           <MoreWheelOverlay />
                           <TourOverlay />
                           <RootPaywall />
+                          <MilestoneMoments />
                           <UpdateNudge ready={splashDone} />
                           <StartupGate />
                           <LegacyDataMigration />
