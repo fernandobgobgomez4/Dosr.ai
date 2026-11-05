@@ -59,7 +59,7 @@ const HERO: [string, number][] = [
 type TileKey = 'coach' | 'history' | 'stacks' | 'labs' | 'accent' | 'export';
 // The six tiles: [key, title, free cap, Pro].
 const TILES: [TileKey, string, string, string][] = [
-  ['coach', 'Coach', '2 A DAY', '100 A DAY'],
+  ['coach', 'Coach', '3 A DAY', '100 A DAY'],
   ['history', 'History', '30 DAYS', 'ALL OF IT'],
   ['stacks', 'Stacks', '2 STACKS', 'UNLIMITED'],
   ['labs', 'Bloodwork', '—', 'LOG + SCAN'],

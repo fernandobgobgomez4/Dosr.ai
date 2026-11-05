@@ -60,7 +60,9 @@ import { Icon, type IconName } from '../../components/Icon';
 
 // Free-tier AI Coach allowance: messages per local calendar day. Paid users are
 // unlimited and are never counted. (Locked product spec — do not change.)
-const FREE_DAILY_LIMIT = 2;
+// 3 a day (11-05, walkthrough #05): enough for a real answer and a follow-up.
+// The server allows twice this per UTC day (coach-reply FREE_COACH_DAILY_LIMIT).
+const FREE_DAILY_LIMIT = 3;
 
 // Local calendar day as 'YYYY-MM-DD'. Uses the device's LOCAL date (not UTC) so
 // the daily cap resets at the user's own midnight, not UTC midnight.
@@ -372,7 +374,7 @@ export default function AssistantScreen() {
   // gate because setAiCoachConsent(true) hasn't committed to state yet (same
   // reasoning as bloodwork's acceptScanConsent → startPhotoScan).
   const deliverMessage = async (text: string) => {
-    // ── Free-tier daily cap: 2 messages per local day. Paid users are unlimited
+    // ── Free-tier daily cap: 3 messages per local day. Paid users are unlimited
     // and never touch the counter. A stored date that isn't today counts as 0. ──
     const today = todayStr();
     const usedToday = !isPaid && dailyCount.date === today ? dailyCount.count : 0;

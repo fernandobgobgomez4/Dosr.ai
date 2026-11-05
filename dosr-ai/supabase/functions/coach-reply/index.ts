@@ -81,12 +81,12 @@ const COACH_DAILY_LIMIT = 30;
 // off-by-two and isn't. The client counts days by the user's LOCAL midnight
 // (app/more/assistant.tsx: localDateStr) while ai_usage is keyed on current_date,
 // which is UTC. One UTC day overlaps at most two local days, so an honest free
-// user who takes their 2 messages late on local day N and 2 more early on local
-// day N+1 legitimately produces 4 requests inside a single UTC day. Setting this
-// to 2 would block real users every evening, in whatever timezone is furthest
+// user who takes their 3 messages late on local day N and 3 more early on local
+// day N+1 legitimately produces 6 requests inside a single UTC day (the app's
+// FREE_DAILY_LIMIT is 3 since 11-05). Setting this to 3 would block real users every evening, in whatever timezone is furthest
 // behind UTC — the failure would look random and land hardest on the Americas.
-// 4 is the smallest value that cannot punish honest local-day usage.
-const FREE_COACH_DAILY_LIMIT = 4;
+// 6 (2 x the app's 3) is the smallest value that cannot punish honest local-day usage.
+const FREE_COACH_DAILY_LIMIT = 6;
 
 // PRO = 100, deliberately not "unlimited" and deliberately not higher.
 // A coach message costs ~$0.02; a subscriber nets ~$8.49 after Apple's cut, so
