@@ -1,0 +1,50 @@
+# Weekly encrypted Supabase backup (research 07 S1: the Free plan has no
+# automatic backups). Dumps roles, schema and data with the Supabase CLI,
+# encrypts them with a passphrase, and keeps them as a run artifact for 30 days
+# (old copies age out, so deleted accounts don't live forever in backups).
+#
+# Secrets (repo Settings -> Secrets and variables -> Actions):
+#   SUPABASE_DB_URL     Session pooler connection string, password filled in
+#   BACKUP_PASSPHRASE   long random phrase, kept in a password manager
+#
+# Restore check (Git Bash, after downloading + unzipping the artifact):
+#   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in dosr-ai-db-DATE.tgz.enc -out backup.tgz
+#   tar xzf backup.tgz   -> backup/roles.sql, schema.sql, data.sql
+name: Supabase weekly backup
+on:
+  schedule:
+    - cron: '23 8 * * 0' # Sundays 08:23 UTC
+  workflow_dispatch:
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Dump roles, schema and data
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DB_URL" ]; then echo "::error::SUPABASE_DB_URL secret is missing"; exit 1; fi
+          mkdir backup
+          supabase db dump --db-url "$DB_URL" -f backup/roles.sql --role-only
+          supabase db dump --db-url "$DB_URL" -f backup/schema.sql
+          supabase db dump --db-url "$DB_URL" -f backup/data.sql --use-copy --data-only
+          ls -la backup
+          tar czf backup.tgz backup
+      - name: Encrypt
+        env:
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "$PASS" ]; then echo "::error::BACKUP_PASSPHRASE secret is missing"; exit 1; fi
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in backup.tgz -out "dosr-ai-db-$(date -u +%F).tgz.enc" -pass env:PASS
+          rm -rf backup backup.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dosr-ai-db-${{ github.run_id }}
+          path: dosr-ai-db-*.tgz.enc
+          retention-days: 30
+          if-no-files-found: error
