@@ -13,19 +13,21 @@ import { localDateStr } from '../../lib/dates';
 import { useAppData } from '../../lib/AppDataContext';
 import { useRecordDose } from '../../lib/useRecordDose';
 import { useWinFeedback } from '../../components/winFeedback';
-import { useProgress } from '../../lib/progress/useProgress';
+import { useProgress, dayOffset } from '../../lib/progress/useProgress';
 import { BLADE_ORDER, statusWord, type BladeId } from '../../lib/progress/score';
 import { BLADE_BLURB, FIX_LABEL, FOCUS_TIP } from '../../lib/progress/copy';
 import { BladeGlyph, BLADE_NAME, bladeColor } from '../../components/progress/Shutter';
 import { BodyChart, ConsistencyChart, FuelChart, HealthChart, RecoveryChart, StrengthChart } from '../../components/progress/BladeCharts';
-import { CheckInSheet, PastWeighInSheet, PSheet } from '../../components/progress/Sheets';
+import { BodyMeasuresSheet, CheckInSheet, PastWeighInSheet, PSheet } from '../../components/progress/Sheets';
+import { DemographicsSheet } from '../../components/DemographicsSheet';
+import { useBodyMeasures } from '../../lib/progress/checkins';
 import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
 import { LogModal } from '../../components/LogModal';
 import { BPSheet } from '../../components/BPSheet';
 import { DatePickerField } from '../../components/DatePickerField';
 import type { LiftSession } from '../../lib/lifts';
 
-type Fix = null | 'weigh' | 'lift' | 'meal' | 'checkin' | 'dose' | 'bp';
+type Fix = null | 'weigh' | 'lift' | 'meal' | 'checkin' | 'dose' | 'bp' | 'measures' | 'stats';
 
 export default function BladePage() {
   const { colors } = useTheme();
@@ -45,9 +47,22 @@ export default function BladePage() {
   const isFocus = P.now.focus === id;
   const word = !on ? 'Not tracked' : b.state === 'stale' ? 'Out of date' : statusWord(b.score!);
   const lastCheck = P.checkins[P.checkins.length - 1];
+  const { measures } = useBodyMeasures();
+
+  // Body-fat estimate (US Navy tape method): what it still needs, in order.
+  const demo = app.demographics;
+  const female = demo?.gender === 'female';
+  const hasWaist = P.checkins.some((x) => x.waistIn);
+  const neckOld = !!measures.neckDate && measures.neckDate < dayOffset(P.input.today!, -90);
+  const bf: { value: string | null; line: string; action: string | null; go: Fix } =
+    !demo?.heightCm || !demo?.gender ? { value: null, line: 'Needs your height and sex.', action: 'Add height and sex', go: 'stats' }
+    : !hasWaist ? { value: null, line: 'Needs a waist measurement. Add it at a check-in.', action: 'Do a check-in', go: 'checkin' }
+    : !measures.neckIn || (female && !measures.hipsIn) ? { value: null, line: female ? 'Needs your neck and hips.' : 'Needs your neck.', action: female ? 'Add neck and hips' : 'Add neck', go: 'measures' }
+    : P.signals.bodyFat == null ? { value: null, line: 'Those numbers don’t add up. Check your measurements.', action: 'Update measurements', go: 'measures' }
+    : { value: `${P.signals.bodyFat.toFixed(1)}%`, line: neckOld ? 'Neck measured over 3 months ago.' : 'US Navy tape method · usually within a few percent of a scan.', action: neckOld ? 'Re-measure' : 'Update measurements', go: 'measures' };
 
   const fixes: { label: string; go: Fix }[] =
-    id === 'body' ? [{ label: FIX_LABEL.body, go: 'weigh' }, { label: 'Update waist (check-in)', go: 'checkin' }]
+    id === 'body' ? [{ label: FIX_LABEL.body, go: 'weigh' }, { label: 'Update waist (check-in)', go: 'checkin' }, { label: female ? 'Update neck and hips' : 'Update neck', go: 'measures' }]
     : id === 'strength' ? [{ label: FIX_LABEL.strength, go: 'lift' }]
     : id === 'fuel' ? [{ label: FIX_LABEL.fuel, go: 'meal' }]
     : id === 'recovery' ? [{ label: P.checkedInThisWeek ? 'Edit this week’s check-in' : 'Do this week’s check-in', go: 'checkin' }]
@@ -104,6 +119,21 @@ export default function BladePage() {
           {id === 'health' && <HealthChart input={P.input} />}
         </View>
 
+        {id === 'body' && (
+          <View style={[s.card, { backgroundColor: colors.card, borderColor: neckOld ? colors.amberLine : colors.border }]}>
+            <View style={s.rowBetween}>
+              <Text style={[s.kicker, { color: colors.mutedHi }]}>BODY-FAT ESTIMATE</Text>
+              {bf.value && <Text style={{ color: colors.white, fontFamily: fonts.mono, fontSize: 22, fontWeight: '700' }}>{bf.value}</Text>}
+            </View>
+            <Text style={[s.body, { color: neckOld ? colors.amber : colors.mutedHi }]}>{bf.line}</Text>
+            {bf.action && (
+              <Pressable onPress={() => { haptic('light'); setFix(bf.go); }} hitSlop={6} style={{ alignSelf: 'flex-start', marginTop: 8 }}>
+                <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontSize: 13.5 }}>{bf.action} ›</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
+
         {on && b.parts.length > 0 && (
           <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.border, gap: 12 }]}>
             <Text style={[s.kicker, { color: colors.mutedHi }]}>WHAT THE SCORE IS MADE OF</Text>
@@ -147,6 +177,8 @@ export default function BladePage() {
       {fix === 'weigh' && <PastWeighInSheet onClose={() => setFix(null)} />}
       {fix === 'checkin' && <CheckInSheet last={lastCheck} onSave={P.saveCheckIn} onClose={() => setFix(null)} />}
       {fix === 'bp' && <BPSheet onClose={() => setFix(null)} />}
+      {fix === 'measures' && <BodyMeasuresSheet onClose={() => setFix(null)} />}
+      {fix === 'stats' && <DemographicsSheet initial={demo} onClose={() => setFix(null)} onSave={(d) => { app.setDemographics(d); setFix(null); }} />}
       {fix === 'lift' && (
         <LogLiftSheet
           unitSystem={app.unitSystem}

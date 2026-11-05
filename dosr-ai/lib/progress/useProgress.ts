@@ -81,7 +81,7 @@ export function useProgress() {
     const topLift = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
     const best = (from: number, to: number) => Math.max(0, ...input.lifts.filter((s) => s.exerciseId === topLift && s.date > dayOffset(today, -to) && s.date <= dayOffset(today, -from)).map((s) => sessionBest1RM(s.sets)));
     const liftNow = topLift ? best(0, 28) : 0, lift90 = topLift ? best(76, 104) : 0;
-    const bf = navyBodyFat(input.sex, heightIn || 0, lastWaist ?? undefined, measures.neckIn, measures.hipsIn);
+    const bf = !app.demographics?.gender ? null : navyBodyFat(input.sex, heightIn || 0, lastWaist ?? undefined, measures.neckIn, measures.hipsIn);
     return {
       rate: rate != null && input.weights.length >= 6 ? rate : null,
       whtr: lastWaist && heightIn ? lastWaist / heightIn : null,

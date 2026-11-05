@@ -100,6 +100,8 @@ export function ratePctPerWeek(weights: { date: string; kg: number }[], today: s
 const PACE: Record<Goal, (r: number) => number> = {
   // r = % body weight per week (negative = losing)
   fat: (r) => lerp(-r, [[-0.25, 0], [0, 40], [0.5, 100], [1.0, 100], [1.5, 40], [2.0, 0]]),
+  // Muscle gain zone 0.25–0.5%/wk: Iraki, Fitschen, Espinar & Helms, Sports 2019 (doi 10.3390/sports7070154),
+  // novice/intermediate; ~0.25% for advanced. Verified against the paper 11-05.
   muscle: (r) => lerp(r, [[-0.5, 0], [-0.25, 40], [0.25, 100], [0.5, 100], [1.0, 40], [1.5, 0]]),
   maintain: (r) => lerp(Math.abs(r), [[0.15, 100], [0.65, 40], [1.0, 0]]),
 };

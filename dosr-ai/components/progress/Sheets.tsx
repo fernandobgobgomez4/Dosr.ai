@@ -14,6 +14,7 @@ import { localDateStr } from '../../lib/dates';
 import { useWinFeedback } from '../winFeedback';
 import { FEEL_LABEL, SIGNAL_INFO, type SignalId, BLADE_BLURB } from '../../lib/progress/copy';
 import { BLADE_ORDER, type CheckIn, type Feel } from '../../lib/progress/score';
+import { useBodyMeasures } from '../../lib/progress/checkins';
 import { BladeGlyph, BLADE_NAME } from './Shutter';
 
 const LB = 2.20462;
@@ -188,6 +189,42 @@ export function PastWeighInSheet({ onClose }: { onClose: () => void }) {
         <Field label="WEIGHT" unit={imp ? 'lb' : 'kg'} value={w} onChange={setW} placeholder="—" />
       </View>
       <PrimaryBtn label="Save weigh-in" on={ok} onPress={() => { saveWeight(kg!, date); haptic('success'); win.small({ title: 'Weigh-in added', body: date }); onClose(); }} />
+    </PSheet>
+  );
+}
+
+/** Neck (everyone) and hips (women): the tape numbers the body-fat estimate needs. Asked once, re-asked every 3 months. */
+export function BodyMeasuresSheet({ onClose }: { onClose: () => void }) {
+  const { colors } = useTheme();
+  const { unitSystem, demographics } = useAppData();
+  const { measures, setNeck, setHips } = useBodyMeasures();
+  const win = useWinFeedback();
+  const imp = unitSystem === 'imperial';
+  const female = demographics?.gender === 'female';
+  const show = (v?: number) => (v ? (imp ? v : v * 2.54).toFixed(1) : '');
+  const [neck, setNeckTxt] = useState(show(measures.neckIn));
+  const [hips, setHipsTxt] = useState(show(measures.hipsIn));
+  const toIn = (t: string) => { const v = parseFloat(t); return v > 0 ? (imp ? v : v / 2.54) : null; };
+  const n = toIn(neck), h = toIn(hips);
+  const okN = n != null && n > 9 && n < 30;
+  const okH = !female || (h != null && h > 25 && h < 80);
+  const save = () => {
+    setNeck(Math.round(n! * 10) / 10);
+    if (female && h != null) setHips(Math.round(h * 10) / 10);
+    haptic('success');
+    win.small({ title: 'Measurements saved', body: 'Body-fat estimate updated' });
+    onClose();
+  };
+  return (
+    <PSheet title="Body measurements" sub={female ? 'Neck and hips. With your waist and height, they give a body-fat estimate.' : 'Your neck. With your waist and height, it gives a body-fat estimate.'} onClose={onClose}>
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+        <Field label="NECK" unit={imp ? 'in' : 'cm'} value={neck} onChange={setNeckTxt} placeholder="—" />
+        {female && <Field label="HIPS" unit={imp ? 'in' : 'cm'} value={hips} onChange={setHipsTxt} placeholder="—" />}
+      </View>
+      <Text style={[s.hint, { color: colors.muted }]}>Neck: just below the Adam’s apple, tape sloping slightly down to the front.{female ? ' Hips: around the widest part.' : ''} Stand relaxed, tape snug but not pressing.</Text>
+      {((neck && !okN) || (female && hips && !okH)) ? <Text style={[s.hint, { color: colors.amber }]}>That number looks off. Check the unit.</Text> : null}
+      <PrimaryBtn label="Save" on={okN && okH} onPress={save} />
+      <Text style={[s.hint, { color: colors.muted, marginTop: 10 }]}>We’ll ask again in 3 months. Stays on your phone.</Text>
     </PSheet>
   );
 }
