@@ -56,6 +56,7 @@ import { emitTourEvent, isTourEventsActive } from '../lib/tourEvents';
 import { registerTourRemeasureHandler, registerTourTarget } from '../lib/tourTargets';
 import { useTourFlags } from '../lib/tourFlags';
 import { SOCIAL_ENABLED } from '../lib/featureFlags';
+import { fonts } from '../lib/theme';
 
 export type MascotPose =
   | 'idle'
@@ -757,6 +758,8 @@ export function MascotCorner() {
     };
   }, [measureCorner]);
 
+  // Set before the early return so the hook order never changes.
+  const shrugging = useRef(false);
   if (hidden) return null;
 
   const onTap = () => {
@@ -767,16 +770,24 @@ export function MascotCorner() {
       dismissBubble();
       return;
     }
-    // Sulking on Home: taps get a shrug until something is logged.
-    if (onHome && panda?.sulking) {
-      panda.shrug();
-      return;
-    }
     // While the tour runs, the tap's job is completing the gate; the tour
     // owns navigation, so skip the Coach push (no sub-second screen flash,
     // and the free tier's coach surface is never opened by the tour).
     if (isTourEventsActive()) return;
-    router.push({ pathname: '/more/assistant', params: { from: 'panda' } });
+    const openCoach = () => router.push({ pathname: '/more/assistant', params: { from: 'panda' } });
+    // Sulking on Home: he shrugs, then opens the coach anyway. The sulk used to
+    // swallow every tap until something was logged, so the coach felt frozen (11-04).
+    if (onHome && panda?.sulking) {
+      if (shrugging.current) return;
+      shrugging.current = true;
+      panda.shrug();
+      setTimeout(() => {
+        shrugging.current = false;
+        openCoach();
+      }, 900);
+      return;
+    }
+    openCoach();
   };
 
   return (
@@ -844,6 +855,7 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     lineHeight: 17,
     fontWeight: '500',
+    fontFamily: fonts.medium,
   },
   bubbleTail: {
     position: 'absolute',
