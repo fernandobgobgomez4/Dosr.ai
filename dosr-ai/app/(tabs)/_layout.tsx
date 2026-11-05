@@ -34,7 +34,7 @@ const TAB_INDEX: Record<string, number> = {
   '/': 0,
   '/social': 1,
   '/library': 2,
-  '/profile': 3,
+  '/progress': 3,
 };
 
 // Wraps every tab screen (via the navigator's screenLayout). Runs the enter
@@ -157,7 +157,7 @@ export default function TabsLayout() {
             }}
           />
           <Tabs.Screen name="library" options={{ title: 'Library' }} />
-          <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
+          <Tabs.Screen name="progress" options={{ title: 'Progress' }} />
         </Tabs>
       </Animated.View>
       {/* Visible during the tour too (defect 7) — step 11's gate is a tap on

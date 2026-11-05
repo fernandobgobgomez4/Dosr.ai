@@ -1,0 +1,45 @@
+// History's two sections (11-05 wheel rework): the History wedge now covers
+// everything you've logged about your body — Doses (app/more/history.tsx) and
+// Safety (symptoms + interactions, app/more/safety.tsx), which lost its own
+// wedge. Two big text tabs with an underline, so it reads as a section switch,
+// distinct from each screen's own pill strip underneath.
+import React from 'react';
+import { Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Pressable } from './Pressable';
+import { useTheme } from '../lib/ThemeContext';
+import { fonts } from '../lib/theme';
+import { haptic } from '../lib/haptics';
+
+const SECTIONS = [
+  { id: 'doses', l: 'Doses', route: '/more/history' },
+  { id: 'safety', l: 'Safety', route: '/more/safety' },
+] as const;
+
+export function HistorySwitch({ active }: { active: 'doses' | 'safety' }) {
+  const { colors } = useTheme();
+  const router = useRouter();
+  return (
+    <View style={{ flexDirection: 'row', gap: 22, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+      {SECTIONS.map((s) => {
+        const on = s.id === active;
+        return (
+          <Pressable
+            key={s.id}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            hitSlop={8}
+            onPress={() => {
+              if (on) return;
+              haptic('tick');
+              router.replace(s.route as never);
+            }}
+            style={{ paddingVertical: 10, borderBottomWidth: 2, borderBottomColor: on ? colors.em : 'transparent', marginBottom: -1 }}
+          >
+            <Text style={{ fontSize: 15, fontFamily: fonts.semibold, fontWeight: '600', color: on ? colors.white : colors.mutedHi }}>{s.l}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}

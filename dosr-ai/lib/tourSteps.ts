@@ -98,9 +98,9 @@ export const TOUR_STEPS: TourStep[] = [
     pose: 'explaining',
     route: '/more/calc',
   },
-  // 5 — GATE: second wheel release → Progress.
+  // 5 — GATE: second wheel release → Lifts (Progress became a tab 11-05).
   {
-    body: 'Same move again, different wedge — this time pull to Progress.',
+    body: 'Same move again, different wedge — this time pull to Lifts.',
     pose: 'encouraging',
     target: 'tab:more',
     label: 'MORE',
@@ -108,15 +108,15 @@ export const TOUR_STEPS: TourStep[] = [
     dockOverride: 'top',
     gate: {
       event: 'wheel:released',
-      match: ({ route }) => route === 'progress',
-      hint: 'Hold More, drag to Progress, release',
+      match: ({ route }) => route === 'training',
+      hint: 'Hold More, drag to Lifts, release',
     },
   },
-  // 6 — Progress.
+  // 6 — Lifts.
   {
-    body: 'Progress charts your weight and lifts over time, right beside your dose history.',
+    body: 'Lifts is your training — this week, your tracked lifts and every session. Progress has its own tab at the bottom.',
     pose: 'explaining',
-    route: '/more/progress',
+    route: '/more/training',
   },
   // 7 — Home: streak flame. Fresh accounts may have no flame — the target
   // registers only while it renders, and the 2s fallback keeps this step
@@ -234,11 +234,11 @@ export const TOUR_STEPS: TourStep[] = [
     pose: 'explaining',
     route: '/more/food',
   },
-  // 16 — Profile: wrap up.
+  // 16 — Progress: wrap up (Profile moved into the wheel as "You" 11-05).
   {
-    body: 'That’s the tour. This is your Profile — stats, goals, and settings. I’ll be in the corner.',
+    body: 'That’s the tour. This is Progress — where your results add up. Your profile and settings live under You on the wheel. I’ll be in the corner.',
     pose: 'celebrating',
-    route: '/profile',
+    route: '/progress',
   },
 ];
 

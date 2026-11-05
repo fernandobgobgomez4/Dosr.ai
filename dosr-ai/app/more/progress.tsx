@@ -636,7 +636,17 @@ function WeightSheet({
 }
 
 // ── Screen ───────────────────────────────────────────────────────────────────
-export default function ProgressScreen() {
+// Since 11-05 (wheel rework) this one screen serves three places:
+//   'tab'    — the Progress tab: body (weight, photos). No back button.
+//   'lifts'  — the Lifts wedge on the More wheel: your training, lifts only.
+//   'legacy' — /more/progress, both, kept so old links and the tour still land.
+export type ProgressMode = 'tab' | 'lifts' | 'legacy';
+
+export default function ProgressRoute() {
+  return <ProgressScreen mode="legacy" />;
+}
+
+export function ProgressScreen({ mode }: { mode: ProgressMode }) {
   const { colors } = useTheme();
   const { say } = useMascot();
   const win = useWinFeedback();
@@ -652,7 +662,7 @@ export default function ProgressScreen() {
 
   // Lifts is the tab people come here for, so it's first and where Progress
   // opens (cofounder feedback 2026-09-28). Nothing routes here expecting Body.
-  const [tab, setTab] = useState<'body' | 'lifts'>('lifts');
+  const [tab, setTab] = useState<'body' | 'lifts'>(mode === 'tab' ? 'body' : 'lifts');
   const [probeIdx, setProbeIdx] = useState<number | null>(null);
   const [showWeightModal, setShowWeightModal] = useState(false);
   const [showLiftLog, setShowLiftLog] = useState(false);
@@ -782,7 +792,8 @@ export default function ProgressScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Screen header — centered per user request (web is left-aligned). */}
-        <View style={{ position: 'relative', marginBottom: 2 }}>
+        <View style={{ position: 'relative', marginBottom: 2, minHeight: mode === 'tab' ? 0 : 36 }}>
+          {mode !== 'tab' && (
           <Pressable
             onPress={() => router.back()}
             hitSlop={6}
@@ -804,6 +815,7 @@ export default function ProgressScreen() {
           >
             <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
           </Pressable>
+          )}
           <Text
             style={{
               fontSize: 11,
@@ -815,7 +827,7 @@ export default function ProgressScreen() {
               textAlign: 'center',
             }}
           >
-            How you&apos;re doing
+            {mode === 'lifts' ? 'Your training' : 'How you’re doing'}
           </Text>
           <Text
             style={{
@@ -829,11 +841,12 @@ export default function ProgressScreen() {
               textAlign: 'center',
             }}
           >
-            Progress
+            {mode === 'lifts' ? 'Lifts' : 'Progress'}
           </Text>
         </View>
 
-        {/* Tab strip */}
+        {/* Tab strip — only on the legacy combined screen; the tab and the wedge each show one side. */}
+        {mode === 'legacy' && (
         <View
           style={{
             flexDirection: 'row',
@@ -889,6 +902,7 @@ export default function ProgressScreen() {
             );
           })}
         </View>
+        )}
 
         <Animated.View key={tab} entering={FadeIn.duration(280)} style={{ gap: 12 }}>
           {tab === 'body' && (

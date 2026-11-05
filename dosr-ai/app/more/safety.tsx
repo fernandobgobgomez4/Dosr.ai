@@ -37,6 +37,7 @@ import {
   type Symptom,
   type SymptomEntry,
 } from '../../lib/symptoms';
+import { HistorySwitch } from '../../components/HistorySwitch';
 import { Icon, type IconName } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
 import { InteractionsView } from '../../components/InteractionsView';
@@ -1315,7 +1316,7 @@ export default function SymptomsScreen() {
                 textTransform: 'uppercase',
               }}
             >
-              Health
+              History
             </Text>
             <Text
               style={{
@@ -1332,6 +1333,8 @@ export default function SymptomsScreen() {
             </Text>
           </View>
         </View>
+
+        <HistorySwitch active="safety" />
 
         {/* Symptoms / Interactions tab strip */}
         <View

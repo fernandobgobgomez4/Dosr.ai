@@ -57,6 +57,12 @@ import { registerTourRemeasureHandler, registerTourTarget } from '../lib/tourTar
 import { useTourFlags } from '../lib/tourFlags';
 import { SOCIAL_ENABLED } from '../lib/featureFlags';
 import { fonts } from '../lib/theme';
+import { Icon } from './Icon';
+import { usePersistentState } from '../lib/storage';
+import { scopedKey, useLocalUserId } from '../lib/localUserId';
+import { useProfile } from '../lib/profile';
+import { weekDay } from '../lib/firstWeek';
+import { localDateStr } from '../lib/dates';
 
 export type MascotPose =
   | 'idle'
@@ -716,7 +722,7 @@ export function useHideMascotCorner(on: boolean) {
 export function MascotCorner() {
   const hiddenByView = useSyncExternalStore(subscribeViewHides, () => viewHides > 0);
   const { colors } = useTheme();
-  const { bubble, dismissBubble } = useMascot();
+  const { bubble, dismissBubble, say } = useMascot();
   const router = useRouter();
   const pathname = usePathname();
   const tour = useTourFlags();
@@ -731,6 +737,14 @@ export function MascotCorner() {
     return () => [a, b, c, d].forEach((x) => x.remove());
   }, []);
   const onHome = pathname === '/';
+  // The panda IS the coach, but nothing said so (walkthrough, 11-05). Until they
+  // open the coach once: a small chat badge on him, and in their first week one
+  // line a day on Home. Both go away for good after the first open.
+  const { userId } = useLocalUserId();
+  const [coachFound, setCoachFound, coachFoundHydrated] = usePersistentState<boolean>(scopedKey('coachDiscovered', userId), false);
+  const [hintDay, setHintDay, hintDayHydrated] = usePersistentState<string>(scopedKey('coachHintDay', userId), '');
+  const [profile] = useProfile();
+  const firstWeek = weekDay(profile?.openedAt ?? null) !== null;
   // One mascot on screen, ever (TOUR_SPEC_V2 §2.1): while the tour runs the
   // card's jar is the mascot — the corner hides, EXCEPT on the corner-mascot
   // step, where the corner is the hole's subject and the card jar hides.
@@ -758,6 +772,16 @@ export function MascotCorner() {
     };
   }, [measureCorner]);
 
+  const today = localDateStr();
+  useEffect(() => {
+    if (!onHome || hidden || !coachFoundHydrated || !hintDayHydrated || coachFound || !firstWeek || hintDay === today) return;
+    const t = setTimeout(() => {
+      setHintDay(today);
+      say('Tap me anytime to ask your coach.');
+    }, 6000);
+    return () => clearTimeout(t);
+  }, [onHome, hidden, coachFoundHydrated, hintDayHydrated, coachFound, firstWeek, hintDay, today, setHintDay, say]);
+
   // Set before the early return so the hook order never changes.
   const shrugging = useRef(false);
   if (hidden) return null;
@@ -774,7 +798,10 @@ export function MascotCorner() {
     // owns navigation, so skip the Coach push (no sub-second screen flash,
     // and the free tier's coach surface is never opened by the tour).
     if (isTourEventsActive()) return;
-    const openCoach = () => router.push({ pathname: '/more/assistant', params: { from: 'panda' } });
+    const openCoach = () => {
+      if (!coachFound) setCoachFound(true);
+      router.push({ pathname: '/more/assistant', params: { from: 'panda' } });
+    };
     // Sulking on Home: he shrugs, then opens the coach anyway. The sulk used to
     // swallow every tap until something was logged, so the coach felt frozen (11-04).
     if (onHome && panda?.sulking) {
@@ -815,6 +842,11 @@ export function MascotCorner() {
         >
           {/* Sweatband off until Alex's DOSR-AI headband art lands (10-29); it read as a stray accent strip. */}
           <PandaFigure home={onHome} sweatband={false} />
+          {coachFoundHydrated && !coachFound && (
+            <View pointerEvents="none" style={[styles.chatBadge, { backgroundColor: colors.em, borderColor: colors.bg }]}>
+              <Icon name="msg" size={11} color="#04110b" strokeWidth={2.6} />
+            </View>
+          )}
         </Pressable>
       </View>
     </View>
@@ -866,6 +898,18 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
     borderBottomWidth: 1,
     transform: [{ rotate: '45deg' }],
+  },
+  // "Tap to talk": top-right of the panda, like a message badge on an app icon.
+  chatBadge: {
+    position: 'absolute',
+    top: -2,
+    right: 2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   mascotBtn: {
     minWidth: 84,

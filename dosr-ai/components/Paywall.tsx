@@ -45,7 +45,7 @@ const SUBHEADLINE =
 //   Compounds ...... app/(tabs)/library.tsx (FREE_CUSTOM_COMPOUND_LIMIT)
 //   History ........ app/more/history.tsx (FREE_HISTORY_DAYS)
 //   Accent colors .. app/more/settings.tsx (accent picker)
-//   Export ......... app/(tabs)/profile.tsx (CSV + JSON)
+//   Export ......... app/more/profile.tsx (CSV + JSON)
 const FEATURES = [
   'Unlimited AI Coach',
   'Unlimited bloodwork records',

@@ -45,13 +45,17 @@ export type WheelItem = { route: string; l: string; c: string; ic: IconName };
 
 // 8 tools, clockwise from top. Vibrant palette lifted from the web build so the
 // neon outline + glow read brightly against the dark wedge bodies.
+// 11-05 rework: Settings -> You (Profile, with Settings inside), Safety -> Lifts
+// (symptoms moved into History as its second tab), Progress -> Cycle (Progress
+// became a tab). Each new wedge keeps the old one's slot so muscle memory holds.
+// Cycle holds slot 6 for Social when it launches (Cycle then moves into Stacks).
 export const WHEEL_ITEMS: WheelItem[] = [
-  { route: 'settings', l: 'Settings', c: '#a78bfa', ic: 'face' },
+  { route: 'profile',  l: 'You',      c: '#a78bfa', ic: 'user' },
   { route: 'calc',     l: 'Calc',     c: '#10b981', ic: 'calc' },
   { route: 'history',  l: 'History',  c: '#f59e0b', ic: 'check' },
   { route: 'sites',    l: 'Sites',    c: '#c4b5fd', ic: 'body' },
-  { route: 'safety',   l: 'Safety',   c: '#ef4444', ic: 'warn' },
-  { route: 'progress', l: 'Progress', c: '#34d399', ic: 'trend' },
+  { route: 'training', l: 'Lifts',    c: '#22d3ee', ic: 'activity' },
+  { route: 'cycle',    l: 'Cycle',    c: '#34d399', ic: 'rotate' },
   { route: 'labs',     l: 'Labs',     c: '#dc2626', ic: 'droplet' },
   { route: 'food',     l: 'Nutrition', c: '#fbbf24', ic: 'flame' },
 ];

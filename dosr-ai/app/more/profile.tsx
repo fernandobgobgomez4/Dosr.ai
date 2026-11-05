@@ -798,6 +798,49 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 100, gap: 13 }}>
+        {/* Back + Settings. Since 11-05 Profile is the wheel's "You" wedge (Progress
+            took its tab), and Settings, which lost its own wedge, opens from here. */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              backgroundColor: colors.sub,
+              borderWidth: 1,
+              borderColor: colors.border,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
+          </Pressable>
+          <Pressable
+            onPress={() => router.push('/more/settings' as never)}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              height: 36,
+              paddingHorizontal: 12,
+              borderRadius: 10,
+              backgroundColor: colors.sub,
+              borderWidth: 1,
+              borderColor: colors.border,
+            }}
+          >
+            <Icon name="face" size={14} color={colors.mutedHi} strokeWidth={2} />
+            <Text style={{ fontSize: 13, fontFamily: fonts.semibold, fontWeight: '600', color: colors.text }}>Settings</Text>
+          </Pressable>
+        </View>
+
         {/* Header — left-aligned per the web original */}
         <View style={{ marginBottom: 2 }}>
           <Text
@@ -810,7 +853,7 @@ export default function ProfileScreen() {
               textTransform: 'uppercase',
             }}
           >
-            Account
+            You
           </Text>
           <Text
             style={{

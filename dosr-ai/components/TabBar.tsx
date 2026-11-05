@@ -1,4 +1,5 @@
-// Custom bottom tab bar — five slots: Home · Learn · More · Library · Profile.
+// Custom bottom tab bar — five slots: Home · Learn · More · Library · Progress
+// (Progress took Profile's slot 11-05; Profile is the wheel's "You" wedge).
 // All five tabs are flush. The More button is visually identical to the outer
 // four (no circle, no raise, same muted face icon).
 //
@@ -89,8 +90,8 @@ export function TabBar() {
         ? 'social'
         : pathname === '/library'
           ? 'library'
-          : pathname === '/profile'
-            ? 'profile'
+          : pathname === '/progress'
+            ? 'progress'
             : null;
 
   const layout = useMemo<WheelLayout>(
@@ -438,15 +439,16 @@ export function TabBar() {
           },
           activeName === 'library',
         )}
+        {/* Progress took Profile's slot (11-05); Profile is the wheel's "You" wedge. */}
         {tabButton(
-          'profile',
-          'Profile',
-          'user',
+          'progress',
+          'Progress',
+          'trend',
           () => {
             haptic('light');
-            if (activeName !== 'profile') router.replace('/profile');
+            if (activeName !== 'progress') router.replace('/progress' as never);
           },
-          activeName === 'profile',
+          activeName === 'progress',
         )}
       </View>
     </View>

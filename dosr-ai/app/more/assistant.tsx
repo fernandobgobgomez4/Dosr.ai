@@ -297,7 +297,7 @@ export default function AssistantScreen() {
   // ── Local chat persistence (per-user, on-device only — no cloud sync) ─────
   // Account deletion clears both this `aiCoach:${userId}` history key and the
   // `dosr_aiCoachConsent` consent flag — handled in `handleDeleteAccount`
-  // (app/(tabs)/profile.tsx), which multiRemoves every `dosr_*` key plus the
+  // (app/more/profile.tsx), which multiRemoves every `dosr_*` key plus the
   // raw `aiCoach:${userId}` key. Clearing consent means a re-created account
   // re-prompts before any data is sent to Anthropic.
   //

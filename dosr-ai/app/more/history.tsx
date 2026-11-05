@@ -30,6 +30,7 @@ import { LIBRARY, CATEGORIES, ROUTES } from '../../lib/compounds';
 import { INJECTION_SITES } from '../../lib/sites';
 import { localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import type { Dose } from '../../lib/streak';
+import { HistorySwitch } from '../../components/HistorySwitch';
 import { Icon } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
 import { CalendarView } from '../../components/CalendarView';
@@ -835,6 +836,8 @@ export default function DoseLogScreen() {
             </Text>
           </Pressable>
         </View>
+
+        <HistorySwitch active="doses" />
 
         {/* History / Calendar tab strip */}
         <View
