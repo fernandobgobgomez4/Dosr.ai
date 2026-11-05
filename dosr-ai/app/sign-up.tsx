@@ -1,8 +1,11 @@
 // Sign Up — account creation backed by Supabase auth.
-// Two steps:
-//   0) Email + password → supabase.auth.signUp(). Creates the account.
-//   1) Pick a @username + nickname → persisted locally (AppDataContext), then
-//      on to onboarding.
+// One step (walkthrough #02, 11-05): email + password → supabase.auth.signUp(),
+// then straight into onboarding. The @username and nickname step is gone:
+// onboarding's first screen already asks their name (it fills the nickname
+// too), and the username is only used by Social, which is off; they can set
+// one on Profile any time (profiles.username is nullable). The disclaimer is
+// an agree line on this screen ("Agree and create account", full text a tap
+// away) instead of its own screen before it.
 //
 // The previous provider/OTP picker (Google/Apple/phone) was a visual stub with
 // no real auth. It's replaced here by real email/password sign-up. Wiring the
@@ -27,7 +30,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
-import { useAppData } from '../lib/AppDataContext';
+import { usePersistentState } from '../lib/storage';
 import { supabase } from '../lib/supabase';
 import { usePendingSignupUserId } from '../lib/onboardingFlag';
 import { usePendingEmail, useConfirmationSentAt } from '../lib/pendingEmail';
@@ -35,7 +38,6 @@ import { getAuthRedirectUri } from '../lib/authDeepLink';
 import { haptic } from '../lib/haptics';
 import { fonts } from '../lib/theme';
 import { DosrLogo } from '../components/Brand';
-import { Icon } from '../components/Icon';
 
 // Rotating ring — RN stand-in for the web build's CSS spin loader.
 function Spinner({ size, color }: { size: number; color: string }) {
@@ -61,37 +63,16 @@ function Spinner({ size, color }: { size: number; color: string }) {
   );
 }
 
-// One progress pill in the header. Active step widens to 18px.
-function StepDot({ index, step }: { index: number; step: number }) {
-  const { colors } = useTheme();
-  const w = useSharedValue(index === step ? 18 : 5);
-  useEffect(() => {
-    w.value = withTiming(index === step ? 18 : 5, { duration: 240 });
-  }, [index, step, w]);
-  const style = useAnimatedStyle(() => ({ width: w.value }));
-  return (
-    <Animated.View
-      style={[
-        { height: 5, borderRadius: 3, backgroundColor: index <= step ? colors.em : colors.sub },
-        style,
-      ]}
-    />
-  );
-}
-
 export default function SignUp() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { setUsername, setNickname, setUsernameLastChanged } = useAppData();
+  const [, setDisclaimerAccepted] = usePersistentState<boolean>('disclaimerAccepted', false);
   const [, setPendingSignupUserId] = usePendingSignupUserId();
   const [, setPendingEmail] = usePendingEmail();
   const [, setConfirmSentAt] = useConfirmationSentAt();
 
-  const [step, setStep] = useState(0); // 0 email/password, 1 handle/nickname
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [uname, setUname] = useState('');
-  const [nick, setNick] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -99,11 +80,8 @@ export default function SignUp() {
   const passwordOk = password.length >= 6;
   const accountReady = emailOk && passwordOk && !busy;
 
-  const unameOk = uname.trim().length >= 3 && uname.trim().length <= 24;
-  const nickOk = nick.trim().length >= 1 && nick.trim().length <= 30;
-  const handleReady = unameOk && nickOk && !busy;
 
-  // Step 0 → create the Supabase account, then advance to the handle step.
+  // Create the Supabase account, then straight into onboarding.
   const createAccount = async () => {
     if (!accountReady) return;
     setError('');
@@ -132,33 +110,10 @@ export default function SignUp() {
     // interval starts NOW. Record it or the first Resend the user reaches —
     // on /verify-email, after onboarding — would be enabled and fail.
     setConfirmSentAt(Date.now());
+    // Tapping "Agree and create account" is the disclaimer acceptance.
+    setDisclaimerAccepted(true);
     haptic('success');
-    setStep(1);
-  };
-
-  // Step 1 → persist the handle/nickname locally and head into onboarding.
-  //
-  // The handle is written HERE, not after a later confirm step. Between
-  // signUp() and this write the device holds an account with no session and no
-  // username, which the startup gate reads as "not authenticated" and bounces
-  // to sign-in/sign-up — so every screen added between the two widens a
-  // lockout window. The confirm-email prompt therefore lives AFTER onboarding
-  // (see app/onboarding.tsx → /verify-email), where `username` is already set
-  // and the gate falls through.
-  const finish = () => {
-    if (!handleReady) return;
-    haptic('success');
-    setUsername(uname.trim());
-    setNickname(nick.trim());
-    setUsernameLastChanged(Date.now());
     router.replace('/onboarding');
-  };
-
-  const onBack = () => {
-    if (step === 1) {
-      setError('');
-      setStep(0);
-    }
   };
 
   const IS = {
@@ -190,21 +145,6 @@ export default function SignUp() {
     fontFamily: fonts.semibold,
     letterSpacing: 1.1,
     textTransform: 'uppercase' as const,
-  };
-  const stepTitle = {
-    fontSize: 24,
-    fontWeight: '800' as const,
-    fontFamily: fonts.extrabold,
-    color: colors.white,
-    letterSpacing: -0.6,
-    marginTop: 4,
-  };
-  const stepDesc = {
-    fontSize: 12.5,
-    color: colors.mutedHi,
-    fontFamily: fonts.regular,
-    marginTop: 6,
-    lineHeight: 18.75,
   };
 
   const primary = (label: string, onPress: () => void, disabled = false) => {
@@ -247,38 +187,7 @@ export default function SignUp() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        {/* Header — back chevron, step pills, spacer */}
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            paddingHorizontal: 22,
-            paddingTop: 22,
-            paddingBottom: 8,
-          }}
-        >
-          <Pressable
-            onPress={onBack}
-            disabled={step === 0}
-            hitSlop={6}
-            style={{
-              width: 36,
-              height: 36,
-              alignItems: 'center',
-              justifyContent: 'center',
-              opacity: step === 0 ? 0 : 1,
-            }}
-          >
-            <Icon name="chevL" size={18} color={colors.mutedHi} />
-          </Pressable>
-          <View style={{ flexDirection: 'row', gap: 5 }}>
-            {[0, 1].map((i) => (
-              <StepDot key={i} index={i} step={step} />
-            ))}
-          </View>
-          <View style={{ width: 30 }} />
-        </View>
+        <View style={{ height: 22 }} />
 
         <ScrollView
           style={{ flex: 1 }}
@@ -288,9 +197,8 @@ export default function SignUp() {
           <View
             style={{ flex: 1, paddingHorizontal: 22, paddingTop: 22, paddingBottom: 28 }}
           >
-            {/* ── Step 0 — email + password ────────────────────────────── */}
-            {step === 0 && (
-              <>
+            {/* Email + password */}
+            <>
                 <View style={{ marginBottom: 24, alignItems: 'center' }}>
                   <View style={{ marginBottom: 14 }}>
                     <DosrLogo size={56} />
@@ -383,8 +291,28 @@ export default function SignUp() {
                 )}
 
                 <View style={{ marginTop: 22 }}>
-                  {primary('Continue', createAccount, !accountReady)}
+                  {primary('Agree and create account', createAccount, !accountReady)}
                 </View>
+
+                <Text
+                  style={{
+                    marginTop: 14,
+                    fontSize: 12,
+                    lineHeight: 17,
+                    color: colors.mutedHi,
+                    fontFamily: fonts.regular,
+                    textAlign: 'center',
+                  }}
+                >
+                  DOSR-AI is a tracking and education tool, not medical advice. Always talk to a licensed
+                  professional before changing anything you take.{' '}
+                  <Text
+                    onPress={() => router.push('/disclaimer?view=1' as never)}
+                    style={{ color: colors.em, fontFamily: fonts.semibold, fontWeight: '600' }}
+                  >
+                    Read the full disclaimer
+                  </Text>
+                </Text>
 
                 <Pressable
                   onPress={() => router.replace('/sign-in')}
@@ -403,90 +331,7 @@ export default function SignUp() {
                     Already have an account? <Text style={{ color: colors.em }}>Sign in</Text>
                   </Text>
                 </Pressable>
-              </>
-            )}
-
-            {/* ── Step 1 — username & nickname ─────────────────────────── */}
-            {step === 1 && (
-              <>
-                <View style={{ marginBottom: 22 }}>
-                  <Text style={kicker}>Last step</Text>
-                  <Text style={stepTitle}>Pick a username & nickname</Text>
-                  <Text style={stepDesc}>
-                    Username is your @handle (changeable once every 14 days). Nickname is how
-                    the app addresses you.
-                  </Text>
-                </View>
-
-                <Text style={LS}>Username</Text>
-                <View style={{ position: 'relative' }}>
-                  <View
-                    style={{
-                      position: 'absolute',
-                      left: 14,
-                      top: 0,
-                      bottom: 0,
-                      justifyContent: 'center',
-                      zIndex: 1,
-                    }}
-                  >
-                    <Text style={{ color: colors.mutedHi, fontSize: 15, fontFamily: fonts.mono }}>
-                      @
-                    </Text>
-                  </View>
-                  <TextInput
-                    autoFocus
-                    autoCapitalize="none"
-                    textContentType="none"
-                    autoComplete="off"
-                    autoCorrect={false}
-                    value={uname}
-                    onChangeText={(t) => setUname(t.replace(/[^a-zA-Z0-9_]/g, ''))}
-                    placeholder="your_handle"
-                    placeholderTextColor={colors.muted}
-                    maxLength={24}
-                    style={[IS, { paddingLeft: 30, fontFamily: fonts.mono }]}
-                  />
-                </View>
-                <Text
-                  style={{
-                    fontSize: 10.5,
-                    color: uname.length > 0 && !unameOk ? '#fbbf24' : colors.mutedHi,
-                    fontFamily: fonts.regular,
-                    marginTop: 6,
-                    lineHeight: 14.7,
-                  }}
-                >
-                  3–24 characters. Letters, numbers, underscores.
-                </Text>
-
-                <View style={{ marginTop: 16 }}>
-                  <Text style={LS}>Nickname</Text>
-                  <TextInput
-                    maxLength={80}
-                    textContentType="nickname"
-                    autoComplete="name"
-                    value={nick}
-                    onChangeText={(t) => setNick(t.slice(0, 30))}
-                    placeholder="What people call you"
-                    placeholderTextColor={colors.muted}
-                    style={IS}
-                  />
-                  <Text
-                    style={{
-                      fontSize: 10.5,
-                      color: colors.mutedHi,
-                      fontFamily: fonts.regular,
-                      marginTop: 6,
-                    }}
-                  >
-                    Shown on your profile and in messages. You can change this anytime.
-                  </Text>
-                </View>
-
-                <View style={{ marginTop: 22 }}>{primary('Create account', finish, !handleReady)}</View>
-              </>
-            )}
+            </>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -123,7 +123,7 @@ export default function Onboarding() {
   const router = useRouter();
   const reduced = useReducedMotion();
   const {
-    nickname, setUserName, protocols, addProtocol, customCompounds, addCustomCompound,
+    nickname, setNickname, setUserName, protocols, addProtocol, customCompounds, addCustomCompound,
     setDemographics, unitSystem, setUnitSystem,
   } = useAppData();
   const { setOnboarded } = useOnboarded();
@@ -239,7 +239,11 @@ export default function Onboarding() {
   const save = useCallback(() => {
     if (saved.current) return;
     saved.current = true;
-    if (name.trim()) setUserName(name.trim());
+    if (name.trim()) {
+      setUserName(name.trim());
+      // Sign-up no longer asks a nickname (11-05); the name they give here is it.
+      if (!nickname.trim()) setNickname(name.trim());
+    }
     if (sex && heightCm !== null && weightKg !== null && +age) {
       setDemographics({
         age: +age,
@@ -274,7 +278,7 @@ export default function Onboarding() {
       });
     }
   }, [name, sex, heightCm, weightKg, age, dayType, days, direction, goalWeight, metric, focus, level, trainsAt, avoid,
-    mixes, extras, stack, protocols, customCompounds, setUserName, setDemographics, setProfile, addCustomCompound, addProtocol]);
+    mixes, extras, stack, protocols, customCompounds, nickname, setNickname, setUserName, setDemographics, setProfile, addCustomCompound, addProtocol]);
 
   const go = (i: number) => {
     setQuip('');

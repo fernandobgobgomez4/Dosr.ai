@@ -13,6 +13,7 @@ import { supabase } from '../lib/supabase';
 import { DosrLogo } from '../components/Brand';
 import { PrimaryButton, TextField } from '../components/ui';
 import { fonts } from '../lib/theme';
+import { usePersistentState } from '../lib/storage';
 
 export default function SignIn() {
   const { colors } = useTheme();
@@ -20,6 +21,7 @@ export default function SignIn() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [, setDisclaimerAccepted] = usePersistentState<boolean>('disclaimerAccepted', false);
   const [error, setError] = useState('');
 
   const submit = async () => {
@@ -36,6 +38,8 @@ export default function SignIn() {
       setError(authError.message);
       return;
     }
+    // Signing in under the agree line below is the disclaimer acceptance.
+    setDisclaimerAccepted(true);
     haptic('success');
     router.replace('/');
   };
@@ -94,6 +98,16 @@ export default function SignIn() {
             onPress={submit}
             disabled={!canSubmit}
           />
+          <Text style={{ fontSize: 12, lineHeight: 17, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center' }}>
+            By signing in you agree to the{' '}
+            <Text
+              onPress={() => router.push('/disclaimer?view=1' as never)}
+              style={{ color: colors.em, fontFamily: fonts.semibold, fontWeight: '600' }}
+            >
+              disclaimer
+            </Text>
+            : a tracking and education tool, not medical advice.
+          </Text>
         </View>
 
         <Pressable onPress={() => router.push('/forgot-password')} hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }}>

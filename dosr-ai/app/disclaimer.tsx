@@ -1,9 +1,11 @@
-// Medical disclaimer — shown once on first launch, before onboarding. The
-// user must tap "I Agree" to continue; the choice is persisted.
+// Medical disclaimer. Since 11-05 (walkthrough #02) it's accepted on the sign-up
+// and sign-in screens ("Agree and create account") and opened from there as a
+// read-only page (?view=1). The startup gate still sends here, with "I Agree",
+// anyone signed in who somehow hasn't accepted it.
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeContext';
 import { usePersistentState } from '../lib/storage';
 import { haptic } from '../lib/haptics';
@@ -24,6 +26,7 @@ export default function DisclaimerScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const [, setAccepted] = usePersistentState<boolean>('disclaimerAccepted', false);
+  const viewOnly = useLocalSearchParams<{ view?: string }>().view === '1';
 
   const agree = () => {
     haptic('success');
@@ -49,13 +52,17 @@ export default function DisclaimerScreen() {
           </View>
         ))}
         <Text style={[styles.fine, { color: colors.muted }]}>
-          By tapping &quot;I Agree&quot; you confirm you have read and understood this disclaimer
-          and accept full responsibility for how you use DOSR-AI.
+          By agreeing you confirm you have read and understood this disclaimer and accept full
+          responsibility for how you use DOSR-AI.
         </Text>
       </ScrollView>
 
       <View style={styles.footer}>
-        <PrimaryButton label="I Agree — Continue" icon="check" onPress={agree} />
+        {viewOnly ? (
+          <PrimaryButton label="Done" icon="check" onPress={() => router.back()} />
+        ) : (
+          <PrimaryButton label="I Agree — Continue" icon="check" onPress={agree} />
+        )}
       </View>
     </SafeAreaView>
   );

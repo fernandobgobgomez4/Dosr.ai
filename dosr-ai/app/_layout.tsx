@@ -155,9 +155,10 @@ function StartupGate() {
       router.replace(to as Parameters<typeof router.replace>[0]);
     };
 
-    if (!disclaimerAccepted) {
-      go('/disclaimer');
-    } else if (recoveryPending) {
+    // The disclaimer is accepted on sign-up / sign-in (walkthrough #02, 11-05).
+    // Anyone signed in without it (an email link on a fresh device, an older
+    // install mid-flow) still gets the full screen before the app, below.
+    if (recoveryPending) {
       go('/reset-password');
     } else if (!session && !pendingSignupUserId) {
       // Not authenticated: no Supabase session AND no locally-known pending
@@ -173,9 +174,11 @@ function StartupGate() {
       // ...but only if they're not already sitting on a public auth route. A
       // signed-out user navigating sign-in → /forgot-password (or /reset-password,
       // /sign-up) is where they're meant to be; don't yank them back to /sign-in.
-      if (!PUBLIC_AUTH_ROUTES.has(pathname)) {
+      if (!PUBLIC_AUTH_ROUTES.has(pathname) && pathname !== '/disclaimer') {
         go(deviceOnboarded ? '/sign-in' : '/sign-up');
       }
+    } else if (!disclaimerAccepted) {
+      go('/disclaimer');
     } else if (!onboarded) {
       go('/onboarding');
     }
