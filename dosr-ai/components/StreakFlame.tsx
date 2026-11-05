@@ -9,7 +9,7 @@
 // One drawing, two states, so neither can drift from the other. Flat colours
 // only (no gradient, no glow, per engineering-conventions); every animation is
 // a transform, an opacity or a dash offset, all on the UI thread.
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import Animated, {
@@ -18,11 +18,15 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withRepeat,
+  withSequence,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useTheme } from '../lib/ThemeContext';
+import { useRevenueCat } from '../lib/RevenueCatContext';
 import { MAX_FREEZES, streakTier, type StreakDetail } from '../lib/streak';
 import { parseLocalDate } from '../lib/dates';
 import { Sparkles } from './Sparkles';
@@ -77,16 +81,54 @@ export function StreakFlame({
   // inked: 0 = pencil only, 1 = fully inked. Lighting up while on screen draws
   // the stroke in; mounting already lit shows it drawn.
   const inked = useSharedValue(lit ? 1 : 0);
+  // Ignition, as the ink closes: the flame swells from its base and a ring of
+  // heat leaves the heart. One-shot, so the scale can't pixelate the SVG.
+  const flare = useSharedValue(1);
+  const heat = useSharedValue(0);
   const wasLit = useRef(lit);
+  // A paywall or the Pro welcome over the screen would hide the moment, so a
+  // flame that lights under one keeps its pencil line and ignites once it's gone.
+  const { paywallVisible, welcomeVisible } = useRevenueCat();
+  const covered = paywallVisible || welcomeVisible;
+  const [waiting, setWaiting] = useState(false);
+  const ignite = () => {
+    inked.value = 0;
+    inked.value = reduced ? 1 : withTiming(1, { duration: 1250, easing: EASE_INK });
+    if (!reduced) {
+      flare.value = withDelay(
+        1100,
+        withSequence(
+          withTiming(1.16, { duration: 160, easing: Easing.out(Easing.quad) }),
+          withSpring(1, { damping: 6, stiffness: 200, mass: 0.5 }),
+        ),
+      );
+      heat.value = 0;
+      heat.value = withDelay(1100, withTiming(1, { duration: 700, easing: Easing.out(Easing.cubic) }));
+    }
+  };
   useEffect(() => {
     if (lit && !wasLit.current) {
+      if (covered) {
+        inked.value = 0;
+        setWaiting(true);
+      } else ignite();
+    } else if (!lit) {
       inked.value = 0;
-      inked.value = reduced ? 1 : withTiming(1, { duration: 1250, easing: EASE_INK });
-    } else {
-      inked.value = lit ? 1 : 0;
+      setWaiting(false);
+    } else if (!waiting) {
+      inked.value = 1;
     }
     wasLit.current = lit;
-  }, [lit, reduced, inked]);
+    // ignite and waiting are read at the moment lit flips; only that edge matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lit, reduced, inked, flare, heat]);
+  useEffect(() => {
+    if (waiting && !covered && lit) {
+      setWaiting(false);
+      ignite();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting, covered, lit]);
   const strokeProps = useAnimatedProps(() => ({ strokeDashoffset: SIG_LEN * (1 - inked.value) }));
 
   // Lit: a slow sway about the flame's base. Dormant: the dot pings.
@@ -99,7 +141,11 @@ export function StreakFlame({
       : withRepeat(withTiming(1, { duration: 2800, easing: Easing.out(Easing.ease) }), -1, false);
   }, [lit, reduced, loop]);
   const swayStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${lit ? -1.4 + 2.8 * loop.value : 0}deg` }],
+    transform: [{ rotate: `${lit ? -1.4 + 2.8 * loop.value : 0}deg` }, { scale: flare.value }],
+  }));
+  const heatProps = useAnimatedProps(() => ({
+    r: 4 + 30 * heat.value,
+    opacity: heat.value > 0 && heat.value < 1 ? 0.55 * (1 - heat.value) : 0,
   }));
   const pingProps = useAnimatedProps(() => ({
     r: 3.4 * (0.6 + 1.8 * loop.value),
@@ -115,7 +161,7 @@ export function StreakFlame({
       <Animated.View style={[{ width: size, height: size, transformOrigin: '50% 86%' }, swayStyle]}>
         <Svg width={size} height={size} viewBox="0 0 100 100">
           {/* the pencil line: the whole signature, faint, waiting to be inked */}
-          {!lit && (
+          {(!lit || waiting) && (
             <Path d={SIG} fill="none" stroke={pencil} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" />
           )}
           {ink && (
@@ -130,6 +176,7 @@ export function StreakFlame({
                 strokeDasharray={[SIG_LEN, SIG_LEN]}
                 animatedProps={strokeProps}
               />
+              <AnimatedCircle cx={50} cy={86} fill="none" stroke={ink.line} strokeWidth={2} animatedProps={heatProps} />
               <Circle cx={51.2} cy={82.2} r={2.1} fill={ink.heart} />
               <Circle cx={50} cy={86} r={3.6} fill={ink.heart} />
             </>
