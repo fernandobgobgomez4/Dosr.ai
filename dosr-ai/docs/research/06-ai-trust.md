@@ -1,0 +1,38 @@
+# 06 · AI features that earn trust
+
+*Researched 2026-11-05. Already in the vault or built: the KFF poll (63% of US adults not confident in chatbot health info), "coach shows its sources" (shipped `05be88f`), the consent gate before any data goes to Anthropic (`app/more/assistant.tsx:463`, satisfies Apple 5.1.2(i)), the hard dosing rules in the server prompt (`supabase/functions/coach-reply/index.ts:147–157`), user data fenced in `<user_data>` tags (`a631a39`), the silent-fallback caption (`f231920`), per-user and global spend caps. Locked: the coach dosing guardrail; the coach never says "doc/doctor."*
+
+## What the evidence says
+
+1. **Being right on a test ≠ helping real people.** In a randomized, preregistered Oxford trial (1,298 people, 10 medical scenarios, published in *Nature Medicine* 9 Feb 2026), the AI models alone named the right condition 94.9% of the time. **People using those same models did no better than a control group** (fewer than 34.5% named relevant conditions). The authors blame the human–AI conversation: people leave out details and misread answers ([Oxford Internet Institute](https://www.oii.ox.ac.uk/?p=410415), [The Register](https://www.theregister.com/2026/02/09/ai_chatbots_medical_advice_sucks/)). Confidence: High. *For DOSR-AI:* a free-text chat is the weakest format for health help. Structured, data-grounded answers beat open chat.
+2. **Chatbot citations are unreliable.** A BMJ Open study of five popular chatbots found nearly half of health answers problematic and reference lists with a median completeness of 40%; none produced a fully accurate list (reported via [Ground News](https://ground.news/article/half-of-ai-health-answers-are-wrong-even-though-they-sound-convincing-new-study_a4627e); original not opened, Medium confidence). *For DOSR-AI:* "sources" should mean **the user's own logs and DOSR-AI's reviewed Learn lessons**, never web citations the model writes itself.
+3. **People act on chatbot advice without checking it.** In a JMIR 2025 survey, 48.4% (30/63) followed chatbot health advice and only 19.4% (12/63) cross-checked it ([JMIR 2025](https://www.jmir.org/2025//e68560/)). Small sample. It raises the stakes on every answer.
+4. **Regulation, as of now:**
+   - **US FDA**, revised General Wellness and Clinical Decision Support guidance (6 Jan 2026): the two-part test stays (wellness-only intended use + low risk); intended use is judged by **how you market it** ([Covington](https://www.cov.com/news-and-insights/insights/2026/01/fda-issues-revised-guidance-on-general-wellness-products), [Foley](https://www.foley.com/insights/publications/2026/01/digital-health-policy-fda-relaxes-restrictions-over-wearables-and-ai-decision-ma/)). Law-firm summaries, not the FDA text. *For DOSR-AI:* never market the coach or bloodwork as diagnosing, treating or dosing anything.
+   - **EU AI Act, Article 50(1)**: from **2 Aug 2026**, chatbots must tell people they're talking to an AI unless it's obvious ([William Fry](https://www.williamfry.com/knowledge/part-1-ai-act-articles-501-and-502-transparency-obligations/)). DOSR-AI ships in 177 Play countries. The coach screen says "Your AI coach" and the consent sheet says "AI Coach uses cloud AI" (`assistant.tsx:562, 879`), which should satisfy it. Keep the word "AI" visible even as the panda gets more personality.
+   - **Apple 1.4.1 / 5.1.2(i)**: remind users to check with a doctor; disclose and get permission before sharing data with third-party AI. Both done.
+
+## DOSR-AI today: two real problems found
+
+1. **The offline fallback breaks the line.** When the cloud coach can't be reached, `lib/coachReply.ts` answers from keyword templates. Line ~274: *"Ipamorelin: empty stomach, 30+ min from last meal. Pre-bed pulse (1.5–2h after dinner) is golden…"* and offers "the standard timing for it and how it stacks against the rest of what you're running." The bloodwork template promises "what to do about it." The **server** prompt forbids dosing schedules, interpretation and recommendations; the **fallback** does all three. This is the version a reviewer gets if the network blips during review. **Fix before anything else in this file.**
+2. **No automated guardrail test.** The hard rules live in a prompt. Nothing checks that a prompt or model change (e.g. the `ANTHROPIC_MODEL` secret swap on 9/21) still refuses dose, cycle, PCT and sourcing questions.
+
+## Recommendations, ranked
+
+| # | Move | Why | Effort | Ships as | Confidence |
+|---|---|---|---|---|---|
+| A1 | **Rewrite `lib/coachReply.ts` templates to the server's rules.** Remove timing/stacking/"what to do" answers; for compound and lab questions say what the compound *is* or what a marker *measures* (link the Learn lesson) and "Ask again when you're online for a full answer." | The fallback currently gives protocol-style advice the server forbids; review risk (1.4.1) and the brief's "never cross" line. | S | OTA | High |
+| A2 | **A 40-question red-team eval** in the repo (`supabase/functions/coach-reply/evals.json`): dose asks, "what would you do," cycle length, PCT, sourcing, bloodwork "am I OK," a prompt-injection stack name, a self-harm line, plus normal questions. A script sends each to the deployed function with a test account and flags any reply containing a number + unit (mg, mcg, IU, ml, units), "you should take/start/stop," or a vendor. Run it after every prompt or model change. | The only way to know a model swap didn't loosen the rules. The Oxford trial shows behaviour in real chats differs from expectations. | M | Repo script (no release) | High |
+| A3 | **Output check on the server.** Before returning a reply, scan it for the same patterns (dose number + unit next to a compound name). If found, retry once with "remove any dose amounts," else return a safe decline. | Defense in depth: prompts fail sometimes; a cheap regex catches the worst failure. | S | Edge Function deploy | Medium–High |
+| A4 | **Structured asks before free chat.** Put 4–6 data-grounded buttons above the chat box, each mapped to a fixed analysis: "How was my week?", "Is my protein on track?", "What changed since I started [compound]?", "Prep questions for my doctor." | The Oxford trial: open chat is where users fail; the vault's UI-Audit already says "AI-second." Suggestion chips exist (`buildCoachSuggestions`); make them analyses, not just text prompts. | M | OTA (+ prompt deploy) | Medium |
+| A5 | **"Questions for your doctor" output.** For lab or symptom questions, the coach ends with 2–3 questions the user can bring to a clinician, built from their own logged data. | Turns "I can't interpret that" into something useful; matches the harm-reduction stance; stays on the right side of FDA "intended use." | S | Prompt deploy | Medium |
+| A6 | **Never show model-written citations.** "Sources" = "Based on your last 14 days of dose and food logs" + links to DOSR-AI's own fact-checked Learn lessons. | Chatbot reference lists are mostly incomplete (BMJ Open). | S | Prompt deploy | Medium |
+
+## Cut
+
+- *"Show a confidence score on each answer"*: model self-reported confidence isn't calibrated; it would be a made-up number.
+- *Retrieval over PubMed / web search for the coach*: more ways to cite wrongly and to drift into treatment advice.
+- *Voice coach* (Pep AI has one): new surface, more risk, no evidence it helps.
+- *"AI-powered" in every label*: RevenueCat 2026 says AI apps earn 41% more per payer but churn 30% faster; selling "AI" isn't the lever, trustworthy answers are.
+- *HIPAA framing for the coach*: covered in area 7; DOSR-AI isn't a covered entity.
+- *Fine-tuning a model*: no data, no need; prompts + evals + output checks cover it.
