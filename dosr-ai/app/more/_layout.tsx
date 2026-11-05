@@ -117,6 +117,10 @@ export default function MoreLayout() {
           {/* 11-05 wheel rework: You (Profile) and Lifts draw their own headers. */}
           <Stack.Screen name="profile" options={{ headerShown: false }} />
           <Stack.Screen name="training" options={{ headerShown: false }} />
+          <Stack.Screen name="blade" options={{ headerShown: false }} />
+          <Stack.Screen name="progress-timeline" options={{ headerShown: false }} />
+          <Stack.Screen name="progress-photos" options={{ headerShown: false }} />
+          <Stack.Screen name="progress-share" options={{ headerShown: false }} />
         </Stack>
       </Animated.View>
       <MascotCorner />

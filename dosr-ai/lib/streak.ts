@@ -46,7 +46,8 @@ export const streakTier = (n: number): StreakTier =>
 // its interval, plus a day's grace for anything less often than daily (a
 // weekly shot taken a day late keeps the streak; a skipped one breaks it).
 // null = no due date (as needed, or a frequency we can't read).
-function doseWindow(freq: ProtocolItemFreq): number | null {
+// Exported for Progress scoring (lib/progress/score.ts): one definition of "on schedule".
+export function doseWindow(freq: ProtocolItemFreq): number | null {
   if (freq && typeof freq === 'object') {
     if (freq.type === 'interval') return 1;
     if (freq.type === 'weekday') {

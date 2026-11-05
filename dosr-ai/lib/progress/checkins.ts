@@ -1,0 +1,49 @@
+// Weekly check-ins and body measurements (Progress tab v2, 11-05). Stored on the
+// phone per account, like the blood-pressure log; syncing needs a table +
+// migration later. A check-in's weight is ALSO saved as a normal weigh-in by
+// the screen (AppData weights), so the rest of the app sees it.
+//
+// One hook per key and one default per key: every reader of 'checkins' and
+// 'bodyMeasures' must come through here (the calculator crash of 11-04 was two
+// readers of one key with different defaults).
+import { useCallback } from 'react';
+import { usePersistentState } from '../storage';
+import { scopedKey, useLocalUserId } from '../localUserId';
+import { localDateStr } from '../dates';
+import type { CheckIn } from './score';
+
+export type BodyMeasures = { neckIn?: number; hipsIn?: number; neckDate?: string };
+
+export function useCheckIns() {
+  const { userId } = useLocalUserId();
+  const [checkins, setCheckins, hydrated] = usePersistentState<CheckIn[]>(scopedKey('checkins', userId), []);
+  /** Save today's (or a given day's) check-in; a second save on the same day replaces it. */
+  const saveCheckIn = useCallback(
+    (c: Omit<CheckIn, 'date'> & { date?: string }) => {
+      const date = c.date || localDateStr();
+      setCheckins((prev) => [...(prev || []).filter((x) => x.date !== date), { ...c, date }].sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-260));
+    },
+    [setCheckins],
+  );
+  const removeCheckIn = useCallback((date: string) => setCheckins((prev) => (prev || []).filter((x) => x.date !== date)), [setCheckins]);
+  return { checkins: checkins || [], saveCheckIn, removeCheckIn, hydrated };
+}
+
+export function useBodyMeasures() {
+  const { userId } = useLocalUserId();
+  const [m, setM, hydrated] = usePersistentState<BodyMeasures>(scopedKey('bodyMeasures', userId), {});
+  const setNeck = useCallback((neckIn: number) => setM((p) => ({ ...p, neckIn, neckDate: localDateStr() })), [setM]);
+  const setHips = useCallback((hipsIn: number) => setM((p) => ({ ...p, hipsIn })), [setM]);
+  return { measures: m || {}, setNeck, setHips, hydrated };
+}
+
+/** US Navy body-fat estimate (inches). Men: waist + neck; women also need hips. Null when it can't be done honestly. */
+export function navyBodyFat(sex: 'male' | 'female' | undefined, heightIn: number, waistIn?: number, neckIn?: number, hipsIn?: number): number | null {
+  if (!waistIn || !neckIn || !heightIn) return null;
+  if (sex === 'female') {
+    if (!hipsIn || waistIn + hipsIn - neckIn <= 0) return null;
+    return 163.205 * Math.log10(waistIn + hipsIn - neckIn) - 97.684 * Math.log10(heightIn) - 78.387;
+  }
+  if (waistIn - neckIn <= 0) return null;
+  return 86.01 * Math.log10(waistIn - neckIn) - 70.041 * Math.log10(heightIn) + 36.76;
+}
