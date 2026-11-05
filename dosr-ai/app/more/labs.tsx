@@ -38,7 +38,9 @@ import { MOTION } from '../../lib/motion';
 
 // Free-tier bloodwork wall: only the N most-recent draws are fully viewable for free
 // users; older draws are visible-but-locked. Paid users see all. (Locked product spec.)
-const FREE_DRAW_LIMIT = 3;
+// Bloodwork is Pro only (Fernando 11-04): logging and scanning draws. Free
+// accounts keep any draws they already logged; they show locked behind Pro.
+const FREE_DRAW_LIMIT = 0;
 
 // ── Small primitive: 1/3-width stat tile used in the Overview summary card.
 function SummaryStat({ label, count, color }: { label: string; count: number; color: string }) {
@@ -58,7 +60,7 @@ function SummaryStat({ label, count, color }: { label: string; count: number; co
     >
       <AnimatedNumber
         value={count}
-        style={{ fontSize: 18, fontWeight: '800', color, fontFamily: fonts.bold, letterSpacing: -0.45 }}
+        style={{ fontSize: 18, fontWeight: '800', color, fontFamily: fonts.extrabold, letterSpacing: -0.45 }}
       />
       <Text
         style={{
@@ -126,7 +128,7 @@ function ActionTile({
             fontSize: 12.5,
             fontWeight: '800',
             color: colors.white,
-            fontFamily: fonts.bold,
+            fontFamily: fonts.extrabold,
             letterSpacing: -0.125,
           }}
         >
@@ -312,7 +314,7 @@ function MarkerRow({
                     fontSize: 8.5,
                     color: colors.em,
                     fontWeight: '800',
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.extrabold,
                     letterSpacing: 0.425,
                     textTransform: 'uppercase',
                   }}
@@ -493,7 +495,7 @@ function OverviewDrawChip({
             style={{
               fontSize: 11,
               fontWeight: '800',
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
               color: selected ? colors.em : colors.mutedHi,
               letterSpacing: -0.055,
             }}
@@ -611,7 +613,7 @@ function ComparePicker({
           color: accent,
           letterSpacing: 0.76,
           textTransform: 'uppercase',
-          fontFamily: fonts.bold,
+          fontFamily: fonts.extrabold,
           marginBottom: 8,
         }}
       >
@@ -642,7 +644,7 @@ function ComparePicker({
                   minWidth: 50,
                 }}
               >
-                <Text style={{ fontSize: 13 }}>🔒</Text>
+                <Text style={{ fontSize: 13, fontFamily: fonts.regular }}>🔒</Text>
                 <View style={{ height: 7, width: 26, borderRadius: 4, backgroundColor: colors.sub, marginTop: 4 }} />
               </Pressable>
             );
@@ -758,7 +760,7 @@ function CompareRow({
               fontWeight: '800',
               letterSpacing: 0.72,
               textTransform: 'uppercase',
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
             }}
           >
             Pre
@@ -794,7 +796,7 @@ function CompareRow({
               fontWeight: '800',
               letterSpacing: 0.72,
               textTransform: 'uppercase',
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
             }}
           >
             On
@@ -870,7 +872,7 @@ function InsightCard({ marker, value }: { marker: EnrichedMarker; value: number 
               fontSize: 13,
               fontWeight: '800',
               color: colors.white,
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
               letterSpacing: -0.195,
             }}
           >
@@ -905,7 +907,7 @@ function InsightCard({ marker, value }: { marker: EnrichedMarker; value: number 
               fontWeight: '800',
               letterSpacing: 0.475,
               textTransform: 'uppercase',
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
             }}
           >
             {statusLabel(status)}
@@ -942,8 +944,19 @@ function BloodworkView() {
   const [comparePre, setComparePre] = useState(0);
   const [compareOn, setCompareOn] = useState(0);
   const [openMarker, setOpenMarker] = useState<string | null>(null);
-  const [showUpload, setShowUpload] = useState(false);
-  const [showManual, setShowManual] = useState(false);
+  const [showUpload, setShowUploadRaw] = useState(false);
+  const [showManual, setShowManualRaw] = useState(false);
+  // Opening either add sheet is Pro; free accounts get the paywall instead.
+  const proOnly = (open: (v: boolean) => void) => (v: boolean) => {
+    if (v && entitlementsKnown && !isPaid) {
+      haptic('light');
+      presentPaywall();
+      return;
+    }
+    open(v);
+  };
+  const setShowUpload = proOnly(setShowUploadRaw);
+  const setShowManual = proOnly(setShowManualRaw);
 
   // Keep selections valid as draws change, and enforce the free wall: drawIdx and
   // On-cycle default to the latest draw (always unlocked), Pre-cycle to the first
@@ -1092,7 +1105,7 @@ function BloodworkView() {
               }}
             >
               <Icon name="plus" size={13} color={onAccent} strokeWidth={2.6} />
-              <Text style={{ fontSize: 11.5, fontWeight: '800', fontFamily: fonts.bold, color: onAccent }}>Upload</Text>
+              <Text style={{ fontSize: 11.5, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent }}>Upload</Text>
             </Pressable>
             {sortedDraws.map((d, i) => {
               const locked = i < lockBefore;
@@ -1119,7 +1132,7 @@ function BloodworkView() {
                       minWidth: 56,
                     }}
                   >
-                    <Text style={{ fontSize: 14 }}>🔒</Text>
+                    <Text style={{ fontSize: 14, fontFamily: fonts.regular }}>🔒</Text>
                     <View style={{ height: 7, width: 30, borderRadius: 4, backgroundColor: colors.sub, marginTop: 4 }} />
                   </Pressable>
                 );
@@ -1164,7 +1177,7 @@ function BloodworkView() {
               fontSize: 14,
               fontWeight: '800',
               color: colors.white,
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
               letterSpacing: -0.21,
               textAlign: 'center',
             }}
@@ -1207,7 +1220,7 @@ function BloodworkView() {
               style={{
                 fontSize: 15,
                 fontWeight: '800',
-                fontFamily: fonts.bold,
+                fontFamily: fonts.extrabold,
                 color: '#000',
                 letterSpacing: -0.125,
               }}
@@ -1241,7 +1254,7 @@ function BloodworkView() {
                     paddingVertical: 8,
                   }}
                 >
-                  <Text style={{ fontSize: 11 }}>🔒</Text>
+                  <Text style={{ fontSize: 11, fontFamily: fonts.regular }}>🔒</Text>
                   <Text
                     style={{
                       fontSize: 11.5,
@@ -1283,7 +1296,7 @@ function BloodworkView() {
                         fontSize: 15,
                         color: colors.white,
                         fontWeight: '800',
-                        fontFamily: fonts.bold,
+                        fontFamily: fonts.extrabold,
                         marginTop: 3,
                         letterSpacing: -0.225,
                       }}
@@ -1307,7 +1320,7 @@ function BloodworkView() {
                       fontSize: 30,
                       fontWeight: '800',
                       color: flagged.length > 0 ? '#fb7185' : colors.em,
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       letterSpacing: -1.2,
                     }}
                   />
@@ -1389,7 +1402,7 @@ function BloodworkView() {
                         fontSize: 13,
                         fontWeight: '800',
                         color: colors.white,
-                        fontFamily: fonts.bold,
+                        fontFamily: fonts.extrabold,
                         letterSpacing: -0.195,
                       }}
                     >
@@ -1426,7 +1439,7 @@ function BloodworkView() {
                     style={{
                       fontSize: 11.5,
                       fontWeight: '800',
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       color: colors.em,
                       letterSpacing: -0.115,
                     }}
@@ -1493,7 +1506,7 @@ function BloodworkView() {
                             fontSize: 13.5,
                             fontWeight: '800',
                             color: colors.white,
-                            fontFamily: fonts.bold,
+                            fontFamily: fonts.extrabold,
                             letterSpacing: -0.2,
                           }}
                         >
@@ -1526,7 +1539,7 @@ function BloodworkView() {
                               fontSize: 10,
                               color: '#fb7185',
                               fontWeight: '800',
-                              fontFamily: fonts.bold,
+                              fontFamily: fonts.extrabold,
                               letterSpacing: 0.5,
                               textTransform: 'uppercase',
                             }}
@@ -1636,7 +1649,7 @@ function BloodworkView() {
                       fontSize: 13,
                       fontWeight: '800',
                       color: colors.white,
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       letterSpacing: -0.195,
                     }}
                   >
@@ -1779,7 +1792,7 @@ export default function LabsScreen() {
                 fontSize: 11,
                 color: colors.mutedHi,
                 fontWeight: '600',
-                fontFamily: fonts.bold,
+                fontFamily: fonts.semibold,
                 letterSpacing: 1.1,
                 textTransform: 'uppercase',
               }}
@@ -1791,7 +1804,7 @@ export default function LabsScreen() {
                 fontSize: 28,
                 fontWeight: '800',
                 color: colors.white,
-                fontFamily: fonts.bold,
+                fontFamily: fonts.extrabold,
                 lineHeight: 30.8,
                 marginTop: 3,
                 letterSpacing: -0.84,

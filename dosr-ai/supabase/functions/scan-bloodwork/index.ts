@@ -78,7 +78,8 @@ const SCAN_DAILY_LIMIT = 10;
 // allowance of 1 the user's single try could be consumed by it, leaving them
 // convinced the feature is broken and never seeing what they'd be paying for.
 // The second scan is the margin that makes the trial honest.
-const FREE_SCAN_LIFETIME_LIMIT = 2;
+// 11-04: bloodwork is Pro only (Fernando), so free accounts get no scans.
+const FREE_SCAN_LIFETIME_LIMIT = 0;
 
 // Counter key in ai_usage_lifetime (0024). Distinct from the 'bloodwork' key used
 // in ai_usage so the daily and lifetime counters can never be confused.
