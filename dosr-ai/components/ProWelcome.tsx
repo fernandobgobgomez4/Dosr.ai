@@ -18,7 +18,7 @@
 // the entitlement flips to Pro while a paywall is open.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal, Platform, ScrollView, Text, View, useWindowDimensions, type LayoutChangeEvent, type ViewStyle } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
   FadeIn,
@@ -98,6 +98,7 @@ function time12(hhmm: string | undefined): string {
 const stripRoute = (name: string) => name.replace(/\s*\(.*\)$/, '');
 
 export default function ProWelcome({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
   const { colors, accentKey, setAccentKey, themeKey, setThemeKey } = useTheme();
   const { doses, nickname, siteLogs, restPeriods, demographics, unitSystem } = useAppData();
   const { customerInfo, offerings } = useRevenueCat();
@@ -211,7 +212,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
 
   return (
     <Modal visible={visible} animationType="none" onRequestClose={close}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
+      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: Math.max(insets.top, 20) + 6, paddingBottom: insets.bottom }}>
         {/* The screen underneath mounts as the iris starts to open */}
         {(revealed || !unlocking) && (
           <Animated.View key={screen} entering={slideIn} exiting={slideOut} style={{ flex: 1 }}>
@@ -549,7 +550,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
         {unlocking && (
           <ProUnlock onReveal={() => setRevealed(true)} onDone={() => setUnlocking(false)} />
         )}
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 }

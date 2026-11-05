@@ -16,7 +16,7 @@
 //   Bloodwork draws 3 (labs.tsx) · accent picker (settings.tsx) · CSV + JSON.
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
   FadeInDown,
@@ -106,6 +106,7 @@ export default function FirstDosePaywall({
 }) {
   const { colors, accentKey } = useTheme();
   const { doses } = useAppData();
+  const insets = useSafeAreaInsets();
   const pw = usePaywallPurchase({ visible, onClose });
   const reduced = useReducedMotion();
 
@@ -147,7 +148,7 @@ export default function FirstDosePaywall({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
+      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: Math.max(insets.top, 20) + 6, paddingBottom: insets.bottom }}>
         {/* Header — eyebrow + close */}
         <View
           style={{
@@ -162,11 +163,12 @@ export default function FirstDosePaywall({
           <Dash text="DOSR Pro" colors={colors} />
           <Pressable
             onPress={onClose}
-            hitSlop={10}
+            hitSlop={16}
+            accessibilityLabel="Close"
             style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
+              width: 40,
+              height: 40,
+              borderRadius: 20,
               backgroundColor: colors.card,
               ...CARD_DEPTH,
               borderWidth: 1,
@@ -659,7 +661,7 @@ export default function FirstDosePaywall({
             </Text>
           </Pressable>
         </View>
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 }
