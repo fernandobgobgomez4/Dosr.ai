@@ -586,7 +586,12 @@ function ReconCalc({
   const { IS, LS } = useCalcStyles();
   // The last inputs and syringe are kept, so coming back shows your vial
   // instead of resetting to the defaults.
-  const [r, setR] = usePersistentState<ReconInputs>(scopedKey('reconLast', userId), RECON_DEFAULT);
+  // SyringeBody reads the same key with a null default, so a user who opened
+  // Log Dose / My vials before ever using the calculator has null cached here
+  // ("cannot read property 'vialSize' of null", 11-04). Fill any gap from the
+  // defaults so a missing or partial saved value can never crash the page.
+  const [stored, setR] = usePersistentState<ReconInputs | null>(scopedKey('reconLast', userId), RECON_DEFAULT);
+  const r: ReconInputs = { ...RECON_DEFAULT, ...(stored ?? {}) };
   const [syrId, setSyrId] = usePersistentState<string>(scopedKey('reconSyringe', userId), 'u100');
   const [name, setName] = useState('');
   const [showSave, setShowSave] = useState(false);
