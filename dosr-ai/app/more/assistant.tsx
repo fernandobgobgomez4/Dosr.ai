@@ -30,9 +30,11 @@ import Animated, {
   Easing,
   FadeIn,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withDelay,
   withRepeat,
+  withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
@@ -105,25 +107,37 @@ async function getCloudCoachReply(
   }
 }
 
-// Header-avatar component — accent-ringed circle hosting the mascot pose.
-function CoachAvatar({ size, pose }: { size: number; pose: MascotPose }) {
+// The coach is the panda, whole, not cropped into the old jar's circle (11-04):
+// he stands on a soft accent spotlight, breathes, and pops when his pose changes.
+function CoachPanda({ size, pose, still }: { size: number; pose: MascotPose; still?: boolean }) {
   const { colors } = useTheme();
+  const reduced = useReducedMotion();
+  const bob = useSharedValue(0);
+  useEffect(() => {
+    if (reduced || still) return;
+    bob.value = withRepeat(withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.ease) }), -1, true);
+  }, [reduced, still, bob]);
+  const pop = useSharedValue(1);
+  useEffect(() => {
+    if (reduced) return;
+    pop.value = withSequence(withTiming(1.08, { duration: 120 }), withTiming(1, { duration: 220 }));
+  }, [pose, reduced, pop]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: -3 * bob.value }, { scale: pop.value }] }));
   return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: colors.emDim,
-        borderWidth: 1,
-        borderColor: colors.emLine,
-        alignItems: 'center',
-        justifyContent: 'center',
-        overflow: 'hidden',
-        flexShrink: 0,
-      }}
-    >
-      <Mascot pose={pose} size={size + 14} />
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'flex-end', flexShrink: 0 }}>
+      <View
+        style={{
+          position: 'absolute',
+          bottom: size * 0.04,
+          width: size * 0.78,
+          height: size * 0.2,
+          borderRadius: size,
+          backgroundColor: colors.emDim,
+        }}
+      />
+      <Animated.View style={style}>
+        <Mascot pose={pose} size={size} />
+      </Animated.View>
     </View>
   );
 }
@@ -247,6 +261,8 @@ export default function AssistantScreen() {
   ]);
   const [thinking, setThinking] = useState(false);
   const [coachPose, setCoachPose] = useState<MascotPose>('happy');
+  const poseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (poseTimer.current && clearTimeout(poseTimer.current)), []);
   // Free-tier daily message count for this user, date-stamped so it resets at
   // local midnight. Loaded from AsyncStorage on mount (see effect below); only
   // consulted/written for free users.
@@ -431,7 +447,10 @@ export default function AssistantScreen() {
     };
     setMessages((prev) => [...prev, reply]);
     setThinking(false);
-    setCoachPose('happy');
+    // A reply lands: he flexes for a beat, then settles.
+    setCoachPose('proud');
+    if (poseTimer.current) clearTimeout(poseTimer.current);
+    poseTimer.current = setTimeout(() => setCoachPose('happy'), 1800);
   };
 
   const send = async (textOverride?: string) => {
@@ -526,7 +545,7 @@ export default function AssistantScreen() {
           >
             <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
           </Pressable>
-          <CoachAvatar size={56} pose={thinking ? 'thinking' : coachPose} />
+          <CoachPanda size={72} pose={thinking ? 'thinking' : coachPose} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text
               style={{
@@ -602,7 +621,6 @@ export default function AssistantScreen() {
                   gap: 7,
                 }}
               >
-                {!isUser && <CoachAvatar size={32} pose="idle" />}
                 <View
                   style={{
                     backgroundColor: isUser ? colors.em : colors.card,
@@ -612,17 +630,17 @@ export default function AssistantScreen() {
                     borderTopRightRadius: 14,
                     borderBottomLeftRadius: isUser ? 14 : 4,
                     borderBottomRightRadius: isUser ? 4 : 14,
-                    paddingVertical: 9,
-                    paddingHorizontal: 12,
-                    maxWidth: '82%',
+                    paddingVertical: 10,
+                    paddingHorizontal: 13,
+                    maxWidth: '86%',
                   }}
                 >
                   <Text
                     style={{
-                      fontSize: 12,
+                      fontSize: 14.5,
                       color: isUser ? '#000' : colors.text,
                       fontFamily: isUser ? fonts.semibold : fonts.medium,
-                      lineHeight: 18,
+                      lineHeight: 21,
                       fontWeight: isUser ? '600' : '500',
                       letterSpacing: -0.06,
                     }}
@@ -653,7 +671,7 @@ export default function AssistantScreen() {
               entering={FadeIn.duration(180)}
               style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 7 }}
             >
-              <CoachAvatar size={32} pose="thinking" />
+              <CoachPanda size={38} pose="thinking" still />
               <View
                 style={{
                   backgroundColor: colors.card,
