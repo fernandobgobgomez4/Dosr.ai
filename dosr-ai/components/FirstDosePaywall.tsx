@@ -60,7 +60,7 @@ const TILES: [TileKey, string, string, string][] = [
   ['coach', 'Coach', '2 A DAY', 'UNLIMITED'],
   ['history', 'History', '30 DAYS', 'ALL OF IT'],
   ['stacks', 'Stacks', '2 STACKS', 'UNLIMITED'],
-  ['labs', 'Bloodwork', '3 DRAWS', 'UNLIMITED'],
+  ['labs', 'Bloodwork', '—', 'LOG + SCAN'],
   ['accent', 'Accent', 'EMERALD', '5 COLORS'],
   ['export', 'Export', '—', 'CSV · JSON'],
 ];
@@ -205,7 +205,7 @@ export default function FirstDosePaywall({
                 marginTop: 6,
               }}
             >
-              Free keeps 30 days and 3 draws. Pro keeps everything.
+              Free keeps 30 days. Pro keeps everything, plus bloodwork.
             </Text>
           </View>
 
