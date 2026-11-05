@@ -36,6 +36,7 @@ import { CARD_DEPTH } from '../lib/depth';
 import { ACCENTS, fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { TRIAL_REMINDER_TITLE, trialReminderBody } from '../lib/trialReminder';
+import { hasNotificationPermission, requestNotificationPermission } from '../lib/notifications';
 import { useAppData } from '../lib/AppDataContext';
 import { usePaywallPurchase } from '../lib/usePaywallPurchase';
 import { ALL_MARKERS, markerStatus, statusColor, statusLabel } from '../lib/bloodworkPanels';
@@ -58,7 +59,7 @@ const HERO: [string, number][] = [
 type TileKey = 'coach' | 'history' | 'stacks' | 'labs' | 'accent' | 'export';
 // The six tiles: [key, title, free cap, Pro].
 const TILES: [TileKey, string, string, string][] = [
-  ['coach', 'Coach', '2 A DAY', 'UNLIMITED'],
+  ['coach', 'Coach', '2 A DAY', '100 A DAY'],
   ['history', 'History', '30 DAYS', 'ALL OF IT'],
   ['stacks', 'Stacks', '2 STACKS', 'UNLIMITED'],
   ['labs', 'Bloodwork', '—', 'LOG + SCAN'],
@@ -171,9 +172,19 @@ export default function FirstDosePaywall({
     setStepped(true);
     setStep(0);
   }, [visible, hasTrial]);
+  // null = not asked yet in this sheet; false = they said no (step 3 says so).
+  const [notifOk, setNotifOk] = useState<boolean | null>(null);
   const next = () => {
     haptic('light');
     moved.current = true;
+    // Leaving step 2 is where we promised a reminder: ask for notifications
+    // here, in context, instead of popping the system prompt later out of nowhere.
+    if (step === 1) {
+      void (async () => {
+        const ok = (await hasNotificationPermission()) || (await requestNotificationPermission());
+        setNotifOk(ok);
+      })();
+    }
     setStep((n) => Math.min(2, n + 1));
   };
   const days = pw.introDays ?? 7;
@@ -189,7 +200,7 @@ export default function FirstDosePaywall({
   }, [pw.currencyCode]);
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" onRequestClose={() => (stepped && step > 0 ? setStep((n) => n - 1) : onClose())}>
       <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: Math.max(insets.top, 20) + 6, paddingBottom: insets.bottom }}>
         {/* Header — eyebrow + close */}
         <View
@@ -279,7 +290,7 @@ export default function FirstDosePaywall({
                 letterSpacing: -0.7,
               }}
             >
-              Keep all of it.
+              {stepped ? 'Pick your plan.' : 'Keep all of it.'}
             </Text>
             <Text
               style={{
@@ -290,11 +301,14 @@ export default function FirstDosePaywall({
                 marginTop: 6,
               }}
             >
-              Free keeps 30 days. Pro keeps everything, plus bloodwork.
+              {stepped
+                ? `Both start with ${days} days free. Cancel before ${chargeDay} and you pay nothing.`
+                : 'Free keeps 30 days. Pro keeps everything, plus bloodwork.'}
             </Text>
           </View>
 
           {/* Hero — one bloodwork draw, drawn the way Labs draws a marker row */}
+          {!stepped && (
           <View
             style={{
               backgroundColor: colors.card,
@@ -359,6 +373,7 @@ export default function FirstDosePaywall({
               );
             })}
           </View>
+          )}
 
           {/* The rail — Entry #1, the pencilled month, the day-30 lock */}
           {!stepped && (
@@ -603,7 +618,7 @@ export default function FirstDosePaywall({
               >
                 <ReceiptRow label="Due today" value={zero} accent colors={colors} />
                 <ReceiptRow label={`First charge · ${chargeDay}`} value={pw.selectedPriceStr ?? ''} colors={colors} />
-                <ReceiptRow label="Reminder" value={remindDay} colors={colors} last />
+                <ReceiptRow label="Reminder" value={notifOk === false ? 'Notifications are off' : remindDay} colors={colors} last />
               </Animated.View>
             )}
             {!pw.showError && (
@@ -802,7 +817,7 @@ function TrialSafetyStep({ colors, accentKey, enter, kicker, days, zero, onNext 
 // everything else rides along as small chips (Fernando 11-05: highlight the
 // features that matter, don't list six equal tiles).
 const FEATURED: { tile: TileKey; title: string; line: string; value: string }[] = [
-  { tile: 'coach', title: 'AI coach, unlimited', line: 'Ask about your stack, meals and training. Any time.', value: 'UNLIMITED' },
+  { tile: 'coach', title: 'AI coach, all day', line: 'Ask about your stack, meals and training. Up to 100 messages a day.', value: '100 / DAY' },
   { tile: 'history', title: 'Every day of your history', line: 'Free keeps 30 days. Pro keeps all of it.', value: 'ALL OF IT' },
   { tile: 'labs', title: 'Bloodwork', line: 'Log your draws and scan lab sheets in seconds.', value: 'LOG + SCAN' },
 ];

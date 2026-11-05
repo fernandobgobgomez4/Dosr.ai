@@ -51,6 +51,7 @@ import * as Notifications from 'expo-notifications';
 import { VIAL_ID_PREFIX, useVials } from '../../lib/useVials';
 import { ACTION_LOG, ACTION_SNOOZE, snoozeReminder } from '../../lib/notifications';
 import { PREFIX } from '../../lib/notifyBudget';
+import Purchases from 'react-native-purchases';
 import { doseKey, nextVial } from '../../lib/vials';
 import { LIBRARY } from '../../lib/compounds';
 import { nowHHMM } from '../../components/TimePickerField';
@@ -336,6 +337,11 @@ export default function HomeScreen() {
     }
     if (act !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
     if (id.startsWith('water-')) return;
+    if (id.startsWith(PREFIX.trial)) {
+      // The trial reminder: straight to the store's manage-subscription page.
+      Purchases.showManageSubscriptions().catch(() => {});
+      return;
+    }
     if (id.startsWith(PREFIX.bp)) {
       setBpOpen(true);
       return;
