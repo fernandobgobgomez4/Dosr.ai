@@ -1,0 +1,187 @@
+// The shutter (Progress tab v2, lab J2uxcDu3iNVnoMh6omFrrD): six leaves, one per
+// part of your health, each opening from the hub to its score. Constant 5px gaps
+// with a gentle twist, solid fills that deepen with the score, a bright edge for
+// the score, a thin line for last week, an amber edge on the focus blade, a tag
+// outside each leaf, and the lens in the middle (overall score ring, aperture
+// ticks, dark glass). Taps open that part's page.
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Svg, { Circle, Defs, G, Line, Path, RadialGradient, Stop, Text as SvgText, TSpan } from 'react-native-svg';
+import { useTheme } from '../../lib/ThemeContext';
+import { fonts } from '../../lib/theme';
+import { BLADE_ORDER, statusWord, type BladeId, type BladeResult } from '../../lib/progress/score';
+
+export const BLADE_NAME: Record<BladeId, string> = { body: 'Body', strength: 'Strength', fuel: 'Fuel', recovery: 'Recovery', consistency: 'Consistency', health: 'Health' };
+/** Muted versions of the app accents (his call 11-05: "like the accent colours, just more serious"). Consistency follows the user's accent. */
+export const bladeColor = (id: BladeId, em: string) => ({ body: '#2fb4c9', strength: '#c8443f', fuel: '#d6952e', recovery: '#9585e0', consistency: em, health: '#b9c0cc' })[id];
+
+// Geometry in a 400×330 box (scaled to the screen width).
+const VW = 400, VH = 330, CX = 200, CY = 168, R0 = 46, R1 = 108, SKEW = 14, GAP_PX = 5, RL = 128;
+const pt = (a: number, r: number): [number, number] => { const t = ((a - 90) * Math.PI) / 180; return [CX + r * Math.cos(t), CY + r * Math.sin(t)]; };
+const sk = (r: number) => (SKEW * (R1 - r)) / (R1 - R0);
+const gd = (r: number) => ((GAP_PX / 2) / r) * (180 / Math.PI);
+const f2 = (p: [number, number]) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`;
+function leaf(b0: number, b1: number, rOut: number) {
+  const L = (r: number) => b0 + sk(r) + gd(r), Rt = (r: number) => b1 + sk(r) - gd(r), steps = 8;
+  let d = `M${f2(pt(L(rOut), rOut))} A${rOut},${rOut} 0 0 1 ${f2(pt(Rt(rOut), rOut))}`;
+  for (let i = 1; i <= steps; i++) { const r = rOut - ((rOut - R0) * i) / steps; d += ` L${f2(pt(Rt(r), r))}`; }
+  d += ` A${R0},${R0} 0 0 0 ${f2(pt(L(R0), R0))}`;
+  for (let i = steps - 1; i >= 0; i--) { const r = rOut - ((rOut - R0) * i) / steps; d += ` L${f2(pt(L(r), r))}`; }
+  return d + ' Z';
+}
+const arc = (b0: number, b1: number, r: number) => `M${f2(pt(b0 + sk(r) + gd(r), r))} A${r},${r} 0 0 1 ${f2(pt(b1 + sk(r) - gd(r), r))}`;
+/** Opaque mix so leaves are crisp solids, not translucent haze. */
+export function mixHex(c: string, base: string, t: number) {
+  const h = (x: string) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16));
+  if (!/^#[0-9a-f]{6}$/i.test(c)) return c;
+  const A = h(c), B = h(base);
+  return '#' + A.map((v, i) => Math.round(B[i] + (v - B[i]) * t).toString(16).padStart(2, '0')).join('');
+}
+
+export function Shutter({
+  blades,
+  change,
+  focus,
+  overall,
+  open,
+  onPress,
+  size,
+  still,
+  card,
+}: {
+  blades: BladeResult[];
+  change: Partial<Record<BladeId, number | null>>;
+  focus: BladeId | null;
+  overall: number | null;
+  open: number;
+  onPress: (id: BladeId) => void;
+  /** Fixed width (share card); default fills the screen. */
+  size?: number;
+  /** Skip the opening animation (share card capture). */
+  still?: boolean;
+  /** Share card: always dark, and tags hidden unless asked for. */
+  card?: { tags: boolean };
+}) {
+  const { colors, themeKey } = useTheme();
+  const light = themeKey === 'light' && !card;
+  const ink = light ? colors.text : '#fff', base = light ? '#ffffff' : '#0b0b0e';
+  const { width } = useWindowDimensions();
+  const w = size ?? Math.min(width - 32, 420), h = (w * VH) / VW;
+  // Opening animation: one pass on mount, ~1 s, eased.
+  const [p, setP] = useState(still ? 1 : 0);
+  useEffect(() => {
+    if (still) return;
+    let raf = 0; const t0 = Date.now();
+    const step = () => { const k = Math.min(1, (Date.now() - t0) / 1000); setP(1 - Math.pow(1 - k, 3)); if (k < 1) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [still]);
+
+  const rr = R0 - 6;
+  const ov = overall == null ? 0 : overall * p;
+  const ringEnd = (() => { const t = ((Math.min(99.9, ov) * 3.6 - 90) * Math.PI) / 180; return [CX + rr * Math.cos(t), CY + rr * Math.sin(t)]; })();
+
+  return (
+    <View style={{ width: w, height: h, alignSelf: 'center' }}>
+      <Svg width={w} height={h} viewBox={`0 0 ${VW} ${VH}`}>
+        <Defs>
+          <RadialGradient id="lens" cx="50%" cy="38%" r="65%">
+            <Stop offset="0" stopColor={light ? '#ffffff' : '#1c1c23'} />
+            <Stop offset="0.7" stopColor={light ? '#f2f2f4' : '#0b0b0e'} />
+            <Stop offset="1" stopColor={light ? '#e7e7ea' : '#060608'} />
+          </RadialGradient>
+        </Defs>
+        <Circle cx={CX} cy={CY} r={R1 + 7} fill="none" stroke={colors.sub} strokeWidth={1} />
+        {BLADE_ORDER.map((id, k) => {
+          const b = blades.find((x) => x.id === id)!;
+          const a0 = k * 60, a1 = (k + 1) * 60, c = bladeColor(id, colors.em);
+          const on = b.state !== 'off' && b.score != null;
+          const s = on ? b.score! * p : 0;
+          const rf = R0 + (R1 - R0) * (s / 100);
+          const d = change[id];
+          const rp = on && d != null && d !== 0 ? R0 + (R1 - R0) * ((b.score! - d) / 100) : null;
+          return (
+            <G key={id} onPress={() => onPress(id)} opacity={b.state === 'stale' ? 0.55 : 1}>
+              <Path d={leaf(a0, a1, R1)} fill={light ? '#ececef' : '#111115'} stroke={colors.border} strokeWidth={1} />
+              {rf > R0 + 1 && <Path d={leaf(a0, a1, rf)} fill={mixHex(c, base, 0.22 + 0.3 * (b.score! / 100))} stroke={c} strokeOpacity={0.45} strokeWidth={1} />}
+              {rf > R0 + 1 && <Path d={arc(a0, a1, rf)} fill="none" stroke={c} strokeWidth={2.2} />}
+              {rp != null && p >= 1 && <Path d={arc(a0 + 8, a1 - 8, rp)} fill="none" stroke={ink} strokeOpacity={0.5} strokeWidth={1} />}
+              {focus === id && p >= 1 && <Path d={arc(a0, a1, R1 + 7)} fill="none" stroke={colors.amber} strokeWidth={2} strokeLinecap="round" />}
+            </G>
+          );
+        })}
+        {/* the lens */}
+        <Circle cx={CX} cy={CY} r={R0 - 1} fill={card ? '#0b0b0e' : colors.bg} stroke={colors.border} />
+        <Circle cx={CX} cy={CY} r={rr} fill="none" stroke={colors.sub} strokeWidth={3} />
+        {ov > 0.5 && <Path d={`M${CX},${CY - rr} A${rr},${rr} 0 ${ov > 50 ? 1 : 0} 1 ${ringEnd[0].toFixed(2)},${ringEnd[1].toFixed(2)}`} fill="none" stroke={colors.em} strokeWidth={3} strokeLinecap="round" />}
+        {Array.from({ length: 48 }, (_, i) => {
+          const t = (i * 7.5 * Math.PI) / 180, r1 = rr - 5, r2 = rr - (i % 4 === 0 ? 9 : 7);
+          return <Line key={i} x1={CX + r1 * Math.sin(t)} y1={CY - r1 * Math.cos(t)} x2={CX + r2 * Math.sin(t)} y2={CY - r2 * Math.cos(t)} stroke={ink} strokeOpacity={i % 4 === 0 ? 0.22 : 0.09} strokeWidth={1} />;
+        })}
+        <Circle cx={CX} cy={CY} r={rr - 11} fill="url(#lens)" stroke={ink} strokeOpacity={0.06} />
+        {/* tags */}
+        {(!card || card.tags) && BLADE_ORDER.map((id, k) => {
+          const b = blades.find((x) => x.id === id)!;
+          const [lx, ly] = pt(k * 60 + 30, RL);
+          const anchor = lx > CX + 12 ? 'start' : lx < CX - 12 ? 'end' : 'middle';
+          const yName = ly < CY - 20 ? ly - 14 : ly > CY + 20 ? ly + 8 : ly - 3;
+          const on = b.state !== 'off' && b.score != null;
+          const word = !on ? (b.state === 'off' ? 'NOT TRACKED' : '') : focus === id ? 'FOCUS' : b.state === 'stale' ? 'OUT OF DATE' : statusWord(b.score!).toUpperCase();
+          const wordColor = !on ? colors.muted : focus === id || b.state === 'stale' ? colors.amber : b.score! >= 70 ? colors.em : colors.mutedHi;
+          return (
+            <G key={id} onPress={() => onPress(id)}>
+              <SvgText x={lx} y={yName} textAnchor={anchor} fontFamily={fonts.semibold} fontSize={11.5} fill={card ? '#dcdce0' : colors.text}>{BLADE_NAME[id]}</SvgText>
+              <SvgText x={lx} y={yName + 16} textAnchor={anchor}>
+                <TSpan fontFamily={fonts.mono} fontSize={14} fontWeight="700" fill={ink}>{on ? String(Math.round(b.score!)) : '—'}</TSpan>
+                <TSpan dx={5} fontFamily={fonts.mono} fontSize={9} fill={wordColor}>{word}</TSpan>
+              </SvgText>
+            </G>
+          );
+        })}
+      </Svg>
+      <View style={[styles.center, { top: (h * CY) / VH }]} pointerEvents="none">
+        {overall != null ? (
+          <>
+            <Text style={[styles.num, { color: ink }]}>{overall}<Text style={styles.sup}>/100</Text></Text>
+            <Text style={[styles.word, { color: colors.em }]}>{statusWord(overall).toUpperCase()}</Text>
+          </>
+        ) : (
+          <>
+            <Text style={[styles.num, { fontSize: 20, color: ink }]}>{open}/6</Text>
+            <Text style={[styles.word, { color: colors.mutedHi }]}>{open ? 'OPENING' : 'CLOSED'}</Text>
+          </>
+        )}
+      </View>
+    </View>
+  );
+}
+
+/** A mini shutter with one leaf lit to its score: each metric's own icon. */
+export function BladeGlyph({ id, score, size = 22 }: { id: BladeId; score: number | null; size?: number }) {
+  const { colors } = useTheme();
+  const k = BLADE_ORDER.indexOf(id), c = bladeColor(id, colors.em);
+  const P = (a: number, r: number): [number, number] => { const t = ((a - 90) * Math.PI) / 180; return [50 + r * Math.cos(t), 50 + r * Math.sin(t)]; };
+  const r0 = 15, r1 = 47, skw = 16, gp = 5;
+  const sk2 = (r: number) => (skw * (r1 - r)) / (r1 - r0);
+  const path = (a0: number, a1: number, ro: number) => { const o0 = P(a0 + sk2(ro), ro), o1 = P(a1 + sk2(ro), ro), i1 = P(a1 + skw, r0), i0 = P(a0 + skw, r0); return `M${f2(o0)} A${ro},${ro} 0 0 1 ${f2(o1)} L${f2(i1)} A${r0},${r0} 0 0 0 ${f2(i0)} Z`; };
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100">
+      {[0, 1, 2, 3, 4, 5].map((j) => {
+        const a0 = j * 60 + gp, a1 = (j + 1) * 60 - gp;
+        return (
+          <G key={j}>
+            <Path d={path(a0, a1, r1)} fill={j === k ? colors.card : colors.sub} stroke={j === k ? c : 'none'} strokeOpacity={0.55} strokeWidth={2} />
+            {j === k && score != null && score > 0 && <Path d={path(a0, a1, r0 + ((r1 - r0) * score) / 100)} fill={c} />}
+          </G>
+        );
+      })}
+    </Svg>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { position: 'absolute', left: 0, right: 0, alignItems: 'center', transform: [{ translateY: -20 }] },
+  num: { fontFamily: fonts.mono, fontSize: 25, fontWeight: '700', color: '#fff', letterSpacing: -1 },
+  sup: { fontFamily: fonts.mono, fontSize: 9, color: '#71717a', fontWeight: '500', letterSpacing: 0 },
+  word: { fontFamily: fonts.mono, fontSize: 9.5, letterSpacing: 0.8, marginTop: 2 },
+});

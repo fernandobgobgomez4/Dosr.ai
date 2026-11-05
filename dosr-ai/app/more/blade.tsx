@@ -1,0 +1,189 @@
+// One part of Progress (tab v2): /more/blade?id=body|strength|fuel|recovery|consistency|health.
+// Score + what it's made of, its own chart, and "Missing something?" that opens
+// the app's real log sheet so a back-dated entry counts on its real day.
+import React, { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Pressable } from '../../components/Pressable';
+import { useTheme } from '../../lib/ThemeContext';
+import { fonts } from '../../lib/theme';
+import { haptic } from '../../lib/haptics';
+import { localDateStr } from '../../lib/dates';
+import { useAppData } from '../../lib/AppDataContext';
+import { useRecordDose } from '../../lib/useRecordDose';
+import { useWinFeedback } from '../../components/winFeedback';
+import { useProgress } from '../../lib/progress/useProgress';
+import { BLADE_ORDER, statusWord, type BladeId } from '../../lib/progress/score';
+import { BLADE_BLURB, FIX_LABEL, FOCUS_TIP } from '../../lib/progress/copy';
+import { BladeGlyph, BLADE_NAME, bladeColor } from '../../components/progress/Shutter';
+import { BodyChart, ConsistencyChart, FuelChart, HealthChart, RecoveryChart, StrengthChart } from '../../components/progress/BladeCharts';
+import { CheckInSheet, PastWeighInSheet, PSheet } from '../../components/progress/Sheets';
+import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
+import { LogModal } from '../../components/LogModal';
+import { BPSheet } from '../../components/BPSheet';
+import { DatePickerField } from '../../components/DatePickerField';
+import type { LiftSession } from '../../lib/lifts';
+
+type Fix = null | 'weigh' | 'lift' | 'meal' | 'checkin' | 'dose' | 'bp';
+
+export default function BladePage() {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const params = useLocalSearchParams<{ id?: string }>();
+  const id: BladeId = (BLADE_ORDER as readonly string[]).includes(params.id ?? '') ? (params.id as BladeId) : 'body';
+  const P = useProgress();
+  const app = useAppData();
+  const recordDose = useRecordDose();
+  const win = useWinFeedback();
+  const [fix, setFix] = useState<Fix>(null);
+  const [mealDate, setMealDate] = useState(localDateStr());
+  const b = P.now.blades.find((x) => x.id === id)!;
+  const delta = P.blades[id];
+  const on = b.state !== 'off' && b.score != null;
+  const c = bladeColor(id, colors.em);
+  const isFocus = P.now.focus === id;
+  const word = !on ? 'Not tracked' : b.state === 'stale' ? 'Out of date' : statusWord(b.score!);
+  const lastCheck = P.checkins[P.checkins.length - 1];
+
+  const fixes: { label: string; go: Fix }[] =
+    id === 'body' ? [{ label: FIX_LABEL.body, go: 'weigh' }, { label: 'Update waist (check-in)', go: 'checkin' }]
+    : id === 'strength' ? [{ label: FIX_LABEL.strength, go: 'lift' }]
+    : id === 'fuel' ? [{ label: FIX_LABEL.fuel, go: 'meal' }]
+    : id === 'recovery' ? [{ label: P.checkedInThisWeek ? 'Edit this week’s check-in' : 'Do this week’s check-in', go: 'checkin' }]
+    : id === 'consistency' ? [{ label: FIX_LABEL.consistency, go: 'dose' }, { label: 'Do a check-in', go: 'checkin' }]
+    : [{ label: 'Add a blood-pressure reading', go: 'bp' }];
+
+  const saveLift = (session: Omit<LiftSession, 'id'>) => {
+    app.setLiftSessions((prev) => [...prev, { id: `ls_${Date.now()}`, ...session }].sort((x, y) => x.date.localeCompare(y.date)));
+    win.small({ title: 'Lift logged', body: session.date });
+    setFix(null);
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 12 }} showsVerticalScrollIndicator={false}>
+        <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back" style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
+          <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: 14 }}>‹ Progress</Text>
+        </Pressable>
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <BladeGlyph id={id} score={on ? b.score : null} size={44} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: 26, letterSpacing: -0.5 }}>{BLADE_NAME[id]}</Text>
+            <Text style={{ color: !on ? colors.muted : isFocus || b.state === 'stale' ? colors.amber : c, fontFamily: fonts.mono, fontSize: 11, letterSpacing: 0.8 }}>
+              {isFocus && on ? 'THIS WEEK’S FOCUS · ' : ''}{word.toUpperCase()}
+            </Text>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={{ color: on ? colors.white : colors.muted, fontFamily: fonts.mono, fontSize: 32, fontWeight: '700' }}>{on ? Math.round(b.score!) : '—'}</Text>
+            {on && delta != null && delta !== 0 && <Text style={{ color: delta > 0 ? colors.em : colors.mutedHi, fontFamily: fonts.mono, fontSize: 11 }}>{delta > 0 ? '+' : '−'}{Math.abs(Math.round(delta))} this week</Text>}
+          </View>
+        </View>
+        <Text style={[s.body, { color: colors.mutedHi }]}>{BLADE_BLURB[id]}</Text>
+
+        {b.cap && (
+          <View style={[s.card, { backgroundColor: colors.amberDim, borderColor: colors.amberLine }]}>
+            <Text style={{ color: colors.amber, fontFamily: fonts.semibold, fontSize: 13 }}>{b.cap.why}</Text>
+            <Text style={[s.body, { color: colors.text }]}>The score is held at {b.cap.at} until this is back in range. This is not a diagnosis.</Text>
+          </View>
+        )}
+        {(b.note || (!on && b.invite)) && (
+          <View style={[s.card, { backgroundColor: colors.card, borderColor: b.state === 'stale' ? colors.amberLine : colors.border }]}>
+            <Text style={{ color: b.state === 'stale' ? colors.amber : colors.text, fontFamily: fonts.semibold, fontSize: 13 }}>{b.note ?? b.invite}</Text>
+            {!on && <Text style={[s.body, { color: colors.mutedHi }]}>Until then this part is left out of your overall score.</Text>}
+          </View>
+        )}
+
+        <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          {id === 'body' && <BodyChart input={P.input} goalKg={P.goalWeightKg} />}
+          {id === 'strength' && <StrengthChart input={P.input} />}
+          {id === 'fuel' && <FuelChart input={P.input} />}
+          {id === 'recovery' && <RecoveryChart input={P.input} />}
+          {id === 'consistency' && <ConsistencyChart input={P.input} />}
+          {id === 'health' && <HealthChart input={P.input} />}
+        </View>
+
+        {on && b.parts.length > 0 && (
+          <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.border, gap: 12 }]}>
+            <Text style={[s.kicker, { color: colors.mutedHi }]}>WHAT THE SCORE IS MADE OF</Text>
+            {b.parts.map((p) => (
+              <View key={p.label}>
+                <View style={s.rowBetween}>
+                  <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 13 }}>{p.label}</Text>
+                  <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: 11.5 }}>{Math.round(p.score)} · {p.weight}%</Text>
+                </View>
+                <View style={[s.bar, { backgroundColor: colors.sub }]}>
+                  <View style={{ width: `${Math.max(2, p.score)}%`, height: '100%', borderRadius: 2, backgroundColor: p.score >= 70 ? c : colors.amber }} />
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {on && (
+          <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[s.kicker, { color: colors.mutedHi }]}>ONE MOVE</Text>
+            <Text style={[s.body, { color: colors.text }]}>{FOCUS_TIP[id]}</Text>
+          </View>
+        )}
+
+        <Text style={[s.kicker, { color: colors.mutedHi, marginTop: 6 }]}>MISSING SOMETHING?</Text>
+        {fixes.map((f) => (
+          <Pressable key={f.label} onPress={() => { haptic('light'); setFix(f.go); }} style={[s.card, s.rowBetween, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: 14 }}>{f.label}</Text>
+            <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontSize: 18 }}>+</Text>
+          </Pressable>
+        ))}
+        {id === 'health' && (
+          <Pressable onPress={() => router.push('/more/labs')} style={[s.card, s.rowBetween, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: 14 }}>Add blood work</Text>
+            <Text style={{ color: colors.mutedHi, fontSize: 18 }}>›</Text>
+          </Pressable>
+        )}
+        <Text style={[s.body, { color: colors.muted, fontSize: 11.5 }]}>Back-dated entries count on their real day. Fixing or deleting an old entry anywhere in the app updates this score.</Text>
+      </ScrollView>
+
+      {fix === 'weigh' && <PastWeighInSheet onClose={() => setFix(null)} />}
+      {fix === 'checkin' && <CheckInSheet last={lastCheck} onSave={P.saveCheckIn} onClose={() => setFix(null)} />}
+      {fix === 'bp' && <BPSheet onClose={() => setFix(null)} />}
+      {fix === 'lift' && (
+        <LogLiftSheet
+          unitSystem={app.unitSystem}
+          customExercises={app.customExercises}
+          addCustomExercise={(ex) => app.setCustomExercises((prev) => [...prev, ex])}
+          sessions={app.liftSessions}
+          onClose={() => setFix(null)}
+          onSave={saveLift}
+        />
+      )}
+      {fix === 'dose' && (
+        <LogModal
+          customCompounds={app.customCompounds}
+          protocols={app.protocols}
+          onClose={() => setFix(null)}
+          onSave={(dose) => { recordDose(dose); win.small({ title: 'Dose logged', body: dose.date }); setFix(null); }}
+        />
+      )}
+      {fix === 'meal' && (
+        <PSheet title="Add a past meal" sub="Pick the day, then log it like any meal." onClose={() => setFix(null)}>
+          <View style={{ marginTop: 14 }}>
+            <DatePickerField value={mealDate} onChange={setMealDate} />
+          </View>
+          <Pressable onPress={() => { setFix(null); router.push({ pathname: '/more/quick-log', params: { date: mealDate } }); }} style={[s.btn, { backgroundColor: colors.em }]}>
+            <Text style={{ color: '#000', fontFamily: fonts.extrabold, fontWeight: '800', fontSize: 15 }}>Continue</Text>
+          </Pressable>
+        </PSheet>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  card: { borderWidth: 1, borderRadius: 16, padding: 14 },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  kicker: { fontFamily: fonts.mono, fontSize: 10.5, letterSpacing: 1.1 },
+  body: { fontFamily: fonts.regular, fontSize: 13.5, lineHeight: 19, marginTop: 4 },
+  bar: { height: 4, borderRadius: 2, marginTop: 6, overflow: 'hidden' },
+  btn: { marginTop: 18, height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+});

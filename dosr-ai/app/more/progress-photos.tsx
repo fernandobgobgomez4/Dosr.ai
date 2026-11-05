@@ -1,0 +1,184 @@
+// Progress photos (tab v2): a week-by-week time-lapse. Swipe the carousel, press
+// play to run it like a flip-book, tap a photo for full screen. Photos stay on
+// the phone unless backup is on.
+import React, { useEffect, useRef, useState } from 'react';
+import { Alert, FlatList, Modal, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import * as FileSystem from 'expo-file-system/legacy';
+import { Pressable } from '../../components/Pressable';
+import { SignedImage } from '../../components/SignedImage';
+import { useTheme } from '../../lib/ThemeContext';
+import { fonts } from '../../lib/theme';
+import { haptic } from '../../lib/haptics';
+import { localDateStr } from '../../lib/dates';
+import { useAppData } from '../../lib/AppDataContext';
+import { pickProgressPhoto } from '../../components/progress/Sheets';
+import type { ProgressPhoto } from '../../lib/lifts';
+
+const LB = 2.20462;
+const fmt = (d: string) => { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
+
+export default function ProgressPhotos() {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const { width } = useWindowDimensions();
+  const { progressPhotos, setProgressPhotos, unitSystem, weights } = useAppData();
+  const imp = unitSystem === 'imperial';
+  const photos = [...progressPhotos].sort((a, b) => a.date.localeCompare(b.date)); // oldest first: a time-lapse runs forward
+  const [idx, setIdx] = useState(Math.max(0, photos.length - 1));
+  const [playing, setPlaying] = useState(false);
+  const [full, setFull] = useState<number | null>(null);
+  const list = useRef<FlatList<ProgressPhoto>>(null);
+  const W = width - 32, H = W * 1.25;
+
+  const go = (i: number, animated = true) => {
+    const k = Math.max(0, Math.min(photos.length - 1, i));
+    setIdx(k);
+    list.current?.scrollToIndex({ index: k, animated });
+  };
+  useEffect(() => {
+    if (!playing) return;
+    const t = setInterval(() => setIdx((i) => {
+      const n = i + 1 >= photos.length ? 0 : i + 1;
+      list.current?.scrollToIndex({ index: n, animated: false });
+      if (n === photos.length - 1) setPlaying(false);
+      return n;
+    }), 650);
+    return () => clearInterval(t);
+  }, [playing, photos.length]);
+
+  const add = async (src: 'camera' | 'library') => {
+    haptic('light');
+    const last = weights.length ? weights[weights.length - 1].kg : null;
+    const id = await pickProgressPhoto(setProgressPhotos, localDateStr(), last, src);
+    if (id) jumpToEnd.current = true;
+  };
+  // A new photo lands at the end: jump there once the list has it.
+  const jumpToEnd = useRef(false);
+  useEffect(() => {
+    if (!jumpToEnd.current || !photos.length) return;
+    jumpToEnd.current = false;
+    setIdx(photos.length - 1);
+    requestAnimationFrame(() => list.current?.scrollToEnd({ animated: true }));
+  }, [photos.length]);
+  const remove = (p: ProgressPhoto) => {
+    Alert.alert('Delete this photo?', 'It is removed from your time-lapse.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete', style: 'destructive', onPress: () => {
+          if (p.dataUrl.startsWith('file://')) FileSystem.deleteAsync(p.dataUrl, { idempotent: true }).catch(() => {});
+          setProgressPhotos((prev) => prev.filter((x) => x.id !== p.id));
+          setFull(null);
+          setIdx((i) => Math.max(0, Math.min(i, photos.length - 2)));
+        },
+      },
+    ]);
+  };
+  const cur = photos[idx];
+  const first = photos[0];
+  const wdelta = cur?.weightKg != null && first?.weightKg != null ? cur.weightKg - first.weightKg : null;
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+      <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 4 }}>
+        <Pressable onPress={() => router.back()} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: 4 }} accessibilityRole="button" accessibilityLabel="Back">
+          <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: 14 }}>‹ Progress</Text>
+        </Pressable>
+        <Text style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: 26, letterSpacing: -0.5 }}>Photos</Text>
+        <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: 13 }}>Same spot, same light, once a week. Stays on your phone.</Text>
+      </View>
+
+      {photos.length === 0 ? (
+        <View style={[st.empty, { borderColor: colors.border, backgroundColor: colors.card, width: W, height: H * 0.6 }]}>
+          <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 15 }}>No photos yet</Text>
+          <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: 12.5, textAlign: 'center', marginTop: 6, paddingHorizontal: 30 }}>Your first one starts the time-lapse. In 4 weeks you will be glad you took it.</Text>
+        </View>
+      ) : (
+        <>
+          <FlatList
+            ref={list}
+            data={photos}
+            keyExtractor={(p) => p.id}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            initialScrollIndex={idx}
+            getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+            onMomentumScrollEnd={(e) => setIdx(Math.round(e.nativeEvent.contentOffset.x / width))}
+            style={{ flexGrow: 0, marginTop: 14 }}
+            renderItem={({ item, index }) => (
+              <Pressable onPress={() => setFull(index)} feel="none" style={{ width, paddingHorizontal: 16 }}>
+                <SignedImage path={item.dataUrl} style={{ width: W, height: H, borderRadius: 18, backgroundColor: colors.card }} contentFit="cover" />
+              </Pressable>
+            )}
+          />
+          <View style={st.meta}>
+            <View>
+              <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: 14 }}>{cur ? fmt(cur.date) : ''}</Text>
+              <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: 11 }}>
+                {idx + 1} of {photos.length}
+                {cur?.weightKg != null ? ` · ${(imp ? cur.weightKg * LB : cur.weightKg).toFixed(1)} ${imp ? 'lb' : 'kg'}` : ''}
+                {wdelta != null && idx > 0 ? ` · ${wdelta <= 0 ? '−' : '+'}${Math.abs(imp ? wdelta * LB : wdelta).toFixed(1)} since first` : ''}
+              </Text>
+            </View>
+            {photos.length > 1 && (
+              <Pressable onPress={() => { haptic('light'); if (!playing && idx === photos.length - 1) go(0, false); setPlaying((p) => !p); }} style={[st.play, { backgroundColor: playing ? colors.cardHi : colors.em }]} accessibilityLabel={playing ? 'Pause time-lapse' : 'Play time-lapse'}>
+                <Text style={{ color: playing ? colors.text : '#000', fontFamily: fonts.bold, fontSize: 13 }}>{playing ? 'Pause' : 'Play'}</Text>
+              </Pressable>
+            )}
+          </View>
+          {photos.length > 1 && (
+            <View style={st.strip}>
+              {photos.map((p, i) => (
+                <Pressable key={p.id} onPress={() => { setPlaying(false); go(i); }} feel="none" hitSlop={4} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i <= idx ? colors.em : colors.sub }} />
+              ))}
+            </View>
+          )}
+        </>
+      )}
+
+      <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginTop: 18 }}>
+        {(['camera', 'library'] as const).map((src) => (
+          <Pressable key={src} onPress={() => add(src)} style={[st.btn, { borderColor: colors.border, backgroundColor: colors.card }]}>
+            <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 13.5 }}>{src === 'camera' ? 'Take photo' : 'From library'}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {full != null && (
+      <Modal visible transparent={false} animationType="fade" onRequestClose={() => setFull(null)}>
+        <View style={{ flex: 1, backgroundColor: '#000' }}>
+          <FlatList
+            data={photos}
+            keyExtractor={(p) => p.id}
+            horizontal
+            pagingEnabled
+            initialScrollIndex={full ?? 0}
+            getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+            onMomentumScrollEnd={(e) => setFull(Math.round(e.nativeEvent.contentOffset.x / width))}
+            showsHorizontalScrollIndicator={false}
+            renderItem={({ item }) => <SignedImage path={item.dataUrl} style={{ width, height: '100%' }} contentFit="contain" />}
+          />
+          <SafeAreaView style={st.fullBar} edges={['top']}>
+            <Pressable onPress={() => setFull(null)} hitSlop={10} style={st.fullBtn}><Text style={st.fullTxt}>Close</Text></Pressable>
+            <Text style={[st.fullTxt, { opacity: 0.8 }]}>{full != null && photos[full] ? fmt(photos[full].date) : ''}</Text>
+            <Pressable onPress={() => full != null && photos[full] && remove(photos[full])} hitSlop={10} style={st.fullBtn}><Text style={[st.fullTxt, { color: '#f87171' }]}>Delete</Text></Pressable>
+          </SafeAreaView>
+        </View>
+      </Modal>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const st = StyleSheet.create({
+  empty: { alignSelf: 'center', marginTop: 16, borderWidth: 1, borderStyle: 'dashed', borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginTop: 12 },
+  play: { borderRadius: 999, paddingHorizontal: 18, paddingVertical: 9 },
+  strip: { flexDirection: 'row', gap: 3, paddingHorizontal: 16, marginTop: 12 },
+  btn: { flex: 1, height: 46, borderWidth: 1, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  fullBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8 },
+  fullBtn: { backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  fullTxt: { color: '#fff', fontFamily: fonts.semibold, fontSize: 13.5 },
+});
