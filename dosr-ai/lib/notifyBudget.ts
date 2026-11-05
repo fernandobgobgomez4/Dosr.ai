@@ -12,7 +12,7 @@
 // invent their own. The dose reminder itself fires at the time the user picked,
 // even inside quiet hours (they chose it); anything extra the app adds (follow-
 // ups, nudges) stays out of quiet hours and inside the budget.
-export const PREFIX = { dose: 'dose-', snooze: 'dose-snooze', water: 'water-', vial: 'vial-', bp: 'bp-' } as const;
+export const PREFIX = { dose: 'dose-', snooze: 'dose-snooze', water: 'water-', vial: 'vial-', bp: 'bp-', trial: 'trial-' } as const;
 
 /** App-wide quiet hours: 22:00 → 07:00. Water has its own (user-set) window on top. */
 export const QUIET_FROM = 22;

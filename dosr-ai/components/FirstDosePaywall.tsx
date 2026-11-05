@@ -14,8 +14,8 @@
 // accent for Pro. Every number is a shipped gate:
 //   Coach 2/day (assistant.tsx) · History 30 days (history.tsx) · Stacks 2 ·
 //   Bloodwork draws 3 (labs.tsx) · accent picker (settings.tsx) · CSV + JSON.
-import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Linking, Modal, ScrollView, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Linking, Modal, ScrollView, Text, View, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
@@ -35,6 +35,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { CARD_DEPTH } from '../lib/depth';
 import { ACCENTS, fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
+import { TRIAL_REMINDER_TITLE, trialReminderBody } from '../lib/trialReminder';
 import { useAppData } from '../lib/AppDataContext';
 import { usePaywallPurchase } from '../lib/usePaywallPurchase';
 import { ALL_MARKERS, markerStatus, statusColor, statusLabel } from '../lib/bloodworkPanels';
@@ -146,6 +147,47 @@ export default function FirstDosePaywall({
     color: colors.mutedHi,
   };
 
+  // The 3-step trial flow (Fernando 11-05, lab PpjAEE4XheXqfnzyAYpkoA): safety
+  // ("no payment due now"), the reminder promise, then this sheet. Only for an
+  // account that can still get the free trial; everyone else lands on step 3.
+  const hasTrial = pw.trialLikely;
+  const [step, setStep] = useState(2);
+  const [stepped, setStepped] = useState(false);
+  const moved = useRef(false);
+  useEffect(() => {
+    if (!visible) {
+      moved.current = false;
+      return;
+    }
+    // The store said they've used their trial: straight to the plain sheet,
+    // wherever they are. Otherwise settle on open, but never yank someone who
+    // has already started tapping through.
+    if (!hasTrial) {
+      setStepped(false);
+      setStep(2);
+      return;
+    }
+    if (moved.current) return;
+    setStepped(true);
+    setStep(0);
+  }, [visible, hasTrial]);
+  const next = () => {
+    haptic('light');
+    moved.current = true;
+    setStep((n) => Math.min(2, n + 1));
+  };
+  const days = pw.introDays ?? 7;
+  const chargeDay = plusDaysLabel(undefined, days);
+  const remindDay = plusDaysLabel(undefined, Math.max(1, days - 2));
+  // "$0.00" in their own currency.
+  const zero = useMemo(() => {
+    try {
+      return new Intl.NumberFormat(undefined, { style: 'currency', currency: pw.currencyCode || 'USD' }).format(0);
+    } catch {
+      return '$0.00';
+    }
+  }, [pw.currencyCode]);
+
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: Math.max(insets.top, 20) + 6, paddingBottom: insets.bottom }}>
@@ -160,7 +202,32 @@ export default function FirstDosePaywall({
             paddingTop: 8,
           }}
         >
-          <Dash text="DOSR Pro" colors={colors} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            {stepped && step > 0 && (
+              <Pressable
+                onPress={() => {
+                  haptic('light');
+                  setStep((n) => Math.max(0, n - 1));
+                }}
+                hitSlop={16}
+                accessibilityLabel="Back"
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 20,
+                  backgroundColor: colors.card,
+                  ...CARD_DEPTH,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="chevL" size={15} color={colors.mutedHi} strokeWidth={2.2} />
+              </Pressable>
+            )}
+            <Dash text="DOSR Pro" colors={colors} />
+          </View>
           <Pressable
             onPress={onClose}
             hitSlop={16}
@@ -181,6 +248,22 @@ export default function FirstDosePaywall({
           </Pressable>
         </View>
 
+        {stepped && (
+          <View style={{ flexDirection: 'row', gap: 4, paddingHorizontal: 22, paddingTop: 12 }}>
+            {[0, 1, 2].map((i) => (
+              <View key={i} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: i <= step ? colors.em : colors.sub }} />
+            ))}
+          </View>
+        )}
+
+        {stepped && step === 0 && (
+          <TrialSafetyStep key="s0" colors={colors} accentKey={accentKey} enter={enter} kicker={kicker} days={days} zero={zero} onNext={next} />
+        )}
+        {stepped && step === 1 && (
+          <TrialReminderStep key="s1" colors={colors} accentKey={accentKey} enter={enter} kicker={kicker} days={days} onNext={next} />
+        )}
+
+        {step === 2 && (
         <ScrollView
           contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 8, paddingBottom: 24, gap: 14 }}
           showsVerticalScrollIndicator={false}
@@ -278,6 +361,7 @@ export default function FirstDosePaywall({
           </View>
 
           {/* The rail — Entry #1, the pencilled month, the day-30 lock */}
+          {!stepped && (
           <View style={{ paddingLeft: 4 }}>
             <Stop
               node="dot"
@@ -342,79 +426,9 @@ export default function FirstDosePaywall({
               </Text>
             </Stop>
           </View>
+          )}
 
-          {/* What Pro opens — drawn, not listed */}
-          <View style={{ gap: 8 }}>
-            <View
-              style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
-            >
-              <Dash text="What Pro opens" colors={colors} accent />
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.borderHi }} />
-                <Text style={[kicker, { fontSize: 9, color: colors.muted, fontFamily: fonts.regular }]}>FREE</Text>
-                <View
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: 4,
-                    backgroundColor: colors.em,
-                    marginLeft: 6,
-                  }}
-                />
-                <Text style={[kicker, { fontSize: 9, color: colors.muted, fontFamily: fonts.regular }]}>PRO</Text>
-              </View>
-            </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {TILES.map(([key, title, free, pro], i) => (
-                <Animated.View
-                  key={key}
-                  entering={enter(800 + i * 70)}
-                  style={{
-                    flexBasis: '31%',
-                    flexGrow: 1,
-                    backgroundColor: colors.card,
-                    ...CARD_DEPTH,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: 12,
-                    paddingHorizontal: 10,
-                    paddingTop: 10,
-                    paddingBottom: 9,
-                    gap: 6,
-                  }}
-                >
-                  <View style={{ height: 40, justifyContent: 'center' }}>
-                    <TileArt tile={key} colors={colors} accentKey={accentKey} />
-                  </View>
-                  <Text
-                    style={{
-                      fontSize: 11.5,
-                      fontWeight: '700',
-                      fontFamily: fonts.bold,
-                      letterSpacing: -0.1,
-                      color: colors.white,
-                      marginTop: 1,
-                    }}
-                  >
-                    {title}
-                  </Text>
-                  <View>
-                    <Text style={[kicker, { fontSize: 8.5, letterSpacing: 0.4, color: colors.muted, fontFamily: fonts.regular }]}>
-                      {free}
-                    </Text>
-                    <Text
-                      style={[
-                        kicker,
-                        { fontSize: 8.5, letterSpacing: 0.4, color: colors.em, fontWeight: '700', fontFamily: fonts.bold },
-                      ]}
-                    >
-                      {pro}
-                    </Text>
-                  </View>
-                </Animated.View>
-              ))}
-            </View>
-          </View>
+          {!stepped && <ProTiles colors={colors} accentKey={accentKey} enter={enter} kicker={kicker} />}
 
           {/* Plans — the shipped cards, the shipped three states */}
           <View style={{ gap: 10, marginTop: 2 }}>
@@ -512,8 +526,8 @@ export default function FirstDosePaywall({
                 {pw.hasAnnual && (
                   <PlanOption
                     label="DOSR Pro Annual"
-                    badge="BEST VALUE"
-                    price={`${pw.annualPriceStr} / year`}
+                    badge={pw.savePct >= 10 ? `SAVE ${pw.savePct}%` : 'BEST VALUE'}
+                    price={pw.annualPerMonth ? `${pw.annualPriceStr} / year · ${pw.annualPerMonth}/mo` : `${pw.annualPriceStr} / year`}
                     selected={pw.plan === 'annual'}
                     onPress={() => {
                       haptic('light');
@@ -553,54 +567,7 @@ export default function FirstDosePaywall({
             </Text>
           )}
 
-          {!pw.showError && (
-            <Bounce
-              onPress={() => {
-                haptic('medium');
-                pw.purchase();
-              }}
-              disabled={pw.purchaseDisabled}
-              haptic={null}
-              style={{
-                width: '100%',
-                backgroundColor: pw.purchaseDisabled ? colors.sub : colors.em,
-                paddingVertical: 16,
-                minHeight: 52,
-                borderRadius: 13,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 9,
-              }}
-            >
-              {(pw.busy || pw.showLoading) && <ActivityIndicator size="small" color={colors.muted} />}
-              <Text
-                style={{
-                  fontSize: 15,
-                  fontWeight: '800',
-                  fontFamily: fonts.extrabold,
-                  letterSpacing: -0.2,
-                  color: pw.purchaseDisabled ? colors.muted : '#04110b',
-                  textAlign: 'center',
-                }}
-              >
-                {pw.ctaLabel}
-              </Text>
-            </Bounce>
-          )}
 
-          <Text
-            style={{
-              marginTop: -4,
-              fontSize: 11,
-              fontFamily: fonts.regular,
-              color: colors.muted,
-              textAlign: 'center',
-              lineHeight: 15.5,
-            }}
-          >
-            Cancel anytime in Settings. Auto-renews until canceled.
-          </Text>
 
           <Pressable
             onPress={() => {
@@ -618,6 +585,69 @@ export default function FirstDosePaywall({
             </Text>
           </Pressable>
         </ScrollView>
+        )}
+
+        {step === 2 && (
+          <View style={{ paddingHorizontal: 22, paddingTop: 10, paddingBottom: 6, gap: 8 }}>
+            {!!pw.trialDays && pw.priceReady && (
+              <Animated.View
+                entering={enter(200)}
+                style={{
+                  backgroundColor: colors.card,
+                  ...CARD_DEPTH,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 14,
+                  paddingHorizontal: 13,
+                }}
+              >
+                <ReceiptRow label="Due today" value={zero} accent colors={colors} />
+                <ReceiptRow label={`First charge · ${chargeDay}`} value={pw.selectedPriceStr ?? ''} colors={colors} />
+                <ReceiptRow label="Reminder" value={remindDay} colors={colors} last />
+              </Animated.View>
+            )}
+            {!pw.showError && (
+              <Bounce
+                onPress={() => {
+                  haptic('medium');
+                  pw.purchase();
+                }}
+                disabled={pw.purchaseDisabled}
+                haptic={null}
+                style={{
+                  width: '100%',
+                  backgroundColor: pw.purchaseDisabled ? colors.sub : colors.em,
+                  paddingVertical: 16,
+                  minHeight: 52,
+                  borderRadius: 13,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 9,
+                }}
+              >
+                {(pw.busy || pw.showLoading) && <ActivityIndicator size="small" color={colors.muted} />}
+                <Text
+                  style={{
+                    fontSize: 15,
+                    fontWeight: '800',
+                    fontFamily: fonts.extrabold,
+                    letterSpacing: -0.2,
+                    color: pw.purchaseDisabled ? colors.muted : '#04110b',
+                    textAlign: 'center',
+                  }}
+                >
+                  {pw.ctaLabel}
+                </Text>
+              </Bounce>
+            )}
+            <Text style={{ fontSize: 11, fontFamily: fonts.regular, color: colors.muted, textAlign: 'center', lineHeight: 15.5 }}>
+              {pw.trialDays && pw.selectedPriceStr
+                ? `You'll be charged ${pw.selectedPriceStr} on ${chargeDay} unless you cancel before. Cancel anytime in Settings. Auto-renews until canceled.`
+                : 'Cancel anytime in Settings. Auto-renews until canceled.'}
+            </Text>
+          </View>
+        )}
 
         {/* Legal — pinned below the scroll, on screen on every device (3.1.2) */}
         <View
@@ -667,6 +697,393 @@ export default function FirstDosePaywall({
 }
 
 // ── Pieces ──────────────────────────────────────────────────────────────────
+
+type StepKit = {
+  colors: Colors;
+  accentKey: string;
+  enter: (ms: number) => ReturnType<typeof FadeInDown.delay> | undefined;
+  kicker: TextStyle;
+};
+
+// One line of the receipt: label left, mono value right.
+function ReceiptRow({ label, value, accent, last, colors }: { label: string; value: string; accent?: boolean; last?: boolean; colors: Colors }) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'baseline',
+        paddingTop: 9,
+        paddingBottom: 8,
+        borderBottomWidth: last ? 0 : 1,
+        borderBottomColor: colors.sub,
+      }}
+    >
+      <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.mutedHi }}>{label}</Text>
+      <Text style={{ fontSize: 12.5, fontFamily: fonts.mono, fontWeight: '700', color: accent ? colors.em : colors.white }}>{value}</Text>
+    </View>
+  );
+}
+
+// A step's pinned button + the line under it.
+function StepFoot({ label, note, onPress, colors }: { label: string; note: string; onPress: () => void; colors: Colors }) {
+  return (
+    <View style={{ paddingHorizontal: 22, paddingTop: 6, paddingBottom: 6, gap: 8 }}>
+      <Bounce
+        onPress={onPress}
+        haptic={null}
+        style={{ width: '100%', backgroundColor: colors.em, paddingVertical: 16, minHeight: 52, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2, color: '#04110b' }}>{label}</Text>
+      </Bounce>
+      <Text style={{ fontSize: 11, fontFamily: fonts.regular, color: colors.muted, textAlign: 'center', lineHeight: 15.5 }}>{note}</Text>
+    </View>
+  );
+}
+
+const h1 = (colors: Colors): TextStyle => ({ fontSize: 27, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.7, marginTop: 10 });
+const lead = (colors: Colors): TextStyle => ({ fontSize: 13.5, fontFamily: fonts.regular, color: colors.mutedHi, lineHeight: 20, marginTop: 6 });
+
+// Step 1, safety: the fear of being charged, answered in the biggest type on
+// the screen, then what the trial opens.
+function TrialSafetyStep({ colors, accentKey, enter, kicker, days, zero, onNext }: StepKit & { days: number; zero: string; onNext: () => void }) {
+  const cut = zero.lastIndexOf('.');
+  const whole = cut > 0 ? zero.slice(0, cut) : zero;
+  const cents = cut > 0 ? zero.slice(cut) : '';
+  return (
+    <>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 14, paddingBottom: 14, gap: 12 }} showsVerticalScrollIndicator={false}>
+        <Animated.View entering={enter(0)}>
+          <Dash text={`${days}-day free trial`} colors={colors} accent />
+          <Text style={h1(colors)}>Try all of it, free.</Text>
+          <Text style={lead(colors)}>{days === 7 ? 'Seven' : days} days of everything Pro opens. Keep it only if it earns its place.</Text>
+        </Animated.View>
+        <Animated.View
+          entering={enter(120)}
+          style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 13, paddingTop: 10 }}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: colors.sub }}>
+            <Dash text={`Today · ${todayLabel()}`} colors={colors} small />
+            <View style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: 5, paddingVertical: 2, paddingHorizontal: 6 }}>
+              <Text style={{ fontSize: 8.5, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: 0.7, color: colors.em }}>TRIAL</Text>
+            </View>
+          </View>
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'flex-end',
+              paddingTop: 10,
+              paddingBottom: 10,
+              borderBottomWidth: 1,
+              borderBottomColor: colors.sub,
+            }}
+          >
+            <Text style={{ fontFamily: fonts.mono, fontWeight: '800', fontSize: 46, letterSpacing: -2, color: colors.white, lineHeight: 50 }}>
+              {whole}
+              <Text style={{ fontSize: 22, letterSpacing: -1, color: colors.mutedHi }}>{cents}</Text>
+            </Text>
+            <View style={{ alignItems: 'flex-end', paddingBottom: 6 }}>
+              <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em, letterSpacing: 0.3 }}>NO PAYMENT</Text>
+              <Text style={kicker}>DUE NOW</Text>
+            </View>
+          </View>
+          <ReceiptRow label="Trial" value={`${days} days · all of Pro`} colors={colors} />
+          <ReceiptRow label="Before it ends" value="We remind you" colors={colors} last />
+        </Animated.View>
+        <FeaturedPro colors={colors} accentKey={accentKey} enter={enter} kicker={kicker} />
+      </ScrollView>
+      <StepFoot label={`Try it free for ${days} days`} note="No payment due now. Cancel anytime." onPress={onNext} colors={colors} />
+    </>
+  );
+}
+
+// The three things Pro is really bought for, big, with the coach leading;
+// everything else rides along as small chips (Fernando 11-05: highlight the
+// features that matter, don't list six equal tiles).
+const FEATURED: { tile: TileKey; title: string; line: string; value: string }[] = [
+  { tile: 'coach', title: 'AI coach, unlimited', line: 'Ask about your stack, meals and training. Any time.', value: 'UNLIMITED' },
+  { tile: 'history', title: 'Every day of your history', line: 'Free keeps 30 days. Pro keeps all of it.', value: 'ALL OF IT' },
+  { tile: 'labs', title: 'Bloodwork', line: 'Log your draws and scan lab sheets in seconds.', value: 'LOG + SCAN' },
+];
+const ALSO = ['AI meal plans', 'Unlimited stacks', '5 accent colors', 'CSV export'];
+
+function FeaturedPro({ colors, accentKey, enter, kicker }: StepKit) {
+  return (
+    <View style={{ gap: 8 }}>
+      <Animated.View entering={enter(240)}>
+        <Dash text="What you get" colors={colors} accent />
+      </Animated.View>
+      {FEATURED.map((f, i) => {
+        const lead = i === 0;
+        return (
+          <Animated.View
+            key={f.tile}
+            entering={enter(300 + i * 80)}
+            style={{
+              backgroundColor: lead ? colors.cardHi : colors.card,
+              ...CARD_DEPTH,
+              borderWidth: lead ? 1.5 : 1,
+              borderColor: lead ? colors.emLine : colors.border,
+              borderRadius: 14,
+              padding: 11,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+            }}
+          >
+            <View
+              style={{
+                width: 64,
+                height: 46,
+                borderRadius: 10,
+                backgroundColor: colors.bg,
+                borderWidth: 1,
+                borderColor: colors.sub,
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: 6,
+              }}
+            >
+              <TileArt tile={f.tile} colors={colors} accentKey={accentKey} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text style={{ fontSize: lead ? 15.5 : 14.5, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.3, color: colors.white }}>
+                {f.title}
+              </Text>
+              <Text style={{ fontSize: 12, fontFamily: fonts.regular, color: colors.mutedHi, lineHeight: 16 }}>{f.line}</Text>
+            </View>
+            <Text style={[kicker, { fontSize: 8.5, color: colors.em, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.5 }]}>{f.value}</Text>
+          </Animated.View>
+        );
+      })}
+      <Animated.View entering={enter(560)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+        <Text style={[kicker, { alignSelf: 'center', marginRight: 2 }]}>ALSO</Text>
+        {ALSO.map((a) => (
+          <View key={a} style={{ borderWidth: 1, borderColor: colors.borderHi, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 }}>
+            <Text style={{ fontSize: 11.5, fontFamily: fonts.semibold, fontWeight: '600', color: colors.text }}>{a}</Text>
+          </View>
+        ))}
+      </Animated.View>
+    </View>
+  );
+}
+
+// Step 2's seven days as one strip: the days you use it, the reminder day, the
+// charge day. Reads at a glance; the rail below it would just repeat it.
+function TrialStrip({ colors, days, remindAt }: { colors: Colors; days: number; remindAt: number }) {
+  const n = Math.min(days, 14);
+  return (
+    <View style={{ flexDirection: 'row', gap: 4 }}>
+      {Array.from({ length: n }, (_, i) => {
+        const d = i + 1;
+        const isRemind = d === remindAt;
+        const isCharge = d === n;
+        const used = d < remindAt;
+        return (
+          <View key={d} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+            <View
+              style={{
+                width: '100%',
+                height: 30,
+                borderRadius: 8,
+                backgroundColor: isRemind ? colors.em : used ? colors.emDim : colors.bg,
+                borderWidth: 1,
+                borderColor: isRemind ? colors.em : used ? colors.emLine : isCharge ? colors.mutedHi : colors.borderHi,
+                borderStyle: isCharge ? 'dashed' : 'solid',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {isRemind ? (
+                <Icon name="bell" size={13} color="#04110b" strokeWidth={2.6} />
+              ) : isCharge ? (
+                <View style={{ width: 8, height: 8, borderWidth: 2, borderColor: colors.mutedHi, transform: [{ rotate: '45deg' }] }} />
+              ) : d === 1 ? (
+                <Icon name="check" size={13} color={colors.em} strokeWidth={2.8} />
+              ) : null}
+            </View>
+            <Text style={{ fontSize: 9, fontFamily: fonts.mono, color: isRemind ? colors.em : colors.muted }}>{d}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+// Step 2, the reminder: sells nothing. The hero is the notification itself,
+// the one components/TrialReminder.tsx really sends.
+function TrialReminderStep({ colors, enter, kicker, days, onNext }: StepKit & { days: number; onNext: () => void }) {
+  const remindAt = Math.max(1, days - 2);
+  const remindDay = plusDaysLabel(undefined, remindAt);
+  const chargeDay = plusDaysLabel(undefined, days);
+  const row = (icon: 'check' | 'bell' | 'lock', text: string, sub: string, accent?: boolean) => (
+    <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 9, borderTopWidth: 1, borderTopColor: colors.sub }}>
+      <View
+        style={{
+          width: 28,
+          height: 28,
+          borderRadius: 14,
+          backgroundColor: accent ? colors.emDim : colors.bg,
+          borderWidth: 1,
+          borderColor: accent ? colors.emLine : colors.borderHi,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Icon name={icon} size={13} color={accent ? colors.em : colors.mutedHi} strokeWidth={2.4} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2, color: colors.white }}>{text}</Text>
+        <Text style={[kicker, { marginTop: 2 }]}>{sub}</Text>
+      </View>
+    </View>
+  );
+  return (
+    <>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 14, paddingBottom: 14, gap: 14 }} showsVerticalScrollIndicator={false}>
+        <Animated.View entering={enter(0)}>
+          <Dash text="How your trial works" colors={colors} accent />
+          <Text style={h1(colors)}>We&apos;ll remind you first.</Text>
+          <Text style={lead(colors)}>No surprise charges. You&apos;ll hear from us two days before billing starts.</Text>
+        </Animated.View>
+
+        {/* The hero: the actual notification, big */}
+        <Animated.View entering={enter(120)} style={{ gap: 8 }}>
+          <Text style={[kicker, { color: colors.em }]}>DAY {remindAt} · {remindDay.toUpperCase()} · 9:00 AM</Text>
+          <View
+            style={{
+              backgroundColor: colors.cardHi,
+              ...CARD_DEPTH,
+              borderWidth: 1.5,
+              borderColor: colors.emLine,
+              borderRadius: 20,
+              padding: 14,
+              flexDirection: 'row',
+              gap: 12,
+              alignItems: 'center',
+            }}
+          >
+            <View
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 11,
+                backgroundColor: colors.bg,
+                borderWidth: 1,
+                borderColor: colors.borderHi,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Icon name="bell" size={19} color={colors.em} strokeWidth={2.4} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text style={{ fontSize: 14.5, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.2 }}>
+                {TRIAL_REMINDER_TITLE}
+              </Text>
+              <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.text, lineHeight: 17 }}>{trialReminderBody(chargeDay)}</Text>
+            </View>
+          </View>
+        </Animated.View>
+
+        {/* The seven days at a glance */}
+        <Animated.View
+          entering={enter(240)}
+          style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 13, gap: 10 }}
+        >
+          <Dash text={`Your ${days} days`} colors={colors} small />
+          <TrialStrip colors={colors} days={days} remindAt={remindAt} />
+          <View>
+            {row('check', 'Pro opens today', `TODAY · ${todayLabel().toUpperCase()}`, true)}
+            {row('bell', 'We remind you', `DAY ${remindAt} · ${remindDay.toUpperCase()}`, true)}
+            {row('lock', 'Billing starts', `DAY ${days} · ${chargeDay.toUpperCase()} · CANCEL BEFORE, PAY NOTHING`)}
+          </View>
+        </Animated.View>
+      </ScrollView>
+      <StepFoot label="Sounds good" note="One notification, two days before billing." onPress={onNext} colors={colors} />
+    </>
+  );
+}
+
+// "What Pro opens", drawn, not listed: the six tiles on the paywall itself
+// (the trial steps use FeaturedPro instead).
+function ProTiles({ colors, accentKey, enter, kicker }: StepKit) {
+  return (
+    <View style={{ gap: 8 }}>
+      <View
+        style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
+      >
+        <Dash text="What Pro opens" colors={colors} accent />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.borderHi }} />
+          <Text style={[kicker, { fontSize: 9, color: colors.muted, fontFamily: fonts.regular }]}>FREE</Text>
+          <View
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 4,
+              backgroundColor: colors.em,
+              marginLeft: 6,
+            }}
+          />
+          <Text style={[kicker, { fontSize: 9, color: colors.muted, fontFamily: fonts.regular }]}>PRO</Text>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {TILES.map(([key, title, free, pro], i) => (
+          <Animated.View
+            key={key}
+            entering={enter(800 + i * 70)}
+            style={{
+              flexBasis: '31%',
+              flexGrow: 1,
+              backgroundColor: colors.card,
+              ...CARD_DEPTH,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 12,
+              paddingHorizontal: 10,
+              paddingTop: 10,
+              paddingBottom: 9,
+              gap: 6,
+            }}
+          >
+            <View style={{ height: 40, justifyContent: 'center' }}>
+              <TileArt tile={key} colors={colors} accentKey={accentKey} />
+            </View>
+            <Text
+              style={{
+                fontSize: 11.5,
+                fontWeight: '700',
+                fontFamily: fonts.bold,
+                letterSpacing: -0.1,
+                color: colors.white,
+                marginTop: 1,
+              }}
+            >
+              {title}
+            </Text>
+            <View>
+              <Text style={[kicker, { fontSize: 8.5, letterSpacing: 0.4, color: colors.muted, fontFamily: fonts.regular }]}>
+                {free}
+              </Text>
+              <Text
+                style={[
+                  kicker,
+                  { fontSize: 8.5, letterSpacing: 0.4, color: colors.em, fontWeight: '700', fontFamily: fonts.bold },
+                ]}
+              >
+                {pro}
+              </Text>
+            </View>
+          </Animated.View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 
 // Small uppercase label with the short accent rule to its left.
 function Dash({

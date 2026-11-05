@@ -9,6 +9,8 @@
 // gate everything that looks purchasable. The CTA label always carries the
 // price, so an enabled buy button without a visible price is unreachable.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
+import Purchases from 'react-native-purchases';
 import { useRevenueCat } from './RevenueCatContext';
 
 export type Plan = 'annual' | 'monthly';
@@ -54,12 +56,48 @@ export function usePaywallPurchase({ visible, onClose }: { visible: boolean; onC
     else if (plan === 'monthly' && !hasMonthly && hasAnnual) setPlan('annual');
   }, [plan, hasAnnual, hasMonthly]);
 
-  // Free-trial length from the live intro offer; null when there is none.
+  // Can this account still get the free trial? On iOS the intro offer is listed
+  // whether or not they already used it, so ask the store; on Android the
+  // default offer already accounts for it (the SDK returns UNKNOWN there).
+  // Unknown on iOS = no trial wording: never promise a trial they won't get.
+  const [iosEligible, setIosEligible] = useState<Record<string, boolean>>({});
+  const annualId = annualPkg?.product.identifier;
+  const monthlyId = monthlyPkg?.product.identifier;
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || !visible) return;
+    const ids = [annualId, monthlyId].filter(Boolean) as string[];
+    if (!ids.length) return;
+    let live = true;
+    Purchases.checkTrialOrIntroductoryPriceEligibility(ids)
+      .then((r) => {
+        if (!live) return;
+        const out: Record<string, boolean> = {};
+        ids.forEach((id) => (out[id] = r[id]?.status === Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE));
+        setIosEligible(out);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [visible, annualId, monthlyId]);
+  const eligible = (id?: string) => !!id && (Platform.OS !== 'ios' || !!iosEligible[id]);
+
+  // Free-trial length from the live intro offer; null when there is none (or they've used it).
   const intro = selectedPkg?.product.introPrice ?? null;
+  const freeIntro = !!intro && intro.price === 0 && !!intro.periodNumberOfUnits && !!UNIT_WORD[intro.periodUnit];
   const trialPhrase =
-    intro && intro.price === 0 && intro.periodNumberOfUnits && UNIT_WORD[intro.periodUnit]
-      ? `${intro.periodNumberOfUnits}-${UNIT_WORD[intro.periodUnit]} free trial`
+    freeIntro && eligible(selectedPkg?.product.identifier)
+      ? `${intro!.periodNumberOfUnits}-${UNIT_WORD[intro!.periodUnit]} free trial`
       : null;
+  // Trial length in days (charge date, receipt); null unless they're confirmed eligible.
+  const introDays = freeIntro
+    ? intro!.periodNumberOfUnits * ({ DAY: 1, WEEK: 7, MONTH: 30, YEAR: 365 } as Record<string, number>)[intro!.periodUnit]
+    : null;
+  const trialDays = trialPhrase ? introDays : null;
+  // For opening on the trial steps without a flash: a free intro exists and the
+  // store hasn't said no (yet). Anything that charges or promises uses trialDays.
+  const sid = selectedPkg?.product.identifier;
+  const trialLikely = !!introDays && (Platform.OS !== 'ios' || !sid || iosEligible[sid] !== false);
 
   // Success is the entitlement going active — close and let the app react.
   useEffect(() => {
@@ -145,7 +183,26 @@ export function usePaywallPurchase({ visible, onClose }: { visible: boolean; onC
         ? `Start ${trialPhrase} — then ${selectedPriceStr}${plan === 'annual' ? '/year' : '/mo'}`
         : `Subscribe — ${selectedPriceStr}${plan === 'annual' ? '/year' : '/mo'}`;
 
+  // Annual vs twelve months of monthly, for the plan card ("SAVE 33%", "$6.66/mo").
+  const annualNum = annualPkg?.product.price ?? 0;
+  const monthlyNum = monthlyPkg?.product.price ?? 0;
+  const savePct = annualNum > 0 && monthlyNum > 0 ? Math.round((1 - annualNum / (monthlyNum * 12)) * 100) : 0;
+  let annualPerMonth: string | null = null;
+  try {
+    if (annualNum > 0 && annualPkg?.product.currencyCode)
+      annualPerMonth = new Intl.NumberFormat(undefined, { style: 'currency', currency: annualPkg.product.currencyCode }).format(Math.floor((annualNum / 12) * 100) / 100);
+  } catch {
+    annualPerMonth = null;
+  }
+
   return {
+    trialDays,
+    introDays,
+    trialLikely,
+    savePct,
+    annualPerMonth,
+    currencyCode: selectedPkg?.product.currencyCode ?? null,
+    selectedPriceStr,
     plan,
     selectPlan,
     hasAnnual,

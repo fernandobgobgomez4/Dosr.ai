@@ -28,7 +28,7 @@ import { useSession } from './SessionContext';
 
 // Entitlement identifier configured in the RevenueCat dashboard. Exact spelling
 // matters (note the period + capitalization).
-const ENTITLEMENT_ID = 'Dosr.ai Pro';
+export const ENTITLEMENT_ID = 'Dosr.ai Pro';
 
 // Until logIn() is called, RevenueCat identifies the device with an ID it
 // generates itself, and those IDs all carry this prefix. Verified against the
