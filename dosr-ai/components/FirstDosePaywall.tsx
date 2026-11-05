@@ -302,7 +302,7 @@ export default function FirstDosePaywall({
                 }}
                 numberOfLines={1}
               >
-                {entry?.peptide ?? 'Your first dose'}
+                {entry?.peptide ?? 'Your first log'}
                 {doseLine ? (
                   <Text
                     style={{ fontSize: 12, fontFamily: fonts.mono, fontWeight: '700', color: colors.em }}
