@@ -608,7 +608,7 @@ export default function Onboarding() {
             {/* The privacy promise where people decide whether to trust us with it (research #6). */}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }}>
               <Icon name="shield" size={12} color={colors.em} />
-              <Text style={{ flex: 1, fontSize: 11.5, color: colors.mutedHi }}>Private to you. Never sold. Name them however you like.</Text>
+              <Text style={{ flex: 1, fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.regular }}>Private to you. Never sold. Name them however you like.</Text>
             </View>
             <View style={[s.search, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Icon name="search" size={16} color={colors.mutedHi} />

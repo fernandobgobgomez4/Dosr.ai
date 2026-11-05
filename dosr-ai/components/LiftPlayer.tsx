@@ -25,6 +25,7 @@ import { Pressable } from './Pressable';
 import { Image } from 'expo-image';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { useTheme } from '../lib/ThemeContext';
+import { fonts } from '../lib/theme';
 
 export const LIFT_PLAYER_URL: string =
   process.env.EXPO_PUBLIC_LIFT_PLAYER_URL || 'https://jkyqoatqlfdmfvhnebfj.supabase.co/storage/v1/object/public/lift-player/';
@@ -209,5 +210,5 @@ const styles = StyleSheet.create({
   poster: { width: '100%', height: '100%' },
   spinner: { position: 'absolute', bottom: 14, right: 14 },
   retry: { position: 'absolute', left: 12, right: 12, bottom: 12, borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  retryText: { fontSize: 13, fontWeight: '700' },
+  retryText: { fontSize: 13, fontWeight: '700', fontFamily: fonts.bold },
 });

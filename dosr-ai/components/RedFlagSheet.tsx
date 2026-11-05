@@ -106,7 +106,7 @@ export function RedFlagSheet({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             <Text style={styles.careKick}>SHOW THIS TO THE DOCTOR</Text>
-            <Text style={[styles.careTitle, { fontSize: 26 }]}>What I&apos;ve been taking</Text>
+            <Text style={[styles.careTitle, { fontSize: 26, fontFamily: fonts.regular }]}>What I&apos;ve been taking</Text>
             <Text style={styles.careBody}>From my DOSR-AI log, last 90 days.</Text>
             <ScrollView style={{ flex: 1, marginTop: 8 }} contentContainerStyle={{ gap: 8 }}>
               {list.length === 0 && <Text style={styles.careBody}>Nothing logged.</Text>}
@@ -137,11 +137,11 @@ const styles = StyleSheet.create({
   flagText: { flex: 1, fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold },
   care: { flex: 1, backgroundColor: '#160606', paddingHorizontal: 22 },
   careKick: { fontSize: 11, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: 1.3, color: '#f87171' },
-  careTitle: { fontSize: 30, lineHeight: 33, fontWeight: '800', fontFamily: fonts.bold, color: '#fff', letterSpacing: -0.8, marginTop: 14, marginBottom: 8 },
+  careTitle: { fontSize: 30, lineHeight: 33, fontWeight: '800', fontFamily: fonts.extrabold, color: '#fff', letterSpacing: -0.8, marginTop: 14, marginBottom: 8 },
   careBody: { fontSize: 14, lineHeight: 21, fontFamily: fonts.regular, color: '#fca5a5' },
   cbtn: { height: 54, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
-  cbtnText: { fontSize: 16, fontWeight: '900', fontFamily: fonts.bold },
+  cbtnText: { fontSize: 16, fontWeight: '900', fontFamily: fonts.black },
   cRow: { borderWidth: 1, borderColor: 'rgba(239,68,68,0.3)', borderRadius: 12, padding: 14 },
-  cName: { fontSize: 20, fontWeight: '800', fontFamily: fonts.bold, color: '#fff' },
+  cName: { fontSize: 20, fontWeight: '800', fontFamily: fonts.extrabold, color: '#fff' },
   cMeta: { fontSize: 13, fontFamily: fonts.mono, color: '#fca5a5', marginTop: 4 },
 });

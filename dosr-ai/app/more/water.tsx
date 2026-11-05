@@ -36,6 +36,7 @@ import {
   wakingDay,
   type WaterEntryKind,
 } from '../../lib/water';
+import { fonts } from '../../lib/theme';
 
 const timeOf = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
@@ -274,7 +275,7 @@ export default function WaterScreen() {
                   <Text style={{ fontSize: 12, ...BOLD, color: k.white }}>
                     {new Date(wk.start + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                   </Text>
-                  <Text style={{ fontSize: 10.5, color: A.muted, marginTop: 2 }}>
+                  <Text style={{ fontSize: 10.5, color: A.muted, marginTop: 2, fontFamily: fonts.regular }}>
                     {wk.hit}/{wk.logged} hit · avg {toUnit(wk.avg, u)}
                   </Text>
                 </View>

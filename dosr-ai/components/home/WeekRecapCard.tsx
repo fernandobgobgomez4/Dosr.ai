@@ -108,6 +108,6 @@ const styles = StyleSheet.create({
   l: { fontSize: 10, fontFamily: fonts.mono, marginTop: 2 },
   line: { fontSize: 11.5, fontFamily: fonts.mono, marginTop: 10, textAlign: 'center' },
   btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: 1, borderRadius: 12, height: 44, marginTop: 12 },
-  btnText: { fontSize: 14, fontWeight: '800', fontFamily: fonts.bold },
+  btnText: { fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold },
   hint: { fontSize: 11, fontFamily: fonts.regular, marginTop: 8, textAlign: 'center' },
 });

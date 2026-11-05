@@ -111,7 +111,7 @@ function CalorieRing({ pct, value, goal }: { pct: number; value: number; goal: n
         <View style={{ alignItems: 'center', justifyContent: 'center' }}>
           <AnimatedNumber
             value={value}
-            style={{ fontSize: 24, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.72 }}
+            style={{ fontSize: 24, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.72 }}
           />
           <Text
             style={{
@@ -472,7 +472,7 @@ export function AddFoodSheet({
     paddingHorizontal: 13,
     color: colors.white,
     fontSize: 13,
-    fontFamily: fonts.regular,
+    fontFamily: fonts.medium,
     fontWeight: '500' as const,
   };
   const TABS = [
@@ -507,7 +507,7 @@ export function AddFoodSheet({
                 style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}
               >
                 <View>
-                  <Text style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.475 }}>
+                  <Text style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.475 }}>
                     Add Food
                   </Text>
                   <Text style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular }}>
@@ -647,7 +647,7 @@ export function AddFoodSheet({
                           <Icon name="calc" size={16} color={colors.em} strokeWidth={2} />
                         </View>
                         <View style={{ flex: 1 }}>
-                          <Text style={{ fontSize: 13, fontWeight: '800', color: colors.white, fontFamily: fonts.bold }}>
+                          <Text style={{ fontSize: 13, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold }}>
                             Barcode lookup
                           </Text>
                           <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 1 }}>
@@ -704,7 +704,7 @@ export function AddFoodSheet({
                           }}
                         >
                           <Icon name="camera" size={15} color="#000" strokeWidth={2.2} />
-                          <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+                          <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
                             Scan barcode
                           </Text>
                         </Pressable>
@@ -761,7 +761,7 @@ export function AddFoodSheet({
                             style={{
                               fontSize: 12,
                               fontWeight: '800',
-                              fontFamily: fonts.bold,
+                              fontFamily: fonts.extrabold,
                               color: barcodeInput.trim() ? colors.em : colors.muted,
                             }}
                           >
@@ -784,7 +784,7 @@ export function AddFoodSheet({
                           }}
                         >
                           <Icon name="warn" size={12} color="#fb7185" />
-                          <Text style={{ flex: 1, fontSize: 11, color: '#fb7185', fontFamily: fonts.regular, fontWeight: '600', lineHeight: 15.4 }}>
+                          <Text style={{ flex: 1, fontSize: 11, color: '#fb7185', fontFamily: fonts.semibold, fontWeight: '600', lineHeight: 15.4 }}>
                             {scanError}
                           </Text>
                         </View>
@@ -991,7 +991,7 @@ export function AddFoodSheet({
                           justifyContent: 'center',
                         }}
                       >
-                        <Text style={{ color: colors.text, fontSize: 18, fontWeight: '600' }}>−</Text>
+                        <Text style={{ color: colors.text, fontSize: 18, fontWeight: '600', fontFamily: fonts.semibold }}>−</Text>
                       </Pressable>
                       <View
                         style={{
@@ -1041,7 +1041,7 @@ export function AddFoodSheet({
                           justifyContent: 'center',
                         }}
                       >
-                        <Text style={{ color: colors.text, fontSize: 18, fontWeight: '600' }}>+</Text>
+                        <Text style={{ color: colors.text, fontSize: 18, fontWeight: '600', fontFamily: fonts.semibold }}>+</Text>
                       </Pressable>
                     </View>
 
@@ -1101,7 +1101,7 @@ export function AddFoodSheet({
                       style={{
                         fontSize: 14,
                         fontWeight: '800',
-                        fontFamily: fonts.bold,
+                        fontFamily: fonts.extrabold,
                         color: mult > 0 ? '#000' : colors.muted,
                         letterSpacing: -0.13,
                       }}
@@ -1110,7 +1110,7 @@ export function AddFoodSheet({
                     </Text>
                   </Bounce>
                   <Pressable onPress={() => setPicked(null)} hitSlop={6} style={{ alignItems: 'center', justifyContent: 'center', minHeight: 44, padding: 6 }}>
-                    <Text style={{ fontSize: 11, fontWeight: '600', fontFamily: fonts.bold, color: colors.mutedHi }}>
+                    <Text style={{ fontSize: 11, fontWeight: '600', fontFamily: fonts.semibold, color: colors.mutedHi }}>
                       ← Pick a different food
                     </Text>
                   </Pressable>
@@ -1222,7 +1222,7 @@ function GoalsSheet({
                 style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}
               >
                 <View>
-                  <Text style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.475 }}>
+                  <Text style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.475 }}>
                     Daily Goals
                   </Text>
                   <Text style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular }}>
@@ -1299,7 +1299,7 @@ function GoalsSheet({
                       fontSize: 10.5,
                       color: colors.mutedHi,
                       marginTop: 1,
-                      fontFamily: fonts.regular,
+                      fontFamily: fonts.medium,
                       fontWeight: '500',
                     }}
                   >
@@ -1436,7 +1436,7 @@ function GoalsSheet({
                 }}
                 style={{ backgroundColor: colors.em, paddingVertical: 16, minHeight: 52, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginTop: 14 }}
               >
-                <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+                <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
                   Save Goals
                 </Text>
               </Pressable>
@@ -1588,7 +1588,7 @@ export function ClassicNutritionScreen() {
               fontSize: 11,
               color: colors.mutedHi,
               fontWeight: '600',
-              fontFamily: fonts.bold,
+              fontFamily: fonts.semibold,
               letterSpacing: 1.1,
               textTransform: 'uppercase',
               textAlign: 'center',
@@ -1601,7 +1601,7 @@ export function ClassicNutritionScreen() {
               fontSize: 28,
               fontWeight: '800',
               color: colors.white,
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
               lineHeight: 30.8,
               marginTop: 3,
               letterSpacing: -0.84,
@@ -1666,7 +1666,7 @@ export function ClassicNutritionScreen() {
             <Icon name="chevL" size={14} color={colors.text} strokeWidth={2.2} />
           </Pressable>
           <View style={{ flex: 1, alignItems: 'center' }}>
-            <Text style={{ fontSize: 13, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.13 }}>
+            <Text style={{ fontSize: 13, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.13 }}>
               {dayLabel}
             </Text>
             <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 1 }}>
@@ -1748,7 +1748,7 @@ export function ClassicNutritionScreen() {
                         value={m.v}
                         style={{ fontSize: 10.5, color: colors.white, fontWeight: '700', fontFamily: fonts.mono }}
                       />
-                      <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>
+                      <Text style={{ color: colors.mutedHi, fontWeight: '500', fontFamily: fonts.medium }}>
                         /{m.gv}g
                       </Text>
                     </Text>
@@ -1879,7 +1879,7 @@ export function ClassicNutritionScreen() {
                         }}
                       >
                         <View style={{ flex: 1 }}>
-                          <Text style={{ fontSize: 11.5, color: colors.text, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: -0.115 }}>
+                          <Text style={{ fontSize: 11.5, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: -0.115 }}>
                             {food.name}
                           </Text>
                           {/* Show the logged amount in grams when the base

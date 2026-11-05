@@ -19,6 +19,7 @@ import { MACROS, addTotals, dominantMacro, timeLabel, useNutrition, type MealSta
 import { useKitchen } from '../../lib/kitchen';
 import { aboutMe, useSavedAnswers } from '../../components/nutrition/onboarding/state';
 import { AI_FAIL_TEXT, fillToday, logSized, sizedLabel, sumSized, type FillOptions, type Sized } from '../../lib/nutritionAi';
+import { fonts } from '../../lib/theme';
 
 type From = NonNullable<FillOptions['from']>;
 const FROM: { id: From; l: string }[] = [
@@ -233,7 +234,7 @@ export default function FillScreen() {
             <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>Left for today</Text>
             <Text style={{ fontSize: 26, ...BOLD, color: k.white, letterSpacing: -0.8 }}>
               {r0(left.cal).toLocaleString()}
-              <Text style={{ fontSize: 13, color: A.muted }}> cal</Text>
+              <Text style={{ fontSize: 13, color: A.muted, fontFamily: fonts.regular }}> cal</Text>
             </Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -241,7 +242,7 @@ export default function FillScreen() {
               <View key={x.k} style={{ flex: 1, gap: 2, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: k.tile }}>
                 <Text style={{ fontSize: 16, ...MONO, color: x.color }}>
                   {r0(left[x.k])}
-                  <Text style={{ fontSize: 10.5, color: A.muted }}> g</Text>
+                  <Text style={{ fontSize: 10.5, color: A.muted, fontFamily: fonts.regular }}> g</Text>
                 </Text>
                 <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>{x.l.toLowerCase()}</Text>
               </View>

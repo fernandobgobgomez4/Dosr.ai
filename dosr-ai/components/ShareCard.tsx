@@ -158,12 +158,12 @@ export default function ShareCard({
                 DOSR<Text style={{ color: accent.base }}>-AI</Text>
               </Text>
             </View>
-            <Text style={[mono(20, accent.base), { fontWeight: '700', marginTop: 24 * k, letterSpacing: 3.6 * k }]}>ENTRY #1</Text>
-            <Text style={{ fontSize: 54 * k, lineHeight: 52 * k, fontWeight: '900', fontFamily: fonts.bold, letterSpacing: -2.1 * k, color: '#fff', marginTop: 10 * k }}>
+            <Text style={[mono(20, accent.base), { fontWeight: '700', marginTop: 24 * k, letterSpacing: 3.6 * k, fontFamily: fonts.bold }]}>ENTRY #1</Text>
+            <Text style={{ fontSize: 54 * k, lineHeight: 52 * k, fontWeight: '900', fontFamily: fonts.black, letterSpacing: -2.1 * k, color: '#fff', marginTop: 10 * k }}>
               Day one.
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 * k, marginTop: 18 * k, flexWrap: 'wrap' }}>
-              <Text style={{ fontSize: 24 * k, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.5 * k, color: '#fff' }}>{entry?.peptide ?? ''}</Text>
+              <Text style={{ fontSize: 24 * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.5 * k, color: '#fff' }}>{entry?.peptide ?? ''}</Text>
               {!!doseLine && <Text style={{ fontSize: 16 * k, fontWeight: '700', fontFamily: fonts.mono, color: accent.base }}>{doseLine}</Text>}
             </View>
             <View style={{ marginTop: 14 * k, gap: 4 * k }}>
@@ -213,7 +213,7 @@ export default function ShareCard({
             haptic={null}
             style={{ width: '100%', backgroundColor: colors.em, minHeight: 50, borderRadius: 13, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.7 : 1 }}
           >
-            <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.2, color: '#04110b' }}>{busy ? 'Sharing…' : 'Share'}</Text>
+            <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2, color: '#04110b' }}>{busy ? 'Sharing…' : 'Share'}</Text>
           </Bounce>
           <Text style={{ fontSize: 10.5, lineHeight: 15, fontFamily: fonts.regular, color: colors.muted, textAlign: 'center' }}>
             {captureRef ? 'Instagram story, Reddit, or save to Photos.' : 'Shares the card as text in this build; the image comes with the next app update.'}

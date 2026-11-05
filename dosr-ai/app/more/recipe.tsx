@@ -20,6 +20,7 @@ import { servGrams, type Food } from '../../lib/foods';
 import { foodSourceLabel } from '../../lib/foodSearch';
 import { MACROS, ZERO, dominantMacro, useNutrition } from '../../lib/nutritionPlan';
 import { RECIPE_TAGS, recipeTotals, shortName, useKitchen, type Recipe } from '../../lib/kitchen';
+import { fonts } from '../../lib/theme';
 
 const r0 = (n: number) => Math.round(n);
 
@@ -262,7 +263,7 @@ export default function RecipeScreen() {
               <View key={m.k} style={{ flex: 1, gap: 2, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: k.tile }}>
                 <Text style={{ fontSize: 16, ...MONO, color: m.color }}>
                   {r0(t[m.k])}
-                  <Text style={{ fontSize: 10.5, color: A.muted }}> g</Text>
+                  <Text style={{ fontSize: 10.5, color: A.muted, fontFamily: fonts.regular }}> g</Text>
                 </Text>
                 <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>{m.l.toLowerCase()}</Text>
               </View>

@@ -19,6 +19,7 @@ import { Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
+import { fonts } from '../lib/theme';
 
 export const GLOSSARY: Record<string, string> = {
   // Hormones
@@ -176,11 +177,13 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
     textTransform: 'uppercase',
     marginBottom: 6,
+    fontFamily: fonts.extrabold,
   },
   note: {
     fontSize: 14,
     lineHeight: 21,
     fontWeight: '500',
+    fontFamily: fonts.medium,
   },
   hint: {
     fontSize: 10,
@@ -189,5 +192,6 @@ const styles = StyleSheet.create({
     marginTop: 10,
     textAlign: 'center',
     opacity: 0.6,
+    fontFamily: fonts.semibold,
   },
 });

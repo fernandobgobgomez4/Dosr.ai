@@ -288,6 +288,10 @@ function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     'Geist-Regular': require('../assets/fonts/Geist-Regular.ttf'),
     'Geist-Bold': require('../assets/fonts/Geist-Bold.ttf'),
+    'Geist-Medium': require('../assets/fonts/Geist-Medium.ttf'),
+    'Geist-SemiBold': require('../assets/fonts/Geist-SemiBold.ttf'),
+    'Geist-ExtraBold': require('../assets/fonts/Geist-ExtraBold.ttf'),
+    'Geist-Black': require('../assets/fonts/Geist-Black.ttf'),
     'GeistMono-Regular': require('../assets/fonts/GeistMono-Regular.ttf'),
   });
   if (!fontsLoaded && !fontError) return null;

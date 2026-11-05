@@ -140,7 +140,7 @@ export function SerumLevelsView() {
     fontSize: 11,
     color: colors.mutedHi,
     fontWeight: '600' as const,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.semibold,
     letterSpacing: 1.1,
     textTransform: 'uppercase' as const,
   };
@@ -155,7 +155,7 @@ export function SerumLevelsView() {
             fontSize: 28,
             fontWeight: '800',
             color: colors.white,
-            fontFamily: fonts.bold,
+            fontFamily: fonts.extrabold,
             lineHeight: 30.8,
             marginTop: 3,
             letterSpacing: -0.84,
@@ -246,7 +246,7 @@ export function SerumLevelsView() {
               >
                 <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center' }} />
                 <View>
-                  <Text style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.45 }}>
+                  <Text style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.45 }}>
                     Body weight
                   </Text>
                   <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 2 }}>
@@ -328,7 +328,7 @@ export function SerumLevelsView() {
                     justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+                  <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
                     Save
                   </Text>
                 </Pressable>

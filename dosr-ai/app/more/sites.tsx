@@ -105,7 +105,7 @@ function SiteSummaryStat({ label, count, color }: { label: string; count: number
       }}
     >
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, backgroundColor: color, opacity: 0.7 }} />
-      <Text style={{ fontSize: 18, fontWeight: '800', color, fontFamily: fonts.bold, letterSpacing: -0.45 }}>
+      <Text style={{ fontSize: 18, fontWeight: '800', color, fontFamily: fonts.extrabold, letterSpacing: -0.45 }}>
         {count}
       </Text>
       <Text
@@ -166,7 +166,7 @@ function SelectedSiteCard({
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 9 }}>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
-            <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.2 }}>
+            <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.2 }}>
               {site.name}
             </Text>
             <View
@@ -179,7 +179,7 @@ function SelectedSiteCard({
                 borderRadius: 4,
               }}
             >
-              <Text style={{ fontSize: 9, color: routeColor(site.route), fontWeight: '800', fontFamily: fonts.bold, letterSpacing: 0.45 }}>
+              <Text style={{ fontSize: 9, color: routeColor(site.route), fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: 0.45 }}>
                 {site.route}
               </Text>
             </View>
@@ -187,7 +187,7 @@ function SelectedSiteCard({
           <View
             style={{ backgroundColor: `${col}1a`, borderWidth: 1, borderColor: `${col}55`, paddingVertical: 2.5, paddingHorizontal: 7, borderRadius: 4, alignSelf: 'flex-start' }}
           >
-            <Text style={{ fontSize: 9.5, color: col, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: 0.57, textTransform: 'uppercase' }}>
+            <Text style={{ fontSize: 9.5, color: col, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: 0.57, textTransform: 'uppercase' }}>
               {SITE_STATE_LABEL[stat.state]}
             </Text>
           </View>
@@ -232,7 +232,7 @@ function SelectedSiteCard({
                 key={c}
                 style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, paddingVertical: 2.5, paddingHorizontal: 7, borderRadius: 4 }}
               >
-                <Text style={{ fontSize: 9.5, color: colors.text, fontWeight: '600', fontFamily: fonts.regular }}>{c}</Text>
+                <Text style={{ fontSize: 9.5, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold }}>{c}</Text>
               </View>
             ))}
           </View>
@@ -333,7 +333,7 @@ function SelectedSiteCard({
             hitSlop={6}
             style={{ width: 36, height: 36, borderRadius: 7, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Text style={{ color: colors.mutedHi, fontWeight: '800' }}>−</Text>
+            <Text style={{ color: colors.mutedHi, fontWeight: '800', fontFamily: fonts.extrabold }}>−</Text>
           </Pressable>
           <Text style={{ fontSize: 13, color: colors.em, fontFamily: fonts.mono, fontWeight: '800', minWidth: 34, textAlign: 'center' }}>
             {restDays}d
@@ -343,7 +343,7 @@ function SelectedSiteCard({
             hitSlop={6}
             style={{ width: 36, height: 36, borderRadius: 7, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Text style={{ color: colors.mutedHi, fontWeight: '800' }}>+</Text>
+            <Text style={{ color: colors.mutedHi, fontWeight: '800', fontFamily: fonts.extrabold }}>+</Text>
           </Pressable>
         </View>
       </View>
@@ -353,7 +353,7 @@ function SelectedSiteCard({
         style={{ backgroundColor: colors.em, borderRadius: 10, paddingVertical: 16, minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }}
       >
         <Icon name="plus" size={15} color="#000" strokeWidth={2.5} />
-        <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.12 }}>
+        <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.12 }}>
           Log injection here
         </Text>
       </Pressable>
@@ -398,7 +398,7 @@ function SiteOptionRow({
         >
           {site.name}
         </Text>
-        <Text style={{ fontSize: 9, color: routeColor(site.route), fontWeight: '800', fontFamily: fonts.bold, letterSpacing: 0.45 }}>
+        <Text style={{ fontSize: 9, color: routeColor(site.route), fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: 0.45 }}>
           {site.route}
         </Text>
       </Animated.View>
@@ -465,7 +465,7 @@ function SiteLogModal({
     paddingHorizontal: 13,
     color: colors.white,
     fontSize: 13,
-    fontFamily: fonts.regular,
+    fontFamily: fonts.medium,
     fontWeight: '500' as const,
     marginBottom: 11,
   };
@@ -566,7 +566,7 @@ function SiteLogModal({
               <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 16 }} />
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
                 <View>
-                  <Text style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.475 }}>
+                  <Text style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.475 }}>
                     {headerTitle}
                   </Text>
                   <Text style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular }}>
@@ -618,7 +618,7 @@ function SiteLogModal({
                         <Icon name="vial" size={16} color={colors.em} strokeWidth={2} />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={{ fontSize: 14, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.2 }}>
+                        <Text style={{ fontSize: 14, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.2 }}>
                           {compound}
                         </Text>
                         {!!source && (
@@ -692,7 +692,7 @@ function SiteLogModal({
                       <Icon name="info" size={13} color={colors.em} />
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontSize: 11, color: colors.text, fontFamily: fonts.regular, lineHeight: 16 }}>
-                          <Text style={{ fontWeight: '800', color: colors.em }}>{compoundHint.route}</Text> ·{' '}
+                          <Text style={{ fontWeight: '800', color: colors.em, fontFamily: fonts.extrabold }}>{compoundHint.route}</Text> ·{' '}
                           {compoundHint.note}
                         </Text>
                         {compoundHint.sites.length > 0 && (
@@ -706,7 +706,7 @@ function SiteLogModal({
 
                   <Text style={LS}>
                     Dose{' '}
-                    <Text style={{ color: colors.muted, textTransform: 'none', letterSpacing: 0, fontWeight: '500' }}>
+                    <Text style={{ color: colors.muted, textTransform: 'none', letterSpacing: 0, fontWeight: '500', fontFamily: fonts.medium }}>
                       (optional)
                     </Text>
                   </Text>
@@ -774,7 +774,7 @@ function SiteLogModal({
                       style={{
                         fontSize: 15,
                         fontWeight: '800',
-                        fontFamily: fonts.bold,
+                        fontFamily: fonts.extrabold,
                         color: valid ? '#000' : colors.muted,
                         letterSpacing: -0.14,
                       }}
@@ -944,7 +944,7 @@ export default function SiteTrackerScreen() {
     fontSize: 9,
     color: colors.mutedHi,
     fontWeight: '800' as const,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.extrabold,
     letterSpacing: 1.1,
     textTransform: 'uppercase' as const,
   };
@@ -984,7 +984,7 @@ export default function SiteTrackerScreen() {
                   fontSize: 11,
                   color: colors.mutedHi,
                   fontWeight: '600',
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.semibold,
                   letterSpacing: 1.1,
                   textTransform: 'uppercase',
                 }}
@@ -996,7 +996,7 @@ export default function SiteTrackerScreen() {
                   fontSize: 28,
                   fontWeight: '800',
                   color: colors.white,
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   lineHeight: 30.8,
                   marginTop: 3,
                   letterSpacing: -0.84,
@@ -1024,7 +1024,7 @@ export default function SiteTrackerScreen() {
             }}
           >
             <Icon name="plus" size={14} color="#000" strokeWidth={2.5} />
-            <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.115 }}>
+            <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.115 }}>
               Log Dose
             </Text>
           </Pressable>
@@ -1154,7 +1154,7 @@ export default function SiteTrackerScreen() {
                   style={{
                     fontSize: 11,
                     fontWeight: '800',
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.extrabold,
                     color: adjusting ? '#000' : colors.mutedHi,
                     letterSpacing: 0.3,
                   }}
@@ -1239,7 +1239,7 @@ export default function SiteTrackerScreen() {
               ].map((item) => (
                 <View key={item.l} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                   <View style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: item.c }} />
-                  <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.regular, fontWeight: '600' }}>
+                  <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.semibold, fontWeight: '600' }}>
                     {item.l}
                   </Text>
                 </View>
@@ -1296,7 +1296,7 @@ export default function SiteTrackerScreen() {
                   <Icon name="warn" size={15} color="#a855f7" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.white, fontFamily: fonts.bold }}>
+                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold }}>
                     Lipodystrophy risk
                   </Text>
                   <Text style={{ fontSize: 10.5, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular, lineHeight: 15.2 }}>

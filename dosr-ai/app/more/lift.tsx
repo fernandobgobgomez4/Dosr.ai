@@ -169,11 +169,11 @@ export default function LiftDetailScreen() {
               {prToday && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: 999, paddingVertical: 3, paddingLeft: 6, paddingRight: 8 }}>
                   <Icon name="star" size={10} color={colors.emHi} strokeWidth={2.4} />
-                  <Text style={{ fontSize: 9, color: colors.emHi, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: 0.5 }}>PR TODAY</Text>
+                  <Text style={{ fontSize: 9, color: colors.emHi, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: 0.5 }}>PR TODAY</Text>
                 </View>
               )}
             </View>
-            <Text style={{ fontSize: 24, fontWeight: '800', fontFamily: fonts.bold, color: colors.white, letterSpacing: -0.7, marginTop: 4 }}>{exercise.l}</Text>
+            <Text style={{ fontSize: 24, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.7, marginTop: 4 }}>{exercise.l}</Text>
           </View>
 
           <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: 4, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', minHeight: 64 }}>
@@ -232,7 +232,7 @@ export default function LiftDetailScreen() {
                     accessibilityState={{ selected: sel }}
                     style={{ minHeight: 30, minWidth: 42, paddingHorizontal: 10, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? colors.em : 'transparent' }}
                   >
-                    <Text style={{ fontSize: 10.5, fontWeight: '800', fontFamily: fonts.bold, color: sel ? '#000' : colors.mutedHi }}>{label}</Text>
+                    <Text style={{ fontSize: 10.5, fontWeight: '800', fontFamily: fonts.extrabold, color: sel ? '#000' : colors.mutedHi }}>{label}</Text>
                   </Pressable>
                 );
               })}
@@ -253,7 +253,7 @@ export default function LiftDetailScreen() {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <View style={{ flexShrink: 1 }}>
                 <Text style={kicker}>Next milestone</Text>
-                <Text style={{ fontSize: 17, color: colors.white, fontWeight: '800', fontFamily: fonts.bold, marginTop: 3 }}>
+                <Text style={{ fontSize: 17, color: colors.white, fontWeight: '800', fontFamily: fonts.extrabold, marginTop: 3 }}>
                   {ms.target} {unit}
                   {plates && (
                     <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
@@ -321,7 +321,7 @@ export default function LiftDetailScreen() {
           style={{ minHeight: 52, borderRadius: 11, backgroundColor: colors.em, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
         >
           <Icon name="plus" size={15} color="#000" strokeWidth={2.6} />
-          <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>Log {exercise.l}</Text>
+          <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>Log {exercise.l}</Text>
         </Pressable>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>

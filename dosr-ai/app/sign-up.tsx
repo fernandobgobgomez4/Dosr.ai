@@ -171,7 +171,7 @@ export default function SignUp() {
     paddingHorizontal: 14,
     color: colors.white,
     fontSize: 14,
-    fontFamily: fonts.regular,
+    fontFamily: fonts.medium,
     fontWeight: '500' as const,
   };
   const LS = {
@@ -187,14 +187,14 @@ export default function SignUp() {
     fontSize: 11,
     color: colors.mutedHi,
     fontWeight: '600' as const,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.semibold,
     letterSpacing: 1.1,
     textTransform: 'uppercase' as const,
   };
   const stepTitle = {
     fontSize: 24,
     fontWeight: '800' as const,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.extrabold,
     color: colors.white,
     letterSpacing: -0.6,
     marginTop: 4,
@@ -230,7 +230,7 @@ export default function SignUp() {
           style={{
             fontSize: 15,
             fontWeight: '800',
-            fontFamily: fonts.bold,
+            fontFamily: fonts.extrabold,
             letterSpacing: -0.14,
             color: off ? colors.muted : '#000',
           }}
@@ -300,7 +300,7 @@ export default function SignUp() {
                     style={{
                       fontSize: 28,
                       fontWeight: '800',
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       color: colors.white,
                       letterSpacing: -0.84,
                       marginTop: 4,
@@ -375,6 +375,7 @@ export default function SignUp() {
                       fontWeight: '600',
                       marginTop: 14,
                       lineHeight: 17,
+                      fontFamily: fonts.semibold,
                     }}
                   >
                     {error}
@@ -396,7 +397,7 @@ export default function SignUp() {
                       color: colors.mutedHi,
                       fontSize: 13,
                       fontWeight: '600',
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.semibold,
                     }}
                   >
                     Already have an account? <Text style={{ color: colors.em }}>Sign in</Text>

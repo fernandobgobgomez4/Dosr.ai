@@ -202,7 +202,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
   const slideOut = reduced || Platform.OS === 'web' ? undefined : (dir === 1 ? SlideOutLeft : SlideOutRight).duration(380).easing(EASE_OUT);
 
   const kicker = { fontSize: 9.5 * k, fontFamily: fonts.mono, fontWeight: '500' as const, letterSpacing: 1.1 * k, color: colors.mutedHi };
-  const h2 = { fontSize: 26 * k, fontWeight: '800' as const, fontFamily: fonts.bold, letterSpacing: -0.9 * k, lineHeight: 29 * k, color: colors.white };
+  const h2 = { fontSize: 26 * k, fontWeight: '800' as const, fontFamily: fonts.extrabold, letterSpacing: -0.9 * k, lineHeight: 29 * k, color: colors.white };
   const lede = { fontSize: 12.5 * k, lineHeight: 18 * k, fontFamily: fonts.regular, color: colors.mutedHi };
   const card = { backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: 14 * k };
   const chip = { backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: 7 * k, paddingVertical: 4 * k, paddingHorizontal: 8 * k };
@@ -229,7 +229,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                       <Dash text={`Unlocked · ${dateLabel(new Date())}`} colors={colors} k={k} />
                     </Animated.View>
                     <ProWord color={colors.em} glow={colors.emGlow} reduced={reduced} k={k} />
-                    <Animated.Text entering={enter(190)} style={{ fontSize: 22 * k, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.7 * k, color: colors.white }}>
+                    <Animated.Text entering={enter(190)} style={{ fontSize: 22 * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.7 * k, color: colors.white }}>
                       {name ? `Welcome in, ${name}.` : 'Welcome in.'}
                     </Animated.Text>
                     <Animated.Text entering={enter(245)} style={lede}>
@@ -246,7 +246,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                         <Dash text="Entry #1" colors={colors} k={k} />
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 * k }}>
-                          <Text style={[kicker, { fontSize: 10 * k, letterSpacing: 0.6 * k }]}>{entryWhen.toUpperCase()}</Text>
+                          <Text style={[kicker, { fontSize: 10 * k, letterSpacing: 0.6 * k, fontFamily: fonts.regular }]}>{entryWhen.toUpperCase()}</Text>
                           <Pressable
                             onPress={() => {
                               haptic('light');
@@ -261,19 +261,19 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                         </View>
                       </View>
                       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 * k }}>
-                        <Text style={{ fontSize: 17 * k, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.3 * k, color: colors.white, flexShrink: 1 }} numberOfLines={1}>
+                        <Text style={{ fontSize: 17 * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.3 * k, color: colors.white, flexShrink: 1 }} numberOfLines={1}>
                           {entry.peptide}
                         </Text>
                         {!!doseLine && <Text style={{ fontSize: 13 * k, fontWeight: '700', fontFamily: fonts.mono, color: colors.em }}>{doseLine}</Text>}
                       </View>
-                      {!!entryHow && <Text style={[kicker, { fontSize: 10.5 * k, letterSpacing: 0.4 * k }]}>{entryHow}</Text>}
+                      {!!entryHow && <Text style={[kicker, { fontSize: 10.5 * k, letterSpacing: 0.4 * k, fontFamily: fonts.regular }]}>{entryHow}</Text>}
                       <View style={{ marginTop: 4 * k }}>
                         <SyringeStrip spec={draw.spec} frac={draw.frac} fill={colors.em} />
                       </View>
                     </Animated.View>
                   )}
 
-                  <Animated.Text entering={enter(355)} style={[kicker, { fontSize: 10 * k, letterSpacing: 0.4 * k, color: colors.muted, textAlign: 'center', marginTop: -4 * k }]}>
+                  <Animated.Text entering={enter(355)} style={[kicker, { fontSize: 10 * k, letterSpacing: 0.4 * k, color: colors.muted, textAlign: 'center', marginTop: -4 * k, fontFamily: fonts.regular }]}>
                     {subline}
                   </Animated.Text>
 
@@ -402,14 +402,14 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                       <Dash text="Pro · Lifts" colors={colors} k={k} />
                       <View style={[chip, { borderRadius: 6 * k, paddingVertical: 3 * k, paddingHorizontal: 6 * k }]}>
-                        <Text style={[chipText, { fontSize: 9 * k, letterSpacing: 1.2 * k }]}>NEW IN PRO</Text>
+                        <Text style={[chipText, { fontSize: 9 * k, letterSpacing: 1.2 * k, fontFamily: fonts.regular }]}>NEW IN PRO</Text>
                       </View>
                     </View>
-                    <Text style={{ fontSize: 22 * k, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.7 * k, lineHeight: 25 * k, color: colors.white, marginTop: 4 * k }}>Track your lift day.</Text>
+                    <Text style={{ fontSize: 22 * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.7 * k, lineHeight: 25 * k, color: colors.white, marginTop: 4 * k }}>Track your lift day.</Text>
                     <Text style={{ fontSize: 11.5 * k, lineHeight: 16 * k, fontFamily: fonts.regular, color: colors.mutedHi }}>Top set, est. 1RM and the plates to load, every session.</Text>
                     <Barbell unit={unit} bar={LIFT[unit].bar} plates={LIFT[unit].plates} colors={colors} reduced={reduced} />
                     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 * k, marginTop: 2 * k }}>
-                      <Text style={{ fontSize: 14.5 * k, fontWeight: '800', fontFamily: fonts.bold, color: colors.white }}>Bench press</Text>
+                      <Text style={{ fontSize: 14.5 * k, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>Bench press</Text>
                       <Text style={{ fontSize: 13 * k, fontWeight: '700', fontFamily: fonts.mono, color: colors.em }}>{LIFT[unit].top}</Text>
                       <Text style={[kicker, { marginLeft: 'auto', letterSpacing: 0.8 * k }]}>{LIFT[unit].e1rm}</Text>
                     </View>
@@ -428,9 +428,9 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                     <View style={{ flex: 1, minWidth: 0, gap: 3 * k }}>
                       <Dash text="Entry #2 · tomorrow" colors={colors} k={k} />
                       <Text style={{ fontSize: 13 * k, fontFamily: fonts.regular, color: colors.mutedHi }} numberOfLines={1}>
-                        <Text style={{ fontWeight: '800', fontFamily: fonts.bold, color: colors.white }}>{time12(reminderTime)}</Text>
+                        <Text style={{ fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>{time12(reminderTime)}</Text>
                         {next ? ' · ' : ''}
-                        {next && <Text style={{ fontWeight: '800', fontFamily: fonts.bold, color: colors.white }}>{stripRoute(next.name)}</Text>}
+                        {next && <Text style={{ fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>{stripRoute(next.name)}</Text>}
                       </Text>
                       <Text style={[kicker, { color: colors.em, letterSpacing: 0.8 * k }]} numberOfLines={1}>
                         {[entry?.peptide, doseLine].filter(Boolean).join(' · ').toUpperCase() || 'NEXT IN ROTATION'}
@@ -446,7 +446,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                   <Animated.View entering={enter(320)} style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 * k, paddingVertical: 10 * k, paddingHorizontal: 12 * k }]}>
                     <Mascot pose="happy" size={34 * k} />
                     <View style={{ flex: 1, minWidth: 0, gap: 2 * k }}>
-                      <Text style={[kicker, { fontSize: 9 * k, letterSpacing: 1.4 * k, color: colors.muted }]}>COACH</Text>
+                      <Text style={[kicker, { fontSize: 9 * k, letterSpacing: 1.4 * k, color: colors.muted, fontFamily: fonts.regular }]}>COACH</Text>
                       <Text style={{ fontSize: 12 * k, lineHeight: 16 * k, fontFamily: fonts.regular, color: colors.text }}>
                         {rotation ? 'Rotation set. I’ll say where each one goes.' : 'Want me to plan the whole rotation?'}
                       </Text>
@@ -514,11 +514,11 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                             <Text style={rowText} numberOfLines={1}>{stripRoute(site.name)}</Text>
                             {n === 0 && (
                               <View style={[chip, { borderRadius: 5 * k, paddingVertical: 2 * k, paddingHorizontal: 5 * k }]}>
-                                <Text style={[chipText, { fontSize: 8.5 * k, letterSpacing: 1 * k }]}>NEXT</Text>
+                                <Text style={[chipText, { fontSize: 8.5 * k, letterSpacing: 1 * k, fontFamily: fonts.regular }]}>NEXT</Text>
                               </View>
                             )}
                           </View>
-                          <Text style={[kicker, { fontSize: 10 * k, letterSpacing: 0.6 * k, textAlign: 'right' }]}>{`${day} · ${time12(reminderTime).toUpperCase()}`}</Text>
+                          <Text style={[kicker, { fontSize: 10 * k, letterSpacing: 0.6 * k, textAlign: 'right', fontFamily: fonts.regular }]}>{`${day} · ${time12(reminderTime).toUpperCase()}`}</Text>
                         </View>
                       );
                     })}
@@ -569,7 +569,7 @@ function ProWord({ color, glow, reduced, k }: { color: string; glow: string; red
           {
             fontSize: 64 * k,
             fontWeight: '900',
-            fontFamily: fonts.bold,
+            fontFamily: fonts.black,
             letterSpacing: 7.7 * k,
             lineHeight: 68 * k,
             color,
@@ -621,7 +621,7 @@ function Cta({ label, colors, k = 1, onPress }: { label: string; colors: Colors;
       haptic="medium"
       style={{ width: '100%', backgroundColor: colors.em, minHeight: 50 * k, borderRadius: 13 * k, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px ${24 * k}px ${colors.emGlow}` }}
     >
-      <Text style={{ fontSize: 15 * k, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.2 * k, color: '#04110b' }}>{label}</Text>
+      <Text style={{ fontSize: 15 * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2 * k, color: '#04110b' }}>{label}</Text>
     </Bounce>
   );
 }
@@ -629,7 +629,7 @@ function Cta({ label, colors, k = 1, onPress }: { label: string; colors: Colors;
 function Quiet({ label, colors, k = 1, onPress }: { label: string; colors: Colors; k?: number; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} hitSlop={6} style={{ height: 40 * k, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontSize: 14 * k, fontWeight: '600', fontFamily: fonts.bold, color: colors.text }}>{label}</Text>
+      <Text style={{ fontSize: 14 * k, fontWeight: '600', fontFamily: fonts.semibold, color: colors.text }}>{label}</Text>
     </Pressable>
   );
 }
@@ -700,7 +700,7 @@ const Preview = React.memo(function Preview({
           )}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 * k }}>
-          <Text style={{ fontSize: 14 * k, fontWeight: '800', fontFamily: fonts.bold, color: colors.white, flexShrink: 1 }} numberOfLines={1}>
+          <Text style={{ fontSize: 14 * k, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, flexShrink: 1 }} numberOfLines={1}>
             {entry?.peptide ?? 'Your compound'}
           </Text>
           {!!entry?.dose && <Text style={{ fontSize: 12 * k, fontWeight: '700', fontFamily: fonts.mono, color: a.base }}>{entry.dose}</Text>}
@@ -708,7 +708,7 @@ const Preview = React.memo(function Preview({
         <SyringeStrip spec={draw.spec} frac={draw.frac} fill={a.base} />
       </View>
       <View style={{ height: 40 * k, borderRadius: 12 * k, backgroundColor: a.base, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${10 * k}px ${24 * k}px ${a.glow}` }}>
-        <Text style={{ fontSize: 13 * k, fontWeight: '800', fontFamily: fonts.bold, color: '#04110b' }}>+ Log dose</Text>
+        <Text style={{ fontSize: 13 * k, fontWeight: '800', fontFamily: fonts.extrabold, color: '#04110b' }}>+ Log dose</Text>
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingTop: 8 * k, borderTopWidth: 1, borderTopColor: colors.sub }}>
         {[0, 1, 2, 3, 4].map((i) =>

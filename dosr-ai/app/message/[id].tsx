@@ -365,7 +365,7 @@ export default function MessageThreadScreen() {
                   fontSize: 16,
                   fontWeight: '800',
                   color: colors.white,
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   letterSpacing: -0.35,
                 }}
               >
@@ -375,7 +375,7 @@ export default function MessageThreadScreen() {
                 style={{
                   fontSize: 11,
                   color: botTyping ? colors.em : colors.mutedHi,
-                  fontFamily: fonts.regular,
+                  fontFamily: fonts.semibold,
                   fontWeight: '600',
                   marginTop: 2,
                 }}
@@ -421,7 +421,7 @@ export default function MessageThreadScreen() {
                   fontSize: 15,
                   color: colors.white,
                   fontWeight: '800',
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   letterSpacing: -0.3,
                   marginTop: 14,
                   marginBottom: 4,
@@ -512,7 +512,7 @@ export default function MessageThreadScreen() {
                               justifyContent: 'center',
                             }}
                           >
-                            <Text style={{ fontSize: 17 }}>{emoji}</Text>
+                            <Text style={{ fontSize: 17, fontFamily: fonts.regular }}>{emoji}</Text>
                           </Pressable>
                         );
                       })}
@@ -559,7 +559,7 @@ export default function MessageThreadScreen() {
                         style={{
                           fontSize: 14.5,
                           lineHeight: 21,
-                          fontFamily: fonts.regular,
+                          fontFamily: fonts.medium,
                           fontWeight: '500',
                           letterSpacing: -0.1,
                           color: m.fromSelf ? '#04110b' : colors.text,
@@ -604,7 +604,7 @@ export default function MessageThreadScreen() {
                             gap: 4,
                           }}
                         >
-                          <Text style={{ fontSize: 12 }}>{emoji}</Text>
+                          <Text style={{ fontSize: 12, fontFamily: fonts.regular }}>{emoji}</Text>
                           <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
                             {m.reactions.filter((r) => r === emoji).length}
                           </Text>
@@ -736,7 +736,7 @@ export default function MessageThreadScreen() {
               color: colors.white,
               fontSize: 14.5,
               lineHeight: 19,
-              fontFamily: fonts.regular,
+              fontFamily: fonts.medium,
               fontWeight: '500',
             }}
           />
@@ -783,7 +783,7 @@ export default function MessageThreadScreen() {
                   fontSize: 18,
                   fontWeight: '800',
                   color: colors.white,
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   marginTop: 12,
                   letterSpacing: -0.36,
                 }}

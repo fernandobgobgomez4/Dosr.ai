@@ -22,6 +22,7 @@ import { FOOD_DB, portionMult, type Food } from '../../lib/foods';
 import { haptic } from '../../lib/haptics';
 import { useWinFeedback } from '../../components/winFeedback';
 import { MACROS, dominantMacro, macroOf, timeLabel, useNutrition, type Macro } from '../../lib/nutritionPlan';
+import { fonts } from '../../lib/theme';
 
 const r0 = (n: number) => Math.round(n);
 
@@ -137,7 +138,7 @@ export default function PlateScreen() {
               <View style={{ flex: 1.3, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 10, borderRadius: 16, backgroundColor: k.tile }}>
                 <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontSize: 22, ...BOLD, color: k.white, letterSpacing: -0.8, lineHeight: 24 }}>
                   {r0(meal.eaten.cal)}
-                  <Text style={{ fontSize: 12, color: A.muted, letterSpacing: 0 }}> / {r0(meal.target.cal)}</Text>
+                  <Text style={{ fontSize: 12, color: A.muted, letterSpacing: 0, fontFamily: fonts.regular }}> / {r0(meal.target.cal)}</Text>
                 </Text>
                 <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>calories</Text>
               </View>
@@ -157,7 +158,7 @@ export default function PlateScreen() {
                   >
                     <Text style={{ fontSize: 16, ...MONO, color: x.color, lineHeight: 20 }}>
                       {r0(meal.eaten[x.k])}
-                      <Text style={{ fontSize: 10.5, color: A.muted }}>/{r0(meal.target[x.k])}</Text>
+                      <Text style={{ fontSize: 10.5, color: A.muted, fontFamily: fonts.regular }}>/{r0(meal.target[x.k])}</Text>
                     </Text>
                     <Text style={{ fontSize: 10.5, ...BOLD, color: on ? A.white : A.muted }}>{x.l}</Text>
                   </Pressable>

@@ -158,7 +158,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
           <View style={[styles.support, { borderColor: 'rgba(167,139,250,0.3)', backgroundColor: 'rgba(167,139,250,0.07)' }]}>
             <Text style={[styles.why, { color: '#ddd6fe', marginTop: 0 }]}>
               Coming off is hard for a lot of people, and it&apos;s temporary for most. If you&apos;re struggling, talk to someone. If you have thoughts of harming yourself, call or text{' '}
-              <Text style={{ fontFamily: fonts.bold, fontWeight: '800' }}>988</Text> (US) now.
+              <Text style={{ fontFamily: fonts.extrabold, fontWeight: '800' }}>988</Text> (US) now.
             </Text>
           </View>
         </>
@@ -280,12 +280,12 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   phase: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
   phaseText: { fontSize: 9.5, fontWeight: '700', fontFamily: fonts.mono, letterSpacing: 0.8, textTransform: 'uppercase' },
-  title: { fontSize: 19, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.5, marginTop: 6 },
+  title: { fontSize: 19, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.5, marginTop: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
   t: { fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold },
   s: { fontSize: 11, fontFamily: fonts.mono, marginTop: 2 },
   btn: { borderWidth: 1, borderRadius: 9, paddingVertical: 7, paddingHorizontal: 11 },
-  btnText: { fontSize: 12, fontWeight: '800', fontFamily: fonts.bold },
+  btnText: { fontSize: 12, fontWeight: '800', fontFamily: fonts.extrabold },
   why: { fontSize: 12, lineHeight: 17, fontFamily: fonts.regular, marginTop: 4 },
   support: { borderWidth: 1, borderRadius: 12, padding: 10, marginTop: 4 },
   suggest: { borderWidth: 1, borderRadius: 12, padding: 10, marginTop: 10 },

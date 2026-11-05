@@ -178,7 +178,7 @@ export function UpdateCard({
             style={{
               fontSize: 23,
               fontWeight: '800',
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
               color: colors.white,
               letterSpacing: -0.6,
               textAlign: 'center',
@@ -228,7 +228,7 @@ export function UpdateCard({
 
           {onLater ? (
             <Pressable onPress={onLater} hitSlop={8} style={{ paddingVertical: 14, paddingHorizontal: 24 }}>
-              <Text style={{ fontSize: 14, fontFamily: fonts.regular, fontWeight: '600', color: colors.mutedHi }}>
+              <Text style={{ fontSize: 14, fontFamily: fonts.semibold, fontWeight: '600', color: colors.mutedHi }}>
                 Not now
               </Text>
             </Pressable>

@@ -158,7 +158,7 @@ function EditDoseSheet({
     paddingHorizontal: 12,
     color: colors.white,
     fontSize: 13,
-    fontFamily: fonts.regular,
+    fontFamily: fonts.medium,
     fontWeight: '500' as const,
   };
   const LS = {
@@ -247,7 +247,7 @@ function EditDoseSheet({
                       fontSize: 19,
                       fontWeight: '800',
                       color: colors.white,
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       letterSpacing: -0.475,
                     }}
                   >
@@ -341,7 +341,7 @@ function EditDoseSheet({
                     style={{
                       fontSize: 15,
                       fontWeight: '800',
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       color: '#000',
                       letterSpacing: -0.13,
                     }}
@@ -439,7 +439,7 @@ function CSVImportSheet({
                     fontSize: 11,
                     color: colors.mutedHi,
                     fontWeight: '600',
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.semibold,
                     letterSpacing: 1.1,
                     textTransform: 'uppercase',
                   }}
@@ -451,7 +451,7 @@ function CSVImportSheet({
                     fontSize: 19,
                     fontWeight: '800',
                     color: colors.white,
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.extrabold,
                     letterSpacing: -0.475,
                     marginTop: 2,
                   }}
@@ -505,8 +505,8 @@ function CSVImportSheet({
                     Required columns
                   </Text>
                   <Text style={{ fontSize: 11, color: colors.text, fontFamily: fonts.mono, lineHeight: 17.6 }}>
-                    <Text style={{ color: colors.em, fontWeight: '700' }}>date</Text> ·{' '}
-                    <Text style={{ color: colors.em, fontWeight: '700' }}>compound</Text> · time ·
+                    <Text style={{ color: colors.em, fontWeight: '700', fontFamily: fonts.bold }}>date</Text> ·{' '}
+                    <Text style={{ color: colors.em, fontWeight: '700', fontFamily: fonts.bold }}>compound</Text> · time ·
                     amount · unit · route · notes
                   </Text>
                   <Text
@@ -526,7 +526,7 @@ function CSVImportSheet({
                     style={{
                       fontSize: 15,
                       fontWeight: '800',
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       color: '#000',
                       letterSpacing: -0.13,
                     }}
@@ -552,7 +552,7 @@ function CSVImportSheet({
                   >
                     <Icon name="warn" size={12} color="#fb7185" />
                     <Text
-                      style={{ flex: 1, fontSize: 11, color: '#fb7185', fontFamily: fonts.regular, fontWeight: '600', lineHeight: 15.4 }}
+                      style={{ flex: 1, fontSize: 11, color: '#fb7185', fontFamily: fonts.semibold, fontWeight: '600', lineHeight: 15.4 }}
                     >
                       {error}
                     </Text>
@@ -699,7 +699,7 @@ function CSVImportSheet({
                       style={{
                         fontSize: 15,
                         fontWeight: '800',
-                        fontFamily: fonts.bold,
+                        fontFamily: fonts.extrabold,
                         color: '#000',
                         letterSpacing: -0.125,
                       }}
@@ -789,7 +789,7 @@ export default function DoseLogScreen() {
                   fontSize: 11,
                   color: colors.mutedHi,
                   fontWeight: '600',
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.semibold,
                   letterSpacing: 1.1,
                   textTransform: 'uppercase',
                 }}
@@ -801,7 +801,7 @@ export default function DoseLogScreen() {
                   fontSize: 28,
                   fontWeight: '800',
                   color: colors.white,
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   lineHeight: 30.8,
                   marginTop: 3,
                   letterSpacing: -0.84,
@@ -916,7 +916,7 @@ export default function DoseLogScreen() {
               </Text>
               <AnimatedNumber
                 value={s.v}
-                style={{ fontSize: 18, fontWeight: '800', color: s.c, marginTop: 4, fontFamily: fonts.bold, letterSpacing: -0.45 }}
+                style={{ fontSize: 18, fontWeight: '800', color: s.c, marginTop: 4, fontFamily: fonts.extrabold, letterSpacing: -0.45 }}
               />
             </View>
           ))}
@@ -1007,7 +1007,7 @@ export default function DoseLogScreen() {
                           opacity: 0.5,
                         }}
                       >
-                        <Text style={{ fontSize: 13 }}>🔒</Text>
+                        <Text style={{ fontSize: 13, fontFamily: fonts.regular }}>🔒</Text>
                         <View style={{ flex: 1, gap: 6 }}>
                           <View style={{ height: 9, width: '55%', borderRadius: 4, backgroundColor: colors.sub }} />
                           <View style={{ height: 8, width: '35%', borderRadius: 4, backgroundColor: colors.sub }} />
@@ -1028,7 +1028,7 @@ export default function DoseLogScreen() {
                       paddingVertical: 8,
                     }}
                   >
-                    <Text style={{ fontSize: 11 }}>🔒</Text>
+                    <Text style={{ fontSize: 11, fontFamily: fonts.regular }}>🔒</Text>
                     <Text
                       style={{
                         fontSize: 11.5,

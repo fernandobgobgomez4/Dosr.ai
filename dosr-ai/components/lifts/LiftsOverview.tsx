@@ -159,17 +159,17 @@ export function ThisWeekHero({
             </Svg>
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 9, color: colors.emHi, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: 0.8, textTransform: 'uppercase' }}>
+            <Text style={{ fontSize: 9, color: colors.emHi, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: 0.8, textTransform: 'uppercase' }}>
               New PR · {agoLabel(pr.point.session.date)}
             </Text>
-            <Text style={{ fontSize: 13, color: colors.white, fontWeight: '800', fontFamily: fonts.bold, marginTop: 1 }}>
+            <Text style={{ fontSize: 13, color: colors.white, fontWeight: '800', fontFamily: fonts.extrabold, marginTop: 1 }}>
               {prEx?.l ?? pr.exerciseId}
             </Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Text style={{ fontSize: 17, color: colors.white, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -0.4 }}>
               {prVal(pr.point.best)}
-              <Text style={{ fontSize: 10, color: colors.mutedHi }}>{prReps ? ' reps' : unit}</Text>
+              <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.regular }}>{prReps ? ' reps' : unit}</Text>
             </Text>
             {/* A reps PR at the same weight has no weight gain to show */}
             {pr.point.prev != null && pr.point.best > pr.point.prev && (

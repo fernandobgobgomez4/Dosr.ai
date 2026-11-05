@@ -417,7 +417,7 @@ export function BloodworkUploadSheet({
     paddingHorizontal: 12,
     color: colors.white,
     fontSize: 13,
-    fontFamily: fonts.regular,
+    fontFamily: fonts.medium,
     fontWeight: '500' as const,
   };
 
@@ -468,7 +468,7 @@ export function BloodworkUploadSheet({
                       fontSize: 20,
                       fontWeight: '800',
                       color: colors.white,
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       letterSpacing: -0.5,
                     }}
                   >
@@ -543,7 +543,7 @@ export function BloodworkUploadSheet({
                           fontSize: 14,
                           fontWeight: '800',
                           color: colors.white,
-                          fontFamily: fonts.bold,
+                          fontFamily: fonts.extrabold,
                           letterSpacing: -0.21,
                         }}
                       >
@@ -666,7 +666,7 @@ export function BloodworkUploadSheet({
                           flex: 1,
                           fontSize: 11,
                           color: '#fb7185',
-                          fontFamily: fonts.regular,
+                          fontFamily: fonts.semibold,
                           lineHeight: 15.4,
                           fontWeight: '600',
                         }}
@@ -766,7 +766,7 @@ export function BloodworkUploadSheet({
                         fontSize: 14.5,
                         fontWeight: '800',
                         color: '#000',
-                        fontFamily: fonts.bold,
+                        fontFamily: fonts.extrabold,
                         letterSpacing: -0.13,
                       }}
                     >
@@ -806,7 +806,7 @@ export function BloodworkUploadSheet({
                       fontSize: 14,
                       fontWeight: '800',
                       color: colors.white,
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       letterSpacing: -0.21,
                     }}
                   >
@@ -904,7 +904,7 @@ export function BloodworkUploadSheet({
                                 fontSize: 11.5,
                                 color: colors.text,
                                 fontWeight: '600',
-                                fontFamily: fonts.regular,
+                                fontFamily: fonts.semibold,
                                 letterSpacing: -0.115,
                               }}
                             >
@@ -955,7 +955,7 @@ export function BloodworkUploadSheet({
                                 fontSize: 9,
                                 color: colors.mutedHi,
                                 fontWeight: '500',
-                                fontFamily: fonts.regular,
+                                fontFamily: fonts.medium,
                               }}
                             >
                               {m.unit}
@@ -982,7 +982,7 @@ export function BloodworkUploadSheet({
                       style={{
                         fontSize: 15,
                         fontWeight: '800',
-                        fontFamily: fonts.bold,
+                        fontFamily: fonts.extrabold,
                         color: '#000',
                         letterSpacing: -0.135,
                       }}
@@ -1139,7 +1139,7 @@ export function BloodworkUploadSheet({
                                 fontSize: 11.5,
                                 color: hasValue ? colors.text : colors.mutedHi,
                                 fontWeight: '600',
-                                fontFamily: fonts.regular,
+                                fontFamily: fonts.semibold,
                                 letterSpacing: -0.115,
                               }}
                             >
@@ -1191,7 +1191,7 @@ export function BloodworkUploadSheet({
                                 fontSize: 9,
                                 color: colors.mutedHi,
                                 fontWeight: '500',
-                                fontFamily: fonts.regular,
+                                fontFamily: fonts.medium,
                               }}
                             >
                               {m.unit}
@@ -1221,7 +1221,7 @@ export function BloodworkUploadSheet({
                       style={{
                         fontSize: 15,
                         fontWeight: '800',
-                        fontFamily: fonts.bold,
+                        fontFamily: fonts.extrabold,
                         color: Object.keys(extracted).length === 0 ? colors.mutedHi : '#000',
                         letterSpacing: -0.135,
                       }}

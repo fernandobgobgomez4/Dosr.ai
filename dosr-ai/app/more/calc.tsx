@@ -228,7 +228,7 @@ function InputRow({
         borderTopColor: colors.sub,
       }}
     >
-      <Text style={{ flex: 1, fontSize: 13, fontWeight: '600', color: colors.text, fontFamily: fonts.bold }} numberOfLines={1}>
+      <Text style={{ flex: 1, fontSize: 13, fontWeight: '600', color: colors.text, fontFamily: fonts.semibold }} numberOfLines={1}>
         {label}
       </Text>
       <TextInput
@@ -236,7 +236,7 @@ function InputRow({
         keyboardType="decimal-pad"
         placeholderTextColor={colors.muted}
         {...input}
-        style={[IS, { width: 84, textAlign: 'right', fontSize: 15, paddingVertical: 9, paddingHorizontal: 10 }]}
+        style={[IS, { width: 84, textAlign: 'right', fontSize: 15, paddingVertical: 9, paddingHorizontal: 10, fontFamily: fonts.regular }]}
       />
       <View style={{ width: trailingWidth }}>{trailing}</View>
     </View>
@@ -247,7 +247,7 @@ function InputRow({
 function UnitTag({ children }: { children: string }) {
   const { colors } = useTheme();
   return (
-    <Text style={{ color: colors.mutedHi, fontSize: 13, fontWeight: '600', fontFamily: fonts.regular, paddingLeft: 10 }}>
+    <Text style={{ color: colors.mutedHi, fontSize: 13, fontWeight: '600', fontFamily: fonts.semibold, paddingLeft: 10 }}>
       {children}
     </Text>
   );
@@ -382,9 +382,9 @@ function PinnedAnswer({ pin }: { pin: PinInfo }) {
       <Text style={{ fontSize: 10, color: colors.em, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1.2, textTransform: 'uppercase' }}>
         Draw to
       </Text>
-      <Text style={{ fontSize: 28, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -1 }}>
+      <Text style={{ fontSize: 28, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -1 }}>
         {pin.text}
-        <Text style={{ fontSize: 13, color: colors.mutedHi, letterSpacing: 0 }}> {pin.unit}</Text>
+        <Text style={{ fontSize: 13, color: colors.mutedHi, letterSpacing: 0, fontFamily: fonts.regular }}> {pin.unit}</Text>
       </Text>
       {pin.frac !== undefined && (
         <View style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: colors.borderHi, overflow: 'hidden' }}>
@@ -467,9 +467,9 @@ function CostCard({
         ) : valid ? (
           <Text style={{ fontSize: 13, color: colors.white, fontFamily: fonts.mono, fontWeight: '700' }}>
             ${costPerDose.toFixed(2)}
-            <Text style={{ color: colors.mutedHi, fontWeight: '600' }}> /dose  </Text>
+            <Text style={{ color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}> /dose  </Text>
             <Text style={{ color: colors.em }}>${costPerMonth.toFixed(0)}</Text>
-            <Text style={{ color: colors.mutedHi, fontWeight: '600' }}> /mo</Text>
+            <Text style={{ color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}> /mo</Text>
           </Text>
         ) : (
           <Text style={{ fontSize: 12, color: colors.em, fontFamily: fonts.bold, fontWeight: '700' }}>Add vial price</Text>
@@ -533,7 +533,7 @@ function CostCard({
                   }}
                 >
                   <Text style={{ ...LS, marginBottom: 2 }}>{s.l}</Text>
-                  <Text style={{ fontSize: 17, fontWeight: '800', color: s.c, fontFamily: fonts.bold, letterSpacing: -0.3 }}>{s.v}</Text>
+                  <Text style={{ fontSize: 17, fontWeight: '800', color: s.c, fontFamily: fonts.extrabold, letterSpacing: -0.3 }}>{s.v}</Text>
                 </View>
               ))}
             </View>
@@ -609,7 +609,7 @@ function ReconCalc({
   const reading = readingOf(spec, mlDraw);
   const fits = reading <= spec.cap + 1e-9;
   const fit = markFit(spec, reading);
-  const bigNum = { fontSize: 54, fontWeight: '800' as const, color: colors.white, fontFamily: fonts.bold, letterSpacing: -2 };
+  const bigNum = { fontSize: 54, fontWeight: '800' as const, color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -2 };
 
   const chip = (sel: boolean) => ({
     backgroundColor: sel ? colors.emDim : colors.card,
@@ -675,7 +675,7 @@ function ReconCalc({
             {spec.perMl ? 'units' : 'mL'}
           </Text>
         </View>
-        <Text style={{ fontSize: 12, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: 0.3, textAlign: 'center' }}>
+        <Text style={{ fontSize: 12, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 0.3, textAlign: 'center' }}>
           {valid
             ? [spec.perMl ? `${mlDraw.toFixed(3)} mL` : null, `${(concPerMl / 1000).toFixed(2)} mg/mL`, `${dosesPerVial} doses/vial`]
                 .filter(Boolean)
@@ -688,17 +688,17 @@ function ReconCalc({
         </View>
 
         {valid && !fits && (
-          <Text style={{ fontSize: 11.5, color: colors.red, fontFamily: fonts.regular, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
+          <Text style={{ fontSize: 11.5, color: colors.red, fontFamily: fonts.semibold, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
             More than this syringe holds. Pick a bigger one.
           </Text>
         )}
         {valid && fits && !fit.on && (
-          <Text style={{ fontSize: 11.5, color: colors.amber, fontFamily: fonts.regular, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
+          <Text style={{ fontSize: 11.5, color: colors.amber, fontFamily: fonts.semibold, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
             Falls between the {fit.lo} and {fit.hi} marks.
           </Text>
         )}
         {spec.dif && (
-          <Text style={{ fontSize: 11, color: colors.amber, fontFamily: fonts.regular, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
+          <Text style={{ fontSize: 11, color: colors.amber, fontFamily: fonts.semibold, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
             U-40 marks are a different scale from U-100. Match the syringe in your hand.
           </Text>
         )}
@@ -771,7 +771,7 @@ function ReconCalc({
                       justifyContent: 'center',
                     }}
                   >
-                    <Text style={{ color: name && valid ? '#000' : colors.muted, fontSize: 14, fontWeight: '800', fontFamily: fonts.bold }}>
+                    <Text style={{ color: name && valid ? '#000' : colors.muted, fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold }}>
                       Save
                     </Text>
                   </Pressable>
@@ -987,7 +987,7 @@ function BlendCalc() {
                         color: isPrimary ? '#000' : colors.muted,
                         fontSize: 10,
                         fontWeight: '800',
-                        fontFamily: fonts.bold,
+                        fontFamily: fonts.extrabold,
                       }}
                     >
                       {i + 1}
@@ -1008,7 +1008,7 @@ function BlendCalc() {
                     placeholder="mg"
                     placeholderTextColor={colors.muted}
                     keyboardType="decimal-pad"
-                    style={[IS, { flex: 1, paddingVertical: 8, paddingHorizontal: 10, fontSize: 12.5 }]}
+                    style={[IS, { flex: 1, paddingVertical: 8, paddingHorizontal: 10, fontSize: 12.5, fontFamily: fonts.regular }]}
                   />
                 </View>
                 {!!c.n && mgN > 0 && valid && (
@@ -1028,7 +1028,7 @@ function BlendCalc() {
                         fontSize: 10,
                         color: colors.mutedHi,
                         fontWeight: '600',
-                        fontFamily: fonts.regular,
+                        fontFamily: fonts.semibold,
                         letterSpacing: 0.6,
                         textTransform: 'uppercase',
                       }}
@@ -1090,7 +1090,7 @@ function BlendCalc() {
                   key={i}
                   style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
                 >
-                  <Text style={{ fontSize: 12.5, color: colors.text, fontWeight: '600', fontFamily: fonts.regular }}>
+                  <Text style={{ fontSize: 12.5, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold }}>
                     {c.n}
                   </Text>
                   <Text style={{ fontSize: 13, color: colors.white, fontWeight: '700', fontFamily: fonts.mono }}>
@@ -1154,14 +1154,14 @@ function ConvertCalc() {
     color: colors.mutedHi,
     marginTop: 6,
     fontWeight: '600' as const,
-    fontFamily: fonts.regular,
+    fontFamily: fonts.semibold,
     letterSpacing: 0.72,
   };
   const bigNum = (size: number) => ({
     fontSize: size,
     fontWeight: '800' as const,
     color: colors.white,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.extrabold,
     letterSpacing: -0.03 * size,
     textAlign: 'center' as const,
   });
@@ -1249,12 +1249,12 @@ function ConvertCalc() {
               ) : (
                 '—'
               )}
-              <Text style={{ fontSize: 18, color: colors.mutedHi }}>
+              <Text style={{ fontSize: 18, color: colors.mutedHi, fontFamily: fonts.regular }}>
                 {' '}
                 {hgh.from === 'iu' ? 'mg' : 'IU'}
               </Text>
             </Text>
-            <Text style={{ fontSize: 11, color: colors.mutedHi, marginTop: 8, fontFamily: fonts.regular, fontWeight: '500' }}>
+            <Text style={{ fontSize: 11, color: colors.mutedHi, marginTop: 8, fontFamily: fonts.medium, fontWeight: '500' }}>
               Standard: 1 IU ≈ 0.333 mg somatropin
             </Text>
           </>
@@ -1269,7 +1269,7 @@ function ConvertCalc() {
             )}
             <Text style={heroSub}>mL</Text>
             {isFinite(hcgConcPerMl) && (
-              <Text style={{ fontSize: 11, color: colors.em, marginTop: 8, fontWeight: '600', fontFamily: fonts.regular }}>
+              <Text style={{ fontSize: 11, color: colors.em, marginTop: 8, fontWeight: '600', fontFamily: fonts.semibold }}>
                 <AnimatedNumber value={hcgConcPerMl} /> IU/mL ·{' '}
                 <AnimatedNumber value={hcgMl * 100} /> units on U-100
               </Text>
@@ -1440,7 +1440,7 @@ function ConvertCalc() {
           >
             <Icon name="warn" size={14} color={colors.amber} />
             <Text
-              style={{ flex: 1, fontSize: 11, color: colors.amber, fontFamily: fonts.regular, fontWeight: '500', lineHeight: 15.4 }}
+              style={{ flex: 1, fontSize: 11, color: colors.amber, fontFamily: fonts.medium, fontWeight: '500', lineHeight: 15.4 }}
             >
               U-40 has different calibration. Always match syringe type to your protocol.
             </Text>
@@ -1535,15 +1535,15 @@ function PremixCalc({
             <AnimatedNumber
               value={mlDraw}
               format={(n) => n.toFixed(3)}
-              style={{ fontSize: 50, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -2 }}
+              style={{ fontSize: 50, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -2 }}
             />
           ) : (
-            <Text style={{ fontSize: 50, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -2 }}>—</Text>
+            <Text style={{ fontSize: 50, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -2 }}>—</Text>
           )}
           <Text style={{ fontSize: 18, fontWeight: '700', color: colors.mutedHi, fontFamily: fonts.bold }}>mL</Text>
         </View>
         {valid && (
-          <Text style={{ fontSize: 12, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: 0.3, textAlign: 'center' }}>
+          <Text style={{ fontSize: 12, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 0.3, textAlign: 'center' }}>
             {(mlDraw * 100).toFixed(1)} u on a U-100
             {dosesPerVial > 0 ? `  ·  ${dosesPerVial} doses/vial` : ''}
           </Text>
@@ -1733,7 +1733,7 @@ export default function CalcScreen() {
                 fontSize: 24,
                 fontWeight: '800',
                 color: colors.white,
-                fontFamily: fonts.bold,
+                fontFamily: fonts.extrabold,
                 letterSpacing: -0.7,
               }}
             >

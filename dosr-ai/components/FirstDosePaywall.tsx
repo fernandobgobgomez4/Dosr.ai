@@ -189,7 +189,7 @@ export default function FirstDosePaywall({
               style={{
                 fontSize: 27,
                 fontWeight: '800',
-                fontFamily: fonts.bold,
+                fontFamily: fonts.extrabold,
                 color: colors.white,
                 letterSpacing: -0.7,
               }}
@@ -247,7 +247,7 @@ export default function FirstDosePaywall({
                   style={{
                     fontSize: 8.5,
                     fontWeight: '800',
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.extrabold,
                     letterSpacing: 0.7,
                     color: colors.em,
                   }}
@@ -293,7 +293,7 @@ export default function FirstDosePaywall({
                 style={{
                   fontSize: 15,
                   fontWeight: '800',
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   letterSpacing: -0.3,
                   color: colors.white,
                   lineHeight: 18,
@@ -327,7 +327,7 @@ export default function FirstDosePaywall({
                 style={{
                   fontSize: 13.5,
                   fontWeight: '800',
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   letterSpacing: -0.2,
                   color: colors.text,
                   lineHeight: 17,
@@ -335,7 +335,7 @@ export default function FirstDosePaywall({
               >
                 Free stops here.
               </Text>
-              <Text style={[kicker, { color: colors.em, fontWeight: '700', letterSpacing: 0.6 }]}>
+              <Text style={[kicker, { color: colors.em, fontWeight: '700', letterSpacing: 0.6, fontFamily: fonts.bold }]}>
                 PRO KEEPS GOING
               </Text>
             </Stop>
@@ -349,7 +349,7 @@ export default function FirstDosePaywall({
               <Dash text="What Pro opens" colors={colors} accent />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.borderHi }} />
-                <Text style={[kicker, { fontSize: 9, color: colors.muted }]}>FREE</Text>
+                <Text style={[kicker, { fontSize: 9, color: colors.muted, fontFamily: fonts.regular }]}>FREE</Text>
                 <View
                   style={{
                     width: 8,
@@ -359,7 +359,7 @@ export default function FirstDosePaywall({
                     marginLeft: 6,
                   }}
                 />
-                <Text style={[kicker, { fontSize: 9, color: colors.muted }]}>PRO</Text>
+                <Text style={[kicker, { fontSize: 9, color: colors.muted, fontFamily: fonts.regular }]}>PRO</Text>
               </View>
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -397,13 +397,13 @@ export default function FirstDosePaywall({
                     {title}
                   </Text>
                   <View>
-                    <Text style={[kicker, { fontSize: 8.5, letterSpacing: 0.4, color: colors.muted }]}>
+                    <Text style={[kicker, { fontSize: 8.5, letterSpacing: 0.4, color: colors.muted, fontFamily: fonts.regular }]}>
                       {free}
                     </Text>
                     <Text
                       style={[
                         kicker,
-                        { fontSize: 8.5, letterSpacing: 0.4, color: colors.em, fontWeight: '700' },
+                        { fontSize: 8.5, letterSpacing: 0.4, color: colors.em, fontWeight: '700', fontFamily: fonts.bold },
                       ]}
                     >
                       {pro}
@@ -498,7 +498,7 @@ export default function FirstDosePaywall({
                 >
                   {pw.retrying && <ActivityIndicator size="small" color={colors.em} />}
                   <Text
-                    style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: colors.em }}
+                    style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}
                   >
                     {pw.retrying ? 'Retrying…' : 'Retry'}
                   </Text>
@@ -541,7 +541,7 @@ export default function FirstDosePaywall({
               style={{
                 fontSize: 12.5,
                 fontWeight: '600',
-                fontFamily: fonts.regular,
+                fontFamily: fonts.semibold,
                 color: '#fb7185',
                 textAlign: 'center',
                 lineHeight: 17,
@@ -576,7 +576,7 @@ export default function FirstDosePaywall({
                 style={{
                   fontSize: 15,
                   fontWeight: '800',
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   letterSpacing: -0.2,
                   color: pw.purchaseDisabled ? colors.muted : '#04110b',
                   textAlign: 'center',

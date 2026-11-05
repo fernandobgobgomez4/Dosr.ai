@@ -17,7 +17,7 @@ export function Avatar({ creator, size, radius }: { creator: Creator; size: numb
         justifyContent: 'center',
       }}
     >
-      <Text style={{ fontSize: size * 0.3, fontWeight: '800', color: '#000', fontFamily: fonts.bold }}>
+      <Text style={{ fontSize: size * 0.3, fontWeight: '800', color: '#000', fontFamily: fonts.extrabold }}>
         {creator.initials}
       </Text>
     </View>

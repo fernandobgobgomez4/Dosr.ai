@@ -539,7 +539,7 @@ export function LogModal({
               {pick && pickStat ? (
                 <View style={[styles.pickCard, { backgroundColor: colors.card, borderColor: colors.white }]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Text style={[TYPE.rowTitle, { color: colors.white, flexShrink: 1, fontSize: 15 }]} numberOfLines={1}>
+                    <Text style={[TYPE.rowTitle, { color: colors.white, flexShrink: 1, fontSize: 15, fontFamily: fonts.regular }]} numberOfLines={1}>
                       {pick.name}
                     </Text>
                     <View style={[styles.pill, { backgroundColor: SITE_STATE_COLOR[pickStat.state] }]}>
@@ -559,7 +559,7 @@ export function LogModal({
                     ].map((x) => (
                       <View key={x.l} style={[styles.fact, { backgroundColor: colors.bg, borderColor: colors.border }]}>
                         <Text style={[styles.factValue, { color: colors.white }]}>{x.v}</Text>
-                        <Text style={[TYPE.kicker, { color: colors.mutedHi, fontSize: 9.5 }]}>{x.l}</Text>
+                        <Text style={[TYPE.kicker, { color: colors.mutedHi, fontSize: 9.5, fontFamily: fonts.regular }]}>{x.l}</Text>
                       </View>
                     ))}
                   </View>
@@ -638,7 +638,7 @@ export function LogModal({
                         </View>
                         <Text style={[styles.presetDose, { color: colors.white }]}>
                           {t.dose}
-                          <Text style={{ fontSize: 12, color: colors.mutedHi }}> {t.unit}</Text>
+                          <Text style={{ fontSize: 12, color: colors.mutedHi, fontFamily: fonts.regular }}> {t.unit}</Text>
                         </Text>
                         <Text style={[styles.chipSub, { color: colors.mutedHi }]}>{t.sub}</Text>
                       </Pressable>
@@ -1019,13 +1019,13 @@ const styles = StyleSheet.create({
   dtRow: { flexDirection: 'row', gap: 9 },
   notes: { borderWidth: 1, borderRadius: 9, padding: 11, fontSize: 13, minHeight: 56, textAlignVertical: 'top', fontFamily: fonts.regular, marginTop: 8 },
   saveBtn: { alignItems: 'center', justifyContent: 'center', borderRadius: 14, paddingVertical: 13, minHeight: 54, marginTop: 14 },
-  saveText: { fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.2 },
+  saveText: { fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2 },
   saveSub: { fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: '#000', opacity: 0.75, marginTop: 1 },
   skip: { alignItems: 'center', paddingTop: 11, paddingBottom: 2 },
   skipText: { fontSize: 12.5, fontFamily: fonts.regular },
   doneWrap: { alignItems: 'center', paddingVertical: 32, gap: 14 },
   confetti: { position: 'absolute', top: 60, left: '50%', width: 0, height: 0 },
   checkCircle: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
-  doneTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, fontFamily: fonts.bold },
-  doneSub: { fontSize: 12, fontWeight: '600', fontFamily: fonts.bold },
+  doneTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, fontFamily: fonts.extrabold },
+  doneSub: { fontSize: 12, fontWeight: '600', fontFamily: fonts.semibold },
 });

@@ -218,7 +218,7 @@ const ui = StyleSheet.create({
     paddingVertical: 16,
     minHeight: 52,
   },
-  primaryBtnText: { fontSize: 15, fontWeight: '800', fontFamily: fonts.bold },
+  primaryBtnText: { fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold },
   ghostBtn: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -92,7 +92,7 @@ export function FeelSheet({
             })}
           </View>
           <Pressable onPress={done} style={[styles.btn, { backgroundColor: picked.length ? colors.em : colors.sub }]}>
-            <Text style={{ color: picked.length ? '#000' : colors.text, fontFamily: fonts.bold, fontWeight: '800', fontSize: 15 }}>{picked.length ? 'Save' : 'Skip'}</Text>
+            <Text style={{ color: picked.length ? '#000' : colors.text, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: 15 }}>{picked.length ? 'Save' : 'Skip'}</Text>
           </Pressable>
         </Pressable>
       </Pressable>

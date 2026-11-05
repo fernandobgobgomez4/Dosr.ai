@@ -260,7 +260,7 @@ export function StackLoader({
               accessibilityRole="button"
               style={{ flex: 1, minHeight: 44, borderRadius: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '800', color: colors.white }}>{b.l}</Text>
+              <Text style={{ fontSize: 12.5, fontFamily: fonts.extrabold, fontWeight: '800', color: colors.white }}>{b.l}</Text>
             </Pressable>
           ))}
         </View>

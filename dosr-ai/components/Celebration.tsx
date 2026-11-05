@@ -35,6 +35,7 @@ import { Sparkles } from './Sparkles';
 import { SuccessCheck } from './SuccessCheck';
 import { Icon, type IconName } from './Icon';
 import { ShutterToast, SHUTTER_LIFETIME } from './ShutterToast';
+import { fonts } from '../lib/theme';
 
 export type CelebrationLevel = 'inline' | 'shutter' | 'ring' | 'toast' | 'modal';
 
@@ -253,7 +254,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
   },
-  inlineText: { fontSize: 16, fontWeight: '800', letterSpacing: -0.3 },
+  inlineText: { fontSize: 16, fontWeight: '800', letterSpacing: -0.3, fontFamily: fonts.extrabold },
   toastStack: {
     position: 'absolute',
     top: 56,
@@ -274,8 +275,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   toastBody: { flex: 1, minWidth: 0 },
-  toastTitle: { fontSize: 13, fontWeight: '800', letterSpacing: -0.2 },
-  toastSub: { fontSize: 11, marginTop: 2 },
+  toastTitle: { fontSize: 13, fontWeight: '800', letterSpacing: -0.2, fontFamily: fonts.extrabold },
+  toastSub: { fontSize: 11, marginTop: 2, fontFamily: fonts.regular },
   modalBackdrop: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.85)',
@@ -300,8 +301,9 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
     textAlign: 'center',
     marginBottom: 6,
+    fontFamily: fonts.extrabold,
   },
-  modalBody: { fontSize: 13, lineHeight: 18, textAlign: 'center', marginBottom: 16 },
+  modalBody: { fontSize: 13, lineHeight: 18, textAlign: 'center', marginBottom: 16, fontFamily: fonts.regular },
   modalButton: {
     borderRadius: 11,
     paddingHorizontal: 28,
@@ -310,5 +312,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalButtonText: { color: '#000', fontSize: 15, fontWeight: '800', letterSpacing: -0.1 },
+  modalButtonText: { color: '#000', fontSize: 15, fontWeight: '800', letterSpacing: -0.1, fontFamily: fonts.extrabold },
 });

@@ -133,12 +133,12 @@ export function FocusCard({ onShowLift, onLogBP }: { onShowLift: () => void; onL
 
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 16, padding: 14 },
-  title: { fontSize: 19, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.5, marginTop: 6 },
+  title: { fontSize: 19, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.5, marginTop: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
   t: { fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold },
   s: { fontSize: 11, fontFamily: fonts.mono, marginTop: 2 },
   bar: { height: 5, borderRadius: 3, marginTop: 6, overflow: 'hidden' },
   btn: { borderWidth: 1, borderRadius: 9, paddingVertical: 7, paddingHorizontal: 11 },
-  btnText: { fontSize: 12, fontWeight: '800', fontFamily: fonts.bold },
+  btnText: { fontSize: 12, fontWeight: '800', fontFamily: fonts.extrabold },
   why: { fontSize: 12, lineHeight: 17, fontFamily: fonts.regular, marginTop: 4 },
 });

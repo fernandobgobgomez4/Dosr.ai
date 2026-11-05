@@ -63,7 +63,7 @@ export function PlateSummary() {
         <Text style={[styles.next, { color: colors.text }]} numberOfLines={1}>
           {next ? (
             <>
-              Next: <Text style={{ color: colors.em, fontWeight: '800' }}>{next.label}</Text> · {timeLabel(next.time)}
+              Next: <Text style={{ color: colors.em, fontWeight: '800', fontFamily: fonts.extrabold }}>{next.label}</Text> · {timeLabel(next.time)}
             </>
           ) : (
             'All meals logged'
@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   mono: { fontSize: 10.5, fontFamily: fonts.mono },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
-  left: { fontSize: 30, lineHeight: 32, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -1.2 },
+  left: { fontSize: 30, lineHeight: 32, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -1.2 },
   leftUnit: { fontSize: 9.5, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.9, textTransform: 'uppercase', marginTop: 4 },
   macros: { gap: 7, marginTop: 12 },
   macro: { flexDirection: 'row', alignItems: 'center', gap: 7 },
@@ -113,6 +113,6 @@ const styles = StyleSheet.create({
   link: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   quick: { flexDirection: 'row', gap: 8, marginTop: 10 },
   qbtn: { flex: 1, height: 42, borderRadius: 12, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  qText: { fontSize: 13.5, fontWeight: '800', fontFamily: fonts.bold },
+  qText: { fontSize: 13.5, fontWeight: '800', fontFamily: fonts.extrabold },
   linkText: { fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.6, textTransform: 'uppercase' },
 });

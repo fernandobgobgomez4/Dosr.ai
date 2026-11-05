@@ -20,6 +20,7 @@ import { useNutritionOnboarded } from '../../components/nutrition/onboarding/sta
 import { useAppData } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
 import { MACROS, MEAL_TEMPLATES, PHASES, dayTargets, isTrainingDay, mealTargets, toMinutes, useNutrition, type NutritionPlan, type PlanMeal } from '../../lib/nutritionPlan';
+import { fonts } from '../../lib/theme';
 
 const LB = 2.20462;
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -195,7 +196,7 @@ export default function NutritionGoalsScreen() {
                 <View style={{ flex: 1, gap: 2, padding: 12, borderRadius: 14, backgroundColor: k.tile }}>
                   <Text style={{ fontSize: 18, ...MONO, color: k.white }}>
                     ~{Math.abs(metric ? t.lbPerWeek / LB : t.lbPerWeek).toFixed(Math.abs(t.lbPerWeek) >= 0.95 ? 0 : 1)}
-                    <Text style={{ fontSize: 11, color: A.muted }}> {unit}/wk</Text>
+                    <Text style={{ fontSize: 11, color: A.muted, fontFamily: fonts.regular }}> {unit}/wk</Text>
                   </Text>
                   <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>to start</Text>
                 </View>
@@ -287,7 +288,7 @@ export default function NutritionGoalsScreen() {
                   </View>
                   <Text style={{ width: 74, textAlign: 'right', fontSize: 13, ...MONO, color: m.color }}>
                     {custom ? '' : `${r0(g)} g`}
-                    <Text style={{ fontSize: 10.5, color: A.muted }}> {r0(pct * 100)}%</Text>
+                    <Text style={{ fontSize: 10.5, color: A.muted, fontFamily: fonts.regular }}> {r0(pct * 100)}%</Text>
                   </Text>
                 </View>
               );

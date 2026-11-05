@@ -2,6 +2,7 @@
 import React from 'react';
 import { Text } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
+import { fonts } from '../lib/theme';
 
 const BLADE = 'M 0 -36 L 22 -14 L 12 -2 Z';
 
@@ -43,7 +44,7 @@ export function DosrWordmark({
   accent?: string;
 }) {
   return (
-    <Text style={{ fontSize: size, fontWeight: '700', color, letterSpacing: -size * 0.045 }}>
+    <Text style={{ fontSize: size, fontWeight: '700', color, letterSpacing: -size * 0.045, fontFamily: fonts.bold }}>
       DOSR
       <Text style={{ color: accent }}>-AI</Text>
     </Text>

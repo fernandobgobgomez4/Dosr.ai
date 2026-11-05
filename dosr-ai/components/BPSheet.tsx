@@ -78,7 +78,7 @@ export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (
               </View>
             )}
             <Pressable onPress={save} disabled={!ok} style={[styles.save, { backgroundColor: ok ? colors.em : colors.sub }]}>
-              <Text style={{ color: ok ? '#000' : colors.muted, fontFamily: fonts.bold, fontWeight: '800', fontSize: 15 }}>Save</Text>
+              <Text style={{ color: ok ? '#000' : colors.muted, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: 15 }}>Save</Text>
             </Pressable>
             {entries.length > 0 && (
               <>
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   box: { flex: 1, borderWidth: 1, borderRadius: 12, paddingVertical: 8, alignItems: 'center' },
   num: { fontSize: 30, fontFamily: fonts.mono, textAlign: 'center', minWidth: 80 },
   cap: { fontSize: 10, fontFamily: fonts.mono, letterSpacing: 0.8 },
-  slash: { fontSize: 26, fontWeight: '700' },
+  slash: { fontSize: 26, fontWeight: '700', fontFamily: fonts.bold },
   cat: { marginTop: 12, borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
   save: { marginTop: 14, height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   hist: { flexDirection: 'row', justifyContent: 'space-between', borderWidth: 1, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 11 },

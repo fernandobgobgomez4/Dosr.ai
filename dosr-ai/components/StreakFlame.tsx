@@ -31,6 +31,7 @@ import { MAX_FREEZES, streakTier, type StreakDetail } from '../lib/streak';
 import { parseLocalDate } from '../lib/dates';
 import { Sparkles } from './Sparkles';
 import { AnimatedNumber } from './AnimatedNumber';
+import { fonts } from '../lib/theme';
 
 // The signature, in a 100×100 box. It starts at the dot (50,86) and ends at
 // (51.2,82.2), inside the flame's heart. SIG_LEN is its measured length (279).
@@ -334,10 +335,10 @@ export function StreakDetailModal({
 
 const styles = StyleSheet.create({
   zeroPill: { borderWidth: 1, borderRadius: 7, paddingVertical: 4, paddingHorizontal: 10, marginTop: 3 },
-  zeroLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', textAlign: 'center' },
+  zeroLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', textAlign: 'center', fontFamily: fonts.bold },
   countRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 3, marginTop: 2 },
-  countNum: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4 },
-  countUnit: { fontSize: 10, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase' },
+  countNum: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, fontFamily: fonts.extrabold },
+  countUnit: { fontSize: 10, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase', fontFamily: fonts.semibold },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' },
   sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 28 },
   grabber: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 16 },
@@ -345,16 +346,16 @@ const styles = StyleSheet.create({
   flameWrap: { alignItems: 'center', marginBottom: 18 },
   statRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
   statCard: { flex: 1, borderWidth: 1, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 12 },
-  statLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 1, },
-  statValue: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4, marginTop: 4 },
+  statLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 1, fontFamily: fonts.bold, },
+  statValue: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4, marginTop: 4, fontFamily: fonts.extrabold },
   nextCard: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 12, marginBottom: 12 },
   nextHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 },
-  nextCount: { fontSize: 12, fontWeight: '700' },
+  nextCount: { fontSize: 12, fontWeight: '700', fontFamily: fonts.bold },
   track: { width: '100%', height: 6, borderRadius: 3, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 3 },
-  nextNote: { fontSize: 11, marginTop: 6 },
-  maxTitle: { fontSize: 13, fontWeight: '700' },
-  started: { fontSize: 11, textAlign: 'center', marginBottom: 14 },
+  nextNote: { fontSize: 11, marginTop: 6, fontFamily: fonts.regular },
+  maxTitle: { fontSize: 13, fontWeight: '700', fontFamily: fonts.bold },
+  started: { fontSize: 11, textAlign: 'center', marginBottom: 14, fontFamily: fonts.regular },
   closeBtn: { borderWidth: 1, borderRadius: 11, paddingVertical: 12, alignItems: 'center' },
-  closeText: { fontSize: 13, fontWeight: '700' },
+  closeText: { fontSize: 13, fontWeight: '700', fontFamily: fonts.bold },
 });

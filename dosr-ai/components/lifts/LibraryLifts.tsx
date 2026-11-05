@@ -80,10 +80,10 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
   const header = (
     <View style={{ gap: 11, marginBottom: 2 }}>
       <View>
-        <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.bold, letterSpacing: 1.1, textTransform: 'uppercase' }}>
+        <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 1.1, textTransform: 'uppercase' }}>
           Reference
         </Text>
-        <Text style={{ fontSize: 28, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, lineHeight: 30.8, marginTop: 3, letterSpacing: -0.84 }}>
+        <Text style={{ fontSize: 28, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, lineHeight: 30.8, marginTop: 3, letterSpacing: -0.84 }}>
           Library
         </Text>
       </View>
@@ -108,7 +108,7 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
             paddingRight: 12,
             color: colors.white,
             fontSize: 13,
-            fontFamily: fonts.regular,
+            fontFamily: fonts.medium,
             fontWeight: '500',
           }}
         />
@@ -138,7 +138,7 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
           );
         })}
       </ScrollView>
-      <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: 0.5, paddingHorizontal: 2 }}>
+      <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 0.5, paddingHorizontal: 2 }}>
         {list.length} {list.length === 1 ? 'lift' : 'lifts'}
       </Text>
     </View>
@@ -208,7 +208,7 @@ function LiftRow({ lift, logged, onPress }: { lift: LiftExercise; logged: number
         )}
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: colors.white, letterSpacing: -0.2 }} numberOfLines={1}>
+        <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.2 }} numberOfLines={1}>
           {lift.l}
         </Text>
         <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.regular }} numberOfLines={1}>

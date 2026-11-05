@@ -12,6 +12,7 @@ import { haptic } from '../lib/haptics';
 import { supabase } from '../lib/supabase';
 import { DosrLogo } from '../components/Brand';
 import { PrimaryButton, TextField } from '../components/ui';
+import { fonts } from '../lib/theme';
 
 export default function SignIn() {
   const { colors } = useTheme();
@@ -81,6 +82,7 @@ export default function SignIn() {
                 fontWeight: '600',
                 textAlign: 'center',
                 lineHeight: 17,
+                fontFamily: fonts.semibold,
               }}
             >
               {error}
@@ -112,7 +114,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, padding: 24 },
   body: { flex: 1, justifyContent: 'center', gap: 24 },
   head: { alignItems: 'center', gap: 8 },
-  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.6 },
-  sub: { fontSize: 14, textAlign: 'center' },
-  link: { fontSize: 13, textAlign: 'center', fontWeight: '600' },
+  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.6, fontFamily: fonts.extrabold },
+  sub: { fontSize: 14, textAlign: 'center', fontFamily: fonts.regular },
+  link: { fontSize: 13, textAlign: 'center', fontWeight: '600', fontFamily: fonts.semibold },
 });

@@ -147,7 +147,7 @@ function CustomExerciseSheet({
                       fontSize: 11,
                       color: colors.mutedHi,
                       fontWeight: '600',
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.semibold,
                       letterSpacing: 1.1,
                       textTransform: 'uppercase',
                     }}
@@ -159,7 +159,7 @@ function CustomExerciseSheet({
                       fontSize: 22,
                       fontWeight: '800',
                       color: colors.white,
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       letterSpacing: -0.55,
                       marginTop: 2,
                     }}
@@ -203,7 +203,7 @@ function CustomExerciseSheet({
                     paddingHorizontal: 13,
                     color: colors.white,
                     fontSize: 13.5,
-                    fontFamily: fonts.regular,
+                    fontFamily: fonts.medium,
                     fontWeight: '500',
                   }}
                 />
@@ -301,7 +301,7 @@ function CustomExerciseSheet({
                   style={{
                     fontSize: 15,
                     fontWeight: '800',
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.extrabold,
                     color: valid ? '#000' : colors.muted,
                     letterSpacing: -0.13,
                   }}
@@ -713,7 +713,7 @@ export function LogLiftSheet({
       }}
     >
       <Icon name="star" size={10} color="#000" strokeWidth={2.6} />
-      <Text style={{ fontSize: 10, fontWeight: '800', fontFamily: fonts.bold, color: '#000' }}>PR pace</Text>
+      <Text style={{ fontSize: 10, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000' }}>PR pace</Text>
     </View>
   ) : builderEst > 0 ? (
     <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>
@@ -732,7 +732,7 @@ export function LogLiftSheet({
     paddingHorizontal: 12,
     color: colors.white,
     fontSize: 13,
-    fontFamily: fonts.regular,
+    fontFamily: fonts.medium,
     fontWeight: '500' as const,
   };
   const LS = {
@@ -800,7 +800,7 @@ export function LogLiftSheet({
                       fontSize: 11,
                       color: colors.mutedHi,
                       fontWeight: '600',
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.semibold,
                       letterSpacing: 1.1,
                       textTransform: 'uppercase',
                     }}
@@ -812,7 +812,7 @@ export function LogLiftSheet({
                       fontSize: 19,
                       fontWeight: '800',
                       color: colors.white,
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       letterSpacing: -0.475,
                       marginTop: 2,
                     }}
@@ -942,7 +942,7 @@ export function LogLiftSheet({
                             >
                               <Text
                                 numberOfLines={2}
-                                style={{ fontSize: 12.5, fontWeight: '800', fontFamily: fonts.bold, color: colors.white }}
+                                style={{ fontSize: 12.5, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}
                               >
                                 {ex.l}
                               </Text>
@@ -1119,7 +1119,7 @@ export function LogLiftSheet({
                           fontWeight: '800',
                           color: colors.white,
                           fontSize: 14,
-                          fontFamily: fonts.bold,
+                          fontFamily: fonts.extrabold,
                           letterSpacing: -0.2,
                         }}
                       >
@@ -1390,7 +1390,7 @@ export function LogLiftSheet({
                             justifyContent: 'center',
                           }}
                         >
-                          <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.bold, color: colors.em }}>
+                          <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>
                             Go −{Math.max(0, shown(lastTop.assist!) - goStep)} ↑
                           </Text>
                         </Pressable>
@@ -1407,7 +1407,7 @@ export function LogLiftSheet({
                             justifyContent: 'center',
                           }}
                         >
-                          <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.bold, color: colors.em }}>
+                          <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>
                             Go {Math.round((shown(lastTop.weight) + goStep) * 100) / 100} ↑
                           </Text>
                         </Pressable>
@@ -1473,7 +1473,7 @@ export function LogLiftSheet({
                       style={{
                         fontSize: 14,
                         fontWeight: '800',
-                        fontFamily: fonts.bold,
+                        fontFamily: fonts.extrabold,
                         color: builderOk ? colors.em : colors.muted,
                       }}
                     >
@@ -1527,7 +1527,7 @@ export function LogLiftSheet({
                           <Text style={{ flex: 1, fontSize: 13, color: colors.white, fontFamily: fonts.mono, fontWeight: '800' }}>
                             {x.assist != null ? `−${x.assist} assist` : x.weight > 0 ? x.weight : 'bw'} × {x.reps}
                             {x.assist != null && (
-                              <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '600' }}>  lifts {x.weight}</Text>
+                              <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>  lifts {x.weight}</Text>
                             )}
                           </Text>
                           {x.pr && (
@@ -1541,7 +1541,7 @@ export function LogLiftSheet({
                                 paddingHorizontal: 5,
                               }}
                             >
-                              <Text style={{ fontSize: 8.5, color: colors.em, fontFamily: fonts.bold, fontWeight: '800' }}>PR</Text>
+                              <Text style={{ fontSize: 8.5, color: colors.em, fontFamily: fonts.extrabold, fontWeight: '800' }}>PR</Text>
                             </View>
                           )}
                           <Pressable
@@ -1629,7 +1629,7 @@ export function LogLiftSheet({
                       style={{
                         fontSize: 15,
                         fontWeight: '800',
-                        fontFamily: fonts.bold,
+                        fontFamily: fonts.extrabold,
                         color: canSave ? '#000' : colors.mutedHi,
                         letterSpacing: -0.13,
                       }}

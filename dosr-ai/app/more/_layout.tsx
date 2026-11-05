@@ -24,6 +24,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { MascotCorner } from '../../components/Mascot';
 import { consumeTransitionDir } from '../../lib/transition';
 import { MOTION } from '../../lib/motion';
+import { fonts } from '../../lib/theme';
 
 // How far the incoming screen travels (px) — a hint of direction, not a
 // fling. Was 46 px over 320 ms from fully transparent, which read as a
@@ -78,7 +79,7 @@ export default function MoreLayout() {
           screenOptions={{
             headerStyle: { backgroundColor: colors.surface },
             headerTintColor: colors.text,
-            headerTitleStyle: { fontWeight: '800' },
+            headerTitleStyle: { fontWeight: '800', fontFamily: fonts.extrabold },
             contentStyle: { backgroundColor: colors.bg },
             headerShadowVisible: false,
             animation: 'none',

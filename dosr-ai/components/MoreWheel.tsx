@@ -378,7 +378,7 @@ export function MoreWheelOverlay() {
               fontSize: 22,
               fontWeight: '800',
               color: hotItem.c,
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
               letterSpacing: -0.55,
               textShadowColor: hotItem.c + '88',
               textShadowOffset: { width: 0, height: 0 },
@@ -464,7 +464,7 @@ export function MoreWheelOverlay() {
                 style={{
                   fontSize: 11.5,
                   fontWeight: '800',
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   letterSpacing: -0.1,
                   color: s.item.c,
                   opacity: 0.85,
@@ -510,7 +510,7 @@ export function MoreWheelOverlay() {
                 style={{
                   fontSize: 12,
                   fontWeight: '800',
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   letterSpacing: -0.1,
                   color: hotItem.c,
                 }}
@@ -542,7 +542,7 @@ export function MoreWheelOverlay() {
               fontSize: 11,
               color: 'rgba(255,255,255,0.92)',
               fontWeight: '800',
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
               letterSpacing: 2.2,
             }}
           >

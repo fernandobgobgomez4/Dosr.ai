@@ -9,6 +9,7 @@ import { supabase } from '../lib/supabase';
 import { getAuthRedirectUri } from '../lib/authDeepLink';
 import { DosrLogo } from '../components/Brand';
 import { PrimaryButton, TextField } from '../components/ui';
+import { fonts } from '../lib/theme';
 
 export default function ForgotPassword() {
   const { colors } = useTheme();
@@ -101,14 +102,15 @@ const styles = StyleSheet.create({
   root: { flex: 1, padding: 24 },
   body: { flex: 1, justifyContent: 'center', gap: 24 },
   head: { alignItems: 'center', gap: 8 },
-  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.6 },
-  sub: { fontSize: 14, textAlign: 'center' },
+  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.6, fontFamily: fonts.extrabold },
+  sub: { fontSize: 14, textAlign: 'center', fontFamily: fonts.regular },
   errorText: {
     color: '#fb7185',
     fontSize: 12.5,
     fontWeight: '600',
     textAlign: 'center',
     lineHeight: 17,
+    fontFamily: fonts.semibold,
   },
-  link: { fontSize: 13, textAlign: 'center', fontWeight: '600' },
+  link: { fontSize: 13, textAlign: 'center', fontWeight: '600', fontFamily: fonts.semibold },
 });

@@ -19,7 +19,7 @@ export function SocialComingSoon() {
             fontSize: 18,
             fontWeight: '800',
             color: colors.white,
-            fontFamily: fonts.bold,
+            fontFamily: fonts.extrabold,
             letterSpacing: -0.3,
             marginBottom: 8,
           }}

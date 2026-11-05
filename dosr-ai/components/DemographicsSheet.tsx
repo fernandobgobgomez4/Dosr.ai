@@ -138,12 +138,12 @@ function GenderChip({
           popStyle,
         ]}
       >
-        <Text style={{ fontSize: 15, color: selected ? '#000' : colors.text }}>{symbol}</Text>
+        <Text style={{ fontSize: 15, color: selected ? '#000' : colors.text, fontFamily: fonts.regular }}>{symbol}</Text>
         <Text
           style={{
             fontSize: 12,
             fontWeight: '800',
-            fontFamily: fonts.bold,
+            fontFamily: fonts.extrabold,
             color: selected ? '#000' : colors.text,
             letterSpacing: -0.12,
           }}
@@ -252,7 +252,7 @@ function ActivityChip({
               fontSize: 10.5,
               color: colors.mutedHi,
               marginTop: 1,
-              fontFamily: fonts.regular,
+              fontFamily: fonts.medium,
               fontWeight: '500',
             }}
           >
@@ -309,7 +309,7 @@ function GoalChip({
           style={{
             fontSize: 12,
             fontWeight: '800',
-            fontFamily: fonts.bold,
+            fontFamily: fonts.extrabold,
             color: selected ? '#000' : colors.text,
             letterSpacing: -0.18,
           }}
@@ -320,7 +320,7 @@ function GoalChip({
           style={{
             fontSize: 9,
             fontWeight: '600',
-            fontFamily: fonts.regular,
+            fontFamily: fonts.semibold,
             color: selected ? '#000' : colors.mutedHi,
             marginTop: 2,
             opacity: selected ? 0.85 : 1,
@@ -409,7 +409,7 @@ export function DemographicsSheet({
     backgroundColor: 'transparent',
     color: colors.white,
     fontSize: 20,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.extrabold,
     fontWeight: '800' as const,
     letterSpacing: -0.4,
     padding: 0,
@@ -475,7 +475,7 @@ export function DemographicsSheet({
                       fontSize: 11,
                       color: colors.mutedHi,
                       fontWeight: '600',
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.semibold,
                       letterSpacing: 1.1,
                       textTransform: 'uppercase',
                     }}
@@ -487,7 +487,7 @@ export function DemographicsSheet({
                       fontSize: 22,
                       fontWeight: '800',
                       color: colors.white,
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       letterSpacing: -0.55,
                       marginTop: 2,
                     }}
@@ -541,7 +541,7 @@ export function DemographicsSheet({
                         fontSize: 26,
                         color: age < 18 ? '#fb7185' : colors.white,
                         fontWeight: '800',
-                        fontFamily: fonts.bold,
+                        fontFamily: fonts.extrabold,
                         letterSpacing: -0.78,
                         lineHeight: 26,
                       }}
@@ -582,7 +582,7 @@ export function DemographicsSheet({
                         flex: 1,
                         fontSize: 10.5,
                         color: '#fb7185',
-                        fontFamily: fonts.regular,
+                        fontFamily: fonts.semibold,
                         fontWeight: '600',
                         lineHeight: 14.7,
                       }}
@@ -803,7 +803,7 @@ export function DemographicsSheet({
                   style={{
                     fontSize: 15,
                     fontWeight: '800',
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.extrabold,
                     color: valid ? '#000' : colors.muted,
                     letterSpacing: -0.13,
                   }}

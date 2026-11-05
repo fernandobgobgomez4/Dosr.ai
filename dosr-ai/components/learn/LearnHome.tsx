@@ -88,7 +88,7 @@ export function LearnHome() {
           <View style={{ alignItems: 'flex-end' }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 22, lineHeight: 26, letterSpacing: -0.6, color: colors.em, fontVariant: ['tabular-nums'] }}>
               {doneCount}
-              <Text style={{ fontSize: 13, color: colors.mutedHi }}>/{openLessons.length}</Text>
+              <Text style={{ fontSize: 13, color: colors.mutedHi, fontFamily: fonts.regular }}>/{openLessons.length}</Text>
             </Text>
             <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>
               {knownCount ? `lessons · ${knownCount} words` : 'lessons'}

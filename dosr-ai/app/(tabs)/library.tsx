@@ -172,7 +172,7 @@ function StackPickerSheet({
                     fontSize: 22,
                     fontWeight: '800',
                     color: colors.white,
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.extrabold,
                     letterSpacing: -0.66,
                     marginTop: 3,
                   }}
@@ -270,7 +270,7 @@ function StackPickerSheet({
                             fontSize: 9.5,
                             color: colors.em,
                             fontWeight: '800',
-                            fontFamily: fonts.bold,
+                            fontFamily: fonts.extrabold,
                             letterSpacing: 0.6,
                             textTransform: 'uppercase',
                           }}
@@ -313,7 +313,7 @@ function StackPickerSheet({
                 style={{
                   fontSize: 15,
                   fontWeight: '800',
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   color: protocols.length === 0 ? '#000' : colors.em,
                   letterSpacing: -0.125,
                   flexShrink: 1,
@@ -552,7 +552,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                   fontSize: 22,
                   fontWeight: '800',
                   color: colors.white,
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   letterSpacing: -0.55,
                 }}
               >
@@ -704,7 +704,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
               style={{
                 fontSize: 15,
                 fontWeight: '800',
-                fontFamily: fonts.bold,
+                fontFamily: fonts.extrabold,
                 color: '#000',
                 letterSpacing: -0.13,
               }}
@@ -749,7 +749,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                 fontSize: 11.5,
                 color: colors.text,
                 lineHeight: 17.25,
-                fontFamily: fonts.regular,
+                fontFamily: fonts.medium,
                 fontWeight: '500',
               }}
             >
@@ -776,7 +776,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                 flex: 1,
                 fontSize: 10,
                 color: '#fbbf24',
-                fontFamily: fonts.regular,
+                fontFamily: fonts.semibold,
                 fontWeight: '600',
                 lineHeight: 14,
                 letterSpacing: -0.05,
@@ -1101,7 +1101,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                 style={{
                   fontSize: 15,
                   fontWeight: '800',
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   color: colors.red,
                   letterSpacing: -0.13,
                 }}
@@ -1210,7 +1210,7 @@ function CustomCompoundSheet({
     paddingHorizontal: 12,
     color: colors.white,
     fontSize: 13,
-    fontFamily: fonts.regular,
+    fontFamily: fonts.medium,
     fontWeight: '500' as const,
   };
   const LS = {
@@ -1317,7 +1317,7 @@ function CustomCompoundSheet({
                       fontSize: 19,
                       fontWeight: '800',
                       color: colors.white,
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       letterSpacing: -0.475,
                     }}
                   >
@@ -1488,7 +1488,7 @@ function CustomCompoundSheet({
                     style={{
                       fontSize: 15,
                       fontWeight: '800',
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       color: valid ? '#000' : colors.mutedHi,
                       letterSpacing: -0.13,
                     }}
@@ -1587,7 +1587,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
     paddingHorizontal: 13,
     color: colors.white,
     fontSize: 13.5,
-    fontFamily: fonts.regular,
+    fontFamily: fonts.medium,
     fontWeight: '500' as const,
   };
   const LS = {
@@ -1647,7 +1647,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                       fontSize: 11,
                       color: colors.mutedHi,
                       fontWeight: '600',
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.semibold,
                       letterSpacing: 1.1,
                       textTransform: 'uppercase',
                     }}
@@ -1659,7 +1659,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                       fontSize: 22,
                       fontWeight: '800',
                       color: colors.white,
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       letterSpacing: -0.55,
                       marginTop: 2,
                     }}
@@ -1731,7 +1731,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                       fontSize: 15,
                       fontWeight: '800',
                       color: colors.white,
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       letterSpacing: -0.225,
                     }}
                   >
@@ -1821,6 +1821,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                           fontWeight: '500',
                           letterSpacing: 0,
                           textTransform: 'none',
+                          fontFamily: fonts.medium,
                         }}
                       >
                         (optional)
@@ -1834,7 +1835,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                       placeholderTextColor={colors.muted}
                       multiline
                       editable={status !== 'sending'}
-                      style={[IS, { fontSize: 12.5, minHeight: 90, textAlignVertical: 'top' }]}
+                      style={[IS, { fontSize: 12.5, minHeight: 90, textAlignVertical: 'top', fontFamily: fonts.regular }]}
                     />
                   </View>
 
@@ -1889,7 +1890,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                           flex: 1,
                           fontSize: 11,
                           color: '#fb7185',
-                          fontFamily: fonts.regular,
+                          fontFamily: fonts.semibold,
                           lineHeight: 16.5,
                           fontWeight: '600',
                         }}
@@ -1923,7 +1924,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                           style={{
                             fontSize: 15,
                             fontWeight: '800',
-                            fontFamily: fonts.bold,
+                            fontFamily: fonts.extrabold,
                             color: colors.mutedHi,
                             letterSpacing: -0.135,
                           }}
@@ -1943,7 +1944,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                           style={{
                             fontSize: 15,
                             fontWeight: '800',
-                            fontFamily: fonts.bold,
+                            fontFamily: fonts.extrabold,
                             color: valid ? '#000' : colors.mutedHi,
                             letterSpacing: -0.135,
                           }}
@@ -2191,7 +2192,7 @@ export default function LibraryScreen() {
               fontSize: 11,
               color: colors.mutedHi,
               fontWeight: '600',
-              fontFamily: fonts.bold,
+              fontFamily: fonts.semibold,
               letterSpacing: 1.1,
               textTransform: 'uppercase',
             }}
@@ -2203,7 +2204,7 @@ export default function LibraryScreen() {
               fontSize: 28,
               fontWeight: '800',
               color: colors.white,
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
               lineHeight: 30.8,
               marginTop: 3,
               letterSpacing: -0.84,
@@ -2272,7 +2273,7 @@ export default function LibraryScreen() {
               style={{
                 fontSize: 14,
                 fontWeight: '800',
-                fontFamily: fonts.bold,
+                fontFamily: fonts.extrabold,
                 color: '#000',
                 letterSpacing: -0.115,
               }}
@@ -2315,7 +2316,7 @@ export default function LibraryScreen() {
             paddingRight: 12,
             color: colors.white,
             fontSize: 13,
-            fontFamily: fonts.regular,
+            fontFamily: fonts.medium,
             fontWeight: '500',
           }}
         />
@@ -2356,7 +2357,7 @@ export default function LibraryScreen() {
             fontSize: 10,
             color: colors.mutedHi,
             fontWeight: '600',
-            fontFamily: fonts.regular,
+            fontFamily: fonts.semibold,
             letterSpacing: 0.5,
             paddingHorizontal: 2,
           }}
@@ -2367,7 +2368,7 @@ export default function LibraryScreen() {
               fontSize: 10,
               color: colors.mutedHi,
               fontWeight: '600',
-              fontFamily: fonts.regular,
+              fontFamily: fonts.semibold,
               letterSpacing: 0.5,
             }}
           />{' '}

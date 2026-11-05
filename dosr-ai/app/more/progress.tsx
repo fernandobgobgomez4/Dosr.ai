@@ -433,7 +433,7 @@ function RepMaxCalc({ weightUnit }: { weightUnit: string }) {
                 </View>
               </View>
 
-              <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 14.25, fontWeight: '500' }}>
+              <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.medium, lineHeight: 14.25, fontWeight: '500' }}>
                 Estimates are most accurate at 2–10 reps. Above 10 reps the formulas diverge
                 significantly.
               </Text>
@@ -524,7 +524,7 @@ function WeightSheet({
                     fontSize: 11,
                     color: colors.mutedHi,
                     fontWeight: '600',
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.semibold,
                     letterSpacing: 1.1,
                     textTransform: 'uppercase',
                   }}
@@ -536,7 +536,7 @@ function WeightSheet({
                     fontSize: 19,
                     fontWeight: '800',
                     color: colors.white,
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.extrabold,
                     letterSpacing: -0.475,
                     marginTop: 2,
                   }}
@@ -620,7 +620,7 @@ function WeightSheet({
                 style={{
                   fontSize: 15,
                   fontWeight: '800',
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   color: valid ? '#000' : colors.mutedHi,
                   letterSpacing: -0.13,
                 }}
@@ -809,7 +809,7 @@ export default function ProgressScreen() {
               fontSize: 11,
               color: colors.mutedHi,
               fontWeight: '600',
-              fontFamily: fonts.bold,
+              fontFamily: fonts.semibold,
               letterSpacing: 1.1,
               textTransform: 'uppercase',
               textAlign: 'center',
@@ -822,7 +822,7 @@ export default function ProgressScreen() {
               fontSize: 28,
               fontWeight: '800',
               color: colors.white,
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
               lineHeight: 30.8,
               marginTop: 3,
               letterSpacing: -0.84,
@@ -938,7 +938,7 @@ export default function ProgressScreen() {
                             fontSize: 30,
                             color: colors.white,
                             fontWeight: '800',
-                            fontFamily: fonts.bold,
+                            fontFamily: fonts.extrabold,
                             letterSpacing: -0.9,
                           }}
                         />
@@ -948,7 +948,7 @@ export default function ProgressScreen() {
                             fontSize: 30,
                             color: colors.white,
                             fontWeight: '800',
-                            fontFamily: fonts.bold,
+                            fontFamily: fonts.extrabold,
                             letterSpacing: -0.9,
                           }}
                         >
@@ -984,7 +984,7 @@ export default function ProgressScreen() {
                           fontSize: 11,
                           color: colors.mutedHi,
                           marginTop: 5,
-                          fontFamily: fonts.regular,
+                          fontFamily: fonts.medium,
                           fontWeight: '500',
                         }}
                       >
@@ -1012,7 +1012,7 @@ export default function ProgressScreen() {
                     }}
                   >
                     <Icon name="plus" size={11} color="#000" strokeWidth={2.5} />
-                    <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.11 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.11 }}>
                       Log
                     </Text>
                   </Pressable>
@@ -1327,7 +1327,7 @@ export default function ProgressScreen() {
                   }}
                 >
                   <Icon name="plus" size={15} color="#000" strokeWidth={2.5} />
-                  <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.125 }}>
+                  <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.125 }}>
                     Log a lift
                   </Text>
                 </Pressable>
@@ -1655,7 +1655,7 @@ export default function ProgressScreen() {
 
             {/* Caption — date, weight, position */}
             <View style={{ position: 'absolute', left: 0, right: 0, bottom: 46, alignItems: 'center', gap: 3 }}>
-              <Text style={{ fontSize: 14, color: '#fff', fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.2 }}>
+              <Text style={{ fontSize: 14, color: '#fff', fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2 }}>
                 {parseLocalDate(photosNewest[viewerIdx].date).toLocaleDateString('en-US', {
                   month: 'long',
                   day: 'numeric',

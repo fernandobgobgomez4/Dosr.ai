@@ -157,7 +157,7 @@ export default function SettingsScreen() {
           <Text
             style={{
               fontSize: 11,
-              fontFamily: fonts.bold,
+              fontFamily: fonts.semibold,
               color: colors.mutedHi,
               fontWeight: '600',
               letterSpacing: 1.1,
@@ -169,7 +169,7 @@ export default function SettingsScreen() {
           <Text
             style={{
               fontSize: 28,
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
               fontWeight: '800',
               color: colors.white,
               lineHeight: 31,
@@ -322,7 +322,7 @@ export default function SettingsScreen() {
                   <Text
                     style={{
                       fontSize: 13,
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       fontWeight: '800',
                       letterSpacing: -0.2,
                       color: sel ? '#000' : colors.mutedHi,

@@ -77,7 +77,7 @@ export function TimePickerField({
       hitSlop={6}
       style={{ width: 36, height: 36, borderRadius: 9, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
     >
-      <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>{label}</Text>
+      <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800', fontFamily: fonts.extrabold }}>{label}</Text>
     </Pressable>
   );
 
@@ -119,7 +119,7 @@ export function TimePickerField({
               style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 18, padding: 18 }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: colors.white }}>
+                <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>
                   {fmt12(h, m)}
                 </Text>
                 <Pressable
@@ -155,7 +155,7 @@ export function TimePickerField({
                   hitSlop={6}
                   style={{ marginLeft: 4, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 9, paddingVertical: 9, paddingHorizontal: 12 }}
                 >
-                  <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: colors.white }}>
+                  <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>
                     {h >= 12 ? 'PM' : 'AM'}
                   </Text>
                 </Pressable>
@@ -165,7 +165,7 @@ export function TimePickerField({
                 onPress={() => setOpen(false)}
                 style={{ marginTop: 16, backgroundColor: colors.em, borderRadius: 11, paddingVertical: 16, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+                <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
                   Done
                 </Text>
               </Pressable>

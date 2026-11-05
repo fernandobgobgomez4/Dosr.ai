@@ -176,7 +176,7 @@ export function CalendarView() {
           <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>This month</Text>
           {monthLocked ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
-              <Text style={{ fontSize: 15 }}>🔒</Text>
+              <Text style={{ fontSize: 15, fontFamily: fonts.regular }}>🔒</Text>
               <Text style={{ fontSize: 13, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
                 Locked
               </Text>
@@ -188,13 +188,13 @@ export function CalendarView() {
                   fontSize: 24,
                   fontWeight: '800',
                   color: colors.white,
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   letterSpacing: -0.48,
                 }}
               >
                 {daysLogged}
               </Text>
-              <Text style={{ fontSize: 13, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.regular }}>
+              <Text style={{ fontSize: 13, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>
                 days logged
               </Text>
             </View>
@@ -207,7 +207,7 @@ export function CalendarView() {
               fontSize: 24,
               fontWeight: '800',
               color: colors.em,
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
               letterSpacing: -0.48,
             }}
           >
@@ -218,7 +218,7 @@ export function CalendarView() {
               fontSize: 11,
               color: colors.mutedHi,
               fontWeight: '600',
-              fontFamily: fonts.regular,
+              fontFamily: fonts.semibold,
               marginTop: 2,
             }}
           >
@@ -347,7 +347,7 @@ export function CalendarView() {
                   fontSize: 11,
                   fontWeight: isToday || isSel ? '800' : '600',
                   color: dayColor,
-                  fontFamily: fonts.bold,
+                  fontFamily: isToday || isSel ? fonts.extrabold : fonts.semibold,
                 }}
               >
                 {d}
@@ -367,7 +367,7 @@ export function CalendarView() {
                   ))}
                 </View>
               )}
-              {cellLocked && rawCnt > 0 && <Text style={{ fontSize: 7, marginTop: 1 }}>🔒</Text>}
+              {cellLocked && rawCnt > 0 && <Text style={{ fontSize: 7, marginTop: 1, fontFamily: fonts.regular }}>🔒</Text>}
             </Pressable>
           );
         })}
@@ -468,7 +468,7 @@ export function CalendarView() {
                     />
                     <Text
                       numberOfLines={1}
-                      style={{ fontSize: 12.5, color: colors.text, fontWeight: '600', fontFamily: fonts.regular }}
+                      style={{ fontSize: 12.5, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold }}
                     >
                       {d.peptide}
                     </Text>
@@ -490,7 +490,7 @@ export function CalendarView() {
 
       {/* Legend */}
       <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingTop: 4 }}>
-        <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontWeight: '600', letterSpacing: 0.5 }}>
+        <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontWeight: '600', letterSpacing: 0.5, fontFamily: fonts.semibold }}>
           Less
         </Text>
         {LEGEND_PCTS.map((alpha, i) => {
@@ -509,7 +509,7 @@ export function CalendarView() {
             />
           );
         })}
-        <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontWeight: '600', letterSpacing: 0.5 }}>
+        <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontWeight: '600', letterSpacing: 0.5, fontFamily: fonts.semibold }}>
           More
         </Text>
       </View>

@@ -24,6 +24,7 @@ import { mealTargets, mealsForDay, timeLabel, useNutrition, type PlanMeal, type 
 import { useKitchen, type Planned, type PlannedEntry, type Recipe } from '../../lib/kitchen';
 import { portionMult, type Food } from '../../lib/foods';
 import { AI_FAIL_TEXT, fromPlanned, planDays, sizedLabel, sumSized, toPlanned, type Sized, type WeekDay } from '../../lib/nutritionAi';
+import { fonts } from '../../lib/theme';
 
 // ── Small bits the kit doesn't have (the canvas's own glyphs) ────────────────
 const Spark = ({ size = 14, color }: { size?: number; color: string }) => (
@@ -322,7 +323,7 @@ export default function PlanWeekScreen() {
                     <View style={{ gap: 1, flex: 1 }}>
                       <Text style={{ fontSize: 15, ...BOLD, color: k.white }}>
                         {fmtCal(dayCal(d))}
-                        <Text style={{ fontSize: 12, color: A.muted }}> cal</Text>
+                        <Text style={{ fontSize: 12, color: A.muted, fontFamily: fonts.regular }}> cal</Text>
                       </Text>
                       <Text style={{ fontSize: 11.5, ...BOLD, color: line.color }} numberOfLines={1}>{line.text}</Text>
                     </View>

@@ -14,6 +14,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { useSession } from '../lib/SessionContext';
 import { usePendingEmail } from '../lib/pendingEmail';
 import { DosrLogo } from '../components/Brand';
+import { fonts } from '../lib/theme';
 
 // Give createSessionFromUrl plenty of room to finish. If nothing arrives
 // by then the link is almost certainly expired/invalid.
@@ -120,7 +121,7 @@ export default function AuthCallback() {
 const styles = StyleSheet.create({
   root: { flex: 1, padding: 24 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  title: { fontSize: 22, fontWeight: '800', letterSpacing: -0.6 },
-  sub: { fontSize: 14, textAlign: 'center', maxWidth: 320 },
-  link: { fontSize: 13, textAlign: 'center', fontWeight: '600', marginTop: 8 },
+  title: { fontSize: 22, fontWeight: '800', letterSpacing: -0.6, fontFamily: fonts.extrabold },
+  sub: { fontSize: 14, textAlign: 'center', maxWidth: 320, fontFamily: fonts.regular },
+  link: { fontSize: 13, textAlign: 'center', fontWeight: '600', marginTop: 8, fontFamily: fonts.semibold },
 });

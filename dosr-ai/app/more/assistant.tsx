@@ -546,7 +546,7 @@ export default function AssistantScreen() {
                   fontSize: 24,
                   fontWeight: '800',
                   color: colors.white,
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   lineHeight: 26.4,
                   letterSpacing: -0.6,
                 }}
@@ -621,7 +621,7 @@ export default function AssistantScreen() {
                     style={{
                       fontSize: 12,
                       color: isUser ? '#000' : colors.text,
-                      fontFamily: fonts.regular,
+                      fontFamily: isUser ? fonts.semibold : fonts.medium,
                       lineHeight: 18,
                       fontWeight: isUser ? '600' : '500',
                       letterSpacing: -0.06,
@@ -722,7 +722,7 @@ export default function AssistantScreen() {
                         fontSize: 12.5,
                         color: colors.text,
                         fontWeight: '600',
-                        fontFamily: fonts.bold,
+                        fontFamily: fonts.semibold,
                         letterSpacing: -0.055,
                       }}
                     >
@@ -783,7 +783,7 @@ export default function AssistantScreen() {
               paddingHorizontal: 13,
               color: colors.white,
               fontSize: 12.5,
-              fontFamily: fonts.regular,
+              fontFamily: fonts.medium,
               fontWeight: '500',
               maxHeight: 80,
             }}
@@ -852,7 +852,7 @@ export default function AssistantScreen() {
                     fontSize: 17,
                     fontWeight: '800',
                     color: colors.white,
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.extrabold,
                     letterSpacing: -0.3,
                   }}
                 >
@@ -902,7 +902,7 @@ export default function AssistantScreen() {
                     fontSize: 14.5,
                     fontWeight: '800',
                     color: '#000',
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.extrabold,
                     letterSpacing: -0.13,
                   }}
                 >

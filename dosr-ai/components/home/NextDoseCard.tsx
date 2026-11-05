@@ -175,7 +175,7 @@ export function NextDoseCard({
             <BodyMap view={site.view} gender={gender} sites={sites} statuses={statuses} selectedId={site.id} height={112} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={[TYPE.kicker, { color: colors.mutedHi, fontSize: 9 }]}>Next site</Text>
+            <Text style={[TYPE.kicker, { color: colors.mutedHi, fontSize: 9, fontFamily: fonts.regular }]}>Next site</Text>
             <Text style={[styles.siteName, { color: colors.white }]} numberOfLines={2}>
               {site.name}
             </Text>
@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   chip: { borderWidth: 1, borderRadius: 5, paddingVertical: 2.5, paddingHorizontal: 7 },
   chipText: { fontSize: 9, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.54, textTransform: 'uppercase' },
-  big: { fontSize: 30, lineHeight: 32, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -1.2, marginTop: 8 },
+  big: { fontSize: 30, lineHeight: 32, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -1.2, marginTop: 8 },
   sub: { fontSize: 11.5, fontFamily: fonts.mono, marginTop: 4 },
   site: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, padding: 8, paddingRight: 12, borderRadius: 13, borderWidth: 1 },
   fig: { width: 56, height: 112, borderRadius: 9, overflow: 'hidden' },
@@ -208,9 +208,9 @@ const styles = StyleSheet.create({
   stacks: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   stacksText: { fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.6, textTransform: 'uppercase' },
   btn: { height: 50, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  btnLabel: { fontSize: 16, fontWeight: '900', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.3 },
+  btnLabel: { fontSize: 16, fontWeight: '900', fontFamily: fonts.black, color: '#000', letterSpacing: -0.3 },
   tile: { width: 46, height: 52, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   tileDay: { fontSize: 9, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.7 },
-  tileNum: { fontSize: 20, lineHeight: 22, fontWeight: '800', fontFamily: fonts.bold },
-  compactLine: { fontSize: 17, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.3, marginTop: 3 },
+  tileNum: { fontSize: 20, lineHeight: 22, fontWeight: '800', fontFamily: fonts.extrabold },
+  compactLine: { fontSize: 17, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.3, marginTop: 3 },
 });

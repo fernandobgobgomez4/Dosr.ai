@@ -160,7 +160,7 @@ export function AssistLoader({
             accessibilityRole="button"
             style={{ minHeight: 38, paddingHorizontal: 14, borderRadius: 8, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, justifyContent: 'center' }}
           >
-            <Text style={{ fontSize: 11.5, fontFamily: fonts.bold, fontWeight: '800', color: colors.emHi }}>Less assist</Text>
+            <Text style={{ fontSize: 11.5, fontFamily: fonts.extrabold, fontWeight: '800', color: colors.emHi }}>Less assist</Text>
           </Pressable>
         </View>
 

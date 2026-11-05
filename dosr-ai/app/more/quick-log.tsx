@@ -29,6 +29,7 @@ import { useKitchen } from '../../lib/kitchen';
 import type { Food } from '../../lib/foods';
 import { parseQuickLog, type Parsed } from '../../lib/quickParse';
 import { MACROS, ZERO, addTotals, dominantMacro, timeLabel, totalsOf, useNutrition, type MealState } from '../../lib/nutritionPlan';
+import { fonts } from '../../lib/theme';
 
 /** "4:30" — the artboard's chip time, without the a/p suffix timeLabel adds. */
 const clock = (hhmm: string) => timeLabel(hhmm).replace(/[ap]$/, '');
@@ -380,7 +381,7 @@ export default function QuickLogScreen() {
                     <View style={{ flex: 1.1, gap: 1 }}>
                       <Text style={{ fontSize: 16, ...MONO, color: k.white }}>
                         {round(after.cal)}
-                        <Text style={{ fontSize: 11, color: A.muted }}> / {round(target.target.cal)}</Text>
+                        <Text style={{ fontSize: 11, color: A.muted, fontFamily: fonts.regular }}> / {round(target.target.cal)}</Text>
                       </Text>
                       <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>calories</Text>
                     </View>
@@ -388,7 +389,7 @@ export default function QuickLogScreen() {
                       <View key={m.k} style={{ flex: 1, gap: 1 }}>
                         <Text style={{ fontSize: 16, ...MONO, color: m.color }}>
                           {round(after[m.k])}
-                          <Text style={{ fontSize: 11, color: A.muted }}> / {round(target.target[m.k])}</Text>
+                          <Text style={{ fontSize: 11, color: A.muted, fontFamily: fonts.regular }}> / {round(target.target[m.k])}</Text>
                         </Text>
                         <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>{m.l.toLowerCase()}</Text>
                       </View>

@@ -31,11 +31,31 @@ export const C = {
 // family names the fonts register under. Only Regular + Bold weights of Geist
 // are bundled, so the web build's 600/700/800 weights all map to `bold`, and
 // 400/500 to `regular`.
+// Geist is the app's one typeface (the original design). Every weight the UI
+// asks for has its own file, because iOS and Android can't build a 600 or an
+// 800 out of a single-weight custom font: they fall back to the system font.
 export const fonts = {
   regular: 'Geist-Regular',
+  medium: 'Geist-Medium',
+  semibold: 'Geist-SemiBold',
   bold: 'Geist-Bold',
+  extrabold: 'Geist-ExtraBold',
+  black: 'Geist-Black',
   mono: 'GeistMono-Regular',
 };
+
+/** The Geist face for a fontWeight, so text never asks for a weight that isn't installed. */
+export function geist(weight?: string | number): string {
+  switch (String(weight ?? '400')) {
+    case '100': case '200': case '300': case '400': case 'normal': return fonts.regular;
+    case '500': return fonts.medium;
+    case '600': return fonts.semibold;
+    case '700': case 'bold': return fonts.bold;
+    case '800': return fonts.extrabold;
+    case '900': return fonts.black;
+    default: return fonts.regular;
+  }
+}
 
 // Type scale — one definition per text ROLE, so the same kind of label never
 // drifts between screens (kickers were 9.5/10/11 with three letter-spacings

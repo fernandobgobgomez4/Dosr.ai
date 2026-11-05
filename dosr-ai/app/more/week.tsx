@@ -318,7 +318,7 @@ export default function WeekScreen() {
                 {dayName} · {rel}
               </Text>
               <Text style={{ fontSize: 20, ...BOLD, color: k.white, letterSpacing: -0.5 }}>
-                {Math.round(shown).toLocaleString()} <Text style={{ color: A.muted, fontSize: 14 }}>/ {Math.round(targets.cal).toLocaleString()}</Text>
+                {Math.round(shown).toLocaleString()} <Text style={{ color: A.muted, fontSize: 14, fontFamily: fonts.regular }}>/ {Math.round(targets.cal).toLocaleString()}</Text>
               </Text>
             </View>
             <Pressable

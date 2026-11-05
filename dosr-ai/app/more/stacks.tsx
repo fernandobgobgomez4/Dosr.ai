@@ -341,7 +341,7 @@ function CompoundPicker({
               paddingVertical: 12,
               color: colors.white,
               fontSize: 15,
-              fontFamily: fonts.regular,
+              fontFamily: fonts.medium,
               fontWeight: '500',
             }}
           />
@@ -464,7 +464,7 @@ function TemplatePreviewSheet({
             <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 16 }} />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6, gap: 10 }}>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 20, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.5 }}>
+                <Text style={{ fontSize: 20, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.5 }}>
                   {template.name}
                 </Text>
                 <Text style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 4, fontFamily: fonts.regular, lineHeight: 16.7 }}>
@@ -564,7 +564,7 @@ function TemplatePreviewSheet({
               haptic={null}
               style={{ backgroundColor: colors.em, paddingVertical: 16, minHeight: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+              <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
                 Adopt this template
               </Text>
             </Bounce>
@@ -627,7 +627,7 @@ function CreateProtocolSheet({
     paddingHorizontal: 12,
     color: colors.white,
     fontSize: 13,
-    fontFamily: fonts.regular,
+    fontFamily: fonts.medium,
     fontWeight: '500' as const,
   };
   const LS = {
@@ -663,7 +663,7 @@ function CreateProtocolSheet({
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
                 <View style={{ flex: 1 }}>
                   <Text
-                    style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.475 }}
+                    style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.475 }}
                   >
                     New Protocol
                   </Text>
@@ -732,7 +732,7 @@ function CreateProtocolSheet({
                         keyboardType="number-pad"
                         style={[IS, { flex: 1, textAlign: 'center' }]}
                       />
-                      <Text style={{ color: colors.muted, fontSize: 14, fontWeight: '700' }}>/</Text>
+                      <Text style={{ color: colors.muted, fontSize: 14, fontWeight: '700', fontFamily: fonts.bold }}>/</Text>
                       <TextInput
                         maxLength={8}
                         value={cycleOff}
@@ -839,7 +839,7 @@ function CreateProtocolSheet({
                       marginTop: 6,
                     }}
                   >
-                    <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: valid ? '#000' : colors.muted, letterSpacing: -0.13 }}>
+                    <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: valid ? '#000' : colors.muted, letterSpacing: -0.13 }}>
                       Save Protocol
                     </Text>
                   </Bounce>
@@ -884,7 +884,7 @@ function CompoundEditRow({
     paddingHorizontal: 12,
     color: colors.white,
     fontSize: 13,
-    fontFamily: fonts.regular,
+    fontFamily: fonts.medium,
     fontWeight: '500' as const,
   };
   const subLabel = {
@@ -1068,7 +1068,7 @@ function EditStackSheet({
     paddingHorizontal: 12,
     color: colors.white,
     fontSize: 13,
-    fontFamily: fonts.regular,
+    fontFamily: fonts.medium,
     fontWeight: '500' as const,
   };
 
@@ -1095,7 +1095,7 @@ function EditStackSheet({
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14, gap: 10 }}>
                 <View style={{ flex: 1 }}>
                   <Text
-                    style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.bold, letterSpacing: 1.1, textTransform: 'uppercase' }}
+                    style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 1.1, textTransform: 'uppercase' }}
                   >
                     Edit stack
                   </Text>
@@ -1152,7 +1152,7 @@ function EditStackSheet({
                         {
                           fontSize: 17,
                           fontWeight: '800',
-                          fontFamily: fonts.bold,
+                          fontFamily: fonts.extrabold,
                           letterSpacing: -0.34,
                           color: colors.white,
                         },
@@ -1203,7 +1203,7 @@ function EditStackSheet({
                     </View>
                     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 9, color: colors.mutedHi, fontWeight: '600', marginBottom: 3, letterSpacing: 0.45, textTransform: 'uppercase' }}>
+                        <Text style={{ fontSize: 9, color: colors.mutedHi, fontWeight: '600', marginBottom: 3, letterSpacing: 0.45, textTransform: 'uppercase', fontFamily: fonts.semibold }}>
                           Weeks on
                         </Text>
                         <TextInput
@@ -1217,7 +1217,7 @@ function EditStackSheet({
                         />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 9, color: colors.mutedHi, fontWeight: '600', marginBottom: 3, letterSpacing: 0.45, textTransform: 'uppercase' }}>
+                        <Text style={{ fontSize: 9, color: colors.mutedHi, fontWeight: '600', marginBottom: 3, letterSpacing: 0.45, textTransform: 'uppercase', fontFamily: fonts.semibold }}>
                           Weeks off
                         </Text>
                         <TextInput
@@ -1491,7 +1491,7 @@ function StackCard({
           >
             <Text
               numberOfLines={1}
-              style={{ fontSize: 12, color: colors.text, fontWeight: '600', fontFamily: fonts.regular, flex: 1, letterSpacing: -0.12 }}
+              style={{ fontSize: 12, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold, flex: 1, letterSpacing: -0.12 }}
             >
               {it.compound}
             </Text>
@@ -1568,7 +1568,7 @@ export default function StacksScreen() {
                   fontSize: 11,
                   color: colors.mutedHi,
                   fontWeight: '600',
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.semibold,
                   letterSpacing: 1.1,
                   textTransform: 'uppercase',
                 }}
@@ -1580,7 +1580,7 @@ export default function StacksScreen() {
                   fontSize: 28,
                   fontWeight: '800',
                   color: colors.white,
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   lineHeight: 30.8,
                   marginTop: 3,
                   letterSpacing: -0.84,
@@ -1609,7 +1609,7 @@ export default function StacksScreen() {
             }}
           >
             <Icon name="plus" size={16} color="#000" strokeWidth={2.6} />
-            <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+            <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
               New Stack
             </Text>
           </Bounce>

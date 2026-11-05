@@ -114,6 +114,6 @@ const styles = StyleSheet.create({
     borderRadius: 99,
     borderWidth: 1,
   },
-  num: { fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.3 },
+  num: { fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.3 },
   unit: { fontSize: 9, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.7, textTransform: 'uppercase' },
 });

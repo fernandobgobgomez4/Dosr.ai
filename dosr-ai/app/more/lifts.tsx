@@ -66,7 +66,7 @@ export default function TrackedLiftsScreen() {
 
         <View style={{ alignItems: 'center', marginTop: 2 }}>
           <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1.1, textTransform: 'uppercase' }}>Your lifts</Text>
-          <Text style={{ fontSize: 28, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.84, lineHeight: 31, marginTop: 3 }}>Tracked lifts</Text>
+          <Text style={{ fontSize: 28, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.84, lineHeight: 31, marginTop: 3 }}>Tracked lifts</Text>
         </View>
 
         <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -103,7 +103,7 @@ export default function TrackedLiftsScreen() {
 
         {sorted.length === 0 ? (
           <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', borderRadius: 12, paddingVertical: 18, paddingHorizontal: 16, alignItems: 'center' }}>
-            <Text style={{ fontSize: 12, color: colors.text, fontWeight: '600', fontFamily: fonts.regular, textAlign: 'center' }}>
+            <Text style={{ fontSize: 12, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold, textAlign: 'center' }}>
               Log a lift and it shows up here with its trend.
             </Text>
           </View>
@@ -124,7 +124,7 @@ export default function TrackedLiftsScreen() {
                 >
                   <View style={{ flex: 1, gap: 3, minWidth: 0 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 13.5, fontWeight: '800', fontFamily: fonts.bold, color: colors.white, letterSpacing: -0.2 }}>
+                      <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 13.5, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.2 }}>
                         {e?.l ?? s.exerciseId}
                       </Text>
                       {s.stalling && (
@@ -133,7 +133,7 @@ export default function TrackedLiftsScreen() {
                             <View style={{ width: 2, height: 6, borderRadius: 0.5, backgroundColor: '#d4d4d8' }} />
                             <View style={{ width: 2, height: 6, borderRadius: 0.5, backgroundColor: '#d4d4d8' }} />
                           </View>
-                          <Text style={{ fontSize: 8.5, color: '#d4d4d8', fontWeight: '800', fontFamily: fonts.bold, letterSpacing: 0.5 }}>STALLING</Text>
+                          <Text style={{ fontSize: 8.5, color: '#d4d4d8', fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: 0.5 }}>STALLING</Text>
                         </View>
                       )}
                     </View>
@@ -145,7 +145,7 @@ export default function TrackedLiftsScreen() {
                   <View style={{ alignItems: 'flex-end', minWidth: 58 }}>
                     <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, letterSpacing: -0.4 }}>
                       {v(s.best)}
-                      <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '600' }}>{vUnit}</Text>
+                      <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>{vUnit}</Text>
                     </Text>
                     <Text style={{ fontSize: 10, fontWeight: '700', fontFamily: fonts.mono, color: s.stalling ? colors.mutedHi : colors.emHi }}>
                       {s.delta >= 0 ? '+' : '−'}

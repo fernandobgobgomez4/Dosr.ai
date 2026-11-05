@@ -540,7 +540,7 @@ export function Fraction({ value, goal, color, size = 14, unit }: { value: numbe
   return (
     <Text style={{ fontSize: size, ...MONO, color }}>
       {value}
-      <Text style={{ fontSize: Math.round(size * 0.78), color: A.muted }}>
+      <Text style={{ fontSize: Math.round(size * 0.78), color: A.muted, fontFamily: fonts.regular }}>
         /{goal}
         {unit ? ` ${unit}` : ''}
       </Text>

@@ -147,7 +147,7 @@ export function SaveVialSheet({
             }}
             style={{ backgroundColor: ok ? colors.em : colors.sub, borderRadius: 12, paddingVertical: 14, alignItems: 'center' }}
           >
-            <Text style={{ color: ok ? '#000' : colors.muted, fontFamily: fonts.bold, fontWeight: '800', fontSize: 15 }}>
+            <Text style={{ color: ok ? '#000' : colors.muted, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: 15 }}>
               {spares ? `Save ${spares + 1} vials` : 'Save vial'}
             </Text>
           </Pressable>

@@ -263,7 +263,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
             style={{
               fontSize: 27,
               fontWeight: '800',
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
               color: colors.white,
               letterSpacing: -0.7,
             }}
@@ -302,7 +302,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                   style={{
                     flex: 1,
                     fontSize: 14,
-                    fontFamily: fonts.regular,
+                    fontFamily: fonts.medium,
                     fontWeight: '500',
                     color: colors.text,
                     letterSpacing: -0.15,
@@ -400,7 +400,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                     style={{
                       fontSize: 13,
                       fontWeight: '800',
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       color: colors.em,
                     }}
                   >
@@ -445,7 +445,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                 marginTop: 16,
                 fontSize: 12.5,
                 fontWeight: '600',
-                fontFamily: fonts.regular,
+                fontFamily: fonts.semibold,
                 color: '#fb7185',
                 textAlign: 'center',
                 lineHeight: 17,
@@ -485,7 +485,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                 style={{
                   fontSize: 15,
                   fontWeight: '800',
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   letterSpacing: -0.2,
                   color: purchaseDisabled ? colors.muted : '#04110b',
                 }}
@@ -687,7 +687,7 @@ export function PlanOption({
             style={{
               fontSize: 15,
               fontWeight: '800',
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
               color: colors.white,
               letterSpacing: -0.2,
             }}
@@ -709,7 +709,7 @@ export function PlanOption({
                 style={{
                   fontSize: 9.5,
                   fontWeight: '800',
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   color: colors.em,
                   letterSpacing: 0.1,
                 }}

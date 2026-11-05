@@ -195,7 +195,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                     fontSize: 19,
                     fontWeight: '800',
                     color: colors.white,
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.extrabold,
                     letterSpacing: -0.475,
                     marginTop: 2,
                   }}
@@ -232,7 +232,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                 >
                   Analyzing your stack…
                 </Text>
-                <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 5, fontWeight: '500' }}>
+                <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.medium, marginTop: 5, fontWeight: '500' }}>
                   Cross-referencing {itemCount} compound{itemCount !== 1 ? 's' : ''}
                 </Text>
                 <ShimmerBar />
@@ -258,11 +258,11 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                         gap: 8,
                       }}
                     >
-                      <Text style={{ fontSize: 18 }}>
+                      <Text style={{ fontSize: 18, fontFamily: fonts.regular }}>
                         {analysis.verdictColor === 'green' ? '✓' : '⚠'}
                       </Text>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 12.5, color: vc.fg, fontWeight: '800', fontFamily: fonts.bold }}>
+                        <Text style={{ fontSize: 12.5, color: vc.fg, fontWeight: '800', fontFamily: fonts.extrabold }}>
                           {analysis.verdict}
                         </Text>
                         <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 2, lineHeight: 14.7 }}>
@@ -318,7 +318,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                     {analysis.benefits.map((b, i) => (
                       <View key={i} style={{ flexDirection: 'row', gap: 7 }}>
                         <Text style={{ color: '#10b981', fontSize: 11.5, fontFamily: fonts.regular }}>✓</Text>
-                        <Text style={{ flex: 1, fontSize: 11.5, color: colors.text, fontFamily: fonts.regular, lineHeight: 17.25, fontWeight: '500' }}>
+                        <Text style={{ flex: 1, fontSize: 11.5, color: colors.text, fontFamily: fonts.medium, lineHeight: 17.25, fontWeight: '500' }}>
                           {b}
                         </Text>
                       </View>
@@ -332,7 +332,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                     {analysis.sideEffects.map((s, i) => (
                       <View key={i} style={{ flexDirection: 'row', gap: 7 }}>
                         <Text style={{ color: '#fb7185', fontSize: 11.5, fontFamily: fonts.regular }}>•</Text>
-                        <Text style={{ flex: 1, fontSize: 11.5, color: colors.text, fontFamily: fonts.regular, lineHeight: 17.25, fontWeight: '500' }}>
+                        <Text style={{ flex: 1, fontSize: 11.5, color: colors.text, fontFamily: fonts.medium, lineHeight: 17.25, fontWeight: '500' }}>
                           {s}
                         </Text>
                       </View>
@@ -350,7 +350,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                       weeks max
                     </Text>
                   </View>
-                  <Text style={{ fontSize: 11, color: colors.text, fontFamily: fonts.regular, lineHeight: 16.5, fontWeight: '500' }}>
+                  <Text style={{ fontSize: 11, color: colors.text, fontFamily: fonts.medium, lineHeight: 16.5, fontWeight: '500' }}>
                     {analysis.cycleLength.note}
                   </Text>
                 </ScanSection>
@@ -371,10 +371,10 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                             paddingHorizontal: 11,
                           }}
                         >
-                          <Text style={{ fontSize: 11, color: '#fb7185', fontWeight: '800', fontFamily: fonts.bold, marginBottom: 3 }}>
+                          <Text style={{ fontSize: 11, color: '#fb7185', fontWeight: '800', fontFamily: fonts.extrabold, marginBottom: 3 }}>
                             {c.title}
                           </Text>
-                          <Text style={{ fontSize: 10.5, color: colors.text, fontFamily: fonts.regular, lineHeight: 15.75, fontWeight: '500' }}>
+                          <Text style={{ fontSize: 10.5, color: colors.text, fontFamily: fonts.medium, lineHeight: 15.75, fontWeight: '500' }}>
                             {c.detail}
                           </Text>
                         </View>
@@ -398,7 +398,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                   }}
                 >
                   <Icon name="warn" size={11} color="#22d3ee" />
-                  <Text style={{ flex: 1, fontSize: 10, color: '#22d3ee', fontFamily: fonts.regular, fontWeight: '600', lineHeight: 14.5 }}>
+                  <Text style={{ flex: 1, fontSize: 10, color: '#22d3ee', fontFamily: fonts.semibold, fontWeight: '600', lineHeight: 14.5 }}>
                     This analysis is pattern-matched against our compound interaction database. It
                     is for informational purposes only and is not medical advice.
                   </Text>
@@ -462,7 +462,7 @@ function StackPickerSheet({
                     fontSize: 11,
                     color: colors.mutedHi,
                     fontWeight: '600',
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.semibold,
                     letterSpacing: 1.1,
                     textTransform: 'uppercase',
                   }}
@@ -474,7 +474,7 @@ function StackPickerSheet({
                     fontSize: 19,
                     fontWeight: '800',
                     color: colors.white,
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.extrabold,
                     letterSpacing: -0.475,
                     marginTop: 2,
                   }}
@@ -554,7 +554,7 @@ function StackPickerSheet({
                               fontSize: 9.5,
                               color: sevColor(worst),
                               fontWeight: '800',
-                              fontFamily: fonts.bold,
+                              fontFamily: fonts.extrabold,
                               letterSpacing: 0.5,
                               textTransform: 'uppercase',
                             }}
@@ -624,7 +624,7 @@ export function InteractionsView() {
           }}
         >
           <Icon name="warn" size={11} color="#22d3ee" />
-          <Text style={{ flex: 1, fontSize: 10, color: '#22d3ee', fontFamily: fonts.regular, fontWeight: '600', lineHeight: 14.5 }}>
+          <Text style={{ flex: 1, fontSize: 10, color: '#22d3ee', fontFamily: fonts.semibold, fontWeight: '600', lineHeight: 14.5 }}>
             These flags and suggestions are generated by automated pattern-matching against our compound
             database. They&apos;re educational information — not medical advice or dosing instructions. Confirm
             anything you act on, especially prescription compounds, with a qualified healthcare professional.
@@ -634,7 +634,7 @@ export function InteractionsView() {
         {/* Status */}
         <View>
           <Text style={kicker}>Stack conflicts</Text>
-          <Text style={{ fontSize: 13, color: colors.text, fontFamily: fonts.regular, marginTop: 2, fontWeight: '500' }}>
+          <Text style={{ fontSize: 13, color: colors.text, fontFamily: fonts.medium, marginTop: 2, fontWeight: '500' }}>
             {protocols.length === 0
               ? "Build a stack first — I'll scan it for conflicts."
               : `${myCompounds.length} compound${myCompounds.length !== 1 ? 's' : ''} across ${protocols.length} stack${protocols.length !== 1 ? 's' : ''}`}
@@ -660,7 +660,7 @@ export function InteractionsView() {
             }}
           >
             <Icon name="spark" size={15} color="#000" strokeWidth={2.4} />
-            <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+            <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
               Scan one of your stacks
             </Text>
           </Pressable>
@@ -683,7 +683,7 @@ export function InteractionsView() {
           <View>
             <Text style={kicker}>Across all stacks</Text>
             <Text
-              style={{ fontSize: 18, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, marginTop: 3, letterSpacing: -0.45 }}
+              style={{ fontSize: 18, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, marginTop: 3, letterSpacing: -0.45 }}
             >
               {myInteractions.length} flag{myInteractions.length !== 1 ? 's' : ''} found
             </Text>

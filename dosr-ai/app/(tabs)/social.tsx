@@ -97,7 +97,7 @@ function PostMenuPopover({
       })}
     >
       <Icon name={icon} size={14} color={danger ? '#fb7185' : colors.mutedHi} strokeWidth={2} />
-      <Text style={{ fontSize: 13, fontWeight: '600', fontFamily: fonts.regular, color }}>
+      <Text style={{ fontSize: 13, fontWeight: '600', fontFamily: fonts.semibold, color }}>
         {label}
       </Text>
     </Pressable>
@@ -245,7 +245,7 @@ function PostCard({
             justifyContent: 'center',
           }}
         >
-          <Text style={{ fontSize: 11, fontWeight: '800', color: '#000', fontFamily: fonts.bold }}>
+          <Text style={{ fontSize: 11, fontWeight: '800', color: '#000', fontFamily: fonts.extrabold }}>
             YOU
           </Text>
         </View>
@@ -471,7 +471,7 @@ function PostCard({
                       justifyContent: 'center',
                     }}
                   >
-                    <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#000', fontFamily: fonts.bold }}>
+                    <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#000', fontFamily: fonts.extrabold }}>
                       YOU
                     </Text>
                   </View>
@@ -542,7 +542,7 @@ function PostCard({
                                 justifyContent: 'center',
                               }}
                             >
-                              <Text style={{ fontSize: 8.5, fontWeight: '800', color: '#000', fontFamily: fonts.bold }}>
+                              <Text style={{ fontSize: 8.5, fontWeight: '800', color: '#000', fontFamily: fonts.extrabold }}>
                                 YOU
                               </Text>
                             </View>
@@ -608,7 +608,7 @@ function PostCard({
                             paddingHorizontal: 10,
                             color: colors.white,
                             fontSize: 11.5,
-                            fontFamily: fonts.regular,
+                            fontFamily: fonts.medium,
                             fontWeight: '500',
                           }}
                         />
@@ -654,7 +654,7 @@ function PostCard({
                 paddingHorizontal: 12,
                 color: colors.white,
                 fontSize: 12.5,
-                fontFamily: fonts.regular,
+                fontFamily: fonts.medium,
                 fontWeight: '500',
               }}
             />
@@ -1026,7 +1026,7 @@ function TemplatesTab() {
       >
         <Icon name="share" size={15} color={hasProtocols ? '#000' : colors.mutedHi} strokeWidth={2.4} />
         <Text
-          style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: hasProtocols ? '#000' : colors.mutedHi }}
+          style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: hasProtocols ? '#000' : colors.mutedHi }}
         >
           {hasProtocols ? 'Publish your own stack' : 'Create a stack to publish'}
         </Text>
@@ -1072,7 +1072,7 @@ function TemplatesTab() {
                     }}
                   >
                     <Text
-                      style={{ fontSize: 8.5, color: colors.em, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: 0.68 }}
+                      style={{ fontSize: 8.5, color: colors.em, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: 0.68 }}
                     >
                       YOURS
                     </Text>
@@ -1157,13 +1157,13 @@ function TemplatesTab() {
               {just ? (
                 <>
                   <Icon name="check" size={11} color={colors.em} strokeWidth={3} />
-                  <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: colors.em }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>
                     Added
                   </Text>
                 </>
               ) : (
                 <>
-                  <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: '#000' }}>Copy</Text>
+                  <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000' }}>Copy</Text>
                   <Icon name="arrowR" size={11} color="#000" strokeWidth={2.5} />
                 </>
               )}
@@ -1237,7 +1237,7 @@ function PublishStackModal({
               >
                 <View style={{ flex: 1 }}>
                   <Text
-                    style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.475 }}
+                    style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.475 }}
                   >
                     Publish stack
                   </Text>
@@ -1371,7 +1371,7 @@ function PublishStackModal({
                 }}
               >
                 <Text
-                  style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: picked ? '#000' : colors.mutedHi, letterSpacing: -0.13 }}
+                  style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: picked ? '#000' : colors.mutedHi, letterSpacing: -0.13 }}
                 >
                   {picked ? 'Publish to community' : 'Pick a stack first'}
                 </Text>
@@ -1492,7 +1492,7 @@ function PostComposer({
                     >
                       <Icon name="chevL" size={17} color={colors.mutedHi} />
                     </Pressable>
-                    <Text style={{ fontSize: 16, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.32 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.32 }}>
                       Attach a stack
                     </Text>
                   </View>
@@ -1583,7 +1583,7 @@ function PostComposer({
                   >
                     <View style={{ flex: 1 }}>
                       <Text
-                        style={{ fontSize: 22, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.55 }}
+                        style={{ fontSize: 22, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.55 }}
                       >
                         New Post
                       </Text>
@@ -1627,7 +1627,7 @@ function PostComposer({
                       paddingHorizontal: 14,
                       color: colors.white,
                       fontSize: 14,
-                      fontFamily: fonts.regular,
+                      fontFamily: fonts.medium,
                       fontWeight: '500',
                       lineHeight: 21,
                       minHeight: images.length > 0 ? 90 : 140,
@@ -1827,7 +1827,7 @@ function PostComposer({
                   >
                     <Icon name="send" size={15} color={valid ? '#000' : colors.muted} strokeWidth={2.3} />
                     <Text
-                      style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: valid ? '#000' : colors.muted, letterSpacing: -0.14 }}
+                      style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: valid ? '#000' : colors.muted, letterSpacing: -0.14 }}
                     >
                       Post
                     </Text>
@@ -1898,7 +1898,7 @@ function DiscoverTab({
             paddingRight: 36,
             color: colors.white,
             fontSize: 13,
-            fontFamily: fonts.regular,
+            fontFamily: fonts.medium,
             fontWeight: '500',
           }}
         />
@@ -1949,7 +1949,7 @@ function DiscoverTab({
       </View>
 
       {!!ql && (
-        <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.regular, fontWeight: '600' }}>
+        <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.semibold, fontWeight: '600' }}>
           {list.length} result{list.length === 1 ? '' : 's'} for &quot;{q}&quot;
         </Text>
       )}
@@ -1969,7 +1969,7 @@ function DiscoverTab({
           }}
         >
           <Icon name="search" size={28} color={colors.muted} />
-          <Text style={{ fontSize: 13, color: colors.text, fontWeight: '600', fontFamily: fonts.regular, marginTop: 8 }}>
+          <Text style={{ fontSize: 13, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold, marginTop: 8 }}>
             Nobody matched that search.
           </Text>
           <Text style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular, textAlign: 'center' }}>
@@ -2063,7 +2063,7 @@ function DiscoverTab({
                 >
                   {!isFriend && <Icon name="userPlus" size={11} color="#000" strokeWidth={2.2} />}
                   <Text
-                    style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.bold, color: isFriend ? colors.text : '#000' }}
+                    style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.extrabold, color: isFriend ? colors.text : '#000' }}
                   >
                     {isFriend ? 'Friends' : 'Add'}
                   </Text>
@@ -2133,7 +2133,7 @@ function MessagesTab({
           }}
         >
           <Icon name="msg" size={28} color={colors.muted} />
-          <Text style={{ fontSize: 13, color: colors.text, fontWeight: '600', fontFamily: fonts.regular, marginTop: 8 }}>
+          <Text style={{ fontSize: 13, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold, marginTop: 8 }}>
             No threads yet.
           </Text>
           <Text
@@ -2267,7 +2267,7 @@ function CreatorSheet({ creator, onClose }: { creator: Creator; onClose: () => v
             <View style={{ alignItems: 'center', marginBottom: 16 }}>
               <Avatar creator={creator} size={74} radius={18} />
               <Text
-                style={{ fontSize: 18, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.45, marginTop: 11 }}
+                style={{ fontSize: 18, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.45, marginTop: 11 }}
               >
                 {creator.name}
               </Text>
@@ -2282,7 +2282,7 @@ function CreatorSheet({ creator, onClose }: { creator: Creator; onClose: () => v
 
               <View style={{ flexDirection: 'row', gap: 18, marginTop: 14, alignItems: 'center' }}>
                 <View style={{ alignItems: 'center' }}>
-                  <Text style={{ fontSize: 18, color: colors.white, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.36 }}>
+                  <Text style={{ fontSize: 18, color: colors.white, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.36 }}>
                     {(creator.followers / 1000).toFixed(1)}k
                   </Text>
                   <Text
@@ -2293,7 +2293,7 @@ function CreatorSheet({ creator, onClose }: { creator: Creator; onClose: () => v
                 </View>
                 <View style={{ width: 1, height: 30, backgroundColor: colors.border }} />
                 <View style={{ alignItems: 'center' }}>
-                  <Text style={{ fontSize: 18, color: colors.white, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.36 }}>
+                  <Text style={{ fontSize: 18, color: colors.white, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.36 }}>
                     {creator.protocols}
                   </Text>
                   <Text
@@ -2323,7 +2323,7 @@ function CreatorSheet({ creator, onClose }: { creator: Creator; onClose: () => v
                 }}
               >
                 <Text
-                  style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: following ? colors.text : '#000', letterSpacing: -0.13 }}
+                  style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: following ? colors.text : '#000', letterSpacing: -0.13 }}
                 >
                   {following ? 'Following' : 'Follow'}
                 </Text>
@@ -2390,7 +2390,7 @@ function CreatorSheet({ creator, onClose }: { creator: Creator; onClose: () => v
                       }}
                     >
                       {just && <Icon name="check" size={10} color={colors.em} strokeWidth={3} />}
-                      <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: just ? colors.em : '#000' }}>
+                      <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold, color: just ? colors.em : '#000' }}>
                         {just ? 'Added' : 'Adopt'}
                       </Text>
                     </Pressable>
@@ -2468,7 +2468,7 @@ export default function SocialScreen() {
                 fontSize: 11,
                 color: colors.mutedHi,
                 fontWeight: '600',
-                fontFamily: fonts.bold,
+                fontFamily: fonts.semibold,
                 letterSpacing: 1.1,
                 textTransform: 'uppercase',
               }}
@@ -2480,7 +2480,7 @@ export default function SocialScreen() {
                 fontSize: 28,
                 fontWeight: '800',
                 color: colors.white,
-                fontFamily: fonts.bold,
+                fontFamily: fonts.extrabold,
                 lineHeight: 30.8,
                 marginTop: 3,
                 letterSpacing: -0.84,
@@ -2507,7 +2507,7 @@ export default function SocialScreen() {
               }}
             >
               <Icon name="plus" size={14} color="#000" strokeWidth={2.5} />
-              <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.11 }}>
+              <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.11 }}>
                 Post
               </Text>
             </Pressable>

@@ -84,7 +84,7 @@ export default function VerifyEmail() {
     paddingHorizontal: 14,
     color: colors.white,
     fontSize: 14,
-    fontFamily: fonts.regular,
+    fontFamily: fonts.medium,
     fontWeight: '500' as const,
   };
 
@@ -105,7 +105,7 @@ export default function VerifyEmail() {
                 fontSize: 11,
                 color: colors.mutedHi,
                 fontWeight: '600',
-                fontFamily: fonts.bold,
+                fontFamily: fonts.semibold,
                 letterSpacing: 1.1,
                 textTransform: 'uppercase',
               }}
@@ -116,7 +116,7 @@ export default function VerifyEmail() {
               style={{
                 fontSize: 24,
                 fontWeight: '800',
-                fontFamily: fonts.bold,
+                fontFamily: fonts.extrabold,
                 color: colors.white,
                 letterSpacing: -0.6,
                 marginTop: 4,
@@ -189,7 +189,7 @@ export default function VerifyEmail() {
                   style={{
                     fontSize: 15,
                     fontWeight: '800',
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.extrabold,
                     letterSpacing: -0.14,
                     color: canSend ? '#000' : colors.muted,
                   }}
@@ -225,6 +225,7 @@ export default function VerifyEmail() {
                   fontWeight: '600',
                   marginTop: 12,
                   lineHeight: 17,
+                  fontFamily: fonts.semibold,
                 }}
               >
                 {resender.error}
@@ -247,7 +248,7 @@ export default function VerifyEmail() {
                   color: colors.mutedHi,
                   fontSize: 13,
                   fontWeight: '600',
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.semibold,
                 }}
               >
                 Already confirmed? <Text style={{ color: colors.em }}>Sign in</Text>
@@ -270,7 +271,7 @@ export default function VerifyEmail() {
                   color: colors.mutedHi,
                   fontSize: 13,
                   fontWeight: '600',
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.semibold,
                 }}
               >
                 I&apos;ll do this later

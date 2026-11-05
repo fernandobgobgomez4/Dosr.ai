@@ -222,7 +222,7 @@ export function GuideDetail({ guide, onBack }: { guide: LearnGuide; onBack: () =
               fontSize: 21,
               fontWeight: '800',
               color: colors.white,
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
               lineHeight: 27,
               letterSpacing: -0.5,
             }}
@@ -289,7 +289,7 @@ export function LearnGuides() {
               fontSize: 11,
               color: colors.mutedHi,
               fontWeight: '600',
-              fontFamily: fonts.bold,
+              fontFamily: fonts.semibold,
               letterSpacing: 1.1,
               textTransform: 'uppercase',
             }}
@@ -301,7 +301,7 @@ export function LearnGuides() {
               fontSize: 28,
               fontWeight: '800',
               color: colors.white,
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
               lineHeight: 30.8,
               marginTop: 3,
               letterSpacing: -0.84,

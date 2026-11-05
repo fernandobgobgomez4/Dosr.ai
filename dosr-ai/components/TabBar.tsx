@@ -288,7 +288,7 @@ export function TabBar() {
         style={{
           fontSize: 10.5,
           fontWeight: active ? '700' : '600',
-          fontFamily: fonts.bold,
+          fontFamily: active ? fonts.bold : fonts.semibold,
           color: active ? colors.em : colors.muted,
           letterSpacing: -0.05,
         }}
@@ -418,7 +418,7 @@ export function TabBar() {
               style={{
                 fontSize: 10.5,
                 fontWeight: '800',
-                fontFamily: fonts.bold,
+                fontFamily: fonts.extrabold,
                 color: colors.em,
                 letterSpacing: -0.05,
               }}

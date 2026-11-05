@@ -238,7 +238,7 @@ function DoseLinkChip({
         style={[pop, { flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}
       >
         <Text
-          style={{ fontSize: 12, color: selected ? colors.em : colors.text, fontWeight: '600', fontFamily: fonts.regular }}
+          style={{ fontSize: 12, color: selected ? colors.em : colors.text, fontWeight: '600', fontFamily: fonts.semibold }}
         >
           {dose.peptide} · {dose.amount}
           {dose.unit} · {dose.date}
@@ -294,7 +294,7 @@ function LogSymptomSheet({
     paddingHorizontal: 12,
     color: colors.white,
     fontSize: 13,
-    fontFamily: fonts.regular,
+    fontFamily: fonts.medium,
     fontWeight: '500' as const,
   };
   const LS = {
@@ -393,7 +393,7 @@ function LogSymptomSheet({
                         fontSize: 19,
                         fontWeight: '800',
                         color: colors.white,
-                        fontFamily: fonts.bold,
+                        fontFamily: fonts.extrabold,
                         letterSpacing: -0.475,
                       }}
                     >
@@ -480,7 +480,7 @@ function LogSymptomSheet({
                         }}
                       >
                         Tap{' '}
-                        <Text style={{ color: colors.em, fontWeight: '700' }}>Create custom symptom</Text>{' '}
+                        <Text style={{ color: colors.em, fontWeight: '700', fontFamily: fonts.bold }}>Create custom symptom</Text>{' '}
                         below to add it.
                       </Text>
                     </View>
@@ -575,7 +575,7 @@ function LogSymptomSheet({
                     }}
                   >
                     <Icon name="plus" size={13} color={colors.mutedHi} strokeWidth={2} />
-                    <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.bold }}>
+                    <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>
                       Create custom symptom
                     </Text>
                   </Pressable>
@@ -646,7 +646,7 @@ function LogSymptomSheet({
                       style={{
                         fontSize: 15,
                         fontWeight: '800',
-                        fontFamily: fonts.bold,
+                        fontFamily: fonts.extrabold,
                         color: customName.trim() ? '#000' : colors.muted,
                         letterSpacing: -0.13,
                       }}
@@ -707,7 +707,7 @@ function LogSymptomSheet({
                     >
                       <Text style={LS}>Severity</Text>
                       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-                        <Text style={{ fontSize: 24, color: sevC(severity), fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.48 }}>
+                        <Text style={{ fontSize: 24, color: sevC(severity), fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.48 }}>
                           {severity}
                         </Text>
                         <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
@@ -770,7 +770,7 @@ function LogSymptomSheet({
                     onPress={save}
                     style={{ backgroundColor: colors.em, paddingVertical: 16, minHeight: 52, justifyContent: 'center', borderRadius: 11, alignItems: 'center', marginTop: 4 }}
                   >
-                    <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.13 }}>
+                    <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
                       Save Entry
                     </Text>
                   </Bounce>
@@ -887,7 +887,7 @@ function SymptomDetailSheet({
                     {sysMeta.l || sym.system}
                   </Text>
                   <Text
-                    style={{ fontSize: 18, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.45, marginTop: 2 }}
+                    style={{ fontSize: 18, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.45, marginTop: 2 }}
                   >
                     {sym.name}
                   </Text>
@@ -1038,7 +1038,7 @@ function SymptomDetailSheet({
                   }}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 11.5, color: colors.text, fontWeight: '600', fontFamily: fonts.regular, letterSpacing: -0.115 }}>
+                    <Text style={{ fontSize: 11.5, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: -0.115 }}>
                       {parseLocalDate(e.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · {e.time}
                     </Text>
                     {!!e.notes && (
@@ -1051,7 +1051,7 @@ function SymptomDetailSheet({
                   </View>
                   <Text style={{ fontSize: 14, color: sevC(e.severity), fontWeight: '800', fontFamily: fonts.mono }}>
                     {e.severity}
-                    <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '500' }}>/10</Text>
+                    <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '500', fontFamily: fonts.medium }}>/10</Text>
                   </Text>
                 </View>
               ))}
@@ -1139,7 +1139,7 @@ function ClearConfirmSheet({
               marginBottom: 16,
             }}
           />
-          <Text style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.475 }}>
+          <Text style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.475 }}>
             Clear all symptom entries?
           </Text>
           <Text style={{ fontSize: 12.5, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 6, lineHeight: 18.75 }}>
@@ -1170,7 +1170,7 @@ function ClearConfirmSheet({
               onPress={onConfirm}
               style={{ flex: 1, backgroundColor: '#fb7185', paddingVertical: 16, minHeight: 52, justifyContent: 'center', borderRadius: 11, alignItems: 'center' }}
             >
-              <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: '#0e0e11', letterSpacing: -0.13 }}>
+              <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: '#0e0e11', letterSpacing: -0.13 }}>
                 Clear all
               </Text>
             </Pressable>
@@ -1310,7 +1310,7 @@ export default function SymptomsScreen() {
                 fontSize: 11,
                 color: colors.mutedHi,
                 fontWeight: '600',
-                fontFamily: fonts.bold,
+                fontFamily: fonts.semibold,
                 letterSpacing: 1.1,
                 textTransform: 'uppercase',
               }}
@@ -1322,7 +1322,7 @@ export default function SymptomsScreen() {
                 fontSize: 28,
                 fontWeight: '800',
                 color: colors.white,
-                fontFamily: fonts.bold,
+                fontFamily: fonts.extrabold,
                 lineHeight: 30.8,
                 marginTop: 3,
                 letterSpacing: -0.84,
@@ -1386,7 +1386,7 @@ export default function SymptomsScreen() {
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View>
             <Text style={kicker}>My symptoms</Text>
-            <Text style={{ fontSize: 13, color: colors.text, fontFamily: fonts.regular, marginTop: 2, fontWeight: '500' }}>
+            <Text style={{ fontSize: 13, color: colors.text, fontFamily: fonts.medium, marginTop: 2, fontWeight: '500' }}>
               {entries.length === 0 ? "Track how you're feeling" : `${last7.length} logged this week`}
             </Text>
           </View>
@@ -1404,7 +1404,7 @@ export default function SymptomsScreen() {
             }}
           >
             <Icon name="plus" size={15} color="#000" strokeWidth={2.5} />
-            <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.115 }}>
+            <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.115 }}>
               Log symptom
             </Text>
           </Pressable>
@@ -1439,7 +1439,7 @@ export default function SymptomsScreen() {
                 style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular, lineHeight: 17.25, textAlign: 'center' }}
               >
                 Tap one below to log it in two taps, or hit{' '}
-                <Text style={{ color: colors.em, fontWeight: '700' }}>Log symptom</Text> for the full
+                <Text style={{ color: colors.em, fontWeight: '700', fontFamily: fonts.bold }}>Log symptom</Text> for the full
                 picker.
               </Text>
             </View>
@@ -1492,7 +1492,7 @@ export default function SymptomsScreen() {
                           style={{
                             fontSize: 9.5,
                             color: colors.mutedHi,
-                            fontFamily: fonts.bold,
+                            fontFamily: fonts.semibold,
                             marginTop: 1,
                             fontWeight: '600',
                             letterSpacing: 0.57,
@@ -1566,9 +1566,9 @@ export default function SymptomsScreen() {
                       }}
                     >
                       <Text style={{ fontSize: 11.5, color: colors.text, fontFamily: fonts.regular, lineHeight: 16.675 }}>
-                        Your <Text style={{ color: colors.white, fontWeight: '700' }}>{p.symptom.name}</Text>{' '}
-                        tends to spike <Text style={{ color: colors.em, fontWeight: '700' }}>1–3 days</Text> after{' '}
-                        <Text style={{ color: colors.white, fontWeight: '700' }}>{p.compound}</Text>.
+                        Your <Text style={{ color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>{p.symptom.name}</Text>{' '}
+                        tends to spike <Text style={{ color: colors.em, fontWeight: '700', fontFamily: fonts.bold }}>1–3 days</Text> after{' '}
+                        <Text style={{ color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>{p.compound}</Text>.
                       </Text>
                     </Pressable>
                   ))}
@@ -1592,9 +1592,9 @@ export default function SymptomsScreen() {
             >
               <Text style={kicker}>This week</Text>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', marginTop: 4 }}>
-                <Text style={{ fontSize: 18, fontWeight: '800', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.36 }}>
+                <Text style={{ fontSize: 18, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.36 }}>
                   {last7.length}{' '}
-                  <Text style={{ fontSize: 12, color: colors.mutedHi, fontWeight: '600' }}>entries</Text>
+                  <Text style={{ fontSize: 12, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>entries</Text>
                 </Text>
                 {last7.length > 0 && (
                   <Text style={{ marginLeft: 8, fontSize: 14, color: sevC(thisAvg), fontFamily: fonts.regular }}>
@@ -1612,7 +1612,7 @@ export default function SymptomsScreen() {
                   <Text
                     style={{
                       fontSize: 11,
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.semibold,
                       fontWeight: '600',
                       color: trendDir > 0 ? '#fb7185' : trendDir < 0 ? '#10b981' : colors.mutedHi,
                     }}
@@ -1695,7 +1695,7 @@ export default function SymptomsScreen() {
                       color: colors.mutedHi,
                       fontSize: 10,
                       fontWeight: '600',
-                      fontFamily: fonts.regular,
+                      fontFamily: fonts.semibold,
                       textDecorationLine: 'underline',
                     }}
                   >

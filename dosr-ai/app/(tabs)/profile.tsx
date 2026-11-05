@@ -192,7 +192,7 @@ function EditProfileModal({
     paddingHorizontal: 13,
     color: colors.white,
     fontSize: 14,
-    fontFamily: fonts.regular,
+    fontFamily: fonts.medium,
     fontWeight: '500' as const,
   };
   const labelStyle = {
@@ -260,7 +260,7 @@ function EditProfileModal({
                       fontSize: 22,
                       fontWeight: '800',
                       color: colors.white,
-                      fontFamily: fonts.bold,
+                      fontFamily: fonts.extrabold,
                       letterSpacing: -0.55,
                     }}
                   >
@@ -327,7 +327,7 @@ function EditProfileModal({
                       <Text
                         style={{
                           fontSize: 32,
-                          fontFamily: fonts.bold,
+                          fontFamily: fonts.extrabold,
                           fontWeight: '800',
                           color: '#000',
                           letterSpacing: -0.6,
@@ -486,7 +486,7 @@ function EditProfileModal({
                   style={{
                     fontSize: 15,
                     fontWeight: '800',
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.extrabold,
                     color: '#000',
                     letterSpacing: -0.14,
                   }}
@@ -803,7 +803,7 @@ export default function ProfileScreen() {
           <Text
             style={{
               fontSize: 11,
-              fontFamily: fonts.bold,
+              fontFamily: fonts.semibold,
               color: colors.mutedHi,
               fontWeight: '600',
               letterSpacing: 1.1,
@@ -815,7 +815,7 @@ export default function ProfileScreen() {
           <Text
             style={{
               fontSize: 28,
-              fontFamily: fonts.bold,
+              fontFamily: fonts.extrabold,
               fontWeight: '800',
               color: colors.white,
               lineHeight: 31,
@@ -870,7 +870,7 @@ export default function ProfileScreen() {
                 <Text
                   style={{
                     fontSize: 20,
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.extrabold,
                     fontWeight: '800',
                     color: '#000',
                     letterSpacing: -0.4,
@@ -884,7 +884,7 @@ export default function ProfileScreen() {
               <Text
                 style={{
                   fontSize: 17,
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   fontWeight: '800',
                   color: colors.white,
                   letterSpacing: -0.34,
@@ -958,7 +958,7 @@ export default function ProfileScreen() {
                   value={s.v}
                   style={{
                     fontSize: 15,
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.extrabold,
                     color: colors.white,
                     fontWeight: '800',
                     letterSpacing: -0.3,
@@ -967,7 +967,7 @@ export default function ProfileScreen() {
                 <Text
                   style={{
                     fontSize: 10.5,
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.semibold,
                     color: colors.mutedHi,
                     fontWeight: '600',
                     letterSpacing: 0.6,
@@ -1045,7 +1045,7 @@ export default function ProfileScreen() {
               }}
             >
               <View>
-                <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '600', color: colors.text }}>
+                <Text style={{ fontSize: 13, fontFamily: fonts.semibold, fontWeight: '600', color: colors.text }}>
                   {x.l}
                 </Text>
                 <Text
@@ -1111,7 +1111,7 @@ export default function ProfileScreen() {
                   }}
                 >
                   <Icon name={b.icon} size={14} color={colors.em} />
-                  <Text style={{ flex: 1, fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '600', color: colors.em }}>
+                  <Text style={{ flex: 1, fontSize: 12.5, fontFamily: fonts.semibold, fontWeight: '600', color: colors.em }}>
                     {b.label}
                   </Text>
                   {busy && (
@@ -1282,7 +1282,7 @@ export default function ProfileScreen() {
               <Text
                 style={{
                   fontSize: 19,
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   fontWeight: '800',
                   color: colors.white,
                   letterSpacing: -0.5,
@@ -1361,7 +1361,7 @@ export default function ProfileScreen() {
                 <Text
                   style={{
                     fontSize: 13,
-                    fontFamily: fonts.bold,
+                    fontFamily: fonts.extrabold,
                     fontWeight: '800',
                     color:
                       deleteConfirmText.trim() === 'DELETE' && !deleting ? '#fff' : colors.muted,
@@ -1465,7 +1465,7 @@ export default function ProfileScreen() {
               <Text
                 style={{
                   fontSize: 19,
-                  fontFamily: fonts.bold,
+                  fontFamily: fonts.extrabold,
                   fontWeight: '800',
                   color: colors.white,
                   letterSpacing: -0.5,
@@ -1501,7 +1501,7 @@ export default function ProfileScreen() {
                   justifyContent: 'center',
                 }}
               >
-                <Text style={{ fontSize: 15, fontFamily: fonts.bold, fontWeight: '800', color: '#fff' }}>
+                <Text style={{ fontSize: 15, fontFamily: fonts.extrabold, fontWeight: '800', color: '#fff' }}>
                   Sign out
                 </Text>
               </Pressable>

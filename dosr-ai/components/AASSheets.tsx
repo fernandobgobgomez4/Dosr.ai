@@ -144,7 +144,7 @@ export function PhaseSheet({
                 <Text style={[styles.n, { color: colors.white }]}>{PHASE_LABEL[o.p]}</Text>
                 <Text style={[styles.r, { color: colors.mutedHi }]}>{o.s}</Text>
               </View>
-              {on && <Text style={{ color: c, fontFamily: fonts.bold, fontWeight: '800' }}>✓</Text>}
+              {on && <Text style={{ color: c, fontFamily: fonts.extrabold, fontWeight: '800' }}>✓</Text>}
             </Pressable>
           );
         })}
@@ -179,11 +179,11 @@ const styles = StyleSheet.create({
   w: { fontSize: 11, fontFamily: fonts.regular, marginTop: 2 },
   why: { fontSize: 12, lineHeight: 17, fontFamily: fonts.regular, marginTop: 10 },
   btn: { marginTop: 14, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  btnText: { color: '#000', fontFamily: fonts.bold, fontWeight: '800', fontSize: 15 },
+  btnText: { color: '#000', fontFamily: fonts.extrabold, fontWeight: '800', fontSize: 15 },
   opt: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 12, padding: 12 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   stepper: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12 },
   stepBtn: { paddingHorizontal: 12, paddingVertical: 8 },
-  stepTxt: { fontSize: 18, fontWeight: '800', fontFamily: fonts.bold },
+  stepTxt: { fontSize: 18, fontWeight: '800', fontFamily: fonts.extrabold },
   stepVal: { fontSize: 16, fontWeight: '700', fontFamily: fonts.mono, minWidth: 30, textAlign: 'center' },
 });

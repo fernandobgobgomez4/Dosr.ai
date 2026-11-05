@@ -88,7 +88,7 @@ export function GoalReachedCard() {
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 16, padding: 14 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  big: { fontSize: 22, fontWeight: '800', fontFamily: fonts.bold, letterSpacing: -0.6, marginTop: 6 },
+  big: { fontSize: 22, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.6, marginTop: 6 },
   sub: { fontSize: 12.5, fontFamily: fonts.regular, marginTop: 4, lineHeight: 18 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
   rowT: { fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold },

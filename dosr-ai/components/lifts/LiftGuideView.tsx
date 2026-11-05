@@ -98,7 +98,7 @@ export function LiftGuideView({ id, onBack, active = true }: { id?: string; onBa
           <Text style={kicker}>
             {lift.muscle} · {LIFT_EQUIP_LABEL[lift.equip] ?? lift.equip}
           </Text>
-          <Text style={{ fontSize: 26, fontWeight: '800', fontFamily: fonts.bold, color: colors.white, letterSpacing: -0.8 }}>{lift.l}</Text>
+          <Text style={{ fontSize: 26, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.8 }}>{lift.l}</Text>
         </View>
 
         {/* Player: the lift, or the muscle view when it has no animation yet */}
@@ -116,7 +116,7 @@ export function LiftGuideView({ id, onBack, active = true }: { id?: string; onBa
                 accessibilityLabel={b === 'm' ? 'Male body' : 'Female body'}
                 style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 7, backgroundColor: body === b ? colors.em : 'transparent' }}
               >
-                <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.bold, color: body === b ? onAccent : colors.mutedHi }}>{b === 'm' ? 'M' : 'F'}</Text>
+                <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.extrabold, color: body === b ? onAccent : colors.mutedHi }}>{b === 'm' ? 'M' : 'F'}</Text>
               </Pressable>
             ))}
           </View>
@@ -185,7 +185,7 @@ export function LiftGuideView({ id, onBack, active = true }: { id?: string; onBa
           >
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={kicker}>Your history</Text>
-              <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: colors.white }}>
+              <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>
                 {summary.metric === 'weight' ? `Best ${show(summary.best)} ${unit}` : `Best ${summary.best} reps`} · {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}
               </Text>
               <Text style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.mutedHi }}>Last logged {shortDate(summary.lastDate)}</Text>
@@ -203,7 +203,7 @@ export function LiftGuideView({ id, onBack, active = true }: { id?: string; onBa
           style={{ backgroundColor: colors.em, borderRadius: 14, minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
         >
           <Icon name="plus" size={16} color={onAccent} strokeWidth={2.8} />
-          <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.bold, color: onAccent }}>Log this lift</Text>
+          <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent }}>Log this lift</Text>
         </Pressable>
       </ScrollView>
 

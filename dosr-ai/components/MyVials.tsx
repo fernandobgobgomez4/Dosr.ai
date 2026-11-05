@@ -95,7 +95,7 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
             before you run out.
           </Text>
           <Pressable onPress={onAddVial} style={{ alignSelf: 'flex-start', marginTop: 6, backgroundColor: colors.em, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 16 }}>
-            <Text style={{ color: '#000', fontFamily: fonts.bold, fontWeight: '800', fontSize: 14 }}>Add a vial</Text>
+            <Text style={{ color: '#000', fontFamily: fonts.extrabold, fontWeight: '800', fontSize: 14 }}>Add a vial</Text>
           </Pressable>
         </View>
         <LessonLink />
@@ -182,7 +182,7 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
                 >
                   {warn && (
                     <View style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: tone, alignItems: 'center', justifyContent: 'center' }}>
-                      <Text style={{ color: '#000', fontSize: 9, fontWeight: '900', fontFamily: fonts.bold }}>!</Text>
+                      <Text style={{ color: '#000', fontSize: 9, fontWeight: '900', fontFamily: fonts.black }}>!</Text>
                     </View>
                   )}
                   <View>
@@ -391,7 +391,7 @@ function VialSheet({
                   <>
                     <Text style={{ fontFamily: fonts.mono, fontSize: 40, color: colors.white, letterSpacing: -1.5 }}>
                       {vial.per}
-                      <Text style={{ fontSize: 15, color: colors.mutedHi }}> doses</Text>
+                      <Text style={{ fontSize: 15, color: colors.mutedHi, fontFamily: fonts.regular }}> doses</Text>
                     </Text>
                     <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>Sealed. Opened for you when the current vial runs dry.</Text>
                   </>
@@ -399,7 +399,7 @@ function VialSheet({
                   <>
                     <Text style={{ fontFamily: fonts.mono, fontSize: 40, color: colors.white, letterSpacing: -1.5 }}>
                       {n}
-                      <Text style={{ fontSize: 15, color: colors.mutedHi }}> / {vial.per}</Text>
+                      <Text style={{ fontSize: 15, color: colors.mutedHi, fontFamily: fonts.regular }}> / {vial.per}</Text>
                     </Text>
                     <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>dose{n === 1 ? '' : 's'} left in this vial</Text>
                     <View style={{ flexDirection: 'row', gap: 18, marginTop: 10 }}>
@@ -423,7 +423,7 @@ function VialSheet({
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                 {daysAgo(vial.opened!) >= MIXED_DAYS && (
                   <View style={{ width: 15, height: 15, borderRadius: 8, backgroundColor: colors.amber, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ color: '#000', fontSize: 10, fontWeight: '900', fontFamily: fonts.bold }}>!</Text>
+                    <Text style={{ color: '#000', fontSize: 10, fontWeight: '900', fontFamily: fonts.black }}>!</Text>
                   </View>
                 )}
                 <Text style={{ ...TYPE.caption, color: daysAgo(vial.opened!) >= MIXED_DAYS ? colors.amber : colors.mutedHi, flex: 1 }}>
@@ -448,7 +448,7 @@ function VialSheet({
 
             {r.left > 0 && (
               <Pressable onPress={onLog} style={{ marginTop: 10, backgroundColor: colors.em, borderRadius: 12, paddingVertical: 14, alignItems: 'center' }}>
-                <Text style={{ color: '#000', fontFamily: fonts.bold, fontWeight: '800', fontSize: 15 }}>Log a dose from this vial</Text>
+                <Text style={{ color: '#000', fontFamily: fonts.extrabold, fontWeight: '800', fontSize: 15 }}>Log a dose from this vial</Text>
               </Pressable>
             )}
             <Pressable onPress={onRemove} hitSlop={6} style={{ alignSelf: 'center', marginTop: 14 }}>

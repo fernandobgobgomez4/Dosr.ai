@@ -6,6 +6,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import * as Sentry from '@sentry/react-native';
+import { fonts } from '../lib/theme';
 
 type Props = { children: React.ReactNode };
 type State = { hasError: boolean; message: string };
@@ -58,9 +59,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 28 },
   card: { width: '100%', maxWidth: 360, backgroundColor: C.card, borderColor: C.border, borderWidth: 1, borderRadius: 16, padding: 20, gap: 10 },
-  title: { color: C.text, fontSize: 18, fontWeight: '800' },
-  body: { color: C.muted, fontSize: 13, lineHeight: 19 },
-  detail: { color: C.muted, fontSize: 11, fontStyle: 'italic', marginTop: 2 },
+  title: { color: C.text, fontSize: 18, fontWeight: '800', fontFamily: fonts.extrabold },
+  body: { color: C.muted, fontSize: 13, lineHeight: 19, fontFamily: fonts.regular },
+  detail: { color: C.muted, fontSize: 11, fontStyle: 'italic', marginTop: 2, fontFamily: fonts.regular },
   button: { backgroundColor: C.em, borderRadius: 12, paddingVertical: 13, alignItems: 'center', marginTop: 6 },
-  buttonText: { color: '#000', fontSize: 14, fontWeight: '800' },
+  buttonText: { color: '#000', fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold },
 });

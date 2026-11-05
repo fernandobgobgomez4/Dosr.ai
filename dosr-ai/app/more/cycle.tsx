@@ -12,6 +12,7 @@ import { Card, EmptyState, PrimaryButton, ScreenScroll, SectionLabel } from '../
 import { Icon } from '../../components/Icon';
 import { ListSkeleton } from '../../components/Skeleton';
 import { DatePickerField } from '../../components/DatePickerField';
+import { fonts } from '../../lib/theme';
 
 // Cycles can be planned ahead — let the picker reach a year into the future.
 const maxStartDate = () => {
@@ -200,18 +201,18 @@ export default function CycleScreen() {
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  name: { fontSize: 15, fontWeight: '800' },
-  sub: { fontSize: 11.5, marginTop: 2 },
+  name: { fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold },
+  sub: { fontSize: 11.5, marginTop: 2, fontFamily: fonts.regular },
   editBtn: { width: 36, height: 36, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 12, marginBottom: 10 },
-  dateLabel: { fontSize: 9, fontWeight: '700', letterSpacing: 1 },
-  dateValue: { fontSize: 13, fontWeight: '700', marginTop: 2 },
+  dateLabel: { fontSize: 9, fontWeight: '700', letterSpacing: 1, fontFamily: fonts.bold },
+  dateValue: { fontSize: 13, fontWeight: '700', marginTop: 2, fontFamily: fonts.bold },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 4 },
-  progressNote: { fontSize: 11.5, fontWeight: '600', marginTop: 7 },
+  progressNote: { fontSize: 11.5, fontWeight: '600', marginTop: 7, fontFamily: fonts.semibold },
   resetBtn: { borderWidth: 1, borderRadius: 9, paddingVertical: 12, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
-  resetText: { fontSize: 14, fontWeight: '700' },
-  notStarted: { fontSize: 12, lineHeight: 17 },
+  resetText: { fontSize: 14, fontWeight: '700', fontFamily: fonts.bold },
+  notStarted: { fontSize: 12, lineHeight: 17, fontFamily: fonts.regular },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' },
   editSheet: {
     borderTopLeftRadius: 24,
@@ -223,7 +224,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   grabber: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 10 },
-  editTitle: { fontSize: 16, fontWeight: '800', marginBottom: 2 },
-  fieldLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 14, fontSize: 14 },
+  editTitle: { fontSize: 16, fontWeight: '800', marginBottom: 2, fontFamily: fonts.extrabold },
+  fieldLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1, fontFamily: fonts.bold },
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 14, fontSize: 14, fontFamily: fonts.regular },
 });
