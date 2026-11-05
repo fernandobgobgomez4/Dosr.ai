@@ -11,23 +11,22 @@ import { useEffect, useRef, useState } from 'react';
 import { useAppData } from '../lib/AppDataContext';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { useNutrition } from '../lib/nutritionPlan';
-import { sessionBest1RM } from '../lib/lifts';
+import { LIFT_EXERCISES, sessionBest1RM, topSetOf, type LiftSession } from '../lib/lifts';
 import { localDateStr } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { isTourEventsActive } from '../lib/tourEvents';
-import { useCelebrate } from './Celebration';
-import type { IconName } from './Icon';
+import { useCelebrate, type MomentArt } from './Celebration';
 
 type Kind = 'meal' | 'workout' | 'pr' | 'protein';
 type Seen = { done: Partial<Record<Kind, string>>; paywallDay?: string };
 
-const MOMENTS: Record<Kind, { title: string; body: string; icon: IconName }> = {
-  meal: { title: 'First meal logged!', body: 'Every meal you log makes your targets smarter.', icon: 'flame' },
-  workout: { title: 'First workout in the books!', body: 'Day one is the hardest one. You did it.', icon: 'activity' },
-  pr: { title: 'New PR!', body: 'Stronger than you have ever been on this lift.', icon: 'star' },
-  protein: { title: 'Protein goal hit!', body: 'This is how muscle gets built. Do it again tomorrow.', icon: 'badge' },
+const MOMENTS: Record<Kind, { title: string; body: string; art: MomentArt; kicker: string }> = {
+  meal: { title: 'First meal logged!', body: 'Every meal you log makes your targets smarter.', art: 'eat', kicker: 'First meal' },
+  workout: { title: 'First workout in the books!', body: 'Day one is the hardest one. You did it.', art: 'jump', kicker: 'First workout' },
+  pr: { title: 'New PR!', body: 'Stronger than you have ever been on this lift.', art: 'flex', kicker: 'Personal record' },
+  protein: { title: 'Protein goal hit!', body: 'This is how muscle gets built. Do it again tomorrow.', art: 'belly-pat', kicker: 'Protein goal' },
 };
 
 // Wait out the launch (data hydrating and syncing is not the user doing something).
@@ -36,8 +35,8 @@ const SETTLE_MS = 4000;
 const PAYWALL_AFTER_MS = 3800;
 
 export function MilestoneMoments() {
-  const { nutritionLogs, liftSessions, hydrated } = useAppData();
-  const { eaten, targets } = useNutrition();
+  const { nutritionLogs, liftSessions, hydrated, unitSystem, customExercises } = useAppData();
+  const { eaten, targets, findFood } = useNutrition();
   const { isPaid, entitlementsKnown, presentPaywall, paywallVisible, welcomeVisible } = useRevenueCat();
   const celebrate = useCelebrate();
   const { userId, hydrated: userHydrated } = useLocalUserId();
@@ -55,12 +54,21 @@ export function MilestoneMoments() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
 
-  const fire = (kind: Kind) => {
+  // The number that earned it, on the card: it's about them, so it feels earned.
+  const kg = (v: number) => (unitSystem === 'imperial' ? `${Math.round(v * 2.20462)} lb` : `${Math.round(v * 10) / 10} kg`);
+  const liftName = (id: string) => [...LIFT_EXERCISES, ...(customExercises || [])].find((x) => x.id === id)?.l ?? 'Lift';
+  const liftStat = (s: LiftSession, prior?: number) => {
+    const top = topSetOf(s.sets);
+    if (!top || !top.weight) return liftName(s.exerciseId);
+    return prior ? `${liftName(s.exerciseId)} · ${kg(prior)} → ${kg(top.weight)}` : `${liftName(s.exerciseId)} · ${kg(top.weight)} × ${top.reps}`;
+  };
+
+  const fire = (kind: Kind, stat?: string) => {
     if (seen.done[kind]) return;
     const today = localDateStr();
     const m = MOMENTS[kind];
     haptic('success');
-    celebrate({ level: 'modal', title: m.title, body: m.body, icon: m.icon, confetti: true });
+    celebrate({ level: 'modal', big: true, title: m.title, body: m.body, art: m.art, kicker: m.kicker, stat, confetti: true });
     const paywall =
       entitlementsKnown && !isPaid && seen.paywallDay !== today && !isTourEventsActive() && !paywallVisible && !welcomeVisible;
     setSeen((s) => ({ done: { ...s.done, [kind]: today }, paywallDay: paywall ? today : s.paywallDay }));
@@ -77,7 +85,12 @@ export function MilestoneMoments() {
       base.current = { meals: nutritionLogs.length, lifts: new Set(liftSessions.map((s) => s.id)) };
       return;
     }
-    if (base.current.meals === 0 && nutritionLogs.length > 0 && nutritionLogs.length <= 6) fire('meal');
+    if (base.current.meals === 0 && nutritionLogs.length > 0 && nutritionLogs.length <= 6) {
+      const log = nutritionLogs[nutritionLogs.length - 1];
+      const food = log ? findFood(log.foodId) : undefined;
+      const p = food ? Math.round(food.p * (log.servings || 1)) : 0;
+      fire('meal', food ? `${food.name}${p ? ` · ${p} g protein` : ''}` : undefined);
+    }
     base.current.meals = nutritionLogs.length;
     // fire reads the latest state; only the count change matters here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -93,15 +106,23 @@ export function MilestoneMoments() {
     fresh.forEach((s) => known.add(s.id));
     if (fresh.length > 3) return; // a sync, not a log
     if (!hadAny) {
-      fire('workout');
+      fire('workout', liftStat(fresh[0]));
       return;
     }
-    const isPr = fresh.some((s) => {
+    const pr = fresh.find((s) => {
       const prior = liftSessions.filter((x) => x.exerciseId === s.exerciseId && !fresh.includes(x));
       const best = Math.max(0, ...prior.map((x) => sessionBest1RM(x.sets)));
       return best > 0 && sessionBest1RM(s.sets) > best;
     });
-    if (isPr) fire('pr');
+    if (pr) {
+      const priorTop = Math.max(
+        0,
+        ...liftSessions.filter((x) => x.exerciseId === pr.exerciseId && !fresh.includes(x)).map((x) => topSetOf(x.sets)?.weight ?? 0),
+      );
+      const now = topSetOf(pr.sets)?.weight ?? 0;
+      // "185 → 195 lb" when the weight went up; otherwise (more reps) the new top set.
+      fire('pr', liftStat(pr, now > priorTop && priorTop > 0 ? priorTop : undefined));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, liftSessions]);
 
@@ -110,7 +131,7 @@ export function MilestoneMoments() {
   useEffect(() => {
     if (!ready) return;
     const hit = targets.p > 0 && eaten.p >= targets.p;
-    if (wasHit.current === false && hit) fire('protein');
+    if (wasHit.current === false && hit) fire('protein', `Protein · ${Math.round(eaten.p)} / ${Math.round(targets.p)} g`);
     wasHit.current = hit;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, eaten.p, targets.p]);

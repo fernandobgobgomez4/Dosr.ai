@@ -12,11 +12,12 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import Animated, {
   Easing,
@@ -26,9 +27,13 @@ import Animated, {
   ZoomIn,
   interpolate,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
+  withDelay,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { ConfettiCannons } from './ConfettiCannons';
 import { useTheme } from '../lib/ThemeContext';
 import { Mascot } from './Mascot';
 import { Sparkles } from './Sparkles';
@@ -50,6 +55,19 @@ export type CelebrationEvent = {
   confetti?: boolean;
   dismissLabel?: string;
   duration?: number;
+  /** The big milestone card (11-05): bigger panda in a pose of its own, a kicker, the number that earned it, confetti cannons. */
+  big?: boolean;
+  art?: MomentArt;
+  kicker?: string;
+  stat?: string;
+};
+
+export type MomentArt = 'jump' | 'flex' | 'eat' | 'belly-pat';
+const MOMENT_ART: Record<MomentArt, number> = {
+  jump: require('../assets/mascot/jump.png'),
+  flex: require('../assets/mascot/flex.png'),
+  eat: require('../assets/mascot/eat.png'),
+  'belly-pat': require('../assets/mascot/belly-pat.png'),
 };
 
 type QueuedEvent = CelebrationEvent & { id: string; lifetime: number };
@@ -209,7 +227,8 @@ function CelebrationToast({
       </View>
 
       {/* Modal — one at a time, blocks input, confetti via Sparkles */}
-      {modalItem && (
+      {modalItem?.big && <BigMoment key={modalItem.id} item={modalItem} onDone={() => dismiss(modalItem.id)} />}
+      {modalItem && !modalItem.big && (
         <Animated.View entering={FadeIn} style={styles.modalBackdrop}>
           <Animated.View
             entering={ZoomIn}
@@ -245,7 +264,91 @@ function CelebrationToast({
   );
 }
 
+// The big milestone card. Everything about it says "this one counts": a kicker
+// pill, the panda springing up in his own pose with a ring of heat behind him,
+// the title popping a beat later, the user's own number, and paper confetti
+// across the whole screen on top of the burst.
+function BigMoment({ item, onDone }: { item: QueuedEvent; onDone: () => void }) {
+  const { colors } = useTheme();
+  const reduced = useReducedMotion();
+  const rise = useSharedValue(reduced ? 1 : 0);
+  const title = useSharedValue(reduced ? 1 : 0);
+  const ring = useSharedValue(0);
+  useEffect(() => {
+    if (reduced) return;
+    rise.value = withSpring(1, { damping: 9, stiffness: 140, mass: 0.7 });
+    title.value = withDelay(180, withSpring(1, { damping: 8, stiffness: 160, mass: 0.6 }));
+    ring.value = withDelay(260, withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic) }));
+  }, [reduced, rise, title, ring]);
+  const pandaStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(rise.value, [0, 0.4], [0, 1], 'clamp'),
+    transform: [{ translateY: interpolate(rise.value, [0, 1], [70, 0]) }, { scale: interpolate(rise.value, [0, 1], [0.6, 1]) }],
+  }));
+  const titleStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(title.value, [0, 0.4], [0, 1], 'clamp'),
+    transform: [{ scale: interpolate(title.value, [0, 1], [0.6, 1]) }],
+  }));
+  const ringStyle = useAnimatedStyle(() => ({
+    opacity: ring.value > 0 && ring.value < 1 ? 0.6 * (1 - ring.value) : 0,
+    transform: [{ scale: 0.6 + ring.value }],
+  }));
+  const confetti = ['#fbbf24', '#f59e0b', colors.em, '#a78bfa', '#ffffff', '#dc2626'];
+  return (
+    <Animated.View entering={FadeIn} style={[styles.modalBackdrop, { backgroundColor: 'rgba(0,0,0,0.88)' }]}>
+      <Animated.View
+        entering={reduced ? FadeIn : ZoomIn.springify().damping(12).stiffness(140)}
+        style={[styles.bigCard, { backgroundColor: colors.surface, borderColor: colors.emLine }]}
+      >
+        <View style={styles.confettiAnchor} pointerEvents="none">
+          <Sparkles count={40} duration={1800} colors={confetti} />
+        </View>
+        {!!item.kicker && (
+          <View style={[styles.kicker, { backgroundColor: colors.emDim, borderColor: colors.emLine }]}>
+            <Text style={[styles.kickerText, { color: colors.em }]}>{item.kicker}</Text>
+          </View>
+        )}
+        <View style={styles.bigArt}>
+          <Animated.View style={[styles.ring, { borderColor: colors.em }, ringStyle]} />
+          <Animated.View style={pandaStyle}>
+            <Image source={MOMENT_ART[item.art ?? 'jump']} style={{ width: 124, height: 124 }} resizeMode="contain" />
+          </Animated.View>
+        </View>
+        <Animated.Text style={[styles.bigTitle, { color: colors.white }, titleStyle]}>{item.title}</Animated.Text>
+        {!!item.stat && (
+          <View style={[styles.stat, { backgroundColor: colors.emDim, borderColor: colors.emLine }]}>
+            <Text style={[styles.statText, { color: colors.white }]}>{item.stat}</Text>
+          </View>
+        )}
+        {item.body ? <Text style={[styles.bigBody, { color: colors.mutedHi }]}>{item.body}</Text> : null}
+        <Pressable onPress={onDone} style={[styles.bigButton, { backgroundColor: colors.em }]}>
+          <Text style={styles.modalButtonText}>{item.dismissLabel || "Let's go"}</Text>
+        </Pressable>
+      </Animated.View>
+      <ConfettiCannons colors={confetti} />
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
+  bigCard: {
+    width: '88%',
+    maxWidth: 340,
+    borderWidth: 1.5,
+    borderRadius: 22,
+    paddingHorizontal: 22,
+    paddingTop: 22,
+    paddingBottom: 22,
+    alignItems: 'center',
+  },
+  kicker: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 4, marginBottom: 6 },
+  kickerText: { fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1.3, textTransform: 'uppercase' },
+  bigArt: { width: 150, height: 136, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  ring: { position: 'absolute', width: 120, height: 120, borderRadius: 60, borderWidth: 2 },
+  bigTitle: { fontSize: 30, lineHeight: 34, letterSpacing: -0.8, textAlign: 'center', fontFamily: fonts.extrabold, fontWeight: '800', marginBottom: 10 },
+  stat: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 10 },
+  statText: { fontSize: 15, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.2, textAlign: 'center' },
+  bigBody: { fontSize: 14, lineHeight: 20, textAlign: 'center', marginBottom: 18, fontFamily: fonts.regular },
+  bigButton: { alignSelf: 'stretch', borderRadius: 14, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
   root: { flex: 1 },
   inline: {
     position: 'absolute',
