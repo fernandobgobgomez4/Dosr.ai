@@ -49,10 +49,21 @@ Fernando wants numbers and track records, not trends. So:
 
 Plain English throughout: short sentences, no jargon without a quick explanation in brackets the first time. Fernando is learning; teach as you go.
 
-## 5. How to work
+## 5. Filter hard: quality over volume
+
+Fernando runs this while he works, so **take as long as you need**. A long, careful search is the point. What he cares about is the best information, filtered. Before anything goes into a file, it must pass all of these:
+- **Is it true?** Traced to a primary or reputable source, not a repost of a repost. If you can't verify a number, say so or leave it out.
+- **Does it apply to DOSR-AI?** A consumer health/fitness app with a solo founder, a small user base, Expo/React Native, iOS + Android. Drop advice that only works at Google scale or needs a 20-person team, unless it has a small-team version.
+- **Is it new?** Not already in the app or the vault research. Check before you write it.
+- **Is it specific?** Something that can be built or decided on. Cut anything vague.
+- **Is it worth it?** Weigh impact against effort and say so.
+
+Keep a short "Cut" list at the end of each file: notable claims or ideas you found and rejected, with one line on why (unverified, doesn't apply, already built, too vague). It shows the filtering happened.
+
+## 6. How to work
 
 - Work through the areas in order and save each file as you finish it, so nothing is lost if the session ends.
-- Work sequentially; do **not** launch parallel sub-agents (heavy parallel runs lock the account out).
+- **Be very sparing with sub-agents.** Do the research yourself, one area at a time. Use a sub-agent only when it clearly helps (for example, one focused deep-dive), never more than one at a time, and never a fan-out of many agents. Heavy parallel runs lock Fernando's account out; a long sequential search is fine.
 - Use web search and fetch for sources; read the codebase to check what DOSR-AI already does before calling anything "missing".
 - When done, commit the files on this branch (`git add docs/research && git commit -m "Research: premium app playbook"`). Do not push to or merge into any other branch, and do not touch `integration`.
 - End with a short message listing the top 5 moves and where each file is.
