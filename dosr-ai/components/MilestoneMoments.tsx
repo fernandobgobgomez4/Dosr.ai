@@ -5,7 +5,8 @@
 //   first meal logged · first workout logged · first PR · first protein goal hit
 //
 // The first DOSE has its own paywall (lib/useFirstDosePaywall.ts). Rules so it
-// never feels spammy: one milestone paywall per day at most, never for Pro,
+// never feels spammy: one automatic paywall a day (lib/autoPaywall.ts, shared
+// with the first-dose sheet), never for Pro,
 // never while another paywall or the Pro welcome is up, never during the tour.
 import { useEffect, useRef, useState } from 'react';
 import { useAppData } from '../lib/AppDataContext';
@@ -18,9 +19,10 @@ import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { isTourEventsActive } from '../lib/tourEvents';
 import { useCelebrate, type MomentArt } from './Celebration';
+import { useAutoPaywallBudget } from '../lib/autoPaywall';
 
 type Kind = 'meal' | 'workout' | 'pr' | 'protein';
-type Seen = { done: Partial<Record<Kind, string>>; paywallDay?: string };
+type Seen = { done: Partial<Record<Kind, string>> };
 
 const MOMENTS: Record<Kind, { title: string; body: string; art: MomentArt; kicker: string }> = {
   meal: { title: 'First meal logged!', body: 'Every meal you log makes your targets smarter.', art: 'eat', kicker: 'First meal' },
@@ -39,6 +41,8 @@ export function MilestoneMoments() {
   const { eaten, targets, findFood } = useNutrition();
   const { isPaid, entitlementsKnown, presentPaywall, paywallVisible, welcomeVisible } = useRevenueCat();
   const celebrate = useCelebrate();
+  // One automatic paywall a day, shared with the first-dose sheet.
+  const budget = useAutoPaywallBudget();
   const { userId, hydrated: userHydrated } = useLocalUserId();
   const [seen, setSeen, seenHydrated] = usePersistentState<Seen>(scopedKey('milestones', userId), { done: {} });
 
@@ -69,10 +73,10 @@ export function MilestoneMoments() {
     const m = MOMENTS[kind];
     haptic('success');
     celebrate({ level: 'modal', big: true, title: m.title, body: m.body, art: m.art, kicker: m.kicker, stat, confetti: true });
-    const paywall =
-      entitlementsKnown && !isPaid && seen.paywallDay !== today && !isTourEventsActive() && !paywallVisible && !welcomeVisible;
-    setSeen((s) => ({ done: { ...s.done, [kind]: today }, paywallDay: paywall ? today : s.paywallDay }));
+    const paywall = entitlementsKnown && !isPaid && budget.available && !isTourEventsActive() && !paywallVisible && !welcomeVisible;
+    setSeen((s) => ({ done: { ...s.done, [kind]: today } }));
     if (paywall) {
+      budget.spend();
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => presentPaywall(), PAYWALL_AFTER_MS);
     }

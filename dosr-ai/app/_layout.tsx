@@ -30,6 +30,8 @@ import { TourProvider, TourOverlay } from '../components/TourOverlay';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { MilestoneMoments } from '../components/MilestoneMoments';
 import { TrialReminderWatcher } from '../lib/trialReminder';
+import { ReminderAsk } from '../components/ReminderAsk';
+import { StreakGuard } from '../components/StreakGuard';
 import { Splash } from '../components/Splash';
 import { TabBar } from '../components/TabBar';
 import FirstDosePaywall from '../components/FirstDosePaywall';
@@ -326,6 +328,8 @@ function RootLayout() {
                           <RootPaywall />
                           <MilestoneMoments />
                           <TrialReminderWatcher />
+                          <ReminderAsk />
+                          <StreakGuard />
                           <UpdateNudge ready={splashDone} />
                           <StartupGate />
                           <LegacyDataMigration />

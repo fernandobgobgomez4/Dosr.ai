@@ -18,6 +18,7 @@ import { scopedKey, useLocalUserId } from './localUserId';
 import { usePersistentState } from './storage';
 import { useRevenueCat } from './RevenueCatContext';
 import { SHUTTER_LIFETIME } from '../components/ShutterToast';
+import { useAutoPaywallBudget } from './autoPaywall';
 
 // The first dose of the day gets the ring toast; the sheet slides up a beat
 // after it has left.
@@ -31,6 +32,8 @@ export function useFirstDosePaywall() {
     false,
   );
   const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
+  // Shared with the milestone moments: one automatic paywall a day.
+  const budget = useAutoPaywallBudget();
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
@@ -46,7 +49,9 @@ export function useFirstDosePaywall() {
     if (!hydrated || !userHydrated || !shownHydrated || shown) return;
     if (doses.length > 0) return;
     if (!entitlementsKnown || isPaid) return;
+    if (!budget.available) return; // a milestone paywall already showed today
     setShown(true);
+    budget.spend();
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => presentPaywall('first-dose'), AFTER_TOAST_MS);
   }, [
@@ -59,5 +64,6 @@ export function useFirstDosePaywall() {
     isPaid,
     setShown,
     presentPaywall,
+    budget,
   ]);
 }

@@ -184,7 +184,7 @@ export async function scheduleReminderPlan(
 export async function cancelDailyReminder(withSnooze = false): Promise<void> {
   try {
     const all = await Notifications.getAllScheduledNotificationsAsync();
-    const others = [PREFIX.water, PREFIX.vial, PREFIX.bp, PREFIX.trial];
+    const others = [PREFIX.water, PREFIX.vial, PREFIX.bp, PREFIX.trial, PREFIX.streak];
     await Promise.all(
       all
         .filter((n) => !others.some((p) => n.identifier.startsWith(p)))
