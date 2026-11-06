@@ -76,7 +76,10 @@ export function RedFlagSheet({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Modal visible animationType="fade" onRequestClose={() => setStage({ kind: 'list' })}>
+    // Same Modal settings as the list stage, so React keeps the one presented modal and
+    // only swaps its content (flipping `transparent` mid-presentation is unreliable on
+    // iOS). The care view paints its own opaque background.
+    <Modal visible transparent animationType="slide" onRequestClose={() => setStage({ kind: 'list' })}>
       <View style={[styles.care, { paddingTop: insets.top + 28, paddingBottom: insets.bottom + 20 }]}>
         {stage.kind === 'care' ? (
           <>

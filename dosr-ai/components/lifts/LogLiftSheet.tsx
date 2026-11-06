@@ -104,8 +104,11 @@ function CustomExerciseSheet({
     marginBottom: 6,
   };
 
+  // Drawn inside Log Lift's own Modal as a full-cover layer, not as a second
+  // <Modal>: iOS won't present a modal on top of an already-presented one, and
+  // a half-presented one swallows taps (the "stuck panel" bug, 11-06).
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 20 }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
@@ -313,7 +316,7 @@ function CustomExerciseSheet({
           </View>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </View>
   );
 }
 
@@ -758,7 +761,7 @@ export function LogLiftSheet({
   const stepTxt = { fontSize: 22, color: colors.white, fontFamily: fonts.bold, fontWeight: '700' as const };
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible transparent animationType="slide" onRequestClose={showCustom ? () => setShowCustom(false) : onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
