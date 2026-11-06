@@ -63,7 +63,7 @@ const HANDLED_TAPS = new Set<string>();
 export default function HomeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { doses, protocols, customCompounds, liftSessions } = useAppData();
+  const { doses, protocols, customCompounds, liftSessions, updateProtocol } = useAppData();
   const recordDose = useRecordDose();
   const showFirstDosePaywall = useFirstDosePaywall();
   const celebrate = useCelebrate();
@@ -160,14 +160,15 @@ export default function HomeScreen() {
 
   // The Mascot's Quick-Action FAB ("Log Dose") routes to / with ?openLog=1 so
   // the LogModal opens from anywhere. Clear the param after firing so it doesn't
-  // re-open on re-mount (e.g. tab switch + back).
-  const params = useLocalSearchParams<{ openLog?: string }>();
+  // re-open on re-mount (e.g. tab switch + back). Onboarding's last step adds
+  // &compound=<name> so the form opens on the first compound of their stack.
+  const params = useLocalSearchParams<{ openLog?: string; compound?: string }>();
   useEffect(() => {
     if (params.openLog === '1' && !showLog) {
-      openLog(null);
-      router.setParams({ openLog: undefined });
+      openLog(params.compound ? { compound: params.compound } : null);
+      router.setParams({ openLog: undefined, compound: undefined });
     }
-  }, [params.openLog, showLog, router]);
+  }, [params.openLog, params.compound, showLog, router]);
 
   // Persist a logged dose, then fire the mascot reaction + celebration tiers
   // the web build ran inside addDose (App.jsx.txt:18559) — kept here since the
@@ -186,6 +187,17 @@ export default function HomeScreen() {
 
     // The dose, plus its entry on the Sites map when a site was chosen.
     recordDose(dose);
+    // Onboarding saves the stack with blank doses (we never invent one). The first
+    // log of a compound fills its blank, so Home's next-dose card knows the amount.
+    const logged = `${dose.amount ?? ''}${dose.unit ?? ''}`.trim();
+    if (logged && dose.amount) {
+      (protocols || []).forEach((p) => {
+        if (!p.items.some((it) => it.compound === dose.peptide && !it.dose)) return;
+        updateProtocol(p.id, {
+          items: p.items.map((it) => (it.compound === dose.peptide && !it.dose ? { ...it, dose: logged } : it)),
+        });
+      });
+    }
     // GLP-1 mode: a one-tap check-in for the first 4 weeks, after Log Dose has closed.
     const custom = (customCompounds || []) as { name: string; cat?: string }[];
     if (isGlp1Name(dose.peptide, custom) && inGlp1CheckinWindow(doses || [], custom)) {
