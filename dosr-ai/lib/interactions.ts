@@ -469,7 +469,7 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
     sideEffects.push("Refer to the Library entries for each compound's individual safety profile.");
   }
 
-  const hasAAS = compoundData.some((c) => c.lib?.cat === 'aas');
+  const hasAAS = compoundData.some((c) => c.lib?.cat === 'steroid');
   const hasSARM = compoundData.some((c) => c.lib?.cat === 'sarm');
   const hasGLP1 = compoundData.some((c) => c.lib?.cat === 'glp1');
   const hasGH = compoundData.some(
