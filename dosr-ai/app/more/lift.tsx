@@ -31,10 +31,12 @@ import { rememberedBar, routeFor } from '../../lib/liftLoaders';
 import { LiftScrubChart } from '../../components/lifts/LiftScrubChart';
 import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
 import { useWinFeedback } from '../../components/winFeedback';
+import { useReviewPrompt } from '../../lib/reviewPrompt';
 
 type Range = '4w' | '3m' | 'all';
 
 export default function LiftDetailScreen() {
+  const askReview = useReviewPrompt();
   const { colors } = useTheme();
   const router = useRouter();
   const win = useWinFeedback();
@@ -111,6 +113,8 @@ export default function LiftDetailScreen() {
     setLogging(false);
     if (session.exerciseId === exercise.id && newBest > priorBest) {
       win.milestone({ title: 'New PR', body: `${exercise.l} · est. 1RM ${Math.round(toDisplay(newBest))} ${unit}`, pose: 'celebrating' });
+      // A real PR (beat an earlier best, not the first log): a happy moment to ask for a rating.
+      if (priorBest > 0) void askReview('pr');
     } else {
       win.small({ title: 'Lift logged', body: `${exercise.l} · ${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}` });
     }

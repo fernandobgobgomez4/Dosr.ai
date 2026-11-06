@@ -23,7 +23,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
 import { CARD_DEPTH } from '../lib/depth';
-import { fonts } from '../lib/theme';
+import { fonts, TEXT_SCALE_CAP } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { Icon } from './Icon';
 import { Bounce } from './Bounce';
@@ -259,7 +259,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
           showsVerticalScrollIndicator={false}
         >
           {/* Headline */}
-          <Text
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{
               fontSize: 27,
               fontWeight: '800',
@@ -270,7 +270,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
           >
             Track smarter with Pro
           </Text>
-          <Text
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{
               fontSize: 13.5,
               fontFamily: fonts.regular,
@@ -298,7 +298,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                 >
                   <Icon name="check" size={13} color={colors.em} strokeWidth={2.6} />
                 </View>
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     flex: 1,
                     fontSize: 14,
@@ -331,7 +331,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                   }}
                 >
                   <ActivityIndicator size="small" color={colors.muted} />
-                  <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.mutedHi }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.mutedHi }}>
                     Loading plans…
                   </Text>
                 </View>
@@ -352,7 +352,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                   gap: 10,
                 }}
               >
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: 13.5,
                     fontWeight: '700',
@@ -363,7 +363,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                 >
                   Plans couldn’t be loaded
                 </Text>
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: 12.5,
                     fontFamily: fonts.regular,
@@ -396,7 +396,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                   }}
                 >
                   {retrying && <ActivityIndicator size="small" color={colors.em} />}
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: 13,
                       fontWeight: '800',
@@ -440,7 +440,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
 
           {/* Inline error */}
           {!!error && (
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 marginTop: 16,
                 fontSize: 12.5,
@@ -481,7 +481,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
               }}
             >
               {(busy || showLoading) && <ActivityIndicator size="small" color={colors.muted} />}
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: 15,
                   fontWeight: '800',
@@ -502,7 +502,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
           )}
 
           {/* Small print */}
-          <Text
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{
               marginTop: 12,
               fontSize: 11,
@@ -528,7 +528,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
               justifyContent: 'center',
             }}
           >
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: 14,
                 fontWeight: '700',
@@ -556,7 +556,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
           }}
         >
           <Pressable onPress={() => openLegal(TERMS_URL)} hitSlop={10} style={{ paddingVertical: 6 }}>
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: 11.5,
                 fontWeight: '700',
@@ -568,9 +568,9 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
               Terms of Use
             </Text>
           </Pressable>
-          <Text style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.muted }}>·</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.muted }}>·</Text>
           <Pressable onPress={() => openLegal(PRIVACY_URL)} hitSlop={10} style={{ paddingVertical: 6 }}>
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: 11.5,
                 fontWeight: '700',
@@ -683,7 +683,7 @@ export function PlanOption({
 
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{
               fontSize: 15,
               fontWeight: '800',
@@ -705,7 +705,7 @@ export function PlanOption({
                 paddingHorizontal: 7,
               }}
             >
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: 9.5,
                   fontWeight: '800',
@@ -719,7 +719,7 @@ export function PlanOption({
             </View>
           )}
         </View>
-        <Text
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
           style={{
             fontSize: 12,
             fontFamily: fonts.mono,

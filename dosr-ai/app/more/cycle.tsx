@@ -2,7 +2,7 @@
 // Ported from the cycle-tracking fields the web build attached to protocols
 // (App.jsx.txt:4010+, ProtocolsScreen).
 import React, { useState } from 'react';
-import { Modal, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData, type Protocol } from '../../lib/AppDataContext';
@@ -143,6 +143,8 @@ function CycleCard({ stack }: { stack: Protocol }) {
       {/* Edit cycle — a bottom sheet like every other edit flow in the app
           (this was the one remaining centered form dialog). */}
       <Modal visible={editOpen} transparent animationType="slide" onRequestClose={() => setEditOpen(false)}>
+        {/* The number pad pushes the sheet up instead of covering the weeks box. */}
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={styles.backdrop} onPress={() => setEditOpen(false)}>
           <Pressable
             style={[styles.editSheet, { backgroundColor: colors.surface, borderColor: colors.border }]}
@@ -166,6 +168,7 @@ function CycleCard({ stack }: { stack: Protocol }) {
             <PrimaryButton label="Save" icon="check" onPress={saveEdit} />
           </Pressable>
         </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </Card>
   );

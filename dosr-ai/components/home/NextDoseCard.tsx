@@ -11,7 +11,7 @@ import { Icon } from '../Icon';
 import { BodyMap, useSitePositions } from '../BodyMap';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
-import { fonts, TYPE } from '../../lib/theme';
+import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useDepth } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { useRouter } from 'expo-router';
@@ -85,7 +85,7 @@ export function NextDoseCard({
         style={[styles.btn, { backgroundColor: colors.em }]}
       >
         <Icon name="plus" size={18} color={onAccent} strokeWidth={2.8} />
-        <Text style={[styles.btnLabel, { color: onAccent }]}>Log a dose</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.btnLabel, { color: onAccent }]}>Log a dose</Text>
       </Pressable>
     </View>
   );
@@ -93,7 +93,7 @@ export function NextDoseCard({
   const stacksLink = onStacks ? (
     <View ref={stacksRef} onLayout={onLayout} collapsable={false}>
       <Pressable onPress={onStacks} hitSlop={8} accessibilityRole="button" accessibilityLabel="Your stacks" style={styles.stacks}>
-        <Text style={[styles.stacksText, { color: colors.em }]}>Stacks</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.stacksText, { color: colors.em }]}>Stacks</Text>
         <Icon name="chevR" size={11} color={colors.em} />
       </Pressable>
     </View>
@@ -108,22 +108,22 @@ export function NextDoseCard({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           {when && (
             <View style={[styles.tile, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}>
-              <Text style={[styles.tileDay, { color: colors.em }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.tileDay, { color: colors.em }]}>
                 {when.toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase()}
               </Text>
-              <Text style={[styles.tileNum, { color: colors.white }]}>{when.getDate()}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.tileNum, { color: colors.white }]}>{when.getDate()}</Text>
             </View>
           )}
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={styles.head}>
-              <Text style={[TYPE.kicker, { color: colors.mutedHi }]}>{doneToday ? 'All done today' : 'No dose today'}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>{doneToday ? 'All done today' : 'No dose today'}</Text>
               {stacksLink}
             </View>
-            <Text style={[styles.compactLine, { color: colors.white }]} numberOfLines={1}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.compactLine, { color: colors.white }]} numberOfLines={1}>
               {upcoming ? `${upcoming.item.compound} ${upcoming.daysAway === 1 ? 'tomorrow' : `on ${upcoming.label}`}` : 'Nothing scheduled'}
             </Text>
             {upcoming && (
-              <Text style={[styles.sub, { color: colors.mutedHi, marginTop: 2 }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sub, { color: colors.mutedHi, marginTop: 2 }]}>
                 in {upcoming.daysAway} {upcoming.daysAway === 1 ? 'day' : 'days'}
               </Text>
             )}
@@ -137,21 +137,21 @@ export function NextDoseCard({
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
       <View style={styles.head}>
-        <Text style={[TYPE.kicker, { color: colors.em }]}>Next up</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.em }]}>Next up</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           {!!next.slot && next.slot !== 'anytime' && (
             <View style={[styles.chip, { backgroundColor: `${slotColor(next.slot)}1a`, borderColor: `${slotColor(next.slot)}33` }]}>
-              <Text style={[styles.chipText, { color: slotColor(next.slot) }]}>{next.slot}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipText, { color: slotColor(next.slot) }]}>{next.slot}</Text>
             </View>
           )}
           {stacksLink}
         </View>
       </View>
-      <Text style={[styles.big, { color: colors.white }]} numberOfLines={1}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.big, { color: colors.white }]} numberOfLines={1}>
         {next.compound}
       </Text>
       {next.dose ? (
-        <Text style={[styles.sub, { color: colors.mutedHi }]} numberOfLines={1}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sub, { color: colors.mutedHi }]} numberOfLines={1}>
           {[vial ? `${vial.dose} ${vial.doseUnit}` : next.dose, vial ? `vial · ${left(vial)} left` : next.stackName].filter(Boolean).join(' · ')}
         </Text>
       ) : (
@@ -163,7 +163,7 @@ export function NextDoseCard({
           }}
           hitSlop={8}
         >
-          <Text style={[styles.sub, { color: colors.amber }]} numberOfLines={1}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sub, { color: colors.amber }]} numberOfLines={1}>
             Set your dose ›
           </Text>
         </Pressable>
@@ -175,12 +175,12 @@ export function NextDoseCard({
             <BodyMap view={site.view} gender={gender} sites={sites} statuses={statuses} selectedId={site.id} height={112} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={[TYPE.kicker, { color: colors.mutedHi, fontSize: 9, fontFamily: fonts.regular }]}>Next site</Text>
-            <Text style={[styles.siteName, { color: colors.white }]} numberOfLines={2}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi, fontSize: 9, fontFamily: fonts.regular }]}>Next site</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.siteName, { color: colors.white }]} numberOfLines={2}>
               {site.name}
             </Text>
             {stat && (
-              <Text style={[styles.siteState, { color: SITE_STATE_COLOR[stat.state] }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.siteState, { color: SITE_STATE_COLOR[stat.state] }]}>
                 {SITE_STATE_LABEL[stat.state]}
                 {stat.daysAgo != null && stat.state !== 'today' ? ` · rested ${stat.daysAgo} d` : ''}
               </Text>

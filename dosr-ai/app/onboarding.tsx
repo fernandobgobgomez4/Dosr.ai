@@ -320,9 +320,12 @@ export default function Onboarding() {
         ? { title: 'Log your first meal', sub: 'Snap it, scan it or type it', to: '/more/food' }
         : stack[0]
           ? {
-              title: `Set your ${stack[0]} dose`,
-              sub: mixes === 'yes' ? 'The calculator does the draw for you' : 'Then log it, and the site rotation starts',
-              to: '/more/stacks',
+              // Their first log, not a settings screen: the first dose also fills Stack 1's blank amount.
+              title: `Log your last ${stack[0]} dose`,
+              sub: mixes === 'yes'
+                ? 'Today or earlier. The calculator does the draw for you'
+                : 'Today or earlier. Your streak and site rotation start here',
+              to: { pathname: '/', params: { openLog: '1', compound: stack[0] } },
             }
           : { title: 'Log your first dose', sub: 'The calculator does the draw for you', to: '/?openLog=1' };
 

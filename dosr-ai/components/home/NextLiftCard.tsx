@@ -13,7 +13,7 @@ import { Pressable } from '../Pressable';
 import { LogLiftSheet } from '../lifts/LogLiftSheet';
 import { useWinFeedback } from '../winFeedback';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TYPE } from '../../lib/theme';
+import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useDepth } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
@@ -55,9 +55,9 @@ export function NextLiftCard() {
   return (
     <View style={[styles.card, depth.card, { borderColor: colors.border }]}>
       <View style={styles.head}>
-        <Text style={[TYPE.kicker, { color: colors.em }]}>{plan?.after === null ? 'Lift · today' : 'Lift · next in your split'}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.em }]}>{plan?.after === null ? 'Lift · today' : 'Lift · next in your split'}</Text>
         {plan?.after && (
-          <Text style={[styles.mono, { color: colors.mutedHi }]}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.mutedHi }]}>
             after {DAY_NAME[plan.after.cat] ?? plan.after.cat} · {weekday(plan.after.date)}
           </Text>
         )}
@@ -65,16 +65,16 @@ export function NextLiftCard() {
 
       {!plan ? (
         <>
-          <Text style={[styles.big, { color: colors.white }]}>Log your first lift</Text>
-          <Text style={[styles.sub, { color: colors.mutedHi }]}>Your split shows up here once you&apos;ve logged a few days</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.big, { color: colors.white }]}>Log your first lift</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sub, { color: colors.mutedHi }]}>Your split shows up here once you&apos;ve logged a few days</Text>
           <Pressable onPress={() => open()} style={[styles.first, { backgroundColor: colors.em }]}>
-            <Text style={[styles.firstText, { color: onAccent }]}>Log a lift</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.firstText, { color: onAccent }]}>Log a lift</Text>
           </Pressable>
         </>
       ) : (
         <>
-          <Text style={[styles.big, { color: colors.white }]}>{DAY_NAME[plan.cat] ?? plan.cat} day</Text>
-          <Text style={[styles.sub, { color: colors.mutedHi }]}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.big, { color: colors.white }]}>{DAY_NAME[plan.cat] ?? plan.cat} day</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sub, { color: colors.mutedHi }]}>
             {plan.from ? `last ${(DAY_NAME[plan.cat] ?? plan.cat).toLowerCase()} day: ${weekday(plan.from)} · ${plan.lifts.length} ${plan.lifts.length === 1 ? 'lift' : 'lifts'}` : 'pick your lifts'}
           </Text>
           <View style={styles.rows}>
@@ -90,21 +90,21 @@ export function NextLiftCard() {
                 ]}
               >
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={[styles.name, { color: colors.white }]} numberOfLines={1}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.name, { color: colors.white }]} numberOfLines={1}>
                     {l.ex.l}
                   </Text>
                   {l.last && (
-                    <Text style={[styles.last, { color: colors.mutedHi }]} numberOfLines={1}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.last, { color: colors.mutedHi }]} numberOfLines={1}>
                       last time: {l.last.weight > 0 ? `${show(l.last.weight)} ${unit}` : 'body'} × {l.last.reps} · {l.sets} {l.sets === 1 ? 'set' : 'sets'}
                     </Text>
                   )}
                 </View>
-                <Text style={[styles.go, { color: l.doneToday ? colors.emHi : colors.em }]}>{l.doneToday ? '✓ Logged' : 'Log ›'}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.go, { color: l.doneToday ? colors.emHi : colors.em }]}>{l.doneToday ? '✓ Logged' : 'Log ›'}</Text>
               </Pressable>
             ))}
           </View>
           <Pressable onPress={() => open()} hitSlop={8} style={{ alignSelf: 'flex-start', marginTop: 10 }}>
-            <Text style={[styles.link, { color: colors.em }]}>Pick another lift ›</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.link, { color: colors.em }]}>Pick another lift ›</Text>
           </Pressable>
         </>
       )}

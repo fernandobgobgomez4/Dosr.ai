@@ -33,7 +33,7 @@ import { Icon, type IconName } from './Icon';
 import { PlanOption, PlanSkeleton, PRIVACY_URL, TERMS_URL } from './Paywall';
 import { useTheme } from '../lib/ThemeContext';
 import { CARD_DEPTH } from '../lib/depth';
-import { ACCENTS, fonts } from '../lib/theme';
+import { ACCENTS, fonts, TEXT_SCALE_CAP } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { TRIAL_REMINDER_TITLE, trialReminderBody } from '../lib/trialReminder';
 import { hasNotificationPermission, requestNotificationPermission } from '../lib/notifications';
@@ -294,7 +294,7 @@ export default function FirstDosePaywall({
         >
           {/* Headline */}
           <View>
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: 27,
                 fontWeight: '800',
@@ -305,7 +305,7 @@ export default function FirstDosePaywall({
             >
               {stepped ? 'Pick your plan.' : 'Keep all of it.'}
             </Text>
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: 13.5,
                 fontFamily: fonts.regular,
@@ -355,7 +355,7 @@ export default function FirstDosePaywall({
                   paddingHorizontal: 6,
                 }}
               >
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: 8.5,
                     fontWeight: '800',
@@ -398,12 +398,12 @@ export default function FirstDosePaywall({
               enter={enter}
               colors={colors}
               kicker={
-                <Text style={[kicker, { color: colors.em }]}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { color: colors.em }]}>
                   ENTRY #1{entry?.time ? ` · ${time12(entry.time)}` : ''}
                 </Text>
               }
             >
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: 15,
                   fontWeight: '800',
@@ -416,7 +416,7 @@ export default function FirstDosePaywall({
               >
                 {entry?.peptide ?? 'Your first log'}
                 {doseLine ? (
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{ fontSize: 12, fontFamily: fonts.mono, fontWeight: '700', color: colors.em }}
                   >
                     {'  '}
@@ -424,10 +424,10 @@ export default function FirstDosePaywall({
                   </Text>
                 ) : null}
               </Text>
-              {!!entryMeta && <Text style={[kicker, { letterSpacing: 0.6 }]}>{entryMeta}</Text>}
+              {!!entryMeta && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { letterSpacing: 0.6 }]}>{entryMeta}</Text>}
             </Stop>
             <Stop node="tick" dashed delay={525} enter={enter} colors={colors} kicker={null}>
-              <Text style={[kicker, { color: colors.muted, letterSpacing: 0.6 }]}>ENTRIES #2 → #30</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { color: colors.muted, letterSpacing: 0.6 }]}>ENTRIES #2 → #30</Text>
             </Stop>
             <Stop
               node="gate"
@@ -435,9 +435,9 @@ export default function FirstDosePaywall({
               delay={610}
               enter={enter}
               colors={colors}
-              kicker={<Text style={kicker}>DAY 30 · {cutoff.toUpperCase()}</Text>}
+              kicker={<Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>DAY 30 · {cutoff.toUpperCase()}</Text>}
             >
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: 13.5,
                   fontWeight: '800',
@@ -449,7 +449,7 @@ export default function FirstDosePaywall({
               >
                 Free stops here.
               </Text>
-              <Text style={[kicker, { color: colors.em, fontWeight: '700', letterSpacing: 0.6, fontFamily: fonts.bold }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { color: colors.em, fontWeight: '700', letterSpacing: 0.6, fontFamily: fonts.bold }]}>
                 PRO KEEPS GOING
               </Text>
             </Stop>
@@ -474,7 +474,7 @@ export default function FirstDosePaywall({
                   }}
                 >
                   <ActivityIndicator size="small" color={colors.muted} />
-                  <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.mutedHi }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.mutedHi }}>
                     Loading plans…
                   </Text>
                 </View>
@@ -494,7 +494,7 @@ export default function FirstDosePaywall({
                   gap: 10,
                 }}
               >
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: 13.5,
                     fontWeight: '700',
@@ -505,7 +505,7 @@ export default function FirstDosePaywall({
                 >
                   Plans couldn’t be loaded
                 </Text>
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: 12.5,
                     fontFamily: fonts.regular,
@@ -541,7 +541,7 @@ export default function FirstDosePaywall({
                   }}
                 >
                   {pw.retrying && <ActivityIndicator size="small" color={colors.em} />}
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}
                   >
                     {pw.retrying ? 'Retrying…' : 'Retry'}
@@ -581,7 +581,7 @@ export default function FirstDosePaywall({
           </View>
 
           {!!pw.error && (
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: 12.5,
                 fontWeight: '600',
@@ -606,7 +606,7 @@ export default function FirstDosePaywall({
             hitSlop={6}
             style={{ paddingVertical: 10, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.mutedHi }}
             >
               {pw.restoring ? 'Restoring…' : 'Restore Purchases'}
@@ -638,7 +638,7 @@ export default function FirstDosePaywall({
                 }}
               >
                 {(pw.busy || pw.showLoading) && <ActivityIndicator size="small" color={colors.muted} />}
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: 15,
                     fontWeight: '800',
@@ -652,7 +652,7 @@ export default function FirstDosePaywall({
                 </Text>
               </Bounce>
             )}
-            <Text style={{ fontSize: 11, fontFamily: fonts.regular, color: colors.muted, textAlign: 'center', lineHeight: 15.5 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11, fontFamily: fonts.regular, color: colors.muted, textAlign: 'center', lineHeight: 15.5 }}>
               {pw.trialDays && pw.selectedPriceStr
                 ? `You'll be charged ${pw.selectedPriceStr} on ${chargeDay} unless you cancel before. Cancel anytime in Settings. Auto-renews until canceled.`
                 : 'Cancel anytime in Settings. Auto-renews until canceled.'}
@@ -676,7 +676,7 @@ export default function FirstDosePaywall({
           }}
         >
           <Pressable onPress={() => openLegal(TERMS_URL)} hitSlop={10} style={{ paddingVertical: 6 }}>
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: 11.5,
                 fontWeight: '700',
@@ -688,9 +688,9 @@ export default function FirstDosePaywall({
               Terms of Use
             </Text>
           </Pressable>
-          <Text style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.muted }}>·</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.muted }}>·</Text>
           <Pressable onPress={() => openLegal(PRIVACY_URL)} hitSlop={10} style={{ paddingVertical: 6 }}>
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: 11.5,
                 fontWeight: '700',
@@ -746,8 +746,8 @@ function TrialHeader({ colors, tone, step, onBack, onClose }: { colors: Colors; 
               <Icon name="chevL" size={14} color={tone.body} strokeWidth={2.4} />
             </Pressable>
           )}
-          <Text style={{ fontSize: 13, fontFamily: fonts.semibold, fontWeight: '600', color: tone.title, letterSpacing: -0.1 }}>
-            DOSR <Text style={{ color: colors.em }}>Pro</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, fontFamily: fonts.semibold, fontWeight: '600', color: tone.title, letterSpacing: -0.1 }}>
+            DOSR <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em }}>Pro</Text>
           </Text>
         </View>
         <Pressable onPress={onClose} hitSlop={16} accessibilityLabel="Close" style={circle}>
@@ -766,9 +766,9 @@ function TrialHeader({ colors, tone, step, onBack, onClose }: { colors: Colors; 
 function StepTitle({ tone, colors, eyebrow, title, lead, enter }: { tone: Tone; colors: Colors; eyebrow: string; title: string; lead: string; enter: StepKit['enter'] }) {
   return (
     <Animated.View entering={enter(0)}>
-      <Text style={{ fontSize: 12, fontFamily: fonts.medium, fontWeight: '500', color: colors.em, letterSpacing: 0.1 }}>{eyebrow}</Text>
-      <Text style={{ fontSize: 31, lineHeight: 35, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -1, color: tone.title, marginTop: 6 }}>{title}</Text>
-      <Text style={{ fontSize: 15, lineHeight: 22, fontFamily: fonts.regular, color: tone.body, marginTop: 10, maxWidth: 320 }}>{lead}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, fontFamily: fonts.medium, fontWeight: '500', color: colors.em, letterSpacing: 0.1 }}>{eyebrow}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 31, lineHeight: 35, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -1, color: tone.title, marginTop: 6 }}>{title}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 15, lineHeight: 22, fontFamily: fonts.regular, color: tone.body, marginTop: 10, maxWidth: 320 }}>{lead}</Text>
     </Animated.View>
   );
 }
@@ -793,9 +793,9 @@ function CtaFoot({ colors, tone, label, note, onPress, disabled, busy, children 
         }}
       >
         {busy && <ActivityIndicator size="small" color="#04110b" />}
-        <Text style={{ fontSize: 16, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.2, color: disabled ? tone.quiet : '#04110b' }}>{label}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 16, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.2, color: disabled ? tone.quiet : '#04110b' }}>{label}</Text>
       </Bounce>
-      {!!note && <Text style={{ fontSize: 12, lineHeight: 17, fontFamily: fonts.regular, color: tone.quiet, textAlign: 'center' }}>{note}</Text>}
+      {!!note && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, lineHeight: 17, fontFamily: fonts.regular, color: tone.quiet, textAlign: 'center' }}>{note}</Text>}
       {children}
     </View>
   );
@@ -825,22 +825,22 @@ function TrialSafetyStep({ colors, tone, enter, days, zero, onNext }: { colors: 
         />
         <Animated.View entering={enter(120)}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
-            <Text style={{ fontSize: 56, lineHeight: 60, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -2.5, color: tone.title, fontVariant: ['tabular-nums'] }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 56, lineHeight: 60, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -2.5, color: tone.title, fontVariant: ['tabular-nums'] }}>
               {whole}
-              <Text style={{ fontSize: 28, letterSpacing: -1, color: tone.quiet }}>{cents}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 28, letterSpacing: -1, color: tone.quiet }}>{cents}</Text>
             </Text>
             <View style={{ paddingBottom: 9 }}>
-              <Text style={{ fontSize: 14, fontFamily: fonts.semibold, fontWeight: '600', color: colors.em }}>due today</Text>
-              <Text style={{ fontSize: 14, fontFamily: fonts.regular, color: tone.body }}>nothing to pay now</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 14, fontFamily: fonts.semibold, fontWeight: '600', color: colors.em }}>due today</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 14, fontFamily: fonts.regular, color: tone.body }}>nothing to pay now</Text>
             </View>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
             <Icon name="bell" size={14} color={colors.em} strokeWidth={2.4} />
-            <Text style={{ fontSize: 13, fontFamily: fonts.regular, color: tone.body }}>We&apos;ll remind you two days before it ends.</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, fontFamily: fonts.regular, color: tone.body }}>We&apos;ll remind you two days before it ends.</Text>
           </View>
         </Animated.View>
         <Animated.View entering={enter(240)}>
-          <Text style={{ fontSize: 12, fontFamily: fonts.medium, fontWeight: '500', color: tone.quiet, marginBottom: 10 }}>What you get</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, fontFamily: fonts.medium, fontWeight: '500', color: tone.quiet, marginBottom: 10 }}>What you get</Text>
           <View style={{ backgroundColor: tone.surface, borderWidth: 1, borderColor: tone.hair, borderRadius: 18, overflow: 'hidden' }}>
             {rows.map((r, i) => (
               <View key={r.title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 16, borderTopWidth: i ? 1 : 0, borderTopColor: tone.hair }}>
@@ -848,13 +848,13 @@ function TrialSafetyStep({ colors, tone, enter, days, zero, onNext }: { colors: 
                   <Icon name={r.icon} size={18} color={r.lit ? colors.em : tone.body} strokeWidth={2} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ fontSize: 15, fontFamily: fonts.semibold, fontWeight: '600', color: tone.title, letterSpacing: -0.2 }}>{r.title}</Text>
-                  <Text style={{ fontSize: 13, lineHeight: 18, fontFamily: fonts.regular, color: tone.body, marginTop: 2 }}>{r.line}</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 15, fontFamily: fonts.semibold, fontWeight: '600', color: tone.title, letterSpacing: -0.2 }}>{r.title}</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, lineHeight: 18, fontFamily: fonts.regular, color: tone.body, marginTop: 2 }}>{r.line}</Text>
                 </View>
               </View>
             ))}
           </View>
-          <Text style={{ fontSize: 12.5, lineHeight: 18, fontFamily: fonts.regular, color: tone.quiet, marginTop: 10, marginHorizontal: 2 }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, lineHeight: 18, fontFamily: fonts.regular, color: tone.quiet, marginTop: 10, marginHorizontal: 2 }}>
             Also included: AI meal plans, unlimited stacks, accent colors and CSV export.
           </Text>
         </Animated.View>
@@ -899,16 +899,16 @@ function TrialReminderStep({ colors, tone, light, enter, days, onNext }: { color
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 5 }}>
             <Image source={require('../assets/images/icon.png')} style={{ width: 20, height: 20, borderRadius: 5 }} />
-            <Text style={{ flex: 1, fontSize: 12.5, fontFamily: fonts.medium, fontWeight: '500', color: light ? '#6b6b72' : '#b4b4bc', letterSpacing: 0.2 }}>DOSR-AI</Text>
-            <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: light ? '#8a8a90' : '#8e8e98' }}>{remindDay}, 9:00 AM</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: 12.5, fontFamily: fonts.medium, fontWeight: '500', color: light ? '#6b6b72' : '#b4b4bc', letterSpacing: 0.2 }}>DOSR-AI</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, fontFamily: fonts.regular, color: light ? '#8a8a90' : '#8e8e98' }}>{remindDay}, 9:00 AM</Text>
           </View>
-          <Text style={{ fontSize: 15, fontFamily: fonts.semibold, fontWeight: '600', color: light ? '#111' : '#fff', letterSpacing: -0.2 }}>{TRIAL_REMINDER_TITLE}</Text>
-          <Text style={{ fontSize: 14, lineHeight: 19, fontFamily: fonts.regular, color: light ? '#333' : '#e4e4e7', marginTop: 2 }}>{trialReminderBody(chargeDay)}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 15, fontFamily: fonts.semibold, fontWeight: '600', color: light ? '#111' : '#fff', letterSpacing: -0.2 }}>{TRIAL_REMINDER_TITLE}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 14, lineHeight: 19, fontFamily: fonts.regular, color: light ? '#333' : '#e4e4e7', marginTop: 2 }}>{trialReminderBody(chargeDay)}</Text>
         </Animated.View>
         <Animated.View entering={enter(260)}>
           {line.map((r, i) => (
             <View key={r.title} style={{ flexDirection: 'row', gap: 12, paddingBottom: i < line.length - 1 ? 20 : 0 }}>
-              <Text style={{ width: 58, fontSize: 13, fontFamily: fonts.medium, fontWeight: '500', color: tone.body, paddingTop: 1, fontVariant: ['tabular-nums'] }}>{r.when}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ width: 58, fontSize: 13, fontFamily: fonts.medium, fontWeight: '500', color: tone.body, paddingTop: 1, fontVariant: ['tabular-nums'] }}>{r.when}</Text>
               <View style={{ width: 16, alignItems: 'center' }}>
                 {i < line.length - 1 && <View style={{ position: 'absolute', top: 14, bottom: -18, width: 1, backgroundColor: tone.hair }} />}
                 <View
@@ -924,8 +924,8 @@ function TrialReminderStep({ colors, tone, light, enter, days, onNext }: { color
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 15, fontFamily: fonts.semibold, fontWeight: '600', color: tone.title, letterSpacing: -0.2 }}>{r.title}</Text>
-                <Text style={{ fontSize: 13, lineHeight: 18, fontFamily: fonts.regular, color: tone.body, marginTop: 2 }}>{r.sub}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 15, fontFamily: fonts.semibold, fontWeight: '600', color: tone.title, letterSpacing: -0.2 }}>{r.title}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, lineHeight: 18, fontFamily: fonts.regular, color: tone.body, marginTop: 2 }}>{r.sub}</Text>
               </View>
             </View>
           ))}
@@ -969,12 +969,12 @@ function PlanCard({ colors, tone, title, line, save, selected, onPress }: { colo
         {selected && <Icon name="check" size={12} color="#04110b" strokeWidth={3} />}
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={{ fontSize: 16, fontFamily: fonts.semibold, fontWeight: '600', color: tone.title, letterSpacing: -0.2 }}>{title}</Text>
-        <Text style={{ fontSize: 13, fontFamily: fonts.regular, color: tone.body, marginTop: 3, fontVariant: ['tabular-nums'] }}>{line}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 16, fontFamily: fonts.semibold, fontWeight: '600', color: tone.title, letterSpacing: -0.2 }}>{title}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, fontFamily: fonts.regular, color: tone.body, marginTop: 3, fontVariant: ['tabular-nums'] }}>{line}</Text>
       </View>
       {!!save && (
         <View style={{ backgroundColor: colors.emDim, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 9 }}>
-          <Text style={{ fontSize: 11.5, fontFamily: fonts.semibold, fontWeight: '600', color: colors.em }}>{save}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5, fontFamily: fonts.semibold, fontWeight: '600', color: colors.em }}>{save}</Text>
         </View>
       )}
     </Bounce>
@@ -1008,13 +1008,13 @@ function TrialPlansStep({
   const per = pw.plan === 'annual' ? 'a year' : 'a month';
   const sumRow = (label: string, value: string, hi?: boolean, first?: boolean) => (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 11, paddingHorizontal: 2, borderTopWidth: first ? 0 : 1, borderTopColor: tone.hair }}>
-      <Text style={{ fontSize: 14, fontFamily: fonts.regular, color: tone.body }}>{label}</Text>
-      <Text style={{ fontSize: 14, fontFamily: fonts.semibold, fontWeight: '600', color: hi ? colors.em : tone.title, fontVariant: ['tabular-nums'] }}>{value}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 14, fontFamily: fonts.regular, color: tone.body }}>{label}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 14, fontFamily: fonts.semibold, fontWeight: '600', color: hi ? colors.em : tone.title, fontVariant: ['tabular-nums'] }}>{value}</Text>
     </View>
   );
   const link = (label: string, onPress: () => void) => (
     <Pressable onPress={onPress} hitSlop={10} style={{ paddingVertical: 4 }}>
-      <Text style={{ fontSize: 12, fontFamily: fonts.medium, fontWeight: '500', color: tone.body }}>{label}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, fontFamily: fonts.medium, fontWeight: '500', color: tone.body }}>{label}</Text>
     </Pressable>
   );
   return (
@@ -1064,7 +1064,7 @@ function TrialPlansStep({
             {sumRow('Reminder', notifOk === false ? 'Notifications are off' : remindDay)}
           </Animated.View>
         )}
-        {!!pw.error && <Text style={{ fontSize: 13, fontFamily: fonts.regular, color: colors.red ?? '#ef4444', textAlign: 'center' }}>{pw.error}</Text>}
+        {!!pw.error && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, fontFamily: fonts.regular, color: colors.red ?? '#ef4444', textAlign: 'center' }}>{pw.error}</Text>}
       </ScrollView>
       <CtaFoot
         colors={colors}
@@ -1106,7 +1106,7 @@ function ProTiles({ colors, accentKey, enter, kicker }: StepKit) {
         <Dash text="What Pro opens" colors={colors} accent />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.borderHi }} />
-          <Text style={[kicker, { fontSize: 9, color: colors.muted, fontFamily: fonts.regular }]}>FREE</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { fontSize: 9, color: colors.muted, fontFamily: fonts.regular }]}>FREE</Text>
           <View
             style={{
               width: 8,
@@ -1116,7 +1116,7 @@ function ProTiles({ colors, accentKey, enter, kicker }: StepKit) {
               marginLeft: 6,
             }}
           />
-          <Text style={[kicker, { fontSize: 9, color: colors.muted, fontFamily: fonts.regular }]}>PRO</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { fontSize: 9, color: colors.muted, fontFamily: fonts.regular }]}>PRO</Text>
         </View>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -1141,7 +1141,7 @@ function ProTiles({ colors, accentKey, enter, kicker }: StepKit) {
             <View style={{ height: 40, justifyContent: 'center' }}>
               <TileArt tile={key} colors={colors} accentKey={accentKey} />
             </View>
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: 11.5,
                 fontWeight: '700',
@@ -1154,10 +1154,10 @@ function ProTiles({ colors, accentKey, enter, kicker }: StepKit) {
               {title}
             </Text>
             <View>
-              <Text style={[kicker, { fontSize: 8.5, letterSpacing: 0.4, color: colors.muted, fontFamily: fonts.regular }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { fontSize: 8.5, letterSpacing: 0.4, color: colors.muted, fontFamily: fonts.regular }]}>
                 {free}
               </Text>
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={[
                   kicker,
                   { fontSize: 8.5, letterSpacing: 0.4, color: colors.em, fontWeight: '700', fontFamily: fonts.bold },
@@ -1189,7 +1189,7 @@ function Dash({
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1 }}>
       <View style={{ width: 14, height: 2, borderRadius: 1, backgroundColor: colors.em }} />
-      <Text
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
         numberOfLines={1}
         style={{
           fontSize: small ? 9.5 : 10.5,
@@ -1263,7 +1263,7 @@ function MarkerRow({
       }}
     >
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
           style={{
             fontSize: 12.5,
             fontWeight: '700',
@@ -1311,21 +1311,21 @@ function MarkerRow({
           />
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
-          <Text style={{ fontSize: 9, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>
             {min}
           </Text>
-          <Text style={{ fontSize: 9, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>
             {max} {unit}
           </Text>
         </View>
       </View>
       <View style={{ alignItems: 'flex-end', flexShrink: 0, minWidth: 56 }}>
-        <Text
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
           style={{ fontSize: 14, fontWeight: '800', color, fontFamily: fonts.mono, letterSpacing: -0.28 }}
         >
           {value}
         </Text>
-        <Text
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
           style={{
             fontSize: 8,
             color: colors.mutedHi,

@@ -9,7 +9,7 @@ import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native
 import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TYPE } from '../../lib/theme';
+import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { BP_TONE, bpCategory, useBloodPressure, type BPEntry } from '../../lib/bloodPressure';
@@ -42,7 +42,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
       }}
       style={[styles.btn, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}
     >
-      <Text style={[styles.btnText, { color: colors.em }]}>{label}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.btnText, { color: colors.em }]}>{label}</Text>
     </Pressable>
   );
   const sep = { borderTopWidth: 1, borderTopColor: colors.border };
@@ -50,8 +50,8 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
   const bpRow = (
     <Pressable onPress={onLogBP} feel="none" style={[styles.row, sep]}>
       <View style={{ flex: 1 }}>
-        <Text style={[styles.t, { color: colors.white }]}>{latest ? `Blood pressure ${latest.sys}/${latest.dia}` : 'Blood pressure'}</Text>
-        <Text style={[styles.s, { color: latest ? BP_TONE[bpCategory(latest.sys, latest.dia).tone] : colors.mutedHi }]}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>{latest ? `Blood pressure ${latest.sys}/${latest.dia}` : 'Blood pressure'}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: latest ? BP_TONE[bpCategory(latest.sys, latest.dia).tone] : colors.mutedHi }]}>
           {latest ? `${bpCategory(latest.sys, latest.dia).label} · ${daysAgo(latest.date) === 0 ? 'today' : `${daysAgo(latest.date)}d ago`}` : 'Weekly is enough · not logged yet'}
         </Text>
       </View>
@@ -61,10 +61,10 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
 
   const labsLine = labs && (
     <>
-      <Text style={[styles.title, { color: labs.days < 0 ? colors.amber : colors.white }]}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: labs.days < 0 ? colors.amber : colors.white }]}>
         {labs.label} {labs.days < 0 ? `${-labs.days} days past due` : labs.days === 0 ? 'due today' : `in ${labs.days} days`}
       </Text>
-      <Text style={[styles.s, { color: colors.mutedHi }]}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: colors.mutedHi }]}>
         {cur.phase === 'on' ? 'hematocrit · lipids · liver · kidney · estradiol' : 'testosterone · LH · FSH'}
       </Text>
     </>
@@ -76,18 +76,18 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
       <View style={styles.head}>
-        <Text style={[TYPE.kicker, { color: colors.em, flex: 1 }]} numberOfLines={1}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.em, flex: 1 }]} numberOfLines={1}>
           Focus · {mode.compounds.slice(0, 2).map(shortName).join(' + ')}
           {mode.compounds.length > 2 ? ` +${mode.compounds.length - 2}` : ''}
         </Text>
         <Pressable onPress={() => setSheet('phase')} style={[styles.phase, { borderColor: `${pc}55`, backgroundColor: `${pc}14` }]}>
-          <Text style={[styles.phaseText, { color: pc }]}>{phaseTag(cur)} ▾</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.phaseText, { color: pc }]}>{phaseTag(cur)} ▾</Text>
         </Pressable>
       </View>
 
       {suggestion && (
         <View style={[styles.suggest, { borderColor: `${PHASE_COLOR[suggestion.to]}55`, backgroundColor: `${PHASE_COLOR[suggestion.to]}10` }]}>
-          <Text style={[styles.sugText, { color: colors.text }]}>{suggestion.text}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sugText, { color: colors.text }]}>{suggestion.text}</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
             <Pressable
               onPress={() => {
@@ -96,10 +96,10 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
               }}
               style={[styles.btn, { borderColor: `${PHASE_COLOR[suggestion.to]}66`, backgroundColor: `${PHASE_COLOR[suggestion.to]}1f` }]}
             >
-              <Text style={[styles.btnText, { color: PHASE_COLOR[suggestion.to] }]}>Yes, {PHASE_LABEL[suggestion.to].toLowerCase()}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.btnText, { color: PHASE_COLOR[suggestion.to] }]}>Yes, {PHASE_LABEL[suggestion.to].toLowerCase()}</Text>
             </Pressable>
             <Pressable onPress={() => mode.dismiss(suggestion.key)} style={[styles.btn, { borderColor: colors.borderHi }]}>
-              <Text style={[styles.btnText, { color: colors.mutedHi }]}>Not now</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.btnText, { color: colors.mutedHi }]}>Not now</Text>
             </Pressable>
           </View>
         </View>
@@ -112,14 +112,14 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
             <View style={{ flex: 1 }}>
               {hctVal ? (
                 <>
-                  <Text style={[styles.t, { color: colors.white }]}>Hematocrit {hctVal.v}%</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>Hematocrit {hctVal.v}%</Text>
                   <HctGauge v={hctVal.v} />
-                  <Text style={[styles.s, { color: TONE[hctNote(hctVal.v).tone] }]}>{hctNote(hctVal.v).text}</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: TONE[hctNote(hctVal.v).tone] }]}>{hctNote(hctVal.v).text}</Text>
                 </>
               ) : (
                 <>
-                  <Text style={[styles.t, { color: colors.white }]}>Hematocrit</Text>
-                  <Text style={[styles.s, { color: colors.mutedHi }]}>The number to watch on cycle · not logged yet</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>Hematocrit</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: colors.mutedHi }]}>The number to watch on cycle · not logged yet</Text>
                 </>
               )}
             </View>
@@ -128,8 +128,8 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
           {bpRow}
           <Pressable onPress={() => setSheet('phase')} feel="none" style={[styles.row, sep]}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.t, { color: colors.white }]}>Years of use {years.toFixed(1)}</Text>
-              <Text style={[styles.s, { color: colors.mutedHi }]}>Heart risk builds with total years. Ask a doctor about a heart scan.</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>Years of use {years.toFixed(1)}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: colors.mutedHi }]}>Heart risk builds with total years. Ask a doctor about a heart scan.</Text>
             </View>
           </Pressable>
         </>
@@ -137,11 +137,11 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
 
       {cur.phase === 'coming' && (
         <>
-          <Text style={[styles.title, { color: colors.white }]}>Your recovery</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]}>Your recovery</Text>
           <Pressable onPress={() => setSheet('labs')} feel="none" style={styles.row}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.t, { color: colors.white }]}>Testosterone · LH · FSH</Text>
-              <Text style={[styles.s, { color: colors.mutedHi }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>Testosterone · LH · FSH</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: colors.mutedHi }]}>
                 {labs ? (labs.days > 0 ? `Check in ${labs.days} days (about 3 months after stopping)` : 'Check now: about 3 months after stopping') : 'Results logged · keep checking with your doctor'}
               </Text>
             </View>
@@ -149,16 +149,16 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
           </Pressable>
           <Pressable onPress={() => setSheet('mood')} feel="none" style={[styles.row, sep]}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.t, { color: colors.white }]}>How&apos;s your mood this week?</Text>
-              <Text style={[styles.s, { color: colors.mutedHi }]}>Low mood, low drive and cravings are common now</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>How&apos;s your mood this week?</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: colors.mutedHi }]}>Low mood, low drive and cravings are common now</Text>
             </View>
             {btn('Check in', () => setSheet('mood'))}
           </Pressable>
           {bpRow}
           <View style={[styles.support, { borderColor: 'rgba(167,139,250,0.3)', backgroundColor: 'rgba(167,139,250,0.07)' }]}>
-            <Text style={[styles.why, { color: '#ddd6fe', marginTop: 0 }]}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.why, { color: '#ddd6fe', marginTop: 0 }]}>
               Coming off is hard for a lot of people, and it&apos;s temporary for most. If you&apos;re struggling, talk to someone. If you have thoughts of harming yourself, call or text{' '}
-              <Text style={{ fontFamily: fonts.extrabold, fontWeight: '800' }}>988</Text> (US) now.
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.extrabold, fontWeight: '800' }}>988</Text> (US) now.
             </Text>
           </View>
         </>
@@ -166,11 +166,11 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
 
       {cur.phase === 'off' && (
         <>
-          <Text style={[styles.title, { color: colors.white }]}>Recovery check</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]}>Recovery check</Text>
           <Pressable onPress={() => setSheet('labs')} feel="none" style={styles.row}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.t, { color: colors.white }]}>{tt ? `Testosterone ${tt.v} ${TT.unit}${ttOk ? ' ✓' : ''}` : 'Testosterone'}</Text>
-              <Text style={[styles.s, { color: tt ? (ttOk ? '#10b981' : colors.amber) : colors.mutedHi }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>{tt ? `Testosterone ${tt.v} ${TT.unit}${ttOk ? ' ✓' : ''}` : 'Testosterone'}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: tt ? (ttOk ? '#10b981' : colors.amber) : colors.mutedHi }]}>
                 {tt ? (ttOk ? 'Back in range' : 'Still below range') : 'Not logged yet'} · most men recover within about 3 months
               </Text>
             </View>
@@ -178,8 +178,8 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
           </Pressable>
           <View style={[styles.row, sep]}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.t, { color: colors.white }]}>Fertility</Text>
-              <Text style={[styles.s, { color: colors.mutedHi }]}>Sperm often takes about a year to recover. Planning kids? Talk to a doctor first.</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>Fertility</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: colors.mutedHi }]}>Sperm often takes about a year to recover. Planning kids? Talk to a doctor first.</Text>
             </View>
           </View>
           {bpRow}
@@ -194,10 +194,10 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
         }}
         style={{ marginTop: 10, alignSelf: 'flex-start' }}
       >
-        <Text style={styles.red}>⚠ Something feels wrong?</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={styles.red}>⚠ Something feels wrong?</Text>
       </Pressable>
       <Pressable onPress={() => router.push('/learn/path/anabolics' as never)} style={{ marginTop: 8, alignSelf: 'flex-start' }}>
-        <Text style={[styles.red, { color: colors.em }]}>Learn: Health on anabolics ›</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.red, { color: colors.em }]}>Learn: Health on anabolics ›</Text>
       </Pressable>
 
       {sheet === 'labs' && <AASLabsSheet onClose={() => setSheet(null)} />}
@@ -227,9 +227,9 @@ function HctGauge({ v }: { v: number }) {
         <View style={[styles.tick, { left: at(v) }]} />
       </View>
       <View style={{ height: 14, marginTop: 3 }}>
-        <Text style={[styles.gl, { color: colors.mutedHi, left: 0 }]}>{HCT.low}%</Text>
-        <Text style={[styles.gl, { color: colors.mutedHi, left: at(HCT.ask), transform: [{ translateX: -10 }] }]}>52 ask</Text>
-        <Text style={[styles.gl, { color: colors.mutedHi, left: at(HCT.urgent), transform: [{ translateX: -10 }] }]}>60 urgent</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.gl, { color: colors.mutedHi, left: 0 }]}>{HCT.low}%</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.gl, { color: colors.mutedHi, left: at(HCT.ask), transform: [{ translateX: -10 }] }]}>52 ask</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.gl, { color: colors.mutedHi, left: at(HCT.urgent), transform: [{ translateX: -10 }] }]}>60 urgent</Text>
       </View>
     </View>
   );

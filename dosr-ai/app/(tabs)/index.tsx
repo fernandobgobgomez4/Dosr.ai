@@ -17,7 +17,7 @@ import { useFirstDosePaywall } from '../../lib/useFirstDosePaywall';
 import { useStreak } from '../../lib/useStreak';
 import { localDateStr } from '../../lib/dates';
 import { haptic, hapticRhythm } from '../../lib/haptics';
-import { fonts, TYPE } from '../../lib/theme';
+import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { MOTION } from '../../lib/motion';
 import { emitTourEvent, isTourEventsActive } from '../../lib/tourEvents';
 import {
@@ -63,7 +63,7 @@ const HANDLED_TAPS = new Set<string>();
 export default function HomeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { doses, protocols, customCompounds, liftSessions } = useAppData();
+  const { doses, protocols, customCompounds, liftSessions, updateProtocol } = useAppData();
   const recordDose = useRecordDose();
   const showFirstDosePaywall = useFirstDosePaywall();
   const celebrate = useCelebrate();
@@ -160,14 +160,15 @@ export default function HomeScreen() {
 
   // The Mascot's Quick-Action FAB ("Log Dose") routes to / with ?openLog=1 so
   // the LogModal opens from anywhere. Clear the param after firing so it doesn't
-  // re-open on re-mount (e.g. tab switch + back).
-  const params = useLocalSearchParams<{ openLog?: string }>();
+  // re-open on re-mount (e.g. tab switch + back). Onboarding's last step adds
+  // &compound=<name> so the form opens on the first compound of their stack.
+  const params = useLocalSearchParams<{ openLog?: string; compound?: string }>();
   useEffect(() => {
     if (params.openLog === '1' && !showLog) {
-      openLog(null);
-      router.setParams({ openLog: undefined });
+      openLog(params.compound ? { compound: params.compound } : null);
+      router.setParams({ openLog: undefined, compound: undefined });
     }
-  }, [params.openLog, showLog, router]);
+  }, [params.openLog, params.compound, showLog, router]);
 
   // Persist a logged dose, then fire the mascot reaction + celebration tiers
   // the web build ran inside addDose (App.jsx.txt:18559) — kept here since the
@@ -186,6 +187,17 @@ export default function HomeScreen() {
 
     // The dose, plus its entry on the Sites map when a site was chosen.
     recordDose(dose);
+    // Onboarding saves the stack with blank doses (we never invent one). The first
+    // log of a compound fills its blank, so Home's next-dose card knows the amount.
+    const logged = `${dose.amount ?? ''}${dose.unit ?? ''}`.trim();
+    if (logged && dose.amount) {
+      (protocols || []).forEach((p) => {
+        if (!p.items.some((it) => it.compound === dose.peptide && !it.dose)) return;
+        updateProtocol(p.id, {
+          items: p.items.map((it) => (it.compound === dose.peptide && !it.dose ? { ...it, dose: logged } : it)),
+        });
+      });
+    }
     // GLP-1 mode: a one-tap check-in for the first 4 weeks, after Log Dose has closed.
     const custom = (customCompounds || []) as { name: string; cat?: string }[];
     if (isGlp1Name(dose.peptide, custom) && inGlp1CheckinWindow(doses || [], custom)) {
@@ -399,10 +411,10 @@ export default function HomeScreen() {
         <VerifyEmailBanner />
 
         <Animated.View entering={FadeInDown.duration(360)}>
-          <Text style={kicker}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>
             {dayName} · {greeting.toLowerCase()}
           </Text>
-          <Text
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{ fontSize: 22, lineHeight: 26, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em, letterSpacing: -0.66, marginTop: 4 }}
           >
             {line}
@@ -419,11 +431,11 @@ export default function HomeScreen() {
           <PulseRing pulse={pulse?.key === 'dose' ? pulse.n : 0} />
           {noStack ? (
             <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: 16, padding: 16 }}>
-              <Text style={{ ...TYPE.kicker, color: colors.em }}>Start here</Text>
-              <Text style={{ fontSize: 25, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -1, marginTop: 8 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Start here</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 25, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -1, marginTop: 8 }}>
                 Add your first stack
               </Text>
-              <Text style={{ fontSize: 13, lineHeight: 19, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 6 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, lineHeight: 19, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 6 }}>
                 A stack is the set of compounds you&apos;re running and when. Add one and this card shows your next dose, with the site to use.
               </Text>
               <View ref={stacksWrapRef} onLayout={measureTargets} collapsable={false} style={{ marginTop: 14 }}>
@@ -431,12 +443,12 @@ export default function HomeScreen() {
                   onPress={goStacks}
                   style={{ height: 50, borderRadius: 14, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Text style={{ fontSize: 16, fontWeight: '900', fontFamily: fonts.black, color: '#000' }}>Add a stack</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 16, fontWeight: '900', fontFamily: fonts.black, color: '#000' }}>Add a stack</Text>
                 </Pressable>
               </View>
               <View ref={logdoseWrapRef} onLayout={measureTargets} collapsable={false} style={{ marginTop: 8 }}>
                 <Pressable onPress={() => openLog(null)} style={{ height: 40, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontSize: 13, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Log a dose</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Log a dose</Text>
                 </Pressable>
               </View>
             </View>

@@ -18,7 +18,7 @@ import {
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
-import { fonts, TYPE } from '../lib/theme';
+import { fonts, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES, type Compound } from '../lib/compounds';
 import { useRouter } from 'expo-router';
 import { useVials } from '../lib/useVials';
@@ -105,7 +105,7 @@ function Seg({
               on && !small && { borderWidth: 1, borderColor: colors.borderHi },
             ]}
           >
-            <Text style={[small ? styles.flipText : styles.segText, { color: on ? colors.white : colors.mutedHi }]}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[small ? styles.flipText : styles.segText, { color: on ? colors.white : colors.mutedHi }]}>
               {v === 'front' ? 'Front' : 'Back'}
             </Text>
           </Pressable>
@@ -439,7 +439,7 @@ export function LogModal({
                     style={[styles.searchBox, { backgroundColor: colors.bg, borderColor: colors.border }]}
                   >
                     <Icon name="search" size={16} color={colors.mutedHi} />
-                    <TextInput
+                    <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       maxLength={80}
                       autoFocus
                       value={search}
@@ -458,7 +458,7 @@ export function LogModal({
                 <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 12 }}>
                 {!search && stackPicks.length > 0 && (
                   <>
-                    <Text style={[styles.sectionLabel, { color: colors.mutedHi }]}>From your stacks</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sectionLabel, { color: colors.mutedHi }]}>From your stacks</Text>
                     {stackPicks.map((it, i) => (
                       <Pressable
                         key={`${it.stackName}-${it.compound}-${i}`}
@@ -467,13 +467,13 @@ export function LogModal({
                       >
                         <View style={[styles.dot, { backgroundColor: colors.em }]} />
                         <View style={{ flex: 1 }}>
-                          <Text style={[styles.rowName, { color: colors.white }]}>{it.compound}</Text>
-                          <Text style={[styles.rowMeta, { color: colors.mutedHi }]}>{it.stackName}</Text>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowName, { color: colors.white }]}>{it.compound}</Text>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowMeta, { color: colors.mutedHi }]}>{it.stackName}</Text>
                         </View>
-                        {!!it.dose && <Text style={[styles.rowDose, { color: colors.em }]}>{it.dose}</Text>}
+                        {!!it.dose && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowDose, { color: colors.em }]}>{it.dose}</Text>}
                       </Pressable>
                     ))}
-                    <Text style={[styles.sectionLabel, { color: colors.mutedHi }]}>Full library</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sectionLabel, { color: colors.mutedHi }]}>Full library</Text>
                   </>
                 )}
                 {filtered.map((c: any) => {
@@ -487,8 +487,8 @@ export function LogModal({
                     >
                       <View style={[styles.dot, { backgroundColor: dot }]} />
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.rowName, { color: colors.white }]}>{c.name}</Text>
-                        <Text style={[styles.rowMeta, { color: colors.mutedHi }]}>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowName, { color: colors.white }]}>{c.name}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowMeta, { color: colors.mutedHi }]}>
                           {(meta?.l || c.cat)} · {c.cls} · {c.unit}
                         </Text>
                       </View>
@@ -496,7 +496,7 @@ export function LogModal({
                   );
                 })}
                 {filtered.length === 0 && (
-                  <Text style={[styles.empty, { color: colors.muted }]}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.empty, { color: colors.muted }]}>
                     No compounds match &quot;{search}&quot;
                   </Text>
                 )}
@@ -514,8 +514,8 @@ export function LogModal({
                   <Icon name="chevL" size={18} color={colors.mutedHi} />
                 </Pressable>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.title, { color: colors.white }]}>Pick a site</Text>
-                  <Text style={[styles.subtitle, { color: colors.mutedHi }]}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]}>Pick a site</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.subtitle, { color: colors.mutedHi }]}>
                     {f.route}
                     {f.peptide ? ` · ${f.peptide}` : ''}
                   </Text>
@@ -539,14 +539,14 @@ export function LogModal({
               {pick && pickStat ? (
                 <View style={[styles.pickCard, { backgroundColor: colors.card, borderColor: colors.white }]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Text style={[TYPE.rowTitle, { color: colors.white, flexShrink: 1, fontSize: 15, fontFamily: fonts.regular }]} numberOfLines={1}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.rowTitle, { color: colors.white, flexShrink: 1, fontSize: 15, fontFamily: fonts.regular }]} numberOfLines={1}>
                       {pick.name}
                     </Text>
                     <View style={[styles.pill, { backgroundColor: SITE_STATE_COLOR[pickStat.state] }]}>
-                      <Text style={styles.pillText}>{SITE_STATE_LABEL[pickStat.state]}</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={styles.pillText}>{SITE_STATE_LABEL[pickStat.state]}</Text>
                     </View>
                   </View>
-                  <Text style={[TYPE.caption, { color: colors.mutedHi, marginTop: 4 }]}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.caption, { color: colors.mutedHi, marginTop: 4 }]}>
                     {pickStat.last
                       ? `Last used ${ago(pickStat.daysAgo ?? 0)} with ${pickStat.last.compound}`
                       : 'Never used'}
@@ -558,14 +558,14 @@ export function LogModal({
                       { v: `${restPeriods[pick.id] ?? DEFAULT_REST[pick.route]}d`, l: 'rest rule' },
                     ].map((x) => (
                       <View key={x.l} style={[styles.fact, { backgroundColor: colors.bg, borderColor: colors.border }]}>
-                        <Text style={[styles.factValue, { color: colors.white }]}>{x.v}</Text>
-                        <Text style={[TYPE.kicker, { color: colors.mutedHi, fontSize: 9.5, fontFamily: fonts.regular }]}>{x.l}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.factValue, { color: colors.white }]}>{x.v}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi, fontSize: 9.5, fontFamily: fonts.regular }]}>{x.l}</Text>
                       </View>
                     ))}
                   </View>
                 </View>
               ) : (
-                <Text style={[TYPE.caption, styles.mapHint, { color: colors.mutedHi }]}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.caption, styles.mapHint, { color: colors.mutedHi }]}>
                   Tap a dot to see when you last used it.
                 </Text>
               )}
@@ -579,7 +579,7 @@ export function LogModal({
                 disabled={!mapPick}
                 style={[styles.saveBtn, { backgroundColor: mapPick ? colors.em : colors.sub }]}
               >
-                <Text style={[styles.saveText, { color: mapPick ? '#000' : colors.muted }]}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.saveText, { color: mapPick ? '#000' : colors.muted }]}>
                   {mapPick ? 'Use this site' : 'Pick a spot on the map'}
                 </Text>
               </Pressable>
@@ -592,12 +592,12 @@ export function LogModal({
               <View style={[styles.checkCircle, { backgroundColor: colors.em }]}>
                 <Icon name="check" size={28} color="#000" strokeWidth={3} />
               </View>
-              <Text style={[styles.doneTitle, { color: colors.white }]}>Nice work!</Text>
-              <Text style={[styles.doneSub, { color: colors.em }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.doneTitle, { color: colors.white }]}>Nice work!</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.doneSub, { color: colors.em }]}>
                 +1 dose{site ? ` · ${shortName(site)}` : ''} · streak extended
               </Text>
               {vialCount !== null && (
-                <Text style={[styles.doneSub, { color: colors.mutedHi, marginTop: 4 }]}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.doneSub, { color: colors.mutedHi, marginTop: 4 }]}>
                   {f.peptide} vial · {vialCount} → {vialCount - 1}
                   {vialCount - 1 === 0 ? ' · moved to Used' : ''}
                 </Text>
@@ -607,8 +607,8 @@ export function LogModal({
             <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 620 }}>
               <View style={styles.header}>
                 <View>
-                  <Text style={[styles.title, { color: colors.white }]}>Log Dose</Text>
-                  <Text style={[styles.subtitle, { color: colors.mutedHi }]}>{subtitle}</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]}>Log Dose</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.subtitle, { color: colors.mutedHi }]}>{subtitle}</Text>
                 </View>
                 <Pressable
                   onPress={requestClose}
@@ -631,16 +631,16 @@ export function LogModal({
                         style={[styles.presetTile, { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border }]}
                       >
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                          <Text style={[styles.chipName, { color: colors.white, flex: 1 }]} numberOfLines={1}>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipName, { color: colors.white, flex: 1 }]} numberOfLines={1}>
                             {t.compound}
                           </Text>
                           {t.locked && <Icon name="lock" size={11} color={colors.mutedHi} />}
                         </View>
-                        <Text style={[styles.presetDose, { color: colors.white }]}>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.presetDose, { color: colors.white }]}>
                           {t.dose}
-                          <Text style={{ fontSize: 12, color: colors.mutedHi, fontFamily: fonts.regular }}> {t.unit}</Text>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, color: colors.mutedHi, fontFamily: fonts.regular }}> {t.unit}</Text>
                         </Text>
-                        <Text style={[styles.chipSub, { color: colors.mutedHi }]}>{t.sub}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipSub, { color: colors.mutedHi }]}>{t.sub}</Text>
                       </Pressable>
                     );
                   })}
@@ -661,10 +661,10 @@ export function LogModal({
                         { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border },
                       ]}
                     >
-                      <Text style={[styles.chipName, { color: on ? colors.white : colors.text }]} numberOfLines={1}>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipName, { color: on ? colors.white : colors.text }]} numberOfLines={1}>
                         {q.name}
                       </Text>
-                      <Text style={[styles.chipSub, { color: colors.mutedHi }]}>{q.sub}</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipSub, { color: colors.mutedHi }]}>{q.sub}</Text>
                     </Pressable>
                   );
                 })}
@@ -673,7 +673,7 @@ export function LogModal({
                   style={[styles.chip, styles.chipSearch, { backgroundColor: colors.card, borderColor: colors.border }]}
                 >
                   <Icon name="search" size={13} color={colors.mutedHi} />
-                  <Text style={[styles.chipName, { color: colors.text }]}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipName, { color: colors.text }]}>
                     {quickPicks.length ? 'Search' : 'Pick a compound'}
                   </Text>
                 </Pressable>
@@ -693,11 +693,11 @@ export function LogModal({
                       style={styles.lockOverlay}
                       feel="none"
                     >
-                      <Text style={[styles.doseInput, { color: colors.white }]}>{f.amount}</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.doseInput, { color: colors.white }]}>{f.amount}</Text>
                       <Icon name="lock" size={14} color={colors.em} />
                     </Pressable>
                   )}
-                  <TextInput
+                  <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     editable={!doseLocked}
                     maxLength={8}
                     value={f.amount}
@@ -710,7 +710,7 @@ export function LogModal({
                     keyboardType="decimal-pad"
                     style={[styles.doseInput, { color: colors.white }]}
                   />
-                  <Text style={[styles.doseHint, { color: colors.mutedHi }]}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.doseHint, { color: colors.mutedHi }]}>
                     {doseLocked ? 'Dose · from your vial · tap to change once' : `Dose${doseHint ? ` · ${doseHint}` : ''}`}
                   </Text>
                 </View>
@@ -724,7 +724,7 @@ export function LogModal({
                         hitSlop={4}
                         style={[styles.unitPill, active && { backgroundColor: colors.em }]}
                       >
-                        <Text style={[styles.unitText, { color: active ? '#000' : colors.mutedHi }]}>{u}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.unitText, { color: active ? '#000' : colors.mutedHi }]}>{u}</Text>
                       </Pressable>
                     );
                   })}
@@ -746,7 +746,7 @@ export function LogModal({
                   accessibilityLabel={fromVial ? 'Open your vials' : 'Open the calculator'}
                 >
                   <Icon name="calc" size={12} color={colors.em} />
-                  <Text style={[styles.link, { color: colors.em }]}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.link, { color: colors.em }]}>
                     {fromVial ? `How much do I draw? Open your ${f.peptide} vial` : 'How much do I draw? Open calculator'}
                   </Text>
                 </Pressable>
@@ -757,25 +757,25 @@ export function LogModal({
                 <View style={[styles.fromVial, { backgroundColor: colors.card, borderColor: colors.border }]}>
                   <VialGlyph vial={fromVial} height={44} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.chipName, { color: colors.white }]}>Takes 1 dose from your {f.peptide} vial</Text>
-                    <Text style={[styles.chipSub, { color: colors.mutedHi }]}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipName, { color: colors.white }]}>Takes 1 dose from your {f.peptide} vial</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipSub, { color: colors.mutedHi }]}>
                       draw to {+(fromVial.ml * 100).toFixed(1)} units ·{' '}
                       {fromVial.opened ? 'in use' : 'opens a sealed spare'}
                     </Text>
                   </View>
-                  <Text style={[styles.vialCount, { color: colors.white }]}>
-                    {left(fromVial)} <Text style={{ color: colors.mutedHi }}>→</Text> {left(fromVial) - 1}
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.vialCount, { color: colors.white }]}>
+                    {left(fromVial)} <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi }}>→</Text> {left(fromVial) - 1}
                   </Text>
                 </View>
               )}
 
               {/* Where — the route on one line, the site built in */}
               <View style={styles.kRow}>
-                <Text style={[TYPE.kicker, { color: colors.mutedHi }]}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>
                   {takesSite ? 'Where' : 'Route'} · {f.route}
                 </Text>
                 <Pressable onPress={() => setRouteOpen((o) => !o)} hitSlop={10}>
-                  <Text style={[styles.link, { color: colors.em }]}>{routeOpen ? 'Done' : 'Change route'}</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.link, { color: colors.em }]}>{routeOpen ? 'Done' : 'Change route'}</Text>
                 </Pressable>
               </View>
               {routeOpen && (
@@ -792,7 +792,7 @@ export function LogModal({
                           { backgroundColor: active ? colors.emDim : colors.bg, borderColor: active ? colors.em : colors.border },
                         ]}
                       >
-                        <Text style={[styles.routeText, { color: active ? colors.white : colors.mutedHi }]}>{r}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.routeText, { color: active ? colors.white : colors.mutedHi }]}>{r}</Text>
                       </Pressable>
                     );
                   })}
@@ -832,11 +832,11 @@ export function LogModal({
                           >
                             <View style={[styles.siteDot, { backgroundColor: SITE_STATE_COLOR[stat.state] }]} />
                             <View style={{ flex: 1, minWidth: 0 }}>
-                              <Text numberOfLines={1} style={[TYPE.rowTitle, { color: on ? colors.white : colors.text }]}>
+                              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.rowTitle, { color: on ? colors.white : colors.text }]}>
                                 {shortName(s)}
                               </Text>
-                              <Text numberOfLines={1} style={[TYPE.rowSub, { color: colors.mutedHi, marginTop: 1 }]}>
-                                {s.id === next?.id && <Text style={[styles.nextTag, { color: colors.em }]}>NEXT · </Text>}
+                              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.rowSub, { color: colors.mutedHi, marginTop: 1 }]}>
+                                {s.id === next?.id && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.nextTag, { color: colors.em }]}>NEXT · </Text>}
                                 {siteLine(stat)}
                               </Text>
                             </View>
@@ -844,8 +844,8 @@ export function LogModal({
                         );
                       })}
                       <Pressable onPress={openFullMap} style={[styles.fullRow, { borderColor: colors.border }]}>
-                        <Text style={[styles.fullText, { color: colors.text }]}>
-                          Full body map <Text style={{ color: colors.em }}>›</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.fullText, { color: colors.text }]}>
+                          Full body map <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em }}>›</Text>
                         </Text>
                       </Pressable>
                     </View>
@@ -854,7 +854,7 @@ export function LogModal({
                     {(['ready', 'resting', 'today', 'fresh', 'overused'] as const).map((st) => (
                       <View key={st} style={styles.legendItem}>
                         <View style={[styles.legendDot, { backgroundColor: SITE_STATE_COLOR[st] }]} />
-                        <Text style={[styles.legendText, { color: colors.mutedHi }]}>{SITE_STATE_LABEL[st].replace(' (30d)', '')}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.legendText, { color: colors.mutedHi }]}>{SITE_STATE_LABEL[st].replace(' (30d)', '')}</Text>
                       </View>
                     ))}
                   </View>
@@ -868,8 +868,8 @@ export function LogModal({
                   style={[styles.whenBtn, { backgroundColor: colors.card, borderColor: whenOpen ? colors.em : colors.border }]}
                 >
                   <Icon name="clock" size={14} color={colors.em} />
-                  <Text style={[styles.whenText, { color: colors.text }]}>
-                    {whenLabel} · <Text style={{ color: colors.white }}>{time12}</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.whenText, { color: colors.text }]}>
+                    {whenLabel} · <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white }}>{time12}</Text>
                   </Text>
                 </Pressable>
                 <Pressable
@@ -877,7 +877,7 @@ export function LogModal({
                   style={[styles.whenBtn, { backgroundColor: colors.card, borderColor: noteOpen ? colors.em : colors.border }]}
                 >
                   <Icon name={f.notes.trim() ? 'edit' : 'plus'} size={14} color={colors.em} />
-                  <Text style={[styles.whenText, { color: colors.text }]}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.whenText, { color: colors.text }]}>
                     {f.notes.trim() ? 'Note added' : 'Add a note'}
                   </Text>
                 </Pressable>
@@ -885,17 +885,17 @@ export function LogModal({
               {whenOpen && (
                 <View style={styles.dtRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.label, { color: colors.mutedHi }]}>DATE</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { color: colors.mutedHi }]}>DATE</Text>
                     <DatePickerField value={f.date} onChange={set('date')} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.label, { color: colors.mutedHi }]}>TIME</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { color: colors.mutedHi }]}>TIME</Text>
                     <TimePickerField value={f.time} onChange={set('time')} />
                   </View>
                 </View>
               )}
               {noteOpen && (
-                <TextInput
+                <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   maxLength={1000}
                   value={f.notes}
                   onChangeText={set('notes')}
@@ -917,15 +917,15 @@ export function LogModal({
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                   {canSave && <Icon name="check" size={15} color="#000" strokeWidth={3} />}
-                  <Text style={[styles.saveText, { color: canSave ? '#000' : colors.muted }]}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.saveText, { color: canSave ? '#000' : colors.muted }]}>
                     {!f.peptide ? 'Pick a compound first' : !f.amount ? 'Enter a dose' : 'Save dose'}
                   </Text>
                 </View>
-                {canSave && site && <Text style={styles.saveSub}>{shortName(site)}</Text>}
+                {canSave && site && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={styles.saveSub}>{shortName(site)}</Text>}
               </Pressable>
               {takesSite && site && (
                 <Pressable onPress={() => chooseSite(undefined)} hitSlop={8} style={styles.skip}>
-                  <Text style={[styles.skipText, { color: colors.mutedHi }]}>No site this time</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.skipText, { color: colors.mutedHi }]}>No site this time</Text>
                 </Pressable>
               )}
             </ScrollView>

@@ -7,7 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, MACRO, TYPE } from '../../lib/theme';
+import { fonts, MACRO, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useNutrition } from '../../lib/nutritionPlan';
@@ -54,7 +54,7 @@ export function FocusCard({ onShowLift, onLogBP }: { onShowLift: () => void; onL
       }}
       style={[styles.btn, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}
     >
-      <Text style={[styles.btnText, { color: colors.em }]}>{label}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.btnText, { color: colors.em }]}>{label}</Text>
     </Pressable>
   );
   const bar = (frac: number, color: string) => (
@@ -67,11 +67,11 @@ export function FocusCard({ onShowLift, onLogBP }: { onShowLift: () => void; onL
     <View style={{ gap: 18 }}>
       {modes.glp1 && (
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
-          <Text style={[TYPE.kicker, { color: colors.em }]}>Focus · {modes.glp1}</Text>
-          <Text style={[styles.title, { color: colors.white }]}>Protect your muscle</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.em }]}>Focus · {modes.glp1}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]}>Protect your muscle</Text>
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.t, { color: colors.white }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>
                 Protein {protein} / {proteinGoal} g
               </Text>
               {bar(proteinGoal > 0 ? protein / proteinGoal : 0, MACRO.p)}
@@ -80,14 +80,14 @@ export function FocusCard({ onShowLift, onLogBP }: { onShowLift: () => void; onL
           </View>
           <View style={[styles.row, { borderTopWidth: 1, borderTopColor: colors.border }]}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.t, { color: colors.white }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>
                 Lifts this week {liftDays} / {LIFT_NUDGE}
               </Text>
               {bar(liftDays / LIFT_NUDGE, colors.em)}
             </View>
             {btn('Log a lift', onShowLift)}
           </View>
-          <Text style={[styles.why, { color: colors.mutedHi }]}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.why, { color: colors.mutedHi }]}>
             Weight lost on GLP-1s can include muscle. Protein and lifting are the best-supported ways to keep it.
           </Text>
         </View>
@@ -95,34 +95,34 @@ export function FocusCard({ onShowLift, onLogBP }: { onShowLift: () => void; onL
       {aas.on && <AASFocusCard mode={aas} onLogBP={onLogBP} />}
       {trt && (
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
-          <Text style={[TYPE.kicker, { color: colors.em }]}>Focus · {trt}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.em }]}>Focus · {trt}</Text>
           {labs && (
             <>
-              <Text style={[styles.title, { color: labs.days < 0 ? colors.amber : colors.white }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: labs.days < 0 ? colors.amber : colors.white }]}>
                 {labs.days < 0 ? `Labs ${-labs.days} days past due` : labs.days === 0 ? 'Labs due today' : `Labs due in ${labs.days} days`}
               </Text>
-              <Text style={[styles.s, { color: colors.mutedHi }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: colors.mutedHi }]}>
                 {labs.first ? '3-month check' : 'Yearly check'} · {TRT_MARKERS.join(', ').toLowerCase()}
               </Text>
             </>
           )}
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.t, { color: colors.white }]}>Add your results</Text>
-              <Text style={[styles.s, { color: colors.mutedHi }]}>Labs page · or scan the report</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>Add your results</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: colors.mutedHi }]}>Labs page · or scan the report</Text>
             </View>
             {btn('Labs ›', () => router.push('/more/labs' as never))}
           </View>
           <View style={[styles.row, { borderTopWidth: 1, borderTopColor: colors.border }]}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.t, { color: colors.white }]}>{latest ? `Blood pressure ${latest.sys}/${latest.dia}` : 'Blood pressure'}</Text>
-              <Text style={[styles.s, { color: latest ? BP_TONE[bpCategory(latest.sys, latest.dia).tone] : colors.mutedHi }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>{latest ? `Blood pressure ${latest.sys}/${latest.dia}` : 'Blood pressure'}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: latest ? BP_TONE[bpCategory(latest.sys, latest.dia).tone] : colors.mutedHi }]}>
                 {latest ? bpCategory(latest.sys, latest.dia).label : 'Not logged yet'}
               </Text>
             </View>
             {btn('Log BP', onLogBP)}
           </View>
-          <Text style={[styles.why, { color: colors.mutedHi }]}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.why, { color: colors.mutedHi }]}>
             Typical TRT monitoring (Endocrine Society): hematocrit and testosterone 3–6 months after starting, then yearly. Your provider sets your schedule.
           </Text>
         </View>

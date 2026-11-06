@@ -16,7 +16,7 @@ import Animated, {
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { fonts, TEXT_SCALE_CAP } from '../../lib/theme';
 import { streakTier } from '../../lib/streak';
 import { EMBER, INKS, SIG, SIG_LEN } from '../StreakFlame';
 
@@ -97,8 +97,8 @@ export function StreakChip({ count, onPress }: { count: number; onPress?: () => 
           )}
         </Svg>
       </Animated.View>
-      <Text style={[styles.num, { color: ink?.num ?? colors.mutedHi }]}>{count}</Text>
-      <Text style={[styles.unit, { color: colors.mutedHi }]}>{count === 1 ? 'day' : 'days'}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.num, { color: ink?.num ?? colors.mutedHi }]}>{count}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.unit, { color: colors.mutedHi }]}>{count === 1 ? 'day' : 'days'}</Text>
     </Pressable>
   );
 }

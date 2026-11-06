@@ -3,7 +3,7 @@
 // can't know: which compound, how many sealed spares, and (for a compound in no
 // stack) how often you take it. Lock this dose is on by default.
 import React, { useMemo, useState } from 'react';
-import { Modal, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Text, TextInput, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { Icon } from './Icon';
 import { useTheme } from '../lib/ThemeContext';
@@ -54,6 +54,8 @@ export function SaveVialSheet({
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      {/* The keyboard pushes the sheet up instead of covering the Compound box. */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' }} onPress={onClose} feel="none">
         <Pressable
           onPress={(e) => e.stopPropagation()}
@@ -153,6 +155,7 @@ export function SaveVialSheet({
           </Pressable>
         </Pressable>
       </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

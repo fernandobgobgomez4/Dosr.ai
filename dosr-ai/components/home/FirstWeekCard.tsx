@@ -3,13 +3,13 @@
 // what they came for is live, the rest show crossed out but still work. "Show"
 // asks Home to scroll to the real card and pulse it while the panda (in his
 // corner) says one line. Days 2-6 offer one lesson; Day 7 is a recap.
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TYPE } from '../../lib/theme';
+import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useProfile } from '../../lib/profile';
@@ -19,6 +19,7 @@ import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 import { useMascot } from '../Mascot';
 import { BUNDLED_LESSONS } from '../../lib/learn/content';
 import { firstWeekSteps, lessonFor, weekDay, weekStart, type StepKey } from '../../lib/firstWeek';
+import { useReviewPrompt } from '../../lib/reviewPrompt';
 
 export function FirstWeekCard({ onShow }: { onShow: (key: StepKey) => void }) {
   const { colors } = useTheme();
@@ -47,6 +48,14 @@ export function FirstWeekCard({ onShow }: { onShow: (key: StepKey) => void }) {
   // Day 7: the recap of the week (a hook, so above the early return).
   const recap = useRecap(day === 7, start);
 
+  // Every main step of the first week done: a happy moment to ask for a rating
+  // (the prompt's own gates hold it until the account is 3 days old).
+  const askReview = useReviewPrompt();
+  const primaryAllDone = steps.filter((s) => s.primary).every((s) => s.done);
+  useEffect(() => {
+    if (day && primaryAllDone) void askReview('first-week');
+  }, [day, primaryAllDone, askReview]);
+
   if (!day || hidden) return null;
 
   const show = (key: StepKey, line: string) => {
@@ -63,15 +72,15 @@ export function FirstWeekCard({ onShow }: { onShow: (key: StepKey) => void }) {
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
       <View style={styles.head}>
-        <Text style={[TYPE.kicker, { color: colors.em }]}>Your first week · Day {day} of 7</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.em }]}>Your first week · Day {day} of 7</Text>
         <Pressable onPress={() => setHidden(true)} hitSlop={8} accessibilityLabel="Hide the first week guide">
-          <Text style={[styles.hide, { color: colors.mutedHi }]}>Hide</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.hide, { color: colors.mutedHi }]}>Hide</Text>
         </Pressable>
       </View>
 
       {day === 1 ? (
         <>
-          <Text style={[styles.title, { color: colors.white }]}>{primaryDone ? 'Day 1 done' : 'Start with this'}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]}>{primaryDone ? 'Day 1 done' : 'Start with this'}</Text>
           <View style={[styles.bar, { backgroundColor: colors.border }]}>
             <View style={{ width: `${(doneCount / steps.length) * 100}%`, height: '100%', backgroundColor: colors.em }} />
           </View>
@@ -91,7 +100,7 @@ export function FirstWeekCard({ onShow }: { onShow: (key: StepKey) => void }) {
                     {s.done && <Icon name="check" size={12} color="#000" strokeWidth={3} />}
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={[
                         styles.stepTitle,
                         { color: s.done || crossed ? colors.mutedHi : colors.white },
@@ -101,9 +110,9 @@ export function FirstWeekCard({ onShow }: { onShow: (key: StepKey) => void }) {
                     >
                       {s.title}
                     </Text>
-                    {!crossed && <Text style={[styles.stepSub, { color: colors.mutedHi }]}>{s.sub}</Text>}
+                    {!crossed && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.stepSub, { color: colors.mutedHi }]}>{s.sub}</Text>}
                   </View>
-                  {!s.done && <Text style={[styles.go, { color: crossed ? colors.mutedHi : colors.em }]}>{crossed ? '?' : 'Show ›'}</Text>}
+                  {!s.done && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.go, { color: crossed ? colors.mutedHi : colors.em }]}>{crossed ? '?' : 'Show ›'}</Text>}
                 </Pressable>
               );
             })}
@@ -111,20 +120,20 @@ export function FirstWeekCard({ onShow }: { onShow: (key: StepKey) => void }) {
         </>
       ) : day === 7 ? (
         <>
-          <Text style={[styles.title, { color: colors.white }]}>Your first week</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]}>Your first week</Text>
           <View style={styles.recap}>
             {recap.map((r) => (
               <View key={r.l} style={styles.recapCell}>
-                <Text style={[styles.recapN, { color: colors.white }]}>{r.n}</Text>
-                <Text style={[styles.recapL, { color: colors.mutedHi }]}>{r.l}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.recapN, { color: colors.white }]}>{r.n}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.recapL, { color: colors.mutedHi }]}>{r.l}</Text>
               </View>
             ))}
           </View>
-          <Text style={[styles.stepSub, { color: colors.mutedHi, marginTop: 10 }]}>That&apos;s a real week. The guide steps back after today.</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.stepSub, { color: colors.mutedHi, marginTop: 10 }]}>That&apos;s a real week. The guide steps back after today.</Text>
         </>
       ) : (
         <>
-          <Text style={[styles.title, { color: colors.white }]}>One short lesson today</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]}>One short lesson today</Text>
           {lesson && (
             <Pressable
               onPress={() => {
@@ -136,10 +145,10 @@ export function FirstWeekCard({ onShow }: { onShow: (key: StepKey) => void }) {
               accessibilityLabel={`Open the lesson ${lesson.title}`}
             >
               <View style={{ flex: 1 }}>
-                <Text style={[styles.stepTitle, { color: colors.white }]}>{lesson.title}</Text>
-                <Text style={[styles.stepSub, { color: colors.mutedHi }]}>{lesson.minutes} min</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.stepTitle, { color: colors.white }]}>{lesson.title}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.stepSub, { color: colors.mutedHi }]}>{lesson.minutes} min</Text>
               </View>
-              <Text style={[styles.go, { color: colors.em }]}>Open ›</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.go, { color: colors.em }]}>Open ›</Text>
             </Pressable>
           )}
         </>
@@ -154,7 +163,7 @@ export function FirstWeekCard({ onShow }: { onShow: (key: StepKey) => void }) {
               d < day ? { backgroundColor: colors.emDim, borderColor: colors.emLine } : d === day ? { borderColor: colors.em } : { borderColor: colors.border },
             ]}
           >
-            <Text style={[styles.dayText, { color: d <= day ? colors.em : colors.mutedHi }]}>D{d}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.dayText, { color: d <= day ? colors.em : colors.mutedHi }]}>D{d}</Text>
           </View>
         ))}
       </View>

@@ -4,12 +4,13 @@
 // Text share for now (a real image card needs a native module: 1.0.6). Shows
 // on Sundays, dismissible per week, never during the first week (its Day 7
 // recap covers it).
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
+import { useReviewPrompt } from '../../lib/reviewPrompt';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TYPE } from '../../lib/theme';
+import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useWater } from '../../lib/water';
@@ -46,6 +47,13 @@ export function WeekRecapCard({ streak }: { streak: number }) {
 
   const isSunday = new Date().getDay() === 0;
   const anything = recap.doses + recap.daysEaten + recap.lifts + recap.waterDays > 0;
+
+  // A good week (5+ day streak going into Sunday's recap): a happy moment to ask for a rating.
+  const askReview = useReviewPrompt();
+  const goodWeek = isSunday && anything && recap.streak >= 5 && weekDay(profile.openedAt) == null;
+  useEffect(() => {
+    if (goodWeek) void askReview('good-week', 2500);
+  }, [goodWeek, askReview]);
   if (!isSunday || !anything || dismissedFor === today || weekDay(profile.openedAt) != null) return null;
 
   const imperial = unitSystem === 'imperial';
@@ -67,7 +75,7 @@ export function WeekRecapCard({ streak }: { streak: number }) {
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
       <View style={styles.head}>
-        <Text style={[TYPE.kicker, { color: colors.em }]}>Your week</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.em }]}>Your week</Text>
         <Pressable onPress={() => setDismissedFor(today)} hitSlop={8} accessibilityLabel="Dismiss your week">
           <Icon name="x" size={14} color={colors.mutedHi} />
         </Pressable>
@@ -75,13 +83,13 @@ export function WeekRecapCard({ streak }: { streak: number }) {
       <View style={styles.cells}>
         {cells.map((c) => (
           <View key={c.l} style={styles.cell}>
-            <Text style={[styles.n, { color: colors.white }]}>{c.n}</Text>
-            <Text style={[styles.l, { color: colors.mutedHi }]}>{c.l}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.n, { color: colors.white }]}>{c.n}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.l, { color: colors.mutedHi }]}>{c.l}</Text>
           </View>
         ))}
       </View>
       {(recap.byCompound.length > 0 || recap.bestLift) && (
-        <Text style={[styles.line, { color: colors.mutedHi }]} numberOfLines={2}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.line, { color: colors.mutedHi }]} numberOfLines={2}>
           {[
             recap.byCompound.slice(0, 2).map((c) => `${c.name} ${c.n}×`).join(' · '),
             recap.bestLift ? `best ${recap.bestLift.name} ${Math.round(imperial ? recap.bestLift.weight * 2.20462 : recap.bestLift.weight)} × ${recap.bestLift.reps}` : '',
@@ -92,9 +100,9 @@ export function WeekRecapCard({ streak }: { streak: number }) {
       )}
       <Pressable onPress={share} accessibilityRole="button" style={[styles.btn, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}>
         <Icon name="share" size={14} color={colors.em} />
-        <Text style={[styles.btnText, { color: colors.em }]}>Share my week</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.btnText, { color: colors.em }]}>Share my week</Text>
       </Pressable>
-      <Text style={[styles.hint, { color: colors.muted }]}>Send it to a friend, your trainer or your doctor. Someone in the loop keeps you going.</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.hint, { color: colors.muted }]}>Send it to a friend, your trainer or your doctor. Someone in the loop keeps you going.</Text>
     </View>
   );
 }
