@@ -75,15 +75,19 @@ const TITRATION_PRESETS: { id: string; label: string; value: string | null }[] =
   { id: '8wk', label: '8 wk ramp', value: 'Ramp over 8 weeks' },
 ];
 
-function parseDose(s: string): { num: string; unit: Unit } {
+const toUnit = (raw: string): Unit | null => {
+  const r = raw.toLowerCase();
+  return r === 'iu' ? 'IU' : r === 'mg' ? 'mg' : r === 'g' ? 'g' : r === 'mcg' ? 'mcg' : null;
+};
+
+/** `fallback` is the compound's library unit, used while the dose is still blank
+ *  (a compound added from the Library starts with no dose: the user sets their own). */
+function parseDose(s: string, fallback?: string): { num: string; unit: Unit } {
   const trimmed = (s || '').trim();
+  const base = toUnit(fallback || '') ?? 'mcg';
   const m = trimmed.match(/^([0-9]*\.?[0-9]*)\s*([a-zA-Z]+)?$/);
-  if (!m) return { num: trimmed, unit: 'mcg' };
-  const num = m[1] || '';
-  const raw = (m[2] || '').toLowerCase();
-  const unit: Unit =
-    raw === 'iu' ? 'IU' : raw === 'mg' ? 'mg' : raw === 'g' ? 'g' : 'mcg';
-  return { num, unit };
+  if (!m) return { num: trimmed, unit: base };
+  return { num: m[1] || '', unit: toUnit(m[2] || '') ?? base };
 }
 
 function combineDose(num: string, unit: Unit): string {
@@ -868,7 +872,7 @@ function CompoundEditRow({
   onUpdate: (k: 'dose' | 'freq' | 'startDate' | 'endDate' | 'titration', v: string | null) => void;
 }) {
   const { colors } = useTheme();
-  const dose = parseDose(item.dose);
+  const dose = parseDose(item.dose, LIBRARY.find((c) => c.name === item.compound)?.unit);
   const titrationStr = typeof item.titration === 'string' ? item.titration : '';
   const presetKey = titrationKeyFor(item.titration);
   const [forceCustom, setForceCustom] = useState(false);
@@ -1499,7 +1503,7 @@ function StackCard({
               style={{ fontSize: 10.5, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}
               numberOfLines={1}
             >
-              {it.dose} · {typeof it.freq === 'string' ? it.freq : 'custom'}
+              {[it.dose, typeof it.freq === 'string' ? it.freq : 'custom'].filter(Boolean).join(' · ')}
             </Text>
           </View>
         ))}

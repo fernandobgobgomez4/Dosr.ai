@@ -426,9 +426,10 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
   }, [doses, symptomEntries, customSymptoms, compound.name]);
 
   const handlePick = (stackId: number | '__new__') => {
-    const u = (compound.unit || '').toLowerCase();
-    const dose = u === 'mcg' ? '250mcg' : u === 'mg' ? '10mg' : u === 'iu' ? '2IU' : '100mg';
-    const item = { compound: compound.name, dose, freq: 'Daily' };
+    // No dose filled in: the app never picks an amount for someone (repo rule +
+    // Apple 1.4.2). The Stacks editor shows the compound's unit, and the first
+    // logged dose fills the blank (handleDoseSaved in (tabs)/index.tsx).
+    const item = { compound: compound.name, dose: '', freq: 'Daily' };
     let stackName: string;
     if (stackId === '__new__') {
       // Free-tier cap: creating a new stack from the compound sheet counts the same
@@ -440,7 +441,8 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         return;
       }
       stackName = `Stack ${protocols.length + 1}`;
-      addProtocol({ name: stackName, items: [item], weeks: 8 });
+      // No length set: shows as "Ongoing" until they choose one in Stacks.
+      addProtocol({ name: stackName, items: [item] });
     } else {
       const target = protocols.find((p) => p.id === stackId);
       const existing = target && Array.isArray(target.items) ? target.items : [];
