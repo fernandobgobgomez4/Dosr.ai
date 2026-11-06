@@ -38,6 +38,7 @@ import FirstDosePaywall from '../components/FirstDosePaywall';
 import ProWelcome from '../components/ProWelcome';
 import { UpdateNudge } from '../components/UpdateNudge';
 import * as Sentry from '@sentry/react-native';
+import { scrubBreadcrumb, scrubEvent } from '../lib/sentryScrub';
 
 // Crash + performance reporting. DSN is safe to embed in the client (it is sent
 // with every event); the secret SENTRY_AUTH_TOKEN used for source-map uploads
@@ -46,6 +47,11 @@ Sentry.init({
   dsn: 'https://473d3ee2cddc826f3471d4f6a7f9700c@o4511504708468736.ingest.us.sentry.io/4511504711483392',
   enabled: true,
   tracesSampleRate: 0.2,
+  // No health data leaves the phone in a crash report (lib/sentryScrub.ts).
+  sendDefaultPii: false,
+  beforeBreadcrumb: scrubBreadcrumb,
+  beforeSend: scrubEvent,
+  beforeSendTransaction: scrubEvent,
 });
 
 function RootStack() {
