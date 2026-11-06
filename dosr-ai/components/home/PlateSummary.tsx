@@ -10,7 +10,7 @@ import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { PlateCard, stickersOf } from '../nutrition/plate';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TYPE } from '../../lib/theme';
+import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useDepth } from '../../lib/depth';
 import { MACROS, timeLabel, useNutrition } from '../../lib/nutritionPlan';
 
@@ -28,16 +28,16 @@ export function PlateSummary() {
   return (
     <Pressable onPress={go} style={[styles.card, depth.card, { borderColor: colors.border }]}>
       <View style={styles.head}>
-        <Text style={[TYPE.kicker, { color: KCAL }]}>Today&apos;s plate</Text>
-        <Text style={[styles.mono, { color: colors.mutedHi }]}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: KCAL }]}>Today&apos;s plate</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.mutedHi }]}>
           {Math.round(eaten.cal).toLocaleString()} / {Math.round(targets.cal).toLocaleString()} kcal
         </Text>
       </View>
       <View style={styles.row}>
         <PlateCard target={targets} eaten={eaten} width={172} stickers={stickersOf(items, 3)} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[styles.left, { color: colors.em }]}>{Math.abs(left).toLocaleString()}</Text>
-          <Text style={[styles.leftUnit, { color: colors.mutedHi }]}>{left >= 0 ? 'kcal left' : 'kcal over'}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.left, { color: colors.em }]}>{Math.abs(left).toLocaleString()}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.leftUnit, { color: colors.mutedHi }]}>{left >= 0 ? 'kcal left' : 'kcal over'}</Text>
           <View style={styles.macros}>
             {MACROS.map((m) => {
               const v = Math.round(eaten[m.k]), g = Math.round(targets[m.k]);
@@ -45,8 +45,8 @@ export function PlateSummary() {
                 <View key={m.k}>
                   <View style={styles.macro}>
                     <View style={[styles.swatch, { backgroundColor: m.color }]} />
-                    <Text style={[styles.macroName, { color: colors.text }]}>{m.l}</Text>
-                    <Text style={[styles.mono, { color: colors.mutedHi }]}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.macroName, { color: colors.text }]}>{m.l}</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.mutedHi }]}>
                       {v}/{g} g
                     </Text>
                   </View>
@@ -60,17 +60,17 @@ export function PlateSummary() {
         </View>
       </View>
       <View style={[styles.foot, { borderTopColor: colors.border }]}>
-        <Text style={[styles.next, { color: colors.text }]} numberOfLines={1}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.next, { color: colors.text }]} numberOfLines={1}>
           {next ? (
             <>
-              Next: <Text style={{ color: colors.em, fontWeight: '800', fontFamily: fonts.extrabold }}>{next.label}</Text> · {timeLabel(next.time)}
+              Next: <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em, fontWeight: '800', fontFamily: fonts.extrabold }}>{next.label}</Text> · {timeLabel(next.time)}
             </>
           ) : (
             'All meals logged'
           )}
         </Text>
         <View style={styles.link}>
-          <Text style={[styles.linkText, { color: KCAL }]}>Plate</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.linkText, { color: KCAL }]}>Plate</Text>
           <Icon name="chevR" size={11} color={KCAL} />
         </View>
       </View>
@@ -81,7 +81,7 @@ export function PlateSummary() {
           style={[styles.qbtn, { borderColor: 'rgba(245,158,11,0.35)', backgroundColor: 'rgba(245,158,11,0.1)' }]}
         >
           <Icon name="plus" size={14} color={KCAL} strokeWidth={2.6} />
-          <Text style={[styles.qText, { color: KCAL }]}>Quick log</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.qText, { color: KCAL }]}>Quick log</Text>
         </Pressable>
         <Pressable
           onPress={() => router.push({ pathname: '/more/quick-log', params: { snap: '1' } } as never)}
@@ -89,7 +89,7 @@ export function PlateSummary() {
           style={[styles.qbtn, { borderColor: colors.borderHi, backgroundColor: colors.cardHi }]}
         >
           <Icon name="camera" size={14} color={colors.text} strokeWidth={2.2} />
-          <Text style={[styles.qText, { color: colors.text }]}>Snap it</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.qText, { color: colors.text }]}>Snap it</Text>
         </Pressable>
       </View>
     </Pressable>

@@ -161,3 +161,9 @@ export const MACRO = {
 } as const;
 export type ThemeKey = keyof typeof THEMES;
 export type Palette = typeof C;
+
+// Dynamic Type cap (large-text pass, 11-06). 1.35 = iOS's largest standard text
+// size (xxxL), so every normal "bigger text" setting is honoured in full; only the
+// accessibility sizes (up to 3.1x) are held there, which is where fixed-size
+// buttons, the paywall and the calculator's boxes overflow.
+export const TEXT_SCALE_CAP = 1.35;

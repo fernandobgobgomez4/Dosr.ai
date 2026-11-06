@@ -18,7 +18,7 @@ import Animated, {
 import Svg, { Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TYPE } from '../../lib/theme';
+import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useDepth } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { useWater, WATER, WATER_DIM, WATER_LINE } from '../../lib/water';
@@ -83,7 +83,7 @@ export function WaterTide() {
   return (
     <View style={[styles.card, depth.card, { borderColor: colors.border }]}>
       <View style={styles.head}>
-        <Text style={[TYPE.kicker, { color: WATER }]}>Water</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: WATER }]}>Water</Text>
         <View style={styles.btns}>
           {lastDrink && (
             <Pressable
@@ -92,23 +92,23 @@ export function WaterTide() {
               accessibilityLabel={`Remove the last ${Math.round(lastDrink.oz)} oz`}
               style={[styles.add, { backgroundColor: 'transparent', borderColor: colors.border }]}
             >
-              <Text style={[styles.addText, { color: colors.mutedHi }]}>− {Math.round(lastDrink.oz)}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.addText, { color: colors.mutedHi }]}>− {Math.round(lastDrink.oz)}</Text>
             </Pressable>
           )}
           <Pressable onPress={add} hitSlop={6} style={[styles.add, { backgroundColor: WATER_DIM, borderColor: WATER_LINE }]}>
-            <Text style={[styles.addText, { color: WATER }]}>+ {addOz} oz</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.addText, { color: WATER }]}>+ {addOz} oz</Text>
           </Pressable>
         </View>
       </View>
       <View style={styles.top}>
-        <Text style={[styles.oz, { color: WATER }]}>
-          {Math.round(totalOz)} <Text style={[styles.ozUnit, { color: colors.mutedHi }]}>/ {Math.round(goalOz)} oz</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.oz, { color: WATER }]}>
+          {Math.round(totalOz)} <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.ozUnit, { color: colors.mutedHi }]}>/ {Math.round(goalOz)} oz</Text>
         </Text>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text style={[styles.pace, { color: behind ? BEHIND : WATER }]}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.pace, { color: behind ? BEHIND : WATER }]}>
             {done ? 'Goal hit' : behind ? `${behindN} oz behind pace` : 'On pace'}
           </Text>
-          {!done && <Text style={[styles.mono, { color: colors.mutedHi }]}>pace {Math.round(expected)} oz by now</Text>}
+          {!done && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.mutedHi }]}>pace {Math.round(expected)} oz by now</Text>}
         </View>
       </View>
 

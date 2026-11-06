@@ -9,7 +9,7 @@ import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
-import { fonts, TYPE } from '../../lib/theme';
+import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useDepth } from '../../lib/depth';
 import { localDateStr } from '../../lib/dates';
 import { getScheduledOn } from '../../lib/streak';
@@ -66,10 +66,10 @@ export function WeekOrganizer({ onStacks, stacksRef, onLayout }: { onStacks: () 
   return (
     <View style={[styles.card, depth.card, { borderColor: colors.border }]}>
       <View style={styles.head}>
-        <Text style={[TYPE.kicker, { color: colors.em }]}>This week</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.em }]}>This week</Text>
         <View ref={stacksRef} onLayout={onLayout} collapsable={false}>
           <Pressable onPress={onStacks} hitSlop={6} style={styles.link}>
-            <Text style={[styles.linkText, { color: colors.em }]}>Stacks</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.linkText, { color: colors.em }]}>Stacks</Text>
             <Icon name="chevR" size={11} color={colors.em} />
           </Pressable>
         </View>
@@ -90,12 +90,12 @@ export function WeekOrganizer({ onStacks, stacksRef, onLayout }: { onStacks: () 
                 d.today && styles.lidOpen,
               ]}
             >
-              <Text style={[styles.lidText, { color: d.today ? colors.em : colors.mutedHi }]}>{d.label}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.lidText, { color: d.today ? colors.em : colors.mutedHi }]}>{d.label}</Text>
             </View>
             <View style={styles.liftSlot}>{d.training && <Dumbbell color={colors.mutedHi} />}</View>
             <View style={styles.pips}>
               {d.pips.length === 0 ? (
-                <Text style={[styles.rest, { color: colors.muted }]}>rest</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rest, { color: colors.muted }]}>rest</Text>
               ) : (
                 d.pips.slice(0, 4).map((on, k) =>
                   !on && d.past ? (
@@ -109,26 +109,26 @@ export function WeekOrganizer({ onStacks, stacksRef, onLayout }: { onStacks: () 
                 )
               )}
             </View>
-            <Text style={[styles.day, { color: d.today ? colors.em : colors.muted }]}>{d.n}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.day, { color: d.today ? colors.em : colors.muted }]}>{d.n}</Text>
           </View>
         ))}
       </View>
       <View style={styles.legend}>
         <View style={styles.key}>
           <View style={[styles.pip, { backgroundColor: colors.em, borderColor: colors.em }]} />
-          <Text style={[styles.keyText, { color: colors.mutedHi }]}>Logged</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.keyText, { color: colors.mutedHi }]}>Logged</Text>
         </View>
         <View style={styles.key}>
           <Missed color={MISSED} />
-          <Text style={[styles.keyText, { color: colors.mutedHi }]}>Missed</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.keyText, { color: colors.mutedHi }]}>Missed</Text>
         </View>
         <View style={styles.key}>
           <View style={[styles.pip, { borderColor: colors.muted }]} />
-          <Text style={[styles.keyText, { color: colors.mutedHi }]}>To do</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.keyText, { color: colors.mutedHi }]}>To do</Text>
         </View>
         <View style={styles.key}>
           <Dumbbell color={colors.mutedHi} />
-          <Text style={[styles.keyText, { color: colors.mutedHi }]}>Training</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.keyText, { color: colors.mutedHi }]}>Training</Text>
         </View>
       </View>
     </View>

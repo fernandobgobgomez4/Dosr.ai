@@ -9,7 +9,7 @@ import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TYPE } from '../../lib/theme';
+import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useProfile } from '../../lib/profile';
@@ -60,13 +60,13 @@ export function GoalReachedCard() {
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
       <View style={styles.head}>
-        <Text style={[TYPE.kicker, { color: colors.em }]}>Goal reached</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.em }]}>Goal reached</Text>
         <Pressable onPress={() => setDismissed(goal)} hitSlop={8} accessibilityLabel="Dismiss">
           <Icon name="x" size={14} color={colors.mutedHi} />
         </Pressable>
       </View>
-      <Text style={[styles.big, { color: colors.white }]}>You hit {show(goal)}.</Text>
-      <Text style={[styles.sub, { color: colors.mutedHi }]}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.big, { color: colors.white }]}>You hit {show(goal)}.</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sub, { color: colors.mutedHi }]}>
         Latest weigh-in {show(reached.latest.kg)}. That took real consistency. What&apos;s next?
       </Text>
       <View style={{ marginTop: 10, gap: 6 }}>
@@ -74,8 +74,8 @@ export function GoalReachedCard() {
           <Pressable key={o.l} onPress={() => go(o.route)} accessibilityRole="button" style={[styles.row, { backgroundColor: colors.cardHi, borderColor: colors.borderHi }]}>
             <Icon name={o.icon} size={15} color={colors.em} />
             <View style={{ flex: 1 }}>
-              <Text style={[styles.rowT, { color: colors.white }]}>{o.l}</Text>
-              <Text style={[styles.rowS, { color: colors.mutedHi }]}>{o.s}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowT, { color: colors.white }]}>{o.l}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowS, { color: colors.mutedHi }]}>{o.s}</Text>
             </View>
             <Icon name="chevR" size={13} color={colors.mutedHi} />
           </Pressable>
