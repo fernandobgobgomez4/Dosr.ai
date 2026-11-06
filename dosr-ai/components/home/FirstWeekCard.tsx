@@ -3,7 +3,7 @@
 // what they came for is live, the rest show crossed out but still work. "Show"
 // asks Home to scroll to the real card and pulse it while the panda (in his
 // corner) says one line. Days 2-6 offer one lesson; Day 7 is a recap.
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
@@ -19,6 +19,7 @@ import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 import { useMascot } from '../Mascot';
 import { BUNDLED_LESSONS } from '../../lib/learn/content';
 import { firstWeekSteps, lessonFor, weekDay, weekStart, type StepKey } from '../../lib/firstWeek';
+import { useReviewPrompt } from '../../lib/reviewPrompt';
 
 export function FirstWeekCard({ onShow }: { onShow: (key: StepKey) => void }) {
   const { colors } = useTheme();
@@ -46,6 +47,14 @@ export function FirstWeekCard({ onShow }: { onShow: (key: StepKey) => void }) {
 
   // Day 7: the recap of the week (a hook, so above the early return).
   const recap = useRecap(day === 7, start);
+
+  // Every main step of the first week done: a happy moment to ask for a rating
+  // (the prompt's own gates hold it until the account is 3 days old).
+  const askReview = useReviewPrompt();
+  const primaryAllDone = steps.filter((s) => s.primary).every((s) => s.done);
+  useEffect(() => {
+    if (day && primaryAllDone) void askReview('first-week');
+  }, [day, primaryAllDone, askReview]);
 
   if (!day || hidden) return null;
 

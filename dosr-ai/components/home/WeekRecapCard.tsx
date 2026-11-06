@@ -4,8 +4,9 @@
 // Text share for now (a real image card needs a native module: 1.0.6). Shows
 // on Sundays, dismissible per week, never during the first week (its Day 7
 // recap covers it).
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
+import { useReviewPrompt } from '../../lib/reviewPrompt';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
@@ -46,6 +47,13 @@ export function WeekRecapCard({ streak }: { streak: number }) {
 
   const isSunday = new Date().getDay() === 0;
   const anything = recap.doses + recap.daysEaten + recap.lifts + recap.waterDays > 0;
+
+  // A good week (5+ day streak going into Sunday's recap): a happy moment to ask for a rating.
+  const askReview = useReviewPrompt();
+  const goodWeek = isSunday && anything && recap.streak >= 5 && weekDay(profile.openedAt) == null;
+  useEffect(() => {
+    if (goodWeek) void askReview('good-week', 2500);
+  }, [goodWeek, askReview]);
   if (!isSunday || !anything || dismissedFor === today || weekDay(profile.openedAt) != null) return null;
 
   const imperial = unitSystem === 'imperial';
