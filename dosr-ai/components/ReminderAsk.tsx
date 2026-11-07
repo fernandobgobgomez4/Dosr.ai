@@ -20,6 +20,8 @@ import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { isTourEventsActive } from '../lib/tourEvents';
 import { requestNotificationPermission } from '../lib/notifications';
 import { useCelebrate } from './Celebration';
+import { AnchorChips } from './AnchorChips';
+import { anchorLead, type AnchorKey } from '../lib/habit';
 
 // Long enough for the log toast and a first-dose paywall to have started.
 const AFTER_LOG_MS = 4200;
@@ -44,6 +46,9 @@ export function ReminderAsk() {
   const [asked, setAsked, askedHydrated] = usePersistentState<boolean>(scopedKey('reminderAsked', userId), false);
   const [enabled, setEnabled, enabledHydrated] = usePersistentState<boolean>('reminderEnabled', false);
   const [, setTime] = usePersistentState<string>('reminderTime', '09:00');
+  // "Tie it to…" (habit layer): optional; the reminder then says their own plan back.
+  const [, setAnchorSaved] = usePersistentState<string | null>('reminderAnchor', null);
+  const [anchor, setAnchor] = useState<AnchorKey | null>(null);
   const ready = hydrated && userHydrated && askedHydrated && enabledHydrated;
 
   const [open, setOpen] = useState(false);
@@ -84,8 +89,10 @@ export function ReminderAsk() {
     void (async () => {
       if (await requestNotificationPermission()) {
         setTime(time);
+        setAnchorSaved(anchor);
         setEnabled(true);
-        celebrate({ level: 'toast', title: 'Reminders on', body: `${label12(time)} on days you have a dose. Change it in Settings.`, icon: 'bell' });
+        const lead = anchorLead(anchor);
+        celebrate({ level: 'toast', title: 'Reminders on', body: `${label12(time)}${lead ? `, ${lead}` : ''}, on days you have a dose. Change it in Settings.`, icon: 'bell' });
       } else {
         celebrate({ level: 'toast', title: 'Notifications are off', body: 'Turn them on in your phone Settings any time.', icon: 'bell' });
       }
@@ -120,6 +127,10 @@ export function ReminderAsk() {
           <Text style={{ fontSize: 14.5, lineHeight: 21, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: 8, maxWidth: 320 }}>
             One reminder at <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontWeight: '600' }}>{label12(time)}</Text>, only on days you have a dose. Change it anytime in Settings.
           </Text>
+          <Text style={{ fontSize: 10.5, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', color: body, marginTop: 16, marginBottom: 8 }}>
+            Tie it to
+          </Text>
+          <AnchorChips value={anchor} onChange={setAnchor} center />
           <Bounce
             onPress={() => {
               haptic('medium');

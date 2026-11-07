@@ -1,0 +1,193 @@
+// "Welcome back." — the habit layer's fresh start (lib/habit.ts, lab
+// Hg8VFaSe64f14qiWiPhtkQ). When someone opens the app after 4+ days with no log,
+// one sheet frames today as a clean start instead of a broken streak (people
+// restart more after a "new start" moment: Dai et al. 2014). No guilt copy.
+//
+// Shown once per return (keyed to their last log date), only past the first
+// week, never while a paywall, the Pro welcome or the tour is up, and never on
+// a day an automatic paywall already showed. It also keeps the rating prompt
+// quiet for the rest of the session. A gap the streak freezes covered never
+// gets here: a live streak means they never really left.
+// Same sheet as ReminderAsk, so it looks like the app. The middle is a
+// scoreboard (lab v3): this run against your best, each with the streak
+// flame, so a break reads as something to catch, not something lost.
+import React, { useEffect, useMemo, useState } from 'react';
+import { Image, Modal, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Pressable } from './Pressable';
+import { Bounce } from './Bounce';
+import { useTheme } from '../lib/ThemeContext';
+import { fonts } from '../lib/theme';
+import { haptic } from '../lib/haptics';
+import { useAppData } from '../lib/AppDataContext';
+import { useRevenueCat } from '../lib/RevenueCatContext';
+import { usePersistentState } from '../lib/storage';
+import { scopedKey, useLocalUserId } from '../lib/localUserId';
+import { isTourEventsActive } from '../lib/tourEvents';
+import { useAutoPaywallBudget } from '../lib/autoPaywall';
+import { useProfile } from '../lib/profile';
+import { useStreak } from '../lib/useStreak';
+import { localDateStr, parseLocalDate } from '../lib/dates';
+import { quietReviewThisSession } from '../lib/reviewPrompt';
+import { WELCOME_BACK_DAYS, bestRun, daysBetween, guideDay } from '../lib/habit';
+import { streakTier } from '../lib/streak';
+import { INKS, SIG } from './StreakFlame';
+import Svg, { Circle, Path } from 'react-native-svg';
+
+// Let the app settle (splash, update nudge) before anything slides up.
+const AFTER_OPEN_MS = 1500;
+
+export function WelcomeBack() {
+  const { colors, themeKey } = useTheme();
+  const light = themeKey === 'light';
+  const router = useRouter();
+  const { doses, nutritionLogs, liftSessions, hydrated } = useAppData();
+  const { paywallVisible, welcomeVisible } = useRevenueCat();
+  const paywall = useAutoPaywallBudget();
+  const [profile] = useProfile();
+  const { streak } = useStreak();
+  const { userId, hydrated: userHydrated } = useLocalUserId();
+  const [seenFor, setSeenFor, seenHydrated] = usePersistentState<string | null>(scopedKey('welcomeBackFor', userId), null);
+  const [open, setOpen] = useState(false);
+
+  const info = useMemo(() => {
+    const dates = [
+      ...(doses || []).map((d) => d.date),
+      ...(nutritionLogs || []).map((l) => l.date),
+      ...(liftSessions || []).map((l) => l.date.slice(0, 10)),
+    ].filter(Boolean);
+    if (!dates.length) return null;
+    const last = dates.reduce((a, b) => (b > a ? b : a));
+    const first = dates.reduce((a, b) => (b < a ? b : a));
+    return { last, first, away: daysBetween(last, localDateStr()), best: bestRun(dates), days: new Set(dates).size };
+  }, [doses, nutritionLogs, liftSessions]);
+
+  const covered = paywallVisible || welcomeVisible;
+  const ready = hydrated && userHydrated && seenHydrated && paywall.ready;
+  // Past the first week: by onboarding date, or by their first log for older accounts.
+  const accountDay = guideDay(profile.openedAt?.slice(0, 10) ?? info?.first ?? null) ?? 0;
+  const due =
+    ready &&
+    !!info &&
+    info.away >= WELCOME_BACK_DAYS &&
+    accountDay > 7 &&
+    streak === 0 &&
+    seenFor !== info.last &&
+    paywall.available;
+
+  useEffect(() => {
+    if (!due || covered || open) return;
+    const t = setTimeout(() => {
+      if (isTourEventsActive()) return;
+      setSeenFor(info!.last);
+      quietReviewThisSession();
+      setOpen(true);
+    }, AFTER_OPEN_MS);
+    return () => clearTimeout(t);
+  }, [due, covered, open, info, setSeenFor]);
+
+  if (!info) return null;
+  const monday = new Date().getDay() === 1;
+  const hasDoses = (doses || []).length > 0;
+  const close = () => setOpen(false);
+  const logToday = () => {
+    haptic('medium');
+    setOpen(false);
+    if (hasDoses) router.push({ pathname: '/', params: { openLog: '1' } } as never);
+    else router.push('/' as never);
+  };
+
+  const title = light ? colors.white : '#fafafa';
+  const body = light ? colors.mutedHi : '#8e8e98';
+  const best = info.best;
+  const tier = streakTier(best.len);
+  const ink = INKS[tier.min]?.[light ? 'light' : 'dark'];
+  const fmt = (d: string, withMonth: boolean) =>
+    parseLocalDate(d).toLocaleDateString(undefined, withMonth ? { month: 'short', day: 'numeric' } : { day: 'numeric' });
+  const sameMonth = !!best.start && !!best.end && best.start.slice(0, 7) === best.end.slice(0, 7);
+  const span = best.start && best.end ? (best.start === best.end ? fmt(best.start, true) : `${fmt(best.start, true)} – ${fmt(best.end, !sameMonth)}`) : '';
+  return (
+    <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' }} onPress={close} feel="none">
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
+          feel="none"
+          style={{
+            backgroundColor: light ? colors.surface : '#101014',
+            borderTopLeftRadius: 26,
+            borderTopRightRadius: 26,
+            borderWidth: 1,
+            borderColor: colors.sub,
+            paddingHorizontal: 24,
+            paddingTop: 10,
+            paddingBottom: 34,
+            alignItems: 'center',
+          }}
+        >
+          <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: colors.sub, marginBottom: 10 }} />
+          <Image source={require('../assets/mascot/peek-look.png')} style={{ width: 96, height: 96 }} resizeMode="contain" />
+          <Text style={{ fontSize: 22, lineHeight: 27, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.6, color: title, textAlign: 'center', marginTop: 4 }}>
+            Welcome back.
+          </Text>
+          <Text style={{ fontSize: 14.5, lineHeight: 21, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: 8, maxWidth: 320 }}>
+            {monday ? 'New week, clean start.' : 'Today is a clean start.'} Your best run and your habit days are all still here.
+          </Text>
+          <View style={{ flexDirection: 'row', alignSelf: 'stretch', marginTop: 16, borderWidth: 1, borderColor: colors.border, borderRadius: 14, backgroundColor: colors.surface, overflow: 'hidden' }}>
+            <View style={{ flex: 1, paddingHorizontal: 14, paddingVertical: 12 }}>
+              <FlameMark />
+              <Text style={[sb.lab, { color: colors.mutedHi }]}>THIS RUN</Text>
+              <Text style={[sb.big, { color: title }]}>{streak}</Text>
+              <Text style={[sb.tier, { color: colors.muted }]}>Starts with one log</Text>
+            </View>
+            <View style={{ flex: 1, paddingHorizontal: 14, paddingVertical: 12, borderLeftWidth: 1, borderLeftColor: colors.border }}>
+              <FlameMark ink={ink?.line} heart={ink?.heart} />
+              <Text style={[sb.lab, { color: colors.mutedHi }]}>BEST</Text>
+              <Text style={[sb.big, { color: title }]}>{best.len}</Text>
+              <Text style={[sb.tier, { color: ink?.line ?? colors.mutedHi }]}>{tier.label}</Text>
+              {!!span && <Text style={[sb.when, { color: colors.muted }]}>{span}</Text>}
+            </View>
+          </View>
+          <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: 10 }}>
+            <Text style={{ fontFamily: fonts.mono, color: title }}>{Math.max(0, best.len - streak)}</Text> days to catch it ·{' '}
+            <Text style={{ fontFamily: fonts.mono, color: title }}>{info.days}</Text> habit days kept
+          </Text>
+          {hasDoses && (
+            <Text style={{ fontSize: 12, lineHeight: 18, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: 10 }}>
+              Took doses while away? Log them with their real day (Log Dose → When).
+            </Text>
+          )}
+          <Bounce
+            onPress={logToday}
+            haptic={null}
+            scaleTo={0.98}
+            style={{ alignSelf: 'stretch', height: 56, borderRadius: 16, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center', marginTop: 18 }}
+          >
+            <Text style={{ fontSize: 16, fontFamily: fonts.bold, fontWeight: '700', color: '#04110b', letterSpacing: -0.2 }}>Log today</Text>
+          </Bounce>
+          <Pressable onPress={close} hitSlop={10} style={{ paddingVertical: 14 }}>
+            <Text style={{ fontSize: 14.5, fontFamily: fonts.medium, fontWeight: '500', color: body }}>Just looking</Text>
+          </Pressable>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+/** The streak flame's signature stroke, lit in a tier's ink or as a pencil line with the ember dot. */
+function FlameMark({ ink, heart }: { ink?: string; heart?: string }) {
+  const { colors } = useTheme();
+  return (
+    <Svg width={34} height={34} viewBox="0 0 100 100">
+      <Path d={SIG} fill="none" stroke={ink ?? colors.borderHi} strokeWidth={4.4} strokeLinecap="round" strokeLinejoin="round" />
+      {ink && <Circle cx={51.2} cy={82.2} r={2.6} fill={heart ?? ink} />}
+      <Circle cx={50} cy={86} r={4.6} fill={ink ? (heart ?? ink) : '#c2410c'} />
+    </Svg>
+  );
+}
+
+const sb = StyleSheet.create({
+  lab: { fontSize: 10, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1.3, marginTop: 6 },
+  big: { fontSize: 38, lineHeight: 42, fontFamily: fonts.mono, letterSpacing: -2 },
+  tier: { fontSize: 11.5, fontFamily: fonts.semibold, fontWeight: '600', marginTop: 1 },
+  when: { fontSize: 10, fontFamily: fonts.mono, marginTop: 1 },
+});

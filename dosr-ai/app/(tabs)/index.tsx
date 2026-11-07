@@ -421,7 +421,7 @@ export default function HomeScreen() {
           </Text>
         </Animated.View>
 
-        <FirstWeekCard onShow={showCard} />
+        <FirstWeekCard onShow={showCard} onLog={() => openLog(next ? { compound: next.compound, dose: next.dose } : null)} />
         <GoalReachedCard />
         <WeekRecapCard streak={streak} />
         <FocusCard onShowLift={() => showCard('lift')} onLogBP={() => setBpOpen(true)} />

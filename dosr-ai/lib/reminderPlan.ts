@@ -44,7 +44,8 @@ const list = (names: string[]) =>
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const dayNumber = (d: Date) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
 
-function dueCopy(items: ScheduledItem[], at: Date, variant: number, discreet: boolean): Copy {
+function dueCopy(items: ScheduledItem[], at: Date, variant: number, discreet: boolean, anchor: string | null = null): Copy {
+  if (anchor) return anchoredCopy(items, variant, discreet, anchor);
   const part = partOfDay(at.getHours());
   const when = thisPart(at.getHours());
   const n = items.length;
@@ -72,6 +73,34 @@ function dueCopy(items: ScheduledItem[], at: Date, variant: number, discreet: bo
     { title: `${n} on ${when === 'tonight' ? "tonight's" : `this ${part}'s`} list`, body: `${list(names)}.` },
     { title: `${first.compound} + ${n - 1} more`, body: `${list(names.slice(1))} ${n - 1 === 1 ? 'is' : 'are'} due ${when} too.` },
     { title: `${cap(part)} stack: ${n} due`, body: `${list(names)}.` },
+  ];
+  return lines[variant % lines.length];
+}
+
+// Their own plan said back to them (habit layer, lib/habit.ts): "After breakfast: BPC-157".
+// Repeating the cue is the point, so every variant names it; only the wording rotates.
+function anchoredCopy(items: ScheduledItem[], variant: number, discreet: boolean, anchor: string): Copy {
+  const lead = cap(anchor);
+  const n = items.length;
+  if (discreet) {
+    const lines: Copy[] = [
+      { title: `${lead}: your check-in`, body: n === 1 ? 'One thing to log, like you planned.' : `${n} things to log, like you planned.` },
+      { title: `Your check-in, ${anchor}`, body: 'Your list is ready in DOSR-AI.' },
+    ];
+    return lines[variant % lines.length];
+  }
+  const [first] = items;
+  if (n === 1) {
+    const lines: Copy[] = [
+      { title: `${lead}: ${first.compound}`, body: `Your plan: ${anchor}. Log it when it's done.` },
+      { title: `${first.compound}, ${anchor}`, body: first.dose ? `${first.dose}, like you planned.` : 'Like you planned.' },
+    ];
+    return lines[variant % lines.length];
+  }
+  const names = items.map((i) => i.compound);
+  const lines: Copy[] = [
+    { title: `${lead}: ${n} due`, body: `${list(names)}.` },
+    { title: `${first.compound} + ${n - 1} more, ${anchor}`, body: `Your plan: ${anchor}. ${list(names)}.` },
   ];
   return lines[variant % lines.length];
 }
@@ -109,7 +138,7 @@ export function openOn(protocols: Protocol[], doses: Dose[], day: Date): Schedul
 export function planReminders(
   protocols: Protocol[],
   doses: Dose[],
-  opts: { hour: number; minute: number; discreet: boolean; now?: Date; days?: number },
+  opts: { hour: number; minute: number; discreet: boolean; anchor?: string | null; now?: Date; days?: number },
 ): PlannedReminder[] {
   const now = opts.now ?? new Date();
   const out: PlannedReminder[] = [];
@@ -119,7 +148,7 @@ export function planReminders(
     const open = openOn(protocols, doses, at);
     if (!open.length) continue;
     const variant = dayNumber(at);
-    if (at > now) out.push({ id: `dose-${key}`, at, ...dueCopy(open, at, variant, opts.discreet) });
+    if (at > now) out.push({ id: `dose-${key}`, at, ...dueCopy(open, at, variant, opts.discreet, opts.anchor ?? null) });
     const late = new Date(at.getTime() + FOLLOW_UP_MIN * 60000);
     // The follow-up is a nudge, not the reminder they asked for: it respects quiet hours.
     if (late > now && !isQuietHour(late)) out.push({ id: `dose-late-${key}`, at: late, ...lateCopy(open, at, variant, opts.discreet) });
