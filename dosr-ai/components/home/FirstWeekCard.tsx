@@ -3,10 +3,16 @@
 // what they came for is live, the rest show crossed out but still work. "Show"
 // asks Home to scroll to the real card and pulse it while the panda (in his
 // corner) says one line. Days 2-6 offer one lesson; Day 7 is a recap.
-import React, { useEffect, useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+// Days 8-66 (habit layer, lib/habit.ts): the same card carries on as "Building
+// the habit", one idea a week, then retires. Sundays belong to the week recap.
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
+import { Bounce } from '../Bounce';
+import { HabitDial } from '../habit/HabitDial';
+import { HabitFlame } from '../habit/HabitFlame';
+import { INKS } from '../StreakFlame';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
@@ -20,8 +26,13 @@ import { useMascot } from '../Mascot';
 import { BUNDLED_LESSONS } from '../../lib/learn/content';
 import { firstWeekSteps, lessonFor, weekDay, weekStart, type StepKey } from '../../lib/firstWeek';
 import { useReviewPrompt } from '../../lib/reviewPrompt';
+import { GUIDE_LAST_DAY, HABIT_MARKS, HABIT_WEEKS, dialIntensity, guideDay, habitWeek } from '../../lib/habit';
+import { useStreak } from '../../lib/useStreak';
+import { trackHabit } from '../../lib/habitEvents';
+import { STREAK_TIERS, streakTier } from '../../lib/streak';
+import { localDateStr } from '../../lib/dates';
 
-export function FirstWeekCard({ onShow }: { onShow: (key: StepKey) => void }) {
+export function FirstWeekCard({ onShow, onLog }: { onShow: (key: StepKey) => void; onLog: () => void }) {
   const { colors } = useTheme();
   const router = useRouter();
   const { say } = useMascot();
@@ -56,7 +67,13 @@ export function FirstWeekCard({ onShow }: { onShow: (key: StepKey) => void }) {
     if (day && primaryAllDone) void askReview('first-week');
   }, [day, primaryAllDone, askReview]);
 
-  if (!day || hidden) return null;
+  if (!day) {
+    const week = habitWeek(guideDay(profile.openedAt));
+    // Sundays are the week recap's (WeekRecapCard): never two weekly cards on Home.
+    if (!week || !profile.openedAt || new Date().getDay() === 0) return null;
+    return <HabitWeekCard week={week} openedAt={profile.openedAt} onLog={onLog} />;
+  }
+  if (hidden) return null;
 
   const show = (key: StepKey, line: string) => {
     haptic('light');
@@ -171,6 +188,227 @@ export function FirstWeekCard({ onShow }: { onShow: (key: StepKey) => void }) {
   );
 }
 
+/**
+ * Weeks 2-9 (lab: DOSR-AI habit builder lab v3). Two numbers: the streak, which
+ * can be lost (flame + how far to the next tier), and habit days, which can't
+ * (the dial: every logged day adds a mark, a missed day never takes one off).
+ * The first log of the day "seals" it: the flame leaps, the needle steps on.
+ * After 8 PM with nothing logged, only this card shows it: the fire burns low,
+ * today's mark blinks and the panda dozes. It rewards tracking, never a dose:
+ * any log seals the day.
+ */
+function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: string; onLog: () => void }) {
+  const { colors, themeKey } = useTheme();
+  const router = useRouter();
+  const { doses, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs } = useAppData();
+  const water = useWater();
+  const { streak } = useStreak();
+  const { userId } = useLocalUserId();
+  const [hidden, setHidden] = usePersistentState<boolean>(scopedKey('habitCardHidden', userId), false);
+  const [sealedFor, setSealedFor, sealHydrated] = usePersistentState<string | null>(scopedKey('habitSealedFor', userId), null);
+  const [anchor] = usePersistentState<string | null>('reminderAnchor', null);
+  const today = localDateStr();
+  const since = localDateStr(new Date(openedAt));
+
+  // Every day with any log since onboarding: habit days. Today in it = sealed.
+  const { habitDays, loggedToday } = useMemo(() => {
+    const set = new Set<string>([
+      ...(doses || []).map((d) => d.date),
+      ...(nutritionLogs || []).map((l) => l.date),
+      ...(liftSessions || []).map((l) => l.date.slice(0, 10)),
+      ...(weights || []).map((l) => l.date.slice(0, 10)),
+      ...(symptomEntries || []).map((l) => l.date.slice(0, 10)),
+      ...(siteLogs || []).map((l) => l.date.slice(0, 10)),
+      ...Object.entries(water.history).filter(([, oz]) => oz > 0).map(([d]) => d),
+      ...(water.totalOz > 0 ? [today] : []),
+    ]);
+    const days = [...set].filter((d) => d >= since && d <= today);
+    return { habitDays: Math.min(GUIDE_LAST_DAY, days.length), loggedToday: set.has(today) };
+  }, [doses, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, water.history, water.totalOz, today, since]);
+
+  // The seal: once per day, the first time the card sees today logged. Logged
+  // while the card is up, it plays now; logged elsewhere (the notification's
+  // Log it), it plays after the dial's rev the next time Home opens.
+  const [seal, setSeal] = useState(0);
+  const wasLogged = useRef(loggedToday);
+  useEffect(() => {
+    if (!sealHydrated || !loggedToday || sealedFor === today) {
+      wasLogged.current = loggedToday;
+      return;
+    }
+    const live = !wasLogged.current;
+    wasLogged.current = true;
+    const t = setTimeout(() => {
+      setSeal((n) => n + 1);
+      haptic('medium');
+      setSealedFor(today);
+      trackHabit('day_sealed', { streak, habit_days: habitDays, live });
+    }, live ? 350 : 2600);
+    return () => clearTimeout(t);
+    // streak/habitDays are read at seal time, not triggers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loggedToday, sealHydrated, sealedFor, today, setSealedFor]);
+
+  // Proof signals (lib/habitEvents.ts): the evening state was seen; 66 reached.
+  const eveningNow = !loggedToday && new Date().getHours() >= 20;
+  useEffect(() => {
+    if (eveningNow && !hidden) trackHabit('evening_open', { streak, habit_days: habitDays });
+    // Once per day is enforced in trackHabit; the counts are context, not triggers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eveningNow, hidden]);
+  useEffect(() => {
+    if (habitDays >= GUIDE_LAST_DAY) trackHabit('habit_day_66');
+  }, [habitDays]);
+
+  if (hidden) return null;
+  const idea = HABIT_WEEKS[week];
+  // Week 2's idea is the anchor: link to it only if they haven't picked one.
+  const action = idea.action === 'anchor' && anchor ? undefined : idea.action;
+
+  const now = new Date();
+  const evening = !loggedToday && now.getHours() >= 20;
+  const left = 24 * 60 - (now.getHours() * 60 + now.getMinutes());
+  const leftLabel = `${Math.floor(left / 60)}h ${left % 60}m`;
+
+  const tier = streakTier(streak);
+  const inkSet = INKS[tier.min]?.[themeKey === 'light' ? 'light' : 'dark'];
+  const ink = inkSet ? { line: inkSet.line, heart: inkSet.heart } : { line: colors.borderHi, heart: colors.mutedHi };
+  const nextTier = tier.next != null ? STREAK_TIERS.find((t) => t.min === tier.next) : null;
+  const span = nextTier ? nextTier.min - tier.min : 0;
+  const into = streak - tier.min;
+  const toGo = nextTier ? nextTier.min - streak : 0;
+  const dayWord = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
+
+  const head = loggedToday
+    ? { t: `Day ${streak} sealed.`, s: 'Done for today. See you tomorrow.' }
+    : evening
+      ? { t: 'Still open tonight.', s: streak > 0 ? `${leftLabel} left for your ${dayWord(streak)}.` : `${leftLabel} left to start a streak.` }
+      : { t: "Today's open.", s: streak > 0 ? `Keep your ${dayWord(streak)} going.` : 'One log starts your streak.' };
+
+  const nextMark = HABIT_MARKS.find((m) => m > habitDays);
+  const dialLine =
+    habitDays >= GUIDE_LAST_DAY ? 'Automatic.' : habitDays >= 44 ? 'Two-thirds of the way.' : habitDays >= 22 ? 'A third of the way to automatic.' : 'Building the base.';
+  const k = dialIntensity(habitDays);
+
+  return (
+    <View style={[styles.card, { backgroundColor: colors.card, borderColor: loggedToday ? colors.emLine : colors.border }]}>
+      {evening && (
+        <Image source={require('../../assets/mascot/peek-sleep.png')} style={styles.sleepy} resizeMode="contain" accessibilityIgnoresInvertColors />
+      )}
+      <View style={styles.head}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>Building the habit · Week {week} of 9</Text>
+        <Pressable onPress={() => setHidden(true)} hitSlop={8} accessibilityLabel="Hide the habit card">
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.hide, { color: colors.mutedHi }]}>Hide</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.hero}>
+        <HabitFlame outer={ink.line} heart={ink.heart} dim={evening} seal={seal} growMs={k.up} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.heroT, { color: colors.white }]}>{head.t}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.body, { color: colors.mutedHi, marginTop: 2 }]}>{head.s}</Text>
+        </View>
+        {!loggedToday && (
+          <Bounce
+            onPress={() => {
+              haptic('light');
+              onLog();
+            }}
+            haptic={null}
+            scaleTo={0.96}
+            style={[styles.logBtn, { backgroundColor: colors.em }]}
+          >
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={styles.logBtnT}>Log it</Text>
+          </Bounce>
+        )}
+      </View>
+
+      {nextTier ? (
+        <View style={{ marginTop: 14 }}>
+          <View style={styles.ladderRow}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.white }]}>{tier.label}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.mutedHi }]}>
+              {nextTier.label} · {nextTier.min}
+            </Text>
+          </View>
+          {span <= 16 ? (
+            <View style={styles.pips}>
+              {Array.from({ length: span }, (_, i) => (
+                <View
+                  key={i}
+                  style={[
+                    styles.pip,
+                    i < into
+                      ? { backgroundColor: ink.line, borderColor: ink.line }
+                      : i === into && !loggedToday
+                        ? { borderColor: evening ? '#c2410c' : colors.borderHi, borderStyle: 'dashed', backgroundColor: colors.surface }
+                        : { borderColor: colors.border, backgroundColor: colors.surface },
+                  ]}
+                />
+              ))}
+            </View>
+          ) : (
+            <View style={[styles.bar, { backgroundColor: colors.border, height: 8, borderRadius: 3 }]}>
+              <View style={{ width: `${(into / span) * 100}%`, height: '100%', backgroundColor: ink.line }} />
+            </View>
+          )}
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.mutedHi, marginTop: 6 }]}>
+            <Text style={{ color: colors.white }}>{dayWord(toGo)}</Text> to {nextTier.label}
+            {evening ? ', if today holds' : ''}
+          </Text>
+        </View>
+      ) : (
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.mutedHi, marginTop: 14 }]}>
+          <Text style={{ color: colors.white }}>{tier.label}</Text> · the top tier. Keep it lit.
+        </Text>
+      )}
+
+      <View style={[styles.dialRow, { borderTopColor: colors.border }]}>
+        <HabitDial days={habitDays} evening={evening} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>Habit days</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.dialT, { color: colors.white }]}>{dialLine}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.caption, { color: colors.mutedHi, marginTop: 4 }]}>
+            Every day you log adds a mark. Missed days never take one off.
+          </Text>
+          {nextMark && (
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.em, marginTop: 6 }]}>
+              Next: day {nextMark}
+            </Text>
+          )}
+        </View>
+      </View>
+
+      <Pressable
+        onPress={
+          action
+            ? () => {
+                haptic('light');
+                router.push((action === 'anchor' ? '/more/settings' : '/progress') as never);
+              }
+            : undefined
+        }
+        disabled={!action}
+        style={[styles.idea, { borderTopColor: colors.border }]}
+        accessibilityRole={action ? 'button' : undefined}
+      >
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.stepTitle, { color: colors.white }]}>
+            <Text style={{ color: colors.em, fontFamily: fonts.mono, fontWeight: '500' }}>WK {week} </Text>
+            {idea.title}
+          </Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.caption, { color: colors.mutedHi, marginTop: 2 }]}>{idea.body}</Text>
+        </View>
+        {action && (
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.go, { color: colors.em }]}>
+            {action === 'anchor' ? 'Set it ›' : 'Open ›'}
+          </Text>
+        )}
+      </Pressable>
+    </View>
+  );
+}
+
 /** Day 7 numbers: what they logged since onboarding. */
 function useRecap(on: boolean, start: string) {
   const { doses, nutritionLogs, liftSessions } = useAppData();
@@ -207,4 +445,16 @@ const styles = StyleSheet.create({
   days: { flexDirection: 'row', gap: 4, marginTop: 10 },
   dayDot: { flex: 1, alignItems: 'center', paddingVertical: 4, borderRadius: 6, borderWidth: 1 },
   dayText: { fontSize: 9.5, fontWeight: '700', fontFamily: fonts.mono },
+  sleepy: { position: 'absolute', right: 14, top: -34, width: 54, height: 54 },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 },
+  heroT: { fontSize: 17, lineHeight: 21, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.4 },
+  logBtn: { height: 34, paddingHorizontal: 14, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  logBtnT: { fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold, color: '#04110b' },
+  ladderRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  mono: { fontSize: 10.5, fontFamily: fonts.mono },
+  pips: { flexDirection: 'row', gap: 4, marginTop: 6 },
+  pip: { flex: 1, height: 8, borderRadius: 3, borderWidth: 1 },
+  dialRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 12, paddingTop: 12, borderTopWidth: 1 },
+  dialT: { fontSize: 14.5, lineHeight: 19, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.3, marginTop: 4 },
+  idea: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, marginHorizontal: -14, marginBottom: -14, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: 1 },
 });

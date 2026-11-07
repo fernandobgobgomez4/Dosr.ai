@@ -21,6 +21,7 @@ import {
   cancelSnooze,
 } from '../lib/notifications';
 import { openOn, planReminders } from '../lib/reminderPlan';
+import { anchorLead } from '../lib/habit';
 import { MascotProvider } from '../components/Mascot';
 import { PandaProvider } from '../components/Panda';
 import { GlossaryProvider } from '../components/Glossary';
@@ -31,6 +32,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 import { MilestoneMoments } from '../components/MilestoneMoments';
 import { TrialReminderWatcher } from '../lib/trialReminder';
 import { ReminderAsk } from '../components/ReminderAsk';
+import { WelcomeBack } from '../components/WelcomeBack';
 import { StreakGuard } from '../components/StreakGuard';
 import { Splash } from '../components/Splash';
 import { TabBar } from '../components/TabBar';
@@ -232,7 +234,8 @@ function ReminderRearm() {
   );
   const [reminderTime, , reminderTimeHydrated] = usePersistentState<string>('reminderTime', '09:00');
   const [discreet, , discreetHydrated] = usePersistentState<boolean>('reminderDiscreet', false);
-  const ready = hydrated && reminderEnabledHydrated && reminderTimeHydrated && discreetHydrated;
+  const [anchorKey, , anchorHydrated] = usePersistentState<string | null>('reminderAnchor', null);
+  const ready = hydrated && reminderEnabledHydrated && reminderTimeHydrated && discreetHydrated && anchorHydrated;
 
   useEffect(() => {
     if (!ready || !reminderEnabled) return;
@@ -250,14 +253,14 @@ function ReminderRearm() {
       const [h, m] = reminderTime.split(':').map((x) => parseInt(x, 10));
       const hour = Number.isFinite(h) ? h : 9;
       const minute = Number.isFinite(m) ? m : 0;
-      await scheduleReminderPlan(planReminders(protocols, doses, { hour, minute, discreet }), { hour, minute });
+      await scheduleReminderPlan(planReminders(protocols, doses, { hour, minute, discreet, anchor: anchorLead(anchorKey) }), { hour, minute });
       // Everything due today is logged: a pending Snooze has nothing left to remind about.
       if (!openOn(protocols, doses, new Date()).length) await cancelSnooze();
     }, 800);
     return () => clearTimeout(t);
     // setReminderEnabled is stable; everything that changes the plan is listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, reminderEnabled, reminderTime, discreet, doses, protocols]);
+  }, [ready, reminderEnabled, reminderTime, discreet, anchorKey, doses, protocols]);
 
   return null;
 }
@@ -338,6 +341,7 @@ function RootLayout() {
                           <MilestoneMoments />
                           <TrialReminderWatcher />
                           <ReminderAsk />
+                          <WelcomeBack />
                           <StreakGuard />
                           <UpdateNudge ready={splashDone} />
                           <StartupGate />

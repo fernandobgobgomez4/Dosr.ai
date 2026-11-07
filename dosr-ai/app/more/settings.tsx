@@ -14,6 +14,7 @@
 //   - Fonts: Geist (regular/bold) for all text, Geist Mono for the unit
 //     sublabels. Only Regular + Bold Geist files are bundled, so the web's
 //     600/700/800 weights all use Geist-Bold.
+import { trackHabit } from '../../lib/habitEvents';
 import React, { useCallback } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
@@ -30,6 +31,7 @@ import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { usePanda } from '../../components/Panda';
 import { Toggle } from '../../components/Toggle';
 import { TimePickerField } from '../../components/TimePickerField';
+import { AnchorChips } from '../../components/AnchorChips';
 import { usePersistentState } from '../../lib/storage';
 import { useWater } from '../../lib/water';
 import {
@@ -88,6 +90,8 @@ export default function SettingsScreen() {
   // auto-cleaned on account deletion via the dosr_ filter, so no extra cleanup.
   const [reminderEnabled, setReminderEnabled] = usePersistentState<boolean>('reminderEnabled', false);
   const [reminderTime, setReminderTime] = usePersistentState<string>('reminderTime', '09:00');
+  // Habit layer: what the reminder is tied to ("after breakfast"); ReminderRearm re-plans on change.
+  const [reminderAnchor, setReminderAnchor] = usePersistentState<string | null>('reminderAnchor', null);
   const { setPlan: setWaterPlan } = useWater();
   // Weekly blood-pressure reminder: anyone can turn it on (his call 11-03); Sundays 9:00.
   const [bpReminder, setBpReminder] = usePersistentState<boolean>('bpReminder', false);
@@ -456,6 +460,36 @@ export default function SettingsScreen() {
               <View style={{ flex: 1 }}>
                 <TimePickerField value={reminderTime} onChange={handleTimeChange} />
               </View>
+            </View>
+          )}
+
+          {reminderEnabled && (
+            <View
+              style={{
+                backgroundColor: colors.card,
+                ...CARD_DEPTH,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 14,
+                paddingVertical: 12,
+                paddingHorizontal: 13,
+                marginTop: 8,
+                gap: 8,
+              }}
+            >
+              <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+                Tie it to
+              </Text>
+              <AnchorChips
+                value={reminderAnchor}
+                onChange={(v) => {
+                  setReminderAnchor(v);
+                  if (v) trackHabit('anchor_set', { anchor: v });
+                }}
+              />
+              <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>
+                The reminder says it back to you, like &quot;After breakfast: your dose.&quot; Optional.
+              </Text>
             </View>
           )}
 

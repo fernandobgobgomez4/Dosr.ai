@@ -27,6 +27,13 @@ const DAY_MS = 86_400_000;
 
 type Asked = { version: string | null; on: string } | null;
 
+// Someone just came back after days away (components/WelcomeBack.tsx): not the
+// moment to ask for a rating. Module-level, so it lasts until the app restarts.
+let quietThisSession = false;
+export const quietReviewThisSession = () => {
+  quietThisSession = true;
+};
+
 export function useReviewPrompt() {
   const { userId } = useLocalUserId();
   const [asked, setAsked, hydrated] = usePersistentState<Asked>(scopedKey('reviewAsked', userId), null);
@@ -37,7 +44,7 @@ export function useReviewPrompt() {
 
   return useCallback(
     async (_moment: ReviewMoment, delayMs = 1800) => {
-      if (busy.current || !hydrated || !paywall.ready) return;
+      if (busy.current || quietThisSession || !hydrated || !paywall.ready) return;
       // A paywall already went up today: stay quiet.
       if (!paywall.available) return;
 
