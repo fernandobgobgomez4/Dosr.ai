@@ -6,6 +6,7 @@
 // logged, rounded to the half hour. Yes asks the OS, then turns the reminder on
 // (ReminderRearm in app/_layout.tsx schedules it from the stack); "Not now" is
 // remembered and the toggle stays in Settings.
+import { trackHabit } from '../lib/habitEvents';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Modal, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
@@ -90,6 +91,7 @@ export function ReminderAsk() {
       if (await requestNotificationPermission()) {
         setTime(time);
         setAnchorSaved(anchor);
+        if (anchor) trackHabit('anchor_set', { anchor });
         setEnabled(true);
         const lead = anchorLead(anchor);
         celebrate({ level: 'toast', title: 'Reminders on', body: `${label12(time)}${lead ? `, ${lead}` : ''}, on days you have a dose. Change it in Settings.`, icon: 'bell' });

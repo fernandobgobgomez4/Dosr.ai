@@ -14,6 +14,7 @@
 //   - Fonts: Geist (regular/bold) for all text, Geist Mono for the unit
 //     sublabels. Only Regular + Bold Geist files are bundled, so the web's
 //     600/700/800 weights all use Geist-Bold.
+import { trackHabit } from '../../lib/habitEvents';
 import React, { useCallback } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
@@ -479,7 +480,13 @@ export default function SettingsScreen() {
               <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
                 Tie it to
               </Text>
-              <AnchorChips value={reminderAnchor} onChange={setReminderAnchor} />
+              <AnchorChips
+                value={reminderAnchor}
+                onChange={(v) => {
+                  setReminderAnchor(v);
+                  if (v) trackHabit('anchor_set', { anchor: v });
+                }}
+              />
               <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>
                 The reminder says it back to you, like &quot;After breakfast: your dose.&quot; Optional.
               </Text>

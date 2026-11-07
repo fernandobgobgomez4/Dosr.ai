@@ -29,6 +29,7 @@ import { useProfile } from '../lib/profile';
 import { useStreak } from '../lib/useStreak';
 import { localDateStr, parseLocalDate } from '../lib/dates';
 import { quietReviewThisSession } from '../lib/reviewPrompt';
+import { trackHabit } from '../lib/habitEvents';
 import { WELCOME_BACK_DAYS, bestRun, daysBetween, guideDay } from '../lib/habit';
 import { streakTier } from '../lib/streak';
 import { INKS, SIG } from './StreakFlame';
@@ -81,6 +82,7 @@ export function WelcomeBack() {
       if (isTourEventsActive()) return;
       setSeenFor(info!.last);
       quietReviewThisSession();
+      trackHabit('welcome_back', { away: info!.away, best: info!.best.len });
       setOpen(true);
     }, AFTER_OPEN_MS);
     return () => clearTimeout(t);

@@ -28,6 +28,7 @@ import { firstWeekSteps, lessonFor, weekDay, weekStart, type StepKey } from '../
 import { useReviewPrompt } from '../../lib/reviewPrompt';
 import { GUIDE_LAST_DAY, HABIT_MARKS, HABIT_WEEKS, dialIntensity, guideDay, habitWeek } from '../../lib/habit';
 import { useStreak } from '../../lib/useStreak';
+import { trackHabit } from '../../lib/habitEvents';
 import { STREAK_TIERS, streakTier } from '../../lib/streak';
 import { localDateStr } from '../../lib/dates';
 
@@ -241,9 +242,23 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
       setSeal((n) => n + 1);
       haptic('medium');
       setSealedFor(today);
+      trackHabit('day_sealed', { streak, habit_days: habitDays, live });
     }, live ? 350 : 2600);
     return () => clearTimeout(t);
+    // streak/habitDays are read at seal time, not triggers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loggedToday, sealHydrated, sealedFor, today, setSealedFor]);
+
+  // Proof signals (lib/habitEvents.ts): the evening state was seen; 66 reached.
+  const eveningNow = !loggedToday && new Date().getHours() >= 20;
+  useEffect(() => {
+    if (eveningNow && !hidden) trackHabit('evening_open', { streak, habit_days: habitDays });
+    // Once per day is enforced in trackHabit; the counts are context, not triggers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eveningNow, hidden]);
+  useEffect(() => {
+    if (habitDays >= GUIDE_LAST_DAY) trackHabit('habit_day_66');
+  }, [habitDays]);
 
   if (hidden) return null;
   const idea = HABIT_WEEKS[week];
