@@ -11,6 +11,7 @@
 // over, so a route change still reads as one switch moving.
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View, type LayoutChangeEvent } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Pressable } from './Pressable';
 import { Icon, type IconName } from './Icon';
@@ -51,19 +52,22 @@ export function SplitSwitch<T extends string>({
   const [half, setHalf] = useState(0);
   const pos = useSharedValue(group != null ? (lastByGroup.get(group) ?? idx) : idx);
   const placed = useRef(false);
+  const focused = useIsFocused();
 
   useEffect(() => {
+    if (!half || !focused) return;
+    // Coming (back) into view after the other half of the group was showing:
+    // start the pill there so it visibly slides over (Plan -> back -> Today).
+    const last = group != null ? lastByGroup.get(group) : undefined;
     if (group != null) lastByGroup.set(group, idx);
-    if (!half) return;
-    // First placement after layout: slide only if this mount started on the
-    // other half (a route change inside the group); otherwise sit still.
-    if (!placed.current && pos.value === idx) {
+    if (!placed.current) {
       placed.current = true;
-      return;
+      if (pos.value === idx && (last === undefined || last === idx)) return;
+    } else if (last !== undefined && last !== idx) {
+      pos.value = last;
     }
-    placed.current = true;
     pos.value = withSpring(idx, SLIDE);
-  }, [idx, half, group, pos]);
+  }, [idx, half, group, pos, focused]);
 
   const onLayout = (e: LayoutChangeEvent) => setHalf((e.nativeEvent.layout.width - PAD * 2) / 2);
   const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: pos.value * half }] }));

@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
-import { A, BOLD, MONO, Bar, Btn, Card, Chev, Fraction, IconBtn, Rule, Seg, round, useKit } from '../../components/nutrition/kit';
+import { A, BOLD, MONO, Bar, Btn, Card, Chev, Fraction, IconBtn, Rule, round, useKit } from '../../components/nutrition/kit';
 import { PlateCard, stickersOf } from '../../components/nutrition/plate';
 import { MacroRows } from '../../components/nutrition/ui';
 import { useNutritionOnboarded, useOnboardingCardHidden } from '../../components/nutrition/onboarding/state';
@@ -24,6 +24,8 @@ import { dayFraction, toUnit, useWater } from '../../lib/water';
 import { useKitchen } from '../../lib/kitchen';
 import { fromPlanned, logSized, sizedLabel, sumSized } from '../../lib/nutritionAi';
 import { useWinFeedback } from '../../components/winFeedback';
+import { SplitHeader } from '../../components/SplitHeader';
+import { TYPE } from '../../lib/theme';
 
 export default function NutritionToday() {
   const router = useRouter();
@@ -120,30 +122,27 @@ export default function NutritionToday() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 40, gap: 16 }} showsVerticalScrollIndicator={false}>
-        {/* Header — the canvas's HeaderA, with the past-day arrows folded into the date line */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
-            <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
-            <View style={{ gap: 2, flexShrink: 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: -8 }}>
-                {dayArrow('l')}
-                <Pressable onPress={() => setViewDate(todayStr)} accessibilityRole="button" accessibilityLabel="Back to today" disabled={!past}>
-                  <Text style={{ fontSize: 12, ...BOLD, color: past ? k.white : A.muted }}>{dateLine}</Text>
-                </Pressable>
-                {dayArrow('r')}
-              </View>
-              <Text style={{ fontSize: 28, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 30 }}>Nutrition</Text>
+        {/* Header — the shared split header (11-08); the past-day arrows sit around the date */}
+        <SplitHeader
+          kicker={
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+              {dayArrow('l')}
+              <Pressable onPress={() => setViewDate(todayStr)} accessibilityRole="button" accessibilityLabel="Back to today" disabled={!past}>
+                <Text style={{ ...TYPE.kicker, color: past ? k.white : A.muted }}>{dateLine}</Text>
+              </Pressable>
+              {dayArrow('r')}
             </View>
-          </View>
-          <Seg
-            options={[
-              { id: 'today', label: 'Today' },
-              { id: 'plan', label: 'Plan' },
-            ]}
-            value="today"
-            onChange={(v) => v === 'plan' && router.push('/more/nutrition-plan')}
-          />
-        </View>
+          }
+          title="Nutrition"
+          onBack={() => router.back()}
+          group="nutrition"
+          options={[
+            { id: 'today', label: 'Today', icon: 'cal' },
+            { id: 'plan', label: 'Plan', icon: 'book' },
+          ]}
+          value="today"
+          onChange={(v) => v === 'plan' && router.push('/more/nutrition-plan')}
+        />
 
         {/* Build your plan — one self-contained block, shown until the walkthrough is done or the card is closed (Goals still links to it) */}
         {!onboarded && !cardHidden && !past && (
