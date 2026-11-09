@@ -61,15 +61,21 @@ export function ReminderAsk() {
   coveredRef.current = covered;
 
   // A dose logged in this session (not the ones already there at launch).
+  // A dose's id is the moment it was logged (Date.now()), so doses pulled down
+  // from the account at sign-in don't count: before 11-09 the count jumping on
+  // sync opened this sheet for returning users who hadn't logged anything.
+  const readyAt = useRef(0);
   useEffect(() => {
     if (!ready) return;
     if (base.current === null) {
       base.current = doses.length;
+      readyAt.current = Date.now();
       return;
     }
-    if (doses.length > base.current && !asked && !enabled) pending.current = true;
+    const loggedHere = doses.some((d) => typeof d.id === 'number' && d.id >= readyAt.current);
+    if (doses.length > base.current && loggedHere && !asked && !enabled) pending.current = true;
     base.current = doses.length;
-  }, [ready, doses.length, asked, enabled]);
+  }, [ready, doses, asked, enabled]);
 
   // Show it once the moment is clear: after the log toast, and after any paywall closes.
   useEffect(() => {
