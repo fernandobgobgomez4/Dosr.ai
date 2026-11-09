@@ -49,6 +49,7 @@ import { useWinFeedback } from '../../components/winFeedback';
 import { SYMPTOMS, symIcon, type Symptom } from '../../lib/symptoms';
 import { parseLocalDate } from '../../lib/dates';
 import { LibraryLifts } from '../../components/lifts/LibraryLifts';
+import { SplitHeader } from '../../components/SplitHeader';
 import { TEXT_RULES, applyRule } from '../../lib/textRules';
 
 // Free-tier cap: max custom compounds a free user can create (paid = unlimited).
@@ -2058,7 +2059,8 @@ function FilterChip({
 }
 
 export default function LibraryScreen() {
-  const { colors } = useTheme();
+  const { colors, accentKey } = useTheme();
+  const onAccent = accentKey === 'rose' ? '#fff' : '#000';
   const { customCompounds, addCustomCompound } = useAppData();
   const { isPaid, presentPaywall } = useRevenueCat();
   const { active: tutorialActive } = useTourFlags();
@@ -2148,148 +2150,54 @@ export default function LibraryScreen() {
 
   if (selected) return <DetailView compound={selected} onBack={() => setSelected(null)} />;
 
-  // Compounds | Lifts — one switch, drawn the same on both views.
+  // Compounds | Lifts — the shared split header (11-08), drawn the same on
+  // both views. The two views are different trees, so `group` lets the pill
+  // slide across when one replaces the other.
   const switcher = (
-    <View style={{ flexDirection: 'row', gap: 4, backgroundColor: colors.card, ...CARD_DEPTH, padding: 4, borderRadius: 11, borderWidth: 1, borderColor: colors.border }}>
-      {(['compounds', 'lifts'] as const).map((t) => {
-        const active = section === t;
-        return (
-          <Pressable
-            key={t}
-            onPress={() => {
-              haptic('tick');
-              setSection(t);
-            }}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            style={{ flex: 1, backgroundColor: active ? colors.em : 'transparent', borderRadius: 8, paddingVertical: 11, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: fonts.bold, color: active ? '#000' : colors.mutedHi }}>
-              {t === 'compounds' ? 'Compounds' : 'Lifts'}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
+    <SplitHeader
+      kicker="Reference"
+      title="Library"
+      group="library"
+      options={[
+        { id: 'compounds', label: 'Compounds', icon: 'vial' },
+        { id: 'lifts', label: 'Lifts', icon: 'activity' },
+      ]}
+      value={section}
+      onChange={setSection}
+    />
   );
   if (section === 'lifts') return <LibraryLifts switcher={switcher} />;
+
+  // Request, moved from the top-right (11-08). Deliberately NOT a box: the
+  // search above is a filled field, and this must never read as a second one.
+  const requestLine = (
+    <View style={{ alignItems: 'center', gap: 4, paddingTop: 22, paddingBottom: 8 }}>
+      <Text style={{ fontSize: 12.5, color: colors.mutedHi, fontFamily: fonts.regular }}>Can&apos;t find a compound?</Text>
+      <Pressable
+        onPress={() => {
+          haptic('light');
+          setShowRequest(true);
+        }}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel="Request a compound"
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 }}
+      >
+        <Icon name="send" size={14} color={colors.em} strokeWidth={2.2} />
+        <Text style={{ fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Request it</Text>
+      </Pressable>
+    </View>
+  );
 
   // Header element (not a component) so the search field keeps focus across
   // keystrokes — FlatList reconciles an element but remounts a component.
   const header = (
     <View style={{ gap: 11 }}>
-      {/* Title + actions */}
-      <Animated.View
-        entering={FadeInDown.duration(360).delay(0)}
-        style={{
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'flex-end',
-          gap: 8,
-        }}
-      >
-        <View>
-          <Text
-            style={{
-              fontSize: 11,
-              color: colors.mutedHi,
-              fontWeight: '600',
-              fontFamily: fonts.semibold,
-              letterSpacing: 1.1,
-              textTransform: 'uppercase',
-            }}
-          >
-            Reference
-          </Text>
-          <Text
-            style={{
-              fontSize: 28,
-              fontWeight: '800',
-              color: colors.white,
-              fontFamily: fonts.extrabold,
-              lineHeight: 30.8,
-              marginTop: 3,
-              letterSpacing: -0.84,
-            }}
-          >
-            Library
-          </Text>
-        </View>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          <Pressable
-            onPress={() => {
-              haptic('light');
-              setShowRequest(true);
-            }}
-            style={{
-              backgroundColor: colors.card,
-              ...CARD_DEPTH,
-              borderWidth: 1,
-              borderColor: colors.emLine,
-              borderRadius: 10,
-              paddingVertical: 12,
-              paddingHorizontal: 16,
-              minHeight: 44,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
-            <Icon name="plus" size={12} color={colors.em} strokeWidth={2.4} />
-            <Text
-              style={{
-                fontSize: 14,
-                fontWeight: '700',
-                fontFamily: fonts.bold,
-                color: colors.em,
-                letterSpacing: -0.11,
-              }}
-            >
-              Request
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              // Free-tier cap: block at 5 and upsell instead of opening the add sheet.
-              if (!isPaid && customCompounds.length >= FREE_CUSTOM_COMPOUND_LIMIT) {
-                haptic('light');
-                presentPaywall();
-                return;
-              }
-              haptic('light');
-              setShowAdd(true);
-            }}
-            style={{
-              backgroundColor: colors.em,
-              borderRadius: 10,
-              paddingVertical: 12,
-              paddingHorizontal: 16,
-              minHeight: 44,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
-            <Icon name="plus" size={13} color="#000" strokeWidth={2.5} />
-            <Text
-              style={{
-                fontSize: 14,
-                fontWeight: '800',
-                fontFamily: fonts.extrabold,
-                color: '#000',
-                letterSpacing: -0.115,
-              }}
-            >
-              Custom
-            </Text>
-          </Pressable>
-        </View>
-      </Animated.View>
-
       {switcher}
 
-      {/* Search */}
-      <Animated.View entering={FadeInDown.duration(360).delay(55)} style={{ position: 'relative' }}>
+      {/* Search, with + Custom at its end (it used to sit top-right) */}
+      <Animated.View entering={FadeInDown.duration(360).delay(55)} style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1, position: 'relative' }}>
         <View
           style={{
             position: 'absolute',
@@ -2322,6 +2230,23 @@ export default function LibraryScreen() {
             fontWeight: '500',
           }}
         />
+        </View>
+        <Pressable
+          onPress={() => {
+            haptic('light');
+            // Free-tier cap: block at 5 and upsell instead of opening the add sheet.
+            if (!isPaid && customCompounds.length >= FREE_CUSTOM_COMPOUND_LIMIT) {
+              presentPaywall();
+              return;
+            }
+            setShowAdd(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Add a custom compound"
+          style={{ width: 44, alignSelf: 'stretch', minHeight: 44, borderRadius: 11, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Icon name="plus" size={16} color={onAccent} strokeWidth={2.6} />
+        </Pressable>
       </Animated.View>
 
       {/* Category filter strip */}
@@ -2544,13 +2469,14 @@ export default function LibraryScreen() {
               fontSize: 13,
               color: colors.muted,
               textAlign: 'center',
-              paddingVertical: 32,
+              paddingTop: 32,
               fontFamily: fonts.regular,
             }}
           >
             No compounds match those filters
           </Text>
         }
+        ListFooterComponent={requestLine}
       />
 
       {showAdd && (

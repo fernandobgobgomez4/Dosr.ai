@@ -79,14 +79,6 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
 
   const header = (
     <View style={{ gap: 11, marginBottom: 2 }}>
-      <View>
-        <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 1.1, textTransform: 'uppercase' }}>
-          Reference
-        </Text>
-        <Text style={{ fontSize: 28, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, lineHeight: 30.8, marginTop: 3, letterSpacing: -0.84 }}>
-          Library
-        </Text>
-      </View>
       {switcher}
       <View style={{ position: 'relative' }}>
         <View style={{ position: 'absolute', left: 12, top: 0, bottom: 0, justifyContent: 'center', zIndex: 1 }}>
