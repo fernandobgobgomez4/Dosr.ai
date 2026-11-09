@@ -61,7 +61,7 @@ export function LiteSheet({
           ]}
         >
           <View style={{ width: kit ? 44 : 38, height: kit ? 5 : 4, borderRadius: 3, backgroundColor: kit ? k.line : colors.border, alignSelf: 'center', marginTop: 12 }} />
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: kit ? 18 : 16, paddingTop: 12, paddingBottom: footer ? 10 : 34, gap: 12 }}>
+          <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: kit ? 18 : 16, paddingTop: 12, paddingBottom: footer ? 10 : 34, gap: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View style={{ flex: 1 }}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kit ? { fontSize: 24, ...BOLD, color: k.white, letterSpacing: -0.7 } : { ...TYPE.sheetTitle, color: colors.white }}>{title}</Text>

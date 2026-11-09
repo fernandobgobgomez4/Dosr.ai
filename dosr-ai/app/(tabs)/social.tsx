@@ -214,7 +214,7 @@ function PostCard({
   const onShare = async () => {
     try {
       await Share.share({
-        message: post.body ? `${post.body}\n\n— shared from DOSR` : 'Shared from DOSR',
+        message: post.body ? `${post.body}\n\n— shared from DOSR-AI` : 'Shared from DOSR-AI',
       });
     } catch {
       // user cancelled — no-op

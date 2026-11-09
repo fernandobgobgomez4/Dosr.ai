@@ -123,7 +123,7 @@ export default function NutritionGoalsScreen() {
       <Pressable onPress={() => router.back()} accessibilityLabel="Close goals" feel="none" style={{ height: 30 }} />
       <View style={{ flex: 1, backgroundColor: k.card, borderWidth: 2, borderBottomWidth: 0, borderColor: k.line, borderTopLeftRadius: 28, borderTopRightRadius: 28 }}>
         <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: k.line, alignSelf: 'center', marginTop: 12 }} />
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40, gap: 16 }} keyboardShouldPersistTaps="handled">
+        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40, gap: 16 }} keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={{ fontSize: 24, ...BOLD, color: k.white, letterSpacing: -0.7 }}>Goals</Text>
             <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" hitSlop={6} style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>

@@ -213,7 +213,7 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
         </View>
         {plan.weekend && (
           <>
-            <Row title="Weekend wake up">{timePill(rangeLabel(plan.weekend.wake, plan.weekend.wakeTo, DEFAULT_WAKE), 'wkWake')}</Row>
+            <Row title="Weekend wake-up">{timePill(rangeLabel(plan.weekend.wake, plan.weekend.wakeTo, DEFAULT_WAKE), 'wkWake')}</Row>
             {edit === 'wkWake' &&
               rangeEditor(plan.weekend.wake, plan.weekend.wakeTo, (v) => setPlan((p) => ({ ...p, weekend: { ...p.weekend!, wake: v } })), (v) => setPlan((p) => ({ ...p, weekend: { ...p.weekend!, wakeTo: v } })), 'Saturday and Sunday.')}
             <Row title="Weekend bed">{timePill(rangeLabel(plan.weekend.bed, plan.weekend.bedTo, DEFAULT_BED), 'wkBed')}</Row>

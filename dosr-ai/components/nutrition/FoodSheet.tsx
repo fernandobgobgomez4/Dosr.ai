@@ -6,7 +6,7 @@
 // fills the macro exactly, and what the macro reads after it.
 // Search covers the built-in list (USDA-backed whole foods), USDA FoodData
 // Central and Open Food Facts; the barcode button scans or takes a typed UPC.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -376,16 +376,22 @@ function sizeWords(f: Food, servings: number) {
 
 export function MacroButtons({ value, onChange }: { value: Macro; onChange: (m: Macro) => void }) {
   const k = useKit();
+  // The button lights up on the tap; the food list under it (the slow part:
+  // a whole screen of rows) re-renders as a transition right after, so the
+  // switch never feels stuck (11-09: "slow between fats, carbs and protein").
+  const [shown, setShown] = useState(value);
+  useEffect(() => setShown(value), [value]);
   return (
     <View style={{ flexDirection: 'row', gap: 8 }}>
       {MACROS.map((x) => {
-        const on = x.k === value;
+        const on = x.k === shown;
         return (
           <Pressable
             key={x.k}
             onPress={() => {
               haptic('light');
-              onChange(x.k);
+              setShown(x.k);
+              startTransition(() => onChange(x.k));
             }}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}

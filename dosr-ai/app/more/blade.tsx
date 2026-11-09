@@ -167,7 +167,7 @@ export default function BladePage() {
         ))}
         {id === 'health' && (
           <Pressable onPress={() => router.push('/more/labs')} style={[s.card, s.rowBetween, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: 14 }}>Add blood work</Text>
+            <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: 14 }}>Add bloodwork</Text>
             <Text style={{ color: colors.mutedHi, fontSize: 18 }}>›</Text>
           </Pressable>
         )}

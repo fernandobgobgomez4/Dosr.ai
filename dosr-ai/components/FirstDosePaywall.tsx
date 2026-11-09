@@ -251,7 +251,7 @@ export default function FirstDosePaywall({
                 <Icon name="chevL" size={15} color={colors.mutedHi} strokeWidth={2.2} />
               </Pressable>
             )}
-            <Dash text="DOSR Pro" colors={colors} />
+            <Dash text="DOSR-AI Pro" colors={colors} />
           </View>
           <Pressable
             onPress={onClose}
@@ -553,7 +553,7 @@ export default function FirstDosePaywall({
               <>
                 {pw.hasAnnual && (
                   <PlanOption
-                    label="DOSR Pro Annual"
+                    label="DOSR-AI Pro Annual"
                     badge={pw.savePct >= 10 ? `SAVE ${pw.savePct}%` : 'BEST VALUE'}
                     price={pw.annualPerMonth ? `${pw.annualPriceStr} / year · ${pw.annualPerMonth}/mo` : `${pw.annualPriceStr} / year`}
                     selected={pw.plan === 'annual'}
@@ -566,7 +566,7 @@ export default function FirstDosePaywall({
                 )}
                 {pw.hasMonthly && (
                   <PlanOption
-                    label="DOSR Pro Monthly"
+                    label="DOSR-AI Pro Monthly"
                     price={`${pw.monthlyPriceStr} / month`}
                     selected={pw.plan === 'monthly'}
                     onPress={() => {
@@ -873,7 +873,7 @@ function TrialReminderStep({ colors, tone, light, enter, days, onNext }: { color
   const line: { when: string; title: string; sub: string; open?: boolean }[] = [
     { when: 'Today', title: 'Full access starts', sub: 'Every Pro feature, unlocked.' },
     { when: remindDay, title: 'We send the reminder', sub: 'Plenty of time to decide.' },
-    { when: chargeDay, title: 'Billing starts', sub: 'Cancel any time before and you pay nothing.', open: true },
+    { when: chargeDay, title: 'Billing starts', sub: 'Cancel anytime before and you pay nothing.', open: true },
   ];
   return (
     <>

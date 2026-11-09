@@ -42,7 +42,6 @@ export default function PantryScreen() {
   const [own, setOwn] = useState<Shelf | null>(null);
   const [ownText, setOwnText] = useState('');
   const [snap, setSnap] = useState<'idle' | 'busy' | { msg: string; paywall?: boolean }>('idle');
-  const [voiceHint, setVoiceHint] = useState(false);
 
   const shelfColor = (s: Shelf) => (SHELF_MACRO[s] ? MACROS.find((m) => m.k === SHELF_MACRO[s])!.color : A.lime);
   const count = (s: Stock) => kitchen.pantry.filter((i) => i.status === s).length;
@@ -107,7 +106,7 @@ export default function PantryScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 130, gap: 12 }} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 130, gap: 12 }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
           <View style={{ alignItems: 'center', gap: 2 }}>
@@ -225,7 +224,6 @@ export default function PantryScreen() {
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
           {[
             { l: snap === 'busy' ? 'Looking…' : 'Snap kitchen', icon: snap === 'busy' ? <ActivityIndicator size="small" color={k.white} /> : <FrameIcon color={k.white} />, on: snapKitchen },
-            { l: 'Say it', icon: <Icon name="msg" size={16} color={k.white} strokeWidth={2.4} />, on: () => setVoiceHint(true) },
           ].map((b) => (
             <View key={b.l} style={{ flex: 1 }}>
               <Btn label={b.l} onPress={b.on} size="xl" left={b.icon} style={{ height: 52 }} disabled={snap === 'busy'} />
@@ -238,7 +236,6 @@ export default function PantryScreen() {
             </Svg>
           </IconBtn>
         </View>
-        {voiceHint && <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>Voice is coming. Snap it or add by hand for now.</Text>}
         {typeof snap === 'object' && (
           <View style={{ gap: 8 }}>
             <Text style={{ fontSize: 12.5, ...BOLD, color: k.text, textAlign: 'center' }}>{snap.msg}</Text>
@@ -296,7 +293,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 60, gap: 12 }} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 60, gap: 12 }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconBtn name="chevL" label="Back to shelves" onPress={onBack} iconSize={16} />
           <View style={{ alignItems: 'center', gap: 2 }}>

@@ -75,7 +75,7 @@ function Stat({
   const { colors } = useTheme();
   return (
     <View style={{ flex: 1, minWidth: 0, paddingVertical: 12, paddingLeft: first ? PAD : 12, paddingRight: 8, gap: 5, borderLeftWidth: first ? 0 : 1, borderLeftColor: colors.border }}>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.kicker, fontSize: 9.5, color: colors.mutedHi }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.kicker, fontSize: 11, color: colors.mutedHi }}>
         {label}
       </Text>
       <Text
@@ -203,13 +203,13 @@ function WeekHeader() {
   const todayIdx = weekKeys().indexOf(localDateStr());
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: PAD, paddingTop: 11, paddingBottom: 7 }}>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, fontSize: 9.5, color: colors.muted, flex: 1 }}>This week</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, fontSize: 11, color: colors.muted, flex: 1 }}>This week</Text>
       <View style={{ flexDirection: 'row', gap: CELL_GAP }}>
         {DAY_LETTERS.map((l, i) => (
           <Text
             key={i}
             maxFontSizeMultiplier={1}
-            style={{ width: CELL, textAlign: 'center', fontSize: 9.5, fontFamily: fonts.bold, fontWeight: '700', color: i === todayIdx ? colors.white : colors.muted }}
+            style={{ width: CELL, textAlign: 'center', fontSize: 11, fontFamily: fonts.bold, fontWeight: '700', color: i === todayIdx ? colors.white : colors.muted }}
           >
             {l}
           </Text>
@@ -314,11 +314,11 @@ export function StackCard({
             )}
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, fontSize: 10.5, color: colors.muted }}>{dateLabel(cyc.start)}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, fontSize: 11, color: colors.muted }}>{dateLabel(cyc.start)}</Text>
             {cyc.offFrom && (
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, fontSize: 10.5, color: colors.muted }}>Off weeks from {dateLabel(cyc.offFrom)}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, fontSize: 11, color: colors.muted }}>Off weeks from {dateLabel(cyc.offFrom)}</Text>
             )}
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, fontSize: 10.5, color: colors.muted }}>{dateLabel(cyc.end)}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, fontSize: 11, color: colors.muted }}>{dateLabel(cyc.end)}</Text>
           </View>
         </Pressable>
       ) : (
@@ -359,7 +359,7 @@ export function StackCard({
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowTitle, fontSize: 13.5, color: colors.white }}>
                     {it.compound}
                   </Text>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowSub, fontSize: 10.5, color: colors.mutedHi }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowSub, fontSize: 11, color: colors.mutedHi }}>
                     {freqLabel(it.freq)}
                     {hasVial ? (
                       <Text style={{ color: warn ? (warn.status === 'red' ? colors.red : colors.amber) : colors.mutedHi }}>
@@ -382,7 +382,7 @@ export function StackCard({
 
       {sites.length > 0 && (
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, paddingHorizontal: PAD, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface }}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, fontSize: 9.5, color: colors.muted }}>Last sites</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, fontSize: 11, color: colors.muted }}>Last sites</Text>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ flex: 1, fontSize: 12, lineHeight: 16, fontFamily: fonts.regular, color: colors.text }}>
             {sites.join(', ')}
           </Text>
@@ -409,8 +409,8 @@ export function TemplateRow({ t, first, onPress }: { t: ProtocolTemplate; first?
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ fontSize: 11.5, lineHeight: 15, fontFamily: fonts.regular, color: colors.mutedHi }}>{t.desc}</Text>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 2 }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, fontSize: 10.5, color: colors.muted }}>{t.weeks ? `${t.weeks} wk` : 'Ongoing'}</Text>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, fontSize: 10.5, color: colors.muted }}>{n} compound{n === 1 ? '' : 's'}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, fontSize: 11, color: colors.muted }}>{t.weeks ? `${t.weeks} wk` : 'Ongoing'}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, fontSize: 11, color: colors.muted }}>{n} compound{n === 1 ? '' : 's'}</Text>
       </View>
       <Icon name="chevR" size={13} color={colors.muted} />
     </Pressable>

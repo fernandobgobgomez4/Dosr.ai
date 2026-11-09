@@ -58,7 +58,7 @@ export default function RecipeScreen() {
     };
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 140, gap: 14 }} keyboardShouldPersistTaps="handled">
+        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 140, gap: 14 }} keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <IconBtn name="chevL" label="Back" onPress={() => (saved ? setDraft(null) : router.back())} iconSize={16} />
             <Text style={{ fontSize: 22, ...BOLD, color: k.white, letterSpacing: -0.6 }}>{saved ? 'Edit recipe' : 'New recipe'}</Text>
@@ -233,7 +233,7 @@ export default function RecipeScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 40, gap: 14 }}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 40, gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
           <IconBtn name="edit" label="Edit recipe" onPress={startEdit} iconSize={16} />

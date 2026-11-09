@@ -6,7 +6,7 @@
 // ticks, dark glass). Taps open that part's page.
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import Svg, { Circle, Defs, G, Line, Path, RadialGradient, Stop, Text as SvgText, TSpan } from 'react-native-svg';
+import Svg, { Circle, Defs, G, Line, Path, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
 import { BLADE_ORDER, statusWord, type BladeId, type BladeResult } from '../../lib/progress/score';
@@ -15,8 +15,9 @@ export const BLADE_NAME: Record<BladeId, string> = { body: 'Body', strength: 'St
 /** Muted versions of the app accents (his call 11-05: "like the accent colours, just more serious"). Consistency follows the user's accent. */
 export const bladeColor = (id: BladeId, em: string) => ({ body: '#2fb4c9', strength: '#c8443f', fuel: '#d6952e', recovery: '#9585e0', consistency: em, health: '#b9c0cc' })[id];
 
-// Geometry in a 400×330 box (scaled to the screen width).
-const VW = 400, VH = 330, CX = 200, CY = 168, R0 = 46, R1 = 108, SKEW = 14, GAP_PX = 5, RL = 128;
+// Geometry in a 440×330 box (scaled to the screen width). 440 wide, not 400:
+// the side tags ran off the edge ("Consistency", "12 OUT OF DATE", 11-09).
+const VW = 440, VH = 330, CX = 220, CY = 168, R0 = 46, R1 = 108, SKEW = 14, GAP_PX = 5, RL = 128;
 const pt = (a: number, r: number): [number, number] => { const t = ((a - 90) * Math.PI) / 180; return [CX + r * Math.cos(t), CY + r * Math.sin(t)]; };
 const sk = (r: number) => (SKEW * (R1 - r)) / (R1 - R0);
 const gd = (r: number) => ((GAP_PX / 2) / r) * (180 / Math.PI);
@@ -131,10 +132,21 @@ export function Shutter({
           return (
             <G key={id} onPress={() => onPress(id)}>
               <SvgText x={lx} y={yName} textAnchor={anchor} fontFamily={fonts.semibold} fontSize={11.5} fill={card ? '#dcdce0' : colors.text}>{BLADE_NAME[id]}</SvgText>
-              <SvgText x={lx} y={yName + 16} textAnchor={anchor}>
-                <TSpan fontFamily={fonts.mono} fontSize={14} fontWeight="700" fill={ink}>{on ? String(Math.round(b.score!)) : '—'}</TSpan>
-                <TSpan dx={5} fontFamily={fonts.mono} fontSize={9} fill={wordColor}>{word}</TSpan>
-              </SvgText>
+              {/* Number and word as two texts placed by hand: a TSpan dx under an
+                  end anchor is laid out wrong on device, and the word ran into the
+                  number (11-09). Mono glyphs are 0.6 em, so widths are exact. */}
+              {(() => {
+                const num = on ? String(Math.round(b.score!)) : '—';
+                const numW = num.length * 14 * 0.6, wordW = word.length * 9 * 0.6, gap = word ? 5 : 0;
+                const total = numW + gap + wordW;
+                const x0 = anchor === 'start' ? lx : anchor === 'end' ? lx - total : lx - total / 2;
+                return (
+                  <>
+                    <SvgText x={x0} y={yName + 16} textAnchor="start" fontFamily={fonts.mono} fontSize={14} fontWeight="700" fill={ink}>{num}</SvgText>
+                    {!!word && <SvgText x={x0 + numW + gap} y={yName + 16} textAnchor="start" fontFamily={fonts.mono} fontSize={9} fill={wordColor}>{word}</SvgText>}
+                  </>
+                );
+              })()}
             </G>
           );
         })}

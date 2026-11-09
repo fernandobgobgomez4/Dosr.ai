@@ -49,14 +49,6 @@ function SnapIcon({ color }: { color: string }) {
     </Svg>
   );
 }
-function MicIcon({ color }: { color: string }) {
-  return (
-    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
-      <Rect x={9} y={3} width={6} height={11} rx={3} />
-      <Path d="M5 11a7 7 0 0014 0M12 18v3" />
-    </Svg>
-  );
-}
 function ScanIcon({ color }: { color: string }) {
   return (
     <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round">
@@ -115,7 +107,6 @@ export default function QuickLogScreen() {
   const [scan, setScan] = useState(false);
   const [snap, setSnap] = useState<'idle' | 'busy' | { error: string; paywall?: boolean } | 'done'>('idle');
   // Voice is on hold: the mic only says "coming".
-  const [voiceHint, setVoiceHint] = useState(false);
 
   // Camera first; no camera permission falls back to the photo library.
   const snapIt = async () => {
@@ -206,7 +197,7 @@ export default function QuickLogScreen() {
         <View style={{ paddingHorizontal: 20 }}>
           <SheetTitle title="Quick log" sub="Say it, type it, snap it. We sort it out." onClose={() => router.back()} />
         </View>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 170, gap: 14 }} keyboardShouldPersistTaps="handled">
+        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 170, gap: 14 }} keyboardShouldPersistTaps="handled">
           {/* which meal */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginRight: -20 }} contentContainerStyle={{ gap: 8, paddingRight: 20 }}>
             {n.meals.map((m) => {
@@ -269,22 +260,11 @@ export default function QuickLogScreen() {
             <ModeSquare label="Snap it: take a photo of your food" onPress={() => void snapIt()}>
               {snap === 'busy' ? <ActivityIndicator size="small" color={k.white} /> : <SnapIcon color={k.white} />}
             </ModeSquare>
-            <Pressable
-              onPress={() => {
-                haptic('light');
-                setVoiceHint(true);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Say it (voice is coming)"
-              style={{ width: 74, height: 74, borderRadius: 37, backgroundColor: k.accent, borderBottomWidth: 6, borderBottomColor: k.accentEdge, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <MicIcon color={k.onAccent} />
-            </Pressable>
+            {/* Mic hidden until voice ships (11-09): a big button that did nothing. */}
             <ModeSquare label="Scan a barcode" onPress={() => setScan(true)}>
               <ScanIcon color={k.white} />
             </ModeSquare>
           </View>
-          {voiceHint && <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>Voice is coming</Text>}
           {snap === 'busy' && <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>Looking…</Text>}
           {snap === 'done' && <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>From your photo. Sizes are estimates, so check them.</Text>}
           {typeof snap === 'object' && (
@@ -401,7 +381,7 @@ export default function QuickLogScreen() {
           )}
         </ScrollView>
         <Footer style={{ backgroundColor: k.card, paddingBottom: 28 }}>
-          <Btn label={logLabel} kind="primary" size="xl" onPress={logAll} disabled={!matched.length} />
+          {matched.length > 0 && <Btn label={logLabel} kind="primary" size="xl" onPress={logAll} />}
           <Btn label="Open on the plate instead" kind="secondary" size="lg" onPress={openPlate} />
         </Footer>
       </View>

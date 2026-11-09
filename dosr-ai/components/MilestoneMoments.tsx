@@ -36,6 +36,12 @@ const SETTLE_MS = 4000;
 // The modal celebration lives 4.5 s; the paywall slides up as it fades.
 const PAYWALL_AFTER_MS = 3800;
 
+// Every log id carries the moment it was made (`n1731...`, `ls_1731...`).
+// A log only counts when it was made on this phone after launch settled:
+// logs pulled down from the account at sign-in are history, not a first
+// (11-09: signing back in fired "First meal logged!" for old meals).
+const madeAt = (id: string) => Number(/\d{13}/.exec(id)?.[0] ?? 0);
+
 export function MilestoneMoments() {
   const { nutritionLogs, liftSessions, hydrated, unitSystem, customExercises } = useAppData();
   const { eaten, targets, findFood } = useNutrition();
@@ -55,6 +61,7 @@ export function MilestoneMoments() {
 
   // Counts at the moment we became ready: anything after that is the user's own doing.
   const base = useRef<{ meals: number; lifts: Set<string> } | null>(null);
+  const readyAt = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
 
@@ -87,9 +94,12 @@ export function MilestoneMoments() {
     if (!ready) return;
     if (!base.current) {
       base.current = { meals: nutritionLogs.length, lifts: new Set(liftSessions.map((s) => s.id)) };
+      readyAt.current = Date.now();
       return;
     }
-    if (base.current.meals === 0 && nutritionLogs.length > 0 && nutritionLogs.length <= 6) {
+    // First ever = every meal on the account was made here, after launch.
+    const allNew = nutritionLogs.length > 0 && nutritionLogs.every((l) => madeAt(l.id) >= readyAt.current);
+    if (base.current.meals === 0 && allNew && nutritionLogs.length <= 6) {
       const log = nutritionLogs[nutritionLogs.length - 1];
       const food = log ? findFood(log.foodId) : undefined;
       const p = food ? Math.round(food.p * (log.servings || 1)) : 0;
@@ -104,11 +114,13 @@ export function MilestoneMoments() {
   useEffect(() => {
     if (!ready || !base.current) return;
     const known = base.current.lifts;
-    const fresh = liftSessions.filter((s) => !known.has(s.id));
-    if (!fresh.length) return;
-    const hadAny = known.size > 0;
-    fresh.forEach((s) => known.add(s.id));
-    if (fresh.length > 3) return; // a sync, not a log
+    const added = liftSessions.filter((s) => !known.has(s.id));
+    if (!added.length) return;
+    added.forEach((s) => known.add(s.id));
+    // Only sessions made on this phone after launch; the rest arrived by sync.
+    const fresh = added.filter((s) => madeAt(s.id) >= readyAt.current);
+    if (!fresh.length || fresh.length > 3) return;
+    const hadAny = liftSessions.some((s) => !fresh.includes(s));
     if (!hadAny) {
       fire('workout', liftStat(fresh[0]));
       return;
@@ -135,7 +147,10 @@ export function MilestoneMoments() {
   useEffect(() => {
     if (!ready) return;
     const hit = targets.p > 0 && eaten.p >= targets.p;
-    if (wasHit.current === false && hit) fire('protein', `Protein · ${Math.round(eaten.p)} / ${Math.round(targets.p)} g`);
+    // Crossing the line has to come from a meal logged just now, not a sync.
+    const last = nutritionLogs.reduce((m, l) => Math.max(m, madeAt(l.id)), 0);
+    const byUser = last >= readyAt.current && Date.now() - last < 15_000;
+    if (wasHit.current === false && hit && byUser) fire('protein', `Protein · ${Math.round(eaten.p)} / ${Math.round(targets.p)} g`);
     wasHit.current = hit;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, eaten.p, targets.p]);

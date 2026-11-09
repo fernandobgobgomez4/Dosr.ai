@@ -162,14 +162,15 @@ export default function NutritionPlanScreen() {
         {/* PHASE card */}
         <Card onPress={() => router.push('/more/nutrition-goals')} accessibilityLabel="Current phase and goals" style={{ paddingTop: 18 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ gap: 2, flex: 1 }}>
-              <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>Current phase</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-                <Text style={{ fontSize: 26, ...BOLD, color: k.white, letterSpacing: -0.8, lineHeight: 28 }} numberOfLines={1}>
-                  {plan.mode === 'own' ? 'Your own numbers' : phase?.l}
-                </Text>
-                <Text style={{ fontSize: 15, ...BOLD, color: A.muted }}>{weekTotal ? `week ${weekNo} of ${weekTotal}` : `week ${weekNo}`}</Text>
-              </View>
+            {/* The week sits on the small line above, not beside the title: on a
+                phone the title, the week and Goals ran into each other (11-09). */}
+            <View style={{ gap: 2, flex: 1, paddingRight: 10 }}>
+              <Text style={{ fontSize: 13, ...BOLD, color: A.muted }} numberOfLines={1}>
+                {`Current phase · ${weekTotal ? `week ${weekNo} of ${weekTotal}` : `week ${weekNo}`}`}
+              </Text>
+              <Text style={{ fontSize: 26, ...BOLD, color: k.white, letterSpacing: -0.8, lineHeight: 30 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                {plan.mode === 'own' ? 'Your own numbers' : phase?.l}
+              </Text>
             </View>
             {goalsBtn('Goals', () => router.push('/more/nutrition-goals'))}
           </View>

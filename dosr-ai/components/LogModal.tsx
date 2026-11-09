@@ -649,6 +649,7 @@ export function LogModal({
                       onPress={() => pickCompound(q.name)}
                       style={[
                         styles.chip,
+                        styles.chipFill,
                         { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border },
                       ]}
                     >
@@ -661,7 +662,7 @@ export function LogModal({
                 })}
                 <Pressable
                   onPress={() => setScreen('compounds')}
-                  style={[styles.chip, styles.chipSearch, { backgroundColor: colors.card, borderColor: colors.border }]}
+                  style={[styles.chip, styles.chipSearch, styles.chipFill, { backgroundColor: colors.card, borderColor: colors.border }]}
                 >
                   <Icon name="search" size={13} color={colors.mutedHi} />
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipName, { color: colors.text }]}>
@@ -953,7 +954,7 @@ const styles = StyleSheet.create({
   empty: { padding: 24, textAlign: 'center', fontSize: 12, fontFamily: fonts.regular },
   chips: { gap: 6, paddingRight: 4 },
   chip: { borderWidth: 1, borderRadius: 11, paddingVertical: 8, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center', maxWidth: 170 },
-  chipSearch: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  chipSearch: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   chipName: { fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold },
   chipSub: { fontSize: 10, marginTop: 1, fontFamily: fonts.regular },
   doseRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
@@ -967,7 +968,10 @@ const styles = StyleSheet.create({
   // flexGrow: a lone tile (or the odd last one) fills the row, no dead half.
   presetTile: { flexBasis: '47%', flexGrow: 1, borderWidth: 1, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 11, gap: 2 },
   presetDose: { fontSize: 20, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -0.5 },
-  chipsWrap: { flexWrap: 'wrap' },
+  // A View, not the old sideways ScrollView: it needs the row itself, or the
+  // picks stack down the left edge (11-09). Tiles grow to fill each row.
+  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap' },
+  chipFill: { flexGrow: 1, flexBasis: '30%', maxWidth: undefined },
   lockOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 },
   fromVial: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, marginTop: 10 },
   vialCount: { fontSize: 15, fontWeight: '700', fontFamily: fonts.mono },

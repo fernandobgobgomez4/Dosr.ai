@@ -417,7 +417,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                     // Must match the App Store Connect subscription display name
                     // exactly — Guideline 3.1.2 requires the subscription's real
                     // title on the purchase screen, not just marketing copy.
-                    label="DOSR Pro Annual"
+                    label="DOSR-AI Pro Annual"
                     price={`${annualPriceStr} / year`}
                     selected={plan === 'annual'}
                     onPress={() => onSelect('annual')}
@@ -427,7 +427,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                 {hasMonthly && (
                   <PlanOption
                     // Matches the App Store Connect display name (see above).
-                    label="DOSR Pro Monthly"
+                    label="DOSR-AI Pro Monthly"
                     price={`${monthlyPriceStr} / month`}
                     selected={plan === 'monthly'}
                     onPress={() => onSelect('monthly')}

@@ -309,10 +309,9 @@ export default function NutritionToday() {
           </View>
         </Card>
 
-        {/* Quick log — type it, or snap a photo */}
+        {/* One Quick log (11-09): inside it you type, snap, scan or say it. */}
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Btn label="Quick log" size="lg" flex={1} left={<Icon name="edit" size={15} color={k.accent} strokeWidth={2.4} />} onPress={() => router.push({ pathname: '/more/quick-log', params: withDate({}) })} />
-          <Btn label="Snap it" size="lg" flex={1} left={<Icon name="camera" size={15} color={k.accent} strokeWidth={2.4} />} onPress={() => router.push({ pathname: '/more/quick-log', params: withDate({ snap: '1' }) })} />
         </View>
 
         {/* Goals — kept from the current screen (not on the canvas), the one road to the targets from here */}
