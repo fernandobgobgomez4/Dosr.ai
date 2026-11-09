@@ -1,6 +1,6 @@
 // Weekly check-ins and body measurements (Progress tab v2, 11-05). Stored on the
-// phone per account, like the blood-pressure log; syncing needs a table +
-// migration later. A check-in's weight is ALSO saved as a normal weigh-in by
+// phone per account, and mirrored to the account (table progress_checkins,
+// migration 0031) by components/ProgressCloudSync.tsx since 11-09. A check-in's weight is ALSO saved as a normal weigh-in by
 // the screen (AppData weights), so the rest of the app sees it.
 //
 // One hook per key and one default per key: every reader of 'checkins' and
@@ -26,7 +26,9 @@ export function useCheckIns() {
     [setCheckins],
   );
   const removeCheckIn = useCallback((date: string) => setCheckins((prev) => (prev || []).filter((x) => x.date !== date)), [setCheckins]);
-  return { checkins: checkins || [], saveCheckIn, removeCheckIn, hydrated };
+  /** Account sync only (components/ProgressCloudSync.tsx): replace the list with the merged one. */
+  const replaceCheckIns = useCallback((list: CheckIn[]) => setCheckins(list), [setCheckins]);
+  return { checkins: checkins || [], saveCheckIn, removeCheckIn, replaceCheckIns, hydrated };
 }
 
 export function useBodyMeasures() {
@@ -34,7 +36,9 @@ export function useBodyMeasures() {
   const [m, setM, hydrated] = usePersistentState<BodyMeasures>(scopedKey('bodyMeasures', userId), {});
   const setNeck = useCallback((neckIn: number) => setM((p) => ({ ...p, neckIn, neckDate: localDateStr() })), [setM]);
   const setHips = useCallback((hipsIn: number) => setM((p) => ({ ...p, hipsIn })), [setM]);
-  return { measures: m || {}, setNeck, setHips, hydrated };
+  /** Account sync only (components/ProgressCloudSync.tsx). */
+  const replaceMeasures = useCallback((next: BodyMeasures) => setM(next), [setM]);
+  return { measures: m || {}, setNeck, setHips, replaceMeasures, hydrated };
 }
 
 /** US Navy body-fat estimate (inches). Men: waist + neck; women also need hips. Null when it can't be done honestly. */

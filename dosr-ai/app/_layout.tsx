@@ -32,6 +32,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 import { MilestoneMoments } from '../components/MilestoneMoments';
 import { TrialReminderWatcher } from '../lib/trialReminder';
 import { ReminderAsk } from '../components/ReminderAsk';
+import { ProgressCloudSync } from '../components/ProgressCloudSync';
 import { WelcomeBack } from '../components/WelcomeBack';
 import { StreakGuard } from '../components/StreakGuard';
 import { Splash } from '../components/Splash';
@@ -340,6 +341,7 @@ function RootLayout() {
                           <ReminderAsk />
                           <WelcomeBack />
                           <StreakGuard />
+                          <ProgressCloudSync />
                           <UpdateNudge ready={splashDone} />
                           <StartupGate />
                           <LegacyDataMigration />
