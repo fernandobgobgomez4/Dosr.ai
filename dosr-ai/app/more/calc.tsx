@@ -1126,7 +1126,8 @@ function ConvertCalc() {
     m.val && MASS_CONV[m.from] && MASS_CONV[m.to]
       ? (parseFloat(m.val) * MASS_CONV[m.from]) / MASS_CONV[m.to]
       : null;
-  const hghMg = hgh.from === 'iu' ? parseFloat(hgh.val) * 0.333 : parseFloat(hgh.val) / 0.333;
+  // WHO standard: 1 mg somatropin = 3 IU exactly (0.333 drifted: 10 mg read 30.03 IU).
+  const hghMg = hgh.from === 'iu' ? parseFloat(hgh.val) / 3 : parseFloat(hgh.val) * 3;
   const hcgConcPerMl = parseFloat(hcg.vialIU) / parseFloat(hcg.bac);
   const hcgMl = parseFloat(hcg.dose) / hcgConcPerMl;
   const insMl = parseFloat(ins.ml);

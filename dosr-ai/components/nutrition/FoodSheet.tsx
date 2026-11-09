@@ -618,29 +618,42 @@ function GramSlider({ grams, max, fill, color, onChange }: { grams: number; max:
   const startG = useRef(grams);
   const gRef = useRef(grams);
   gRef.current = grams;
+  // The parent passes a fresh onChange every render. Read it (and max) through
+  // refs so the PanResponder is built ONCE: rebuilding it mid-drag reset the
+  // gesture each frame, which is why the slider "fought you" (11-08).
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const maxRef = useRef(max);
+  maxRef.current = max;
   const step = max > 400 ? 10 : 5;
-  const snap = (g: number) => Math.min(max, Math.max(0, Math.round(g / step) * step));
+  const snap = (g: number) => {
+    const m = maxRef.current;
+    const st = m > 400 ? 10 : 5;
+    return Math.min(m, Math.max(0, Math.round(g / st) * st));
+  };
   const pan = useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
+        // Hold the gesture: the sheet's ScrollView must not take it over.
+        onShouldBlockNativeResponder: () => true,
+        onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: (e) => {
-          const g = snap((e.nativeEvent.locationX / width.current) * max);
+          const g = snap((e.nativeEvent.locationX / width.current) * maxRef.current);
           startG.current = g;
-          onChange(g);
+          if (g !== gRef.current) onChangeRef.current(g);
         },
         onPanResponderMove: (_e, s) => {
-          const g = snap(startG.current + (s.dx / width.current) * max);
+          const g = snap(startG.current + (s.dx / width.current) * maxRef.current);
           if (g !== gRef.current) {
+            gRef.current = g;
             haptic('tick');
-            onChange(g);
+            onChangeRef.current(g);
           }
         },
-        onPanResponderTerminationRequest: () => false,
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [max, onChange],
+    [],
   );
   const pct = Math.min(1, grams / max);
   return (

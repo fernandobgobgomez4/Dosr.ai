@@ -3,7 +3,7 @@
 // and plate directly.
 import React from 'react';
 import { Text, View, type ViewStyle } from 'react-native';
-import { fonts } from '../../lib/theme';
+import { fonts, MACRO } from '../../lib/theme';
 import { MACROS, type Totals } from '../../lib/nutritionPlan';
 import { A, Bar, Btn, MacroDot, Fraction, useKit, useOnAccent, round } from './kit';
 
@@ -38,14 +38,14 @@ export function MacroRows({ eaten, goal, fiber }: { eaten: Totals; goal: Totals;
       {fiber && fiber.goal > 0 && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ width: 34, alignItems: 'center' }}>
-            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: A.muted }} />
+            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: MACRO.fib }} />
           </View>
-          <Text style={{ width: 56, fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: A.muted }}>Fiber</Text>
+          <Text style={{ width: 56, fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: MACRO.fib }}>Fiber</Text>
           <View style={{ flex: 1 }}>
-            <Bar pct={fiber.eaten / fiber.goal} color={A.muted} height={10} />
+            <Bar pct={fiber.eaten / fiber.goal} color={MACRO.fib} height={10} />
           </View>
           <View style={{ width: 66, alignItems: 'flex-end' }}>
-            <Fraction value={round(fiber.eaten)} goal={round(fiber.goal)} color={A.muted} size={12} unit="g" />
+            <Fraction value={round(fiber.eaten)} goal={round(fiber.goal)} color={MACRO.fib} size={12} unit="g" />
           </View>
         </View>
       )}
