@@ -2243,7 +2243,8 @@ export default function LibraryScreen() {
           }}
           accessibilityRole="button"
           accessibilityLabel="Add a custom compound"
-          style={{ width: 44, alignSelf: 'stretch', minHeight: 44, borderRadius: 11, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center' }}
+          hitSlop={4}
+          style={{ width: 44, alignSelf: 'stretch', borderRadius: 11, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center' }}
         >
           <Icon name="plus" size={16} color={onAccent} strokeWidth={2.6} />
         </Pressable>
