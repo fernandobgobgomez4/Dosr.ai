@@ -12,6 +12,7 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
+import { useCalmMotion } from '../lib/useCalmMotion';
 
 type ParticleData = {
   id: number;
@@ -72,10 +73,12 @@ export function Sparkles({
   duration = 1500,
   colors = ['#fbbf24', '#10b981', '#a78bfa', '#ffffff'],
 }: SparklesProps) {
+  // Low Power Mode / Reduce Motion: the burst still plays, with a third of the dots.
+  const calm = useCalmMotion();
   // Particle params are generated once per mount; re-mount the component to replay.
   const particles = useRef<ParticleData[] | undefined>(undefined);
   if (!particles.current) {
-    particles.current = Array.from({ length: count }, (_, i) => {
+    particles.current = Array.from({ length: calm ? Math.ceil(count / 3) : count }, (_, i) => {
       const angle = Math.random() * Math.PI * 2;
       const distance = 60 + Math.random() * 60;
       return {

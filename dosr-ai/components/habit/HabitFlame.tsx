@@ -18,24 +18,33 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { stopLoop, useCalmMotion } from '../../lib/useCalmMotion';
 
 const OUTER = 'M50 88 C36 88 28 77 28 63 C28 49 39 42 43.5 28 C46 37 50 41 54.5 43 C54.5 32 52.5 22 57.5 10 C65 25 74 39 74 58 C74 76 63 88 50 88 Z';
 const INNER = 'M50 88 C43 88 38.5 82.5 38.5 75 C38.5 66 46 61 50 51 C54 60 61 65.5 61 75 C61 82 56.5 88 50 88 Z';
 const CORE = 'M50 88 C46 88 43.5 85 43.5 80.5 C43.5 75.5 47.5 72.5 50 67 C52.5 72.5 56.5 75.5 56.5 80.5 C56.5 85 54 88 50 88 Z';
 const ORIGIN = '50% 88%';
 
-function Layer({ d, fill, size, delay, leapDelay, swayMs, seal, reduced }: {
-  d: string; fill: string; size: number; delay: number; leapDelay: number; swayMs: number; seal: number; reduced: boolean;
+function Layer({ d, fill, size, delay, leapDelay, swayMs, seal, reduced, calm }: {
+  d: string; fill: string; size: number; delay: number; leapDelay: number; swayMs: number; seal: number; reduced: boolean; calm: boolean;
 }) {
   const grow = useSharedValue(reduced ? 1 : 0);
-  const sway = useSharedValue(0);
+  const sway = useSharedValue(0.5);
   const leapX = useSharedValue(1);
   const leapY = useSharedValue(1);
   useEffect(() => {
     if (reduced) return;
     grow.value = withDelay(delay, withSpring(1, { damping: 7, stiffness: 120 }));
+  }, [reduced, delay, grow]);
+  // The sway is an idle loop: it holds still in Low Power Mode / Reduce Motion.
+  useEffect(() => {
+    if (calm) {
+      stopLoop(sway, 0.5);
+      return;
+    }
+    sway.value = 0;
     sway.value = withDelay(delay + 400, withRepeat(withTiming(1, { duration: swayMs, easing: Easing.inOut(Easing.sin) }), -1, true));
-  }, [reduced, delay, swayMs, grow, sway]);
+  }, [calm, delay, swayMs, sway]);
   const first = useRef(true);
   useEffect(() => {
     if (first.current) {
@@ -136,6 +145,7 @@ export function HabitFlame({
   growMs?: number;
 }) {
   const reduced = useReducedMotion();
+  const calm = useCalmMotion();
   const mid = mixHex(outer, heart, 0.45);
   const settle = useSharedValue(1);
   const opacity = useSharedValue(1);
@@ -157,10 +167,10 @@ export function HabitFlame({
   return (
     <View style={{ width: size, height: size }}>
       <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: ORIGIN }, style]}>
-        <Layer d={OUTER} fill={outer} size={size} delay={100} leapDelay={0} swayMs={1200} seal={seal} reduced={reduced} />
-        <Layer d={INNER} fill={mid} size={size} delay={100 + per} leapDelay={100} swayMs={900} seal={seal} reduced={reduced} />
-        <Layer d={CORE} fill={heart} size={size} delay={100 + per * 2} leapDelay={200} swayMs={650} seal={seal} reduced={reduced} />
-        {!reduced &&
+        <Layer d={OUTER} fill={outer} size={size} delay={100} leapDelay={0} swayMs={1200} seal={seal} reduced={reduced} calm={calm} />
+        <Layer d={INNER} fill={mid} size={size} delay={100 + per} leapDelay={100} swayMs={900} seal={seal} reduced={reduced} calm={calm} />
+        <Layer d={CORE} fill={heart} size={size} delay={100 + per * 2} leapDelay={200} swayMs={650} seal={seal} reduced={reduced} calm={calm} />
+        {!calm &&
           [
             [44, -8, 1600, 0, 1.8],
             [55, 6, 1900, 500, 1.5],
@@ -174,7 +184,8 @@ export function HabitFlame({
         <>
           <Burst size={size} color={outer} delay={150} seal={seal} />
           <Burst size={size} color={heart} delay={350} seal={seal} />
-          {[
+          {/* Calm: the rings still burst on a seal, the sparks sit it out. */}
+          {!calm && [
             [-26, -30],
             [-8, -42],
             [12, -40],

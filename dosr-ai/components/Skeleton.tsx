@@ -10,6 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
+import { stopLoop, useCalmMotion } from '../lib/useCalmMotion';
 
 export function Skeleton({
   width = '100%',
@@ -23,14 +24,20 @@ export function Skeleton({
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useTheme();
+  // Low Power Mode / Reduce Motion: a still placeholder instead of a pulse.
+  const calm = useCalmMotion();
   const pulse = useSharedValue(0.45);
   useEffect(() => {
+    if (calm) {
+      stopLoop(pulse, 0.7);
+      return;
+    }
     pulse.value = withRepeat(
       withTiming(0.9, { duration: 800, easing: Easing.inOut(Easing.ease) }),
       -1,
       true,
     );
-  }, [pulse]);
+  }, [calm, pulse]);
   const animatedStyle = useAnimatedStyle(() => ({ opacity: pulse.value }));
   return (
     <Animated.View

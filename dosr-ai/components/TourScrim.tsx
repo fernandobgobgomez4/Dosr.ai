@@ -45,6 +45,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '../lib/ThemeContext';
 import { MOTION } from '../lib/motion';
 import type { TargetRect } from '../lib/tourTargets';
+import { stopLoop, useCalmMotion } from '../lib/useCalmMotion';
 
 /** Spec §1.1 — hole padding so the target isn't clipped. The overlay may
  *  shrink this via the `pad` prop when a hole crowds both screen edges. */
@@ -135,13 +136,19 @@ export default function TourScrim({
   seatedRef.current = onSeated;
   const fireSeated = () => seatedRef.current?.();
 
+  // The glow's pulse is an idle loop: it holds steady in Low Power Mode / Reduce Motion.
+  const calm = useCalmMotion();
   useEffect(() => {
+    if (calm) {
+      stopLoop(glow, 1);
+      return;
+    }
     glow.value = withRepeat(
       withTiming(1, { duration: GLOW_LOOP_MS, easing: Easing.inOut(Easing.ease) }),
       -1,
       true,
     );
-  }, [glow]);
+  }, [calm, glow]);
 
   useEffect(() => {
     layer.value = withTiming(suppressed ? 0 : 1, {

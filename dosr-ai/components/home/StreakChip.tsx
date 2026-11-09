@@ -13,6 +13,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
+import { stopLoop, useCalmMotion } from '../../lib/useCalmMotion';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
@@ -29,6 +30,8 @@ const STROKE = 7; // in the 100-unit box: ~1.5 px at 22 px
 export function StreakChip({ count, onPress }: { count: number; onPress?: () => void }) {
   const { colors, themeKey } = useTheme();
   const reduced = useReducedMotion();
+  // The breath and the sway are idle loops: they hold still in Low Power Mode / Reduce Motion.
+  const calm = useCalmMotion();
   const lit = count > 0;
   const ink = lit ? INKS[streakTier(count).min]?.[themeKey === 'light' ? 'light' : 'dark'] : null;
 
@@ -48,17 +51,23 @@ export function StreakChip({ count, onPress }: { count: number; onPress?: () => 
   // Dormant only: the ember dot breathes.
   const breath = useSharedValue(1);
   useEffect(() => {
+    if (lit || calm) {
+      stopLoop(breath, 1);
+      return;
+    }
     breath.value = 1;
-    if (lit || reduced) return;
     breath.value = withRepeat(withTiming(0.45, { duration: 1600, easing: Easing.inOut(Easing.ease) }), -1, true);
-  }, [lit, reduced, breath]);
+  }, [lit, calm, breath]);
   const dotProps = useAnimatedProps(() => ({ opacity: breath.value }));
   const sway = useSharedValue(0);
   useEffect(() => {
+    if (!lit || calm) {
+      stopLoop(sway, 0.5);
+      return;
+    }
     sway.value = 0;
-    if (!lit || reduced) return;
     sway.value = withRepeat(withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.ease) }), -1, true);
-  }, [lit, reduced, sway]);
+  }, [lit, calm, sway]);
   const swayStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${-1.4 + 2.8 * sway.value}deg` }] }));
 
   return (
