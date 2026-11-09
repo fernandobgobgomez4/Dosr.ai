@@ -5,11 +5,12 @@
 //
 // The switch's lit half is a pill that SLIDES between the halves with a small
 // spring (lab round 2, option A). When the two halves are separate routes
-// (Nutrition), the screen that just mounted has never "seen" the other side,
-// so the last value per `group` is remembered at module level: a fresh mount
-// whose group last showed the other half starts the pill there and slides it
-// over, so a route change still reads as one switch moving.
-import React, { useEffect, useRef, useState } from 'react';
+// (Nutrition) or different trees (Library), the screen that shows next has
+// never "seen" the other side, so a tap is remembered per `group` for a moment:
+// the screen that comes into view right after it starts the pill on the side
+// that was tapped from and slides it over. Only a fresh tap does this; opening
+// the page later never animates (the memory expires and is used once).
+import React, { useEffect, useState } from 'react';
 import { Text, View, type LayoutChangeEvent } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -24,7 +25,8 @@ export type SplitOption<T extends string> = { id: T; label: string; icon: IconNa
 
 const PAD = 4;
 const SLIDE = { damping: 16, stiffness: 260, mass: 0.6 };
-const lastByGroup = new Map<string, number>();
+const TAP_FRESH_MS = 1500;
+const lastTap = new Map<string, { from: number; at: number }>();
 
 /** Darken a #rrggbb colour: the pill's bottom edge, like the app's pressable buttons. */
 function shade(hex: string, amt = 0.38): string {
@@ -50,21 +52,17 @@ export function SplitSwitch<T extends string>({
   const onAccent = accentKey === 'rose' ? '#fff' : '#000';
   const idx = Math.max(0, options.findIndex((o) => o.id === value));
   const [half, setHalf] = useState(0);
-  const pos = useSharedValue(group != null ? (lastByGroup.get(group) ?? idx) : idx);
-  const placed = useRef(false);
+  const pos = useSharedValue(idx);
   const focused = useIsFocused();
 
   useEffect(() => {
     if (!half || !focused) return;
-    // Coming (back) into view after the other half of the group was showing:
-    // start the pill there so it visibly slides over (Plan -> back -> Today).
-    const last = group != null ? lastByGroup.get(group) : undefined;
-    if (group != null) lastByGroup.set(group, idx);
-    if (!placed.current) {
-      placed.current = true;
-      if (pos.value === idx && (last === undefined || last === idx)) return;
-    } else if (last !== undefined && last !== idx) {
-      pos.value = last;
+    const tap = group != null ? lastTap.get(group) : undefined;
+    if (tap && Date.now() - tap.at < TAP_FRESH_MS && tap.from !== idx) {
+      // This screen appeared because of a tap on the other half (a route or
+      // view change): start there and slide over. Use the tap once.
+      lastTap.delete(group!);
+      pos.value = tap.from;
     }
     pos.value = withSpring(idx, SLIDE);
   }, [idx, half, group, pos, focused]);
@@ -113,6 +111,7 @@ export function SplitSwitch<T extends string>({
             onPress={() => {
               if (on) return;
               haptic('tick');
+              if (group != null) lastTap.set(group, { from: idx, at: Date.now() });
               onChange(o.id);
             }}
             accessibilityRole="tab"
