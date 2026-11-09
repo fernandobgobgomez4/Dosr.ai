@@ -30,6 +30,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { ACCENTS, fonts, TEXT_SCALE_CAP, type AccentKey } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useCalmMotion } from '../../lib/useCalmMotion';
+import { localDateStr } from '../../lib/dates';
 
 export type HandKey = 'dose' | 'water' | 'food' | 'lift';
 
@@ -126,9 +127,17 @@ type CardProps = {
   royalWave: number;
   focused: boolean;
   calm: boolean;
+  /** This card's sheet is open: it rises out of the hand. */
+  playing: boolean;
+  /** Another card's sheet is open: this one sinks back. */
+  dimmed: boolean;
+  /** Bumps when the first-week guide points at this card. */
+  pulseN: number;
+  targetRef?: React.RefObject<View | null>;
+  onTargetLayout?: () => void;
 };
 
-function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm }: CardProps) {
+function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, targetRef, onTargetLayout }: CardProps) {
   const { colors } = useTheme();
   const done = part.goal > 0 && part.n >= part.goal;
   const near = !done && part.pips > 1 && part.filled === part.pips - 1;
@@ -145,6 +154,23 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
   const scale = useSharedValue(1);
   const shine = useSharedValue(-1);
   const deal = useSharedValue(calm ? 1 : 0);
+  const play = useSharedValue(0);
+  const dim = useSharedValue(0);
+
+  // The card you're playing rises out of the hand; the rest sink back until its sheet closes.
+  useEffect(() => {
+    play.value = withTiming(playing ? 1 : 0, { duration: 260, easing: Easing.out(Easing.cubic) });
+    dim.value = withTiming(dimmed ? 1 : 0, { duration: 220 });
+  }, [playing, dimmed, play, dim]);
+
+  // The first-week guide's "Show": the card hops twice.
+  useEffect(() => {
+    if (!pulseN) return;
+    haptic('tick');
+    if (calm) return;
+    scale.value = withSequence(withTiming(1.12, { duration: 140 }), withTiming(1, { duration: 160 }), withTiming(1.12, { duration: 140 }), withTiming(1, { duration: 200 }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pulseN]);
 
   // Deal in, one card after another, with a tick as each lands.
   useEffect(() => {
@@ -194,12 +220,12 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
 
   const fan = royal ? 1.6 : 1;
   const outer = useAnimatedStyle(() => ({
-    opacity: deal.value,
+    opacity: deal.value * (1 - 0.55 * dim.value),
     transform: [
       { translateX: (1 - deal.value) * (1.5 - index) * 30 },
-      { translateY: (1 - deal.value) * -170 + lift.value + Math.abs(tilt) * (royal ? 1.4 : 0.9) - (royal ? 8 : 0) },
-      { rotate: `${tilt * fan + (1 - deal.value) * -24}deg` },
-      { scale: scale.value * (0.7 + 0.3 * deal.value) },
+      { translateY: (1 - deal.value) * -170 + lift.value + Math.abs(tilt) * (royal ? 1.4 : 0.9) - (royal ? 8 : 0) - 18 * play.value },
+      { rotate: `${(tilt * fan + (1 - deal.value) * -24) * (1 - play.value)}deg` },
+      { scale: scale.value * (0.7 + 0.3 * deal.value) * (1 + 0.08 * play.value) },
     ],
   }));
   const front = useAnimatedStyle(() => ({
@@ -232,7 +258,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
   const frame = (c: string) => <View pointerEvents="none" style={[styles.frame, { borderRadius: radius - 4, borderColor: c }]} />;
 
   return (
-    <Animated.View style={[{ width: w, height: h, zIndex: burst ? 3 : 1 }, outer]}>
+    <Animated.View ref={targetRef} collapsable={false} onLayout={onTargetLayout} style={[{ width: w, height: h, zIndex: burst || playing ? 3 : 1 }, outer]}>
       <Pressable
         onPress={() => {
           haptic('light');
@@ -310,7 +336,48 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
   );
 }
 
-export function TodayHand({ parts, day }: { parts: HandPart[]; day: number }) {
+/** The last seven days, a dot for each Royal hand (today on the right). */
+function WeekRow({ sealed, color }: { sealed: string[]; color: string }) {
+  const { colors } = useTheme();
+  const now = new Date();
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (6 - i));
+    return { key: localDateStr(d), letter: d.toLocaleDateString(undefined, { weekday: 'narrow' }), today: i === 6 };
+  });
+  const count = days.filter((d) => sealed.includes(d.key)).length;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, marginTop: 6 }}>
+      {days.map((d) => {
+        const on = sealed.includes(d.key);
+        return (
+          <View key={d.key} style={{ alignItems: 'center', gap: 4 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9.5, fontFamily: fonts.mono, color: d.today ? colors.text : colors.muted }}>{d.letter}</Text>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: on ? color : 'transparent', borderWidth: on ? 0 : 1, borderColor: d.today ? colors.mutedHi : colors.borderHi }} />
+          </View>
+        );
+      })}
+      <Text accessibilityLabel={`${count} royal hands in the last 7 days`} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10.5, fontFamily: fonts.mono, color: colors.mutedHi, marginLeft: 2 }}>
+        {count}/7
+      </Text>
+    </View>
+  );
+}
+
+type TodayHandProps = {
+  parts: HandPart[];
+  day: number;
+  /** The card whose sheet is open. */
+  active?: HandKey | null;
+  /** The first-week guide pointing at a card. */
+  pulse?: { key: HandKey; n: number } | null;
+  /** Days sealed with a Royal hand (YYYY-MM-DD), for the week row. */
+  sealed?: string[];
+  /** The tour's Log Dose target: the Ace. */
+  doseRef?: React.RefObject<View | null>;
+  onDoseLayout?: () => void;
+};
+
+export function TodayHand({ parts, day, active = null, pulse = null, sealed = [], doseRef, onDoseLayout }: TodayHandProps) {
   const { colors, accentKey } = useTheme();
   const focused = useIsFocused();
   const calm = useCalmMotion();
@@ -367,6 +434,11 @@ export function TodayHand({ parts, day }: { parts: HandPart[]; day: number }) {
               royalWave={wave}
               focused={focused}
               calm={calm}
+              playing={active === p.key}
+              dimmed={active != null && active !== p.key}
+              pulseN={pulse?.key === p.key ? pulse.n : 0}
+              targetRef={p.key === 'dose' ? doseRef : undefined}
+              onTargetLayout={p.key === 'dose' ? onDoseLayout : undefined}
             />
           ))}
       </View>
@@ -378,6 +450,7 @@ export function TodayHand({ parts, day }: { parts: HandPart[]; day: number }) {
           </>
         )}
       </Animated.View>
+      <WeekRow sealed={sealed} color={colors.em} />
     </View>
   );
 }
