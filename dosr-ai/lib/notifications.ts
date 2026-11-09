@@ -204,7 +204,7 @@ export async function scheduleBpReminder(hour: number, minute: number): Promise<
     await ensureAndroidChannel();
     await Notifications.scheduleNotificationAsync({
       identifier: BP_REMINDER_ID,
-      content: { title: 'Blood pressure check', body: 'Two minutes seated, then log it. Tap to log.' },
+      content: { title: 'Blood pressure check', body: 'Sit for two minutes, then take your reading. Tap to log it.' },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: 1, hour, minute, channelId: ANDROID_CHANNEL_ID },
     });
     return true;

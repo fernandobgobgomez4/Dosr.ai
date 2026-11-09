@@ -12,7 +12,8 @@
 // never touch the dose reminders.
 import * as Notifications from 'expo-notifications';
 import { ensureAndroidChannel, hasNotificationPermission, ANDROID_CHANNEL_ID } from './notifications';
-import { PREFIX, WATER_NUDGES_PER_DAY, spread } from './notifyBudget';
+import { PREFIX, WATER_NUDGES_PER_DAY, scheduleExtra, spread } from './notifyBudget';
+import { localDateStr } from './dates';
 import { DEFAULT_QUIET_FROM, DEFAULT_QUIET_TO, expectedBy, fmt, hours, wakingDay, type WaterPlan } from './water';
 
 export const WATER_ID_PREFIX = PREFIX.water;
@@ -61,6 +62,14 @@ export function planNudges(totalOz: number, goalOz: number, plan: WaterPlan, now
 // so two quick logs can't leave the first one's stale "behind" nudges scheduled.
 let generation = 0;
 
+// Rotating wording (11-09): the same sentence four times a day is the one that gets switched off.
+const WATER_LINES = [
+  (behind: string) => `You're about ${behind} behind today's pace.`,
+  (behind: string) => `About ${behind} to catch up on. A glass now gets you back on pace.`,
+  (behind: string) => `${behind} behind for today. Grab a glass when you can.`,
+];
+const waterLine = (behind: string, i: number) => WATER_LINES[i % WATER_LINES.length](behind);
+
 export async function rescheduleWaterNudges({
   totalOz,
   goalOz,
@@ -79,9 +88,11 @@ export async function rescheduleWaterNudges({
     const slots = planNudges(totalOz, goalOz, plan);
     for (const [i, s] of slots.entries()) {
       if (mine !== generation) return;
-      await Notifications.scheduleNotificationAsync({
-        identifier: `${WATER_ID_PREFIX}${i}`,
-        content: { title: 'Water', body: `You're about ${fmt(s.behindOz, plan.units)} behind today's pace.` },
+      // Shares the day's budget of extras with the streak saver and restock (lib/notifyBudget.ts).
+      const day = localDateStr(s.at);
+      await scheduleExtra(day, {
+        identifier: `${WATER_ID_PREFIX}${day}-${i}`,
+        content: { title: 'Water', body: waterLine(fmt(s.behindOz, plan.units), i) },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: s.at, channelId: ANDROID_CHANNEL_ID },
       });
     }

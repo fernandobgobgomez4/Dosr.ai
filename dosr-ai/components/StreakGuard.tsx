@@ -15,7 +15,7 @@ import { useStreak } from '../lib/useStreak';
 import { localDateStr, parseLocalDate } from '../lib/dates';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
-import { PREFIX, isQuietHour } from '../lib/notifyBudget';
+import { PREFIX, isQuietHour, scheduleExtra } from '../lib/notifyBudget';
 import { ANDROID_CHANNEL_ID, ensureAndroidChannel, hasNotificationPermission } from '../lib/notifications';
 import { useCelebrate } from './Celebration';
 
@@ -78,7 +78,8 @@ export function StreakGuard() {
               : `Your ${streak}-day streak ends at midnight. One log keeps it.`
             : 'Keep your streak going. One log does it.';
         try {
-          await Notifications.scheduleNotificationAsync({
+          // Counts toward the day's 2 extras (lib/notifyBudget.ts).
+          await scheduleExtra(localDateStr(at), {
             identifier: `${PREFIX.streak}${localDateStr(at)}`,
             content: { title: 'Your streak', body },
             trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: ANDROID_CHANNEL_ID },
@@ -110,7 +111,7 @@ export function StreakGuard() {
     celebrate({
       level: 'toast',
       title: 'A freeze saved your streak',
-      body: `You missed ${day}, so your ${streak}-day streak used a freeze. ${detail.freezes} left.`,
+      body: `You missed ${day}, so your ${streak}-day streak used a freeze. ${detail.freezes === 0 ? 'No freezes left.' : `${detail.freezes} left.`}`,
       icon: 'flame',
     });
   }, [settled, userHydrated, freezeSeenHydrated, lastFrozen, freezeSeen, setFreezeSeen, today, streak, detail.freezes, celebrate]);
