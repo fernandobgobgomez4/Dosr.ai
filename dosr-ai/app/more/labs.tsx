@@ -31,6 +31,7 @@ import { Icon, type IconName } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { SerumLevelsView } from '../../components/SerumLevelsView';
+import { SplitHeader } from '../../components/SplitHeader';
 import { BloodworkUploadSheet, type BloodworkDraw } from '../../components/BloodworkUploadSheet';
 import { useWinFeedback } from '../../components/winFeedback';
 import { useSelectPop } from '../../components/SelectPop';
@@ -1766,101 +1767,17 @@ export default function LabsScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Screen header */}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-          <Pressable
-            onPress={() => router.back()}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              backgroundColor: colors.sub,
-              borderWidth: 1,
-              borderColor: colors.border,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
-          </Pressable>
-          <View>
-            <Text
-              style={{
-                fontSize: 11,
-                color: colors.mutedHi,
-                fontWeight: '600',
-                fontFamily: fonts.semibold,
-                letterSpacing: 1.1,
-                textTransform: 'uppercase',
-              }}
-            >
-              Health
-            </Text>
-            <Text
-              style={{
-                fontSize: 28,
-                fontWeight: '800',
-                color: colors.white,
-                fontFamily: fonts.extrabold,
-                lineHeight: 30.8,
-                marginTop: 3,
-                letterSpacing: -0.84,
-              }}
-            >
-              Labs
-            </Text>
-          </View>
-        </View>
-
-        {/* Bloodwork | Serum top-level tab strip */}
-        <View
-          style={{
-            flexDirection: 'row',
-            gap: 4,
-            backgroundColor: colors.card,
-            ...CARD_DEPTH,
-            padding: 4,
-            borderRadius: 11,
-            borderWidth: 1,
-            borderColor: colors.border,
-          }}
-        >
-          {(['bloodwork', 'serum'] as const).map((t) => {
-            const active = tab === t;
-            return (
-              <Pressable
-                key={t}
-                onPress={() => {
-                  haptic('tick');
-                  setTab(t);
-                }}
-                style={{
-                  flex: 1,
-                  backgroundColor: active ? colors.em : 'transparent',
-                  borderRadius: 8,
-                  paddingVertical: 11,
-                  minHeight: 44,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 11,
-                    fontWeight: '700',
-                    fontFamily: fonts.bold,
-                    color: active ? '#000' : colors.mutedHi,
-                  }}
-                >
-                  {t === 'bloodwork' ? 'Bloodwork' : 'Serum'}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <SplitHeader
+          kicker="Health"
+          title="Labs"
+          onBack={() => router.back()}
+          options={[
+            { id: 'bloodwork', label: 'Bloodwork', icon: 'droplet' },
+            { id: 'serum', label: 'Serum', icon: 'activity' },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
 
         {tab === 'bloodwork' ? <BloodworkView /> : <SerumLevelsView />}
       </ScrollView>
