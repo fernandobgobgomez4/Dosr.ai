@@ -24,6 +24,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
+import { stopLoop, useCalmMotion } from '../lib/useCalmMotion';
 
 // Maps a compound to its mechanism-diagram type. Ported from App.jsx.txt:12950
 // (compoundMechType). Catalogued compounds always resolve to a diagram; for a
@@ -143,7 +144,13 @@ function useLoop(period: number, delay = 0, pingpong = false) {
   const v = useSharedValue(0);
   const dur = period * speed;
   const wait = delay + phase;
+  // Low Power Mode / Reduce Motion: the diagram holds at mid-cycle, every part still drawn.
+  const calm = useCalmMotion();
   useEffect(() => {
+    if (calm) {
+      stopLoop(v, 0.5);
+      return;
+    }
     v.value = withDelay(
       wait,
       withRepeat(
@@ -156,7 +163,7 @@ function useLoop(period: number, delay = 0, pingpong = false) {
       ),
     );
     return () => cancelAnimation(v);
-  }, [dur, wait, pingpong, v]);
+  }, [calm, dur, wait, pingpong, v]);
   return v;
 }
 

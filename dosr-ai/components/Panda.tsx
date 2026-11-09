@@ -35,6 +35,7 @@ import { localDateStr } from '../lib/dates';
 import { sessionBest1RM } from '../lib/lifts';
 import { playSound, setSoundsEnabled, type SoundName } from '../lib/sound';
 import { useRevenueCat } from '../lib/RevenueCatContext';
+import { useCalmMotion } from '../lib/useCalmMotion';
 
 const IMG = {
   'peek-neutral': require('../assets/mascot/peek-neutral.png'),
@@ -358,13 +359,15 @@ export function PandaFigure({ home, sweatband }: { home: boolean; sweatband: boo
   const playing = p?.playing ?? null;
   const calm = p?.calm ?? false;
   const reduced = p?.reduced ?? false;
+  // Low Power Mode / Reduce Motion: no idle blinking or looking around (reactions still play).
+  const still = useCalmMotion();
   const asleep = p?.asleep ?? false;
   const sulk = home && (p?.sulking ?? false);
   const base: Pose = sulk ? 'peek-sad' : asleep ? 'peek-sleep' : sweatband ? 'peek-sweatband' : 'peek-neutral';
 
   // Idle life: blink every 4–6 s, look around every 10–20 s, chew every 2–3 min.
   useEffect(() => {
-    if (calm || playing || asleep || sulk) {
+    if (calm || still || playing || asleep || sulk) {
       setIdle({ pose: base, flip: false });
       return;
     }
@@ -393,7 +396,7 @@ export function PandaFigure({ home, sweatband }: { home: boolean; sweatband: boo
     look();
     chew();
     return () => timers.forEach(clearTimeout);
-  }, [calm, playing, asleep, sulk, base]);
+  }, [calm, still, playing, asleep, sulk, base]);
 
   // A shrug pop when a sulking panda is tapped (until it finishes).
   const shrugId = p?.shrugId ?? 0;

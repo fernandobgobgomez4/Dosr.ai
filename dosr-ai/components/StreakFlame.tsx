@@ -24,6 +24,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { stopLoop, useCalmMotion } from '../lib/useCalmMotion';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useTheme } from '../lib/ThemeContext';
 import { useRevenueCat } from '../lib/RevenueCatContext';
@@ -73,6 +74,7 @@ export function StreakFlame({
 }) {
   const { colors, themeKey } = useTheme();
   const reduced = useReducedMotion();
+  const calm = useCalmMotion();
   const tier = streakTier(count);
   const lit = count > 0;
   const light = themeKey === 'light';
@@ -133,14 +135,18 @@ export function StreakFlame({
   const strokeProps = useAnimatedProps(() => ({ strokeDashoffset: SIG_LEN * (1 - inked.value) }));
 
   // Lit: a slow sway about the flame's base. Dormant: the dot pings.
+  // Both are idle loops: they hold still in Low Power Mode / Reduce Motion.
   const loop = useSharedValue(0);
   useEffect(() => {
+    if (calm) {
+      stopLoop(loop, lit ? 0.5 : 0);
+      return;
+    }
     loop.value = 0;
-    if (reduced) return;
     loop.value = lit
       ? withRepeat(withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.ease) }), -1, true)
       : withRepeat(withTiming(1, { duration: 2800, easing: Easing.out(Easing.ease) }), -1, false);
-  }, [lit, reduced, loop]);
+  }, [lit, calm, loop]);
   const swayStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${lit ? -1.4 + 2.8 * loop.value : 0}deg` }, { scale: flare.value }],
   }));
@@ -184,7 +190,7 @@ export function StreakFlame({
           )}
           {!lit && (
             <>
-              {!reduced && (
+              {!calm && (
                 <AnimatedCircle cx={50} cy={86} fill="none" stroke={EMBER} strokeWidth={1.2} animatedProps={pingProps} />
               )}
               <Circle cx={50} cy={86} r={3.4} fill={EMBER} />

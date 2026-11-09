@@ -38,6 +38,7 @@ import { getAuthRedirectUri } from '../lib/authDeepLink';
 import { haptic } from '../lib/haptics';
 import { fonts } from '../lib/theme';
 import { DosrLogo } from '../components/Brand';
+import { clearPendingInviteCode, getPendingInviteCode, normalizeInviteCode } from '../lib/referrals';
 
 // Rotating ring — RN stand-in for the web build's CSS spin loader.
 function Spinner({ size, color }: { size: number; color: string }) {
@@ -75,6 +76,21 @@ export default function SignUp() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Optional friend's invite code (referrals, 11-08). Opened and filled when
+  // the app was reached through an invite link (app/invite/[code].tsx).
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [invite, setInvite] = useState('');
+  const [inviteFromLink, setInviteFromLink] = useState(false);
+  useEffect(() => {
+    getPendingInviteCode().then((c) => {
+      if (!c) return;
+      setInvite(c);
+      setInviteOpen(true);
+      setInviteFromLink(true);
+    });
+  }, []);
+  const inviteCode = normalizeInviteCode(invite);
+  const inviteBad = invite.trim().length > 0 && !inviteCode;
 
   const emailOk = /\S+@\S+\.\S+/.test(email.trim());
   const passwordOk = password.length >= 6;
@@ -84,13 +100,20 @@ export default function SignUp() {
   // Create the Supabase account, then straight into onboarding.
   const createAccount = async () => {
     if (!accountReady) return;
+    if (inviteBad) {
+      haptic('error');
+      setError('Invite codes are 6 letters and numbers, like K7QM2P. Fix it or clear the field.');
+      return;
+    }
     setError('');
     setBusy(true);
     const { data, error: authError } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       // Confirmation email links back into the app via the dosrai:// scheme.
-      options: { emailRedirectTo: getAuthRedirectUri() },
+      // The friend's code rides in the sign-up metadata; the server files the
+      // referral when the account is created (migration 0030 trigger).
+      options: { emailRedirectTo: getAuthRedirectUri(), ...(inviteCode ? { data: { referral_code: inviteCode } } : {}) },
     });
     setBusy(false);
     if (authError) {
@@ -103,6 +126,7 @@ export default function SignUp() {
     // and it's what onboarding completion gets filed under in the meantime
     // (lib/onboardingFlag.ts).
     if (data.user?.id) setPendingSignupUserId(data.user.id);
+    if (inviteCode) clearPendingInviteCode();
     // The address itself, kept for the whole pre-confirmation window: it is the
     // only way to name the inbox or to call resend() before a session exists.
     setPendingEmail(email.trim());
@@ -274,6 +298,45 @@ export default function SignUp() {
                     At least 6 characters.
                   </Text>
                 </View>
+
+                {/* Friend's invite code — optional, hidden behind a link so the screen stays one step. */}
+                {inviteOpen ? (
+                  <View style={{ marginTop: 16 }}>
+                    <Text style={LS}>Invite code (optional)</Text>
+                    <TextInput
+                      maxLength={8}
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      value={invite}
+                      onChangeText={(t) => {
+                        setInvite(t.toUpperCase());
+                        setInviteFromLink(false);
+                      }}
+                      placeholder="6 letters"
+                      placeholderTextColor={colors.muted}
+                      accessibilityLabel="Friend's invite code, optional"
+                      style={{ ...IS, fontFamily: fonts.mono, letterSpacing: 1.5, borderColor: inviteCode ? colors.emLine : colors.border }}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 10.5,
+                        color: inviteBad ? '#fbbf24' : colors.mutedHi,
+                        fontFamily: fonts.regular,
+                        marginTop: 6,
+                      }}
+                    >
+                      {inviteBad
+                        ? 'Codes are 6 letters and numbers.'
+                        : inviteFromLink
+                          ? 'From your invite link. Your friend gets credit once you log your first dose.'
+                          : 'Your friend gets credit once you log your first dose.'}
+                    </Text>
+                  </View>
+                ) : (
+                  <Pressable onPress={() => setInviteOpen(true)} feel="dim" hitSlop={8} accessibilityRole="button" style={{ marginTop: 14, alignSelf: 'flex-start' }}>
+                    <Text style={{ fontSize: 12.5, fontFamily: fonts.semibold, fontWeight: '600', color: colors.em }}>Have an invite code?</Text>
+                  </Pressable>
+                )}
 
                 {!!error && (
                   <Text

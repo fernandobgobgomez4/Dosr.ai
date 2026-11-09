@@ -28,6 +28,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
+import { stopLoop, useCalmMotion } from '../../lib/useCalmMotion';
 import Svg, { Line } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, TEXT_SCALE_CAP } from '../../lib/theme';
@@ -117,6 +118,8 @@ export function HabitDial({
 }) {
   const { colors } = useTheme();
   const reduced = useReducedMotion();
+  // Idle loops (charge, coil, tip, evening blink) hold still in Low Power Mode / Reduce Motion.
+  const calm = useCalmMotion();
   const k = useMemo(() => dialIntensity(days), [days]);
   const s = size / VB;
   const target = (days - 1) * STEP; // days 0 rests just left of the top: nothing lit
@@ -187,13 +190,17 @@ export function HabitDial({
   const flowDur = 1800 - 900 * k.p;
   const flows = 3 + Math.round(12 * k.p);
   useEffect(() => {
-    if (reduced) return;
+    if (calm) {
+      stopLoop(coil, 1);
+      stopLoop(absorb, 0);
+      return;
+    }
     coil.value = withDelay(settle, withRepeat(withTiming(0.35, { duration: (1600 - 700 * k.p) / 2, easing: Easing.inOut(Easing.quad) }), -1, true));
     absorb.value = withDelay(settle + flowDur * 0.9, withRepeat(withTiming(1, { duration: flowDur / Math.min(flows, 4), easing: Easing.out(Easing.quad) }), -1, false));
-  }, [reduced, settle, flowDur, flows, k.p, coil, absorb]);
+  }, [calm, settle, flowDur, flows, k.p, coil, absorb]);
   useEffect(() => {
-    blink.value = evening && !reduced ? withRepeat(withTiming(0.25, { duration: 700 }), -1, true) : withTiming(1, { duration: 150 });
-  }, [evening, reduced, blink]);
+    blink.value = evening && !calm ? withRepeat(withTiming(0.25, { duration: 700 }), -1, true) : withTiming(1, { duration: 150 });
+  }, [evening, calm, blink]);
 
   useAnimatedReaction(
     () => (ang.value < 0.5 ? 0 : Math.min(N, Math.round(ang.value / STEP) + 1)),
@@ -266,13 +273,13 @@ export function HabitDial({
             toDeg={target}
             dur={flowDur}
             delay={settle + (j * flowDur) / flows}
-            reduced={reduced}
+            reduced={calm}
           />
         ))}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, needleStyle]}>
         <View style={{ position: 'absolute', left: size / 2 - 1.1 * s, top: needleTop, width: 2.2 * s, height: needleLen, borderRadius: 1.1 * s, backgroundColor: needleColor }} />
         <View style={{ position: 'absolute', left: size / 2 - 2.4 * s, top: needleTop - 2.4 * s, width: 4.8 * s, height: 4.8 * s, borderRadius: 2.4 * s, backgroundColor: needleColor }} />
-        {!reduced && days > 1 && (
+        {!calm && days > 1 && (
           <Animated.View
             style={[
               { position: 'absolute', left: size / 2 - 3 * s, top: needleTop - 3 * s, width: 6 * s, height: 6 * s, borderRadius: 3 * s, borderWidth: 1.2 * s, borderColor: leadColor },

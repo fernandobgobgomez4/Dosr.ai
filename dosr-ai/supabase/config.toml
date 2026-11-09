@@ -23,6 +23,9 @@ verify_jwt = true
 [functions.delete-account]
 verify_jwt = true
 
+[functions.referrals]
+verify_jwt = true
+
 # The exception. Auth for this function is a shared secret in the Authorization
 # header, compared in constant time inside the handler — see its header comment.
 # That check is the ONLY thing gating it, because verify_jwt cannot be.

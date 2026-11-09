@@ -56,6 +56,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import { deviceTimeZone, localDateStr } from '../../lib/dates';
 import { Mascot, type MascotPose } from '../../components/Mascot';
+import { stopLoop, useCalmMotion } from '../../lib/useCalmMotion';
 import { Icon, type IconName } from '../../components/Icon';
 
 // Free-tier AI Coach allowance: messages per local calendar day. Paid users are
@@ -114,11 +115,16 @@ async function getCloudCoachReply(
 function CoachPanda({ size, pose, still }: { size: number; pose: MascotPose; still?: boolean }) {
   const { colors } = useTheme();
   const reduced = useReducedMotion();
+  // The breathing bob is an idle loop: it holds still in Low Power Mode / Reduce Motion.
+  const calm = useCalmMotion();
   const bob = useSharedValue(0);
   useEffect(() => {
-    if (reduced || still) return;
+    if (calm || still) {
+      stopLoop(bob, 0);
+      return;
+    }
     bob.value = withRepeat(withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.ease) }), -1, true);
-  }, [reduced, still, bob]);
+  }, [calm, still, bob]);
   const pop = useSharedValue(1);
   useEffect(() => {
     if (reduced) return;

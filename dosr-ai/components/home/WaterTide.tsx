@@ -22,6 +22,7 @@ import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useDepth } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { useWater, WATER, WATER_DIM, WATER_LINE } from '../../lib/water';
+import { stopLoop, useCalmMotion } from '../../lib/useCalmMotion';
 
 const BEHIND = '#f59e0b';
 const TANK_H = 96;
@@ -34,12 +35,17 @@ function wavePath(w: number, amp: number, len: number, h: number) {
 }
 
 function Wave({ width, len, amp, color, period, reverse, opacity = 1 }: { width: number; len: number; amp: number; color: string; period: number; reverse?: boolean; opacity?: number }) {
-  const reduced = useReducedMotion();
+  // The drift is an idle loop: it holds still in Low Power Mode / Reduce Motion.
+  const calm = useCalmMotion();
   const x = useSharedValue(0);
   useEffect(() => {
-    if (reduced) return;
+    if (calm) {
+      stopLoop(x, 0);
+      return;
+    }
+    x.value = 0;
     x.value = withRepeat(withTiming(1, { duration: period, easing: Easing.linear }), -1, false);
-  }, [reduced, period, x]);
+  }, [calm, period, x]);
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: reverse ? -len + len * x.value : -len * x.value }] }));
   const w = width + len * 2;
   return (

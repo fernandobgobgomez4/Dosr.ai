@@ -15,7 +15,6 @@ import Animated, {
   Easing,
   interpolate,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withRepeat,
   withSequence,
@@ -27,6 +26,7 @@ import { Pressable } from './Pressable';
 import { AccentMark } from './AccentIcon';
 import { useTheme } from '../lib/ThemeContext';
 import { ACCENTS, fonts, type AccentKey } from '../lib/theme';
+import { useCalmMotion } from '../lib/useCalmMotion';
 
 const EASE_OUT = Easing.bezier(0.22, 1, 0.36, 1);
 const EASE_IN_OUT = Easing.inOut(Easing.sin);
@@ -82,7 +82,8 @@ export const AccentDot = React.memo(function AccentDot({
   const a = ACCENTS[accentKey];
   const c = CHARACTER[accentKey] ?? FALLBACK;
   const { colors } = useTheme();
-  const reduced = useReducedMotion();
+  // Low Power Mode or Reduce Motion: no float (it's an idle loop).
+  const reduced = useCalmMotion();
 
   // The float. Each accent starts at a different point of its cycle, so the
   // row is never in step even on first paint.
