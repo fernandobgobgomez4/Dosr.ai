@@ -2250,14 +2250,9 @@ export default function LibraryScreen() {
         </Pressable>
       </Animated.View>
 
-      {/* Category filter strip */}
-      <Animated.View entering={FadeInDown.duration(360).delay(110)} style={{ marginHorizontal: -16 }}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 5, paddingHorizontal: 16 }}
-          keyboardShouldPersistTaps="handled"
-        >
+      {/* Category filters — they wrap onto a second line rather than scroll
+          sideways (no horizontal scrollers inside a vertical page, 11-08) */}
+      <Animated.View entering={FadeInDown.duration(360).delay(110)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
         {tabs.map((t) => {
           const active = cat === t.id;
           const activeBg = t.id === 'all' ? colors.em : t.c || colors.em;
@@ -2275,7 +2270,6 @@ export default function LibraryScreen() {
             />
           );
         })}
-        </ScrollView>
       </Animated.View>
 
       {/* Result count */}
