@@ -5,7 +5,7 @@
 import { useCallback } from 'react';
 import * as Notifications from 'expo-notifications';
 import { usePersistentState } from './storage';
-import { PREFIX } from './notifyBudget';
+import { PREFIX, scheduleExtra } from './notifyBudget';
 import { scopedKey, useLocalUserId } from './localUserId';
 import { useAppData } from './AppDataContext';
 import { localDateStr } from './dates';
@@ -44,8 +44,10 @@ async function planRestockReminders(vials: Vial[], protocols: Protocol[], doses:
       const [y, m, d] = r.out.split('-').map(Number);
       const at = new Date(y, m - 1, d - RESTOCK_DAYS, REMIND_HOUR, 0, 0);
       if (at.getTime() <= Date.now() || mine !== generation) continue;
-      await Notifications.scheduleNotificationAsync({
-        identifier: `${VIAL_ID_PREFIX}${c.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      // Counts toward that day's 2 extras; restock outranks streak and water (lib/notifyBudget.ts).
+      const day = localDateStr(at);
+      await scheduleExtra(day, {
+        identifier: `${VIAL_ID_PREFIX}${day}-${c.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
         // Discreet mode (Settings › Reminders) keeps compound names off the lock screen (11-09).
         content: discreet
           ? { title: 'A vial is running low', body: `${r.left} dose${r.left === 1 ? '' : 's'} left, about ${RESTOCK_DAYS} days.` }
