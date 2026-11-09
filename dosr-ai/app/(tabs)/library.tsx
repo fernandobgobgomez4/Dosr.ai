@@ -1997,67 +1997,6 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-// Category filter chip — extracted so useSelectPop runs once per chip (hook
-// rules: never call it inside the tabs.map() callback). Content scale-pops on
-// the false→true select transition; the outer Pressable layout is unchanged.
-function FilterChip({
-  label,
-  count,
-  active,
-  activeBg,
-  onPress,
-}: {
-  label: string;
-  count: number;
-  active: boolean;
-  activeBg: string;
-  onPress: () => void;
-}) {
-  const { colors } = useTheme();
-  const popStyle = useSelectPop(active);
-  return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={6}
-      style={{
-        backgroundColor: active ? activeBg : colors.card,
-        borderWidth: 1,
-        borderColor: active ? 'transparent' : colors.border,
-        borderRadius: 9,
-        paddingVertical: 9,
-        paddingHorizontal: 12,
-      }}
-    >
-      <Animated.View
-        style={[popStyle, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}
-      >
-        <Text
-          style={{
-            fontSize: 11,
-            fontWeight: '700',
-            fontFamily: fonts.bold,
-            letterSpacing: -0.11,
-            color: active ? '#000' : colors.text,
-          }}
-        >
-          {label}
-        </Text>
-        <Text
-          style={{
-            fontSize: 9.5,
-            fontWeight: '700',
-            fontFamily: fonts.bold,
-            opacity: 0.7,
-            color: active ? '#000' : colors.text,
-          }}
-        >
-          {count}
-        </Text>
-      </Animated.View>
-    </Pressable>
-  );
-}
-
 export default function LibraryScreen() {
   const { colors, accentKey } = useTheme();
   const onAccent = accentKey === 'rose' ? '#fff' : '#000';
@@ -2066,6 +2005,7 @@ export default function LibraryScreen() {
   const { active: tutorialActive } = useTourFlags();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('all');
+  const [catSheet, setCatSheet] = useState(false);
   const [selected, setSelected] = useState<Compound | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [showRequest, setShowRequest] = useState(false);
@@ -2250,26 +2190,31 @@ export default function LibraryScreen() {
         </Pressable>
       </Animated.View>
 
-      {/* Category filters — they wrap onto a second line rather than scroll
-          sideways (no horizontal scrollers inside a vertical page, 11-08) */}
-      <Animated.View entering={FadeInDown.duration(360).delay(110)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
-        {tabs.map((t) => {
-          const active = cat === t.id;
-          const activeBg = t.id === 'all' ? colors.em : t.c || colors.em;
+      {/* Category: one centred pill that opens a sheet (11-09, lab option A).
+          13 chips filled two rows; the pill says what you're looking at and
+          scales as categories are added. */}
+      <Animated.View entering={FadeInDown.duration(360).delay(110)} style={{ alignItems: 'center' }}>
+        {(() => {
+          const t = tabs.find((x) => x.id === cat) ?? tabs[0];
           return (
-            <FilterChip
-              key={t.id}
-              label={t.l}
-              count={catCount(t.id)}
-              active={active}
-              activeBg={activeBg}
+            <Pressable
               onPress={() => {
                 haptic('light');
-                setCat(t.id);
+                setCatSheet(true);
               }}
-            />
+              accessibilityRole="button"
+              accessibilityLabel={`Category: ${t.id === 'all' ? 'All compounds' : t.l}, ${catCount(t.id)}. Change category`}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 16, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: cat === 'all' ? colors.border : colors.emLine }}
+            >
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.id === 'all' ? colors.mutedHi : t.c || colors.em }} />
+              <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.white }}>
+                {t.id === 'all' ? 'All compounds' : t.l}
+              </Text>
+              <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.mutedHi }}>{catCount(t.id)}</Text>
+              <Icon name="chevD" size={13} color={colors.mutedHi} strokeWidth={2.4} />
+            </Pressable>
           );
-        })}
+        })()}
       </Animated.View>
 
       {/* Result count */}
@@ -2485,6 +2430,69 @@ export default function LibraryScreen() {
         />
       )}
       {showRequest && <RequestCompoundSheet onClose={() => setShowRequest(false)} />}
+      <CategorySheet
+        visible={catSheet}
+        tabs={tabs}
+        value={cat}
+        count={catCount}
+        onPick={(id) => {
+          haptic('light');
+          setCat(id);
+          setCatSheet(false);
+        }}
+        onClose={() => setCatSheet(false)}
+      />
     </SafeAreaView>
+  );
+}
+
+// The Library's category picker (11-09, lab option A): two columns, colour dot,
+// count, the current one lit. Opened from the centred pill above the list.
+function CategorySheet({
+  visible,
+  tabs,
+  value,
+  count,
+  onPick,
+  onClose,
+}: {
+  visible: boolean;
+  tabs: { id: string; l: string; c?: string }[];
+  value: string;
+  count: (id: string) => number;
+  onPick: (id: string) => void;
+  onClose: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' }}>
+        <Pressable style={{ flex: 1 }} onPress={onClose} feel="none" accessibilityLabel="Close" />
+        <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderColor: colors.border, paddingTop: 12, paddingHorizontal: 16, paddingBottom: 34, gap: 14 }}>
+          <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center' }} />
+          <Text style={{ fontSize: 16, fontWeight: '700', fontFamily: fonts.bold, color: colors.white, textAlign: 'center' }}>Show me</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {tabs.map((t) => {
+              const on = t.id === value;
+              return (
+                <Pressable
+                  key={t.id}
+                  onPress={() => onPick(t.id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  style={{ flexBasis: '47%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: on ? colors.em : colors.border, backgroundColor: on ? colors.emDim : colors.card }}
+                >
+                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.id === 'all' ? colors.mutedHi : t.c || colors.em }} />
+                  <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={{ flex: 1, fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold, color: on ? colors.white : colors.text }}>
+                    {t.l}
+                  </Text>
+                  <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.mutedHi }}>{count(t.id)}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </View>
+    </Modal>
   );
 }
