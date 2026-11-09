@@ -1,0 +1,102 @@
+// Invite friends (11-08): 3 friends who sign up with your code and log their
+// first dose = 1 month of Pro. All counting and granting is server-side
+// (supabase/functions/referrals, migration 0030); this file only asks for the
+// progress, shares the code, and carries a code from an invite link to sign-up.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform, Share } from 'react-native';
+import Purchases from 'react-native-purchases';
+import { supabase } from './supabase';
+
+export type ReferralStatus = {
+  code: string;
+  perReward: number;
+  /** Friends who signed up with the code AND logged a dose. */
+  counted: number;
+  /** Signed up with the code, not counted yet (no dose, or email unconfirmed). */
+  joined: number;
+  /** Months of Pro granted so far. */
+  rewards: number;
+  /** ISO end of the latest granted month while it's still running. */
+  proUntil: string | null;
+};
+
+const CODE_RE = /^[A-HJ-KM-NP-Z2-9]{6}$/;
+
+/** Uppercases and strips spaces/dashes; null unless it's a well-formed code. */
+export function normalizeInviteCode(raw: string | null | undefined): string | null {
+  const c = (raw ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return CODE_RE.test(c) ? c : null;
+}
+
+/** Progress for the signed-in user. Null when signed out or the server can't answer. */
+export async function fetchReferralStatus(): Promise<ReferralStatus | null> {
+  try {
+    const { data, error } = await supabase.functions.invoke('referrals', { body: {} });
+    if (error) {
+      console.warn('[referrals] function error:', error.message);
+      return null;
+    }
+    const d = data as Partial<ReferralStatus> & { grantedNow?: number };
+    if (!d?.code) return null;
+    // A month was just granted: make RevenueCat re-read the customer so Pro
+    // unlocks now (RevenueCatContext's update listener picks it up).
+    if ((d.grantedNow ?? 0) > 0 && Platform.OS !== 'web') {
+      try {
+        await Purchases.invalidateCustomerInfoCache();
+        await Purchases.getCustomerInfo();
+      } catch {
+        // SDK not configured (dev/web): the next launch picks it up
+      }
+    }
+    return {
+      code: d.code,
+      perReward: d.perReward ?? 3,
+      counted: d.counted ?? 0,
+      joined: d.joined ?? 0,
+      rewards: d.rewards ?? 0,
+      proUntil: d.proUntil ?? null,
+    };
+  } catch (e) {
+    console.warn('[referrals] call failed:', e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
+export const INVITE_LINK_BASE = 'dosrai://invite/';
+const APP_STORE_URL = 'https://apps.apple.com/app/id6789022725';
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.dosrai.app';
+
+/** Opens the share sheet with the code, the store links and the invite link. */
+export async function shareInvite(code: string): Promise<void> {
+  const message =
+    `I track my protocol in DOSR-AI. Use my code ${code} when you sign up.\n\n` +
+    `iPhone: ${APP_STORE_URL}\nAndroid: ${PLAY_URL}\n\nAlready installed? ${INVITE_LINK_BASE}${code}`;
+  try {
+    await Share.share({ message });
+  } catch {
+    // dismissed or unavailable
+  }
+}
+
+// ── A code from an invite link, held until sign-up ──────────────────────────
+const PENDING_KEY = 'pendingInviteCode';
+
+export async function setPendingInviteCode(code: string): Promise<void> {
+  try {
+    await AsyncStorage.setItem(PENDING_KEY, code);
+  } catch {}
+}
+
+export async function getPendingInviteCode(): Promise<string | null> {
+  try {
+    return normalizeInviteCode(await AsyncStorage.getItem(PENDING_KEY));
+  } catch {
+    return null;
+  }
+}
+
+export async function clearPendingInviteCode(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(PENDING_KEY);
+  } catch {}
+}
