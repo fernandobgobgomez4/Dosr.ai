@@ -154,15 +154,24 @@ function MetricCard({ b, delta, focus, onPress }: { b: BladeResult; delta: numbe
       <View style={st.rowBetween}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
           <BladeGlyph id={b.id} score={on ? b.score : null} size={20} />
-          <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: 13.5 }}>{BLADE_NAME[b.id]}</Text>
+          <Text numberOfLines={1} style={{ flexShrink: 1, color: c, fontFamily: fonts.semibold, fontSize: 13.5 }}>{BLADE_NAME[b.id]}</Text>
         </View>
         {on && delta != null && delta !== 0 && (
           <Text style={{ color: delta > 0 ? colors.em : colors.mutedHi, fontFamily: fonts.mono, fontSize: 11 }}>{delta > 0 ? '+' : '−'}{Math.abs(Math.round(delta))}</Text>
         )}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 10 }}>
-        <Text style={{ color: on ? colors.white : colors.muted, fontFamily: fonts.mono, fontSize: 24, fontWeight: '700' }}>{on ? Math.round(b.score!) : '—'}</Text>
-        <Text style={{ color: !on ? colors.muted : b.state === 'stale' || focus ? colors.amber : c, fontFamily: fonts.mono, fontSize: 10, letterSpacing: 0.6 }}>{word.toUpperCase()}</Text>
+      {/* One line, never wraps: a wrapped "NOT / TRACKED" put the dash between the words (11-08).
+          Off blades show the word alone, no dash. The word takes the blade's hue. */}
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 10, minHeight: 30 }}>
+        {on && <Text style={{ color: colors.white, fontFamily: fonts.mono, fontSize: 24, fontWeight: '700' }}>{Math.round(b.score!)}</Text>}
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+          style={{ flexShrink: 1, color: b.state === 'stale' || focus ? colors.amber : c, fontFamily: fonts.mono, fontSize: on ? 10 : 12, letterSpacing: 0.6, alignSelf: on ? 'auto' : 'center' }}
+        >
+          {word.toUpperCase()}
+        </Text>
       </View>
       <View style={[st.bar, { backgroundColor: colors.sub }]}>
         {on && <View style={{ width: `${Math.max(2, b.score!)}%`, height: '100%', borderRadius: 2, backgroundColor: c }} />}
