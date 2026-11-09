@@ -95,7 +95,7 @@ export function WaterLite({ onClose, above }: { onClose: () => void; above?: Rea
           <Pressable
             onPress={() => {
               onClose();
-              router.push('/more/water' as never);
+              setTimeout(() => router.push('/more/water' as never), 300);
             }}
             accessibilityRole="button"
             accessibilityLabel="Another amount, coffee or an earlier drink: open Water"

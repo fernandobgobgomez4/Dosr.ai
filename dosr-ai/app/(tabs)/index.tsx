@@ -58,19 +58,22 @@ import { QuickLogLite } from '../../components/home/lite/QuickLogLite';
 import { LiftLite } from '../../components/home/lite/LiftLite';
 import { usePersistentState } from '../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
-import { useWater } from '../../lib/water';
+import { fmt as fmtWater, toUnit as waterUnit, useWater } from '../../lib/water';
 import { timeLabel, useNutrition } from '../../lib/nutritionPlan';
 import { planNext } from '../../lib/nextLift';
 import { LIFT_EXERCISES } from '../../lib/lifts';
+import { routeFor } from '../../lib/liftLoaders';
 
 // ── Screen ───────────────────────────────────────────────────────────────────
 // Notification taps already acted on (one launch can replay the same response).
 const HANDLED_TAPS = new Set<string>();
+// iOS won't present a modal while another is still dismissing; a lite sheet that hands off to a full one waits this long.
+const MODAL_HANDOFF_MS = 450;
 
 export default function HomeScreen() {
   const { colors, accentKey } = useTheme();
   const router = useRouter();
-  const { doses, protocols, customCompounds, customExercises, liftSessions, updateProtocol, unitSystem } = useAppData();
+  const { doses, protocols, customCompounds, customExercises, liftSessions, updateProtocol, unitSystem, machineSetups } = useAppData();
   const recordDose = useRecordDose();
   const showFirstDosePaywall = useFirstDosePaywall();
   const celebrate = useCelebrate();
@@ -412,12 +415,15 @@ export default function HomeScreen() {
       onHold: goStacks,
     });
   }
+  // oz as is; ml as litres to one decimal, so the number fits a card (1.9/3.0, not 1893/2957).
+  const cardWater = (oz: number) => (water.plan.units === 'ml' ? Math.round(waterUnit(oz, 'ml') / 100) / 10 : Math.round(oz));
   const waterStep = water.plan.buttons?.length ? Math.min(...water.plan.buttons.map((b) => b.oz).filter((x) => x > 0)) || 8 : 8;
   if (water.goalOz > 0) {
     const pips = Math.max(1, Math.min(12, Math.ceil(water.goalOz / waterStep)));
     const wDone = water.totalOz >= water.goalOz;
     handParts.push({
-      key: 'water', label: 'Water', n: water.totalOz, goal: water.goalOz,
+      // Shown in the user's unit (oz or ml); done-ness is the same either way.
+      key: 'water', label: 'Water', n: cardWater(water.totalOz), goal: cardWater(water.goalOz),
       pips, filled: wDone ? pips : Math.min(pips - 1, Math.floor((water.totalOz / water.goalOz) * pips)),
       onTap: () => play('water'),
       onHold: () => router.push('/more/water' as never),
@@ -441,16 +447,19 @@ export default function HomeScreen() {
   }
 
   // Royal hands, remembered per day for the week row under the Hand.
-  const { userId } = useLocalUserId();
-  const [sealed, setSealed] = usePersistentState<string[]>(scopedKey('dosr_royal_days', userId), []);
+  const { userId, hydrated: idReady } = useLocalUserId();
+  const [sealed, setSealed, sealedReady] = usePersistentState<string[]>(scopedKey('dosr_royal_days', userId), []);
   const royalToday = handParts.length > 1 && handParts.every((p) => p.goal > 0 && p.n >= p.goal);
   useEffect(() => {
+    // Wait for the account and the stored list, so a day never lands in the signed-out bucket.
+    if (!idReady || !sealedReady) return;
     if (royalToday && !sealed.includes(todayStr)) setSealed((d) => [...d, todayStr].slice(-60));
-  }, [royalToday, sealed, todayStr, setSealed]);
+  }, [royalToday, sealed, todayStr, setSealed, idReady, sealedReady]);
 
   const playedPart = playRect ? handParts.find((p) => p.key === playRect.key) : undefined;
   const playedCard = playRect && playedPart ? <PlayedCard part={playedPart} rect={playRect.rect} /> : undefined;
-  const liftLiftId = firstLift?.ex.id ?? liftPlan?.lifts[0]?.ex.id;
+  const liftPick = firstLift?.ex ?? liftPlan?.lifts[0]?.ex;
+  const liftLiftId = liftPick && routeFor(liftPick, machineSetups[liftPick.id]?.loader).loader !== 'assisted' ? liftPick.id : undefined;
 
   // Next up: a due dose always wins; otherwise the part you're furthest behind on.
   const handColor = handColors(accentKey);
@@ -467,10 +476,10 @@ export default function HomeScreen() {
       count: `${doneN}/${scheduled.length}`, cta: 'Log dose', onPress: () => play('dose'),
     };
   } else if (behind[0]?.key === 'water') {
-    const left = Math.round(water.goalOz - water.totalOz);
+    const u = water.plan.units;
     nextUp = {
-      kicker: 'Next up · Water', color: handColor.water, title: `${left} oz to go`,
-      sub: `${Math.round(water.totalOz)} of ${Math.round(water.goalOz)} oz today`, cta: 'Log water', onPress: () => play('water'),
+      kicker: 'Next up · Water', color: handColor.water, title: `${fmtWater(Math.max(0, water.goalOz - water.totalOz), u)} to go`,
+      sub: `${fmtWater(water.totalOz, u)} of ${fmtWater(water.goalOz, u)} today`, cta: 'Log water', onPress: () => play('water'),
     };
   } else if (behind[0]?.key === 'food') {
     const meal = currentMeal(meals);
@@ -626,13 +635,13 @@ export default function HomeScreen() {
       )}
 
       {playing === 'water' && <WaterLite onClose={endPlay} above={playedCard} />}
-      {playing === 'food' && <QuickLogLite onClose={endPlay} onScan={() => { endPlay(); setFoodScan(true); }} above={playedCard} />}
+      {playing === 'food' && <QuickLogLite onClose={endPlay} onScan={() => { endPlay(); setTimeout(() => setFoodScan(true), MODAL_HANDOFF_MS); }} above={playedCard} />}
       {playing === 'lift' && liftLiftId && (
         <LiftLite
           exerciseId={liftLiftId}
           subtitle={liftPlan ? `${DAY_NAME[liftPlan.cat] ?? liftPlan.cat} day · ${liftPlan.lifts.filter((l) => l.doneToday).length + 1} of ${liftPlan.lifts.length}` : undefined}
           onClose={endPlay}
-          onFull={() => { endPlay(); setLiftFull(true); }}
+          onFull={() => { endPlay(); setTimeout(() => setLiftFull(true), MODAL_HANDOFF_MS); }}
           above={playedCard}
         />
       )}

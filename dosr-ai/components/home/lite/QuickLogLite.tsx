@@ -115,7 +115,7 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
       </NoteBox>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
-        <Mode label="Snap it: take a photo of your food" onPress={() => { onClose(); router.push({ pathname: '/more/quick-log', params: { snap: '1' } } as never); }}>
+        <Mode label="Snap it: take a photo of your food" onPress={() => { onClose(); setTimeout(() => router.push({ pathname: '/more/quick-log', params: { snap: '1' } } as never), 300); }}>
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={k.white} strokeWidth={2.4} strokeLinecap="round">
             <Path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2" />
             <Circle cx={12} cy={12} r={3.5} />

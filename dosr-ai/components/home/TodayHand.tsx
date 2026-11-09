@@ -56,6 +56,8 @@ const ICON: Record<HandKey, { d: string; evenOdd?: boolean }> = {
   food: { d: 'M12 2.8a9.2 9.2 0 1 1 0 18.4a9.2 9.2 0 0 1 0-18.4zm0 4a5.2 5.2 0 1 0 0 10.4a5.2 5.2 0 0 0 0-10.4z', evenOdd: true },
   lift: { d: 'M1.5 10h2v4h-2zM3.5 6.5h3.5v11H3.5zM17 6.5h3.5v11H17zM20.5 10h2v4h-2zM7 10.8h10v2.4H7z' },
 };
+/** A card number: whole, or one decimal when it has one (water in litres). */
+const num = (v: number) => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1));
 const TILT: Record<number, number[]> = { 1: [0], 2: [-4, 4], 3: [-6, 0, 6], 4: [-7, -2.5, 2.5, 7] };
 
 /** Part colours: dose = the user's accent, the others the next three accents in order. */
@@ -316,8 +318,8 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
           </View>
           <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: numSize, fontFamily: fonts.mono, fontWeight: '800', color: colors.white, letterSpacing: -0.4 }}>
-              {Math.round(part.n)}
-              <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{Math.round(part.goal)}</Text>
+              {num(part.n)}
+              <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>
             </Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color }]}>{near ? '1 to flip' : part.label}</Text>
           </View>
@@ -338,8 +340,8 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
           </View>
           <View style={[styles.readout, { bottom: Math.round(h * 0.09) }]}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: numSize, fontFamily: fonts.mono, fontWeight: '800', color: colors.white, letterSpacing: -0.4 }}>
-              {Math.round(part.goal)}
-              <Text style={{ color: colors.text, fontWeight: '500' }}>/{Math.round(part.goal)}</Text>
+              {num(part.goal)}
+              <Text style={{ color: colors.text, fontWeight: '500' }}>/{num(part.goal)}</Text>
             </Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color: colors.white }]}>{part.label} ✓</Text>
           </View>
@@ -504,8 +506,8 @@ export function PlayedCard({ part, rect }: { part: HandPart; rect: CardRect }) {
         )}
         <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: numSize, fontFamily: fonts.mono, fontWeight: '800', color: colors.white }}>
-            {Math.round(part.n)}
-            <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{Math.round(part.goal)}</Text>
+            {num(part.n)}
+            <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>
           </Text>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color }]}>{part.label}</Text>
         </View>
