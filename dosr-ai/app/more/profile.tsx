@@ -58,6 +58,7 @@ import { useTour } from '../../components/TourOverlay';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { Toggle } from '../../components/Toggle';
 import { SOCIAL_ENABLED } from '../../lib/featureFlags';
+import { InviteCard } from '../../components/InviteCard';
 
 // Uppercase card-section label with the short accent rule — the web `label()`
 // helper (App.jsx:2749).
@@ -1024,6 +1025,9 @@ export default function ProfileScreen() {
           </View>
           )}
         </Animated.View>
+
+        {/* Invite friends — referral progress + code (11-08) */}
+        <InviteCard delay={30} />
 
         {/* Achievements — 3x2 streak tier grid */}
         <Animated.View entering={FadeInDown.duration(360).delay(55)} style={card}>
