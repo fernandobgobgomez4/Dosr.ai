@@ -134,18 +134,18 @@ export const TOUR_STEPS: TourStep[] = [
       hint: 'Tap the streak flame',
     },
   },
-  // 8 — Home: Log Dose. Tap-gated; the tap advances the tour WITHOUT
+  // 8 — Home: the Ace (the Hand's dose card; the no-stack card's Log a dose before a stack). Tap-gated; the tap advances the tour WITHOUT
   // opening the modal (index.tsx suppresses it — the tour creates no data).
   {
-    body: 'The big Log Dose button records a dose in two taps, and it always knows what’s scheduled next.',
+    body: 'Your day is a hand of cards, one per thing you track. The Ace is your dose: tap it to log one, it always knows what’s next. Hold any card to open its page.',
     pose: 'explaining',
     target: 'home:logdose',
-    label: 'LOG DOSE',
+    label: 'YOUR ACE',
     dockOverride: 'top',
     gate: {
       event: 'target:tapped',
       match: ({ id }) => id === 'home:logdose',
-      hint: 'Tap the Log Dose button',
+      hint: 'Tap the Ace',
     },
   },
   // 9 — GATE: the STACKS link.

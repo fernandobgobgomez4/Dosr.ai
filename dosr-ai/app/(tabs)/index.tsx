@@ -18,7 +18,6 @@ import { useStreak } from '../../lib/useStreak';
 import { localDateStr } from '../../lib/dates';
 import { haptic, hapticRhythm } from '../../lib/haptics';
 import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
-import { MOTION } from '../../lib/motion';
 import { emitTourEvent, isTourEventsActive } from '../../lib/tourEvents';
 import {
   getTourTarget,
@@ -31,10 +30,7 @@ import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { VerifyEmailBanner } from '../../components/VerifyEmailBanner';
 import { StreakDetailModal } from '../../components/StreakFlame';
 import { StreakChip } from '../../components/home/StreakChip';
-import { NextDoseCard, useNextSite } from '../../components/home/NextDoseCard';
-import { PlateSummary } from '../../components/home/PlateSummary';
-import { WaterTide } from '../../components/home/WaterTide';
-import { NextLiftCard } from '../../components/home/NextLiftCard';
+import { useNextSite } from '../../components/home/NextDoseCard';
 import { FirstWeekCard } from '../../components/home/FirstWeekCard';
 import { GoalReachedCard } from '../../components/home/GoalReachedCard';
 import { WeekRecapCard } from '../../components/home/WeekRecapCard';
@@ -42,7 +38,6 @@ import { FocusCard } from '../../components/home/FocusCard';
 import { BPSheet } from '../../components/BPSheet';
 import { FeelSheet } from '../../components/FeelSheet';
 import { inGlp1CheckinWindow, isGlp1Name } from '../../lib/compoundModes';
-import { PulseRing } from '../../components/home/PulseRing';
 import { weekDay, type StepKey } from '../../lib/firstWeek';
 import { LogModal, type LogModalPrefill } from '../../components/LogModal';
 import { useCelebrate } from '../../components/Celebration';
@@ -55,15 +50,30 @@ import Purchases from 'react-native-purchases';
 import { doseKey, nextVial } from '../../lib/vials';
 import { LIBRARY } from '../../lib/compounds';
 import { nowHHMM } from '../../components/TimePickerField';
+import { PlayedCard, TodayHand, handColors, type CardRect, type HandKey, type HandPart } from '../../components/home/TodayHand';
+import { NextUpCard, type NextUp } from '../../components/home/NextUpCard';
+import { FoodLogSheet, LiftLogSheet, currentMeal } from '../../components/home/HandSheets';
+import { WaterLite } from '../../components/home/lite/WaterLite';
+import { QuickLogLite } from '../../components/home/lite/QuickLogLite';
+import { LiftLite } from '../../components/home/lite/LiftLite';
+import { usePersistentState } from '../../lib/storage';
+import { scopedKey, useLocalUserId } from '../../lib/localUserId';
+import { fmt as fmtWater, toUnit as waterUnit, useWater } from '../../lib/water';
+import { timeLabel, useNutrition } from '../../lib/nutritionPlan';
+import { planNext } from '../../lib/nextLift';
+import { LIFT_EXERCISES } from '../../lib/lifts';
+import { routeFor } from '../../lib/liftLoaders';
 
 // ── Screen ───────────────────────────────────────────────────────────────────
 // Notification taps already acted on (one launch can replay the same response).
 const HANDLED_TAPS = new Set<string>();
+// iOS won't present a modal while another is still dismissing; a lite sheet that hands off to a full one waits this long.
+const MODAL_HANDOFF_MS = 450;
 
 export default function HomeScreen() {
-  const { colors } = useTheme();
+  const { colors, accentKey } = useTheme();
   const router = useRouter();
-  const { doses, protocols, customCompounds, liftSessions, updateProtocol } = useAppData();
+  const { doses, protocols, customCompounds, customExercises, liftSessions, updateProtocol, unitSystem, machineSetups } = useAppData();
   const recordDose = useRecordDose();
   const showFirstDosePaywall = useFirstDosePaywall();
   const celebrate = useCelebrate();
@@ -263,17 +273,13 @@ export default function HomeScreen() {
   const skipsCompounds = !inFirstWeek && cameWithoutCompounds;
   const next = pendingScheduled[0] ?? null;
   // First week "Show": scroll to the real card and pulse it (queue #41).
-  const cardY = useRef<Partial<Record<StepKey, number>>>({});
   const [pulse, setPulse] = useState<{ key: StepKey; n: number } | null>(null);
   // Compound modes: the BP sheet and the GLP-1 "How's today?" check-in.
   const [bpOpen, setBpOpen] = useState(false);
   const [feelFor, setFeelFor] = useState<string | null>(null);
-  const keepY = (key: StepKey) => (e: { nativeEvent: { layout: { y: number } } }) => {
-    cardY.current[key] = e.nativeEvent.layout.y;
-  };
+  // First week "Show": the matching card in the Hand hops.
   const showCard = (key: StepKey) => {
-    const y = cardY.current[key];
-    if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 90), animated: true });
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
     setPulse((p) => ({ key, n: (p?.n ?? 0) + 1 }));
   };
   // What a one-tap "Log it" would save: the vial's dose (else the stack's), at the next site.
@@ -366,6 +372,140 @@ export default function HomeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastResponse]);
 
+  // ── The Hand (Home centerpiece, lab N4F9F5oc9f4Yz2bsEJPJ7o) ─────────────────
+  // One card per part this user has today. Tapping a card plays it: the card
+  // rises, the rest dim, and that part's real log opens as a sheet, filled with
+  // the likely answer (never a blind log: every log keeps its data). Holding a
+  // card opens its page. Next up below says the one thing to do now.
+  const water = useWater();
+  const { meals } = useNutrition();
+  const liftPlan = useMemo(
+    () => planNext(liftSessions, [...LIFT_EXERCISES, ...customExercises], todayStr),
+    [liftSessions, customExercises, todayStr],
+  );
+  const showsLift = liftSessions.length > 0 || profile.focus.includes('lift') || inFirstWeek;
+  const firstLift = liftPlan?.lifts.find((l) => !l.doneToday);
+  const [playing, setPlaying] = useState<HandKey | null>(null);
+  // Where the played card sits, so its sheet can draw it lifted above the shade.
+  const [playRect, setPlayRect] = useState<{ key: HandKey; rect: CardRect } | null>(null);
+  // The lite loggers hand off to the full tools: the barcode panel, the full lift sheet.
+  const [foodScan, setFoodScan] = useState(false);
+  const [liftFull, setLiftFull] = useState(false);
+  const endPlay = () => {
+    setPlaying(null);
+    setPlayRect(null);
+  };
+  const play = (key: HandKey) => {
+    if (key === 'dose') {
+      // openLog handles the tour's tap gate (and opens nothing while it runs).
+      if (!isTourEventsActive()) setPlaying('dose');
+      openLog(next ? { compound: next.compound, dose: next.dose, siteId: nextSiteForLog?.id } : null);
+      return;
+    }
+    if (isTourEventsActive()) return;
+    setPlaying(key);
+  };
+  const doneN = scheduled.length - pendingScheduled.length;
+  const handParts: HandPart[] = [];
+  if (!skipsCompounds && scheduled.length > 0) {
+    handParts.push({
+      key: 'dose', label: 'Dose', n: doneN, goal: scheduled.length,
+      pips: Math.min(scheduled.length, 8), filled: Math.min(doneN, 8),
+      onTap: () => play('dose'),
+      onHold: goStacks,
+    });
+  }
+  // oz as is; ml as litres to one decimal, so the number fits a card (1.9/3.0, not 1893/2957).
+  const cardWater = (oz: number) => (water.plan.units === 'ml' ? Math.round(waterUnit(oz, 'ml') / 100) / 10 : Math.round(oz));
+  const waterStep = water.plan.buttons?.length ? Math.min(...water.plan.buttons.map((b) => b.oz).filter((x) => x > 0)) || 8 : 8;
+  if (water.goalOz > 0) {
+    const pips = Math.max(1, Math.min(12, Math.ceil(water.goalOz / waterStep)));
+    const wDone = water.totalOz >= water.goalOz;
+    handParts.push({
+      // Shown in the user's unit (oz or ml); done-ness is the same either way.
+      key: 'water', label: 'Water', n: cardWater(water.totalOz), goal: cardWater(water.goalOz),
+      pips, filled: wDone ? pips : Math.min(pips - 1, Math.floor((water.totalOz / water.goalOz) * pips)),
+      onTap: () => play('water'),
+      onHold: () => router.push('/more/water' as never),
+    });
+  }
+  const ate = meals.filter((m) => m.status === 'done').length;
+  if (meals.length > 0) {
+    handParts.push({
+      key: 'food', label: 'Food', n: ate, goal: meals.length, pips: Math.min(meals.length, 8), filled: Math.min(ate, 8),
+      onTap: () => play('food'),
+      onHold: () => router.push('/more/food' as never),
+    });
+  }
+  if (showsLift && liftPlan && liftPlan.lifts.length > 0) {
+    const lifted = liftPlan.lifts.filter((l) => l.doneToday).length;
+    handParts.push({
+      key: 'lift', label: 'Lift', n: lifted, goal: liftPlan.lifts.length, pips: liftPlan.lifts.length, filled: lifted,
+      onTap: () => play('lift'),
+      onHold: () => router.push('/more/lifts' as never),
+    });
+  }
+
+  // Royal hands, remembered per day for the week row under the Hand.
+  const { userId, hydrated: idReady } = useLocalUserId();
+  const [sealed, setSealed, sealedReady] = usePersistentState<string[]>(scopedKey('dosr_royal_days', userId), []);
+  const royalToday = handParts.length > 1 && handParts.every((p) => p.goal > 0 && p.n >= p.goal);
+  useEffect(() => {
+    // Wait for the account and the stored list, so a day never lands in the signed-out bucket.
+    if (!idReady || !sealedReady) return;
+    if (royalToday && !sealed.includes(todayStr)) setSealed((d) => [...d, todayStr].slice(-60));
+  }, [royalToday, sealed, todayStr, setSealed, idReady, sealedReady]);
+
+  const playedPart = playRect ? handParts.find((p) => p.key === playRect.key) : undefined;
+  const playedCard = playRect && playedPart ? <PlayedCard part={playedPart} rect={playRect.rect} /> : undefined;
+  const liftPick = firstLift?.ex ?? liftPlan?.lifts[0]?.ex;
+  const liftLiftId = liftPick && routeFor(liftPick, machineSetups[liftPick.id]?.loader).loader !== 'assisted' ? liftPick.id : undefined;
+
+  // Next up: a due dose always wins; otherwise the part you're furthest behind on.
+  const handColor = handColors(accentKey);
+  const isImperial = unitSystem === 'imperial';
+  const DAY_NAME: Record<string, string> = { push: 'Push', pull: 'Pull', legs: 'Legs', core: 'Core' };
+  const behind = handParts
+    .filter((p) => p.key !== 'dose' && p.n < p.goal)
+    .sort((a, b) => a.n / a.goal - b.n / b.goal);
+  let nextUp: NextUp;
+  if (next && handParts.some((p) => p.key === 'dose')) {
+    nextUp = {
+      kicker: 'Next up · Dose', color: handColor.dose, title: next.compound,
+      sub: [next.dose, nextSiteForLog ? `${nextSiteForLog.side ? `${nextSiteForLog.side} ` : ''}${nextSiteForLog.name}`.trim() : null].filter(Boolean).join(' · ') || undefined,
+      count: `${doneN}/${scheduled.length}`, cta: 'Log dose', onPress: () => play('dose'),
+    };
+  } else if (behind[0]?.key === 'water') {
+    const u = water.plan.units;
+    nextUp = {
+      kicker: 'Next up · Water', color: handColor.water, title: `${fmtWater(Math.max(0, water.goalOz - water.totalOz), u)} to go`,
+      sub: `${fmtWater(water.totalOz, u)} of ${fmtWater(water.goalOz, u)} today`, cta: 'Log water', onPress: () => play('water'),
+    };
+  } else if (behind[0]?.key === 'food') {
+    const meal = currentMeal(meals);
+    nextUp = {
+      kicker: 'Next up · Food', color: handColor.food,
+      title: meal ? `${meal.label} · ${Math.round(meal.target.cal).toLocaleString()} kcal` : 'Log a meal',
+      sub: `${meal ? `${timeLabel(meal.time)} · ` : ''}${ate} of ${meals.length} meals in`, cta: 'Log food', onPress: () => play('food'),
+    };
+  } else if (behind[0]?.key === 'lift' && liftPlan && firstLift) {
+    const last = firstLift.last;
+    nextUp = {
+      kicker: 'Next up · Lift', color: handColor.lift,
+      title: `${DAY_NAME[liftPlan.cat] ?? liftPlan.cat} day · ${firstLift.ex.l}`,
+      sub: last ? `Last time ${last.weight > 0 ? `${Math.round(isImperial ? last.weight * 2.20462 : last.weight)} ${isImperial ? 'lb' : 'kg'}` : 'body'} × ${last.reps}` : 'First time on this one',
+      count: `${liftPlan.lifts.filter((l) => l.doneToday).length}/${liftPlan.lifts.length}`, cta: 'Log lift', onPress: () => play('lift'),
+    };
+  } else if (showsLift && !liftPlan) {
+    nextUp = { kicker: 'Next up · Lift', color: handColor.lift, title: 'Log your first lift', sub: 'Your split builds itself from what you log', cta: 'Log a lift', onPress: () => play('lift') };
+  } else {
+    nextUp = {
+      kicker: 'All in', color: colors.em,
+      title: royalToday ? 'Every card is face-up' : 'Nothing left for today',
+      sub: upcoming ? `Next dose ${upcoming.label.toLowerCase()}: ${upcoming.item.compound}` : 'Tomorrow starts with a fresh deal.',
+    };
+  }
+
   // Targets move as the cards fill in; re-measure when the data behind them changes.
   useEffect(() => {
     measureTargets();
@@ -421,68 +561,54 @@ export default function HomeScreen() {
           </Text>
         </Animated.View>
 
-        <FirstWeekCard onShow={showCard} onLog={() => openLog(next ? { compound: next.compound, dose: next.dose } : null)} />
+        <TodayHand
+          parts={handParts}
+          day={streak}
+          active={playing}
+          pulse={pulse}
+          sealed={sealed}
+          doseRef={logdoseWrapRef}
+          onDoseLayout={measureTargets}
+          onPlayRect={(key, rect) => setPlayRect({ key, rect })}
+        />
+
+        {!skipsCompounds && noStack ? (
+          <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: 16, padding: 16 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Start here</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 25, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -1, marginTop: 8 }}>
+              Add your first stack
+            </Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, lineHeight: 19, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 6 }}>
+              A stack is the set of compounds you&apos;re running and when. Add one and your Ace joins the hand, with the site to use next.
+            </Text>
+            <View ref={stacksWrapRef} onLayout={measureTargets} collapsable={false} style={{ marginTop: 14 }}>
+              <Pressable
+                onPress={goStacks}
+                style={{ height: 50, borderRadius: 14, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 16, fontWeight: '900', fontFamily: fonts.black, color: '#000' }}>Add a stack</Text>
+              </Pressable>
+            </View>
+            <View ref={logdoseWrapRef} onLayout={measureTargets} collapsable={false} style={{ marginTop: 8 }}>
+              <Pressable onPress={() => openLog(null)} style={{ height: 40, alignItems: 'center', justifyContent: 'center' }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Log a dose</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+          <NextUpCard
+            item={nextUp}
+            onStacks={skipsCompounds ? undefined : goStacks}
+            stacksRef={stacksWrapRef}
+            onLayout={measureTargets}
+          />
+        )}
+
+        {/* Only when they have something to say (each hides itself otherwise). */}
+        <FirstWeekCard onShow={showCard} onLog={() => play('dose')} />
         <GoalReachedCard />
         <WeekRecapCard streak={streak} />
         <FocusCard onShowLift={() => showCard('lift')} onLogBP={() => setBpOpen(true)} />
-
-        {!skipsCompounds && (
-        <Animated.View entering={FadeInDown.duration(360).delay(MOTION.stagger)} onLayout={keepY('dose')}>
-          <PulseRing pulse={pulse?.key === 'dose' ? pulse.n : 0} />
-          {noStack ? (
-            <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: 16, padding: 16 }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Start here</Text>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 25, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -1, marginTop: 8 }}>
-                Add your first stack
-              </Text>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, lineHeight: 19, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 6 }}>
-                A stack is the set of compounds you&apos;re running and when. Add one and this card shows your next dose, with the site to use.
-              </Text>
-              <View ref={stacksWrapRef} onLayout={measureTargets} collapsable={false} style={{ marginTop: 14 }}>
-                <Pressable
-                  onPress={goStacks}
-                  style={{ height: 50, borderRadius: 14, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 16, fontWeight: '900', fontFamily: fonts.black, color: '#000' }}>Add a stack</Text>
-                </Pressable>
-              </View>
-              <View ref={logdoseWrapRef} onLayout={measureTargets} collapsable={false} style={{ marginTop: 8 }}>
-                <Pressable onPress={() => openLog(null)} style={{ height: 40, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Log a dose</Text>
-                </Pressable>
-              </View>
-            </View>
-          ) : (
-            <NextDoseCard
-              next={next}
-              upcoming={upcoming}
-              doneToday={scheduled.length > 0}
-              onLog={(p) => openLog(p)}
-              logRef={logdoseWrapRef}
-              onLayout={measureTargets}
-              onStacks={goStacks}
-              stacksRef={stacksWrapRef}
-            />
-          )}
-        </Animated.View>
-        )}
-
-        <Animated.View entering={FadeInDown.duration(360).delay(MOTION.stagger * 2)} onLayout={keepY('food')}>
-          <PlateSummary />
-          <PulseRing pulse={pulse?.key === 'food' ? pulse.n : 0} />
-        </Animated.View>
-        <Animated.View entering={FadeInDown.duration(360).delay(MOTION.stagger * 3)} onLayout={keepY('water')}>
-          <WaterTide />
-          <PulseRing pulse={pulse?.key === 'water' ? pulse.n : 0} />
-        </Animated.View>
-        {/* Lifting, one tap from Home (quick-log lab, 11-03): replaces the This week organizer.
-            Shown to anyone who lifts or came for lifting. */}
-        {(liftSessions.length > 0 || profile.focus.includes('lift') || inFirstWeek) && (
-          <Animated.View entering={FadeInDown.duration(360).delay(MOTION.stagger * 4)} onLayout={keepY('lift')}>
-            <NextLiftCard />
-            <PulseRing pulse={pulse?.key === 'lift' ? pulse.n : 0} />
-          </Animated.View>
-        )}
       </ScrollView>
 
       {bpOpen && (
@@ -508,6 +634,22 @@ export default function HomeScreen() {
         />
       )}
 
+      {playing === 'water' && <WaterLite onClose={endPlay} above={playedCard} />}
+      {playing === 'food' && <QuickLogLite onClose={endPlay} onScan={() => { endPlay(); setTimeout(() => setFoodScan(true), MODAL_HANDOFF_MS); }} above={playedCard} />}
+      {playing === 'lift' && liftLiftId && (
+        <LiftLite
+          exerciseId={liftLiftId}
+          subtitle={liftPlan ? `${DAY_NAME[liftPlan.cat] ?? liftPlan.cat} day · ${liftPlan.lifts.filter((l) => l.doneToday).length + 1} of ${liftPlan.lifts.length}` : undefined}
+          onClose={endPlay}
+          onFull={() => { endPlay(); setTimeout(() => setLiftFull(true), MODAL_HANDOFF_MS); }}
+          above={playedCard}
+        />
+      )}
+      {(liftFull || (playing === 'lift' && !liftLiftId)) && (
+        <LiftLogSheet startExerciseId={firstLift?.ex.id} onClose={() => { setLiftFull(false); endPlay(); }} />
+      )}
+      {foodScan && <FoodLogSheet startOnScan onClose={() => setFoodScan(false)} />}
+
       {showLog && (
         <LogModal
           prefill={logPrefill}
@@ -516,8 +658,10 @@ export default function HomeScreen() {
           onClose={() => {
             setShowLog(false);
             setLogPrefill(null);
+            endPlay();
           }}
           onSave={handleDoseSaved}
+          above={playing === 'dose' ? playedCard : undefined}
         />
       )}
     </SafeAreaView>
