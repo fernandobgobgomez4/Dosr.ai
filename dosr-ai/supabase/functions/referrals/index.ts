@@ -1,7 +1,11 @@
 // referrals — the invite program's server (11-08). 3 friends who sign up with
 // your code and log their first dose = 1 month of Pro.
 //
-// One call, POST {} with the user's JWT. It:
+// POST { action: 'redeem', code } with the user's JWT: a new account (first 3
+// days) enters a friend's code. Answers { redeem: 'ok' | 'bad_code' |
+// 'own_code' | 'already' | 'too_late' } plus the status below.
+//
+// POST {} with the user's JWT. It:
 //   1. gets (or makes) the caller's invite code,
 //   2. runs referral_claim() for the caller (stamps friends who now qualify,
 //      books any month earned) and, if the caller was referred, for the person
@@ -9,7 +13,9 @@
 //      referrer's reward without the referrer doing anything,
 //   3. grants every booked-but-unconfirmed month in RevenueCat as a
 //      promotional "Dosr.ai Pro" entitlement,
-//   4. returns the caller's progress: { code, counted, joined, proUntil, granted }.
+//   4. returns the caller's progress: { code, counted, joined, rewards,
+//      proUntil, grantedNow } and whether they can still enter a friend's
+//      code ({ canRedeem, redeemUntil }: first 3 days, not referred yet).
 //
 // The app never writes referral data and never talks to RevenueCat's secret
 // API: all of that happens here with the service-role client and the secret
@@ -29,6 +35,7 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const PER_REWARD = 3;
+const REDEEM_WINDOW_MS = 3 * 24 * 60 * 60 * 1000; // matches referral_redeem() in 0030
 const RC_TIMEOUT_MS = 5000;
 
 const CORS = {
@@ -140,7 +147,22 @@ serve(async (req: Request) => {
   const userId = userData.user.id;
   const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
+  let body: { action?: string; code?: string } = {};
   try {
+    body = await req.json();
+  } catch {
+    // empty body = status
+  }
+
+  try {
+    // A friend's code, entered in the app (sign-up codes arrive via the auth trigger).
+    let redeem: string | undefined;
+    if (body.action === 'redeem') {
+      const { data, error } = await admin.rpc('referral_redeem', { p_user: userId, p_code: String(body.code ?? '').slice(0, 20) });
+      if (error) throw new Error(`referral_redeem: ${error.message}`);
+      redeem = String(data);
+    }
+
     const { data: code, error: codeErr } = await admin.rpc('referral_code_for', { p_user: userId });
     if (codeErr) throw new Error(`referral_code_for: ${codeErr.message}`);
 
@@ -158,6 +180,10 @@ serve(async (req: Request) => {
       }
     }
 
+    const createdMs = Date.parse(userData.user.created_at ?? '');
+    const redeemUntil = Number.isFinite(createdMs) ? new Date(createdMs + REDEEM_WINDOW_MS).toISOString() : null;
+    const canRedeem = !ref?.referrer_id && redeemUntil !== null && Date.parse(redeemUntil) > Date.now();
+
     const { count: total } = await admin.from('referrals').select('referred_id', { count: 'exact', head: true }).eq('referrer_id', userId);
     const { data: granted } = await admin
       .from('referral_rewards')
@@ -168,6 +194,9 @@ serve(async (req: Request) => {
     const proUntil = granted?.length && Date.parse(granted[0].ends_at) > Date.now() ? granted[0].ends_at : null;
 
     return json({
+      ...(redeem ? { redeem } : {}),
+      canRedeem, // can still enter a friend's code (first 3 days, not referred yet)
+      redeemUntil,
       code,
       perReward: PER_REWARD,
       counted: mine.counted, // friends who signed up AND logged a dose

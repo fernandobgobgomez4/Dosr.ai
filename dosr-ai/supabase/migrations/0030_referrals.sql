@@ -8,13 +8,14 @@
 --   referral_attach_on_signup()  ← auth.users trigger: reads the code the app
 --                                  put in sign-up metadata and files the referral
 --   referral_code_for()          ← get-or-create a user's code
+--   referral_redeem()            ← a new account enters a friend's code in-app
 --   referral_claim()             ← stamps qualified friends, books earned months
 --
 -- NEVER TRUST THE CLIENT. The app never writes any of these tables (RLS on, no
 -- write policies) and cannot call the functions (execute is service_role only).
--- The only client input is the code typed at sign-up, which lands in
--- auth.users.raw_user_meta_data and is resolved here, once, when the account is
--- created. A friend "qualifies" only when the server sees, for that account:
+-- The only client input is the friend's code: typed at sign-up (it lands in
+-- auth.users.raw_user_meta_data and the trigger below files it), or entered in
+-- the app later through the Edge Function, which calls referral_redeem(). A friend "qualifies" only when the server sees, for that account:
 --   1. a confirmed email (auth.users.email_confirmed_at), and
 --   2. at least one row in dose_logs.
 -- Qualification is stamped once (qualified_at) and never taken back, so a friend
@@ -22,9 +23,10 @@
 -- dose_logs is "replace-all" synced (lib/doseLogsSync.ts), so created_at on a
 -- dose row means nothing; we only ask whether a row exists.
 --
--- Abuse limits, deliberately simple: a referral can only be filed when the
--- account is created (an existing user can't be "referred" later), you can't
--- refer yourself, and months earned are capped at MAX_REWARDS (12) per user.
+-- Abuse limits, deliberately simple: a code can only be entered in an account's
+-- first 3 days (REDEEM_WINDOW, Fernando 11-08; an older account can't be
+-- "referred"), only once, never your own, and months earned are capped at 12.
+-- A friend who already logged a dose before entering the code counts at once.
 --
 -- Run this in the Supabase SQL editor. Idempotent and safe to re-run.
 
@@ -205,9 +207,47 @@ begin
 end;
 $$;
 
+-- ── referral_redeem(user, code) ─────────────────────────────────────────────
+-- A new account enters a friend's code in the app. Returns one word:
+--   ok | bad_code | own_code | already | too_late
+-- too_late = the account is more than 3 days old (REDEEM_WINDOW).
+create or replace function public.referral_redeem(p_user uuid, p_code text)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_code     text := upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
+  v_created  timestamptz;
+  v_referrer uuid;
+begin
+  select created_at into v_created from auth.users where id = p_user;
+  if v_created is null or v_created < now() - interval '3 days' then
+    return 'too_late';
+  end if;
+  if exists (select 1 from public.referrals where referred_id = p_user) then
+    return 'already';
+  end if;
+  select user_id into v_referrer from public.referral_codes where code = v_code;
+  if v_referrer is null then
+    return 'bad_code';
+  end if;
+  if v_referrer = p_user then
+    return 'own_code';
+  end if;
+  insert into public.referrals (referred_id, referrer_id, code)
+  values (p_user, v_referrer, v_code)
+  on conflict (referred_id) do nothing;
+  return 'ok';
+end;
+$$;
+
 -- Only the Edge Function (service_role) may call these.
 revoke all on function public.referral_code_for(uuid)       from public, anon, authenticated;
 revoke all on function public.referral_claim(uuid)          from public, anon, authenticated;
+revoke all on function public.referral_redeem(uuid, text)   from public, anon, authenticated;
 revoke all on function public.referral_attach_on_signup()   from public, anon, authenticated;
 grant execute on function public.referral_code_for(uuid) to service_role;
 grant execute on function public.referral_claim(uuid)    to service_role;
+grant execute on function public.referral_redeem(uuid, text) to service_role;

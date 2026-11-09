@@ -18,7 +18,12 @@ export type ReferralStatus = {
   rewards: number;
   /** ISO end of the latest granted month while it's still running. */
   proUntil: string | null;
+  /** This account can still enter a friend's code (first 3 days, not referred yet). */
+  canRedeem: boolean;
+  redeemUntil: string | null;
 };
+
+export type RedeemResult = 'ok' | 'bad_code' | 'own_code' | 'already' | 'too_late' | 'offline';
 
 const CODE_RE = /^[A-HJ-KM-NP-Z2-9]{6}$/;
 
@@ -30,14 +35,24 @@ export function normalizeInviteCode(raw: string | null | undefined): string | nu
 
 /** Progress for the signed-in user. Null when signed out or the server can't answer. */
 export async function fetchReferralStatus(): Promise<ReferralStatus | null> {
+  return (await call({})).status;
+}
+
+/** A new account (first 3 days) enters a friend's code. */
+export async function redeemInviteCode(code: string): Promise<{ result: RedeemResult; status: ReferralStatus | null }> {
+  const r = await call({ action: 'redeem', code });
+  return { result: (r.redeem as RedeemResult | undefined) ?? 'offline', status: r.status };
+}
+
+async function call(body: Record<string, unknown>): Promise<{ status: ReferralStatus | null; redeem?: string }> {
   try {
-    const { data, error } = await supabase.functions.invoke('referrals', { body: {} });
+    const { data, error } = await supabase.functions.invoke('referrals', { body });
     if (error) {
       console.warn('[referrals] function error:', error.message);
-      return null;
+      return { status: null };
     }
-    const d = data as Partial<ReferralStatus> & { grantedNow?: number };
-    if (!d?.code) return null;
+    const d = data as Partial<ReferralStatus> & { grantedNow?: number; redeem?: string };
+    if (!d?.code) return { status: null };
     // A month was just granted: make RevenueCat re-read the customer so Pro
     // unlocks now (RevenueCatContext's update listener picks it up).
     if ((d.grantedNow ?? 0) > 0 && Platform.OS !== 'web') {
@@ -49,16 +64,21 @@ export async function fetchReferralStatus(): Promise<ReferralStatus | null> {
       }
     }
     return {
-      code: d.code,
-      perReward: d.perReward ?? 3,
-      counted: d.counted ?? 0,
-      joined: d.joined ?? 0,
-      rewards: d.rewards ?? 0,
-      proUntil: d.proUntil ?? null,
+      redeem: d.redeem,
+      status: {
+        code: d.code,
+        perReward: d.perReward ?? 3,
+        counted: d.counted ?? 0,
+        joined: d.joined ?? 0,
+        rewards: d.rewards ?? 0,
+        proUntil: d.proUntil ?? null,
+        canRedeem: !!d.canRedeem,
+        redeemUntil: d.redeemUntil ?? null,
+      },
     };
   } catch (e) {
     console.warn('[referrals] call failed:', e instanceof Error ? e.message : e);
-    return null;
+    return { status: null };
   }
 }
 
