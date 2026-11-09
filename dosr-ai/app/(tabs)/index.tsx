@@ -50,9 +50,12 @@ import Purchases from 'react-native-purchases';
 import { doseKey, nextVial } from '../../lib/vials';
 import { LIBRARY } from '../../lib/compounds';
 import { nowHHMM } from '../../components/TimePickerField';
-import { TodayHand, handColors, type HandKey, type HandPart } from '../../components/home/TodayHand';
+import { PlayedCard, TodayHand, handColors, type CardRect, type HandKey, type HandPart } from '../../components/home/TodayHand';
 import { NextUpCard, type NextUp } from '../../components/home/NextUpCard';
-import { FoodLogSheet, LiftLogSheet, WaterLogSheet, currentMeal } from '../../components/home/HandSheets';
+import { FoodLogSheet, LiftLogSheet, currentMeal } from '../../components/home/HandSheets';
+import { WaterLite } from '../../components/home/lite/WaterLite';
+import { QuickLogLite } from '../../components/home/lite/QuickLogLite';
+import { LiftLite } from '../../components/home/lite/LiftLite';
 import { usePersistentState } from '../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 import { useWater } from '../../lib/water';
@@ -380,6 +383,15 @@ export default function HomeScreen() {
   const showsLift = liftSessions.length > 0 || profile.focus.includes('lift') || inFirstWeek;
   const firstLift = liftPlan?.lifts.find((l) => !l.doneToday);
   const [playing, setPlaying] = useState<HandKey | null>(null);
+  // Where the played card sits, so its sheet can draw it lifted above the shade.
+  const [playRect, setPlayRect] = useState<{ key: HandKey; rect: CardRect } | null>(null);
+  // The lite loggers hand off to the full tools: the barcode panel, the full lift sheet.
+  const [foodScan, setFoodScan] = useState(false);
+  const [liftFull, setLiftFull] = useState(false);
+  const endPlay = () => {
+    setPlaying(null);
+    setPlayRect(null);
+  };
   const play = (key: HandKey) => {
     if (key === 'dose') {
       // openLog handles the tour's tap gate (and opens nothing while it runs).
@@ -435,6 +447,10 @@ export default function HomeScreen() {
   useEffect(() => {
     if (royalToday && !sealed.includes(todayStr)) setSealed((d) => [...d, todayStr].slice(-60));
   }, [royalToday, sealed, todayStr, setSealed]);
+
+  const playedPart = playRect ? handParts.find((p) => p.key === playRect.key) : undefined;
+  const playedCard = playRect && playedPart ? <PlayedCard part={playedPart} rect={playRect.rect} /> : undefined;
+  const liftLiftId = firstLift?.ex.id ?? liftPlan?.lifts[0]?.ex.id;
 
   // Next up: a due dose always wins; otherwise the part you're furthest behind on.
   const handColor = handColors(accentKey);
@@ -544,6 +560,7 @@ export default function HomeScreen() {
           sealed={sealed}
           doseRef={logdoseWrapRef}
           onDoseLayout={measureTargets}
+          onPlayRect={(key, rect) => setPlayRect({ key, rect })}
         />
 
         {!skipsCompounds && noStack ? (
@@ -608,9 +625,21 @@ export default function HomeScreen() {
         />
       )}
 
-      {playing === 'water' && <WaterLogSheet onClose={() => setPlaying(null)} />}
-      {playing === 'food' && <FoodLogSheet onClose={() => setPlaying(null)} />}
-      {playing === 'lift' && <LiftLogSheet startExerciseId={firstLift?.ex.id} onClose={() => setPlaying(null)} />}
+      {playing === 'water' && <WaterLite onClose={endPlay} above={playedCard} />}
+      {playing === 'food' && <QuickLogLite onClose={endPlay} onScan={() => { endPlay(); setFoodScan(true); }} above={playedCard} />}
+      {playing === 'lift' && liftLiftId && (
+        <LiftLite
+          exerciseId={liftLiftId}
+          subtitle={liftPlan ? `${DAY_NAME[liftPlan.cat] ?? liftPlan.cat} day · ${liftPlan.lifts.filter((l) => l.doneToday).length + 1} of ${liftPlan.lifts.length}` : undefined}
+          onClose={endPlay}
+          onFull={() => { endPlay(); setLiftFull(true); }}
+          above={playedCard}
+        />
+      )}
+      {(liftFull || (playing === 'lift' && !liftLiftId)) && (
+        <LiftLogSheet startExerciseId={firstLift?.ex.id} onClose={() => { setLiftFull(false); endPlay(); }} />
+      )}
+      {foodScan && <FoodLogSheet startOnScan onClose={() => setFoodScan(false)} />}
 
       {showLog && (
         <LogModal
@@ -620,9 +649,10 @@ export default function HomeScreen() {
           onClose={() => {
             setShowLog(false);
             setLogPrefill(null);
-            setPlaying(null);
+            endPlay();
           }}
           onSave={handleDoseSaved}
+          above={playing === 'dose' ? playedCard : undefined}
         />
       )}
     </SafeAreaView>

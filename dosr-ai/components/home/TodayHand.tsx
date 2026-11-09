@@ -135,9 +135,18 @@ type CardProps = {
   pulseN: number;
   targetRef?: React.RefObject<View | null>;
   onTargetLayout?: () => void;
+  /** Where the card sits on screen when it's played, so a sheet can draw it lifted above its shade. */
+  onPlayRect?: (key: HandKey, rect: CardRect) => void;
 };
 
-function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, targetRef, onTargetLayout }: CardProps) {
+export type CardRect = { x: number; y: number; w: number; h: number };
+
+function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, targetRef, onTargetLayout, onPlayRect }: CardProps) {
+  const selfRef = useRef<View | null>(null);
+  const setRef = (v: View | null) => {
+    selfRef.current = v;
+    if (targetRef) (targetRef as React.MutableRefObject<View | null>).current = v;
+  };
   const { colors } = useTheme();
   const done = part.goal > 0 && part.n >= part.goal;
   const near = !done && part.pips > 1 && part.filled === part.pips - 1;
@@ -258,11 +267,16 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
   const frame = (c: string) => <View pointerEvents="none" style={[styles.frame, { borderRadius: radius - 4, borderColor: c }]} />;
 
   return (
-    <Animated.View ref={targetRef} collapsable={false} onLayout={onTargetLayout} style={[{ width: w, height: h, zIndex: burst || playing ? 3 : 1 }, outer]}>
+    <Animated.View ref={setRef} collapsable={false} onLayout={onTargetLayout} style={[{ width: w, height: h, zIndex: burst || playing ? 3 : 1 }, outer]}>
       <Pressable
         onPress={() => {
           haptic('light');
-          part.onTap();
+          const node = selfRef.current;
+          if (node && onPlayRect) node.measureInWindow((x, y, mw, mh) => {
+            onPlayRect(part.key, { x, y, w: mw || w, h: mh || h });
+            part.onTap();
+          });
+          else part.onTap();
         }}
         onLongPress={() => {
           haptic('medium');
@@ -358,9 +372,10 @@ type TodayHandProps = {
   /** The tour's Log Dose target: the Ace. */
   doseRef?: React.RefObject<View | null>;
   onDoseLayout?: () => void;
+  onPlayRect?: (key: HandKey, rect: CardRect) => void;
 };
 
-export function TodayHand({ parts, day, active = null, pulse = null, sealed = [], doseRef, onDoseLayout }: TodayHandProps) {
+export function TodayHand({ parts, day, active = null, pulse = null, sealed = [], doseRef, onDoseLayout, onPlayRect }: TodayHandProps) {
   const { colors, accentKey } = useTheme();
   const focused = useIsFocused();
   const calm = useCalmMotion();
@@ -422,6 +437,7 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
               pulseN={pulse?.key === p.key ? pulse.n : 0}
               targetRef={p.key === 'dose' ? doseRef : undefined}
               onTargetLayout={p.key === 'dose' ? onDoseLayout : undefined}
+              onPlayRect={onPlayRect}
             />
           ))}
       </View>
@@ -448,3 +464,52 @@ const styles = StyleSheet.create({
   backIcon: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   foil: { position: 'absolute', transform: [{ rotate: '20deg' }] },
 });
+
+/** The card you played, drawn inside a sheet's layer at its spot in the hand, risen and lit above the shade. */
+export function PlayedCard({ part, rect }: { part: HandPart; rect: CardRect }) {
+  const { colors, accentKey } = useTheme();
+  const color = handColors(accentKey)[part.key];
+  const rise = useSharedValue(0);
+  useEffect(() => {
+    rise.value = withSpring(1, { damping: 13, stiffness: 160 });
+  }, [rise]);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ translateY: -18 * rise.value }, { scale: 1 + 0.08 * rise.value }],
+  }));
+  const { w, h } = rect;
+  const done = part.goal > 0 && part.n >= part.goal;
+  const radius = Math.max(8, Math.round(w * 0.12));
+  const cols = part.pips === 1 ? 1 : part.pips <= 3 ? 1 : part.pips <= 8 ? 2 : 3;
+  const rows = Math.ceil(part.pips / cols);
+  const pipSize = part.pips === 1 ? Math.round(w * 0.42) : Math.round(Math.min(w * 0.19, (h * 0.5) / rows - 3));
+  const numSize = Math.max(12, Math.round(w * 0.17));
+  const labelSize = Math.max(9, Math.round(w * 0.105));
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: rect.x, top: rect.y, width: w, height: h }, style]}>
+      <View style={[styles.face, { borderRadius: radius, backgroundColor: colors.card, borderColor: color }]}>
+        {done && <View style={[StyleSheet.absoluteFill, { backgroundColor: `${color}2b` }]} />}
+        <View style={[styles.frame, { borderRadius: radius - 4, borderColor: `${color}73` }]} />
+        <View style={[styles.corner, { top: 6, left: 7 }]}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: Math.round(w * 0.19), fontFamily: fonts.extrabold, color }}>{RANK[part.key]}</Text>
+          <Pip k={part.key} size={Math.round(w * 0.11)} filled color={color} />
+        </View>
+        {done ? (
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.bigRank, { top: Math.round(h * 0.11), fontSize: Math.round(w * 0.6), lineHeight: Math.round(w * 0.66), color }]}>{RANK[part.key]}</Text>
+        ) : (
+          <View style={[styles.pips, { top: Math.round(h * 0.17), height: Math.round(h * 0.54) }]}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: cols * pipSize + (cols - 1) * Math.round(pipSize * 0.45), columnGap: Math.round(pipSize * 0.45), rowGap: Math.max(2, Math.round(pipSize * 0.22)), justifyContent: 'center' }}>
+              {Array.from({ length: part.pips }, (_, i) => <Pip key={i} k={part.key} size={pipSize} filled={i < part.filled} color={color} />)}
+            </View>
+          </View>
+        )}
+        <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: numSize, fontFamily: fonts.mono, fontWeight: '800', color: colors.white }}>
+            {Math.round(part.n)}
+            <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{Math.round(part.goal)}</Text>
+          </Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color }]}>{part.label}</Text>
+        </View>
+      </View>
+    </Animated.View>
+  );
+}

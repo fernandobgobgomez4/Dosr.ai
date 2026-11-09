@@ -68,13 +68,14 @@ export function WaterLogSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function FoodLogSheet({ onClose }: { onClose: () => void }) {
+export function FoodLogSheet({ onClose, startOnScan }: { onClose: () => void; startOnScan?: boolean }) {
   const n = useNutrition();
   const win = useWinFeedback();
   const meal = currentMeal(n.meals);
   if (!meal) return null;
   return (
     <FoodSheet
+      startOnScan={startOnScan}
       mealLabel={meal.label}
       macro="p"
       target={meal.target}

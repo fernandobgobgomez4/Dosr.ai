@@ -1,0 +1,226 @@
+// Log a lift, lite — components/lifts/LogLiftSheet.tsx cut down to one lift
+// from your split: the exercise row (Change opens the full sheet), the
+// BarbellLoader for bar lifts (tap a plate and a pair slides on) or the weight
+// stepper for the rest, Last time with Load and Go ↑, centred reps, PR pace,
+// Add set and the set list. Saves the same LiftSession the full sheet does.
+import React, { useMemo, useRef, useState } from 'react';
+import { Text, View } from 'react-native';
+import { Pressable } from '../../Pressable';
+import { BarbellLoader, type LoadedPlate } from '../../lifts/BarbellLoader';
+import { LiteSheet } from '../LiteSheet';
+import { useWinFeedback } from '../../winFeedback';
+import { useTheme } from '../../../lib/ThemeContext';
+import { fonts, TEXT_SCALE_CAP } from '../../../lib/theme';
+import { haptic } from '../../../lib/haptics';
+import { useAppData } from '../../../lib/AppDataContext';
+import { localDateStr } from '../../../lib/dates';
+import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, estimate1RM, type LiftSession } from '../../../lib/lifts';
+import { summarise } from '../../../lib/liftStats';
+import { barbellTotal, barsFor, plateUnit, splitBarbell } from '../../../lib/plates';
+import { rememberedBar, routeFor } from '../../../lib/liftLoaders';
+
+const lbToKg = (lb: number) => lb / 2.20462;
+const kgToLb = (kg: number) => kg * 2.20462;
+
+export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exerciseId: string; subtitle?: string; onClose: () => void; onFull: () => void; above?: React.ReactNode }) {
+  const { colors, accentKey } = useTheme();
+  const onAccent = accentKey === 'rose' ? '#fff' : '#000';
+  const win = useWinFeedback();
+  const { liftSessions, setLiftSessions, customExercises, unitSystem, machineSetups } = useAppData();
+  const isImperial = unitSystem === 'imperial';
+  const unitP = plateUnit(unitSystem);
+  const unit = isImperial ? 'lb' : 'kg';
+  const toKg = (d: number) => (isImperial ? lbToKg(d) : d);
+  const shown = (kg: number) => Math.round((isImperial ? kgToLb(kg) : kg) * 10) / 10;
+  const goStep = isImperial ? 5 : 2.5;
+
+  const ex = [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === exerciseId);
+  const onBarLift = routeFor(ex, machineSetups[exerciseId]?.loader).loader === 'barbell';
+  const today = localDateStr();
+  const lastTime = useMemo(
+    () => [...liftSessions].filter((s) => s.exerciseId === exerciseId && s.date !== today && s.sets.length).sort((a, b) => a.date.localeCompare(b.date)).pop(),
+    [liftSessions, exerciseId, today],
+  );
+  const lastTop = lastTime ? lastTime.sets.reduce((t, s) => (s.weight > t.weight ? s : t), lastTime.sets[0]) : undefined;
+  const best = summarise(liftSessions).get(exerciseId)?.best1RM ?? 0;
+
+  // The weight being built: plates on a bar, or a plain number.
+  const plateId = useRef(1);
+  const asPlates = (total: number, bar: number): LoadedPlate[] => splitBarbell(unitP, total, bar).plates.map((w) => ({ id: plateId.current++, w }));
+  const [bar, setBar] = useState(() => rememberedBar(exerciseId, unitP, machineSetups[exerciseId]));
+  const startW = lastTop ? shown(lastTop.weight) : 0;
+  const [plates, setPlates] = useState<LoadedPlate[]>(() => (onBarLift && startW > 0 ? asPlates(startW, bar) : []));
+  const [newest, setNewest] = useState<number | null>(null);
+  const [plain, setPlain] = useState(startW);
+  const [reps, setReps] = useState(lastTop?.reps ?? 8);
+  const [sets, setSets] = useState<{ weight: number; reps: number }[]>([]);
+
+  const weight = onBarLift ? barbellTotal(bar, plates.map((p) => p.w)) : plain;
+  const prPace = best > 0 && estimate1RM(toKg(weight), reps) > best;
+  const load = (w: number, r: number) => {
+    haptic('tick');
+    if (onBarLift) {
+      const next = asPlates(w, bar);
+      setPlates(next);
+      setNewest(next.length ? next[next.length - 1].id : null);
+    } else setPlain(w);
+    setReps(r);
+  };
+  const fmtSet = (s: { weight: number; reps: number }) => `${shown(s.weight)}×${s.reps}`;
+
+  const save = () => {
+    const all = sets.length ? sets : weight > 0 || reps > 0 ? [{ weight, reps }] : [];
+    if (!all.length) return;
+    const session: Omit<LiftSession, 'id'> = { date: today, exerciseId, sets: all.map((s) => ({ weight: parseFloat(toKg(s.weight).toFixed(2)), reps: s.reps })) };
+    const newBest = Math.max(0, ...session.sets.map((s) => estimate1RM(s.weight, s.reps)));
+    setLiftSessions((prev) => [...prev, { id: `ls_${Date.now()}`, ...session }].sort((a, b) => a.date.localeCompare(b.date)));
+    onClose();
+    const name = ex?.l ?? 'Lift';
+    if (best > 0 && newBest > best) win.milestone({ title: 'New PR', body: `${name} · est. 1RM ${shown(newBest)} ${unit}`, pose: 'celebrating' });
+    else win.small({ title: 'Lift logged', body: `${name} · ${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}` });
+  };
+
+  const prTag = prPace ? (
+    <View style={{ backgroundColor: colors.em, borderRadius: 7, paddingVertical: 4, paddingHorizontal: 8 }}>
+      <Text style={{ fontSize: 10, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000' }}>PR pace</Text>
+    </View>
+  ) : undefined;
+  const stepBtn = { width: 46, height: 46, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center' as const, justifyContent: 'center' as const };
+  const stepTxt = { fontSize: 20, fontWeight: '800' as const, fontFamily: fonts.extrabold, color: colors.white };
+  const LS = { fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' as const, letterSpacing: 1, textTransform: 'uppercase' as const };
+
+  return (
+    <LiteSheet
+      title="Log a lift"
+      sub={subtitle}
+      onClose={onClose}
+      above={above}
+      footer={
+        <Pressable
+          onPress={save}
+          accessibilityRole="button"
+          style={{ height: 52, borderRadius: 14, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 16, fontWeight: '900', fontFamily: fonts.black, color: onAccent }}>
+            {sets.length ? `Save lift · ${sets.length} set${sets.length === 1 ? '' : 's'}` : `Save lift · ${shown(toKg(weight))} × ${reps}`}
+          </Text>
+        </Pressable>
+      }
+    >
+      <Pressable
+        onPress={onFull}
+        accessibilityRole="button"
+        accessibilityLabel="Pick another lift"
+        style={{ backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+      >
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontWeight: '800', color: colors.white, fontSize: 14, fontFamily: fonts.extrabold, letterSpacing: -0.2 }}>{ex?.l ?? 'Lift'}</Text>
+          {ex && <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 1 }}>{ex.muscle} · {LIFT_EQUIP_LABEL[ex.equip] || ex.equip}</Text>}
+        </View>
+        <View style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: 8, minHeight: 34, paddingHorizontal: 12, justifyContent: 'center' }}>
+          <Text style={{ fontSize: 11.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Change</Text>
+        </View>
+      </Pressable>
+
+      {onBarLift ? (
+        <BarbellLoader
+          unit={unitP}
+          plates={plates}
+          bar={bar}
+          barOptions={barsFor(exerciseId, unitP)}
+          newestId={newest}
+          note={prTag}
+          onChange={(next, added) => {
+            setPlates(next);
+            setNewest(added);
+          }}
+          onBar={setBar}
+        />
+      ) : (
+        <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12, gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={LS}>Weight</Text>
+            {prTag}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+            <Pressable onPress={() => { haptic('tick'); setPlain((w) => Math.max(0, w - goStep)); }} accessibilityLabel={`${goStep} ${unit} lighter`} style={stepBtn}>
+              <Text style={stepTxt}>−</Text>
+            </Pressable>
+            <Text style={{ minWidth: 90, textAlign: 'center', fontSize: 34, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>
+              {plain || 'bw'}
+              <Text style={{ fontSize: 13, color: colors.mutedHi }}> {unit}</Text>
+            </Text>
+            <Pressable onPress={() => { haptic('tick'); setPlain((w) => w + goStep); }} accessibilityLabel={`${goStep} ${unit} heavier`} style={stepBtn}>
+              <Text style={stepTxt}>+</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+
+      {lastTime && lastTop && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', borderRadius: 12, paddingVertical: 8, paddingLeft: 12, paddingRight: 8 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={[LS, { marginBottom: 1 }]}>Last time</Text>
+            <Text numberOfLines={1} style={{ fontSize: 11.5, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>{lastTime.sets.map((s) => `${shown(s.weight)}×${s.reps}`).join(' · ')}</Text>
+          </View>
+          <Pressable onPress={() => load(shown(lastTop.weight), lastTop.reps)} style={{ minHeight: 36, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' }}>
+            <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Load {shown(lastTop.weight)}</Text>
+          </Pressable>
+          {lastTop.weight > 0 && (
+            <Pressable onPress={() => load(Math.round((shown(lastTop.weight) + goStep) * 100) / 100, lastTop.reps)} style={{ minHeight: 36, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, justifyContent: 'center' }}>
+              <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>Go {Math.round((shown(lastTop.weight) + goStep) * 100) / 100} ↑</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+
+      <View style={{ alignItems: 'center', gap: 6 }}>
+        <Text style={LS}>Reps</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+          <Pressable onPress={() => { haptic('tick'); setReps((r) => Math.max(1, r - 1)); }} accessibilityLabel="One rep fewer" style={stepBtn}>
+            <Text style={stepTxt}>−</Text>
+          </Pressable>
+          <Text style={{ fontSize: 34, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, minWidth: 50, textAlign: 'center' }}>{reps}</Text>
+          <Pressable onPress={() => { haptic('tick'); setReps((r) => Math.min(100, r + 1)); }} accessibilityLabel="One rep more" style={stepBtn}>
+            <Text style={stepTxt}>+</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <Pressable
+        onPress={() => {
+          haptic('light');
+          setSets((s) => [...s, { weight, reps }]);
+          setNewest(null);
+        }}
+        accessibilityRole="button"
+        style={{ height: 48, borderRadius: 12, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>Add set · {weight || 'bw'} × {reps}</Text>
+      </Pressable>
+
+      {sets.length > 0 && (
+        <View style={{ gap: 6 }}>
+          {sets.map((s, i) => {
+            const e = estimate1RM(toKg(s.weight), s.reps);
+            return (
+              <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10 }}>
+                <Text style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.muted, width: 14 }}>{i + 1}</Text>
+                <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>{fmtSet({ weight: toKg(s.weight), reps: s.reps })}</Text>
+                <Text style={{ flex: 1, fontSize: 10.5, fontFamily: fonts.mono, color: colors.mutedHi }}>est. 1RM {shown(e)}</Text>
+                {best > 0 && e > best && (
+                  <View style={{ backgroundColor: colors.em, borderRadius: 6, paddingVertical: 3, paddingHorizontal: 7 }}>
+                    <Text style={{ fontSize: 10, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000' }}>PR</Text>
+                  </View>
+                )}
+                <Pressable onPress={() => setSets((all) => all.filter((_, j) => j !== i))} hitSlop={8} accessibilityLabel="Remove set">
+                  <Text style={{ fontSize: 13, color: colors.muted }}>✕</Text>
+                </Pressable>
+              </View>
+            );
+          })}
+        </View>
+      )}
+    </LiteSheet>
+  );
+}

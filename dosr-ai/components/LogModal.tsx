@@ -120,12 +120,15 @@ export function LogModal({
   customCompounds = [],
   protocols = [],
   prefill = null,
+  above,
 }: {
   onClose: () => void;
   onSave: (dose: LogForm & { id: number }) => void;
   customCompounds?: CustomCompound[];
   protocols?: Protocol[];
   prefill?: LogModalPrefill;
+  /** Drawn over the shade, under the sheet: Home's played Ace, lifted at its spot in the hand. */
+  above?: React.ReactNode;
 }) {
   const { colors } = useTheme();
   const router = useRouter();
@@ -396,12 +399,13 @@ export function LogModal({
   const pickStat = pick ? statuses[pick.id] : undefined;
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={requestClose}>
+    <Modal visible transparent animationType={above ? 'fade' : 'slide'} statusBarTranslucent={!!above} onRequestClose={requestClose}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <Pressable style={styles.backdrop} onPress={requestClose}>
+          {above}
           <Pressable
             style={[
               styles.sheet,
