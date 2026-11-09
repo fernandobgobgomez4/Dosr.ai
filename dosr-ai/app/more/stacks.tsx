@@ -557,7 +557,7 @@ function TemplatePreviewSheet({
                     {it.compound}
                   </Text>
                   <Text style={{ fontSize: 11, color: colors.em, fontWeight: '600', fontFamily: fonts.mono }}>
-                    {it.dose} · {it.freq}
+                    {[it.dose, it.freq].filter(Boolean).join(' · ')}
                   </Text>
                 </View>
               ))}
