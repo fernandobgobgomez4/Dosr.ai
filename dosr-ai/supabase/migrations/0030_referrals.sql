@@ -1,15 +1,17 @@
--- Referrals (11-08): 3 friends who sign up with your code AND log their first
--- dose = 1 month of Pro (entitlement "Dosr.ai Pro", granted as a RevenueCat
+-- Referrals (11-08): every friend who signs up with your code AND logs their
+-- first dose = 2 weeks of Pro, up to 26 friends (about 12 months). Fernando's
+-- call 11-08, over "3 friends = 1 month": most people refer 0-1 friends, so
+-- the first one has to pay off. (Entitlement "Dosr.ai Pro", granted as a RevenueCat
 -- promotional entitlement by the `referrals` Edge Function).
 --
 --   referral_codes      ← one short code per user, made on first ask
 --   referrals           ← one row per referred account (who brought them in)
---   referral_rewards    ← one row per month earned; the grant ledger
+--   referral_rewards    ← one row per 2 weeks earned (one per friend); the grant ledger
 --   referral_attach_on_signup()  ← auth.users trigger: reads the code the app
 --                                  put in sign-up metadata and files the referral
 --   referral_code_for()          ← get-or-create a user's code
 --   referral_redeem()            ← a new account enters a friend's code in-app
---   referral_claim()             ← stamps qualified friends, books earned months
+--   referral_claim()             ← stamps qualified friends, books the 2 weeks each earns
 --
 -- NEVER TRUST THE CLIENT. The app never writes any of these tables (RLS on, no
 -- write policies) and cannot call the functions (execute is service_role only).
@@ -19,13 +21,13 @@
 --   1. a confirmed email (auth.users.email_confirmed_at), and
 --   2. at least one row in dose_logs.
 -- Qualification is stamped once (qualified_at) and never taken back, so a friend
--- deleting their logs later does not cost the referrer a month already counted.
+-- deleting their logs later does not take back 2 weeks already earned.
 -- dose_logs is "replace-all" synced (lib/doseLogsSync.ts), so created_at on a
 -- dose row means nothing; we only ask whether a row exists.
 --
 -- Abuse limits, deliberately simple: a code can only be entered in an account's
 -- first 3 days (REDEEM_WINDOW, Fernando 11-08; an older account can't be
--- "referred"), only once, never your own, and months earned are capped at 12.
+-- "referred"), only once, never your own, and rewards are capped at 26 (about a year).
 -- A friend who already logged a dose before entering the code counts at once.
 --
 -- Run this in the Supabase SQL editor. Idempotent and safe to re-run.
@@ -61,13 +63,13 @@ create index if not exists referrals_referrer_idx on public.referrals (referrer_
 alter table public.referrals enable row level security;
 
 -- ── referral_rewards ────────────────────────────────────────────────────────
--- reward_no 1 = the first month (friends 1-3), 2 = friends 4-6, and so on.
+-- reward_no N = the 2 weeks earned by the Nth counted friend.
 -- The (referrer_id, reward_no) key makes a double booking impossible even if
 -- two requests race. status 'pending' = booked here, not yet confirmed by
 -- RevenueCat; the Edge Function retries pending rows on every call.
 create table if not exists public.referral_rewards (
   referrer_id uuid not null references auth.users (id) on delete cascade,
-  reward_no   int  not null check (reward_no between 1 and 12),
+  reward_no   int  not null check (reward_no between 1 and 26),
   status      text not null default 'pending' check (status in ('pending', 'granted')),
   ends_at     timestamptz not null,
   created_at  timestamptz not null default now(),
@@ -159,10 +161,10 @@ create trigger referral_attach_on_signup
 -- ── referral_claim(referrer) ────────────────────────────────────────────────
 -- 1. Stamps qualified_at on this referrer's friends who now have a confirmed
 --    email and at least one dose log.
--- 2. Books any month earned (floor(qualified / 3), max 12) that has no row yet.
---    Each new month starts where the last one ends, or now if that's past.
+-- 2. Books 2 weeks for each qualified friend (max 26) that has no row yet.
+--    Each new 2 weeks starts where the last one ends, or now if that's past.
 -- Serialized per referrer with an advisory lock so parallel calls can't both
--- book month N. Returns the number of qualified friends.
+-- book reward N. Returns the number of qualified friends.
 create or replace function public.referral_claim(p_referrer uuid)
 returns int
 language plpgsql
@@ -189,7 +191,7 @@ begin
     from public.referrals
    where referrer_id = p_referrer and qualified_at is not null;
 
-  v_earned := least(v_qualified / 3, 12);
+  v_earned := least(v_qualified, 26);
   select count(*), max(ends_at) into v_have, v_last_end
     from public.referral_rewards
    where referrer_id = p_referrer;
@@ -197,7 +199,7 @@ begin
   while v_have < v_earned loop
     v_have := v_have + 1;
     v_start := greatest(now(), coalesce(v_last_end, now()));
-    v_last_end := v_start + interval '1 month';
+    v_last_end := v_start + interval '14 days';
     insert into public.referral_rewards (referrer_id, reward_no, ends_at)
     values (p_referrer, v_have, v_last_end)
     on conflict (referrer_id, reward_no) do nothing;

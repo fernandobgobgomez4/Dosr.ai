@@ -1,5 +1,5 @@
-// Invite friends (11-08): 3 friends who sign up with your code and log their
-// first dose = 1 month of Pro. All counting and granting is server-side
+// Invite friends (11-08): every friend who signs up with your code and logs
+// their first dose = 2 weeks of Pro (up to 26 friends). All counting and granting is server-side
 // (supabase/functions/referrals, migration 0030); this file only asks for the
 // progress, shares the code, and carries a code from an invite link to sign-up.
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -9,14 +9,13 @@ import { supabase } from './supabase';
 
 export type ReferralStatus = {
   code: string;
-  perReward: number;
   /** Friends who signed up with the code AND logged a dose. */
   counted: number;
   /** Signed up with the code, not counted yet (no dose, or email unconfirmed). */
   joined: number;
-  /** Months of Pro granted so far. */
+  /** 2-week rewards granted so far (one per counted friend). */
   rewards: number;
-  /** ISO end of the latest granted month while it's still running. */
+  /** ISO end of the granted Pro time while it's still running. */
   proUntil: string | null;
   /** This account can still enter a friend's code (first 3 days, not referred yet). */
   canRedeem: boolean;
@@ -53,7 +52,7 @@ async function call(body: Record<string, unknown>): Promise<{ status: ReferralSt
     }
     const d = data as Partial<ReferralStatus> & { grantedNow?: number; redeem?: string };
     if (!d?.code) return { status: null };
-    // A month was just granted: make RevenueCat re-read the customer so Pro
+    // Pro time was just granted: make RevenueCat re-read the customer so Pro
     // unlocks now (RevenueCatContext's update listener picks it up).
     if ((d.grantedNow ?? 0) > 0 && Platform.OS !== 'web') {
       try {
@@ -67,7 +66,6 @@ async function call(body: Record<string, unknown>): Promise<{ status: ReferralSt
       redeem: d.redeem,
       status: {
         code: d.code,
-        perReward: d.perReward ?? 3,
         counted: d.counted ?? 0,
         joined: d.joined ?? 0,
         rewards: d.rewards ?? 0,

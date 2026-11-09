@@ -1,5 +1,5 @@
-// referrals — the invite program's server (11-08). 3 friends who sign up with
-// your code and log their first dose = 1 month of Pro.
+// referrals — the invite program's server (11-08). Every friend who signs up
+// with your code and logs their first dose = 2 weeks of Pro (max 26 friends).
 //
 // POST { action: 'redeem', code } with the user's JWT: a new account (first 3
 // days) enters a friend's code. Answers { redeem: 'ok' | 'bad_code' |
@@ -8,10 +8,10 @@
 // POST {} with the user's JWT. It:
 //   1. gets (or makes) the caller's invite code,
 //   2. runs referral_claim() for the caller (stamps friends who now qualify,
-//      books any month earned) and, if the caller was referred, for the person
+//      books 2 weeks per counted friend) and, if the caller was referred, for the person
 //      who referred them, so a friend opening the app can complete the
 //      referrer's reward without the referrer doing anything,
-//   3. grants every booked-but-unconfirmed month in RevenueCat as a
+//   3. grants every booked-but-unconfirmed reward in RevenueCat as a
 //      promotional "Dosr.ai Pro" entitlement,
 //   4. returns the caller's progress: { code, counted, joined, rewards,
 //      proUntil, grantedNow } and whether they can still enter a friend's
@@ -34,7 +34,6 @@ import { ENTITLEMENT_ID } from '../_shared/entitlements.ts';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-const PER_REWARD = 3;
 const REDEEM_WINDOW_MS = 3 * 24 * 60 * 60 * 1000; // matches referral_redeem() in 0030
 const RC_TIMEOUT_MS = 5000;
 
@@ -48,7 +47,7 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 }
 
-/** Grants one promotional month in RevenueCat. Returns null on success, else a short error. */
+/** Grants Pro until endsAt in RevenueCat (one reward = 2 more weeks). Returns null on success, else a short error. */
 async function grantInRevenueCat(userId: string, endsAt: string): Promise<string | null> {
   const key = Deno.env.get('REVENUECAT_API_KEY') ?? '';
   if (!key) return 'REVENUECAT_API_KEY not set';
@@ -74,7 +73,7 @@ async function grantInRevenueCat(userId: string, endsAt: string): Promise<string
   }
 }
 
-/** Books what's earned for one referrer and pushes pending months to RevenueCat. */
+/** Books what's earned for one referrer and pushes pending rewards to RevenueCat. */
 async function settle(admin: SupabaseClient, referrerId: string): Promise<{ counted: number; grantedNow: number }> {
   const { data: counted, error } = await admin.rpc('referral_claim', { p_referrer: referrerId });
   if (error) throw new Error(`referral_claim: ${error.message}`);
@@ -92,7 +91,7 @@ async function settle(admin: SupabaseClient, referrerId: string): Promise<{ coun
     if (err) {
       console.error(`[referrals] grant failed for ${referrerId} #${r.reward_no}: ${err}`);
       await admin.from('referral_rewards').update({ last_error: err }).eq('referrer_id', referrerId).eq('reward_no', r.reward_no);
-      break; // keep months in order; the next call retries from here
+      break; // keep rewards in order; the next call retries from here
     }
     await admin
       .from('referral_rewards')
@@ -102,7 +101,7 @@ async function settle(admin: SupabaseClient, referrerId: string): Promise<{ coun
     grantedNow++;
   }
 
-  // Let the entitlement cache (public.entitlements) see the month right away
+  // Let the entitlement cache (public.entitlements) see the new Pro time right away
   // instead of after its 15-minute negative TTL. Only ever extends: a paid
   // subscription that runs later than the promo is left alone.
   if (grantedNow > 0) {
@@ -198,12 +197,11 @@ serve(async (req: Request) => {
       canRedeem, // can still enter a friend's code (first 3 days, not referred yet)
       redeemUntil,
       code,
-      perReward: PER_REWARD,
       counted: mine.counted, // friends who signed up AND logged a dose
       joined: Math.max(0, (total ?? 0) - mine.counted), // signed up, no dose yet (or email unconfirmed)
-      rewards: granted?.length ?? 0, // months granted so far
-      proUntil, // ISO end of the latest granted month, if still running
-      grantedNow: mine.grantedNow, // months granted by THIS call: the app refreshes Pro when > 0
+      rewards: granted?.length ?? 0, // 2-week rewards granted so far
+      proUntil, // ISO end of the granted Pro time, if still running
+      grantedNow: mine.grantedNow, // rewards granted by THIS call: the app refreshes Pro when > 0
     });
   } catch (e) {
     console.error('[referrals] failed:', e instanceof Error ? e.message : e);
