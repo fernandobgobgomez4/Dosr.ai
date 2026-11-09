@@ -11,6 +11,8 @@ import { fonts, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useAppData } from '../lib/AppDataContext';
 import { EVERY_OPTIONS, sameCompound, type Vial } from '../lib/vials';
+import { LIBRARY, categoryMeta, compoundAliases } from '../lib/compounds';
+import { parseLocalDate } from '../lib/dates';
 
 export type VialDraft = Pick<Vial, 'form' | 'label' | 'dose' | 'doseUnit' | 'ml' | 'per' | 'bac'> & { compound?: string };
 
@@ -24,10 +26,13 @@ export function SaveVialSheet({
   onSave: (v: Omit<Vial, 'id' | 'taken' | 'opened' | 'createdAt'>, spares: number) => void;
 }) {
   const { colors } = useTheme();
-  const { protocols, doses } = useAppData();
+  const { protocols, doses, customCompounds } = useAppData();
   const [compound, setCompound] = useState(draft.compound ?? '');
   const [spares, setSpares] = useState(0);
-  const [every, setEvery] = useState(1);
+  // No default schedule: a pre-picked "Daily" would suggest a dose pattern we
+  // don't know (e.g. Retatrutide). It's read from the user's own logs or they pick.
+  const [every, setEvery] = useState<number | null>(null);
+  const [everyFromLogs, setEveryFromLogs] = useState(false);
   const [locked, setLocked] = useState(true);
 
   // Suggestions: compounds in the user's stacks, then recently logged ones.
@@ -39,9 +44,43 @@ export function SaveVialSheet({
       .forEach((d) => d.peptide && out.length < 8 && !out.some((o) => sameCompound(o, d.peptide)) && out.push(d.peptide));
     return out.slice(0, 8);
   }, [protocols, doses]);
+  // Library search: catalogue + the user's custom compounds, by name or alias.
+  const catalogue = useMemo(
+    () => [...LIBRARY.map((c) => ({ name: c.name, cat: c.cat })), ...(customCompounds || []).map((c) => ({ name: c.name, cat: c.cat || 'other' }))],
+    [customCompounds],
+  );
+  const q = compound.trim().toLowerCase();
+  const exact = catalogue.find((c) => sameCompound(c.name, compound));
+  const matches = useMemo(() => {
+    if (!q || exact) return [];
+    return catalogue
+      .filter((c) => c.name.toLowerCase().includes(q) || compoundAliases(c.name).some((a) => a.toLowerCase().includes(q)))
+      .sort((a, b) => Number(!a.name.toLowerCase().startsWith(q)) - Number(!b.name.toLowerCase().startsWith(q)))
+      .slice(0, 6);
+  }, [q, exact, catalogue]);
+
+  // The user's own rhythm for this compound: median gap between logged days,
+  // snapped to the nearest option. Needs 3+ logged days, else no guess.
+  const pickCompound = (n: string) => {
+    haptic('light');
+    setCompound(n);
+    const days = [...new Set((doses || []).filter((d) => sameCompound(d.peptide, n)).map((d) => d.date))].sort();
+    if (days.length >= 3) {
+      const gaps = days.slice(1).map((d, i) => Math.round((parseLocalDate(d).getTime() - parseLocalDate(days[i]).getTime()) / 86_400_000));
+      gaps.sort((a, b) => a - b);
+      const med = gaps[Math.floor(gaps.length / 2)];
+      const best = EVERY_OPTIONS.reduce((a, o) => (Math.abs(o.v - med) < Math.abs(a.v - med) ? o : a));
+      setEvery(best.v);
+      setEveryFromLogs(true);
+    } else {
+      setEvery(null);
+      setEveryFromLogs(false);
+    }
+  };
+
   const inStack = (protocols || []).some((p) => (p.items || []).some((it) => sameCompound(it.compound, compound)));
   const name = compound.trim();
-  const ok = name.length > 0 && draft.per > 0;
+  const ok = name.length > 0 && draft.per > 0 && (inStack || every !== null);
 
   const chip = (on: boolean) => ({
     borderWidth: 1,
@@ -75,25 +114,43 @@ export function SaveVialSheet({
             <TextInput
               maxLength={60}
               value={compound}
-              onChangeText={setCompound}
-              placeholder="e.g. BPC-157"
+              onChangeText={(t) => {
+                setCompound(t);
+                setEveryFromLogs(false);
+              }}
+              placeholder="Search the library"
               placeholderTextColor={colors.muted}
-              style={{ backgroundColor: colors.bg, borderColor: colors.border, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, color: colors.white, fontFamily: fonts.regular, fontSize: 15 }}
+              autoCorrect={false}
+              style={{ backgroundColor: colors.bg, borderColor: exact ? colors.em : colors.border, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, color: colors.white, fontFamily: fonts.regular, fontSize: 15 }}
             />
-            {picks.length > 0 && (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                {picks.map((p) => (
+            {matches.length > 0 && (
+              <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10, overflow: 'hidden' }}>
+                {matches.map((m, i) => (
                   <Pressable
-                    key={p}
-                    onPress={() => {
-                      haptic('light');
-                      setCompound(p);
-                    }}
-                    style={chip(sameCompound(p, compound))}
+                    key={m.name}
+                    onPress={() => pickCompound(m.name)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: colors.card, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}
                   >
-                    <Text style={{ fontFamily: fonts.bold, fontSize: 12.5, color: colors.white }}>{p}</Text>
+                    <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: categoryMeta(m.cat).c }} />
+                    <Text style={{ flex: 1, fontFamily: fonts.bold, fontSize: 14, color: colors.white }}>{m.name}</Text>
+                    <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>{categoryMeta(m.cat).l}</Text>
                   </Pressable>
                 ))}
+              </View>
+            )}
+            {q.length > 0 && !exact && matches.length === 0 && (
+              <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>Not in the library. It saves as typed.</Text>
+            )}
+            {!q && picks.length > 0 && (
+              <View style={{ gap: 6 }}>
+                <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>Suggested, from your stacks and logs</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {picks.map((p) => (
+                    <Pressable key={p} onPress={() => pickCompound(p)} style={chip(false)}>
+                      <Text style={{ fontFamily: fonts.bold, fontSize: 12.5, color: colors.white }}>{p}</Text>
+                    </Pressable>
+                  ))}
+                </View>
               </View>
             )}
           </View>
@@ -119,12 +176,24 @@ export function SaveVialSheet({
               <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>How often</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                 {EVERY_OPTIONS.map((o) => (
-                  <Pressable key={o.v} onPress={() => setEvery(o.v)} style={chip(every === o.v)}>
+                  <Pressable
+                    key={o.v}
+                    onPress={() => {
+                      haptic('light');
+                      setEvery(o.v);
+                      setEveryFromLogs(false);
+                    }}
+                    style={chip(every === o.v)}
+                  >
                     <Text style={{ fontFamily: fonts.bold, fontSize: 12.5, color: colors.white }}>{o.l}</Text>
                   </Pressable>
                 ))}
               </View>
-              <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>Not in a stack yet. Add it to one and the restock date follows your schedule.</Text>
+              <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>
+                {everyFromLogs
+                  ? 'Read from how you have logged it. Change it if that is wrong.'
+                  : 'Pick yours. Not in a stack yet, so we need it for the restock date.'}
+              </Text>
             </View>
           )}
           {inStack && <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>The restock date follows your stack&apos;s schedule.</Text>}
@@ -145,7 +214,7 @@ export function SaveVialSheet({
             onPress={() => {
               if (!ok) return;
               haptic('success');
-              onSave({ ...draft, compound: name, everyDays: every, locked }, spares);
+              onSave({ ...draft, compound: exact?.name ?? name, everyDays: every ?? 1, locked }, spares);
             }}
             style={{ backgroundColor: ok ? colors.em : colors.sub, borderRadius: 12, paddingVertical: 14, alignItems: 'center' }}
           >

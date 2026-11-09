@@ -5,7 +5,6 @@
 // the rotation. A normal log is open, glance, save.
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -369,26 +368,14 @@ export function LogModal({
 
   const canSave = !!f.peptide && !!f.amount;
 
-  // Guard accidental dismissal (backdrop tap / hardware back) when the form has
-  // unsaved input. After a successful save (`done`) we close without prompting.
-  const isDirty = !!f.peptide || !!f.amount || !!f.notes.trim();
+  // Closing just closes: a dose log is a few taps, so no "Discard?" prompt
+  // (11-08, his call). A sub-screen (site picker) steps back to the form first.
   const requestClose = () => {
     if (screen !== 'form') {
       setScreen('form');
       return;
     }
-    if (done || !isDirty) {
-      onClose();
-      return;
-    }
-    Alert.alert(
-      'Discard this log?',
-      'You have unsaved changes. Closing now will lose what you entered.',
-      [
-        { text: 'Keep editing', style: 'cancel' },
-        { text: 'Discard', style: 'destructive', onPress: onClose },
-      ],
-    );
+    onClose();
   };
 
   const whenDay = parseLocalDate(f.date);
@@ -973,7 +960,8 @@ const styles = StyleSheet.create({
   unitPill: { borderRadius: 8, paddingHorizontal: 8, justifyContent: 'center', minWidth: 30, alignItems: 'center' },
   unitText: { fontSize: 11, fontWeight: '700', fontFamily: fonts.bold },
   presetGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
-  presetTile: { width: '48.5%', borderWidth: 1, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 11, gap: 2 },
+  // flexGrow: a lone tile (or the odd last one) fills the row, no dead half.
+  presetTile: { flexBasis: '47%', flexGrow: 1, borderWidth: 1, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 11, gap: 2 },
   presetDose: { fontSize: 20, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -0.5 },
   chipsWrap: { flexWrap: 'wrap' },
   lockOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 },
