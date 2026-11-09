@@ -1368,12 +1368,12 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
                   <View style={{ gap: 5 }}>
                     {[...liftSessions]
                       .sort((a, b) => b.date.localeCompare(a.date))
-                      .slice(0, showAllSessions ? undefined : 6)
+                      .slice(0, showAllSessions ? undefined : 3) // 3 (11-09): Tracked Lifts holds the rest
                       .map((s) => {
                         const ex = allLiftExercises.find((e) => e.id === s.exerciseId);
                         const top = sessionTopWeight(s.sets);
                         const vol = sessionVolume(s.sets);
-                        const daysAgo = Math.round((Date.now() - new Date(s.date).getTime()) / 86400000);
+                        const daysAgo = Math.round((parseLocalDate(localDateStr()).getTime() - parseLocalDate(s.date).getTime()) / 86400000);
                         const dayLabel = daysAgo === 0 ? 'Today' : daysAgo === 1 ? 'Yesterday' : `${daysAgo}d ago`;
                         return (
                           <Animated.View
@@ -1490,7 +1490,7 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
                         );
                       })}
                   </View>
-                  {liftSessions.length > 6 && (
+                  {liftSessions.length > 3 && (
                     <Pressable
                       onPress={() => {
                         haptic('tick');

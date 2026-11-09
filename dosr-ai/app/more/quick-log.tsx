@@ -206,7 +206,7 @@ export default function QuickLogScreen() {
         <View style={{ paddingHorizontal: 20 }}>
           <SheetTitle title="Quick log" sub="Say it, type it, snap it. We sort it out." onClose={() => router.back()} />
         </View>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 170, gap: 14 }} keyboardShouldPersistTaps="handled">
+        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 170, gap: 14 }} keyboardShouldPersistTaps="handled">
           {/* which meal */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginRight: -20 }} contentContainerStyle={{ gap: 8, paddingRight: 20 }}>
             {n.meals.map((m) => {
@@ -276,7 +276,7 @@ export default function QuickLogScreen() {
               }}
               accessibilityRole="button"
               accessibilityLabel="Say it (voice is coming)"
-              style={{ width: 74, height: 74, borderRadius: 37, backgroundColor: k.accent, borderBottomWidth: 6, borderBottomColor: k.accentEdge, alignItems: 'center', justifyContent: 'center' }}
+              style={{ width: 74, height: 74, borderRadius: 37, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}
             >
               <MicIcon color={k.onAccent} />
             </Pressable>
@@ -401,7 +401,7 @@ export default function QuickLogScreen() {
           )}
         </ScrollView>
         <Footer style={{ backgroundColor: k.card, paddingBottom: 28 }}>
-          <Btn label={logLabel} kind="primary" size="xl" onPress={logAll} disabled={!matched.length} />
+          {matched.length > 0 && <Btn label={logLabel} kind="primary" size="xl" onPress={logAll} />}
           <Btn label="Open on the plate instead" kind="secondary" size="lg" onPress={openPlate} />
         </Footer>
       </View>

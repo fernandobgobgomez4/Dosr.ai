@@ -107,7 +107,7 @@ export default function PantryScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 130, gap: 12 }} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 130, gap: 12 }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
           <View style={{ alignItems: 'center', gap: 2 }}>
@@ -296,7 +296,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 60, gap: 12 }} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 60, gap: 12 }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconBtn name="chevL" label="Back to shelves" onPress={onBack} iconSize={16} />
           <View style={{ alignItems: 'center', gap: 2 }}>

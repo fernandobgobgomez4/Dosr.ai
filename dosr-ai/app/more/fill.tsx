@@ -139,7 +139,7 @@ export default function FillScreen() {
     const biggest = ids.slice().sort((a, b) => sumSized(proposal[b]).cal - sumSized(proposal[a]).cal)[0];
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 190, gap: 14 }}>
+        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 190, gap: 14 }}>
           {header('Your fill', `${ids.length} plate${ids.length === 1 ? '' : 's'} · ${from === 'anything' ? 'from your foods' : 'from your pantry'}`, () => setProposal(null))}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 16, borderRadius: 18, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
             <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>
@@ -226,7 +226,7 @@ export default function FillScreen() {
   // ── Ask ──
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 170, gap: 16 }} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 170, gap: 16 }} keyboardShouldPersistTaps="handled">
         {header('Fill the rest', `today · ${open.length} meal${open.length === 1 ? '' : 's'} left`, () => router.back())}
 
         <Card style={{ paddingVertical: 18, gap: 14 }}>

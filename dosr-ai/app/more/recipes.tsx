@@ -30,7 +30,7 @@ export default function RecipesScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 130, gap: 14 }} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 130, gap: 14 }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
           <View style={{ alignItems: 'center', gap: 2 }}>

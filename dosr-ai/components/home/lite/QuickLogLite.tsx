@@ -68,8 +68,10 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
       sub={target ? `${target.label} · ${round(target.target.cal).toLocaleString()} kcal planned` : undefined}
       onClose={onClose}
       above={above}
+      // No button until there's something to log: an empty "Type what you ate"
+      // button read as tappable and did nothing (11-09). The box above is the input.
       footer={
-        <>
+        matched.length === 0 ? undefined : <>
           <Pressable
             onPress={logAll}
             disabled={!matched.length}
@@ -125,7 +127,7 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
           onPress={() => { haptic('light'); setVoiceHint(true); }}
           accessibilityRole="button"
           accessibilityLabel="Say it (voice is coming)"
-          style={{ width: 74, height: 74, borderRadius: 37, backgroundColor: k.accent, borderBottomWidth: 6, borderBottomColor: k.accentEdge, alignItems: 'center', justifyContent: 'center' }}
+          style={{ width: 74, height: 74, borderRadius: 37, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}
         >
           <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={k.onAccent} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
             <Rect x={9} y={3} width={6} height={11} rx={3} />

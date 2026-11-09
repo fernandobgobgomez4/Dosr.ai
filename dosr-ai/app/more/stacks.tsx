@@ -383,7 +383,7 @@ function CompoundPicker({
                 >
                   {c.name}
                 </Text>
-                <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 1, fontWeight: '500' }}>
+                <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 1, fontWeight: '500' }}>
                   {meta?.l || c.cat} · {c.cls}
                 </Text>
               </View>
@@ -502,7 +502,7 @@ function TemplatePreviewSheet({
                   borderRadius: 5,
                 }}
               >
-                <Text style={{ fontSize: 9.5, color: colors.em, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.57, textTransform: 'uppercase' }}>
+                <Text style={{ fontSize: 11, color: colors.em, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.57, textTransform: 'uppercase' }}>
                   {template.category}
                 </Text>
               </View>
@@ -516,14 +516,14 @@ function TemplatePreviewSheet({
                   borderRadius: 5,
                 }}
               >
-                <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.57, textTransform: 'uppercase' }}>
+                <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.57, textTransform: 'uppercase' }}>
                   {template.weeks ? `${template.weeks} weeks` : 'Ongoing'}
                 </Text>
               </View>
             </View>
             <Text
               style={{
-                fontSize: 10,
+                fontSize: 11,
                 color: colors.mutedHi,
                 fontWeight: '700',
                 fontFamily: fonts.bold,
@@ -634,7 +634,7 @@ function CreateProtocolSheet({
     fontWeight: '500' as const,
   };
   const LS = {
-    fontSize: 10,
+    fontSize: 11,
     color: colors.mutedHi,
     fontWeight: '700' as const,
     fontFamily: fonts.bold,
@@ -746,7 +746,7 @@ function CreateProtocolSheet({
                         style={[IS, { flex: 1, textAlign: 'center' }]}
                       />
                     </View>
-                    <Text style={{ fontSize: 10, color: colors.mutedHi, marginTop: 5, lineHeight: 14, fontFamily: fonts.regular }}>
+                    <Text style={{ fontSize: 11, color: colors.mutedHi, marginTop: 5, lineHeight: 14, fontFamily: fonts.regular }}>
                       For cycled compounds (e.g. 8 on / 4 off). Leave blank for continuous use.
                     </Text>
                   </View>
@@ -891,7 +891,7 @@ function CompoundEditRow({
     fontWeight: '500' as const,
   };
   const subLabel = {
-    fontSize: 9,
+    fontSize: 11,
     color: colors.mutedHi,
     fontWeight: '700' as const,
     letterSpacing: 0.54,
@@ -1133,7 +1133,7 @@ function EditStackSheet({
                   <View>
                     <Text
                       style={{
-                        fontSize: 10,
+                        fontSize: 11,
                         color: colors.mutedHi,
                         fontWeight: '700',
                         fontFamily: fonts.bold,
@@ -1167,7 +1167,7 @@ function EditStackSheet({
                   <View>
                     <Text
                       style={{
-                        fontSize: 10,
+                        fontSize: 11,
                         color: colors.mutedHi,
                         fontWeight: '700',
                         fontFamily: fonts.bold,
@@ -1199,14 +1199,14 @@ function EditStackSheet({
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                       <Icon name="rotate" size={11} color={colors.mutedHi} strokeWidth={2} />
                       <Text
-                        style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1, textTransform: 'uppercase' }}
+                        style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1, textTransform: 'uppercase' }}
                       >
                         Cycle on/off
                       </Text>
                     </View>
                     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 9, color: colors.mutedHi, fontWeight: '600', marginBottom: 3, letterSpacing: 0.45, textTransform: 'uppercase', fontFamily: fonts.semibold }}>
+                        <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', marginBottom: 3, letterSpacing: 0.45, textTransform: 'uppercase', fontFamily: fonts.semibold }}>
                           Weeks on
                         </Text>
                         <TextInput
@@ -1220,7 +1220,7 @@ function EditStackSheet({
                         />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 9, color: colors.mutedHi, fontWeight: '600', marginBottom: 3, letterSpacing: 0.45, textTransform: 'uppercase', fontFamily: fonts.semibold }}>
+                        <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', marginBottom: 3, letterSpacing: 0.45, textTransform: 'uppercase', fontFamily: fonts.semibold }}>
                           Weeks off
                         </Text>
                         <TextInput
@@ -1239,7 +1239,7 @@ function EditStackSheet({
                   {/* Compounds list */}
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
                     <Text
-                      style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1, textTransform: 'uppercase' }}
+                      style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1, textTransform: 'uppercase' }}
                     >
                       Compounds ({stack.items.length})
                     </Text>

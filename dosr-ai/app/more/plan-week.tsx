@@ -283,7 +283,7 @@ export default function PlanWeekScreen() {
 
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: 8, paddingBottom: 230, gap: 12 }}>
+        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: 8, paddingBottom: 230, gap: 12 }}>
           <HeaderRow title="Your week" sub={`${range} · ${sub}`} onBack={() => setProposal(null)} />
 
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -439,7 +439,7 @@ export default function PlanWeekScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: 8, paddingBottom: 190, gap: 14 }} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: 8, paddingBottom: 190, gap: 14 }} keyboardShouldPersistTaps="handled">
         <HeaderRow title="Plan the week" sub={`${range} · ${count} day${count === 1 ? '' : 's'} open`} onBack={() => router.back()} />
 
         <View style={{ gap: 8 }}>
