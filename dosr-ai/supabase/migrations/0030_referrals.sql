@@ -1,5 +1,5 @@
 -- Referrals (11-08): every friend who signs up with your code AND logs their
--- first dose = 2 weeks of Pro, up to 26 friends (about 12 months). Fernando's
+-- first dose = 2 weeks of Pro, up to 12 friends (24 weeks). Fernando's
 -- call 11-08, over "3 friends = 1 month": most people refer 0-1 friends, so
 -- the first one has to pay off. (Entitlement "Dosr.ai Pro", granted as a RevenueCat
 -- promotional entitlement by the `referrals` Edge Function).
@@ -27,7 +27,7 @@
 --
 -- Abuse limits, deliberately simple: a code can only be entered in an account's
 -- first 3 days (REDEEM_WINDOW, Fernando 11-08; an older account can't be
--- "referred"), only once, never your own, and rewards are capped at 26 (about a year).
+-- "referred"), only once, never your own, and rewards are capped at 12 friends (Fernando 11-08).
 -- A friend who already logged a dose before entering the code counts at once.
 --
 -- Run this in the Supabase SQL editor. Idempotent and safe to re-run.
@@ -69,7 +69,7 @@ alter table public.referrals enable row level security;
 -- RevenueCat; the Edge Function retries pending rows on every call.
 create table if not exists public.referral_rewards (
   referrer_id uuid not null references auth.users (id) on delete cascade,
-  reward_no   int  not null check (reward_no between 1 and 26),
+  reward_no   int  not null check (reward_no between 1 and 12),
   status      text not null default 'pending' check (status in ('pending', 'granted')),
   ends_at     timestamptz not null,
   created_at  timestamptz not null default now(),
@@ -161,7 +161,7 @@ create trigger referral_attach_on_signup
 -- ── referral_claim(referrer) ────────────────────────────────────────────────
 -- 1. Stamps qualified_at on this referrer's friends who now have a confirmed
 --    email and at least one dose log.
--- 2. Books 2 weeks for each qualified friend (max 26) that has no row yet.
+-- 2. Books 2 weeks for each qualified friend (max 12) that has no row yet.
 --    Each new 2 weeks starts where the last one ends, or now if that's past.
 -- Serialized per referrer with an advisory lock so parallel calls can't both
 -- book reward N. Returns the number of qualified friends.
@@ -191,7 +191,7 @@ begin
     from public.referrals
    where referrer_id = p_referrer and qualified_at is not null;
 
-  v_earned := least(v_qualified, 26);
+  v_earned := least(v_qualified, 12);
   select count(*), max(ends_at) into v_have, v_last_end
     from public.referral_rewards
    where referrer_id = p_referrer;

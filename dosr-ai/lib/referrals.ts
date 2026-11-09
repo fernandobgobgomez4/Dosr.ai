@@ -1,5 +1,5 @@
 // Invite friends (11-08): every friend who signs up with your code and logs
-// their first dose = 2 weeks of Pro (up to 26 friends). All counting and granting is server-side
+// their first dose = 2 weeks of Pro (up to 12 friends). All counting and granting is server-side
 // (supabase/functions/referrals, migration 0030); this file only asks for the
 // progress, shares the code, and carries a code from an invite link to sign-up.
 import AsyncStorage from '@react-native-async-storage/async-storage';

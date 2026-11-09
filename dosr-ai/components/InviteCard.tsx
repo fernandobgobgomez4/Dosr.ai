@@ -1,6 +1,6 @@
 // Invite friends card on the You screen (11-08, lab "DOSR-AI Invite Card Lab",
 // layout A adapted to Fernando's reward call: every friend who joins with your
-// code and logs their first dose = 2 weeks of Pro, up to 26 friends).
+// code and logs their first dose = 2 weeks of Pro, up to 12 friends).
 //
 // Shows counts only, never who the friends are. All counting and granting is
 // server-side (lib/referrals.ts → supabase/functions/referrals). A new account
@@ -37,8 +37,8 @@ const REDEEM_COPY: Record<Exclude<RedeemResult, 'ok'>, string> = {
   offline: "Couldn't reach the server. Check your connection and try again.",
 };
 
-// Matches the cap in migration 0030 (26 friends × 2 weeks ≈ a year).
-const MAX_REWARDS = 26;
+// Matches the cap in migration 0030 (12 friends × 2 weeks = 24 weeks).
+const MAX_REWARDS = 12;
 
 function shortDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });

@@ -1,5 +1,5 @@
 // referrals — the invite program's server (11-08). Every friend who signs up
-// with your code and logs their first dose = 2 weeks of Pro (max 26 friends).
+// with your code and logs their first dose = 2 weeks of Pro (max 12 friends).
 //
 // POST { action: 'redeem', code } with the user's JWT: a new account (first 3
 // days) enters a friend's code. Answers { redeem: 'ok' | 'bad_code' |
