@@ -37,6 +37,9 @@ const REDEEM_COPY: Record<Exclude<RedeemResult, 'ok'>, string> = {
   offline: "Couldn't reach the server. Check your connection and try again.",
 };
 
+// Matches the cap in migration 0030 (26 friends × 2 weeks ≈ a year).
+const MAX_REWARDS = 26;
+
 function shortDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
@@ -105,10 +108,12 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
   };
 
   const { counted, joined, rewards, proUntil } = status;
+  const maxed = rewards >= MAX_REWARDS;
   const title =
     counted === 0 ? 'Get 2 weeks of Pro for each friend' : `${counted} friend${counted === 1 ? '' : 's'} counted`;
-  const body =
-    joined > 0
+  const body = maxed
+    ? `You've earned the most Pro we give for invites (${MAX_REWARDS * 2} weeks). Friends can still join with your code.`
+    : joined > 0
       ? `${joined} more joined. They count once they log their first dose.`
       : counted === 0
         ? 'When a friend joins with your code and logs their first dose, you get 2 weeks of Pro.'
@@ -184,7 +189,9 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
           <Icon name="star" size={18} color={colors.em} strokeWidth={1.6} filled />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={{ ...TYPE.rowTitle, fontSize: 13, color: colors.white }}>Pro until {shortDate(proUntil)}</Text>
-            <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>Each new friend adds 2 more weeks.</Text>
+            <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>
+              {maxed ? 'That is the most invites can earn.' : 'Each new friend adds 2 more weeks.'}
+            </Text>
           </View>
         </View>
       )}

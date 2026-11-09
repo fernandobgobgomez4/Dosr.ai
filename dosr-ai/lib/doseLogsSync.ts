@@ -13,6 +13,7 @@
 //   time    → log_time        route   → route       notes  → notes
 import { supabase } from './supabase';
 import type { Dose } from './streak';
+import { pingReferralsAfterDoseSync } from './referrals';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const opt = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
@@ -76,5 +77,7 @@ export async function pushDoseLogs(userId: string, doses: Dose[]): Promise<boole
     console.warn('[doseLogsSync] push (insert) failed:', ins.error.message);
     return false;
   }
+  // A new account's dose may complete a friend's referral (lib/referrals.ts).
+  pingReferralsAfterDoseSync();
   return true;
 }

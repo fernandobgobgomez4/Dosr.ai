@@ -35,6 +35,7 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const REDEEM_WINDOW_MS = 3 * 24 * 60 * 60 * 1000; // matches referral_redeem() in 0030
+const REWARD_MS = 14 * 24 * 60 * 60 * 1000; // one friend = 2 weeks, matches referral_claim() in 0030
 const RC_TIMEOUT_MS = 5000;
 
 const CORS = {
@@ -87,6 +88,15 @@ async function settle(admin: SupabaseClient, referrerId: string): Promise<{ coun
 
   let grantedNow = 0;
   for (const r of pending ?? []) {
+    // A reward booked during a RevenueCat outage can reach its end date before
+    // it's ever granted; RevenueCat won't grant into the past, and the loop
+    // stops at the first failure, so that row would block every later one.
+    // Re-base it to a full 2 weeks from now (later rows are re-based the same
+    // way when their turn comes, if needed).
+    if (Date.parse(r.ends_at) <= Date.now() + 60 * 60 * 1000) {
+      r.ends_at = new Date(Date.now() + REWARD_MS).toISOString();
+      await admin.from('referral_rewards').update({ ends_at: r.ends_at }).eq('referrer_id', referrerId).eq('reward_no', r.reward_no);
+    }
     const err = await grantInRevenueCat(referrerId, r.ends_at);
     if (err) {
       console.error(`[referrals] grant failed for ${referrerId} #${r.reward_no}: ${err}`);

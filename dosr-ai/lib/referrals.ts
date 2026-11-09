@@ -80,6 +80,29 @@ async function call(body: Record<string, unknown>): Promise<{ status: ReferralSt
   }
 }
 
+// ── Friend side: tell the server right after a dose syncs ───────────────────
+// A friend counts when the server sees their dose log, and the reward is
+// granted by the next call to the referrals function from EITHER account. So a
+// new account pings once its doses reach the cloud: the referrer's 2 weeks
+// land within seconds instead of whenever someone next opens the You screen.
+// Only for accounts in their first 14 days (3 to enter a code, then time to
+// confirm the email and log), at most every 10 minutes. Fire and forget.
+const PING_ACCOUNT_DAYS = 14;
+const PING_GAP_MS = 10 * 60 * 1000;
+let lastPing = 0;
+export function pingReferralsAfterDoseSync(): void {
+  if (Date.now() - lastPing < PING_GAP_MS) return;
+  lastPing = Date.now();
+  supabase.auth
+    .getSession()
+    .then(({ data }) => {
+      const created = Date.parse(data.session?.user?.created_at ?? '');
+      if (!Number.isFinite(created) || Date.now() - created > PING_ACCOUNT_DAYS * 86400000) return;
+      return fetchReferralStatus();
+    })
+    .catch(() => {});
+}
+
 export const INVITE_LINK_BASE = 'dosrai://invite/';
 const APP_STORE_URL = 'https://apps.apple.com/app/id6789022725';
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.dosrai.app';
