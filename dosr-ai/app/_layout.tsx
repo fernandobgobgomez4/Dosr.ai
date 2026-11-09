@@ -68,14 +68,11 @@ function RootStack() {
         // react-native-screens freeze regression (expo/expo #39587).
       }}
     >
-      {/* (tabs) and more do their own JS-layer directional transitions (the
-          viewport wrappers in their _layouts). The native push/pop animation
-          was running ON TOP of those — wedges whose JS direction disagreed
-          with the native slide looked glitchy/doubled. 'none' makes the JS
-          layer the single source of motion; it's the same setting the more
-          stack already uses internally, and unlike animated transitions it
-          can't hit the screens-freeze regression. Auth/onboarding keep the
-          native default (they have no JS wrapper). */}
+      {/* (tabs) and more switch INSTANTLY (11-08 — the JS-layer slides they
+          used to fake were dropped as glitchy). 'none' is the same setting the
+          more stack uses internally, and unlike animated transitions it can't
+          hit the screens-freeze regression. Auth/onboarding keep the native
+          default. */}
       <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
       <Stack.Screen name="more" options={{ animation: 'none' }} />
       <Stack.Screen name="disclaimer" />
