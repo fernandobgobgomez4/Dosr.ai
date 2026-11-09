@@ -873,7 +873,7 @@ function TrialReminderStep({ colors, tone, light, enter, days, onNext }: { color
   const line: { when: string; title: string; sub: string; open?: boolean }[] = [
     { when: 'Today', title: 'Full access starts', sub: 'Every Pro feature, unlocked.' },
     { when: remindDay, title: 'We send the reminder', sub: 'Plenty of time to decide.' },
-    { when: chargeDay, title: 'Billing starts', sub: 'Cancel any time before and you pay nothing.', open: true },
+    { when: chargeDay, title: 'Billing starts', sub: 'Cancel anytime before and you pay nothing.', open: true },
   ];
   return (
     <>

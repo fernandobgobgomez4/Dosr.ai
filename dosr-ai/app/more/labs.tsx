@@ -1671,7 +1671,7 @@ function BloodworkView() {
                 <View style={{ gap: 6 }}>
                   {[
                     { name: 'IGF-1', reason: 'Track GH stack response' },
-                    { name: 'Lp(a)', reason: 'ApoB elevated — assess CV risk genetic component' },
+                    { name: 'Lp(a)', reason: 'ApoB elevated — assess CV risk and genetic component' },
                     { name: 'Cortisol AM', reason: 'Useful baseline for HPA axis' },
                   ].map((s) => (
                     <View

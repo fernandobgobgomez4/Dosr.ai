@@ -302,7 +302,7 @@ export function HealthChart({ input }: { input: ScoreInput }) {
         .sort((a, b) => Number(!!b.m.priority) - Number(!!a.m.priority))
         .slice(0, 8)
     : [];
-  if (!rows.length && bp28.length < 3) return <Empty text="Add blood work or 3 blood-pressure readings to see this." />;
+  if (!rows.length && bp28.length < 3) return <Empty text="Add bloodwork or 3 blood-pressure readings to see this." />;
   return (
     <View style={{ gap: 12 }}>
       {latest && <Text style={cs.mono(colors.mutedHi)}>LATEST DRAW · {shortDay(latest.date).toUpperCase()}{prev ? ` · VS ${shortDay(prev.date).toUpperCase()}` : ''}</Text>}

@@ -105,7 +105,7 @@ function resolveDetail(c: Compound) {
       : det?.benefits || [
           'Effects depend on individual response, dose, and stack context',
           'See description above for primary research uses',
-          'Class-specific behaviour: see Mechanism section',
+          'Class-specific behavior: see Mechanism section',
         ],
     sideEffects: c.custom
       ? ([] as string[])

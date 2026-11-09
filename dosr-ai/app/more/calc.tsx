@@ -1546,7 +1546,7 @@ function PremixCalc({
         {valid && (
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 0.3, textAlign: 'center' }}>
             {(mlDraw * 100).toFixed(1)} u on a U-100
-            {dosesPerVial > 0 ? `  ·  ${dosesPerVial} doses/vial` : ''}
+            {dosesPerVial > 0 ? `  · ${dosesPerVial} doses/vial` : ''}
           </Text>
         )}
       </Animated.View>

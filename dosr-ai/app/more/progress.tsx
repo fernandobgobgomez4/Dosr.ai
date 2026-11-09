@@ -697,7 +697,7 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
     const fmt = (v: number) => (isImperial ? v * 2.20462 : v).toFixed(1);
     win.small({ title: 'Weight logged', body: `${fmt(kg)} ${unit}` });
     if (!prior) {
-      say(`Logged ${fmt(kg)} ${unit}. Few more days and I'll show you the trend.`, {
+      say(`Logged ${fmt(kg)} ${unit}. A few more days and I'll show you the trend.`, {
         duration: 5000,
         pose: 'happy',
         urgent: true,
@@ -1578,7 +1578,7 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
             }
             if (priorBest === 0) {
               say(
-                `First ${ex?.l || session.exerciseId} session logged. Few more and I'll show your trend.`,
+                `First ${ex?.l || session.exerciseId} session logged. A few more and I'll show your trend.`,
                 { duration: 5000, pose: 'happy', urgent: true },
               );
             }

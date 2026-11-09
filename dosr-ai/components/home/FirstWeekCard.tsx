@@ -90,7 +90,7 @@ export function FirstWeekCard({ onShow, onLog }: { onShow: (key: StepKey) => voi
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
       <View style={styles.head}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.em }]}>Your first week · Day {day} of 7</Text>
-        <Pressable onPress={() => setHidden(true)} hitSlop={8} accessibilityLabel="Hide the first week guide">
+        <Pressable onPress={() => setHidden(true)} hitSlop={8} accessibilityLabel="Hide the first-week guide">
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.hide, { color: colors.mutedHi }]}>Hide</Text>
         </Pressable>
       </View>

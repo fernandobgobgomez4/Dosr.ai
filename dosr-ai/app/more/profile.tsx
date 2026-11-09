@@ -1133,8 +1133,8 @@ export default function ProfileScreen() {
           <View style={{ gap: 8 }}>
             {(
               [
-                { kind: 'csv', icon: 'file', label: 'Export Protocols (CSV)', onPress: exportProtocolsCsv },
-                { kind: 'json', icon: 'upload', label: 'Export Logs (JSON)', onPress: exportLogsJson },
+                { kind: 'csv', icon: 'file', label: 'Export stacks (CSV)', onPress: exportProtocolsCsv },
+                { kind: 'json', icon: 'upload', label: 'Export logs (JSON)', onPress: exportLogsJson },
               ] as { kind: 'csv' | 'json'; icon: IconName; label: string; onPress: () => void }[]
             ).map((b) => {
               const busy = exportBusy === b.kind;
@@ -1414,7 +1414,7 @@ export default function ProfileScreen() {
                       deleteConfirmText.trim() === 'DELETE' && !deleting ? '#fff' : colors.muted,
                   }}
                 >
-                  {deleting ? 'Deleting…' : 'Delete My Account'}
+                  {deleting ? 'Deleting…' : 'Delete my account'}
                 </Text>
               </Pressable>
               <Pressable
