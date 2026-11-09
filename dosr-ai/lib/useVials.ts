@@ -32,7 +32,7 @@ async function cancelRestockReminders() {
 }
 
 let generation = 0;
-async function planRestockReminders(vials: Vial[], protocols: Protocol[], doses: Dose[]) {
+async function planRestockReminders(vials: Vial[], protocols: Protocol[], doses: Dose[], discreet = false) {
   const mine = ++generation;
   await cancelRestockReminders();
   if (!(await hasNotificationPermission()) || mine !== generation) return;
@@ -46,10 +46,10 @@ async function planRestockReminders(vials: Vial[], protocols: Protocol[], doses:
       if (at.getTime() <= Date.now() || mine !== generation) continue;
       await Notifications.scheduleNotificationAsync({
         identifier: `${VIAL_ID_PREFIX}${c.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-        content: {
-          title: `Restock ${c}`,
-          body: `${r.left} dose${r.left === 1 ? '' : 's'} left. You run out in ${RESTOCK_DAYS} days.`,
-        },
+        // Discreet mode (Settings › Reminders) keeps compound names off the lock screen (11-09).
+        content: discreet
+          ? { title: 'A vial is running low', body: `${r.left} dose${r.left === 1 ? '' : 's'} left, about ${RESTOCK_DAYS} days.` }
+          : { title: `Restock ${c}`, body: `${r.left} dose${r.left === 1 ? '' : 's'} left. You run out in ${RESTOCK_DAYS} days.` },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: ANDROID_CHANNEL_ID },
       });
     }
@@ -62,16 +62,17 @@ export function useVials() {
   const { userId } = useLocalUserId();
   const { protocols, doses } = useAppData();
   const [all, setAll] = usePersistentState<Vial[]>(scopedKey('vials', userId), []);
+  const [discreet] = usePersistentState<boolean>('reminderDiscreet', false);
 
   const commit = useCallback(
     (fn: (v: Vial[]) => Vial[]) => {
       setAll((prev) => {
         const next = fn(prev);
-        planRestockReminders(next, protocols || [], doses || []);
+        planRestockReminders(next, protocols || [], doses || [], discreet);
         return next;
       });
     },
-    [setAll, protocols, doses],
+    [setAll, protocols, doses, discreet],
   );
 
   /** Save a vial plus `spares` sealed copies of it. The first one counts as mixed today. */
