@@ -55,6 +55,11 @@ import Purchases from 'react-native-purchases';
 import { doseKey, nextVial } from '../../lib/vials';
 import { LIBRARY } from '../../lib/compounds';
 import { nowHHMM } from '../../components/TimePickerField';
+import { TodayHand, type HandPart } from '../../components/home/TodayHand';
+import { useWater } from '../../lib/water';
+import { useNutrition } from '../../lib/nutritionPlan';
+import { planNext } from '../../lib/nextLift';
+import { LIFT_EXERCISES } from '../../lib/lifts';
 
 // ── Screen ───────────────────────────────────────────────────────────────────
 // Notification taps already acted on (one launch can replay the same response).
@@ -63,7 +68,7 @@ const HANDLED_TAPS = new Set<string>();
 export default function HomeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { doses, protocols, customCompounds, liftSessions, updateProtocol } = useAppData();
+  const { doses, protocols, customCompounds, customExercises, liftSessions, updateProtocol } = useAppData();
   const recordDose = useRecordDose();
   const showFirstDosePaywall = useFirstDosePaywall();
   const celebrate = useCelebrate();
@@ -366,6 +371,55 @@ export default function HomeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastResponse]);
 
+  // ── The Hand (Home centerpiece, lab N4F9F5oc9f4Yz2bsEJPJ7o) ─────────────────
+  // One card per part this user has today. Tap logs one, hold opens the page.
+  const water = useWater();
+  const { meals } = useNutrition();
+  const liftPlan = useMemo(
+    () => planNext(liftSessions, [...LIFT_EXERCISES, ...customExercises], todayStr),
+    [liftSessions, customExercises, todayStr],
+  );
+  const showsLift = liftSessions.length > 0 || profile.focus.includes('lift') || inFirstWeek;
+  const handParts: HandPart[] = [];
+  if (!skipsCompounds && scheduled.length > 0) {
+    const doneN = scheduled.length - pendingScheduled.length;
+    handParts.push({
+      key: 'dose', label: 'Dose', n: doneN, goal: scheduled.length,
+      pips: Math.min(scheduled.length, 8), filled: Math.min(doneN, 8),
+      onTap: () => {
+        if (isTourEventsActive() || !quickLog()) openLog(next ? { compound: next.compound, dose: next.dose } : null);
+      },
+      onHold: goStacks,
+    });
+  }
+  if (water.goalOz > 0) {
+    const step = water.plan.buttons?.length ? Math.min(...water.plan.buttons.map((b) => b.oz).filter((x) => x > 0)) || 8 : 8;
+    const pips = Math.max(1, Math.min(12, Math.ceil(water.goalOz / step)));
+    const wDone = water.totalOz >= water.goalOz;
+    handParts.push({
+      key: 'water', label: 'Water', n: water.totalOz, goal: water.goalOz,
+      pips, filled: wDone ? pips : Math.min(pips - 1, Math.floor((water.totalOz / water.goalOz) * pips)),
+      onTap: () => water.log(step),
+      onHold: () => router.push('/more/water' as never),
+    });
+  }
+  if (meals.length > 0) {
+    const ate = meals.filter((m) => m.status === 'done').length;
+    handParts.push({
+      key: 'food', label: 'Food', n: ate, goal: meals.length, pips: Math.min(meals.length, 8), filled: Math.min(ate, 8),
+      onTap: () => router.push('/more/quick-log' as never),
+      onHold: () => router.push('/more/food' as never),
+    });
+  }
+  if (showsLift && liftPlan && liftPlan.lifts.length > 0) {
+    const lifted = liftPlan.lifts.filter((l) => l.doneToday).length;
+    handParts.push({
+      key: 'lift', label: 'Lift', n: lifted, goal: liftPlan.lifts.length, pips: liftPlan.lifts.length, filled: lifted,
+      onTap: () => showCard('lift'),
+      onHold: () => router.push('/more/lifts' as never),
+    });
+  }
+
   // Targets move as the cards fill in; re-measure when the data behind them changes.
   useEffect(() => {
     measureTargets();
@@ -420,6 +474,8 @@ export default function HomeScreen() {
             {line}
           </Text>
         </Animated.View>
+
+        <TodayHand parts={handParts} day={streak} />
 
         <FirstWeekCard onShow={showCard} onLog={() => openLog(next ? { compound: next.compound, dose: next.dose } : null)} />
         <GoalReachedCard />

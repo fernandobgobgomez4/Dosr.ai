@@ -1,0 +1,395 @@
+// The Hand — Home's centerpiece (lab N4F9F5oc9f4Yz2bsEJPJ7o, picked 11-09). One
+// playing card per part the user tracks today: A = dose, K = lift, Q = food,
+// J = water. The pips are the count (filled = logged, outlined = to do) and the
+// exact number sits on the card. A finished part flips face-up; every card
+// face-up is a Royal hand (the day sealed).
+//
+// Tap a card = log one (the caller decides what that means per part). Hold =
+// open that part's page. Built from a list, so 1-4 cards with no empty slots.
+//
+// Motion: cards deal in on mount; a log bumps the card and pops the new pip;
+// a flip lifts the card, bursts its pips and sweeps a shine across it; a Royal
+// hand waves through the cards. Changes made on another screen play when Home
+// is next in focus. Low Power Mode / Reduce Motion keep the flip, drop the rest.
+import React, { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withSpring,
+  withTiming,
+  ZoomIn,
+} from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
+import { useIsFocused } from '@react-navigation/native';
+import { Pressable } from '../Pressable';
+import { useTheme } from '../../lib/ThemeContext';
+import { ACCENTS, fonts, TEXT_SCALE_CAP, type AccentKey } from '../../lib/theme';
+import { haptic } from '../../lib/haptics';
+import { useCalmMotion } from '../../lib/useCalmMotion';
+
+export type HandKey = 'dose' | 'water' | 'food' | 'lift';
+
+export type HandPart = {
+  key: HandKey;
+  label: string;
+  /** Logged so far and the day's goal, in the part's own unit (shown as n/goal). */
+  n: number;
+  goal: number;
+  /** How many pips the card has, and how many are filled (water: oz → glasses). */
+  pips: number;
+  filled: number;
+  onTap: () => void;
+  onHold: () => void;
+};
+
+const RANK: Record<HandKey, string> = { dose: 'A', lift: 'K', food: 'Q', water: 'J' };
+const ORDER: HandKey[] = ['dose', 'lift', 'food', 'water'];
+const COLOR_ORDER: HandKey[] = ['dose', 'water', 'food', 'lift'];
+const ICON: Record<HandKey, { d: string; evenOdd?: boolean }> = {
+  dose: { d: 'M9 2h6v3H9zM7.5 6.5h9v12a3.5 3.5 0 0 1-3.5 3.5h-2a3.5 3.5 0 0 1-3.5-3.5z' },
+  water: { d: 'M12 2.5c3.6 4.4 6.6 8.1 6.6 11.6a6.6 6.6 0 0 1-13.2 0c0-3.5 3-7.2 6.6-11.6z' },
+  food: { d: 'M12 2.8a9.2 9.2 0 1 1 0 18.4a9.2 9.2 0 0 1 0-18.4zm0 4a5.2 5.2 0 1 0 0 10.4a5.2 5.2 0 0 0 0-10.4z', evenOdd: true },
+  lift: { d: 'M1.5 10h2v4h-2zM3.5 6.5h3.5v11H3.5zM17 6.5h3.5v11H17zM20.5 10h2v4h-2zM7 10.8h10v2.4H7z' },
+};
+const TILT: Record<number, number[]> = { 1: [0], 2: [-4, 4], 3: [-6, 0, 6], 4: [-7, -2.5, 2.5, 7] };
+
+/** Part colours: dose = the user's accent, the others the next three accents in order. */
+export function handColors(accentKey: AccentKey): Record<HandKey, string> {
+  const keys = Object.keys(ACCENTS) as AccentKey[];
+  const start = Math.max(0, keys.indexOf(accentKey));
+  const out = {} as Record<HandKey, string>;
+  COLOR_ORDER.forEach((k, i) => {
+    const a = ACCENTS[keys[(start + i) % keys.length]];
+    // Crimson's base is too dark to read on a dark card; its hi is the readable red.
+    out[k] = a.name === 'Crimson' ? a.hi : a.base;
+  });
+  return out;
+}
+
+function Pip({ k, size, filled, color }: { k: HandKey; size: number; filled: boolean; color: string }) {
+  const ic = ICON[k];
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      {filled ? (
+        <Path d={ic.d} fill={color} fillRule={ic.evenOdd ? 'evenodd' : 'nonzero'} />
+      ) : (
+        <Path d={ic.d} fill="none" stroke={color} strokeOpacity={0.38} strokeWidth={1.6} fillRule={ic.evenOdd ? 'evenodd' : 'nonzero'} />
+      )}
+    </Svg>
+  );
+}
+
+/** The burst when a card flips: its own pips fly out and fall away. */
+function Burst({ k, color, count }: { k: HandKey; color: string; count: number }) {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {Array.from({ length: count }, (_, i) => (
+        <Spark key={i} k={k} color={color} angle={(i / count) * Math.PI * 2 + ((i * 37) % 10) / 20} dist={46 + ((i * 53) % 40)} />
+      ))}
+    </View>
+  );
+}
+
+function Spark({ k, color, angle, dist }: { k: HandKey; color: string; angle: number; dist: number }) {
+  const t = useSharedValue(0);
+  useEffect(() => {
+    t.value = withTiming(1, { duration: 950, easing: Easing.out(Easing.cubic) });
+  }, [t]);
+  const size = 8 + (dist % 6);
+  const style = useAnimatedStyle(() => {
+    const x = Math.cos(angle) * dist * t.value;
+    const y = Math.sin(angle) * dist * t.value + 34 * t.value * t.value;
+    return {
+      opacity: t.value < 0.6 ? 1 : 1 - (t.value - 0.6) / 0.4,
+      transform: [{ translateX: x }, { translateY: y }, { scale: 0.4 + 0.6 * Math.min(1, t.value * 2) }, { rotate: `${angle * 90 * t.value}deg` }],
+    };
+  });
+  return (
+    <Animated.View style={[{ position: 'absolute', left: '50%', top: '50%', marginLeft: -size / 2, marginTop: -size / 2 }, style]}>
+      <Pip k={k} size={size} filled color={color} />
+    </Animated.View>
+  );
+}
+
+type CardProps = {
+  part: HandPart;
+  color: string;
+  w: number;
+  h: number;
+  tilt: number;
+  index: number;
+  royal: boolean;
+  royalWave: number;
+  focused: boolean;
+  calm: boolean;
+};
+
+function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm }: CardProps) {
+  const { colors } = useTheme();
+  const done = part.goal > 0 && part.n >= part.goal;
+  const near = !done && part.pips > 1 && part.filled === part.pips - 1;
+
+  // What the card is showing, which only catches up with the data while Home is in focus,
+  // so a part finished on another screen flips when you come back.
+  const shown = useRef({ done, filled: part.filled });
+  const [shownFilled, setShownFilled] = useState(part.filled);
+  const [popFrom, setPopFrom] = useState<number | null>(null);
+  const [burst, setBurst] = useState(0);
+
+  const flip = useSharedValue(done ? 1 : 0);
+  const lift = useSharedValue(0);
+  const scale = useSharedValue(1);
+  const shine = useSharedValue(-1);
+  const deal = useSharedValue(calm ? 1 : 0);
+
+  // Deal in, one card after another, with a tick as each lands.
+  useEffect(() => {
+    if (calm) return;
+    const delay = 120 + index * 110;
+    deal.value = withDelay(delay, withTiming(1, { duration: 520, easing: Easing.bezier(0.2, 0.9, 0.25, 1.12) }));
+    const t = setTimeout(() => haptic('tick'), delay + 420);
+    return () => clearTimeout(t);
+    // Mount only: the deal is the arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!focused) return;
+    const was = shown.current;
+    if (part.filled > was.filled) setPopFrom(was.filled);
+    setShownFilled(part.filled);
+    if (done && !was.done) {
+      // The flip moment: lift out of the hand, flip, burst, shine.
+      haptic('success');
+      flip.value = withTiming(1, { duration: 600, easing: Easing.bezier(0.3, 1.3, 0.5, 1) });
+      if (!calm) {
+        lift.value = withSequence(withTiming(-22, { duration: 260 }), withTiming(-16, { duration: 360 }), withSpring(0, { damping: 12 }));
+        scale.value = withSequence(withTiming(1.16, { duration: 260 }), withTiming(1.12, { duration: 360 }), withSpring(1, { damping: 12 }));
+        shine.value = -1;
+        shine.value = withDelay(350, withTiming(1, { duration: 800 }));
+        setTimeout(() => setBurst((b) => b + 1), 260);
+      }
+    } else if (!done && was.done) {
+      flip.value = withTiming(0, { duration: 400 });
+    } else if (part.filled > was.filled && !calm) {
+      scale.value = withSequence(withTiming(1.06, { duration: 110 }), withTiming(1, { duration: 170 }));
+    }
+    shown.current = { done, filled: part.filled };
+  }, [focused, done, part.filled, calm, flip, lift, scale, shine]);
+
+  // The Royal wave: each card hops in turn and bursts again.
+  useEffect(() => {
+    if (!royalWave || calm) return;
+    const delay = 500 + index * 120;
+    lift.value = withDelay(delay, withSequence(withTiming(-16, { duration: 240 }), withSpring(0, { damping: 9 })));
+    shine.value = -1;
+    shine.value = withDelay(delay, withTiming(1, { duration: 800 }));
+    const t = setTimeout(() => setBurst((b) => b + 1), delay);
+    return () => clearTimeout(t);
+  }, [royalWave, calm, index, lift, shine]);
+
+  const fan = royal ? 1.6 : 1;
+  const outer = useAnimatedStyle(() => ({
+    opacity: deal.value,
+    transform: [
+      { translateX: (1 - deal.value) * (1.5 - index) * 30 },
+      { translateY: (1 - deal.value) * -170 + lift.value + Math.abs(tilt) * (royal ? 1.4 : 0.9) - (royal ? 8 : 0) },
+      { rotate: `${tilt * fan + (1 - deal.value) * -24}deg` },
+      { scale: scale.value * (0.7 + 0.3 * deal.value) },
+    ],
+  }));
+  const front = useAnimatedStyle(() => ({
+    opacity: flip.value < 0.5 ? 1 : 0,
+    transform: [{ perspective: 800 }, { rotateY: `${flip.value * 180}deg` }],
+  }));
+  const back = useAnimatedStyle(() => ({
+    opacity: flip.value >= 0.5 ? 1 : 0,
+    transform: [{ perspective: 800 }, { rotateY: `${180 + flip.value * 180}deg` }],
+  }));
+  const shineStyle = useAnimatedStyle(() => ({
+    opacity: shine.value > -1 && shine.value < 1 ? 1 : 0,
+    transform: [{ translateX: shine.value * w * 1.3 }, { rotate: '20deg' }],
+  }));
+
+  const radius = Math.max(8, Math.round(w * 0.12));
+  const rankSize = Math.round(w * 0.19);
+  const cornerIcon = Math.round(w * 0.11);
+  const labelSize = Math.max(9, Math.round(w * 0.105));
+  const numSize = Math.max(12, Math.round(w * 0.17));
+  const cols = part.pips === 1 ? 1 : part.pips <= 3 ? 1 : part.pips <= 8 ? 2 : 3;
+  const rows = Math.ceil(part.pips / cols);
+  const pipSize = part.pips === 1 ? Math.round(w * 0.42) : Math.round(Math.min(w * 0.19, (h * 0.5) / rows - 3));
+  const corner = (
+    <View style={[styles.corner, { top: 6, left: 7 }]}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: rankSize, lineHeight: rankSize * 1.05, fontFamily: fonts.extrabold, color }}>{RANK[part.key]}</Text>
+      <Pip k={part.key} size={cornerIcon} filled color={color} />
+    </View>
+  );
+  const frame = (c: string) => <View pointerEvents="none" style={[styles.frame, { borderRadius: radius - 4, borderColor: c }]} />;
+
+  return (
+    <Animated.View style={[{ width: w, height: h, zIndex: burst ? 3 : 1 }, outer]}>
+      <Pressable
+        onPress={() => {
+          haptic('light');
+          part.onTap();
+        }}
+        onLongPress={() => {
+          haptic('medium');
+          part.onHold();
+        }}
+        delayLongPress={450}
+        accessibilityRole="button"
+        accessibilityLabel={`${part.label}: ${part.n} of ${part.goal}${done ? ', done' : ''}. Tap to log, hold to open.`}
+        style={{ width: w, height: h }}
+      >
+        {/* Face down: plain, its colour creeping into the edge once in play. */}
+        <Animated.View
+          style={[
+            styles.face,
+            front,
+            {
+              borderRadius: radius,
+              backgroundColor: colors.card,
+              borderColor: near ? color : shownFilled > 0 ? `${color}73` : colors.borderHi,
+            },
+          ]}
+        >
+          {frame(shownFilled > 0 && !near ? `${color}2e` : colors.border)}
+          {corner}
+          <View style={[styles.pips, { top: Math.round(h * 0.17), height: Math.round(h * 0.54) }]}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: cols * pipSize + (cols - 1) * Math.round(pipSize * 0.45), columnGap: Math.round(pipSize * 0.45), rowGap: Math.max(2, Math.round(pipSize * 0.22)), justifyContent: 'center' }}>
+              {Array.from({ length: part.pips }, (_, i) => {
+                const on = i < shownFilled;
+                const pop = on && popFrom != null && i >= popFrom;
+                return (
+                  <Animated.View key={`${i}${on ? 'f' : 'e'}`} entering={pop && !calm ? ZoomIn.springify().damping(9) : undefined}>
+                    <Pip k={part.key} size={pipSize} filled={on} color={color} />
+                  </Animated.View>
+                );
+              })}
+            </View>
+          </View>
+          <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: numSize, fontFamily: fonts.mono, fontWeight: '800', color: colors.white, letterSpacing: -0.4 }}>
+              {Math.round(part.n)}
+              <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{Math.round(part.goal)}</Text>
+            </Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color }]}>{near ? '1 to flip' : part.label}</Text>
+          </View>
+        </Animated.View>
+
+        {/* Face up: its royal face, tinted in its colour, with a foil band. */}
+        <Animated.View style={[styles.face, back, { borderRadius: radius, backgroundColor: colors.card, borderColor: color }]}>
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `${color}2b` }]} />
+          <View pointerEvents="none" style={[styles.foil, { left: w * 0.25, width: w * 0.22, height: h * 1.6, top: -h * 0.3, backgroundColor: 'rgba(255,255,255,0.05)' }]} />
+          <Animated.View pointerEvents="none" style={[styles.foil, { left: w * 0.3, width: w * 0.3, height: h * 1.6, top: -h * 0.3, backgroundColor: 'rgba(255,255,255,0.22)' }, shineStyle]} />
+          {frame(`${color}73`)}
+          {corner}
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.bigRank, { top: Math.round(h * 0.11), fontSize: Math.round(w * 0.6), lineHeight: Math.round(w * 0.66), color }]}>
+            {RANK[part.key]}
+          </Text>
+          <View style={[styles.backIcon, { top: Math.round(h * 0.54) }]}>
+            <Pip k={part.key} size={Math.round(w * 0.19)} filled color={color} />
+          </View>
+          <View style={[styles.readout, { bottom: Math.round(h * 0.09) }]}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: numSize, fontFamily: fonts.mono, fontWeight: '800', color: colors.white, letterSpacing: -0.4 }}>
+              {Math.round(part.goal)}
+              <Text style={{ color: colors.text, fontWeight: '500' }}>/{Math.round(part.goal)}</Text>
+            </Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color: colors.white }]}>{part.label} ✓</Text>
+          </View>
+        </Animated.View>
+      </Pressable>
+      {burst > 0 && <Burst key={burst} k={part.key} color={color} count={royalWave ? 10 : 14} />}
+    </Animated.View>
+  );
+}
+
+export function TodayHand({ parts, day }: { parts: HandPart[]; day: number }) {
+  const { colors, accentKey } = useTheme();
+  const focused = useIsFocused();
+  const calm = useCalmMotion();
+  const [width, setWidth] = useState(0);
+  const palette = handColors(accentKey);
+  const cards = ORDER.map((k) => parts.find((p) => p.key === k)).filter(Boolean) as HandPart[];
+  const royal = cards.length > 1 && cards.every((p) => p.goal > 0 && p.n >= p.goal);
+
+  // The Royal hand plays once, when the last card turns over in front of you.
+  const shownRoyal = useRef(royal);
+  const [wave, setWave] = useState(0);
+  const banner = useSharedValue(royal ? 1 : 0);
+  useEffect(() => {
+    if (!focused) return;
+    if (royal && !shownRoyal.current) {
+      setWave((w) => w + 1);
+      if (!calm) {
+        setTimeout(() => haptic('success'), 450);
+        setTimeout(() => haptic('heavy'), 700);
+        setTimeout(() => haptic('heavy'), 820);
+      }
+      banner.value = 0;
+      banner.value = withDelay(calm ? 0 : 650, withSpring(1, { damping: 10, stiffness: 140 }));
+    } else if (!royal) {
+      banner.value = withTiming(0, { duration: 200 });
+    }
+    shownRoyal.current = royal;
+  }, [royal, focused, calm, banner]);
+  const bannerStyle = useAnimatedStyle(() => ({
+    opacity: Math.min(1, banner.value),
+    transform: [{ scale: 1.8 - 0.8 * banner.value }],
+  }));
+
+  if (!cards.length) return null;
+  const n = cards.length;
+  const w = width ? Math.min(112, Math.floor((Math.min(width, 360) - (n - 1) * 8) / n)) : 0;
+  const h = Math.round(w * 1.5);
+  const tilts = TILT[n] ?? TILT[4];
+
+  return (
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, paddingTop: 14, paddingBottom: 6, minHeight: h + 20 }}>
+        {w > 0 &&
+          cards.map((p, i) => (
+            <HandCard
+              key={p.key}
+              part={p}
+              color={palette[p.key]}
+              w={w}
+              h={h}
+              tilt={tilts[i]}
+              index={i}
+              royal={royal}
+              royalWave={wave}
+              focused={focused}
+              calm={calm}
+            />
+          ))}
+      </View>
+      <Animated.View pointerEvents="none" style={[{ alignItems: 'center', height: royal ? 44 : 0, justifyContent: 'center' }, bannerStyle]}>
+        {royal && (
+          <>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 20, fontFamily: fonts.black, color: colors.white, letterSpacing: -0.2 }}>Royal hand</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.mutedHi }}>{day > 0 ? `Day ${day} sealed` : 'Day sealed'}</Text>
+          </>
+        )}
+      </Animated.View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  face: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderWidth: 1, overflow: 'hidden', backfaceVisibility: 'hidden' },
+  frame: { position: 'absolute', left: 5, top: 5, right: 5, bottom: 5, borderWidth: 1 },
+  corner: { position: 'absolute', alignItems: 'center', zIndex: 2 },
+  pips: { position: 'absolute', left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
+  readout: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  label: { fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1.3, textTransform: 'uppercase', marginTop: 2 },
+  bigRank: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontFamily: fonts.black, letterSpacing: -2 },
+  backIcon: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  foil: { position: 'absolute', transform: [{ rotate: '20deg' }] },
+});
