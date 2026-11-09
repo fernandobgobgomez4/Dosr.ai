@@ -653,7 +653,6 @@ function GramSlider({ grams, max, fill, color, onChange }: { grams: number; max:
           }
         },
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
   const pct = Math.min(1, grams / max);
