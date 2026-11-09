@@ -336,31 +336,14 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
   );
 }
 
-/** The last seven days, a dot for each Royal hand (today on the right). */
-function WeekRow({ sealed, color }: { sealed: string[]; color: string }) {
-  const { colors } = useTheme();
+/** Royal hands in the last seven days, counting today. */
+function weekCount(sealed: string[]) {
   const now = new Date();
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (6 - i));
-    return { key: localDateStr(d), letter: d.toLocaleDateString(undefined, { weekday: 'narrow' }), today: i === 6 };
-  });
-  const count = days.filter((d) => sealed.includes(d.key)).length;
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, marginTop: 6 }}>
-      {days.map((d) => {
-        const on = sealed.includes(d.key);
-        return (
-          <View key={d.key} style={{ alignItems: 'center', gap: 4 }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9.5, fontFamily: fonts.mono, color: d.today ? colors.text : colors.muted }}>{d.letter}</Text>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: on ? color : 'transparent', borderWidth: on ? 0 : 1, borderColor: d.today ? colors.mutedHi : colors.borderHi }} />
-          </View>
-        );
-      })}
-      <Text accessibilityLabel={`${count} royal hands in the last 7 days`} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10.5, fontFamily: fonts.mono, color: colors.mutedHi, marginLeft: 2 }}>
-        {count}/7
-      </Text>
-    </View>
-  );
+  let n = 0;
+  for (let i = 0; i < 7; i++) {
+    if (sealed.includes(localDateStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)))) n++;
+  }
+  return n;
 }
 
 type TodayHandProps = {
@@ -370,7 +353,7 @@ type TodayHandProps = {
   active?: HandKey | null;
   /** The first-week guide pointing at a card. */
   pulse?: { key: HandKey; n: number } | null;
-  /** Days sealed with a Royal hand (YYYY-MM-DD), for the week row. */
+  /** Days sealed with a Royal hand (YYYY-MM-DD), for the banner's weekly count. */
   sealed?: string[];
   /** The tour's Log Dose target: the Ace. */
   doseRef?: React.RefObject<View | null>;
@@ -446,11 +429,10 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
         {royal && (
           <>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 20, fontFamily: fonts.black, color: colors.white, letterSpacing: -0.2 }}>Royal hand</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.mutedHi }}>{day > 0 ? `Day ${day} sealed` : 'Day sealed'}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.mutedHi }}>{[day > 0 ? `Day ${day} sealed` : 'Day sealed', `${Math.max(1, weekCount(sealed))} of 7 this week`].join(' · ')}</Text>
           </>
         )}
       </Animated.View>
-      <WeekRow sealed={sealed} color={colors.em} />
     </View>
   );
 }
