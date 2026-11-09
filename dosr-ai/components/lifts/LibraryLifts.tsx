@@ -8,7 +8,7 @@
 // `id` changes, so the 3D player's WebView (browser start, 600 KB script, WebGL,
 // body model) boots once per Library visit. Later lifts only fetch their motion.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, FlatList, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Animated, BackHandler, Easing, FlatList, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { Pressable } from '../Pressable';
@@ -79,14 +79,6 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
 
   const header = (
     <View style={{ gap: 11, marginBottom: 2 }}>
-      <View>
-        <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 1.1, textTransform: 'uppercase' }}>
-          Reference
-        </Text>
-        <Text style={{ fontSize: 28, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, lineHeight: 30.8, marginTop: 3, letterSpacing: -0.84 }}>
-          Library
-        </Text>
-      </View>
       {switcher}
       <View style={{ position: 'relative' }}>
         <View style={{ position: 'absolute', left: 12, top: 0, bottom: 0, justifyContent: 'center', zIndex: 1 }}>
@@ -113,7 +105,8 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
           }}
         />
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 5, paddingHorizontal: 16 }} keyboardShouldPersistTaps="handled">
+      {/* Wraps instead of scrolling sideways, like the Compounds filters (11-08) */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
         {CATS.map((c) => {
           const active = cat === c.id;
           return (
@@ -137,7 +130,7 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
       <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 0.5, paddingHorizontal: 2 }}>
         {list.length} {list.length === 1 ? 'lift' : 'lifts'}
       </Text>

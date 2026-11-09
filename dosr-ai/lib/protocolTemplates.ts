@@ -1,6 +1,10 @@
 // Pre-built protocol templates surfaced in the Stacks screen. Curated set —
 // distinct from `communityTemplates.ts` (which carries social metadata for the
-// Social → Templates tab). Ported verbatim from App.jsx.txt:2143.
+// Social → Templates tab). Ported from App.jsx.txt:2143.
+//
+// No amounts, ever (11-08, Fernando): a template is compounds + schedule only.
+// The user enters their own dose after adopting it. Never put a dose back in
+// here, it is the "no prescription-drug doses anywhere" rule.
 
 export type ProtocolTemplateItem = { compound: string; dose: string; freq: string };
 
@@ -21,9 +25,9 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     weeks: null,
     desc: 'Standard testosterone replacement with HCG and AI safety net.',
     items: [
-      { compound: 'Testosterone Cypionate', dose: '100mg', freq: '2x weekly' },
-      { compound: 'HCG', dose: '500 IU', freq: '2x weekly' },
-      { compound: 'Anastrozole', dose: '0.25mg', freq: 'As needed' },
+      { compound: 'Testosterone Cypionate', dose: '', freq: '2x weekly' },
+      { compound: 'HCG', dose: '', freq: '2x weekly' },
+      { compound: 'Anastrozole', dose: '', freq: 'As needed' },
     ],
   },
   {
@@ -33,8 +37,8 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     weeks: 6,
     desc: 'BPC-157 + TB-500 protocol for tendon, ligament, and gut healing.',
     items: [
-      { compound: 'BPC-157', dose: '250mcg', freq: '2x daily' },
-      { compound: 'TB-500', dose: '2mg', freq: '2x weekly' },
+      { compound: 'BPC-157', dose: '', freq: '2x daily' },
+      { compound: 'TB-500', dose: '', freq: '2x weekly' },
     ],
   },
   {
@@ -44,9 +48,9 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     weeks: 16,
     desc: 'Standard semaglutide titration for fat loss.',
     items: [
-      { compound: 'Semaglutide', dose: '0.25→2.4mg', freq: 'Weekly (titrated)' },
-      { compound: 'Vitamin B12', dose: '1000mcg', freq: 'Weekly' },
-      { compound: 'Creatine Monohydrate', dose: '5g', freq: 'Daily' },
+      { compound: 'Semaglutide', dose: '', freq: 'Weekly (titrated)' },
+      { compound: 'Vitamin B12', dose: '', freq: 'Weekly' },
+      { compound: 'Creatine Monohydrate', dose: '', freq: 'Daily' },
     ],
   },
   {
@@ -56,10 +60,10 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     weeks: null,
     desc: 'Daily-driver longevity protocol with sleep and mitochondrial support.',
     items: [
-      { compound: 'Rapamycin', dose: '6mg', freq: 'Weekly' },
-      { compound: 'Metformin', dose: '500mg', freq: '2x daily' },
-      { compound: 'NMN', dose: '500mg', freq: 'AM daily' },
-      { compound: 'Epithalon', dose: '10mg', freq: 'Cycled (10 days)' },
+      { compound: 'Rapamycin', dose: '', freq: 'Weekly' },
+      { compound: 'Metformin', dose: '', freq: '2x daily' },
+      { compound: 'NMN', dose: '', freq: 'AM daily' },
+      { compound: 'Epithalon', dose: '', freq: 'Cycled (10 days)' },
     ],
   },
   {
@@ -69,8 +73,8 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     weeks: 12,
     desc: 'Ipamorelin + CJC-1295 no DAC for clean GH pulses 3x daily.',
     items: [
-      { compound: 'Ipamorelin', dose: '200mcg', freq: '3x daily' },
-      { compound: 'CJC-1295 no DAC', dose: '100mcg', freq: '3x daily' },
+      { compound: 'Ipamorelin', dose: '', freq: '3x daily' },
+      { compound: 'CJC-1295 no DAC', dose: '', freq: '3x daily' },
     ],
   },
   {
@@ -80,8 +84,8 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     weeks: 8,
     desc: 'Mild SARM/peptide recomposition stack.',
     items: [
-      { compound: 'Ostarine (MK-2866)', dose: '15mg', freq: 'Daily' },
-      { compound: 'MK-677', dose: '10mg', freq: 'Daily' },
+      { compound: 'Ostarine (MK-2866)', dose: '', freq: 'Daily' },
+      { compound: 'MK-677', dose: '', freq: 'Daily' },
     ],
   },
 ];

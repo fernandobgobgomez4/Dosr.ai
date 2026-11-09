@@ -49,13 +49,14 @@ export type WheelItem = { route: string; l: string; c: string; ic: IconName };
 // (symptoms moved into History as its second tab), Progress -> Cycle (Progress
 // became a tab). Each new wedge keeps the old one's slot so muscle memory holds.
 // Cycle holds slot 6 for Social when it launches (Cycle then moves into Stacks).
+// 11-08: Cycle folded into Stacks; the wedge now opens Stacks in the same slot.
 export const WHEEL_ITEMS: WheelItem[] = [
   { route: 'profile',  l: 'You',      c: '#a78bfa', ic: 'user' },
   { route: 'calc',     l: 'Calc',     c: '#10b981', ic: 'calc' },
   { route: 'history',  l: 'History',  c: '#f59e0b', ic: 'check' },
   { route: 'sites',    l: 'Sites',    c: '#c4b5fd', ic: 'body' },
   { route: 'training', l: 'Lifts',    c: '#22d3ee', ic: 'activity' },
-  { route: 'cycle',    l: 'Cycle',    c: '#34d399', ic: 'rotate' },
+  { route: 'stacks',   l: 'Stacks',   c: '#34d399', ic: 'rotate' },
   { route: 'labs',     l: 'Labs',     c: '#dc2626', ic: 'droplet' },
   { route: 'food',     l: 'Nutrition', c: '#fbbf24', ic: 'flame' },
 ];

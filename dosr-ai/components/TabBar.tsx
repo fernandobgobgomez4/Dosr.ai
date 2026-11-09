@@ -27,7 +27,6 @@ import {
   WHEEL_ITEMS,
   type WheelLayout,
 } from './MoreWheel';
-import { sectorDir, setTransitionDir } from '../lib/transition';
 import { LEARN_TAB, SOCIAL_ENABLED, SOCIAL_PLACEHOLDER } from '../lib/featureFlags';
 import { emitTourEvent, isTourEventsActive } from '../lib/tourEvents';
 import { getTourFlags } from '../lib/tourFlags';
@@ -187,8 +186,6 @@ export function TabBar() {
           emitTourEvent('target:tapped', { id: 'tab:more' });
           return;
         }
-        // The destination flies in from the direction of the wedge picked
-        // (settings = up, history = right, labs = left, etc.).
         const route = WHEEL_ITEMS[s].route;
         const target = `/more/${route}`;
         // From a tab, push: back returns to it. From a tool screen, replace:
@@ -197,8 +194,6 @@ export function TabBar() {
         // Replacing keeps it to the tab + one tool (+ one drill-in such as
         // lifts → lift). Re-picking the open tool doesn't navigate.
         if (pathname !== target) {
-          const d = sectorDir(s);
-          setTransitionDir(d.dx, d.dy);
           if (pathname.startsWith('/more/')) router.replace(target as never);
           else router.push(target as never);
         }

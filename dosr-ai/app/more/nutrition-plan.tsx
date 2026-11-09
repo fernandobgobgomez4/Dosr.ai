@@ -9,9 +9,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRouter } from 'expo-router';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { Pressable } from '../../components/Pressable';
-import { A, BOLD, Bar, Btn, Card, Chev, HeaderA, MONO, SCREEN_PAD, Seg, Stat, Tag, Tile, useKit } from '../../components/nutrition/kit';
+import { A, BOLD, Bar, Btn, Card, Chev, MONO, SCREEN_PAD, Stat, Tag, Tile, useKit } from '../../components/nutrition/kit';
 import { PlateMini, STICKERS, stickerFor } from '../../components/nutrition/plate';
 import { useWinFeedback } from '../../components/winFeedback';
+import { SplitHeader } from '../../components/SplitHeader';
 import { useAppData } from '../../lib/AppDataContext';
 import { PHASES, ZERO, addTotals, totalsOf, useNutrition, type Totals } from '../../lib/nutritionPlan';
 import { recipeTotals, useKitchen, type Planned } from '../../lib/kitchen';
@@ -145,20 +146,17 @@ export default function NutritionPlanScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: 10, paddingBottom: 138, gap: 16 }} showsVerticalScrollIndicator={false}>
-        <HeaderA
+        <SplitHeader
           kicker={kicker}
           title="Nutrition"
           onBack={() => router.back()}
-          right={
-            <Seg
-              options={[
-                { id: 'today', label: 'Today' },
-                { id: 'plan', label: 'Plan' },
-              ]}
-              value="plan"
-              onChange={(v) => v === 'today' && goToday()}
-            />
-          }
+          group="nutrition"
+          options={[
+            { id: 'today', label: 'Today', icon: 'cal' },
+            { id: 'plan', label: 'Plan', icon: 'book' },
+          ]}
+          value="plan"
+          onChange={(v) => v === 'today' && goToday()}
         />
 
         {/* PHASE card */}

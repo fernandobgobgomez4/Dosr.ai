@@ -11,7 +11,7 @@ export const MOTION = {
   // Tween durations (ms).
   duration: {
     fast: 160, // press states, quick fades
-    nav: 230, // screen-viewport slides (tab switches) — short enough that rapid taps rarely interrupt mid-flight
+    nav: 230, // longer UI transitions (screen changes themselves are instant since 11-08)
     base: 320, // standard transitions, entrances
     slow: 520, // deliberate reveals
     count: 600, // number count-ups
