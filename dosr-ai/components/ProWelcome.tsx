@@ -156,7 +156,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
     const monthly = current?.monthly?.product;
     const isAnnual = !!ent && !!annual && ent.productIdentifier === annual.identifier;
     const isMonthly = !!ent && !!monthly && ent.productIdentifier === monthly.identifier;
-    const plan = isMonthly ? 'DOSR Pro Monthly' : 'DOSR Pro Annual';
+    const plan = isMonthly ? 'DOSR-AI Pro Monthly' : 'DOSR-AI Pro Annual';
     const price = isMonthly ? monthly?.priceString : isAnnual ? annual?.priceString : null;
     const per = isMonthly ? '/mo' : '/yr';
     const end = ent?.expirationDate ? dateLabel(new Date(ent.expirationDate)) : null;

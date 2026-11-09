@@ -305,7 +305,7 @@ export default function PlanWeekScreen() {
                 ? { text: 'Eat-out dinner left open', color: A.amber }
                 : { text: d.prep ? 'Rest · prep day' : 'Rest day', color: A.muted };
             const notes: string[] = [];
-            if (hasPre && hasPost) notes.push('Carbs stacked before the game, protein right after.');
+            if (hasPre && hasPost) notes.push('Carbs stacked before your session, protein right after.');
             else if (hasPost) notes.push('Protein right after the session.');
             if (d.eatOut) notes.push(`"Aim ~${fmtCal(openCal)}" is the calorie room left for the restaurant, so you know what to order.`);
             if (used.length) notes.push(`${[...new Set(used)].join(', ')} from your recipes.`);

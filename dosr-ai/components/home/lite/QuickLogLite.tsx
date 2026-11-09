@@ -7,7 +7,7 @@
 import React, { useMemo, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { Pressable } from '../../Pressable';
 import { Icon } from '../../Icon';
 import { A, BOLD, Chip, MONO, NoteBox, Tag, round, useKit } from '../../nutrition/kit';
@@ -35,7 +35,6 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const [edits, setEdits] = useState<Record<number, Partial<Parsed> | null>>({});
-  const [voiceHint, setVoiceHint] = useState(false);
 
   const parsed = useMemo(() => parseQuickLog(text, nutritionCustomFoods), [text, nutritionCustomFoods]);
   const items: Item[] = parsed
@@ -123,24 +122,13 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
             <Circle cx={12} cy={12} r={3.5} />
           </Svg>
         </Mode>
-        <Pressable
-          onPress={() => { haptic('light'); setVoiceHint(true); }}
-          accessibilityRole="button"
-          accessibilityLabel="Say it (voice is coming)"
-          style={{ width: 74, height: 74, borderRadius: 37, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={k.onAccent} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
-            <Rect x={9} y={3} width={6} height={11} rx={3} />
-            <Path d="M5 11a7 7 0 0014 0M12 18v3" />
-          </Svg>
-        </Pressable>
+        {/* Mic hidden until voice ships (11-09): a big button that did nothing. */}
         <Mode label="Scan a barcode" onPress={onScan}>
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={k.white} strokeWidth={2.4} strokeLinecap="round">
             <Path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M8 9v6M12 9v6M16 9v6" />
           </Svg>
         </Mode>
       </View>
-      {voiceHint && <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>Voice is coming</Text>}
 
       {items.length > 0 && (
         <>
