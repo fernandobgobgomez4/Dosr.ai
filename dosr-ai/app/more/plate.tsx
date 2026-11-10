@@ -229,9 +229,11 @@ export default function PlateScreen() {
           </Card>
         </GestureScrollView>
 
-        {/* The bottom panel, peeking: macro buttons and the swipe-up hint */}
+        {/* The bottom panel, peeking: macro buttons and the swipe-up hint. A card of its own that floats
+            clear of the tab bar (11-10, his 11-08 note): it used to sit flush on the bar with no bottom
+            edge, so the two read as one shape running into the Home button. */}
         <GestureDetector gesture={swipeUp}>
-          <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 112, backgroundColor: k.card, borderWidth: 2, borderBottomWidth: 0, borderColor: k.line, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 12, paddingHorizontal: 20, gap: 12 }}>
+          <View style={{ position: 'absolute', left: 12, right: 12, bottom: 10, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: 26, paddingTop: 12, paddingBottom: 14, paddingHorizontal: 16, gap: 12 }}>
             <Pressable onPress={() => setSheet('food')} accessibilityRole="button" accessibilityLabel="Open the food panel" hitSlop={10} feel="none" style={{ alignSelf: 'center' }}>
               <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: k.line }} />
             </Pressable>
