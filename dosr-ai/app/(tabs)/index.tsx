@@ -4,7 +4,7 @@
 // The dose-logging flow, its celebrations and the tour targets (streak, Log
 // Dose, Stacks) are unchanged.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -67,6 +67,10 @@ import { routeFor } from '../../lib/liftLoaders';
 // ── Screen ───────────────────────────────────────────────────────────────────
 // Notification taps already acted on (one launch can replay the same response).
 const HANDLED_TAPS = new Set<string>();
+// The web build has no notifications module: useLastNotificationResponse throws there and took Home
+// down to the error screen (store captures run on web). Picked once per platform, so hook order holds.
+const useLastTap: () => Notifications.NotificationResponse | null | undefined =
+  Platform.OS === 'web' ? () => null : Notifications.useLastNotificationResponse;
 // iOS won't present a modal while another is still dismissing; a lite sheet that hands off to a full one waits this long.
 const MODAL_HANDOFF_MS = 450;
 // A notification tap first brings Home to the front (it may be under another tab or page), then opens its sheet.
@@ -344,7 +348,7 @@ export default function HomeScreen() {
     router.navigate('/' as never);
     scrollRef.current?.scrollTo({ y: 0, animated: true });
   };
-  const lastResponse = Notifications.useLastNotificationResponse();
+  const lastResponse = useLastTap();
   useEffect(() => {
     if (!lastResponse || !dataReady) return;
     const act = lastResponse.actionIdentifier;
