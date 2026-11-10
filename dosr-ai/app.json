@@ -87,7 +87,13 @@
           "microphonePermission": false
         }
       ],
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#34d399"
+        }
+      ],
       "expo-font",
       [
         "expo-alternate-app-icons",

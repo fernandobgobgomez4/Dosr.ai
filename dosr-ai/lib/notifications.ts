@@ -15,7 +15,7 @@
 //     not valid in this version).
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { PREFIX } from './notifyBudget';
+import { PREFIX, look } from './notifyBudget';
 import { NO_STACK_COPY, type PlannedReminder } from './reminderPlan';
 
 // Neutral, emoji-free copy kept as top-level constants so it's trivial to tweak.
@@ -49,7 +49,7 @@ export async function snoozeReminder(): Promise<Date | null> {
     const at = new Date(Date.now() + SNOOZE_MIN * 60_000);
     await Notifications.scheduleNotificationAsync({
       identifier: PREFIX.snooze,
-      content: { title: REMINDER_TITLE, body: REMINDER_BODY, categoryIdentifier: DOSE_CATEGORY },
+      content: look({ title: REMINDER_TITLE, body: REMINDER_BODY, categoryIdentifier: DOSE_CATEGORY }),
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: ANDROID_CHANNEL_ID },
     });
     return at;
@@ -125,7 +125,7 @@ export async function scheduleDailyReminder(
     await ensureAndroidChannel(); // Android: channel must exist before scheduling
     await ensureDoseCategory();
     await Notifications.scheduleNotificationAsync({
-      content: { title: REMINDER_TITLE, body: REMINDER_BODY, categoryIdentifier: DOSE_CATEGORY },
+      content: look({ title: REMINDER_TITLE, body: REMINDER_BODY, categoryIdentifier: DOSE_CATEGORY }),
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
         hour,
@@ -156,7 +156,7 @@ export async function scheduleReminderPlan(
     if (!plan.length) {
       await Notifications.scheduleNotificationAsync({
         identifier: `${PREFIX.dose}daily`,
-        content: { title: NO_STACK_COPY.title, body: NO_STACK_COPY.body },
+        content: look({ title: NO_STACK_COPY.title, body: NO_STACK_COPY.body }),
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: fallback.hour, minute: fallback.minute, channelId: ANDROID_CHANNEL_ID },
       });
       return true;
@@ -164,7 +164,8 @@ export async function scheduleReminderPlan(
     for (const r of plan) {
       await Notifications.scheduleNotificationAsync({
         identifier: r.id,
-        content: { title: r.title, subtitle: r.subtitle, body: r.body, categoryIdentifier: DOSE_CATEGORY },
+        // data.compound: the tap opens Log Dose on the dose this reminder named.
+        content: look({ title: r.title, subtitle: r.subtitle, body: r.body, categoryIdentifier: DOSE_CATEGORY, data: r.compound ? { compound: r.compound } : {} }),
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: ANDROID_CHANNEL_ID },
       });
     }
@@ -204,7 +205,7 @@ export async function scheduleBpReminder(hour: number, minute: number): Promise<
     await ensureAndroidChannel();
     await Notifications.scheduleNotificationAsync({
       identifier: BP_REMINDER_ID,
-      content: { title: 'Blood pressure check', body: 'Sit for two minutes, then take your reading. Tap to log it.' },
+      content: look({ title: 'Blood pressure check', body: 'Sit for two minutes, then take your reading. Tap to log it.' }),
       trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: 1, hour, minute, channelId: ANDROID_CHANNEL_ID },
     });
     return true;

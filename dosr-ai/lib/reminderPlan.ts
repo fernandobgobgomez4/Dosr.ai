@@ -22,6 +22,8 @@ export type PlannedReminder = {
   title: string;
   subtitle?: string;
   body: string;
+  /** The first open compound it names, so a tap opens Log Dose on it (never shown, so Discreet-safe). */
+  compound?: string;
 };
 
 type Copy = { title: string; subtitle?: string; body: string };
@@ -148,10 +150,10 @@ export function planReminders(
     const open = openOn(protocols, doses, at);
     if (!open.length) continue;
     const variant = dayNumber(at);
-    if (at > now) out.push({ id: `dose-${key}`, at, ...dueCopy(open, at, variant, opts.discreet, opts.anchor ?? null) });
+    if (at > now) out.push({ id: `dose-${key}`, at, compound: open[0].compound, ...dueCopy(open, at, variant, opts.discreet, opts.anchor ?? null) });
     const late = new Date(at.getTime() + FOLLOW_UP_MIN * 60000);
     // The follow-up is a nudge, not the reminder they asked for: it respects quiet hours.
-    if (late > now && !isQuietHour(late)) out.push({ id: `dose-late-${key}`, at: late, ...lateCopy(open, at, variant, opts.discreet) });
+    if (late > now && !isQuietHour(late)) out.push({ id: `dose-late-${key}`, at: late, compound: open[0].compound, ...lateCopy(open, at, variant, opts.discreet) });
   }
   return out;
 }

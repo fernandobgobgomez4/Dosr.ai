@@ -9,6 +9,7 @@ import React, { createContext, useCallback, useContext, useMemo } from 'react';
 import { View } from 'react-native';
 import { usePersistentState } from './storage';
 import { setAppIconForAccent } from './appIcon';
+import { setNotifyAccent } from './notifyBudget';
 import {
   C,
   ACCENTS,
@@ -52,6 +53,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<ThemeContextValue>(() => {
     const accent = ACCENTS[accentKey] ?? ACCENTS.emerald;
+    // Notifications wear the accent too. Set while rendering (not in an effect) so it is in place
+    // before any child effect schedules a notification on launch.
+    setNotifyAccent(accent.hi);
     const theme = THEMES[themeKey] ?? THEMES.dark;
     // Resolved palette: base tokens, with theme surfaces and accent-driven
     // emerald tokens overridden.
