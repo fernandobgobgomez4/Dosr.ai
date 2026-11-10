@@ -7,11 +7,19 @@
 // "chicken", "eggs") when word matching alone lands nowhere.
 import { FOOD_DB, OZ_G, portionMult, portionOf, servGrams, type Food } from './foods';
 
-export type Parsed = { text: string; food: Food | null; servings: number; guessedSize: boolean };
+/** unsure: words were said that the picked food doesn't cover ("chicken breast rice" -> Chicken Breast,
+ *  rice dropped), so the row asks to be checked instead of looking certain (voice, 11-10). */
+export type Parsed = { text: string; food: Food | null; servings: number; guessedSize: boolean; unsure?: boolean };
 
 const NUMBER_WORDS: Record<string, number> = {
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, half: 0.5, '½': 0.5, couple: 2, few: 3,
+  // Voice (11-10): speech often spells numbers out ("eight ounces of chicken").
+  seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20, thirty: 30, forty: 40, fifty: 50,
 };
+// Words a recognizer hears for a number ("too eggs", "for eggs"). They count only when no real
+// number is in the chunk and the next word isn't a meal, so "for breakfast" is never 4 of anything.
+const SOUND_ALIKE: Record<string, number> = { to: 2, too: 2, for: 4 };
+const MEAL_WORDS = new Set(['breakfast', 'lunch', 'dinner', 'snack', 'snacks', 'dessert', 'later', 'now', 'today', 'tonight', 'me']);
 // Spoons and cups in teaspoons, so "1 tbsp" of a "2 tbsp" serving is half of it.
 const TSP: Record<string, number> = {
   tsp: 1, tsps: 1, teaspoon: 1, teaspoons: 1,
@@ -23,7 +31,9 @@ const UNITS = new Set([
   'scoop', 'scoops', 'slice', 'slices', 'piece', 'pieces', 'serving', 'servings',
   'can', 'cans', 'bowl', 'bowls', 'handful', 'g', 'gram', 'grams', 'oz', 'ounce', 'ounces', 'medium', 'large', 'small', 'big',
 ]);
-const FILLER = new Set(['of', 'some', 'the', 'my', 'like', 'about', 'around', 'with', 'had', 'ate', 'i']);
+const FILLER = new Set(['of', 'some', 'the', 'my', 'like', 'about', 'around', 'with', 'had', 'ate', 'i',
+  // spoken fillers (voice, 11-10)
+  'um', 'uh', 'umm', 'uhh', 'so', 'then', 'also', 'just', 'and', 'to', 'too', 'for']);
 
 // A period only survives inside a number ("2.5"), so "2 eggs." still finds the eggs.
 const words = (s: string) => s.toLowerCase().replace(/\.(?!\d)/g, ' ').replace(/[^a-z0-9½.\s]/g, ' ').split(/\s+/).filter(Boolean);
@@ -121,6 +131,12 @@ const SYNONYMS: [string, string][] = [
   ['hummus', 'Chickpeas (cooked)'],
 ];
 
+// Synonym words by the food they point at ("hummus" -> Chickpeas is a match on purpose, not a dropped
+// word), and everyday words that never name a food. Used only for the "check this" flag.
+const SYN_FOR = new Map<string, Set<string>>();
+for (const [k, target] of SYNONYMS) for (const w of words(k).map(stem)) SYN_FOR.set(w, (SYN_FOR.get(w) ?? new Set()).add(target.toLowerCase()));
+const NOT_FOOD = new Set(['eat', 'eating', 'have', 'having', 'got', 'drank', 'drink', 'drinking', 'always', 'usually', 'add', 'added', 'another', 'today', 'yesterday', 'also', 'then', 'it', 'was', 'were', 'is', 'a', 'an']);
+
 const USDA_BONUS = 0.15;
 const THRESHOLD = 0.9;
 
@@ -185,7 +201,9 @@ export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
     .map((s) => s.trim())
     .filter(Boolean)
     .map((chunk) => {
-      const ws = words(fractions(chunk));
+      // "way protein" / "a scoop of way": what a recognizer writes for whey.
+      const heard = /\b(protein|scoops?|shake)\b/i.test(chunk) ? chunk.replace(/\bway\b/gi, 'whey') : chunk;
+      const ws = words(fractions(heard));
       let qty: number | null = null;
       let unit: string | null = null;
       const rest: string[] = [];
@@ -194,6 +212,10 @@ export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
         if (num !== undefined && qty === null) qty = num;
         else if (UNITS.has(w) && !unit) unit = w;
         else if (!FILLER.has(w)) rest.push(w);
+      }
+      if (qty === null) {
+        const i = ws.findIndex((w, j) => SOUND_ALIKE[w] !== undefined && j + 1 < ws.length && !MEAL_WORDS.has(ws[j + 1]) && !FILLER.has(ws[j + 1]));
+        if (i >= 0) qty = SOUND_ALIKE[ws[i]];
       }
       const food = bestMatch(rest, foods);
       if (!food) return { text: chunk, food: null, servings: 0, guessedSize: false };
@@ -226,6 +248,14 @@ export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
         servings = n * portionMult(food);
         if (unit && ['medium', 'large', 'small', 'big', 'handful', 'bowl', 'bowls', 'scoop', 'scoops'].includes(unit) && !/whey|protein/i.test(food.name)) guessedSize = true;
       }
-      return { text: chunk, food, servings, guessedSize };
+      // Said words the food doesn't cover (meal words and plain synonyms aside) make the row "check this".
+      const named = new Set(words(food.name).map(stem));
+      const target = food.name.toLowerCase();
+      const unsure = rest.some(
+        (w) =>
+          !MEAL_WORDS.has(w) && !NOT_FOOD.has(w) && NUMBER_WORDS[w] === undefined && !/^\d/.test(w) &&
+          !named.has(stem(w)) && !SYN_FOR.get(stem(w))?.has(target),
+      );
+      return { text: chunk, food, servings, guessedSize, unsure };
     });
 }

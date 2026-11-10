@@ -295,10 +295,10 @@ export default function QuickLogScreen() {
                 const t = food ? totalsOf(food, x.servings) : null;
                 return (
                   <View key={x.i} style={{ marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
-                    {food && (pantry || x.guessedSize) && (
+                    {food && (pantry || x.guessedSize || x.unsure) && (
                       <Tag
-                        text={x.guessedSize ? 'guessed size · tap' : 'from pantry'}
-                        color={x.guessedSize ? A.amber : k.accent}
+                        text={x.unsure ? 'check this · tap' : x.guessedSize ? 'guessed size · tap' : 'from pantry'}
+                        color={x.unsure || x.guessedSize ? A.amber : k.accent}
                         textColor={A.ink}
                         style={{ position: 'absolute', top: -12, right: 12, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 7 }}
                       />
@@ -405,7 +405,7 @@ export default function QuickLogScreen() {
           addLabel="Use this"
           onClose={() => setSwap(null)}
           onAdd={(food, servings) => {
-            setEdits((e) => ({ ...e, [swap]: { food, servings, guessedSize: false } }));
+            setEdits((e) => ({ ...e, [swap]: { food, servings, guessedSize: false, unsure: false } }));
             setSwap(null);
           }}
         />
