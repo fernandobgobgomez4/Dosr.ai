@@ -6,7 +6,8 @@
 // foods and guesses grams; that comes back as a line of text and goes through
 // the same matcher, so the user sees and fixes it like anything typed. Scan
 // opens the food panel's barcode scanner and appends the food as an item.
-// Voice is on hold (Fernando): the mic only says so.
+// Say it (11-10): the mic dictates into the same text box (lib/voice.ts), so voice goes through the
+// same matcher as typing and nothing extra goes to the AI.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -28,6 +29,8 @@ import { useAppData } from '../../lib/AppDataContext';
 import { useKitchen } from '../../lib/kitchen';
 import type { Food } from '../../lib/foods';
 import { parseQuickLog, type Parsed } from '../../lib/quickParse';
+import { useDictation } from '../../lib/voice';
+import { VoiceButton, VoiceStatus } from '../../components/nutrition/VoiceButton';
 import { MACROS, ZERO, addTotals, dominantMacro, timeLabel, totalsOf, useNutrition, type MealState } from '../../lib/nutritionPlan';
 import { fonts } from '../../lib/theme';
 
@@ -106,7 +109,11 @@ export default function QuickLogScreen() {
   const [swap, setSwap] = useState<number | null>(null);
   const [scan, setScan] = useState(false);
   const [snap, setSnap] = useState<'idle' | 'busy' | { error: string; paywall?: boolean } | 'done'>('idle');
-  // Voice is on hold: the mic only says "coming".
+  // Say it: what you say lands in the box after anything already typed, live, and parses like typing.
+  const voice = useDictation((t) => {
+    setText(t.slice(0, 1000));
+    setEdits({});
+  });
 
   // Camera first; no camera permission falls back to the photo library.
   const snapIt = async () => {
@@ -260,11 +267,12 @@ export default function QuickLogScreen() {
             <ModeSquare label="Snap it: take a photo of your food" onPress={() => void snapIt()}>
               {snap === 'busy' ? <ActivityIndicator size="small" color={k.white} /> : <SnapIcon color={k.white} />}
             </ModeSquare>
-            {/* Mic hidden until voice ships (11-09): a big button that did nothing. */}
+            {voice.available && <VoiceButton listening={voice.listening} onPress={() => (voice.listening ? voice.stop() : void voice.start(text))} />}
             <ModeSquare label="Scan a barcode" onPress={() => setScan(true)}>
               <ScanIcon color={k.white} />
             </ModeSquare>
           </View>
+          <VoiceStatus listening={voice.listening} error={voice.error} />
           {snap === 'busy' && <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>Looking…</Text>}
           {snap === 'done' && <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>From your photo. Sizes are estimates, so check them.</Text>}
           {typeof snap === 'object' && (

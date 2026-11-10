@@ -84,7 +84,7 @@
         {
           "photosPermission": "DOSR-AI accesses your photos so you can add progress photos, avatars, and upload a lab report to scan.",
           "cameraPermission": "DOSR-AI uses the camera to scan food barcodes, take progress photos, and scan a bloodwork/lab report.",
-          "microphonePermission": false
+          "microphonePermission": "DOSR-AI uses the microphone only when you tap the mic in Quick log, to hear what you ate."
         }
       ],
       [
@@ -140,7 +140,14 @@
         }
         ]
       ],
-      ["expo-audio", { "microphonePermission": false, "recordAudioAndroid": false }]
+      ["expo-audio", { "microphonePermission": "DOSR-AI uses the microphone only when you tap the mic in Quick log, to hear what you ate.", "recordAudioAndroid": false }],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "DOSR-AI uses the microphone only when you tap the mic in Quick log, to hear what you ate.",
+          "speechRecognitionPermission": "DOSR-AI turns what you say in Quick log into text, so it can find the foods and log them."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

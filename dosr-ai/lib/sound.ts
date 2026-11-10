@@ -36,6 +36,12 @@ function init() {
   setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => {});
 }
 
+/** Put the sound session back after something else took it over (voice dictation switches the phone to
+ *  record mode; without this the panda would ignore the silent switch afterwards). */
+export function restoreSoundMode() {
+  setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => {});
+}
+
 export function playSound(name: SoundName) {
   if (!enabled) return;
   const now = Date.now();
