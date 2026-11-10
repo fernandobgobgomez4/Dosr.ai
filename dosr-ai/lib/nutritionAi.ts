@@ -26,7 +26,7 @@ export const AI_FAIL_TEXT: Record<AiFail, string> = {
 
 async function call<T>(body: Record<string, unknown>): Promise<AiResult<T>> {
   try {
-    const { data, error } = await supabase.functions.invoke('nutrition-ai', { body });
+    const { data, error } = await supabase.functions.invoke('nutrition-ai', { body, timeout: 45_000 }); // no endless 'Looking…' on a dead connection
     if (error) {
       console.warn('[nutritionAi] function error:', error.message);
       return { ok: false, reason: 'unavailable' };

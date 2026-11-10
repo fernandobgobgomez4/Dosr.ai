@@ -45,7 +45,7 @@ export async function redeemInviteCode(code: string): Promise<{ result: RedeemRe
 
 async function call(body: Record<string, unknown>): Promise<{ status: ReferralStatus | null; redeem?: string }> {
   try {
-    const { data, error } = await supabase.functions.invoke('referrals', { body });
+    const { data, error } = await supabase.functions.invoke('referrals', { body, timeout: 15_000 });
     if (error) {
       console.warn('[referrals] function error:', error.message);
       return { status: null };

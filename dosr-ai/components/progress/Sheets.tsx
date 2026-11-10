@@ -16,6 +16,7 @@ import { FEEL_LABEL, SIGNAL_INFO, type SignalId, BLADE_BLURB } from '../../lib/p
 import { BLADE_ORDER, type CheckIn, type Feel } from '../../lib/progress/score';
 import { useBodyMeasures } from '../../lib/progress/checkins';
 import { BladeGlyph, BLADE_NAME } from './Shutter';
+import { commaToDot, parseNum } from '../../lib/numericField';
 
 const LB = 2.20462;
 
@@ -81,7 +82,7 @@ function Field({ label, unit, value, onChange, placeholder }: { label: string; u
       <View style={[s.input, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <TextInput
           value={value}
-          onChangeText={(t) => onChange(t.replace(/[^0-9.]/g, '').slice(0, 6))}
+          onChangeText={(t) => onChange(commaToDot(t).replace(/[^0-9.]/g, '').slice(0, 6))}
           keyboardType="decimal-pad"
           placeholder={placeholder}
           placeholderTextColor={colors.muted}
@@ -117,8 +118,8 @@ export function CheckInSheet({ last, onSave, onClose }: { last?: CheckIn; onSave
   const today = localDateStr();
   const lastKg = weights.length ? weights[weights.length - 1].kg : null;
 
-  const kg = parseFloat(w) > 0 ? (imp ? parseFloat(w) / LB : parseFloat(w)) : null;
-  const waistNum = parseFloat(waist) > 0 ? (imp ? parseFloat(waist) : parseFloat(waist) / 2.54) : null;
+  const kg = parseNum(w) > 0 ? (imp ? parseNum(w) / LB : parseNum(w)) : null;
+  const waistNum = parseNum(waist) > 0 ? (imp ? parseNum(waist) : parseNum(waist) / 2.54) : null;
   const sane = (kg == null || (kg > 25 && kg < 350)) && (waistNum == null || (waistNum > 18 && waistNum < 80));
   const any = kg != null || waistNum != null || feel != null || photoId != null;
 
@@ -180,7 +181,7 @@ export function PastWeighInSheet({ onClose }: { onClose: () => void }) {
   const imp = unitSystem === 'imperial';
   const [date, setDate] = useState(localDateStr());
   const [w, setW] = useState('');
-  const kg = parseFloat(w) > 0 ? (imp ? parseFloat(w) / LB : parseFloat(w)) : null;
+  const kg = parseNum(w) > 0 ? (imp ? parseNum(w) / LB : parseNum(w)) : null;
   const ok = kg != null && kg > 25 && kg < 350;
   return (
     <PSheet title="Add a past weigh-in" sub="It counts on the day you pick. Your trend and score update." onClose={onClose}>
@@ -204,7 +205,7 @@ export function BodyMeasuresSheet({ onClose }: { onClose: () => void }) {
   const show = (v?: number) => (v ? (imp ? v : v * 2.54).toFixed(1) : '');
   const [neck, setNeckTxt] = useState(show(measures.neckIn));
   const [hips, setHipsTxt] = useState(show(measures.hipsIn));
-  const toIn = (t: string) => { const v = parseFloat(t); return v > 0 ? (imp ? v : v / 2.54) : null; };
+  const toIn = (t: string) => { const v = parseNum(t); return v > 0 ? (imp ? v : v / 2.54) : null; };
   const n = toIn(neck), h = toIn(hips);
   const okN = n != null && n > 9 && n < 30;
   const okH = !female || (h != null && h > 25 && h < 80);

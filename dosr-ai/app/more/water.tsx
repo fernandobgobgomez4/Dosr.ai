@@ -37,6 +37,7 @@ import {
   type WaterEntryKind,
 } from '../../lib/water';
 import { fonts } from '../../lib/theme';
+import { parseNum } from '../../lib/numericField';
 
 const timeOf = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
@@ -398,7 +399,7 @@ function CustomSheet({ onClose }: { onClose: () => void }) {
   const [save, setSave] = useState(false);
   const [kind, setKind] = useState<WaterEntryKind>('water');
 
-  const value = parseFloat(text) || 0;
+  const value = parseNum(text) || 0;
   const oz = fromUnit(value, units);
   const other = units === 'oz' ? `${toUnit(oz, 'ml').toLocaleString()} ml` : `${toUnit(oz, 'oz')} oz`;
   const after = totalOz + (kind === 'coffee' ? oz * (plan.coffee === 'full' ? 1 : plan.coffee === 'no' ? 0 : 0.5) : oz);

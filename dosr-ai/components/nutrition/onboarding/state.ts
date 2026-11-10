@@ -13,6 +13,7 @@ import type { ActivityId, Demographics, Gender } from '../../../lib/demographics
 import { DEFAULT_MEALS, type MealKind, type NutritionPlan, type Phase, type PlanMeal, type Training } from '../../../lib/nutritionPlan';
 import type { CoffeeCount, WaterButton } from '../../../lib/water';
 import type { Profile } from '../../../lib/profile';
+import { parseNum } from '../../../lib/numericField';
 
 export const ONBOARDED_KEY = 'nutritionOnboarded_v1';
 /** The answers themselves, kept so the plan builder and fill-ins can read the notes later. */
@@ -149,7 +150,7 @@ export function initialAnswers(opts: {
 
 // ── Answers → the app ────────────────────────────────────────────────────────
 export const weightKgOf = (a: Answers, which: 'now' | 'goal') => {
-  const v = parseFloat(which === 'now' ? a.weightNow : a.weightGoal);
+  const v = parseNum(which === 'now' ? a.weightNow : a.weightGoal);
   return v > 0 ? (a.units === 'metric' ? v : v / LB) : null;
 };
 

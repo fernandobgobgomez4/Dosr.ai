@@ -38,6 +38,7 @@ import type { Dose } from '../../lib/streak';
 import { lowVials, nextDue } from '../../lib/stackStats';
 import { RestockLine, SectionRow, StackCard, StacksSummary, TemplateList, stackColor } from '../../components/stacks/StackViews';
 import { CycleSheet, NewStackSheet, StackMenuSheet } from '../../components/stacks/StackSheets';
+import { commaToDot } from '../../lib/numericField';
 
 // Free-tier cap: max stacks (= Protocols) a free user can create; paid = unlimited.
 // (Locked product spec — the same cap is mirrored in app/(tabs)/library.tsx for the
@@ -937,7 +938,7 @@ function CompoundEditRow({
           <TextInput
             maxLength={8}
             value={dose.num}
-            onChangeText={(v) => onUpdate('dose', combineDose(v, dose.unit))}
+            onChangeText={(v) => onUpdate('dose', combineDose(commaToDot(v), dose.unit))}
             placeholder="250"
             placeholderTextColor={colors.muted}
             keyboardType="decimal-pad"

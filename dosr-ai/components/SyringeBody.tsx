@@ -12,6 +12,7 @@ import Svg, { G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { fonts } from '../lib/theme';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
+import { parseNum } from '../lib/numericField';
 
 // `step` is the smallest mark; `mid` and `label` count steps between the longer
 // and the numbered marks.
@@ -106,7 +107,7 @@ export function SyringeBody({ spec, frac, over, fill }: { spec: SyringeSpec; fra
             {/* A number under the stopper's edge would be cut in half; the readout shows it. */}
             {big && Math.abs(x - fx) > 8 && (
               <SvgText x={x} y={SY.top + 25} fontSize={9} fill="#fafafa" fontFamily={fonts.mono} textAnchor="middle">
-                {spec.perMl ? String(Math.round(v)) : String(parseFloat(v.toFixed(2)))}
+                {spec.perMl ? String(Math.round(v)) : String(parseNum(v.toFixed(2)))}
               </SvgText>
             )}
           </G>
@@ -139,9 +140,9 @@ export function useLastDraw(): { spec: SyringeSpec; frac: number; known: boolean
   const [syrId] = usePersistentState<string>(scopedKey('reconSyringe', userId), 'u100');
   const spec = SYRINGES.find((s) => s.id === syrId) ?? SYRINGES[0];
   if (!r) return { spec, frac: 0, known: false };
-  const vialMcg = parseFloat(r.vialSize) * (r.vialUnit === 'mg' ? 1000 : 1);
-  const doseMcg = parseFloat(r.dose) * (r.doseUnit === 'mg' ? 1000 : 1);
-  const bacMl = parseFloat(r.bac);
+  const vialMcg = parseNum(r.vialSize) * (r.vialUnit === 'mg' ? 1000 : 1);
+  const doseMcg = parseNum(r.dose) * (r.doseUnit === 'mg' ? 1000 : 1);
+  const bacMl = parseNum(r.bac);
   const valid = vialMcg > 0 && doseMcg > 0 && bacMl > 0;
   if (!valid) return { spec, frac: 0, known: false };
   const mlDraw = doseMcg / (vialMcg / bacMl);

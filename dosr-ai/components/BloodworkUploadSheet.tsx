@@ -46,6 +46,7 @@ import { Icon } from './Icon';
 import { Mascot } from './Mascot';
 import { Bounce } from './Bounce';
 import { DatePickerField } from './DatePickerField';
+import { parseNum } from '../lib/numericField';
 
 export type BloodworkDraw = {
   id: number;
@@ -91,7 +92,7 @@ function extractFromText(text: string): Record<string, number> {
     for (const p of patterns) {
       const m = text.match(p);
       if (m && m[1]) {
-        const val = parseFloat(m[1]);
+        const val = parseNum(m[1]);
         if (!isNaN(val) && val > 0) {
           found[id] = val;
           break;
@@ -345,7 +346,7 @@ export function BloodworkUploadSheet({
         delete next[id];
         return next;
       }
-      const num = parseFloat(val);
+      const num = parseNum(val);
       return { ...prev, [id]: isNaN(num) ? val : num };
     });
   };
@@ -353,7 +354,7 @@ export function BloodworkUploadSheet({
   const save = () => {
     const numValues: Record<string, number> = {};
     Object.entries(extracted).forEach(([k, v]) => {
-      const n = typeof v === 'number' ? v : parseFloat(String(v));
+      const n = typeof v === 'number' ? v : parseNum(String(v));
       if (!isNaN(n)) numValues[k] = n;
     });
     if (Object.keys(numValues).length === 0) return;
@@ -871,7 +872,7 @@ export function BloodworkUploadSheet({
 
                   <View style={{ gap: 5, marginBottom: 14 }}>
                     {reviewItems.map(({ id, val, m }) => {
-                      const num = typeof val === 'number' ? val : parseFloat(String(val));
+                      const num = typeof val === 'number' ? val : parseNum(String(val));
                       const status = !isNaN(num) ? markerStatus(num, m.range) : null;
                       const sColor =
                         status === 'low' ||
@@ -1104,7 +1105,7 @@ export function BloodworkUploadSheet({
                     {selectedPanel.markers.map((m) => {
                       const v = extracted[m.id];
                       const hasValue = v !== undefined && v !== null && v !== '';
-                      const num = hasValue ? parseFloat(String(v)) : NaN;
+                      const num = hasValue ? parseNum(String(v)) : NaN;
                       const status = !isNaN(num) ? markerStatus(num, m.range) : null;
                       const sColor =
                         status === 'low' ||

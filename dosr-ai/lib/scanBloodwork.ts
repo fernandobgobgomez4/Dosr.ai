@@ -8,6 +8,7 @@
 // manual entry — so the feature degrades gracefully instead of erroring.
 import { supabase } from './supabase';
 import { ALL_MARKERS } from './bloodworkPanels';
+import { parseNum } from './numericField';
 
 export type ScanResult = {
   values: Record<string, number>;
@@ -32,7 +33,7 @@ function coerce(raw: unknown): Record<string, number> {
   const known = new Set(ALL_MARKERS.map((m) => m.id));
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
     if (!known.has(k)) continue;
-    const n = typeof v === 'number' ? v : parseFloat(String(v));
+    const n = typeof v === 'number' ? v : parseNum(String(v));
     if (!isNaN(n) && n > 0) out[k] = n;
   }
   return out;
@@ -51,6 +52,7 @@ export async function scanBloodworkPhoto(
   try {
     const { data, error } = await supabase.functions.invoke('scan-bloodwork', {
       body: { image: base64, mime, markers: MARKER_SPEC },
+      timeout: 60_000, // a lab report read is the slowest call; past this it's a dead connection
     });
     if (error) {
       console.warn('[scanBloodwork] edge function error:', error.message);

@@ -44,6 +44,7 @@ import { DatePickerField } from './DatePickerField';
 import { TimePickerField, nowHHMM } from './TimePickerField';
 import { BodyMap, useSitePositions } from './BodyMap';
 import { rotationNext, rotationSites, useSiteRotation } from '../lib/siteRotation';
+import { commaToDot } from '../lib/numericField';
 
 const UNITS = ['mcg', 'mg', 'g', 'IU', 'mL'];
 const SITE_ROUTES = ['SubQ', 'IM'];
@@ -695,7 +696,8 @@ export function LogModal({
                     value={f.amount}
                     onChangeText={(v) => {
                       setDoseHint('');
-                      set('amount')(v);
+                      // A typed comma is the decimal point ("0,25" = 0.25), saved as a dot.
+                      set('amount')(commaToDot(v));
                     }}
                     placeholder="0"
                     placeholderTextColor={colors.muted}
