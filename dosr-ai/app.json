@@ -21,6 +21,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.dosrai.app",
+      "usesAppleSignIn": true,
       "icon": "./assets/images/icon-ios.png",
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "DOSR-AI accesses your photos so you can add progress photos, avatars, and upload a lab report to scan.",
@@ -87,6 +88,7 @@
           "microphonePermission": false
         }
       ],
+      "expo-apple-authentication",
       "expo-notifications",
       "expo-font",
       [

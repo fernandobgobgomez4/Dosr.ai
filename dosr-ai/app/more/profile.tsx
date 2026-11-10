@@ -59,6 +59,7 @@ import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { Toggle } from '../../components/Toggle';
 import { SOCIAL_ENABLED } from '../../lib/featureFlags';
 import { InviteCard } from '../../components/InviteCard';
+import { signOutSocial } from '../../lib/socialAuth';
 
 // Uppercase card-section label with the short accent rule — the web `label()`
 // helper (App.jsx:2749).
@@ -686,6 +687,9 @@ export default function ProfileScreen() {
     setProfilePic('');
     setUsernameLastChanged(0);
     await supabase.auth.signOut();
+    // Google remembers the last account on the phone; forget it so the next
+    // "Continue with Google" shows the picker. No-op for email and Apple.
+    signOutSocial();
     router.replace('/sign-in');
   };
 
@@ -775,6 +779,7 @@ export default function ProfileScreen() {
       } catch {
         // already signed out / session gone — nothing to do
       }
+      signOutSocial();
 
       setDeleteAccountVisible(false);
       Alert.alert('Account deleted', 'Your account and all associated data have been deleted.');
