@@ -8,9 +8,9 @@ import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
-import { fonts } from '../../lib/theme';
+import { fonts, waterColor } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { WATER, dayFraction, fmt, toUnit, useWater } from '../../lib/water';
+import { dayFraction, fmt, toUnit, useWater } from '../../lib/water';
 
 export function WaterStrip() {
   const router = useRouter();
@@ -42,7 +42,7 @@ export function WaterStrip() {
         <View>
           <Text style={{ fontSize: 12.5, color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>Water</Text>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5, marginTop: 2 }}>
-            <Text style={{ fontSize: 22, fontFamily: fonts.bold, fontWeight: '700', color: WATER, letterSpacing: -0.8 }}>
+            <Text style={{ fontSize: 22, fontFamily: fonts.bold, fontWeight: '700', color: waterColor(), letterSpacing: -0.8 }}>
               {toUnit(totalOz, plan.units).toLocaleString()}
             </Text>
             <Text style={{ fontSize: 12, fontFamily: fonts.mono, color: colors.mutedHi }}>/ {fmt(goalOz, plan.units)}</Text>
@@ -57,7 +57,7 @@ export function WaterStrip() {
       </View>
       <View style={{ height: 18, justifyContent: 'center' }}>
         <View style={{ height: 10, borderRadius: 5, backgroundColor: colors.surface, overflow: 'hidden' }}>
-          <View style={{ width: `${pct * 100}%`, height: '100%', borderRadius: 5, backgroundColor: WATER }} />
+          <View style={{ width: `${pct * 100}%`, height: '100%', borderRadius: 5, backgroundColor: waterColor() }} />
         </View>
         {totalOz < goalOz && pace > 0 && pace < 1 && (
           <View style={{ position: 'absolute', left: `${pace * 100}%`, top: 0, bottom: 0, width: 3, marginLeft: -1.5, borderRadius: 2, backgroundColor: colors.white }} />
@@ -75,7 +75,7 @@ export function WaterStrip() {
             accessibilityLabel={`Log ${b.label}, ${fmt(b.oz, plan.units)}`}
             style={{ flex: 1, height: 40, borderRadius: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: WATER }}>+{fmt(b.oz, plan.units)}</Text>
+            <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: waterColor() }}>+{fmt(b.oz, plan.units)}</Text>
           </Pressable>
         ))}
       </View>

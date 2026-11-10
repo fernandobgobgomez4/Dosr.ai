@@ -14,6 +14,7 @@ import {
   C,
   ACCENTS,
   THEMES,
+  setPartAccent,
   type Accent,
   type AccentKey,
   type Palette,
@@ -56,6 +57,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     // Notifications wear the accent too. Set while rendering (not in an effect) so it is in place
     // before any child effect schedules a notification on launch.
     setNotifyAccent(accent.hi);
+    // Water's colour is read from plain code (lib/water, the nutrition kit); keep it on this accent. Set
+    // while rendering, not in an effect, so it is in place before any child renders.
+    setPartAccent(accentKey);
     const theme = THEMES[themeKey] ?? THEMES.dark;
     // Resolved palette: base tokens, with theme surfaces and accent-driven
     // emerald tokens overridden.

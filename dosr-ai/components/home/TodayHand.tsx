@@ -27,7 +27,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useIsFocused } from '@react-navigation/native';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { ACCENTS, fonts, TEXT_SCALE_CAP, type AccentKey } from '../../lib/theme';
+import { fonts, partColors, TEXT_SCALE_CAP, type AccentKey } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useCalmMotion } from '../../lib/useCalmMotion';
 import { localDateStr } from '../../lib/dates';
@@ -49,7 +49,6 @@ export type HandPart = {
 
 const RANK: Record<HandKey, string> = { dose: 'A', lift: 'K', food: 'Q', water: 'J' };
 const ORDER: HandKey[] = ['dose', 'lift', 'food', 'water'];
-const COLOR_ORDER: HandKey[] = ['dose', 'water', 'food', 'lift'];
 const ICON: Record<HandKey, { d: string; evenOdd?: boolean }> = {
   dose: { d: 'M9 2h6v3H9zM7.5 6.5h9v12a3.5 3.5 0 0 1-3.5 3.5h-2a3.5 3.5 0 0 1-3.5-3.5z' },
   water: { d: 'M12 2.5c3.6 4.4 6.6 8.1 6.6 11.6a6.6 6.6 0 0 1-13.2 0c0-3.5 3-7.2 6.6-11.6z' },
@@ -60,17 +59,10 @@ const ICON: Record<HandKey, { d: string; evenOdd?: boolean }> = {
 const num = (v: number) => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1));
 const TILT: Record<number, number[]> = { 1: [0], 2: [-4, 4], 3: [-6, 0, 6], 4: [-7, -2.5, 2.5, 7] };
 
-/** Part colours: dose = the user's accent, the others the next three accents in order. */
+/** Part colours (11-10, colour lab Rule 1): dose = the user's accent; lift, food and water keep
+    one colour on every screen (lib/theme.ts partColors), stepping aside to Violet when the accent takes theirs. */
 export function handColors(accentKey: AccentKey): Record<HandKey, string> {
-  const keys = Object.keys(ACCENTS) as AccentKey[];
-  const start = Math.max(0, keys.indexOf(accentKey));
-  const out = {} as Record<HandKey, string>;
-  COLOR_ORDER.forEach((k, i) => {
-    const a = ACCENTS[keys[(start + i) % keys.length]];
-    // Crimson's base is too dark to read on a dark card; its hi is the readable red.
-    out[k] = a.name === 'Crimson' ? a.hi : a.base;
-  });
-  return out;
+  return partColors(accentKey);
 }
 
 function Pip({ k, size, filled, color }: { k: HandKey; size: number; filled: boolean; color: string }) {

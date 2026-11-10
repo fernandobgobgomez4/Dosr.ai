@@ -44,7 +44,7 @@ function Legend({ items }: { items: { c: string; l: string; dash?: boolean; holl
 
 // ── Body ─────────────────────────────────────────────────────────────────
 export function BodyChart({ input, goalKg }: { input: ScoreInput; goalKg: number | null }) {
-  const { colors } = useTheme();
+  const { colors, accentKey } = useTheme();
   const { unitSystem } = useAppData();
   const imp = unitSystem === 'imperial';
   const W = useW(), H = 170, pl = 34, pr = 8, pt = 10, pb = 20;
@@ -67,7 +67,7 @@ export function BodyChart({ input, goalKg }: { input: ScoreInput; goalKg: number
   const d0 = days(from), d1 = days(projTo);
   const x = (d: string) => pl + ((days(d) - d0) / (d1 - d0)) * (W - pl - pr);
   const y = (kg: number) => pt + (1 - (kg - lo) / (hi - lo)) * (H - pt - pb);
-  const c = bladeColor('body', colors.em);
+  const c = bladeColor('body', colors.em, accentKey);
   const line = data.pts.map(([d, v], i) => `${i ? 'L' : 'M'}${x(d).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   const show = (kg: number) => (imp ? kg * LB : kg).toFixed(0);
   const ticks = [lo + (hi - lo) * 0.2, lo + (hi - lo) * 0.5, lo + (hi - lo) * 0.8];
@@ -104,10 +104,10 @@ export function BodyChart({ input, goalKg }: { input: ScoreInput; goalKg: number
 
 // ── Strength ─────────────────────────────────────────────────────────────
 export function StrengthChart({ input }: { input: ScoreInput }) {
-  const { colors } = useTheme();
+  const { colors, accentKey } = useTheme();
   const { unitSystem, customExercises } = useAppData();
   const imp = unitSystem === 'imperial';
-  const c = bladeColor('strength', colors.em);
+  const c = bladeColor('strength', colors.em, accentKey);
   const today = input.today!;
   const rows = useMemo(() => {
     const counts = new Map<string, number>();
@@ -159,7 +159,7 @@ export function StrengthChart({ input }: { input: ScoreInput }) {
 
 // ── Fuel ─────────────────────────────────────────────────────────────────
 export function FuelChart({ input }: { input: ScoreInput }) {
-  const { colors } = useTheme();
+  const { colors, accentKey } = useTheme();
   const { nutritionLogs } = useAppData();
   const { findFood } = useNutrition();
   const W = useW(), H = 130, pb = 18, pt = 12;
@@ -170,7 +170,7 @@ export function FuelChart({ input }: { input: ScoreInput }) {
   const max = Math.max(target * 1.3, ...input.fuel.filter((f) => days.includes(f.date)).map((f) => f.protein));
   const bw = (W - 13 * 5) / 14;
   const y = (g: number) => pt + (1 - g / max) * (H - pt - pb);
-  const c = bladeColor('fuel', colors.em);
+  const c = bladeColor('fuel', colors.em, accentKey);
   const split = useMemo(() => {
     let p = 0, cb = 0, f = 0;
     (nutritionLogs || []).forEach((l) => {
@@ -218,8 +218,8 @@ export function FuelChart({ input }: { input: ScoreInput }) {
 
 // ── Recovery ─────────────────────────────────────────────────────────────
 export function RecoveryChart({ input }: { input: ScoreInput }) {
-  const { colors } = useTheme();
-  const c = bladeColor('recovery', colors.em);
+  const { colors, accentKey } = useTheme();
+  const c = bladeColor('recovery', colors.em, accentKey);
   const today = input.today!;
   // 8 weeks, oldest first; each week = the check-in inside it (latest wins).
   const weeks = Array.from({ length: 8 }, (_, i) => {
