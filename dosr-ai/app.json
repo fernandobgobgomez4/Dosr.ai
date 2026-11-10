@@ -52,6 +52,7 @@
     },
     "plugins": [
       "expo-router",
+      "expo-apple-authentication",
       [
         "expo-splash-screen",
         {
@@ -88,7 +89,6 @@
           "microphonePermission": false
         }
       ],
-      "expo-apple-authentication",
       "expo-notifications",
       "expo-font",
       [
