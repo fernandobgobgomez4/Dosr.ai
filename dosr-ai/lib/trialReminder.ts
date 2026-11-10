@@ -8,7 +8,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { ENTITLEMENT_ID, useRevenueCat } from './RevenueCatContext';
-import { PREFIX } from './notifyBudget';
+import { PREFIX, look } from './notifyBudget';
 import { ANDROID_CHANNEL_ID, ensureAndroidChannel, hasNotificationPermission } from './notifications';
 
 export const TRIAL_REMINDER_ID = `${PREFIX.trial}end`;
@@ -43,7 +43,7 @@ export async function scheduleTrialReminder(trialEnd: Date): Promise<boolean> {
     const chargeDay = `${MONTHS[trialEnd.getMonth()]} ${trialEnd.getDate()}`;
     await Notifications.scheduleNotificationAsync({
       identifier: TRIAL_REMINDER_ID,
-      content: { title: TRIAL_REMINDER_TITLE, body: trialReminderBody(chargeDay) },
+      content: look({ title: TRIAL_REMINDER_TITLE, body: trialReminderBody(chargeDay) }),
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: ANDROID_CHANNEL_ID },
     });
     return true;

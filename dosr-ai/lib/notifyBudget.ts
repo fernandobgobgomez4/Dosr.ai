@@ -14,6 +14,15 @@
 // ups, nudges) stays out of quiet hours and inside the budget.
 import * as Notifications from 'expo-notifications';
 
+// Every notification wears the user's accent (11-10). Android tints the small icon and the app name
+// with `color`; iOS always shows the app icon, which already follows the accent (lib/appIcon.ts).
+// ThemeContext keeps this in step with the accent; anything scheduled after a change picks it up.
+let accentHex = '#34d399';
+export const setNotifyAccent = (hex: string) => {
+  accentHex = hex;
+};
+export const look = <T extends Notifications.NotificationContentInput>(content: T): T => ({ ...content, color: accentHex });
+
 export const PREFIX = { dose: 'dose-', snooze: 'dose-snooze', water: 'water-', vial: 'vial-', bp: 'bp-', trial: 'trial-', streak: 'streak-' } as const;
 
 /** App-wide quiet hours: 22:00 → 07:00. Water has its own (user-set) window on top. */
@@ -73,7 +82,7 @@ export function scheduleExtra(day: string, request: Notifications.NotificationRe
         if (EXTRA_RANK[extraPrefix(weakest.identifier)!] >= EXTRA_RANK[mine]) return false;
         await Notifications.cancelScheduledNotificationAsync(weakest.identifier);
       }
-      await Notifications.scheduleNotificationAsync(request);
+      await Notifications.scheduleNotificationAsync({ ...request, content: look(request.content) });
       return true;
     } catch {
       return false;

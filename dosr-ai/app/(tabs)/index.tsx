@@ -69,11 +69,13 @@ import { routeFor } from '../../lib/liftLoaders';
 const HANDLED_TAPS = new Set<string>();
 // iOS won't present a modal while another is still dismissing; a lite sheet that hands off to a full one waits this long.
 const MODAL_HANDOFF_MS = 450;
+// A notification tap first brings Home to the front (it may be under another tab or page), then opens its sheet.
+const NOTIF_OPEN_MS = 350;
 
 export default function HomeScreen() {
   const { colors, accentKey } = useTheme();
   const router = useRouter();
-  const { doses, protocols, customCompounds, customExercises, liftSessions, updateProtocol, unitSystem, machineSetups } = useAppData();
+  const { doses, protocols, customCompounds, customExercises, liftSessions, updateProtocol, unitSystem, machineSetups, hydrated: dataReady } = useAppData();
   const recordDose = useRecordDose();
   const showFirstDosePaywall = useFirstDosePaywall();
   const celebrate = useCelebrate();
@@ -332,11 +334,19 @@ export default function HomeScreen() {
     return true;
   };
 
-  // Tapping a notification: the dose reminder opens Log Dose already filled with the next dose
-  // (from its vial, locked, when there is one) so it's tap + Save; a restock reminder opens My vials.
+  // Tapping a notification lands on the thing it named (11-10, "it takes you to the Ace to log"):
+  // a dose reminder plays the Ace and opens Log Dose on the dose it named (from its vial, locked,
+  // when there is one) so it's tap + Save; water opens the water logger; restock opens My vials;
+  // the streak saver lands on Home, where the Hand shows what's left.
+  // Waits for the app's data on a cold start: tapped from a killed app, the first render has no
+  // doses or stacks yet, and acting then would open nothing (and mark the tap handled).
+  const goHomeTop = () => {
+    router.navigate('/' as never);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  };
   const lastResponse = Notifications.useLastNotificationResponse();
   useEffect(() => {
-    if (!lastResponse) return;
+    if (!lastResponse || !dataReady) return;
     const act = lastResponse.actionIdentifier;
     const n = lastResponse.notification;
     const key = `${n.request.identifier}@${n.date}`;
@@ -354,7 +364,15 @@ export default function HomeScreen() {
       return;
     }
     if (act !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
-    if (id.startsWith('water-')) return;
+    if (id.startsWith(PREFIX.water)) {
+      goHomeTop();
+      setTimeout(() => play('water'), NOTIF_OPEN_MS);
+      return;
+    }
+    if (id.startsWith(PREFIX.streak)) {
+      goHomeTop();
+      return;
+    }
     if (id.startsWith(PREFIX.trial)) {
       // The trial reminder: straight to the store's manage-subscription page.
       Purchases.showManageSubscriptions().catch(() => {});
@@ -368,9 +386,20 @@ export default function HomeScreen() {
       router.push('/more/calc?tab=vials' as never);
       return;
     }
-    if (next) openLog({ compound: next.compound, dose: next.dose });
+    // A dose reminder: the dose it named if that's still open today, else whatever's next.
+    const named = (n.request.content.data as { compound?: string } | null | undefined)?.compound;
+    const target = (named && pendingScheduled.find((s) => s.compound === named)) || next;
+    if (!target) {
+      goHomeTop();
+      return;
+    }
+    goHomeTop();
+    setTimeout(() => {
+      if (!isTourEventsActive()) setPlaying('dose');
+      openLog({ compound: target.compound, dose: target.dose, siteId: target === next ? nextSiteForLog?.id : undefined });
+    }, NOTIF_OPEN_MS);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lastResponse]);
+  }, [lastResponse, dataReady]);
 
   // ── The Hand (Home centerpiece, lab N4F9F5oc9f4Yz2bsEJPJ7o) ─────────────────
   // One card per part this user has today. Tapping a card plays it: the card
