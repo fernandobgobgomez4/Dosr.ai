@@ -12,6 +12,7 @@ import { haptic } from '../../../lib/haptics';
 import { MACROS } from '../../../lib/nutritionPlan';
 import { Frame, Q, type StepProps } from './Frame';
 import { VOICE_READY, type Answers, type DayType, type Goal, type Steps } from './state';
+import { parseNum } from '../../../lib/numericField';
 
 const PROTEIN = MACROS[0].color;
 const CARBS = MACROS[1].color;
@@ -311,7 +312,7 @@ export function BodyStep({ a, set, next, back }: StepProps) {
               set((x) => {
                 if (u === x.units) return x;
                 const conv = (s: string) => {
-                  const v = parseFloat(s);
+                  const v = parseNum(s);
                   return v > 0 ? String(Math.round(u === 'metric' ? v / 2.20462 : v * 2.20462)) : s;
                 };
                 return { ...x, units: u, weightNow: conv(x.weightNow), weightGoal: conv(x.weightGoal) };
@@ -325,7 +326,7 @@ export function BodyStep({ a, set, next, back }: StepProps) {
             FAT,
             icon('M12 3v18M7 7l5-4 5 4M7 17l5 4 5-4'),
             metric ? (
-              num(a.heightCm ? String(Math.round(a.heightCm)) : '', (v) => set((x) => ({ ...x, heightCm: parseFloat(v) > 0 ? parseFloat(v) : null })), 'Height in centimetres')
+              num(a.heightCm ? String(Math.round(a.heightCm)) : '', (v) => set((x) => ({ ...x, heightCm: parseNum(v) > 0 ? parseNum(v) : null })), 'Height in centimetres')
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 2 }}>
                 {num(ft ? String(ft) : '', (v) => setFtIn(parseInt(v, 10) || null, inch), 'Feet', 18)}
@@ -363,7 +364,7 @@ export function BodyStep({ a, set, next, back }: StepProps) {
             <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
               {typingBf ? (
                 <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-                  <TextInput maxLength={8} autoFocus value={a.bodyFat ? String(a.bodyFat) : ''} onChangeText={(v) => set((x) => ({ ...x, bodyFat: Math.min(BF_MAX, parseFloat(v) || 0) || null }))} keyboardType="decimal-pad" style={{ fontSize: 26, ...MONO, color: k.white, padding: 0, minWidth: 40 }} />
+                  <TextInput maxLength={8} autoFocus value={a.bodyFat ? String(a.bodyFat) : ''} onChangeText={(v) => set((x) => ({ ...x, bodyFat: Math.min(BF_MAX, parseNum(v) || 0) || null }))} keyboardType="decimal-pad" style={{ fontSize: 26, ...MONO, color: k.white, padding: 0, minWidth: 40 }} />
                   <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>%</Text>
                 </View>
               ) : (

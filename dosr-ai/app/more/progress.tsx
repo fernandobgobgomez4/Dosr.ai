@@ -61,6 +61,7 @@ import { useAppData } from '../../lib/AppDataContext';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
 import { ThisWeekHero, TrackedPreviewCard } from '../../components/lifts/LiftsOverview';
+import { parseNum } from '../../lib/numericField';
 
 // v-next: flip true once the Social PostComposer is wired so progress photos can
 // be shared (see the TODO in the photo-card footer). Until then the "Share"
@@ -199,7 +200,7 @@ function RepMaxCalc({ weightUnit }: { weightUnit: string }) {
   const [weight, setWeight] = useState('100');
   const [reps, setReps] = useState('5');
 
-  const w = parseFloat(weight) || 0;
+  const w = parseNum(weight) || 0;
   const r = parseInt(reps, 10) || 0;
 
   const epley1RM = r >= 1 ? w * (1 + r / 30) : 0;
@@ -474,7 +475,7 @@ function WeightSheet({
   // Defaults to today, but the user can edit it to log a past day.
   const [date, setDate] = useState(todayStr());
 
-  const parsed = parseFloat(draft);
+  const parsed = parseNum(draft);
   const valid = !isNaN(parsed) && parsed > 0;
   const submit = () => {
     if (!valid) return;
@@ -724,10 +725,10 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
   };
 
   const submitWeight = (raw: string, dateStr: string) => {
-    const v = parseFloat(raw);
+    const v = parseNum(raw);
     if (!isNaN(v) && v > 0) {
       const kg = isImperial ? lbToKg(v) : v;
-      logWeight(parseFloat(kg.toFixed(2)), dateStr || today);
+      logWeight(parseNum(kg.toFixed(2)), dateStr || today);
       setShowWeightModal(false);
     }
   };

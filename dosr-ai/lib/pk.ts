@@ -5,6 +5,7 @@ import type { Dose } from './streak';
 import type { Protocol, ProtocolItem } from './AppDataContext';
 import { LIBRARY } from './compounds';
 import { localDateStr } from './dates';
+import { parseNum } from './numericField';
 
 // ── Parsers ──────────────────────────────────────────────────────────────────
 // Half-life strings: "~4h", "~30min", "~8d", "~13h", "~2wk" → hours.
@@ -12,7 +13,7 @@ export function parseHalfLife(str: string | undefined | null): number | null {
   if (!str) return null;
   const m = str.match(/(\d+(?:\.\d+)?)\s*(min|h|d|wk)/i);
   if (!m) return null;
-  const n = parseFloat(m[1]);
+  const n = parseNum(m[1]);
   const unit = m[2].toLowerCase();
   if (unit === 'min') return n / 60;
   if (unit === 'h') return n;
@@ -23,7 +24,7 @@ export function parseHalfLife(str: string | undefined | null): number | null {
 
 // Dose amount (e.g. "250", "mcg") → mg. IU uses a rough placeholder.
 export function parseDoseToMg(amount: string | number, unit: string): number | null {
-  const n = typeof amount === 'number' ? amount : parseFloat(amount);
+  const n = typeof amount === 'number' ? amount : parseNum(amount);
   if (isNaN(n)) return null;
   const u = (unit || 'mg').toLowerCase();
   if (u === 'mcg') return n / 1000;

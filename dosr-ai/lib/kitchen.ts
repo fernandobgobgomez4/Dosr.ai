@@ -17,6 +17,7 @@ import { scopedKey, useLocalUserId } from './localUserId';
 import { useAppData } from './AppDataContext';
 import { FOOD_DB, type Food } from './foods';
 import { ZERO, addTotals, dominantMacro, totalsOf, type Totals } from './nutritionPlan';
+import { localDateStr } from './dates';
 
 export type Shelf = 'protein' | 'carbs' | 'fats' | 'veg';
 export const SHELVES: { id: Shelf; l: string }[] = [
@@ -292,7 +293,7 @@ export function useKitchen() {
     (days: Planned) =>
       setK((s) => {
         // Keep the last week and everything ahead; older days are history nobody reads.
-        const cutoff = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
+        const cutoff = localDateStr(new Date(Date.now() - 7 * 86_400_000)); // local day, not UTC
         const merged: Planned = { ...(s.planned ?? {}), ...days };
         for (const d of Object.keys(merged)) if (d < cutoff) delete merged[d];
         return { ...s, planned: merged };

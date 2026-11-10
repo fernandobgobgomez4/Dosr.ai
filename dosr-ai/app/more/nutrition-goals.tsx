@@ -21,6 +21,7 @@ import { useAppData } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
 import { MACROS, MEAL_TEMPLATES, PHASES, dayTargets, isTrainingDay, mealTargets, toMinutes, useNutrition, type NutritionPlan, type PlanMeal } from '../../lib/nutritionPlan';
 import { fonts } from '../../lib/theme';
+import { parseNum } from '../../lib/numericField';
 
 const LB = 2.20462;
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -231,7 +232,7 @@ export default function NutritionGoalsScreen() {
                         value={goalText}
                         onChangeText={(v) => {
                           setGoalText(v);
-                          const num = parseFloat(v);
+                          const num = parseNum(v);
                           set((d) => ({ ...d, goalWeightKg: num > 0 ? (metric ? num : num / LB) : null }));
                         }}
                         placeholder={w(demo?.weightKg) ? String(w(demo?.weightKg)) : unit}

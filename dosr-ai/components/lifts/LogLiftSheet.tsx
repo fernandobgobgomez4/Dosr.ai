@@ -42,6 +42,7 @@ import { DumbbellLoader } from './DumbbellLoader';
 import { HornLoader } from './HornLoader';
 import { MachineDrawing } from './MachineDrawing';
 import { StackLoader, STACK_STEPS, stackFor } from './StackLoader';
+import { parseNum } from '../../lib/numericField';
 
 const kgToLb = (kg: number) => kg * 2.20462;
 const lbToKg = (lb: number) => lb / 2.20462;
@@ -413,7 +414,7 @@ export function LogLiftSheet({
     return remainder > 0.001 ? null : p.map((w) => ({ id: plateId.current++, w }));
   };
   const startEx = initial?.exerciseId ?? exerciseId;
-  const startW = parseFloat(firstSeed.weight) || 0;
+  const startW = parseNum(firstSeed.weight) || 0;
   const [bar, setBar] = useState(() => barFor(startEx));
   const [plates, setPlates] = useState<LoadedPlate[]>(
     () => (startW > 0 ? asPlates(startW, barFor(startEx)) : null) ?? [],
@@ -526,9 +527,9 @@ export function LogLiftSheet({
     if (!initial && sets.length === 0) {
       const s = seed(id);
       setReps(s.reps);
-      applyWeight(parseFloat(s.weight) || 0, id, b);
+      applyWeight(parseNum(s.weight) || 0, id, b);
     } else {
-      applyWeight(onBar ? barbellTotal(bar, plates.map((p) => p.w)) : parseFloat(weightText) || 0, id, b);
+      applyWeight(onBar ? barbellTotal(bar, plates.map((p) => p.w)) : parseNum(weightText) || 0, id, b);
     }
   };
 
@@ -551,7 +552,7 @@ export function LogLiftSheet({
           ? bodyWeight != null
             ? Math.max(0, Math.round((bodyWeight - assist) * 100) / 100)
             : NaN
-          : parseFloat(weightText);
+          : parseNum(weightText);
   const builderOk =
     reps > 0 &&
     (onBar || onStack || onHorn || onAssist ? builderWeight > 0 : isBodyweight ? weightText.trim() === '' || !isNaN(builderWeight) : builderWeight > 0);
@@ -621,9 +622,9 @@ export function LogLiftSheet({
   // "Save" never silently drops what's on screen.
   const toSave = sets.length > 0 ? sets : builderOk ? [builderSet] : [];
   const validSets: LiftSet[] = toSave.map((x) => ({
-    weight: parseFloat(toKg(x.weight).toFixed(2)),
+    weight: parseNum(toKg(x.weight).toFixed(2)),
     reps: x.reps,
-    ...(x.assist != null ? { assist: parseFloat(toKg(x.assist).toFixed(2)) } : {}),
+    ...(x.assist != null ? { assist: parseNum(toKg(x.assist).toFixed(2)) } : {}),
   }));
   const canSave = validSets.length > 0;
   const previewBest = sessionBest1RM(validSets);
@@ -657,7 +658,7 @@ export function LogLiftSheet({
     // A body weight typed into the assisted loader is a real reading: it goes
     // into the Body log for the session's date (one entry per day).
     if (onAssist && bwTyped != null) {
-      const kg = parseFloat(toKg(bwTyped).toFixed(2));
+      const kg = parseNum(toKg(bwTyped).toFixed(2));
       setWeights((prev) => [...prev.filter((w) => w.date !== date), { date, kg }].sort((a, b) => a.date.localeCompare(b.date)));
     }
     onSave({ date, exerciseId, sets: validSets, notes });
@@ -1214,7 +1215,7 @@ export function LogLiftSheet({
                       ) : (
                         <DumbbellLoader
                           unit={unitP}
-                          weight={parseFloat(weightText) || 0}
+                          weight={parseNum(weightText) || 0}
                           note={noteEl}
                           onChange={(w) => setWeightText(w > 0 ? String(w) : '')}
                         />
@@ -1227,7 +1228,7 @@ export function LogLiftSheet({
                               setWeightText(String(builderWeight));
                               setTyped(true);
                             } else {
-                              applyWeight(parseFloat(weightText) || 0);
+                              applyWeight(parseNum(weightText) || 0);
                             }
                           }}
                           hitSlop={8}
@@ -1305,7 +1306,7 @@ export function LogLiftSheet({
                               setWeightText(String(builderWeight));
                               setTyped(true);
                             } else {
-                              applyWeight(parseFloat(weightText) || 0);
+                              applyWeight(parseNum(weightText) || 0);
                             }
                           }}
                           hitSlop={8}

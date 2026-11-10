@@ -18,6 +18,7 @@ import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, estimate1RM, type LiftSession } from 
 import { summarise } from '../../../lib/liftStats';
 import { barbellTotal, barsFor, plateUnit, splitBarbell } from '../../../lib/plates';
 import { rememberedBar, routeFor } from '../../../lib/liftLoaders';
+import { parseNum } from '../../../lib/numericField';
 
 const lbToKg = (lb: number) => lb / 2.20462;
 const kgToLb = (kg: number) => kg * 2.20462;
@@ -71,7 +72,7 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
   const save = () => {
     const all = sets.length ? sets : weight > 0 || reps > 0 ? [{ weight, reps }] : [];
     if (!all.length) return;
-    const session: Omit<LiftSession, 'id'> = { date: today, exerciseId, sets: all.map((s) => ({ weight: parseFloat(toKg(s.weight).toFixed(2)), reps: s.reps })) };
+    const session: Omit<LiftSession, 'id'> = { date: today, exerciseId, sets: all.map((s) => ({ weight: parseNum(toKg(s.weight).toFixed(2)), reps: s.reps })) };
     const newBest = Math.max(0, ...session.sets.map((s) => estimate1RM(s.weight, s.reps)));
     setLiftSessions((prev) => [...prev, { id: `ls_${Date.now()}`, ...session }].sort((a, b) => a.date.localeCompare(b.date)));
     onClose();

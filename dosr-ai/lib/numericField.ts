@@ -18,6 +18,16 @@ export const FIELD_LIMITS = {
 
 export type FieldUnit = keyof typeof FIELD_LIMITS;
 
+// A typed number, with a comma accepted as the decimal point (11-10 audit): much of the world's
+// decimal keypad types "2,5", and parseFloat("2,5") is 2, which silently dropped the decimal part
+// (a 2.5 mg vial read as 2 mg in the calculator). Same result as parseFloat for anything without
+// a comma; NaN for empty, like parseFloat.
+export const parseNum = (v: string | number | null | undefined): number =>
+  typeof v === 'number' ? v : parseFloat(String(v ?? '').trim().replace(',', '.'));
+
+/** Turn a typed comma into the decimal point, for boxes whose text is saved as typed. */
+export const commaToDot = (t: string) => t.replace(/,/g, '.');
+
 // Digits only — for the integer fields (ft, in, lb).
 export const digitsOnly = (t: string) => t.replace(/[^0-9]/g, '');
 

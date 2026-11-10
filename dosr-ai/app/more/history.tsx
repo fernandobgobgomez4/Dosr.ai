@@ -37,6 +37,7 @@ import { CalendarView } from '../../components/CalendarView';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { DatePickerField } from '../../components/DatePickerField';
 import { TimePickerField } from '../../components/TimePickerField';
+import { commaToDot } from '../../lib/numericField';
 
 type CSVRow = {
   date: string;
@@ -284,7 +285,7 @@ function EditDoseSheet({
                   <TextInput
                     maxLength={8}
                     value={f.amount}
-                    onChangeText={(v) => setF({ ...f, amount: v })}
+                    onChangeText={(v) => setF({ ...f, amount: commaToDot(v) })}
                     keyboardType="decimal-pad"
                     placeholderTextColor={colors.muted}
                     style={IS}

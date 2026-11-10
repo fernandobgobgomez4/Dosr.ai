@@ -97,6 +97,7 @@ async function getCloudCoachReply(
         localDate: localDateStr(),
         timeZone: deviceTimeZone(),
       },
+      timeout: 45_000, // a dead connection falls back like any error instead of 'typing…' forever
     });
     if (error) {
       console.warn('[coach-reply] edge function error:', error.message);

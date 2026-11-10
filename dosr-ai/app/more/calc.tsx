@@ -30,6 +30,7 @@ import { MyVials } from '../../components/MyVials';
 import { SaveVialSheet, type VialDraft } from '../../components/SaveVialSheet';
 import { useVials } from '../../lib/useVials';
 import { wholeDoses } from '../../lib/vials';
+import { parseNum } from '../../lib/numericField';
 
 // Stagger helper for top-level calculator sections. Small delays so the whole
 // reveal lands in well under ~400ms.
@@ -416,9 +417,9 @@ function CostCard({
   // Folded to one line by default (layout A, 10/12): per dose and per month
   // are what people check; the inputs and the other two numbers open on tap.
   const [open, setOpen] = useState(false);
-  const price = parseFloat(cost.price);
-  const dosesPerWeek = parseFloat(cost.perWeek);
-  const cycleWeeks = parseFloat(cost.cycleWeeks);
+  const price = parseNum(cost.price);
+  const dosesPerWeek = parseNum(cost.perWeek);
+  const cycleWeeks = parseNum(cost.cycleWeeks);
   const valid = price > 0 && dosesPerVial > 0;
   const costPerDose = valid ? price / dosesPerVial : 0;
   const costPerWeek = dosesPerWeek > 0 ? costPerDose * dosesPerWeek : 0;
@@ -597,9 +598,9 @@ function ReconCalc({
   const [showSave, setShowSave] = useState(false);
   const set = (k: keyof ReconInputs, v: string) => setR({ ...r, [k]: v });
 
-  const vialMcg = parseFloat(r.vialSize) * (r.vialUnit === 'mg' ? 1000 : 1);
-  const doseMcg = parseFloat(r.dose) * (r.doseUnit === 'mg' ? 1000 : 1);
-  const bacMl = parseFloat(r.bac);
+  const vialMcg = parseNum(r.vialSize) * (r.vialUnit === 'mg' ? 1000 : 1);
+  const doseMcg = parseNum(r.dose) * (r.doseUnit === 'mg' ? 1000 : 1);
+  const bacMl = parseNum(r.bac);
   const valid = vialMcg > 0 && doseMcg > 0 && bacMl > 0;
   const concPerMl = valid ? vialMcg / bacMl : 0;
   const mlDraw = valid ? doseMcg / concPerMl : 0;
@@ -870,8 +871,8 @@ function BlendCalc() {
     { n: '', mg: '' },
   ]);
 
-  const bacN = parseFloat(bac);
-  const drawN = parseFloat(draw);
+  const bacN = parseNum(bac);
+  const drawN = parseNum(draw);
   const valid = bacN > 0 && drawN > 0;
 
   const setComp = (i: number, k: 'n' | 'mg', v: string) =>
@@ -885,7 +886,7 @@ function BlendCalc() {
     setComps(padded.map((c) => ({ n: c.n, mg: String(c.mg) })));
   };
 
-  const filled = comps.filter((c) => c.n && parseFloat(c.mg) > 0);
+  const filled = comps.filter((c) => c.n && parseNum(c.mg) > 0);
 
   return (
     <View style={{ gap: 12 }}>
@@ -956,7 +957,7 @@ function BlendCalc() {
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Compounds in vial · up to 4</Text>
         <View style={{ gap: 7 }}>
           {comps.map((c, i) => {
-            const mgN = parseFloat(c.mg);
+            const mgN = parseNum(c.mg);
             const dosePerInjMcg = mgN > 0 && valid ? ((mgN * 1000) / bacN) * drawN : 0;
             const isPrimary = i === 0;
             return (
@@ -1082,7 +1083,7 @@ function BlendCalc() {
           </Text>
           <View style={{ gap: 6 }}>
             {filled.map((c, i) => {
-              const mgN = parseFloat(c.mg);
+              const mgN = parseNum(c.mg);
               const mcg = ((mgN * 1000) / bacN) * drawN;
               const inMg = mcg >= 1000;
               return (
@@ -1124,13 +1125,13 @@ function ConvertCalc() {
 
   const massResult =
     m.val && MASS_CONV[m.from] && MASS_CONV[m.to]
-      ? (parseFloat(m.val) * MASS_CONV[m.from]) / MASS_CONV[m.to]
+      ? (parseNum(m.val) * MASS_CONV[m.from]) / MASS_CONV[m.to]
       : null;
   // WHO standard: 1 mg somatropin = 3 IU exactly (0.333 drifted: 10 mg read 30.03 IU).
-  const hghMg = hgh.from === 'iu' ? parseFloat(hgh.val) / 3 : parseFloat(hgh.val) * 3;
-  const hcgConcPerMl = parseFloat(hcg.vialIU) / parseFloat(hcg.bac);
-  const hcgMl = parseFloat(hcg.dose) / hcgConcPerMl;
-  const insMl = parseFloat(ins.ml);
+  const hghMg = hgh.from === 'iu' ? parseNum(hgh.val) / 3 : parseNum(hgh.val) * 3;
+  const hcgConcPerMl = parseNum(hcg.vialIU) / parseNum(hcg.bac);
+  const hcgMl = parseNum(hcg.dose) / hcgConcPerMl;
+  const insMl = parseNum(ins.ml);
   const insUnits = ins.syr === 'u40' ? insMl * 40 : insMl * 100;
 
   const MODES = [
@@ -1483,12 +1484,12 @@ function PremixCalc({
   });
 
   const factor = (u: string) => (u === 'mg' ? 1000 : u === 'g' ? 1000000 : 1);
-  const concMcgMl = parseFloat(p.conc) * factor(p.concUnit);
-  const doseMcg = parseFloat(p.dose) * factor(p.doseUnit);
+  const concMcgMl = parseNum(p.conc) * factor(p.concUnit);
+  const doseMcg = parseNum(p.dose) * factor(p.doseUnit);
   const mlDraw = doseMcg / concMcgMl;
   const valid = isFinite(mlDraw) && mlDraw > 0;
   const dosesPerVial =
-    parseFloat(p.vialSize) > 0 && mlDraw > 0 ? wholeDoses(parseFloat(p.vialSize), mlDraw) : 0;
+    parseNum(p.vialSize) > 0 && mlDraw > 0 ? wholeDoses(parseNum(p.vialSize), mlDraw) : 0;
 
   const unitOpts = [
     { v: 'mg', l: 'mg' },

@@ -19,6 +19,7 @@ import { MACROS, dominantMacro, macroOf, type Macro, type Totals } from '../../l
 import { recipeTotals, useKitchen, type Recipe } from '../../lib/kitchen';
 import { amountLabel, fillSuggestions, niceNumber } from './amount';
 import { A, BOLD, Btn, IconBtn, Label, MacroDot, MONO, Sheet, Tag, shade, useKit } from './kit';
+import { parseNum } from '../../lib/numericField';
 
 type Props = {
   mealLabel: string;
@@ -548,7 +549,7 @@ function SizeCard({
             autoFocus
             onChangeText={(v) => {
               setTyped(v);
-              const n = parseFloat(v);
+              const n = parseNum(v);
               if (n > 0) onChange(g1 ? n / g1 : n);
             }}
             keyboardType="decimal-pad"

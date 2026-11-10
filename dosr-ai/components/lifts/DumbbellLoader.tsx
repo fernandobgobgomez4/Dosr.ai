@@ -17,6 +17,7 @@ import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import type { PlateUnit } from '../../lib/plates';
 import { LoaderHeader, LoaderPanel, PanelDivider } from './LoaderPanel';
+import { parseNum } from '../../lib/numericField';
 
 // `tier`: the size only steps up every 10 lb / 5 kg, so neighbours look the same.
 const RACK: Record<PlateUnit, { min: number; max: number; step: number; tier: number; big: number }> = {
@@ -110,7 +111,7 @@ export function DumbbellLoader({
             maxLength={8}
             value={weight ? fmt(weight) : ''}
             onChangeText={(t) => {
-              const v = parseFloat(t);
+              const v = parseNum(t);
               onChange(isNaN(v) ? 0 : Math.min(R.max, v));
             }}
             keyboardType="decimal-pad"
