@@ -10,6 +10,7 @@
 # renormalize the entire tree.
 dosr-ai/eas.json          text eol=lf
 dosr-ai/app.json          text eol=lf
+dosr-ai/app.config.js     text eol=lf
 dosr-ai/package.json      text eol=lf
 dosr-ai/package-lock.json text eol=lf
 
