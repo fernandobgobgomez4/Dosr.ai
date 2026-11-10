@@ -19,6 +19,8 @@ import { useWinFeedback } from '../../winFeedback';
 import { haptic } from '../../../lib/haptics';
 import { useAppData } from '../../../lib/AppDataContext';
 import { parseQuickLog, type Parsed } from '../../../lib/quickParse';
+import { useDictation } from '../../../lib/voice';
+import { VoiceButton, VoiceStatus } from '../../nutrition/VoiceButton';
 import { MACROS, ZERO, addTotals, dominantMacro, timeLabel, totalsOf, useNutrition } from '../../../lib/nutritionPlan';
 import { fonts } from '../../../lib/theme';
 
@@ -35,6 +37,11 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const [edits, setEdits] = useState<Record<number, Partial<Parsed> | null>>({});
+  // Say it (11-10): dictates into the box, parsed like typing (lib/voice.ts).
+  const voice = useDictation((t) => {
+    setText(t.slice(0, 1000));
+    setEdits({});
+  });
 
   const parsed = useMemo(() => parseQuickLog(text, nutritionCustomFoods), [text, nutritionCustomFoods]);
   const items: Item[] = parsed
@@ -122,13 +129,14 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
             <Circle cx={12} cy={12} r={3.5} />
           </Svg>
         </Mode>
-        {/* Mic hidden until voice ships (11-09): a big button that did nothing. */}
+        {voice.available && <VoiceButton listening={voice.listening} onPress={() => (voice.listening ? voice.stop() : void voice.start(text))} />}
         <Mode label="Scan a barcode" onPress={onScan}>
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={k.white} strokeWidth={2.4} strokeLinecap="round">
             <Path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M8 9v6M12 9v6M16 9v6" />
           </Svg>
         </Mode>
       </View>
+      <VoiceStatus listening={voice.listening} error={voice.error} />
 
       {items.length > 0 && (
         <>
