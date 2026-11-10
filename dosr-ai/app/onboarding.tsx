@@ -51,6 +51,7 @@ import { LIBRARY } from '../lib/compounds';
 import type { ActivityId, GoalId } from '../lib/demographics';
 import { fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
+import { providerFirstName } from '../lib/socialAuth';
 
 const PANDA = {
   neutral: require('../assets/mascot/peek-neutral.png'),
@@ -137,7 +138,9 @@ export default function Onboarding() {
   const onAccent = 0.2126 * ar + 0.7152 * ag + 0.0722 * ab > 110 ? '#000' : '#fff';
 
   // ── Answers ────────────────────────────────────────────────────────────────
-  const [name, setName] = useState(nickname || '');
+  // An Apple / Google account arrives with the provider's first name (when it
+  // gave one); it only pre-fills the field, they can change or clear it.
+  const [name, setName] = useState(() => nickname || providerFirstName(session?.user?.user_metadata));
   const [focus, setFocus] = useState<Pillar[]>([]);
   const [level, setLevel] = useState<Partial<Record<Pillar, 0 | 1 | 2>>>({});
   const [days, setDays] = useState<number[]>([]);

@@ -2,6 +2,7 @@
 // signInWithPassword authenticates; on success the persisted session lets the
 // startup gate route the user into the app. The four-tab + onboarding flow
 // downstream still keys off the locally-stored username (set during sign-up).
+// Apple / Google sit above the email form (components/SocialSignIn.tsx, 11-10).
 import React, { useState } from 'react';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
@@ -12,6 +13,7 @@ import { haptic } from '../lib/haptics';
 import { supabase } from '../lib/supabase';
 import { DosrLogo } from '../components/Brand';
 import { PrimaryButton, TextField } from '../components/ui';
+import { SocialSignIn } from '../components/SocialSignIn';
 import { fonts } from '../lib/theme';
 import { usePersistentState } from '../lib/storage';
 
@@ -56,6 +58,7 @@ export default function SignIn() {
         </View>
 
         <View style={{ gap: 12 }}>
+          <SocialSignIn mode="sign-in" />
           <TextField
             label="EMAIL"
             value={email}

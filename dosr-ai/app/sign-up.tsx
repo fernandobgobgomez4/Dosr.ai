@@ -7,9 +7,11 @@
 // an agree line on this screen ("Agree and create account", full text a tap
 // away) instead of its own screen before it.
 //
-// The previous provider/OTP picker (Google/Apple/phone) was a visual stub with
-// no real auth. It's replaced here by real email/password sign-up. Wiring the
-// OAuth providers (Google/Apple) is a deliberate later phase.
+// Apple / Google (11-10) sit above the email form: components/SocialSignIn.tsx.
+// They return a session at once (no confirmation email), so none of the
+// pending-signup bookkeeping below applies to them; the gate routes the new
+// account to onboarding. Their invite code can't ride in sign-up metadata
+// (signInWithIdToken takes none), so it is redeemed in-app right after.
 import React, { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -38,7 +40,8 @@ import { getAuthRedirectUri } from '../lib/authDeepLink';
 import { haptic } from '../lib/haptics';
 import { fonts } from '../lib/theme';
 import { DosrLogo } from '../components/Brand';
-import { clearPendingInviteCode, getPendingInviteCode, normalizeInviteCode } from '../lib/referrals';
+import { clearPendingInviteCode, getPendingInviteCode, normalizeInviteCode, redeemInviteCode } from '../lib/referrals';
+import { SocialSignIn } from '../components/SocialSignIn';
 
 // Rotating ring — RN stand-in for the web build's CSS spin loader.
 function Spinner({ size, color }: { size: number; color: string }) {
@@ -138,6 +141,16 @@ export default function SignUp() {
     setDisclaimerAccepted(true);
     haptic('success');
     router.replace('/onboarding');
+  };
+
+  // A provider account files the friend's code through the referrals function
+  // (the same path as entering it in the app later). Fire and forget: getting
+  // in never waits on it. Kept for a retry only if the call never got through.
+  const redeemAfterSocial = () => {
+    if (!inviteCode) return;
+    redeemInviteCode(inviteCode).then(({ result }) => {
+      if (result !== 'offline') clearPendingInviteCode();
+    });
   };
 
   const IS = {
@@ -256,10 +269,13 @@ export default function SignUp() {
                   </Text>
                 </View>
 
+                <View style={{ marginBottom: 18 }}>
+                  <SocialSignIn mode="sign-up" onSignedIn={redeemAfterSocial} />
+                </View>
+
                 <Text style={LS}>Email</Text>
                 <TextInput
                   maxLength={254}
-                  autoFocus
                   autoCapitalize="none"
                   keyboardType="email-address"
                   textContentType="username"
