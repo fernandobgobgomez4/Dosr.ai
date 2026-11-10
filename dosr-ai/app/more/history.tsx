@@ -763,78 +763,80 @@ export default function DoseLogScreen() {
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 138, gap: 13 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
+        {/* Header: back + action on one row, the title centred under them (11-10, like Lifts) */}
+        <View style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
+              <Pressable
+                onPress={() => router.back()}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 10,
+                  backgroundColor: colors.sub,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
+              </Pressable>
+            </View>
             <Pressable
-              onPress={() => router.back()}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
+              onPress={() => {
+                haptic('light');
+                setShowImport(true);
+              }}
               style={{
-                width: 36,
-                height: 36,
-                borderRadius: 10,
-                backgroundColor: colors.sub,
+                backgroundColor: colors.card,
                 borderWidth: 1,
                 borderColor: colors.border,
+                borderRadius: 9,
+                paddingVertical: 12,
+                paddingHorizontal: 16,
+                minHeight: 44,
+                flexDirection: 'row',
                 alignItems: 'center',
-                justifyContent: 'center',
+                gap: 6,
               }}
             >
-              <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
+              <Icon name="plus" size={13} color={colors.text} strokeWidth={2.2} />
+              <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.text, letterSpacing: -0.06 }}>
+                Import CSV
+              </Text>
             </Pressable>
-            <View>
-              <Text
-                style={{
-                  fontSize: 11,
-                  color: colors.mutedHi,
-                  fontWeight: '600',
-                  fontFamily: fonts.semibold,
-                  letterSpacing: 1.1,
-                  textTransform: 'uppercase',
-                }}
-              >
-                History
-              </Text>
-              <Text
-                style={{
-                  fontSize: 28,
-                  fontWeight: '800',
-                  color: colors.white,
-                  fontFamily: fonts.extrabold,
-                  lineHeight: 30.8,
-                  marginTop: 3,
-                  letterSpacing: -0.84,
-                }}
-              >
-                Dose Log
-              </Text>
-            </View>
           </View>
-          <Pressable
-            onPress={() => {
-              haptic('light');
-              setShowImport(true);
-            }}
-            style={{
-              backgroundColor: colors.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: 9,
-              paddingVertical: 12,
-              paddingHorizontal: 16,
-              minHeight: 44,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
-            <Icon name="plus" size={13} color={colors.text} strokeWidth={2.2} />
-            <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.text, letterSpacing: -0.06 }}>
-              Import CSV
+          <View style={{ alignItems: 'center', marginTop: 2 }}>
+            <Text
+              style={{
+                fontSize: 11,
+                color: colors.mutedHi,
+                fontWeight: '600',
+                fontFamily: fonts.semibold,
+                letterSpacing: 1.1,
+                textTransform: 'uppercase',
+              }}
+            >
+              History
             </Text>
-          </Pressable>
+            <Text
+              style={{
+                fontSize: 28,
+                fontWeight: '800',
+                color: colors.white,
+                fontFamily: fonts.extrabold,
+                lineHeight: 30.8,
+                marginTop: 3,
+                letterSpacing: -0.84,
+              }}
+            >
+              Dose Log
+            </Text>
+          </View>
         </View>
 
         <HistorySwitch active="doses" />
