@@ -30,7 +30,7 @@ import type { LiftSession } from '../../lib/lifts';
 type Fix = null | 'weigh' | 'lift' | 'meal' | 'checkin' | 'dose' | 'bp' | 'measures' | 'stats';
 
 export default function BladePage() {
-  const { colors } = useTheme();
+  const { colors, accentKey } = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string }>();
   const id: BladeId = (BLADE_ORDER as readonly string[]).includes(params.id ?? '') ? (params.id as BladeId) : 'body';
@@ -43,7 +43,7 @@ export default function BladePage() {
   const b = P.now.blades.find((x) => x.id === id)!;
   const delta = P.blades[id];
   const on = b.state !== 'off' && b.score != null;
-  const c = bladeColor(id, colors.em);
+  const c = bladeColor(id, colors.em, accentKey);
   const isFocus = P.now.focus === id;
   const word = !on ? 'Not tracked' : b.state === 'stale' ? 'Out of date' : statusWord(b.score!);
   const lastCheck = P.checkins[P.checkins.length - 1];

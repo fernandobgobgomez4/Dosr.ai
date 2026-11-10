@@ -145,9 +145,9 @@ export function ProgressHome() {
 }
 
 function MetricCard({ b, delta, focus, onPress }: { b: BladeResult; delta: number | null | undefined; focus: boolean; onPress: () => void }) {
-  const { colors } = useTheme();
+  const { colors, accentKey } = useTheme();
   const on = b.state !== 'off' && b.score != null;
-  const c = bladeColor(b.id, colors.em);
+  const c = bladeColor(b.id, colors.em, accentKey);
   const word = !on ? 'Not tracked' : b.state === 'stale' ? 'Out of date' : statusWord(b.score!);
   return (
     <Pressable onPress={onPress} style={[st.half, { backgroundColor: colors.card, borderColor: focus ? colors.amberLine : colors.border, alignItems: 'stretch', opacity: on ? 1 : 0.75 }]}>

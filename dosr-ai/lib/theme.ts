@@ -159,6 +159,52 @@ export const MACRO = {
   f: ACCENTS.violet.base,
   fib: ACCENTS.emerald.hi,
 } as const;
+
+// ── Part colours (Fernando 11-10, colour lab WT6m8e6rNsSYh4BCTBD1f5, "Rule 1") ──
+// The accent leads: it is the dose (the Ace), every button, the active tab, Consistency.
+// The other three parts keep one meaning on every screen: lift = Crimson, food = Amber,
+// water = Cyan. When the user's accent IS one of those, that part steps aside to Violet, on
+// every screen at once (a Violet accent collides with none of them, so Violet is always free).
+// Macros (MACRO above) are sub-parts of food and keep their own colours.
+export type PartKey = 'dose' | 'lift' | 'food' | 'water';
+
+/** Which accent each part wears for this user's accent. */
+export function partAccents(accentKey: AccentKey): Record<PartKey, AccentKey> {
+  const key = ACCENTS[accentKey] ? accentKey : 'emerald';
+  const pick = (k: AccentKey) => (k === key ? 'violet' : k);
+  return { dose: key, lift: pick('rose'), food: pick('amber'), water: pick('cyan') };
+}
+
+/** An accent's readable colour on a dark card (Crimson's base is too dark; its hi is the readable red). */
+export const readableAccent = (k: AccentKey) => (k === 'rose' ? ACCENTS.rose.hi : (ACCENTS[k] ?? ACCENTS.emerald).base);
+
+/** The colour each part wears for this user's accent. */
+export function partColors(accentKey: AccentKey): Record<PartKey, string> {
+  const a = partAccents(accentKey);
+  return { dose: readableAccent(a.dose), lift: readableAccent(a.lift), food: readableAccent(a.food), water: readableAccent(a.water) };
+}
+
+/** The Progress shutter's "more serious" version of each accent (his 11-05 call). */
+export const MUTED_ACCENT: Record<AccentKey, string> = {
+  emerald: '#29b387',
+  violet: '#9585e0',
+  cyan: '#2fb4c9',
+  amber: '#d6952e',
+  rose: '#c8443f',
+};
+
+// Water is read from plain (non-hook) code in many places (lib/water, the nutrition kit), so the
+// current water accent lives here. ThemeContext sets it while rendering, before any child reads it.
+let waterAccent: AccentKey = 'cyan';
+export function setPartAccent(accentKey: AccentKey) {
+  waterAccent = partAccents(accentKey).water;
+}
+/** Water's colour right now: Cyan, or Violet for a Cyan-accent user. */
+export const waterColor = () => readableAccent(waterAccent);
+/** Water's colour at an alpha (tints, borders). */
+export const waterTint = (alpha: number) => `rgba(${(ACCENTS[waterAccent] ?? ACCENTS.cyan).rgb},${alpha})`;
+/** Water's darker edge (vessel buttons). */
+export const waterEdge = () => (waterAccent === 'violet' ? '#6d28d9' : '#0e7490');
 export type ThemeKey = keyof typeof THEMES;
 export type Palette = typeof C;
 

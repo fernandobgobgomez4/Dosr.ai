@@ -2,7 +2,7 @@
 // the 44 pt cyan total, the On pace / behind / Goal hit pill, the bar with the
 // pace tick, "One bottle puts you back on pace", the drink buttons with the
 // 4 px edge, and the drinks logged while it's open as undo chips. Each tap logs
-// straight away, the way the Water screen does. Water is always cyan.
+// straight away, the way the Water screen does. Water wears its part colour (Cyan; Violet for a Cyan-accent user).
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';

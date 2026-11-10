@@ -8,12 +8,19 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, G, Line, Path, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { fonts, MUTED_ACCENT, partAccents, type AccentKey } from '../../lib/theme';
 import { BLADE_ORDER, statusWord, type BladeId, type BladeResult } from '../../lib/progress/score';
 
 export const BLADE_NAME: Record<BladeId, string> = { body: 'Body', strength: 'Strength', fuel: 'Fuel', recovery: 'Recovery', consistency: 'Consistency', health: 'Health' };
-/** Muted versions of the app accents (his call 11-05: "like the accent colours, just more serious"). Consistency follows the user's accent. */
-export const bladeColor = (id: BladeId, em: string) => ({ body: '#2fb4c9', strength: '#c8443f', fuel: '#d6952e', recovery: '#9585e0', consistency: em, health: '#b9c0cc' })[id];
+/** Muted versions of the app accents (his call 11-05: "like the accent colours, just more serious"). Consistency follows the user's accent.
+ *  Since 11-10 the blades follow the part-colour rule (lib/theme.ts partAccents): Strength = lift's colour, Fuel = food's,
+ *  Body = water's, so a part reads the same on Home and here. With the default Emerald accent nothing changes. Recovery is
+ *  Violet, or Emerald when Violet is taken (the accent itself, or a part that stepped aside to Violet). */
+export const bladeColor = (id: BladeId, em: string, accentKey: AccentKey) => {
+  const p = partAccents(accentKey);
+  const recovery = p.dose === 'emerald' ? MUTED_ACCENT.violet : MUTED_ACCENT.emerald;
+  return { body: MUTED_ACCENT[p.water], strength: MUTED_ACCENT[p.lift], fuel: MUTED_ACCENT[p.food], recovery, consistency: em, health: '#b9c0cc' }[id];
+};
 
 // Geometry in a 440×330 box (scaled to the screen width). 440 wide, not 400:
 // the side tags ran off the edge ("Consistency", "12 OUT OF DATE", 11-09).
@@ -63,7 +70,7 @@ export function Shutter({
   /** Share card: always dark, and tags hidden unless asked for. */
   card?: { tags: boolean };
 }) {
-  const { colors, themeKey } = useTheme();
+  const { colors, themeKey, accentKey } = useTheme();
   const light = themeKey === 'light' && !card;
   const ink = light ? colors.text : '#fff', base = light ? '#ffffff' : '#0b0b0e';
   const { width } = useWindowDimensions();
@@ -95,7 +102,7 @@ export function Shutter({
         <Circle cx={CX} cy={CY} r={R1 + 7} fill="none" stroke={colors.sub} strokeWidth={1} />
         {BLADE_ORDER.map((id, k) => {
           const b = blades.find((x) => x.id === id)!;
-          const a0 = k * 60, a1 = (k + 1) * 60, c = bladeColor(id, colors.em);
+          const a0 = k * 60, a1 = (k + 1) * 60, c = bladeColor(id, colors.em, accentKey);
           const on = b.state !== 'off' && b.score != null;
           const s = on ? b.score! * p : 0;
           const rf = R0 + (R1 - R0) * (s / 100);
@@ -170,8 +177,8 @@ export function Shutter({
 
 /** A mini shutter with one leaf lit to its score: each metric's own icon. */
 export function BladeGlyph({ id, score, size = 22 }: { id: BladeId; score: number | null; size?: number }) {
-  const { colors } = useTheme();
-  const k = BLADE_ORDER.indexOf(id), c = bladeColor(id, colors.em);
+  const { colors, accentKey } = useTheme();
+  const k = BLADE_ORDER.indexOf(id), c = bladeColor(id, colors.em, accentKey);
   const P = (a: number, r: number): [number, number] => { const t = ((a - 90) * Math.PI) / 180; return [50 + r * Math.cos(t), 50 + r * Math.sin(t)]; };
   const r0 = 15, r1 = 47, skw = 16, gp = 5;
   const sk2 = (r: number) => (skw * (r1 - r)) / (r1 - r0);

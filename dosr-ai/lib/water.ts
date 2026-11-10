@@ -22,9 +22,9 @@ import { localDateStr } from './dates';
 import { useAppData } from './AppDataContext';
 import { rescheduleWaterNudges } from './waterNudges';
 
-export const WATER = '#22d3ee';
-export const WATER_DIM = 'rgba(34,211,238,0.14)';
-export const WATER_LINE = 'rgba(34,211,238,0.32)';
+// Water's colour follows the part-colour rule (lib/theme.ts partColors, 11-10): Cyan, or Violet for a
+// Cyan-accent user. Call waterColor() / waterTint(a) at render time; there is no fixed WATER constant.
+export { waterColor, waterTint } from './theme';
 
 const ML_PER_OZ = 29.5735;
 const LB_PER_KG = 2.20462;

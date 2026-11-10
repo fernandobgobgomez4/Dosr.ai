@@ -20,7 +20,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { Pressable, type PressFeel } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { fonts, waterColor, waterEdge } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { MACROS, type Macro } from '../../lib/nutritionPlan';
 
@@ -38,8 +38,13 @@ export const A = {
   dim: '#52525b',
   white: '#ffffff',
   ink: '#070709',
-  water: '#22d3ee',
-  waterEdge: '#0e7490',
+  // Water follows the part-colour rule (Cyan, or Violet for a Cyan-accent user), read at render time.
+  get water(): string {
+    return waterColor();
+  },
+  get waterEdge(): string {
+    return waterEdge();
+  },
   amber: '#f59e0b',
   red: '#ef4444',
   gray: '#a1a1aa',
