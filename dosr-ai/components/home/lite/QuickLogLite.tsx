@@ -149,8 +149,8 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
             const t = food ? totalsOf(food, x.servings) : null;
             return (
               <View key={x.i} style={{ marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
-                {food && x.guessedSize && (
-                  <Tag text="guessed size" color={A.amber} textColor={A.ink} style={{ position: 'absolute', top: -12, right: 12, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 7 }} />
+                {food && (x.guessedSize || x.unsure) && (
+                  <Tag text={x.unsure ? 'check this' : 'guessed size'} color={A.amber} textColor={A.ink} style={{ position: 'absolute', top: -12, right: 12, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 7 }} />
                 )}
                 {food ? <Sticker id={stickerFor(food)} size={40} /> : <View style={{ width: 40, height: 40 }} />}
                 <View style={{ flex: 1, gap: 3 }}>
