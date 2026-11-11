@@ -611,12 +611,35 @@ export function LogLiftSheet({
     const next = Math.max(0, Math.round(((isNaN(builderWeight) ? 0 : builderWeight) + dir * step) * 100) / 100);
     setWeightText(next > 0 ? String(next) : '');
   };
+  // Tapping a set opens it for editing: the builder loads it, the button turns
+  // into "Update set N", and tapping the same set again lets it go.
+  const [editing, setEditing] = useState<number | null>(null);
   const addSet = () => {
     if (!builderOk) return;
     haptic('light');
+    if (editing != null && editing < sets.length) {
+      const at = editing;
+      setSets((prev) => prev.map((x, idx) => (idx === at ? builderSet : x)));
+      setEditing(null);
+      return;
+    }
     setSets((prev) => [...prev, builderSet]);
   };
-  const removeSet = (i: number) => setSets((prev) => prev.filter((_, idx) => idx !== i));
+  const removeSet = (i: number) => {
+    setSets((prev) => prev.filter((_, idx) => idx !== i));
+    setEditing((e) => (e == null || e === i ? null : e > i ? e - 1 : e));
+  };
+  const tapSet = (i: number) => {
+    if (editing === i) {
+      haptic('tick');
+      setEditing(null);
+      return;
+    }
+    const x = sets[i];
+    if (!x) return;
+    load(x.weight, x.reps, x.assist);
+    setEditing(i);
+  };
 
   // Saving with nothing added but a valid set in the builder logs that set, so
   // "Save" never silently drops what's on screen.
@@ -1482,7 +1505,7 @@ export function LogLiftSheet({
                       }}
                     >
                       {builderOk
-                        ? `Add set · ${onAssist ? `−${assist} assist` : builderSet.weight > 0 ? builderSet.weight : 'bw'} × ${reps}`
+                        ? `${editing != null ? `Update set ${editing + 1}` : 'Add set'} · ${onAssist ? `−${assist} assist` : builderSet.weight > 0 ? builderSet.weight : 'bw'} × ${reps}`
                         : isBodyweight
                           ? 'Add set'
                           : onAssist
@@ -1496,17 +1519,18 @@ export function LogLiftSheet({
                       {setRows.map((x, i) => (
                         <Pressable
                           key={i}
-                          onPress={() => load(x.weight, x.reps, x.assist)}
-                          accessibilityHint="Loads this set into the builder"
+                          onPress={() => tapSet(i)}
+                          accessibilityHint={editing === i ? 'Stops editing this set' : 'Edit this set'}
+                          accessibilityState={{ selected: editing === i }}
                           style={{
                             flexDirection: 'row',
                             alignItems: 'center',
                             gap: 9,
                             minHeight: 42,
-                            backgroundColor: colors.card,
+                            backgroundColor: editing === i ? colors.emDim : colors.card,
                             ...CARD_DEPTH,
                             borderWidth: 1,
-                            borderColor: colors.border,
+                            borderColor: editing === i ? colors.em : colors.border,
                             borderRadius: 10,
                             paddingLeft: 10,
                             paddingRight: 4,

@@ -55,6 +55,9 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
   const [plain, setPlain] = useState(startW);
   const [reps, setReps] = useState(lastTop?.reps ?? 8);
   const [sets, setSets] = useState<{ weight: number; reps: number }[]>([]);
+  // Tapping a set opens it for editing: the bar loads it, the button turns into
+  // "Update set N", and tapping the same set again lets it go.
+  const [editing, setEditing] = useState<number | null>(null);
 
   const weight = onBarLift ? barbellTotal(bar, plates.map((p) => p.w)) : plain;
   const prPace = best > 0 && estimate1RM(toKg(weight), reps) > best;
@@ -191,21 +194,41 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
       <Pressable
         onPress={() => {
           haptic('light');
-          setSets((s) => [...s, { weight, reps }]);
+          if (editing != null && editing < sets.length) {
+            const at = editing;
+            setSets((s) => s.map((x, j) => (j === at ? { weight, reps } : x)));
+            setEditing(null);
+          } else setSets((s) => [...s, { weight, reps }]);
           setNewest(null);
         }}
         accessibilityRole="button"
         style={{ height: 48, borderRadius: 12, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, alignItems: 'center', justifyContent: 'center' }}
       >
-        <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>Add set · {weight || 'bw'} × {reps}</Text>
+        <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>{editing != null ? `Update set ${editing + 1}` : 'Add set'} · {weight || 'bw'} × {reps}</Text>
       </Pressable>
 
       {sets.length > 0 && (
         <View style={{ gap: 6 }}>
           {sets.map((s, i) => {
             const e = estimate1RM(toKg(s.weight), s.reps);
+            const on = editing === i;
             return (
-              <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10 }}>
+              <Pressable
+                key={i}
+                onPress={() => {
+                  if (on) {
+                    haptic('tick');
+                    setEditing(null);
+                    return;
+                  }
+                  load(s.weight, s.reps);
+                  setEditing(i);
+                }}
+                accessibilityRole="button"
+                accessibilityHint={on ? 'Stops editing this set' : 'Edit this set'}
+                accessibilityState={{ selected: on }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: on ? colors.emDim : colors.card, borderWidth: 1, borderColor: on ? colors.em : colors.border, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10 }}
+              >
                 <Text style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.muted, width: 14 }}>{i + 1}</Text>
                 <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>{fmtSet({ weight: toKg(s.weight), reps: s.reps })}</Text>
                 <Text style={{ flex: 1, fontSize: 10.5, fontFamily: fonts.mono, color: colors.mutedHi }}>est. 1RM {shown(e)}</Text>
@@ -214,10 +237,17 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
                     <Text style={{ fontSize: 10, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000' }}>PR</Text>
                   </View>
                 )}
-                <Pressable onPress={() => setSets((all) => all.filter((_, j) => j !== i))} hitSlop={8} accessibilityLabel="Remove set">
+                <Pressable
+                  onPress={() => {
+                    setSets((all) => all.filter((_, j) => j !== i));
+                    setEditing((e) => (e == null || e === i ? null : e > i ? e - 1 : e));
+                  }}
+                  hitSlop={8}
+                  accessibilityLabel="Remove set"
+                >
                   <Text style={{ fontSize: 13, color: colors.muted }}>✕</Text>
                 </Pressable>
-              </View>
+              </Pressable>
             );
           })}
         </View>
