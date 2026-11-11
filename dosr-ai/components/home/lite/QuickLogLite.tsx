@@ -5,7 +5,7 @@
 // tilted plate filling by macro. Snap and Scan hand off to the full tools
 // (camera + AI on Quick log, the barcode panel), since they need their screens.
 import React, { useMemo, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Pressable } from '../../Pressable';
@@ -26,17 +26,36 @@ import { fonts } from '../../../lib/theme';
 
 const clock = (hhmm: string) => timeLabel(hhmm).replace(/[ap]$/, '');
 type Item = Parsed & { i: number };
+// Foods picked from the Recent row sit in the same list as typed ones; their
+// indexes start here so they never collide with the parsed lines' edits.
+const PICK = 1000;
+const RECENT_CHIPS = 12;
 
 export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; onScan: () => void; above?: React.ReactNode }) {
   const k = useKit();
   const router = useRouter();
   const win = useWinFeedback();
   const n = useNutrition();
-  const { nutritionCustomFoods } = useAppData();
+  const { nutritionCustomFoods, nutritionLogs } = useAppData();
   const [meal, setMeal] = useState(currentMeal(n.meals)?.id);
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const [edits, setEdits] = useState<Record<number, Partial<Parsed> | null>>({});
+  // Recent row (11-11): favorites first, then what you logged last, each at the
+  // amount you had last time. Tapping one adds it to the list below; Log saves.
+  const [picked, setPicked] = useState<Parsed[]>([]);
+  const recentRow = useMemo(() => {
+    const lastServings = new Map<string, number>();
+    for (const l of nutritionLogs) if (l.servings > 0) lastServings.set(l.foodId, l.servings);
+    const byId = new Map(n.recentFoods.map((f) => [f.id, f]));
+    const favs = n.favorites.map((id) => byId.get(id)).filter((f): f is NonNullable<typeof f> => !!f);
+    const seen = new Set<string>();
+    return [...favs, ...n.recentFoods]
+      .filter((f) => (seen.has(f.id) ? false : (seen.add(f.id), true)))
+      .slice(0, RECENT_CHIPS)
+      .map((food) => ({ food, servings: lastServings.get(food.id) ?? 1, fav: n.favorites.includes(food.id) }));
+  }, [nutritionLogs, n.recentFoods, n.favorites]);
+  const pickedIds = new Set(picked.map((p) => p.food?.id));
   // Say it (11-10): dictates into the box, parsed like typing (lib/voice.ts).
   const voice = useDictation((t) => {
     setText(t.slice(0, 1000));
@@ -44,9 +63,10 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
   });
 
   const parsed = useMemo(() => parseQuickLog(text, nutritionCustomFoods), [text, nutritionCustomFoods]);
-  const items: Item[] = parsed
-    .map((p, i) => (edits[i] === null ? null : { ...p, ...(edits[i] ?? {}), i }))
-    .filter((x): x is Item => !!x);
+  const items: Item[] = [
+    ...picked.map((p, j) => ({ ...p, i: PICK + j })),
+    ...parsed.map((p, i) => (edits[i] === null ? null : { ...p, ...(edits[i] ?? {}), i })).filter((x): x is Item => !!x),
+  ];
   const matched = items.filter((x) => x.food && x.servings > 0);
   const target = n.meals.find((m) => m.id === meal);
   const after = matched.reduce((s, x) => addTotals(s, totalsOf(x.food!, x.servings)), target?.eaten ?? ZERO);
@@ -57,7 +77,10 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
   const step = (x: Item, dir: 1 | -1) => {
     const s = stepOf(x.food!);
     const next = x.servings + dir * s;
-    if (next < s * 0.5) setEdits((e) => ({ ...e, [x.i]: null }));
+    if (x.i >= PICK) {
+      const j = x.i - PICK;
+      setPicked((all) => (next < s * 0.5 ? all.filter((_, q) => q !== j) : all.map((p, q) => (q === j ? { ...p, servings: next } : p))));
+    } else if (next < s * 0.5) setEdits((e) => ({ ...e, [x.i]: null }));
     else setEdits((e) => ({ ...e, [x.i]: { ...(e[x.i] ?? {}), servings: next, guessedSize: false } }));
   };
   const logAll = () => {
@@ -138,10 +161,37 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
       </View>
       <VoiceStatus listening={voice.listening} error={voice.error} />
 
+      {recentRow.length > 0 && (
+        <View style={{ gap: 8 }}>
+          <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Recent · tap to add</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 6, paddingRight: 8 }}>
+            {recentRow.map(({ food, servings, fav }) => {
+              const on = pickedIds.has(food.id);
+              return (
+                <Chip
+                  key={food.id}
+                  label={food.name.length > 24 ? `${food.name.slice(0, 23).trimEnd()}…` : food.name}
+                  on={on}
+                  color="white"
+                  height={38}
+                  accessibilityLabel={on ? `${food.name}, added` : `Add ${food.name}, ${amountLabel(food, servings)}`}
+                  left={<Sticker id={stickerFor(food)} size={22} />}
+                  right={fav ? <Icon name="star" size={10} color={on ? A.ink : A.amber} strokeWidth={2.6} /> : undefined}
+                  onPress={() => {
+                    if (on) setPicked((all) => all.filter((p) => p.food?.id !== food.id));
+                    else setPicked((all) => [...all, { text: food.name, food, servings, guessedSize: false }]);
+                  }}
+                />
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
+
       {items.length > 0 && (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>We heard · use − / + to fix the size</Text>
+            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{text.trim() ? 'We heard' : 'Adding'} · use − / + to fix the size</Text>
             <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{items.length} item{items.length === 1 ? '' : 's'}</Text>
           </View>
           {items.map((x) => {
