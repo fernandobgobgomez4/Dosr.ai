@@ -25,7 +25,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { ACCENTS, fonts, TYPE, type AccentKey, type Palette } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
-import { haptic } from '../../lib/haptics';
+import { haptic, setHapticsEnabled, useHapticsEnabled } from '../../lib/haptics';
 import { Icon } from '../../components/Icon';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { usePanda } from '../../components/Panda';
@@ -61,6 +61,7 @@ const UNITS = [
 export default function SettingsScreen() {
   const panda = usePanda();
   const router = useRouter();
+  const hapticsOn = useHapticsEnabled();
   const { colors, accentKey, setAccentKey } = useTheme();
   const {
     unitSystem,
@@ -639,6 +640,38 @@ export default function SettingsScreen() {
               </Text>
             </View>
             <Toggle on={panda?.sounds ?? true} onToggle={() => panda?.setSounds(!panda.sounds)} />
+          </View>
+          <View
+            style={{
+              backgroundColor: colors.card,
+              ...CARD_DEPTH,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 14,
+              paddingVertical: 12,
+              paddingHorizontal: 13,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              marginTop: 8,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+                Vibration
+              </Text>
+              <Text style={{ fontSize: 11, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
+                A light tap in your hand when you press buttons, log something or hit a PR.
+              </Text>
+            </View>
+            <Toggle
+              on={hapticsOn}
+              onToggle={() => {
+                const next = !hapticsOn;
+                setHapticsEnabled(next);
+                if (next) haptic('success');
+              }}
+            />
           </View>
           <Text
             style={{

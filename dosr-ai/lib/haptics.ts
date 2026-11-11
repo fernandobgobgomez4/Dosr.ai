@@ -3,6 +3,38 @@
 // on iOS and the vibrator on Android. The intensity names are kept identical
 // to the web version so call sites elsewhere in the app don't change.
 import * as Haptics from 'expo-haptics';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSyncExternalStore } from 'react';
+
+// Settings → Vibration (11-11). One switch for every buzz in the app: every
+// call goes through haptic() below. Stored per phone, not per account; on
+// until someone turns it off.
+const KEY = 'dosr_haptics';
+let enabled = true;
+const listeners = new Set<() => void>();
+AsyncStorage.getItem(KEY)
+  .then((v) => {
+    if (v === '0') {
+      enabled = false;
+      listeners.forEach((l) => l());
+    }
+  })
+  .catch(() => {});
+
+export const hapticsEnabled = () => enabled;
+export function setHapticsEnabled(on: boolean) {
+  enabled = on;
+  listeners.forEach((l) => l());
+  AsyncStorage.setItem(KEY, on ? '1' : '0').catch(() => {});
+}
+export function useHapticsEnabled() {
+  return useSyncExternalStore((l) => {
+    listeners.add(l);
+    return () => {
+      listeners.delete(l);
+    };
+  }, hapticsEnabled);
+}
 
 export type HapticIntensity =
   | 'tick'
@@ -25,6 +57,7 @@ export function hapticRhythm(count = 5, gap = 110) {
 }
 
 export function haptic(intensity: HapticIntensity = 'light') {
+  if (!enabled) return;
   try {
     switch (intensity) {
       case 'tick':
