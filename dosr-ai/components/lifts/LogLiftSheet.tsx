@@ -9,7 +9,6 @@ import {
   Platform,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from '../Pressable';
@@ -44,6 +43,7 @@ import { MachineDrawing } from './MachineDrawing';
 import { StackLoader, STACK_STEPS, stackFor } from './StackLoader';
 import { parseNum } from '../../lib/numericField';
 
+import { AppTextInput, fieldStyle, fieldLabel } from '../Input';
 const kgToLb = (kg: number) => kg * 2.20462;
 const lbToKg = (lb: number) => lb / 2.20462;
 const todayStr = () => localDateStr();
@@ -95,15 +95,7 @@ function CustomExerciseSheet({
     });
   };
 
-  const labelStyle = {
-    fontSize: 10,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase' as const,
-    marginBottom: 6,
-  };
+  const labelStyle = fieldLabel(colors);
 
   // Drawn inside Log Lift's own Modal as a full-cover layer, not as a second
   // <Modal>: iOS won't present a modal on top of an already-presented one, and
@@ -191,7 +183,7 @@ function CustomExerciseSheet({
 
               <View style={{ marginBottom: 14 }}>
                 <Text style={labelStyle}>Exercise name</Text>
-                <TextInput
+                <AppTextInput
                   maxLength={80}
                   value={name}
                   onChangeText={setName}
@@ -750,27 +742,8 @@ export function LogLiftSheet({
   const inPanel = onBar || onStack || onHorn || onRack || onAssist;
   const drawingEl = family ? <MachineDrawing family={family} name={exercise?.l ?? ''} caption={false} /> : null;
 
-  const IS = {
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 9,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    color: colors.white,
-    fontSize: 13,
-    fontFamily: fonts.medium,
-    fontWeight: '500' as const,
-  };
-  const LS = {
-    fontSize: 10,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase' as const,
-    marginBottom: 5,
-  };
+  const IS = { ...fieldStyle(colors) };
+  const LS = fieldLabel(colors);
   const stepBtn = {
     width: 52,
     height: 48,
@@ -893,7 +866,7 @@ export function LogLiftSheet({
                         Back
                       </Text>
                     </Pressable>
-                    <TextInput
+                    <AppTextInput
                       maxLength={80}
                       value={search}
                       onChangeText={setSearch}
@@ -1295,7 +1268,7 @@ export function LogLiftSheet({
                           <Text style={stepTxt}>−</Text>
                         </Pressable>
                         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-                          <TextInput
+                          <AppTextInput
                             maxLength={8}
                             value={weightText}
                             onChangeText={setWeightText}
@@ -1627,7 +1600,7 @@ export function LogLiftSheet({
 
                   <View>
                     <Text style={LS}>Notes (optional)</Text>
-                    <TextInput
+                    <AppTextInput
                       maxLength={1000}
                       value={notes}
                       onChangeText={setNotes}

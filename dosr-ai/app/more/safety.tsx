@@ -8,7 +8,6 @@ import {
   Platform,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
@@ -48,6 +47,7 @@ import { TimePickerField } from '../../components/TimePickerField';
 import { useSelectPop } from '../../components/SelectPop';
 import { MOTION } from '../../lib/motion';
 
+import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 const sevC = (s: number) => (s >= 7 ? '#ef4444' : s >= 4 ? '#fbbf24' : '#10b981');
 const QUICK_LOG_IDS = ['sleep', 'energy', 'mood', 'joint_pain', 'headache', 'libido'];
 const CUSTOM_IC_CHOICES = [
@@ -285,28 +285,8 @@ function LogSymptomSheet({
     .slice(-12)
     .reverse();
 
-  const IS = {
-    width: '100%' as const,
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 9,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    color: colors.white,
-    fontSize: 13,
-    fontFamily: fonts.medium,
-    fontWeight: '500' as const,
-  };
-  const LS = {
-    fontSize: 10,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase' as const,
-    marginBottom: 5,
-  };
+  const IS = { ...fieldStyle(colors), width: '100%' as const };
+  const LS = fieldLabel(colors);
 
   const save = () => {
     if (!picked) return;
@@ -434,7 +414,7 @@ function LogSymptomSheet({
               {/* Step: pick */}
               {step === 'pick' && (
                 <>
-                  <TextInput
+                  <AppTextInput
                     maxLength={80}
                     value={search}
                     onChangeText={setSearch}
@@ -588,7 +568,7 @@ function LogSymptomSheet({
                 <View style={{ gap: 11 }}>
                   <View>
                     <Text style={LS}>Name *</Text>
-                    <TextInput
+                    <AppTextInput
                       maxLength={80}
                       value={customName}
                       onChangeText={setCustomName}
@@ -755,7 +735,7 @@ function LogSymptomSheet({
 
                   <View>
                     <Text style={LS}>Notes</Text>
-                    <TextInput
+                    <AppTextInput
                       maxLength={1000}
                       value={notes}
                       onChangeText={setNotes}

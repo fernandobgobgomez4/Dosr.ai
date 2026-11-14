@@ -4,7 +4,11 @@
 // drop it in the basket; hold it to see why it's on the list; Done moves the
 // basket into the pantry as "have".
 import React, { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import Svg, { Ellipse, G, Path } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -18,6 +22,7 @@ import { useWinFeedback } from '../../components/winFeedback';
 import { MACROS, ZERO, useNutrition } from '../../lib/nutritionPlan';
 import { AISLES, useKitchen, type GroceryRow } from '../../lib/kitchen';
 
+import { AppTextInput } from '../../components/Input';
 type View_ = 'aisle' | 'recipe' | 'restock';
 const SHOW = 4;
 
@@ -233,7 +238,7 @@ export default function GroceryScreen() {
       {adding && (
         <Sheet onClose={() => setAdding(false)}>
           <SheetTitle title="Add an item" sub="type it, or find it in the food list" onClose={() => setAdding(false)} />
-          <TextInput
+          <AppTextInput
             maxLength={80}
             value={text}
             onChangeText={setText}

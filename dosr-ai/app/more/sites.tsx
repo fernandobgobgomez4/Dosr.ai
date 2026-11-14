@@ -10,7 +10,6 @@ import {
   Platform,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
@@ -49,6 +48,7 @@ import { LogModal } from '../../components/LogModal';
 import { useRecordDose } from '../../lib/useRecordDose';
 import { useFirstDosePaywall } from '../../lib/useFirstDosePaywall';
 
+import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 const routeColor = (route: string) => (route === 'IM' ? '#a78bfa' : '#22d3ee');
 
 
@@ -455,29 +455,8 @@ function SiteLogModal({
     });
   };
 
-  const IS = {
-    width: '100%' as const,
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 11,
-    paddingVertical: 11,
-    paddingHorizontal: 13,
-    color: colors.white,
-    fontSize: 13,
-    fontFamily: fonts.medium,
-    fontWeight: '500' as const,
-    marginBottom: 11,
-  };
-  const LS = {
-    fontSize: 10,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase' as const,
-    marginBottom: 6,
-  };
+  const IS = { ...fieldStyle(colors), width: '100%' as const, marginBottom: 11 };
+  const LS = fieldLabel(colors);
 
   // Compound options: each item from every saved stack (so its dose can be
   // auto-filled), plus the full library + custom compounds for free choice.
@@ -710,7 +689,7 @@ function SiteLogModal({
                       (optional)
                     </Text>
                   </Text>
-                  <TextInput
+                  <AppTextInput
                     maxLength={80}
                     value={dose}
                     onChangeText={setDose}
@@ -821,7 +800,7 @@ function SiteLogModal({
                 <>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 11, paddingHorizontal: 13, minHeight: 44, marginBottom: 14 }}>
                     <Icon name="search" size={16} color={colors.mutedHi} />
-                    <TextInput
+                    <AppTextInput
                       maxLength={80}
                       autoFocus
                       value={search}

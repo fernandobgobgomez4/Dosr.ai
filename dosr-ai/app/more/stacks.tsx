@@ -9,7 +9,6 @@ import {
   Platform,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
@@ -40,6 +39,7 @@ import { RestockLine, SectionRow, StackCard, StacksSummary, TemplateList, stackC
 import { CycleSheet, NewStackSheet, StackMenuSheet } from '../../components/stacks/StackSheets';
 import { commaToDot } from '../../lib/numericField';
 
+import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 // Free-tier cap: max stacks (= Protocols) a free user can create; paid = unlimited.
 // (Locked product spec — the same cap is mirrored in app/(tabs)/library.tsx for the
 // "New stack" path in the compound detail sheet. Both must agree on FREE_STACK_LIMIT.)
@@ -333,7 +333,7 @@ function CompoundPicker({
           }}
         >
           <Icon name="search" size={16} color={colors.mutedHi} />
-          <TextInput
+          <AppTextInput
             maxLength={80}
             autoFocus
             value={search}
@@ -622,27 +622,8 @@ function CreateProtocolSheet({
     } as Omit<Protocol, 'id'>);
   };
 
-  const IS = {
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 9,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    color: colors.white,
-    fontSize: 13,
-    fontFamily: fonts.medium,
-    fontWeight: '500' as const,
-  };
-  const LS = {
-    fontSize: 11,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase' as const,
-    marginBottom: 5,
-  };
+  const IS = { ...fieldStyle(colors) };
+  const LS = fieldLabel(colors);
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -703,7 +684,7 @@ function CreateProtocolSheet({
                 <View style={{ gap: 11 }}>
                   <View>
                     <Text style={LS}>Stack name *</Text>
-                    <TextInput
+                    <AppTextInput
                       maxLength={80}
                       value={name}
                       onChangeText={setName}
@@ -714,7 +695,7 @@ function CreateProtocolSheet({
                   </View>
                   <View>
                     <Text style={LS}>Cycle length (weeks, optional)</Text>
-                    <TextInput
+                    <AppTextInput
                       maxLength={8}
                       value={weeks}
                       onChangeText={setWeeks}
@@ -727,7 +708,7 @@ function CreateProtocolSheet({
                   <View>
                     <Text style={LS}>Cycle on / off (optional)</Text>
                     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                      <TextInput
+                      <AppTextInput
                         maxLength={8}
                         value={cycleOn}
                         onChangeText={setCycleOn}
@@ -737,7 +718,7 @@ function CreateProtocolSheet({
                         style={[IS, { flex: 1, textAlign: 'center' }]}
                       />
                       <Text style={{ color: colors.muted, fontSize: 14, fontWeight: '700', fontFamily: fonts.bold }}>/</Text>
-                      <TextInput
+                      <AppTextInput
                         maxLength={8}
                         value={cycleOff}
                         onChangeText={setCycleOff}
@@ -816,7 +797,7 @@ function CreateProtocolSheet({
                             <Icon name="x" size={12} color={colors.muted} />
                           </Pressable>
                         </View>
-                        <TextInput
+                        <AppTextInput
                           maxLength={80}
                           value={it.dose}
                           onChangeText={(v) => updateItem(i, 'dose', v)}
@@ -879,18 +860,7 @@ function CompoundEditRow({
   const customMode = forceCustom || presetKey === 'custom';
   const futureMax = useMemo(() => futureMaxDate(), []);
 
-  const IS = {
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 9,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    color: colors.white,
-    fontSize: 13,
-    fontFamily: fonts.medium,
-    fontWeight: '500' as const,
-  };
+  const IS = { ...fieldStyle(colors) };
   const subLabel = {
     fontSize: 11,
     color: colors.mutedHi,
@@ -935,7 +905,7 @@ function CompoundEditRow({
       <View>
         <Text style={subLabel}>Dose</Text>
         <View style={{ flexDirection: 'row', gap: 7, alignItems: 'center' }}>
-          <TextInput
+          <AppTextInput
             maxLength={8}
             value={dose.num}
             onChangeText={(v) => onUpdate('dose', combineDose(commaToDot(v), dose.unit))}
@@ -1006,7 +976,7 @@ function CompoundEditRow({
           }}
         />
         {customMode && (
-          <TextInput
+          <AppTextInput
             maxLength={80}
             value={titrationStr}
             onChangeText={(v) => onUpdate('titration', v)}
@@ -1063,18 +1033,7 @@ function EditStackSheet({
     v: string | null,
   ) => setItems(stack.items.map((it, j) => (j === i ? { ...it, [k]: v } : it)));
 
-  const IS = {
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 9,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    color: colors.white,
-    fontSize: 13,
-    fontFamily: fonts.medium,
-    fontWeight: '500' as const,
-  };
+  const IS = { ...fieldStyle(colors) };
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -1145,7 +1104,7 @@ function EditStackSheet({
                     >
                       Stack name
                     </Text>
-                    <TextInput
+                    <AppTextInput
                       maxLength={80}
                       value={stack.name}
                       onChangeText={(v) => updateProtocol(stack.id, { name: v })}
@@ -1210,7 +1169,7 @@ function EditStackSheet({
                         <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', marginBottom: 3, letterSpacing: 0.45, textTransform: 'uppercase', fontFamily: fonts.semibold }}>
                           Weeks on
                         </Text>
-                        <TextInput
+                        <AppTextInput
                           maxLength={8}
                           value={stack.cycleOnWeeks?.toString() ?? ''}
                           onChangeText={setCycleOn}
@@ -1224,7 +1183,7 @@ function EditStackSheet({
                         <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', marginBottom: 3, letterSpacing: 0.45, textTransform: 'uppercase', fontFamily: fonts.semibold }}>
                           Weeks off
                         </Text>
-                        <TextInput
+                        <AppTextInput
                           maxLength={8}
                           value={stack.cycleOffWeeks?.toString() ?? ''}
                           onChangeText={setCycleOff}

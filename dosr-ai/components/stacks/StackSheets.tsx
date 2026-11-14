@@ -3,7 +3,14 @@
 // live on the separate Cycle page (app/more/cycle.tsx, now a redirect here).
 // Same bottom-sheet shape as the app's other edit flows.
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { Pressable } from '../Pressable';
 import { Icon, type IconName } from '../Icon';
 import { PrimaryButton } from '../ui';
@@ -16,6 +23,7 @@ import type { Protocol } from '../../lib/AppDataContext';
 import type { ProtocolTemplate } from '../../lib/protocolTemplates';
 import { TemplateRow } from './StackViews';
 
+import { AppTextInput } from '../Input';
 function Sheet({ title, sub, onClose, children }: { title: string; sub?: string; onClose: () => void; children: React.ReactNode }) {
   const { colors } = useTheme();
   return (
@@ -185,7 +193,7 @@ export function CycleSheet({
           );
         })}
       </View>
-      <TextInput
+      <AppTextInput
         maxLength={3}
         value={weeks}
         onChangeText={setWeeks}

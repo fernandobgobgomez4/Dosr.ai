@@ -10,7 +10,6 @@ import {
   Platform,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
@@ -42,6 +41,7 @@ import { DOSR_BOT, SAMPLE_CREATORS, type Creator } from '../../lib/creators';
 import { Avatar } from '../../components/Avatar';
 import { Icon } from '../../components/Icon';
 
+import { AppTextInput } from '../../components/Input';
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '🔥', '👀', '💪'];
 
 const BOT_LINES = [
@@ -717,7 +717,7 @@ export default function MessageThreadScreen() {
           >
             <Icon name="camera" size={17} color={colors.mutedHi} strokeWidth={1.8} />
           </Pressable>
-          <TextInput
+          <AppTextInput
             maxLength={2000}
             value={draft}
             onChangeText={setDraft}

@@ -11,7 +11,6 @@ import {
   Platform,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
@@ -52,6 +51,7 @@ import { LibraryLifts } from '../../components/lifts/LibraryLifts';
 import { SplitHeader } from '../../components/SplitHeader';
 import { TEXT_RULES, applyRule } from '../../lib/textRules';
 
+import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 // Free-tier cap: max custom compounds a free user can create (paid = unlimited).
 // (Locked product spec.) Enforced at the single add call site below — if a CSV/import
 // add-path is ever added (V1.1), the same cap must be applied there too.
@@ -1204,27 +1204,8 @@ function CustomCompoundSheet({
     });
   };
 
-  const IS = {
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 9,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    color: colors.white,
-    fontSize: 13,
-    fontFamily: fonts.medium,
-    fontWeight: '500' as const,
-  };
-  const LS = {
-    fontSize: 10,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase' as const,
-    marginBottom: 5,
-  };
+  const IS = { ...fieldStyle(colors) };
+  const LS = fieldLabel(colors);
 
   // Tiny chip used by Risk / Unit / Category / Route pickers.
   const Chip = ({
@@ -1359,7 +1340,7 @@ function CustomCompoundSheet({
                 {/* Name */}
                 <View>
                   <Text style={LS}>Compound name *</Text>
-                  <TextInput
+                  <AppTextInput
                     value={name}
                     onChangeText={(t) => setName(applyRule(TEXT_RULES.compound, t).value)}
                     maxLength={TEXT_RULES.compound.max}
@@ -1409,7 +1390,7 @@ function CustomCompoundSheet({
                 {/* Class */}
                 <View>
                   <Text style={LS}>Class / Description</Text>
-                  <TextInput
+                  <AppTextInput
                     maxLength={80}
                     value={cls}
                     onChangeText={setCls}
@@ -1423,7 +1404,7 @@ function CustomCompoundSheet({
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <View style={{ flex: 1 }}>
                     <Text style={LS}>Half-life</Text>
-                    <TextInput
+                    <AppTextInput
                       maxLength={80}
                       value={hl}
                       onChangeText={setHl}
@@ -1460,7 +1441,7 @@ function CustomCompoundSheet({
                 {/* Notes */}
                 <View>
                   <Text style={LS}>Notes / description</Text>
-                  <TextInput
+                  <AppTextInput
                     maxLength={1000}
                     value={desc}
                     onChangeText={setDesc}
@@ -1581,27 +1562,8 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
     Linking.openURL(url).catch(() => {});
   };
 
-  const IS = {
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-    paddingVertical: 11,
-    paddingHorizontal: 13,
-    color: colors.white,
-    fontSize: 13.5,
-    fontFamily: fonts.medium,
-    fontWeight: '500' as const,
-  };
-  const LS = {
-    fontSize: 10,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase' as const,
-    marginBottom: 6,
-  };
+  const IS = { ...fieldStyle(colors) };
+  const LS = fieldLabel(colors);
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -1759,7 +1721,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   {/* Name */}
                   <View>
                     <Text style={LS}>Compound name *</Text>
-                    <TextInput
+                    <AppTextInput
                       maxLength={80}
                       value={name}
                       onChangeText={setName}
@@ -1830,7 +1792,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                         (optional)
                       </Text>
                     </Text>
-                    <TextInput
+                    <AppTextInput
                       maxLength={1000}
                       value={notes}
                       onChangeText={setNotes}
@@ -2150,7 +2112,7 @@ export default function LibraryScreen() {
         >
           <Icon name="search" size={14} color={colors.mutedHi} />
         </View>
-        <TextInput
+        <AppTextInput
           maxLength={80}
           value={q}
           onChangeText={setQ}

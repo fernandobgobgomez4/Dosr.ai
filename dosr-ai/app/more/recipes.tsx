@@ -1,7 +1,11 @@
 // Nutrition v2 Part 4 — Recipes (canvas "Recipes"). Saved meals with exact
 // macros from their ingredients; the ones you can make from your pantry first.
 import React, { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
@@ -11,6 +15,7 @@ import { Sticker } from '../../components/nutrition/plate';
 import { MACROS } from '../../lib/nutritionPlan';
 import { RECIPE_TAGS, recipeTotals, shortName, useKitchen } from '../../lib/kitchen';
 
+import { AppTextInput } from '../../components/Input';
 const r0 = (n: number) => Math.round(n);
 
 export default function RecipesScreen() {
@@ -46,7 +51,7 @@ export default function RecipesScreen() {
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 52, paddingHorizontal: 16, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: q ? k.accent : k.line, borderBottomWidth: 4 }}>
           <Icon name="search" size={18} color={k.white} strokeWidth={2.8} />
-          <TextInput maxLength={80} value={q} onChangeText={setQ} placeholder="Search recipes" placeholderTextColor={A.muted} style={{ flex: 1, fontSize: 14, ...BOLD, color: k.white }} />
+          <AppTextInput maxLength={80} value={q} onChangeText={setQ} placeholder="Search recipes" placeholderTextColor={A.muted} style={{ flex: 1, fontSize: 14, ...BOLD, color: k.white }} />
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 20 }} style={{ marginRight: -20 }}>

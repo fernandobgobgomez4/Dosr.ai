@@ -9,7 +9,6 @@ import {
   Platform,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from './Pressable';
@@ -32,6 +31,7 @@ import {
 import { Icon } from './Icon';
 import { commitField, decimalInput, digitsOnly, readField } from '../lib/numericField';
 
+import { AppTextInput, fieldLabel } from './Input';
 // ── Age slider — 0–100, draggable on Pan ─────────────────────────────────────
 function AgeSlider({
   value,
@@ -395,15 +395,7 @@ export function DemographicsSheet({
     onSave(demo, goals);
   };
 
-  const LS = {
-    fontSize: 10,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase' as const,
-    marginBottom: 9,
-  };
+  const LS = fieldLabel(colors);
   const numInput = {
     flex: 1,
     backgroundColor: 'transparent',
@@ -651,7 +643,7 @@ export function DemographicsSheet({
                 {heightUnit === 'ft' ? (
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <View style={numCard}>
-                      <TextInput
+                      <AppTextInput
                         maxLength={8}
                         value={heightFt}
                         onChangeText={(v) => setHeightFt(digitsOnly(v))}
@@ -664,7 +656,7 @@ export function DemographicsSheet({
                       </Text>
                     </View>
                     <View style={numCard}>
-                      <TextInput
+                      <AppTextInput
                         maxLength={8}
                         value={heightIn}
                         onChangeText={(v) => setHeightIn(digitsOnly(v))}
@@ -679,7 +671,7 @@ export function DemographicsSheet({
                   </View>
                 ) : (
                   <View style={numCard}>
-                    <TextInput
+                    <AppTextInput
                       maxLength={8}
                       value={heightCm}
                       onChangeText={(v) => setHeightCm(decimalInput(v))}
@@ -728,7 +720,7 @@ export function DemographicsSheet({
                   </View>
                 </View>
                 <View style={numCard}>
-                  <TextInput
+                  <AppTextInput
                     maxLength={8}
                     value={weightUnit === 'lb' ? weightLb : weightKg}
                     onChangeText={(v) => {

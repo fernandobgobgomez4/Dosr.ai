@@ -22,7 +22,6 @@ import {
   Platform,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from '../components/Pressable';
@@ -34,6 +33,7 @@ import { usePendingEmail, useResendConfirmation } from '../lib/pendingEmail';
 import { fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 
+import { AppTextInput, fieldStyle } from '../components/Input';
 export default function VerifyEmail() {
   const { colors } = useTheme();
   const router = useRouter();
@@ -74,19 +74,7 @@ export default function VerifyEmail() {
     router.replace('/sign-in');
   };
 
-  const IS = {
-    width: '100%' as const,
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 11,
-    paddingVertical: 13,
-    paddingHorizontal: 14,
-    color: colors.white,
-    fontSize: 14,
-    fontFamily: fonts.medium,
-    fontWeight: '500' as const,
-  };
+  const IS = { ...fieldStyle(colors), width: '100%' as const };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -154,7 +142,7 @@ export default function VerifyEmail() {
                 >
                   Email
                 </Text>
-                <TextInput
+                <AppTextInput
                   maxLength={80}
                   autoFocus
                   autoCapitalize="none"

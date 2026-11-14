@@ -11,7 +11,11 @@
 // Views laid over it, so each new plate can slide on by itself at full frame
 // rate.
 import React, { useState } from 'react';
-import { Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import {
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import Animated, {
   Keyframe,
   useAnimatedStyle,
@@ -34,6 +38,7 @@ import {
   type PlateUnit,
 } from '../../lib/plates';
 
+import { AppTextInput } from '../Input';
 export type LoadedPlate = { id: number; w: number };
 
 const BOX_W = 358;
@@ -270,7 +275,7 @@ export function BarbellLoader({
           </View>
           {isCustom && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <TextInput
+              <AppTextInput
                 maxLength={8}
                 value={customText ?? (barOptions.includes(bar) ? '' : fmt(bar))}
                 onChangeText={typeBar}

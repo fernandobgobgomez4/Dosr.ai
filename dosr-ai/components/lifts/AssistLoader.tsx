@@ -8,7 +8,11 @@
 // found for the session date. With no body weight logged, the sheet can't
 // know the load, so this asks for one inline (it goes into the Body log too).
 import React, { useState } from 'react';
-import { Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import {
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { Pressable } from '../Pressable';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
@@ -18,6 +22,7 @@ import { haptic } from '../../lib/haptics';
 import type { PlateUnit } from '../../lib/plates';
 import { LoaderHeader, LoaderPanel, PanelDivider } from './LoaderPanel';
 
+import { AppTextInput } from '../Input';
 // The counterweight stack: 15 plates of 10 lb (150 lb) or 5 kg (75 kg).
 export const ASSIST_STEPS: Record<PlateUnit, { step: number; count: number }> = {
   lb: { step: 10, count: 15 },
@@ -171,7 +176,7 @@ export function AssistLoader({
               <Text style={kicker}>Your body weight</Text>
               <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 2 }}>Needed to work out the load. It goes in your Body log too.</Text>
             </View>
-            <TextInput
+            <AppTextInput
               maxLength={8}
               value={bwText}
               onChangeText={(t) => {

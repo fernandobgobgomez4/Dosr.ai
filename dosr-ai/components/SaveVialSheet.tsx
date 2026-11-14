@@ -3,7 +3,13 @@
 // can't know: which compound, how many sealed spares, and (for a compound in no
 // stack) how often you take it. Lock this dose is on by default.
 import React, { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Text, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Text,
+  View,
+} from 'react-native';
 import { Pressable } from './Pressable';
 import { Icon } from './Icon';
 import { useTheme } from '../lib/ThemeContext';
@@ -14,6 +20,7 @@ import { EVERY_OPTIONS, sameCompound, type Vial } from '../lib/vials';
 import { LIBRARY, categoryMeta, compoundAliases } from '../lib/compounds';
 import { parseLocalDate } from '../lib/dates';
 
+import { AppTextInput } from './Input';
 export type VialDraft = Pick<Vial, 'form' | 'label' | 'dose' | 'doseUnit' | 'ml' | 'per' | 'bac'> & { compound?: string };
 
 export function SaveVialSheet({
@@ -111,7 +118,7 @@ export function SaveVialSheet({
 
           <View style={{ gap: 8 }}>
             <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>Compound</Text>
-            <TextInput
+            <AppTextInput
               maxLength={60}
               value={compound}
               onChangeText={(t) => {

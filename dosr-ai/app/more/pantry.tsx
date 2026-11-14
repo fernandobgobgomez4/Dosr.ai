@@ -6,7 +6,12 @@
 // what it sees, the food list matches it, and it goes on the shelves.
 // ?shelf=protein|carbs|fats|veg opens straight on a list.
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -25,6 +30,7 @@ import { AI_FAIL_TEXT, photoToText } from '../../lib/nutritionAi';
 import { parseQuickLog } from '../../lib/quickParse';
 import { SHELVES, starterFoods, useKitchen, type PantryItem, type Shelf, type Stock } from '../../lib/kitchen';
 
+import { AppTextInput } from '../../components/Input';
 type Filter = 'all' | 'low' | 'out' | Shelf;
 type Sort = 'az' | 'low' | 'used' | 'recent';
 const SHELF_MACRO: Partial<Record<Shelf, Macro>> = { protein: 'p', carbs: 'c', fats: 'f' };
@@ -195,7 +201,7 @@ export default function PantryScreen() {
                 </View>
                 {own === shelf.id && (
                   <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 14 }}>
-                    <TextInput
+                    <AppTextInput
                       maxLength={80}
                       value={ownText}
                       onChangeText={setOwnText}
@@ -314,7 +320,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 52, paddingHorizontal: 16, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: q ? k.accent : k.line, borderBottomWidth: 4 }}>
           <Icon name="search" size={18} color={k.white} strokeWidth={2.8} />
-          <TextInput maxLength={80} value={q} onChangeText={setQ} placeholder={`Search ${shelf === 'veg' ? 'veg & extras' : meta.l.toLowerCase()}`} placeholderTextColor={A.muted} style={{ flex: 1, fontSize: 14, ...BOLD, color: k.white }} />
+          <AppTextInput maxLength={80} value={q} onChangeText={setQ} placeholder={`Search ${shelf === 'veg' ? 'veg & extras' : meta.l.toLowerCase()}`} placeholderTextColor={A.muted} style={{ flex: 1, fontSize: 14, ...BOLD, color: k.white }} />
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 20 }} style={{ marginRight: -20 }}>
@@ -390,7 +396,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
       {editing && (
         <Sheet onClose={() => setEditing(null)}>
           <SheetTitle title={editing.name} sub="amount and notes" onClose={() => setEditing(null)} />
-          <TextInput
+          <AppTextInput
             maxLength={200}
             value={note}
             onChangeText={setNote}

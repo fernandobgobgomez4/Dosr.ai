@@ -14,7 +14,6 @@ import {
   ScrollView,
   Share,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
@@ -44,6 +43,7 @@ import { COMMUNITY_TEMPLATES, type CommunityTemplate } from '../../lib/community
 import { DOSR_BOT, SAMPLE_CREATORS, type Creator } from '../../lib/creators';
 import { Avatar } from '../../components/Avatar';
 
+import { AppTextInput, fieldLabel } from '../../components/Input';
 // Relative-time label from a millisecond timestamp.
 function fmtTime(ts?: number, fallback = 'now'): string {
   if (!ts) return fallback;
@@ -590,7 +590,7 @@ function PostCard({
                     {/* Reply composer */}
                     {replyTo === cm.id && (
                       <View style={{ flexDirection: 'row', gap: 7, marginTop: 7, alignItems: 'center' }}>
-                        <TextInput
+                        <AppTextInput
                           maxLength={80}
                           autoFocus
                           value={replyDraft}
@@ -637,7 +637,7 @@ function PostCard({
 
           {/* Top-level comment composer */}
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-            <TextInput
+            <AppTextInput
               maxLength={80}
               value={draft}
               onChangeText={setDraft}
@@ -1333,7 +1333,7 @@ function PublishStackModal({
               </View>
 
               <Text style={label}>Description (optional)</Text>
-              <TextInput
+              <AppTextInput
                 maxLength={1000}
                 value={desc}
                 onChangeText={setDesc}
@@ -1449,15 +1449,7 @@ function PostComposer({
   const removeImageAt = (i: number) =>
     setImages((prev) => prev.filter((_, j) => j !== i));
 
-  const labelStyle = {
-    fontSize: 10,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1.1,
-    textTransform: 'uppercase' as const,
-    marginBottom: 7,
-  };
+  const labelStyle = fieldLabel(colors);
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -1610,7 +1602,7 @@ function PostComposer({
                   </View>
 
                   <Text style={labelStyle}>Your post</Text>
-                  <TextInput
+                  <AppTextInput
                     maxLength={1000}
                     value={body}
                     onChangeText={setBody}
@@ -1882,7 +1874,7 @@ function DiscoverTab({
         <View style={{ position: 'absolute', left: 13, zIndex: 1 }}>
           <Icon name="search" size={15} color={colors.mutedHi} />
         </View>
-        <TextInput
+        <AppTextInput
           maxLength={80}
           value={q}
           onChangeText={setQ}

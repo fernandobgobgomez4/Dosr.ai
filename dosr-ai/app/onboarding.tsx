@@ -20,7 +20,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -53,6 +52,7 @@ import { fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { providerFirstName } from '../lib/socialAuth';
 
+import { AppTextInput } from '../components/Input';
 const PANDA = {
   neutral: require('../assets/mascot/peek-neutral.png'),
   look: require('../assets/mascot/peek-look.png'),
@@ -411,7 +411,7 @@ export default function Onboarding() {
               ))}
             </View>
             {label('First, what do we call you?')}
-            <TextInput
+            <AppTextInput
               value={name}
               onChangeText={ruled(TEXT_RULES.name, setName)}
               maxLength={TEXT_RULES.name.max}
@@ -537,7 +537,7 @@ export default function Onboarding() {
               {fields.map((f) => (
                 <View key={f.k} style={[s.num, { backgroundColor: colors.card, borderColor: colors.border }]}>
                   <Text style={[s.numLabel, { color: colors.mutedHi }]}>{f.k}</Text>
-                  <TextInput
+                  <AppTextInput
                     value={f.v}
                     onChangeText={ruled(f.rule, f.set)}
                     maxLength={f.rule.max}
@@ -587,7 +587,7 @@ export default function Onboarding() {
             {showGw && (
               <View style={[s.gw, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[s.optSub, { color: colors.mutedHi }]}>Goal weight</Text>
-                <TextInput
+                <AppTextInput
                   value={goalWeight}
                   onChangeText={ruled(TEXT_RULES.digits3, setGoalWeight)}
                   maxLength={3}
@@ -622,7 +622,7 @@ export default function Onboarding() {
             </View>
             <View style={[s.search, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Icon name="search" size={16} color={colors.mutedHi} />
-              <TextInput
+              <AppTextInput
                 value={query}
                 onChangeText={ruled(TEXT_RULES.compound, setQuery)}
                 maxLength={TEXT_RULES.compound.max}

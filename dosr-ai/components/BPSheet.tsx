@@ -2,7 +2,15 @@
 // ("not a diagnosis"), recent readings. From Home's TRT focus card and from
 // the weekly blood-pressure reminder (lib/bloodPressure.ts).
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
 import { fonts, TYPE } from '../lib/theme';
@@ -11,6 +19,7 @@ import { localDateStr, parseLocalDate } from '../lib/dates';
 import { BP_TONE, bpCategory, useBloodPressure } from '../lib/bloodPressure';
 import { nowHHMM } from './TimePickerField';
 
+import { AppTextInput } from './Input';
 export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (sys: number, dia: number) => void }) {
   const { colors } = useTheme();
   const { entries, add } = useBloodPressure();
@@ -39,7 +48,7 @@ export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (
             <Text style={[styles.sub, { color: colors.mutedHi }]}>Seated, after 5 quiet minutes, arm at heart level</Text>
             <View style={styles.row}>
               <View style={[styles.box, { borderColor: colors.borderHi }]}>
-                <TextInput
+                <AppTextInput
                   value={sys}
                   onChangeText={(v) => {
                     const n = v.replace(/\D/g, '').slice(0, 3);
@@ -57,7 +66,7 @@ export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (
               </View>
               <Text style={[styles.slash, { color: colors.mutedHi }]}>/</Text>
               <View style={[styles.box, { borderColor: colors.borderHi }]}>
-                <TextInput
+                <AppTextInput
                   ref={diaRef}
                   value={dia}
                   onChangeText={(v) => setDia(v.replace(/\D/g, '').slice(0, 3))}

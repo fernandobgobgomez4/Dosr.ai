@@ -4,7 +4,12 @@
 // portion to what each meal has left. Review each plate, swap one, then add
 // them. Pro.
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -21,6 +26,7 @@ import { aboutMe, useSavedAnswers } from '../../components/nutrition/onboarding/
 import { AI_FAIL_TEXT, fillToday, logSized, sizedLabel, sumSized, type FillOptions, type Sized } from '../../lib/nutritionAi';
 import { fonts } from '../../lib/theme';
 
+import { AppTextInput } from '../../components/Input';
 type From = NonNullable<FillOptions['from']>;
 const FROM: { id: From; l: string }[] = [
   { id: 'pantry', l: 'My pantry only' },
@@ -280,7 +286,7 @@ export default function FillScreen() {
             ))}
           </Chips>
           <NoteBox minHeight={64} corner={<CornerBtn name="msg" label="Say it" onPress={() => setVoiceHint(true)} />}>
-            <TextInput
+            <AppTextInput
               maxLength={1000}
               value={notes}
               onChangeText={setNotes}

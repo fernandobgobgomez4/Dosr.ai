@@ -7,7 +7,12 @@
 // Search covers the built-in list (USDA-backed whole foods), USDA FoodData
 // Central and Open Food Facts; the barcode button scans or takes a typed UPC.
 import React, { startTransition, useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import {
+  PanResponder,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Pressable } from '../Pressable';
@@ -21,6 +26,7 @@ import { amountLabel, fillSuggestions, niceNumber } from './amount';
 import { A, BOLD, Btn, IconBtn, Label, MacroDot, MONO, Sheet, Tag, shade, useKit } from './kit';
 import { parseNum } from '../../lib/numericField';
 
+import { AppTextInput } from '../Input';
 type Props = {
   mealLabel: string;
   macro: Macro;
@@ -198,7 +204,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 56, paddingHorizontal: 18, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: q ? k.accent : k.line, borderBottomWidth: 4 }}>
         <Icon name="search" size={20} color={k.white} strokeWidth={2.8} />
-        <TextInput
+        <AppTextInput
           maxLength={80}
           value={q}
           onChangeText={(v) => {
@@ -543,7 +549,7 @@ function SizeCard({
 
       {custom && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <TextInput
+          <AppTextInput
             maxLength={8}
             value={typed}
             autoFocus
@@ -766,7 +772,7 @@ function Scanner({ onBack, onFound }: { onBack: () => void; onFound: (food: Food
       )}
       <Label text="Or type the number" />
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <TextInput
+        <AppTextInput
           maxLength={8}
           value={code}
           onChangeText={(v) => {

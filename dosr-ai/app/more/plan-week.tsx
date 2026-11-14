@@ -5,9 +5,17 @@
 // every portion to that day's meal targets); "Repeat my usual week" and "Copy
 // one day" are built here from the log, no AI. Redo any day, then approve: the
 // plan drives Today's "Up next" and its missing foods go on the grocery list. Pro.
-import { aboutMe, useSavedAnswers } from '../../components/nutrition/onboarding/state';
-import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  aboutMe,
+  useSavedAnswers } from '../../components/nutrition/onboarding/state';
+import React,
+  { useMemo,
+  useState } from 'react';
+import { ActivityIndicator,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -26,6 +34,7 @@ import { portionMult, type Food } from '../../lib/foods';
 import { AI_FAIL_TEXT, fromPlanned, planDays, sizedLabel, sumSized, toPlanned, type Sized, type WeekDay } from '../../lib/nutritionAi';
 import { fonts } from '../../lib/theme';
 
+import { AppTextInput } from '../../components/Input';
 // ── Small bits the kit doesn't have (the canvas's own glyphs) ────────────────
 const Spark = ({ size = 14, color }: { size?: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
@@ -551,7 +560,7 @@ export default function PlanWeekScreen() {
                 />
               }
             >
-              <TextInput
+              <AppTextInput
                 value={customText}
                 onChangeText={setCustomText}
                 autoFocus
@@ -569,7 +578,7 @@ export default function PlanWeekScreen() {
         </View>
 
         <NoteBox corner={mic}>
-          <TextInput
+          <AppTextInput
             value={notes}
             onChangeText={setNotes}
             multiline

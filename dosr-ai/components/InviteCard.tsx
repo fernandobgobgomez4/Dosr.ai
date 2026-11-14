@@ -7,7 +7,10 @@
 // also gets a "Have a friend's code?" field for its first 3 days.
 // No idle animation: nothing here loops.
 import React, { useCallback, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import {
+  Text,
+  View,
+} from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect } from 'expo-router';
@@ -29,6 +32,7 @@ import {
   type ReferralStatus,
 } from '../lib/referrals';
 
+import { AppTextInput } from './Input';
 const REDEEM_COPY: Record<Exclude<RedeemResult, 'ok'>, string> = {
   bad_code: "That code doesn't match anyone. Check the letters and try again.",
   own_code: "That's your own code. Enter a friend's code instead.",
@@ -260,7 +264,7 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
             </Pressable>
           ) : (
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TextInput
+              <AppTextInput
                 value={entry}
                 onChangeText={(t) => {
                   setEntry(t.toUpperCase());
