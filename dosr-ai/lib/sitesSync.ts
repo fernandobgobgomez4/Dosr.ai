@@ -1,3 +1,5 @@
+// PUSH (11-14): only changed rows are uploaded and only removed ids deleted (lib/syncRows.ts,
+// migration 0032). Older notes below that say "replace-all" describe the previous model.
 // Injection-sites sync — two pieces from the Sites screen mirrored to Supabase.
 // Local-first: AppDataContext stays the primary store; these mirror it.
 //
@@ -9,6 +11,7 @@
 // Record<siteId, number>, so it's upserted whole and merged key-wise on pull.
 // Each pull returns null on a genuine error so the caller SKIPS pushing.
 import { supabase } from './supabase';
+import { pushChanged } from './syncRows';
 import type { SiteLog } from './sites';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -42,14 +45,9 @@ export async function pullSiteLogs(userId: string): Promise<SiteLog[] | null> {
   }));
 }
 
-export async function pushSiteLogs(userId: string, logs: SiteLog[]): Promise<boolean> {
-  const del = await supabase.from('site_logs').delete().eq('user_id', userId);
-  if (del.error) {
-    console.warn('[sitesSync] logs push (delete) failed:', del.error.message);
-    return false;
-  }
-  if (logs.length === 0) return true;
-  const rows = logs.map((l) => ({
+// Uploads only what changed since `prev` (the last confirmed push): lib/syncRows.ts.
+export async function pushSiteLogs(userId: string, logs: SiteLog[], prev: SiteLog[] | null = null): Promise<boolean> {
+  const toRow = (l: SiteLog) => ({
     user_id: userId,
     local_id: l.id,
     site_id: l.siteId || null,
@@ -57,12 +55,9 @@ export async function pushSiteLogs(userId: string, logs: SiteLog[]): Promise<boo
     dose: l.dose || null,
     log_date: l.date || null,
     route: l.route || null,
-  }));
-  const ins = await supabase.from('site_logs').insert(rows);
-  if (ins.error) {
-    console.warn('[sitesSync] logs push (insert) failed:', ins.error.message);
-    return false;
-  }
+  });
+  const ok = await pushChanged('site_logs', userId, logs.map(toRow), prev ? prev.map(toRow) : null, '[sitesSync] logs');
+  if (!ok) return false;
   return true;
 }
 

@@ -747,6 +747,9 @@ export default function ProfileScreen() {
       //    disclaimerAccepted, reminder settings, etc.) are device-level and
       //    still wipe unconditionally, matching prior behavior.
       try {
+        // First drop any write still queued (lib/storage coalesces them), so it can't land
+        // after the wipe and put this account's data back.
+        clearPersistentCache();
         const allKeys = await AsyncStorage.getAllKeys();
         const toRemove = allKeys.filter((k) => {
           if (k === `aiCoach:${userId}`) return true;
