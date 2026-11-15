@@ -12,8 +12,9 @@ import { supabase } from './supabase';
 import { portionMult, type Food } from './foods';
 import { MACROS, ZERO, addTotals, dominantMacro, totalsOf, type Macro, type MealKind, type MealState, type Totals } from './nutritionPlan';
 import { recipeTotals, starterFoods, SHELVES, type Kitchen, type PlannedEntry, type Recipe } from './kitchen';
+import { parseQuickLog } from './quickParse';
 
-export type AiFail = 'pro_required' | 'free_limit' | 'daily_limit' | 'too_large' | 'unavailable';
+export type AiFail = 'pro_required' | 'free_limit' | 'daily_limit' | 'too_large' | 'unavailable' | 'no_recipe';
 type AiResult<T> = { ok: true; data: T } | { ok: false; reason: AiFail };
 
 export const AI_FAIL_TEXT: Record<AiFail, string> = {
@@ -22,6 +23,7 @@ export const AI_FAIL_TEXT: Record<AiFail, string> = {
   daily_limit: "That's today's limit. It resets tomorrow.",
   too_large: 'That photo is too big. Try another.',
   unavailable: "Couldn't reach the AI right now. Try again in a bit.",
+  no_recipe: "Couldn't find a recipe there. Paste the ingredients, or try a screenshot.",
 };
 
 /**
@@ -64,6 +66,27 @@ export async function photoToText(base64: string, mime = 'image/jpeg'): Promise<
   const clean = (name: string) => name.replace(/\s*[,;]\s*/g, ' ').replace(/\s+/g, ' ').trim();
   const line = (r.data.items ?? []).map((i) => (i.grams > 0 ? `${i.grams} g ${clean(i.name)}` : clean(i.name))).join(', ');
   return { ok: true, data: line };
+}
+
+// ── Recipe drop-in (Alex 1.0.5) ──────────────────────────────────────────────
+export type RecipeLine = { name: string; grams: number; food: Food | null; servings: number };
+export type DroppedRecipe = { name: string; servings: number; steps: string[]; lines: RecipeLine[] };
+export type RecipeSource = { url: string } | { text: string } | { image: string; mime?: string };
+
+/**
+ * A recipe from a link, pasted text or a screenshot. The AI reads it and names each ingredient
+ * with grams; the matching to foods happens here, one ingredient at a time, with the same parser
+ * Quick log uses. Ingredients it can't match come back with food: null so the user can pick one.
+ */
+export async function recipeFrom(src: RecipeSource, extra: Food[] = []): Promise<AiResult<DroppedRecipe>> {
+  const r = await call<{ name: string; servings: number; ingredients: { name: string; grams: number }[]; steps: string[] }>({ task: 'recipe', ...src });
+  if (!r.ok) return r;
+  const clean = (name: string) => name.replace(/\s*[,;]\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  const lines = (r.data.ingredients ?? []).map((i) => {
+    const hit = parseQuickLog(i.grams > 0 ? `${i.grams} g ${clean(i.name)}` : clean(i.name), extra)[0];
+    return { name: clean(i.name), grams: i.grams, food: hit?.food ?? null, servings: hit?.food ? Math.max(0.1, hit.servings) : 0 };
+  });
+  return { ok: true, data: { name: r.data.name || 'Imported recipe', servings: r.data.servings || 1, steps: r.data.steps ?? [], lines } };
 }
 
 // ── Sizing (no AI) ───────────────────────────────────────────────────────────
