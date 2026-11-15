@@ -42,6 +42,7 @@ import heartRateZones from '../../content/learn/lessons/heart-rate-zones.json';
 import benchSetup from '../../content/learn/lessons/bench-setup.json';
 import howToReconstitute from '../../content/learn/lessons/how-to-reconstitute.json';
 import howToPin from '../../content/learn/lessons/how-to-pin.json';
+import howToPinIm from '../../content/learn/lessons/how-to-pin-im.json';
 import anaBloodWork from '../../content/learn/lessons/anabolics-blood-work.json';
 import anaThickBlood from '../../content/learn/lessons/anabolics-thick-blood.json';
 import anaHeart from '../../content/learn/lessons/anabolics-heart.json';
@@ -63,6 +64,7 @@ const BUNDLED_RAW: unknown[] = [
   benchSetup,
   howToReconstitute,
   howToPin,
+  howToPinIm,
   twiceAWeek,
   choosingASplit,
   backToBack,
