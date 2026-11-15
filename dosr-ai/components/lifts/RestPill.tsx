@@ -1,0 +1,144 @@
+// The rest timer's pill (lab 11-15, option C). One component, two places:
+// - floating: mounted once in app/_layout.tsx, above the tab bar, so the rest follows you to any
+//   screen after the log sheet closes;
+// - inline: inside the log sheet, above Add set, while you're still logging.
+// Accent while counting down; red at 0 with the overtime counting up, so you know to get back
+// under the bar. Tap the red pill to clear it. Logic lives in lib/restTimer.ts.
+import React, { useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
+import { Pressable } from '../Pressable';
+import { Icon } from '../Icon';
+import { useTheme } from '../../lib/ThemeContext';
+import { fonts } from '../../lib/theme';
+import { haptic } from '../../lib/haptics';
+import { endRest, fmtClock, nudgeRest, secondsLeft, useRest } from '../../lib/restTimer';
+
+const R = 13;
+const CIRC = 2 * Math.PI * R;
+
+export function RestPill({ floating = false }: { floating?: boolean }) {
+  const { colors } = useTheme();
+  const rest = useRest();
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!rest) return;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [rest]);
+  if (!rest) return null;
+
+  const left = secondsLeft(rest, now);
+  const over = left <= 0;
+  const tone = over ? colors.red : colors.em;
+  const line = over ? colors.redLine : colors.emLine;
+  const done = over ? 1 : 1 - left / rest.total;
+
+  const small = {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  };
+  const smallTxt = { fontFamily: fonts.mono, fontSize: 11, fontWeight: '700' as const, color: colors.text };
+
+  const pill = (
+    <View
+      accessibilityRole="timer"
+      accessibilityLabel={over ? `Rest is up. ${rest.liftName}, set ${rest.nextSet}` : `Rest ${fmtClock(left)}`}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        height: floating ? 60 : 56,
+        paddingLeft: 10,
+        paddingRight: 8,
+        borderRadius: 30,
+        backgroundColor: over ? colors.redDim : colors.card,
+        borderWidth: 1,
+        borderColor: line,
+        ...(floating
+          ? { shadowColor: '#000', shadowOpacity: 0.6, shadowRadius: 16, shadowOffset: { width: 0, height: 12 }, elevation: 12 }
+          : {}),
+      }}
+    >
+      <Svg width={34} height={34} viewBox="0 0 34 34" style={{ transform: [{ rotate: '-90deg' }] }}>
+        <Circle cx={17} cy={17} r={R} fill="none" stroke={colors.border} strokeWidth={3.5} />
+        <Circle
+          cx={17}
+          cy={17}
+          r={R}
+          fill="none"
+          stroke={tone}
+          strokeWidth={3.5}
+          strokeLinecap="round"
+          strokeDasharray={CIRC}
+          strokeDashoffset={CIRC * (1 - done)}
+        />
+      </Svg>
+      <View style={{ flex: 1, paddingLeft: 4, gap: 1 }}>
+        <Text
+          style={{
+            fontFamily: fonts.mono,
+            fontSize: 20,
+            fontWeight: '800',
+            lineHeight: 22,
+            color: over ? colors.red : colors.text,
+            fontVariant: ['tabular-nums'],
+          }}
+        >
+          {fmtClock(left)}
+        </Text>
+        <Text numberOfLines={1} style={{ fontFamily: over ? fonts.bold : fonts.regular, fontSize: 10.5, color: over ? colors.red : colors.mutedHi }}>
+          {over ? `Go · ${rest.liftName} set ${rest.nextSet}` : `${rest.liftName} · set ${rest.nextSet} next`}
+        </Text>
+      </View>
+      {!over && (
+        <>
+          <Pressable
+            accessibilityLabel="Take 15 seconds off"
+            onPress={() => {
+              haptic('tick');
+              nudgeRest(-15);
+            }}
+            style={small}
+          >
+            <Text style={smallTxt}>−15</Text>
+          </Pressable>
+          <Pressable
+            accessibilityLabel="Add 15 seconds"
+            onPress={() => {
+              haptic('tick');
+              nudgeRest(15);
+            }}
+            style={small}
+          >
+            <Text style={smallTxt}>+15</Text>
+          </Pressable>
+        </>
+      )}
+      <Pressable
+        accessibilityLabel={over ? 'Clear the rest timer' : 'Skip rest'}
+        onPress={() => {
+          haptic('tick');
+          endRest();
+        }}
+        style={{ ...small, borderWidth: 0, backgroundColor: 'transparent' }}
+      >
+        <Icon name="x" size={14} color={over ? colors.red : colors.mutedHi} strokeWidth={2.6} />
+      </Pressable>
+    </View>
+  );
+
+  if (!floating) return pill;
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: 10 }}>
+      {pill}
+    </View>
+  );
+}

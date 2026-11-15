@@ -42,6 +42,7 @@ import ProWelcome from '../components/ProWelcome';
 import { UpdateNudge } from '../components/UpdateNudge';
 import * as Sentry from '@sentry/react-native';
 import { scrubBreadcrumb, scrubEvent } from '../lib/sentryScrub';
+import { RestPill } from '../components/lifts/RestPill';
 
 // Crash + performance reporting. DSN is safe to embed in the client (it is sent
 // with every event); the secret SENTRY_AUTH_TOKEN used for source-map uploads
@@ -345,6 +346,8 @@ function RootLayout() {
                               screen from overlapping the tappable area. */}
                           <View style={{ flex: 1 }}>
                             <RootStack />
+                            {/* Rest timer (lib/restTimer.ts): floats just above the tab bar on every screen. */}
+                            <RestPill floating />
                           </View>
                           <TabBar />
                           <MoreWheelOverlay />
