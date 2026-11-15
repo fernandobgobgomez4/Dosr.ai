@@ -54,6 +54,48 @@ export async function pushChanged(table: string, userId: string, next: Row[], pr
   return true;
 }
 
+// For tables with no per-row local id (weight_entries, stacks), which 0032 could not key.
+// Old way: delete every row, then insert the new set; a crash between the two left the cloud
+// empty. Now the order is flipped: read the ids already there, insert the new set, then
+// delete only those old ids. A crash part-way leaves a duplicate, never a hole; the next
+// push removes it (it reads every id, both copies) and the pull keeps the newest copy.
+export async function swapRows(table: string, userId: string, rows: Record<string, unknown>[], tag: string): Promise<boolean> {
+  const { data, error } = await supabase.from(table).select('*').eq('user_id', userId);
+  if (error) {
+    console.warn(`${tag} push (read ids) failed:`, error.message);
+    return false;
+  }
+  const old = (data ?? []) as Record<string, unknown>[];
+  const ids = old.map((r) => r.id);
+  const idsKnown = ids.every((id) => typeof id === 'string' || typeof id === 'number');
+
+  if (!idsKnown) {
+    // A table without an id column: no safe way to tell old from new, keep the old order.
+    const del = await supabase.from(table).delete().eq('user_id', userId);
+    if (del.error) {
+      console.warn(`${tag} push (delete) failed:`, del.error.message);
+      return false;
+    }
+  }
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const { error: insErr } = await supabase.from(table).insert(rows.slice(i, i + CHUNK));
+    if (insErr) {
+      console.warn(`${tag} push (insert) failed:`, insErr.message);
+      return false;
+    }
+  }
+  if (idsKnown) {
+    for (let i = 0; i < ids.length; i += CHUNK) {
+      const { error: delErr } = await supabase.from(table).delete().eq('user_id', userId).in('id', ids.slice(i, i + CHUNK) as (string | number)[]);
+      if (delErr) {
+        console.warn(`${tag} push (delete old) failed:`, delErr.message);
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 /** The caller's echo-guard snapshot (JSON of the last confirmed local array) back as a list; '' = unknown. */
 export function prevList<T>(snapshot: string): T[] | null {
   if (!snapshot) return null;

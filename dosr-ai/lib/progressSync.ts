@@ -17,7 +17,7 @@
 // pull returns null on a genuine error (network / RLS / missing table) so the
 // caller SKIPS pushing and never wipes the cloud.
 import { supabase } from './supabase';
-import { pushChanged } from './syncRows';
+import { pushChanged, swapRows } from './syncRows';
 import { uploadImage } from './storageUploads';
 import type { WeightEntry, LiftSession, CustomExercise, LiftSet, ProgressPhoto } from './lifts';
 
@@ -36,27 +36,22 @@ export async function pullWeights(userId: string): Promise<WeightEntry[] | null>
     return null;
   }
   const rows = (data ?? []) as Record<string, unknown>[];
-  return rows.map((row) => ({ date: str(row.entry_date), kg: numOr0(row.weight_kg) }));
+  // One entry per date. A push that died between its insert and its delete leaves an old
+  // copy beside the new one (lib/syncRows.ts swapRows): the newest row for a date wins.
+  rows.sort((a, b) => str(a.created_at).localeCompare(str(b.created_at)));
+  const byDate = new Map<string, WeightEntry>();
+  for (const row of rows) byDate.set(str(row.entry_date), { date: str(row.entry_date), kg: numOr0(row.weight_kg) });
+  return [...byDate.values()];
 }
 
+// Insert the new set first, then delete the old rows by id (lib/syncRows.ts swapRows).
 export async function pushWeights(userId: string, weights: WeightEntry[]): Promise<boolean> {
-  const del = await supabase.from('weight_entries').delete().eq('user_id', userId);
-  if (del.error) {
-    console.warn('[progressSync] weights push (delete) failed:', del.error.message);
-    return false;
-  }
-  if (weights.length === 0) return true;
   const rows = weights.map((w) => ({
     user_id: userId,
     entry_date: w.date || null,
     weight_kg: typeof w.kg === 'number' ? w.kg : null,
   }));
-  const ins = await supabase.from('weight_entries').insert(rows);
-  if (ins.error) {
-    console.warn('[progressSync] weights push (insert) failed:', ins.error.message);
-    return false;
-  }
-  return true;
+  return swapRows('weight_entries', userId, rows, '[progressSync] weights');
 }
 
 // ── Lift sessions ─────────────────────────────────────────────────────────────
