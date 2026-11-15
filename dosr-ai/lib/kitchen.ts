@@ -11,7 +11,7 @@
 //
 // One jsonb doc per user (nutrition_prefs.kitchen_v2, migration 0027), synced in
 // SessionContext like the plan and water docs.
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
 import { useAppData } from './AppDataContext';
@@ -73,8 +73,18 @@ const uid = (p: string) => `${p}${Date.now().toString(36)}${Math.round(Math.rand
 
 // ── Pure helpers ─────────────────────────────────────────────────────────────
 
-/** Which shelf a food sits on: light produce is veg, everything else by its main macro. */
+// Fruit is a carb, however light it is: blueberries sat in Veg while bananas sat in Carbs (Alex 1.0.5).
+const FRUIT = /\b(apple|banana|berr|blueberr|strawberr|raspberr|blackberr|cranberr|grape|orange|clementine|mandarin|tangerine|lemon|lime|grapefruit|melon|watermelon|cantaloupe|honeydew|mango|pineapple|peach|nectarine|pear|plum|cherr|kiwi|apricot|papaya|pomegranate|fig|date|raisin|prune|fruit)/i;
+
+/**
+ * Which shelf a food sits on, the way people shop it: meat, fish and eggs are protein even when
+ * fat brings most of the calories (80/20 ground beef went into Fats, Alex 1.0.5); fruit is carbs;
+ * light vegetables are veg; everything else by its main macro.
+ */
 export function shelfOf(food: Food): Shelf {
+  if (food.cat === 'protein') return 'protein';
+  // (Orange bell pepper, grape tomatoes: named like fruit, shopped as veg.)
+  if (food.cat === 'produce' && FRUIT.test(food.name) && !/pepper|tomato|squash|onion/i.test(food.name)) return dominantMacro(food) === 'f' ? 'fats' : 'carbs';
   if (food.cat === 'produce' && food.cal < 70 && dominantMacro(food) !== 'f') return 'veg';
   const m = dominantMacro(food);
   return m === 'p' ? 'protein' : m === 'c' ? 'carbs' : 'fats';
@@ -118,10 +128,10 @@ export function recipeTotals(recipe: Recipe, find: (id: string) => Food | undefi
 
 // Starter shelves, so an empty pantry is one tap per thing instead of a search each.
 const STARTERS: Record<Shelf, RegExp[]> = {
-  protein: [/^chicken breast/i, /^whole eggs?/i, /^greek yogurt/i, /^ground beef/i, /^whey/i, /^salmon/i, /^tuna/i, /^cottage cheese/i],
-  carbs: [/^white rice/i, /^rolled oats/i, /bread/i, /^banana/i, /^sweet potato/i, /pasta/i, /^potato(?! chip)/i],
-  fats: [/^olive oil/i, /^peanut butter/i, /^avocado/i, /^almonds?/i, /^cheddar/i],
-  veg: [/^broccoli/i, /^spinach/i, /^blueberr/i, /^strawberr/i, /salsa/i, /^bell pepper/i, /^onion/i],
+  protein: [/^chicken breast/i, /^whole eggs?/i, /^greek yogurt/i, /^ground beef/i, /^whey/i, /^salmon/i, /^tuna/i, /^cottage cheese/i, /^turkey/i, /^shrimp/i, /^egg whites?/i, /^tofu/i],
+  carbs: [/^white rice/i, /^rolled oats/i, /bread/i, /^banana/i, /^sweet potato/i, /pasta/i, /^potato(?! chip)/i, /^blueberr/i, /^strawberr/i, /^apple/i, /^tortilla/i, /^bagel/i, /^quinoa/i],
+  fats: [/^olive oil/i, /^peanut butter/i, /^avocado/i, /^almonds?/i, /^cheddar/i, /^butter\b/i, /^walnuts?/i, /^cashews?/i, /^chia/i, /^almond butter/i],
+  veg: [/^broccoli/i, /^spinach/i, /salsa/i, /^bell pepper/i, /^onion/i, /^carrots?/i, /^green beans/i, /^cucumber/i, /^asparagus/i, /^zucchini/i, /^mixed greens|^lettuce/i, /^tomato/i],
 };
 export function starterFoods(shelf: Shelf): Food[] {
   const out: Food[] = [];
@@ -137,10 +147,22 @@ export function starterFoods(shelf: Shelf): Food[] {
 export function useKitchen() {
   const { userId } = useLocalUserId();
   const { nutritionCustomFoods, setNutritionCustomFoods } = useAppData();
-  const [k, setK] = usePersistentState<Kitchen>(scopedKey(KITCHEN_KEY, userId), EMPTY_KITCHEN);
+  const [k, setK, ready] = usePersistentState<Kitchen>(scopedKey(KITCHEN_KEY, userId), EMPTY_KITCHEN);
 
   const byId = useMemo(() => new Map([...FOOD_DB, ...nutritionCustomFoods].map((f) => [f.id, f])), [nutritionCustomFoods]);
   const find = useCallback((id: string) => byId.get(id), [byId]);
+
+  // Pantry items saved under the old shelf rule move to the right shelf (ground beef out of Fats,
+  // blueberries into Carbs). Only foods from the database: the shelf of one you typed is your call.
+  useEffect(() => {
+    if (!ready) return;
+    const wrong = (i: PantryItem) => {
+      const f = i.foodId ? byId.get(i.foodId) : undefined;
+      return f ? shelfOf(f) !== i.shelf : false;
+    };
+    if (!k.pantry.some(wrong)) return;
+    setK((s) => ({ ...s, pantry: s.pantry.map((i) => (wrong(i) ? { ...i, shelf: shelfOf(byId.get(i.foodId!)!) } : i)) }));
+  }, [ready, k.pantry, byId, setK]);
 
   // A food from online search or a scan isn't in FOOD_DB; keep it so recipes and the pantry can find it again.
   const keepFood = useCallback(

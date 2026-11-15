@@ -135,7 +135,8 @@ export default function PantryScreen() {
           {shelvesShown.map((shelf) => {
             const items = itemsOf(shelf.id);
             const color = shelfColor(shelf.id);
-            const starters = filter === 'all' && items.length < 3 ? starterFoods(shelf.id).filter((f) => !kitchen.inPantry(f)).slice(0, 3) : [];
+            // Suggestions on every shelf, not only near-empty ones (Alex 1.0.5); more when you filter to one.
+            const starters = filter === 'all' || filter === shelf.id ? starterFoods(shelf.id).filter((f) => !kitchen.inPantry(f)).slice(0, filter === shelf.id ? 8 : 4) : [];
             const total = kitchen.pantry.filter((i) => i.shelf === shelf.id).length;
             return (
               <View key={shelf.id} style={{ gap: 6 }}>
@@ -187,7 +188,7 @@ export default function PantryScreen() {
                         </Text>
                       </Pressable>
                     ))}
-                    {filter === 'all' && (
+                    {(filter === 'all' || filter === shelf.id) && (
                       <Pressable onPress={() => setAdding({ shelf: shelf.id })} onLongPress={() => setOwn(shelf.id)} accessibilityRole="button" accessibilityLabel={`Add to ${shelf.l}. Hold to type your own`} style={{ width: 56, height: 56, alignItems: 'center', justifyContent: 'center' }}>
                         <View style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 2.5, borderStyle: 'dashed', borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
                           <Text style={{ fontSize: 18, ...BOLD, color: A.dim }}>+</Text>
@@ -293,6 +294,9 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
       sort === 'low' ? rank[a.status] - rank[b.status] || a.name.localeCompare(b.name) : sort === 'used' ? (uses.get(b.foodId ?? '') ?? 0) - (uses.get(a.foodId ?? '') ?? 0) : sort === 'recent' ? b.addedAt - a.addedAt : a.name.localeCompare(b.name),
     );
   const letters = new Set(items.map((i) => i.name[0]?.toUpperCase()));
+  const suggestions = starterFoods(shelf)
+    .filter((f) => !kitchen.inPantry(f) && (!q.trim() || f.name.toLowerCase().includes(q.trim().toLowerCase())))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
@@ -387,6 +391,31 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
             </View>
           )}
         </View>
+        {/* Suggestions under the list, in any sort (Alex 1.0.5: "suggestions on A to Z") */}
+        {suggestions.length > 0 && (
+          <View style={{ gap: 6 }}>
+            <Text style={{ fontSize: 11, ...BOLD, color: A.muted, letterSpacing: 0.4, marginTop: 4 }}>SUGGESTIONS</Text>
+            {suggestions.map((f) => (
+              <Pressable
+                key={f.id}
+                onPress={() => {
+                  haptic('light');
+                  kitchen.addToPantry(f);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Add ${f.name}`}
+                feel="dim"
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 52, paddingHorizontal: 12, borderRadius: 16, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line }}
+              >
+                <Sticker id={stickerFor(f)} size={34} opacity={0.5} />
+                <Text style={{ flex: 1, fontSize: 13.5, ...BOLD, color: k.text }} numberOfLines={1}>
+                  {f.name.replace(/\s*\(.*?\)/g, '')}
+                </Text>
+                <Text style={{ fontSize: 18, ...BOLD, color }}>+</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
         <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>Tap the pill to cycle · hold a row to remove · tap a row for amount and notes</Text>
       </ScrollView>
 
