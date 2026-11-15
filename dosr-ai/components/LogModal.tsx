@@ -15,6 +15,8 @@ import {
   View,
 } from 'react-native';
 import { Pressable } from './Pressable';
+import Animated from 'react-native-reanimated';
+import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from './SheetDrag';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { fonts, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
@@ -374,6 +376,8 @@ export function LogModal({
 
   // Closing just closes: a dose log is a few taps, so no "Discard?" prompt
   // (11-08, his call). A sub-screen (site picker) steps back to the form first.
+  // Swiping the sheet down closes it outright, from any screen (Alex 1.0.5).
+  const drag = useSheetDrag(onClose);
   const requestClose = () => {
     if (screen !== 'form') {
       setScreen('form');
@@ -401,21 +405,23 @@ export function LogModal({
 
   return (
     <Modal visible transparent animationType={above ? 'fade' : 'slide'} statusBarTranslucent={!!above} onRequestClose={requestClose}>
+      <SheetRoot>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <Pressable style={styles.backdrop} onPress={requestClose}>
           {above}
+          <Animated.View style={[screen !== 'form' && styles.sheetTall, drag.style]}>
           <Pressable
             style={[
               styles.sheet,
-              screen !== 'form' && styles.sheetTall,
+              screen !== 'form' && { flex: 1, paddingBottom: 18 },
               { backgroundColor: colors.surface, borderColor: colors.border },
             ]}
             onPress={(e) => e.stopPropagation()}
           >
-            <View style={[styles.grabber, { backgroundColor: colors.border }]} />
+            <SheetGrip drag={drag} color={colors.border} style={{ marginHorizontal: -16, marginTop: -12, marginBottom: 6 }} />
 
             {screen === 'compounds' ? (
               <View style={{ flex: 1 }}>
@@ -596,7 +602,7 @@ export function LogModal({
               )}
             </View>
           ) : (
-            <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 620 }}>
+            <SheetScroll drag={drag} keyboardShouldPersistTaps="handled" style={{ maxHeight: 620 }}>
               <View style={styles.header}>
                 <View>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]}>Log Dose</Text>
@@ -922,11 +928,13 @@ export function LogModal({
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.skipText, { color: colors.mutedHi }]}>No site this time</Text>
                 </Pressable>
               )}
-            </ScrollView>
+            </SheetScroll>
           )}
           </Pressable>
+          </Animated.View>
         </Pressable>
       </KeyboardAvoidingView>
+      </SheetRoot>
     </Modal>
   );
 }
@@ -937,8 +945,7 @@ const styles = StyleSheet.create({
   // Picker and map: a tall sheet so search stays pinned at the top and a long
   // list of compounds is visible above the keyboard (KeyboardAvoidingView lifts
   // it clear).
-  sheetTall: { height: '88%', paddingBottom: 18 },
-  grabber: { width: 38, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 12 },
+  sheetTall: { height: '88%' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   title: { ...TYPE.sheetTitle },
   subtitle: { fontSize: 12, marginTop: 1, fontFamily: fonts.regular },

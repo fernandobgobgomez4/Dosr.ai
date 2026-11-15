@@ -5,13 +5,14 @@
 // from: 'kit' is Alex's nutrition/water sheet (2 px line, 28 radius), 'modal'
 // is Log Dose / Log a lift (1 px border, 24 radius).
 import React, { useEffect } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useKit, BOLD } from '../nutrition/kit';
+import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
 
 export function LiteSheet({
   onClose,
@@ -39,17 +40,20 @@ export function LiteSheet({
   const shade = useAnimatedStyle(() => ({ opacity: t.value }));
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - t.value) * 500 }] }));
   const kit = look === 'kit';
+  const drag = useSheetDrag(onClose);
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      <SheetRoot>
       <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.8)' }, shade]}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" feel="none" />
       </Animated.View>
       {above}
       <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'flex-end' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none">
+        <Animated.View style={[{ maxHeight: '86%' }, drag.style]}>
         <Animated.View
           style={[
             {
-              maxHeight: '86%',
+              flexShrink: 1,
               backgroundColor: kit ? k.card : colors.surface,
               borderTopLeftRadius: kit ? 28 : 24,
               borderTopRightRadius: kit ? 28 : 24,
@@ -60,9 +64,8 @@ export function LiteSheet({
             slide,
           ]}
         >
-          <View style={{ width: kit ? 44 : 38, height: kit ? 5 : 4, borderRadius: 3, backgroundColor: kit ? k.line : colors.border, alignSelf: 'center', marginTop: 12 }} />
-          <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: kit ? 18 : 16, paddingTop: 12, paddingBottom: footer ? 10 : 34, gap: 12 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <SheetGrip drag={drag} color={kit ? k.line : colors.border}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: kit ? 18 : 16, paddingTop: 6, paddingBottom: 4 }}>
               <View style={{ flex: 1 }}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kit ? { fontSize: 24, ...BOLD, color: k.white, letterSpacing: -0.7 } : { ...TYPE.sheetTitle, color: colors.white }}>{title}</Text>
                 {sub ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, fontFamily: kit ? fonts.bold : fonts.regular, color: colors.mutedHi, marginTop: 1 }}>{sub}</Text> : null}
@@ -79,11 +82,15 @@ export function LiteSheet({
                 <Icon name="x" size={14} color={kit ? k.white : colors.muted} strokeWidth={kit ? 3 : 2} />
               </Pressable>
             </View>
+          </SheetGrip>
+          <SheetScroll drag={drag} automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: kit ? 18 : 16, paddingTop: 8, paddingBottom: footer ? 10 : 34, gap: 12 }}>
             {children}
-          </ScrollView>
+          </SheetScroll>
           {footer ? <View style={{ paddingHorizontal: kit ? 18 : 16, paddingBottom: 30, paddingTop: 6, gap: 8 }}>{footer}</View> : <View style={{ height: 0 }} />}
         </Animated.View>
+        </Animated.View>
       </KeyboardAvoidingView>
+      </SheetRoot>
     </Modal>
   );
 }

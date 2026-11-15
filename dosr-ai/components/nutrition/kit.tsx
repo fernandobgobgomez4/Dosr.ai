@@ -15,8 +15,11 @@
 // #22d3ee. Macros: lib/theme.ts MACRO, all accents (protein Crimson, carbs
 // Amber, fat Violet; Fernando 11-04).
 import React from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View, type TextStyle, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Text, View, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
+import Animated from 'react-native-reanimated';
+import { GestureDetector } from 'react-native-gesture-handler';
+import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
 import { Pressable, type PressFeel } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
@@ -749,25 +752,30 @@ export function Sheet({
   footer?: React.ReactNode;
 }) {
   const k = useKit();
+  const drag = useSheetDrag(onClose);
   const maxH = top === 'full' ? '92%' : top === 'half' ? '58%' : `${top}%`;
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <SheetRoot>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" feel="none" />
-          <View style={{ backgroundColor: k.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 2, borderBottomWidth: 0, borderColor: k.line, maxHeight: maxH as ViewStyle['maxHeight'] }}>
-            <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: k.line, alignSelf: 'center', marginTop: 12 }} />
+          <Animated.View style={[{ backgroundColor: k.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 2, borderBottomWidth: 0, borderColor: k.line, maxHeight: maxH as ViewStyle['maxHeight'] }, drag.style]}>
+            <SheetGrip drag={drag} color={k.line} />
             {scroll ? (
-              <ScrollView contentContainerStyle={{ paddingTop: 12, paddingHorizontal: 20, paddingBottom: footer ? 12 : 34, gap: 12 }} keyboardShouldPersistTaps="handled">
+              <SheetScroll drag={drag} contentContainerStyle={{ paddingTop: 6, paddingHorizontal: 20, paddingBottom: footer ? 12 : 34, gap: 12 }} keyboardShouldPersistTaps="handled">
                 {children}
-              </ScrollView>
+              </SheetScroll>
             ) : (
-              <View style={{ paddingTop: 12, paddingHorizontal: 20, paddingBottom: footer ? 12 : 34, gap: 12 }}>{children}</View>
+              <GestureDetector gesture={drag.grip}>
+                <View collapsable={false} style={{ paddingTop: 6, paddingHorizontal: 20, paddingBottom: footer ? 12 : 34, gap: 12 }}>{children}</View>
+              </GestureDetector>
             )}
             {footer ? <View style={{ paddingHorizontal: 20, paddingBottom: 34, paddingTop: 4, gap: 8 }}>{footer}</View> : null}
-          </View>
+          </Animated.View>
         </View>
       </KeyboardAvoidingView>
+      </SheetRoot>
     </Modal>
   );
 }

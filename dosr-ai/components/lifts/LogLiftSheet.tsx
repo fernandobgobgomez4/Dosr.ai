@@ -13,6 +13,8 @@ import {
   View,
 } from 'react-native';
 import { Pressable } from '../Pressable';
+import Animated from 'react-native-reanimated';
+import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
@@ -357,6 +359,8 @@ export function LogLiftSheet({
 }) {
   const { colors } = useTheme();
   const { machineSetups, setMachineSetups, weights, setWeights } = useAppData();
+  // Swipe down closes (Alex 1.0.5), from the log and the exercise picker alike.
+  const drag = useSheetDrag(onClose);
   const isImperial = unitSystem === 'imperial';
   const unitP = plateUnit(unitSystem);
   const weightUnit = isImperial ? 'lb' : 'kg';
@@ -786,33 +790,26 @@ export function LogLiftSheet({
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={showCustom ? () => setShowCustom(false) : onClose}>
+      <SheetRoot>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
-          <View
-            style={{
+          <Animated.View
+            style={[{
               backgroundColor: colors.surface,
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
               borderWidth: 1,
               borderColor: colors.border,
               maxHeight: '92%',
-            }}
+            }, drag.style]}
           >
-            <ScrollView
-              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+            <SheetGrip drag={drag} color={colors.border} />
+            <SheetScroll
+              drag={drag}
+              contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 20, paddingBottom: 28 }}
               keyboardShouldPersistTaps="handled"
             >
-              <View
-                style={{
-                  width: 40,
-                  height: 4,
-                  borderRadius: 2,
-                  backgroundColor: colors.border,
-                  alignSelf: 'center',
-                  marginBottom: 16,
-                }}
-              />
               <View
                 style={{
                   flexDirection: 'row',
@@ -1679,10 +1676,11 @@ export function LogLiftSheet({
                   )}
                 </View>
               )}
-            </ScrollView>
-          </View>
+            </SheetScroll>
+          </Animated.View>
         </View>
       </KeyboardAvoidingView>
+      </SheetRoot>
 
       {showCustom && (
         <CustomExerciseSheet
