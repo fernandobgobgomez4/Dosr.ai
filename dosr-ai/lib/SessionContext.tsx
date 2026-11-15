@@ -121,6 +121,10 @@ const SessionContext = createContext<SessionValue>({
 
 export const useSession = () => useContext(SessionContext);
 
+// A pull that brings nothing new must not replace the list: every set re-renders the whole
+// app and re-saves to disk, and launch used to do that ~18 times in a row (perf, 11-14).
+const changed = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+
 // 2 s (was 0.6 s, perf 11-14): a burst of taps is one upload, not one per tap.
 const PUSH_DEBOUNCE_MS = 2000;
 
@@ -477,7 +481,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullDoseLogs(userId);
       if (!active || !cloud) return;
       const merged = mergeById(doses, cloud);
-      setDoses(merged);
+      if (changed(doses, merged)) setDoses(merged);
       // If local has rows the cloud lacks, leave the snapshot stale ('') so the
       // push effect propagates them up; otherwise seed it to skip an echo push.
       const localOnly = doses.some((d) => !cloud.some((c) => c.id === d.id));
@@ -488,7 +492,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullStacks(userId);
       if (!active || !cloud) return;
       const merged = mergeById(protocols, cloud);
-      setProtocols(merged);
+      if (changed(protocols, merged)) setProtocols(merged);
       const localOnly = protocols.some((p) => !cloud.some((c) => c.id === p.id));
       protocolsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
       setProtocolsSyncReady(true);
@@ -497,7 +501,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullCustomCompounds(userId);
       if (!active || !cloud) return;
       const merged = mergeById(customCompounds, cloud);
-      setCustomCompounds(merged);
+      if (changed(customCompounds, merged)) setCustomCompounds(merged);
       const localOnly = customCompounds.some((c) => !cloud.some((x) => x.id === c.id));
       customCompoundsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
       setCustomCompoundsSyncReady(true);
@@ -506,7 +510,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullSymptomEntries(userId);
       if (!active || !cloud) return;
       const merged = mergeById(symptomEntries, cloud);
-      setSymptomEntries(merged);
+      if (changed(symptomEntries, merged)) setSymptomEntries(merged);
       const localOnly = symptomEntries.some((e) => !cloud.some((x) => x.id === e.id));
       symptomEntriesSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
       setSymptomEntriesSyncReady(true);
@@ -515,7 +519,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullCustomSymptoms(userId);
       if (!active || !cloud) return;
       const merged = mergeById(customSymptoms, cloud);
-      setCustomSymptoms(merged);
+      if (changed(customSymptoms, merged)) setCustomSymptoms(merged);
       const localOnly = customSymptoms.some((c) => !cloud.some((x) => x.id === c.id));
       customSymptomsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
       setCustomSymptomsSyncReady(true);
@@ -524,7 +528,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullPosts(userId);
       if (!active || !cloud) return;
       const merged = mergeById(posts, cloud);
-      setPosts(merged);
+      if (changed(posts, merged)) setPosts(merged);
       const localOnly = posts.some((p) => !cloud.some((x) => x.id === p.id));
       postsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
       setPostsSyncReady(true);
@@ -533,7 +537,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullPostComments(userId);
       if (!active || !cloud) return;
       const merged = mergePostComments(postComments, cloud);
-      setPostComments(merged);
+      if (changed(postComments, merged)) setPostComments(merged);
       const localOnly = Object.entries(postComments).some(([pid, arr]) =>
         arr.some((c) => !(cloud[pid] ?? []).some((x) => x.id === c.id)),
       );
@@ -544,7 +548,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullWeights(userId);
       if (!active || !cloud) return;
       const merged = mergeByKey(weights, cloud, (w) => w.date);
-      setWeights(merged);
+      if (changed(weights, merged)) setWeights(merged);
       const localOnly = weights.some((w) => !cloud.some((x) => x.date === w.date));
       weightsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
       setWeightsSyncReady(true);
@@ -553,7 +557,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullLiftSessions(userId);
       if (!active || !cloud) return;
       const merged = mergeById(liftSessions, cloud);
-      setLiftSessions(merged);
+      if (changed(liftSessions, merged)) setLiftSessions(merged);
       const localOnly = liftSessions.some((l) => !cloud.some((x) => x.id === l.id));
       liftSessionsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
       setLiftSessionsSyncReady(true);
@@ -562,7 +566,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullCustomExercises(userId);
       if (!active || !cloud) return;
       const merged = mergeById(customExercises, cloud);
-      setCustomExercises(merged);
+      if (changed(customExercises, merged)) setCustomExercises(merged);
       const localOnly = customExercises.some((e) => !cloud.some((x) => x.id === e.id));
       customExercisesSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
       setCustomExercisesSyncReady(true);
@@ -571,7 +575,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullProgressPhotos(userId);
       if (!active || !cloud) return;
       const merged = mergeById(progressPhotos, cloud);
-      setProgressPhotos(merged);
+      if (changed(progressPhotos, merged)) setProgressPhotos(merged);
       const localOnly = progressPhotos.some((e) => !cloud.some((x) => x.id === e.id));
       progressPhotosSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
       setProgressPhotosSyncReady(true);
@@ -580,7 +584,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullBloodworkDraws(userId);
       if (!active || !cloud) return;
       const merged = mergeById(bloodworkDraws, cloud);
-      setBloodworkDraws(merged);
+      if (changed(bloodworkDraws, merged)) setBloodworkDraws(merged);
       const localOnly = bloodworkDraws.some((d) => !cloud.some((x) => x.id === d.id));
       bloodworkSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
       setBloodworkSyncReady(true);
@@ -589,7 +593,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullSiteLogs(userId);
       if (!active || !cloud) return;
       const merged = mergeById(siteLogs, cloud);
-      setSiteLogs(merged);
+      if (changed(siteLogs, merged)) setSiteLogs(merged);
       const localOnly = siteLogs.some((l) => !cloud.some((x) => x.id === l.id));
       siteLogsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
       setSiteLogsSyncReady(true);
@@ -598,7 +602,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullRestPeriods(userId);
       if (!active || !cloud) return;
       const merged = { ...restPeriods, ...cloud };
-      setRestPeriods(merged);
+      if (changed(restPeriods, merged)) setRestPeriods(merged);
       const localOnly = Object.keys(restPeriods).some((k) => !(k in cloud));
       restPeriodsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
       setRestPeriodsSyncReady(true);
@@ -607,7 +611,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullNutritionLogs(userId);
       if (!active || !cloud) return;
       const merged = mergeById(nutritionLogs, cloud);
-      setNutritionLogs(merged);
+      if (changed(nutritionLogs, merged)) setNutritionLogs(merged);
       const localOnly = nutritionLogs.some((l) => !cloud.some((x) => x.id === l.id));
       nutritionLogsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
       setNutritionLogsSyncReady(true);
@@ -616,7 +620,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullCustomFoods(userId);
       if (!active || !cloud) return;
       const merged = mergeById(nutritionCustomFoods, cloud);
-      setNutritionCustomFoods(merged);
+      if (changed(nutritionCustomFoods, merged)) setNutritionCustomFoods(merged);
       const localOnly = nutritionCustomFoods.some((fd) => !cloud.some((x) => x.id === fd.id));
       customFoodsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
       setCustomFoodsSyncReady(true);
@@ -701,7 +705,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullThreads(userId);
       if (!active || !cloud) return;
       const merged = mergeRecordById(socialThreads, cloud);
-      setSocialThreads(merged);
+      if (changed(socialThreads, merged)) setSocialThreads(merged);
       const localOnly = Object.entries(socialThreads).some(([tid, msgs]) =>
         msgs.some((m) => !(cloud[tid] ?? []).some((x) => x.id === m.id)),
       );
