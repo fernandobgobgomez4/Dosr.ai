@@ -74,8 +74,11 @@ function RootStack() {
           more stack uses internally, and unlike animated transitions it can't
           hit the screens-freeze regression. Auth/onboarding keep the native
           default. */}
-      <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
-      <Stack.Screen name="more" options={{ animation: 'none' }} />
+      {/* freezeOnBlur (perf, 11-14): the group you can't see stops re-rendering on every
+          data change (one water tap redrew all five tabs under an open tool). It catches up
+          the moment it's shown again. */}
+      <Stack.Screen name="(tabs)" options={{ animation: 'none', freezeOnBlur: true }} />
+      <Stack.Screen name="more" options={{ animation: 'none', freezeOnBlur: true }} />
       <Stack.Screen name="disclaimer" />
       <Stack.Screen name="onboarding" />
       <Stack.Screen name="sign-in" />

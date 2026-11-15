@@ -31,6 +31,8 @@ export default function MoreLayout() {
           contentStyle: { backgroundColor: colors.bg },
           headerShadowVisible: false,
           animation: 'none',
+          // Screens under the top one pause instead of re-rendering on every change (perf, 11-14).
+          freezeOnBlur: true,
         }}
       >
         <Stack.Screen name="calc" options={{ headerShown: false }} />

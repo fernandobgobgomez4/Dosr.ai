@@ -40,7 +40,9 @@ export default function TabsLayout() {
         detachInactiveScreens={false}
         // sceneStyle kills the nav-theme's WHITE scene container — the
         // source of the white flash between screens.
-        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
+        // freezeOnBlur (perf, 11-14): attached is cheap, but re-rendering four hidden tabs on
+        // every data change was not. Hidden tabs pause and catch up when shown.
+        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg }, freezeOnBlur: true }}
         screenLayout={({ children }) => <TabScreenBg>{children}</TabScreenBg>}
         tabBar={() => null}
       >
