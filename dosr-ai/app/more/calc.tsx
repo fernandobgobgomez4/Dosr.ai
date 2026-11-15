@@ -1475,6 +1475,9 @@ function PremixCalc({
 }) {
   const { colors } = useTheme();
   const { LS } = useCalcStyles();
+  const { userId } = useLocalUserId();
+  // Liquid vials get the same drawn syringe as powder ones (Alex 1.0.5), with their own remembered pick.
+  const [syrId, setSyrId] = usePersistentState<string>(scopedKey('premixSyringe', userId), 'u100');
   const [p, setP] = useState({
     conc: '250',
     concUnit: 'mg',
@@ -1490,6 +1493,10 @@ function PremixCalc({
   const valid = isFinite(mlDraw) && mlDraw > 0;
   const dosesPerVial =
     parseNum(p.vialSize) > 0 && mlDraw > 0 ? wholeDoses(parseNum(p.vialSize), mlDraw) : 0;
+  const spec = SYRINGES.find((s) => s.id === syrId) ?? SYRINGES[0];
+  const reading = valid ? readingOf(spec, mlDraw) : 0;
+  const fits = reading <= spec.cap + 1e-9;
+  const fit = markFit(spec, reading);
 
   const unitOpts = [
     { v: 'mg', l: 'mg' },
@@ -1499,7 +1506,11 @@ function PremixCalc({
 
   // Pin the answer to the top while a number is being typed.
   const [typing, setTyping] = useState(false);
-  usePin(setPin, typing, valid ? { text: mlDraw.toFixed(3), unit: 'mL', over: false } : null);
+  usePin(
+    setPin,
+    typing,
+    valid ? { text: fmtReading(spec, reading), unit: spec.perMl ? 'units' : 'mL', frac: Math.max(0, Math.min(1, reading / spec.cap)), over: !fits } : null,
+  );
   const focus = { onFocus: () => setTyping(true), onBlur: () => setTyping(false) };
 
   return (
@@ -1510,12 +1521,12 @@ function PremixCalc({
         style={{
           backgroundColor: colors.cardHi,
           borderWidth: 1,
-          borderColor: colors.emLine,
-          ...heroGlow(colors.em),
+          borderColor: valid && !fits ? colors.redLine : colors.emLine,
+          ...heroGlow(valid && !fits ? colors.red : colors.em),
           borderRadius: 16,
-          paddingTop: 16,
-          paddingHorizontal: 16,
-          paddingBottom: 14,
+          paddingTop: 14,
+          paddingHorizontal: 14,
+          paddingBottom: 12,
           alignItems: 'center',
         }}
       >
@@ -1527,29 +1538,51 @@ function PremixCalc({
             fontFamily: fonts.bold,
             letterSpacing: 1.2,
             textTransform: 'uppercase',
-            marginBottom: 4,
           }}
         >
-          Draw Volume
+          Draw to
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
           {valid ? (
             <AnimatedNumber
-              value={mlDraw}
-              format={(n) => n.toFixed(3)}
+              value={reading}
+              format={(n) => fmtReading(spec, n)}
               style={{ fontSize: 50, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -2 }}
             />
           ) : (
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 50, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -2 }}>—</Text>
           )}
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 18, fontWeight: '700', color: colors.mutedHi, fontFamily: fonts.bold }}>mL</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 18, fontWeight: '700', color: colors.mutedHi, fontFamily: fonts.bold }}>
+            {spec.perMl ? 'units' : 'mL'}
+          </Text>
         </View>
-        {valid && (
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 0.3, textAlign: 'center' }}>
-            {(mlDraw * 100).toFixed(1)} u on a U-100
-            {dosesPerVial > 0 ? `  · ${dosesPerVial} doses/vial` : ''}
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 0.3, textAlign: 'center' }}>
+          {valid
+            ? [spec.perMl ? `${mlDraw.toFixed(3)} mL` : null, dosesPerVial > 0 ? `${dosesPerVial} doses/vial` : null].filter(Boolean).join('  ·  ') || `on a ${spec.name} syringe`
+            : `on a ${spec.name} syringe`}
+        </Text>
+
+        <View style={{ width: '100%', marginTop: 4 }}>
+          <SyringeSVG spec={spec} mlDraw={valid ? mlDraw : 0} />
+        </View>
+
+        {valid && !fits && (
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5, color: colors.red, fontFamily: fonts.semibold, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
+            More than this syringe holds. Pick a bigger one.
           </Text>
         )}
+        {valid && fits && !fit.on && (
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5, color: colors.amber, fontFamily: fonts.semibold, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
+            Falls between the {fit.lo} and {fit.hi} marks.
+          </Text>
+        )}
+        {spec.dif && (
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11, color: colors.amber, fontFamily: fonts.semibold, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
+            U-40 marks are a different scale from U-100. Match the syringe in your hand.
+          </Text>
+        )}
+
+        <SyringeRow mlDraw={mlDraw} valid={valid} value={spec.id} onChange={setSyrId} />
       </Animated.View>
 
       {/* Inputs: one card, common premixed vials in its header */}
