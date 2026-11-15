@@ -48,7 +48,7 @@ import { LogModal } from '../../components/LogModal';
 import { useRecordDose } from '../../lib/useRecordDose';
 import { useFirstDosePaywall } from '../../lib/useFirstDosePaywall';
 
-import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
+import { AppTextInput, FocusBox, fieldStyle, fieldLabel } from '../../components/Input';
 const routeColor = (route: string) => (route === 'IM' ? '#a78bfa' : '#22d3ee');
 
 
@@ -798,7 +798,7 @@ function SiteLogModal({
                   form and drops back to it. */}
               {pickerOpen && (
                 <>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 11, paddingHorizontal: 13, minHeight: 44, marginBottom: 14 }}>
+                  <FocusBox style={{ flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 11, paddingHorizontal: 13, minHeight: 44, marginBottom: 14 }}>
                     <Icon name="search" size={16} color={colors.mutedHi} />
                     <AppTextInput
                       maxLength={80}
@@ -814,7 +814,7 @@ function SiteLogModal({
                         <Icon name="x" size={14} color={colors.muted} />
                       </Pressable>
                     )}
-                  </View>
+                  </FocusBox>
 
                   {!search && stackPicks.length > 0 && (
                     <>

@@ -31,7 +31,7 @@ import {
 import { Icon } from './Icon';
 import { commitField, decimalInput, digitsOnly, readField } from '../lib/numericField';
 
-import { AppTextInput, fieldLabel } from './Input';
+import { AppTextInput, FocusBox, fieldLabel } from './Input';
 // ── Age slider — 0–100, draggable on Pan ─────────────────────────────────────
 function AgeSlider({
   value,
@@ -642,7 +642,7 @@ export function DemographicsSheet({
                 </View>
                 {heightUnit === 'ft' ? (
                   <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <View style={numCard}>
+                    <FocusBox style={numCard}>
                       <AppTextInput
                         maxLength={8}
                         value={heightFt}
@@ -654,8 +654,8 @@ export function DemographicsSheet({
                       <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
                         ft
                       </Text>
-                    </View>
-                    <View style={numCard}>
+                    </FocusBox>
+                    <FocusBox style={numCard}>
                       <AppTextInput
                         maxLength={8}
                         value={heightIn}
@@ -667,10 +667,10 @@ export function DemographicsSheet({
                       <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
                         in
                       </Text>
-                    </View>
+                    </FocusBox>
                   </View>
                 ) : (
-                  <View style={numCard}>
+                  <FocusBox style={numCard}>
                     <AppTextInput
                       maxLength={8}
                       value={heightCm}
@@ -682,7 +682,7 @@ export function DemographicsSheet({
                     <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
                       cm
                     </Text>
-                  </View>
+                  </FocusBox>
                 )}
               </View>
 
@@ -719,7 +719,7 @@ export function DemographicsSheet({
                     ))}
                   </View>
                 </View>
-                <View style={numCard}>
+                <FocusBox style={numCard}>
                   <AppTextInput
                     maxLength={8}
                     value={weightUnit === 'lb' ? weightLb : weightKg}
@@ -738,7 +738,7 @@ export function DemographicsSheet({
                   <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
                     {weightUnit}
                   </Text>
-                </View>
+                </FocusBox>
               </View>
 
               {/* Activity */}

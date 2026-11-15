@@ -52,7 +52,7 @@ import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { AnimatedBar } from '../../components/AnimatedBar';
 import { AnimatedRing } from '../../components/AnimatedRing';
 
-import { AppTextInput, fieldStyle, fieldLabel } from '../Input';
+import { AppTextInput, FocusBox, fieldStyle, fieldLabel } from '../Input';
 // GOALS_DEFAULT moved to lib/foods (shared with AppDataContext).
 const MACRO_COLORS = MACRO;
 
@@ -981,7 +981,7 @@ export function AddFoodSheet({
                       >
                         <Text style={{ color: colors.text, fontSize: 18, fontWeight: '600', fontFamily: fonts.semibold }}>−</Text>
                       </Pressable>
-                      <View
+                      <FocusBox
                         style={{
                           flex: 1,
                           flexDirection: 'row',
@@ -1013,7 +1013,7 @@ export function AddFoodSheet({
                         <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
                           {unit === 'serv' ? (amountNum === 1 ? 'serving' : 'servings') : unit}
                         </Text>
-                      </View>
+                      </FocusBox>
                       <Pressable
                         onPress={() => bump(step)}
                         hitSlop={6}

@@ -19,7 +19,7 @@ import { localDateStr, parseLocalDate } from '../lib/dates';
 import { BP_TONE, bpCategory, useBloodPressure } from '../lib/bloodPressure';
 import { nowHHMM } from './TimePickerField';
 
-import { AppTextInput } from './Input';
+import { AppTextInput, FocusBox } from './Input';
 export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (sys: number, dia: number) => void }) {
   const { colors } = useTheme();
   const { entries, add } = useBloodPressure();
@@ -47,7 +47,7 @@ export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (
             <Text style={[TYPE.sheetTitle, { color: colors.white }]}>Blood pressure</Text>
             <Text style={[styles.sub, { color: colors.mutedHi }]}>Seated, after 5 quiet minutes, arm at heart level</Text>
             <View style={styles.row}>
-              <View style={[styles.box, { borderColor: colors.borderHi }]}>
+              <FocusBox style={[styles.box, { borderColor: colors.borderHi }]}>
                 <AppTextInput
                   value={sys}
                   onChangeText={(v) => {
@@ -63,9 +63,9 @@ export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (
                   style={[styles.num, { color: colors.white }]}
                 />
                 <Text style={[styles.cap, { color: colors.mutedHi }]}>SYSTOLIC</Text>
-              </View>
+              </FocusBox>
               <Text style={[styles.slash, { color: colors.mutedHi }]}>/</Text>
-              <View style={[styles.box, { borderColor: colors.borderHi }]}>
+              <FocusBox style={[styles.box, { borderColor: colors.borderHi }]}>
                 <AppTextInput
                   ref={diaRef}
                   value={dia}
@@ -77,7 +77,7 @@ export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (
                   style={[styles.num, { color: colors.white }]}
                 />
                 <Text style={[styles.cap, { color: colors.mutedHi }]}>DIASTOLIC</Text>
-              </View>
+              </FocusBox>
             </View>
             {cat && (
               <View style={[styles.cat, { borderColor: `${BP_TONE[cat.tone]}55`, backgroundColor: `${BP_TONE[cat.tone]}14` }]}>

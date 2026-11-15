@@ -39,7 +39,7 @@ import { RestockLine, SectionRow, StackCard, StacksSummary, TemplateList, stackC
 import { CycleSheet, NewStackSheet, StackMenuSheet } from '../../components/stacks/StackSheets';
 import { commaToDot } from '../../lib/numericField';
 
-import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
+import { AppTextInput, FocusBox, fieldStyle, fieldLabel } from '../../components/Input';
 // Free-tier cap: max stacks (= Protocols) a free user can create; paid = unlimited.
 // (Locked product spec — the same cap is mirrored in app/(tabs)/library.tsx for the
 // "New stack" path in the compound detail sheet. Both must agree on FREE_STACK_LIMIT.)
@@ -318,7 +318,7 @@ function CompoundPicker({
         >
           <Icon name="chevL" size={18} color={colors.mutedHi} />
         </Pressable>
-        <View
+        <FocusBox
           style={{
             flex: 1,
             flexDirection: 'row',
@@ -354,7 +354,7 @@ function CompoundPicker({
               <Icon name="x" size={14} color={colors.muted} />
             </Pressable>
           )}
-        </View>
+        </FocusBox>
       </View>
       <View style={{ gap: 5 }}>
         {filtered.map((c) => {

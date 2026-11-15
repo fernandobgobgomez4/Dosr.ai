@@ -26,7 +26,7 @@ import { useBodyMeasures } from '../../lib/progress/checkins';
 import { BladeGlyph, BLADE_NAME } from './Shutter';
 import { commaToDot, parseNum } from '../../lib/numericField';
 
-import { AppTextInput } from '../Input';
+import { AppTextInput, FocusBox } from '../Input';
 const LB = 2.20462;
 
 export function PSheet({ title, sub, onClose, children }: { title: string; sub?: string; onClose: () => void; children: React.ReactNode }) {
@@ -88,7 +88,7 @@ function Field({ label, unit, value, onChange, placeholder }: { label: string; u
   return (
     <View style={{ flex: 1 }}>
       <Text style={[s.label, { color: colors.mutedHi }]}>{label}</Text>
-      <View style={[s.input, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <FocusBox style={[s.input, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <AppTextInput
           value={value}
           onChangeText={(t) => onChange(commaToDot(t).replace(/[^0-9.]/g, '').slice(0, 6))}
@@ -99,7 +99,7 @@ function Field({ label, unit, value, onChange, placeholder }: { label: string; u
           maxLength={6}
         />
         <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: 12 }}>{unit}</Text>
-      </View>
+      </FocusBox>
     </View>
   );
 }
