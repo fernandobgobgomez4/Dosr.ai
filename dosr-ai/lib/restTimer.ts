@@ -20,7 +20,8 @@ import { haptic } from './haptics';
 import { playSound } from './sound';
 import { LIFT_EXERCISES, type LiftExercise } from './lifts';
 import { requestNotificationPermission } from './notifications';
-import { PREFIX } from './notifyBudget';
+import { PREFIX, notifyAccent } from './notifyBudget';
+import { endRestActivity, startRestActivity } from '../modules/rest-activity';
 
 export type Rest = {
   exerciseId: string;
@@ -53,6 +54,9 @@ export function defaultRestFor(ex: Pick<LiftExercise, 'l' | 'muscle'>): number |
   if (SINGLE_JOINT_MUSCLE.has(ex.muscle) || SINGLE_JOINT_NAME.test(ex.l)) return ISOLATION_REST;
   return COMPOUND_REST;
 }
+
+// A cold start has no rest in memory: clear a lock-screen pill left over from a killed app.
+endRestActivity();
 
 // ── per-lift memory ──
 let byLift: Record<string, number> = {};
@@ -94,6 +98,9 @@ function set(next: Rest | null) {
   if (clearTimer) clearTimeout(clearTimer);
   doneTimer = clearTimer = null;
   cancelNotice();
+  // Lock screen + Dynamic Island (iOS 1.0.6+; does nothing elsewhere).
+  if (next) startRestActivity(next.liftName, notifyAccent(), next.endsAt, next.total, next.nextSet);
+  else endRestActivity();
   if (next) {
     const ms = next.endsAt - Date.now();
     if (ms > 0) {
