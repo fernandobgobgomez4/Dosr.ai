@@ -10,6 +10,7 @@
 // dose_raw holds the exact dose string the user typed and is the source of
 // truth on read; dose_amount/dose_unit are a parsed, queryable convenience.
 import { supabase } from './supabase';
+import { swapRows } from './syncRows';
 import { LIBRARY } from './compounds';
 import type { Protocol, ProtocolItem } from './AppDataContext';
 
@@ -94,7 +95,18 @@ export async function pullStacks(userId: string): Promise<Protocol[] | null> {
 
   let synth = 0;
   const protocols: Protocol[] = [];
-  for (const rs of groups.values()) {
+  for (const all of groups.values()) {
+    // A push that died between its insert and its delete leaves two copies of an item
+    // (lib/syncRows.ts swapRows): one row per item_order, the newest wins.
+    all.sort((a, b) => str(a.created_at).localeCompare(str(b.created_at)));
+    const byOrder = new Map<number, Record<string, unknown>>();
+    const unordered: Record<string, unknown>[] = [];
+    for (const r of all) {
+      const o = optNum(r.item_order);
+      if (o === undefined) unordered.push(r);
+      else byOrder.set(o, r);
+    }
+    const rs = [...byOrder.values(), ...unordered];
     rs.sort((a, b) => (optNum(a.item_order) ?? 0) - (optNum(b.item_order) ?? 0));
     const first = rs[0];
     const lid = first.stack_local_id;
@@ -121,16 +133,11 @@ export async function pullStacks(userId: string): Promise<Protocol[] | null> {
   return protocols;
 }
 
-// Replace the user's stack rows with the current local set. Delete-then-insert;
-// abort before inserting if the delete fails so we never leave the cloud wiped
-// on a half-failed write. Returns true only on a fully confirmed write.
+// Replace the user's stack rows with the current local set: insert the new set
+// first, then delete the old rows by id (lib/syncRows.ts swapRows), so a crash
+// part-way leaves a duplicate the pull ignores, never a wiped cloud. Returns true
+// only on a fully confirmed write.
 export async function pushStacks(userId: string, protocols: Protocol[]): Promise<boolean> {
-  const del = await supabase.from('stacks').delete().eq('user_id', userId);
-  if (del.error) {
-    console.warn('[stacksSync] push (delete) failed:', del.error.message);
-    return false;
-  }
-
   const rows: Record<string, unknown>[] = [];
   for (const p of protocols) {
     const items = Array.isArray(p.items) ? p.items : [];
@@ -159,11 +166,5 @@ export async function pushStacks(userId: string, protocols: Protocol[]): Promise
     });
   }
 
-  if (rows.length === 0) return true;
-  const ins = await supabase.from('stacks').insert(rows);
-  if (ins.error) {
-    console.warn('[stacksSync] push (insert) failed:', ins.error.message);
-    return false;
-  }
-  return true;
+  return swapRows('stacks', userId, rows, '[stacksSync]');
 }
