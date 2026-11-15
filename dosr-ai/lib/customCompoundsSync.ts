@@ -1,3 +1,5 @@
+// PUSH (11-14): only changed rows are uploaded and only removed ids deleted (lib/syncRows.ts,
+// migration 0032). Older notes below that say "replace-all" describe the previous model.
 // Custom-compounds sync — pull/push between the local `customCompounds` array
 // (AppDataContext) and the Supabase `custom_compounds` table. Local-first:
 // AppDataContext stays the primary store; these mirror it to/from the cloud.
@@ -13,6 +15,7 @@
 //   unit → unit              route→ route       desc → description
 // `custom` is always true on read (it's a constant, not a column).
 import { supabase } from './supabase';
+import { pushChanged } from './syncRows';
 import type { CustomCompound } from './AppDataContext';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -48,21 +51,9 @@ export async function pullCustomCompounds(userId: string): Promise<CustomCompoun
   }));
 }
 
-// Replace the user's custom-compound rows with the current local set. Delete-
-// then-insert; if the delete fails we abort before inserting so we never end up
-// having wiped the cloud on a half-failed write. Returns true only on a fully
-// confirmed write so the caller can advance its echo-guard snapshot.
-export async function pushCustomCompounds(
-  userId: string,
-  comps: CustomCompound[],
-): Promise<boolean> {
-  const del = await supabase.from('custom_compounds').delete().eq('user_id', userId);
-  if (del.error) {
-    console.warn('[customCompoundsSync] push (delete) failed:', del.error.message);
-    return false;
-  }
-  if (comps.length === 0) return true;
-  const rows = comps.map((c) => ({
+// Uploads only what changed since `prev` (the last confirmed push): lib/syncRows.ts.
+export async function pushCustomCompounds(userId: string, comps: CustomCompound[], prev: CustomCompound[] | null = null): Promise<boolean> {
+  const toRow = (c: CustomCompound) => ({
     user_id: userId,
     local_id: c.id,
     name: c.name || null,
@@ -73,11 +64,8 @@ export async function pushCustomCompounds(
     unit: c.unit || null,
     route: c.route || null,
     description: typeof c.desc === 'string' ? c.desc : null,
-  }));
-  const ins = await supabase.from('custom_compounds').insert(rows);
-  if (ins.error) {
-    console.warn('[customCompoundsSync] push (insert) failed:', ins.error.message);
-    return false;
-  }
+  });
+  const ok = await pushChanged('custom_compounds', userId, comps.map(toRow), prev ? prev.map(toRow) : null, '[customCompoundsSync]');
+  if (!ok) return false;
   return true;
 }

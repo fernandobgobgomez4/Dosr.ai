@@ -1,3 +1,5 @@
+// PUSH (11-14): only changed rows are uploaded and only removed ids deleted (lib/syncRows.ts,
+// migration 0032). Older notes below that say "replace-all" describe the previous model.
 // Dose-log sync — pull/push between the local `doses` array (AppDataContext)
 // and the Supabase `dose_logs` table. Local-first: AppDataContext stays the
 // primary store; these mirror it to/from the cloud.
@@ -12,6 +14,7 @@
 //   unit    → unit            dose    → dose        date   → log_date
 //   time    → log_time        route   → route       notes  → notes
 import { supabase } from './supabase';
+import { pushChanged } from './syncRows';
 import type { Dose } from './streak';
 import { pingReferralsAfterDoseSync } from './referrals';
 
@@ -48,18 +51,9 @@ export async function pullDoseLogs(userId: string): Promise<Dose[] | null> {
   }));
 }
 
-// Replace the user's dose-log rows with the current local set. Delete-then-
-// insert; if the delete fails we abort before inserting so we never end up
-// having wiped the cloud on a half-failed write. Returns true only on a fully
-// confirmed write so the caller can advance its echo-guard snapshot.
-export async function pushDoseLogs(userId: string, doses: Dose[]): Promise<boolean> {
-  const del = await supabase.from('dose_logs').delete().eq('user_id', userId);
-  if (del.error) {
-    console.warn('[doseLogsSync] push (delete) failed:', del.error.message);
-    return false;
-  }
-  if (doses.length === 0) return true;
-  const rows = doses.map((d) => ({
+// Uploads only what changed since `prev` (the last confirmed push): lib/syncRows.ts.
+export async function pushDoseLogs(userId: string, doses: Dose[], prev: Dose[] | null = null): Promise<boolean> {
+  const toRow = (d: Dose) => ({
     user_id: userId,
     local_id: d.id,
     peptide: d.peptide || null,
@@ -71,12 +65,9 @@ export async function pushDoseLogs(userId: string, doses: Dose[]): Promise<boole
     route: d.route || null,
     notes: d.notes || null,
     site: d.site || null,
-  }));
-  const ins = await supabase.from('dose_logs').insert(rows);
-  if (ins.error) {
-    console.warn('[doseLogsSync] push (insert) failed:', ins.error.message);
-    return false;
-  }
+  });
+  const ok = await pushChanged('dose_logs', userId, doses.map(toRow), prev ? prev.map(toRow) : null, '[doseLogsSync]');
+  if (!ok) return false;
   // A new account's dose may complete a friend's referral (lib/referrals.ts).
   pingReferralsAfterDoseSync();
   return true;

@@ -1,3 +1,5 @@
+// PUSH (11-14): only changed rows are uploaded and only removed ids deleted (lib/syncRows.ts,
+// migration 0032). Older notes below that say "replace-all" describe the previous model.
 // Symptoms sync — two coupled collections mirrored to Supabase. Local-first:
 // AppDataContext stays the primary store; these mirror it to/from the cloud.
 //
@@ -11,6 +13,7 @@
 // missing table before the migration is run) so the caller SKIPS pushing — a
 // failed read must never lead to wiping the cloud.
 import { supabase } from './supabase';
+import { pushChanged } from './syncRows';
 import type { SymptomEntry, CustomSymptom } from './symptoms';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -37,17 +40,9 @@ export async function pullSymptomEntries(userId: string): Promise<SymptomEntry[]
   }));
 }
 
-export async function pushSymptomEntries(
-  userId: string,
-  entries: SymptomEntry[],
-): Promise<boolean> {
-  const del = await supabase.from('symptom_entries').delete().eq('user_id', userId);
-  if (del.error) {
-    console.warn('[symptomsSync] entries push (delete) failed:', del.error.message);
-    return false;
-  }
-  if (entries.length === 0) return true;
-  const rows = entries.map((e) => ({
+// Uploads only what changed since `prev` (the last confirmed push): lib/syncRows.ts.
+export async function pushSymptomEntries(userId: string, entries: SymptomEntry[], prev: SymptomEntry[] | null = null): Promise<boolean> {
+  const toRow = (e: SymptomEntry) => ({
     user_id: userId,
     local_id: e.id,
     symptom_id: e.symptomId || null,
@@ -56,12 +51,9 @@ export async function pushSymptomEntries(
     severity: typeof e.severity === 'number' ? e.severity : null,
     notes: e.notes || null,
     linked_dose_id: typeof e.linkedDoseId === 'number' ? e.linkedDoseId : null,
-  }));
-  const ins = await supabase.from('symptom_entries').insert(rows);
-  if (ins.error) {
-    console.warn('[symptomsSync] entries push (insert) failed:', ins.error.message);
-    return false;
-  }
+  });
+  const ok = await pushChanged('symptom_entries', userId, entries.map(toRow), prev ? prev.map(toRow) : null, '[symptomsSync] entries');
+  if (!ok) return false;
   return true;
 }
 
@@ -88,28 +80,17 @@ export async function pullCustomSymptoms(userId: string): Promise<CustomSymptom[
   }));
 }
 
-export async function pushCustomSymptoms(
-  userId: string,
-  customSymptoms: CustomSymptom[],
-): Promise<boolean> {
-  const del = await supabase.from('custom_symptoms').delete().eq('user_id', userId);
-  if (del.error) {
-    console.warn('[symptomsSync] custom push (delete) failed:', del.error.message);
-    return false;
-  }
-  if (customSymptoms.length === 0) return true;
-  const rows = customSymptoms.map((c) => ({
+// Uploads only what changed since `prev` (the last confirmed push): lib/syncRows.ts.
+export async function pushCustomSymptoms(userId: string, customSymptoms: CustomSymptom[], prev: CustomSymptom[] | null = null): Promise<boolean> {
+  const toRow = (c: CustomSymptom) => ({
     user_id: userId,
     local_id: c.id,
     name: c.name || null,
     system: c.system || null,
     ic: c.ic || null,
     related: Array.isArray(c.related) ? c.related : [],
-  }));
-  const ins = await supabase.from('custom_symptoms').insert(rows);
-  if (ins.error) {
-    console.warn('[symptomsSync] custom push (insert) failed:', ins.error.message);
-    return false;
-  }
+  });
+  const ok = await pushChanged('custom_symptoms', userId, customSymptoms.map(toRow), prev ? prev.map(toRow) : null, '[symptomsSync] custom');
+  if (!ok) return false;
   return true;
 }

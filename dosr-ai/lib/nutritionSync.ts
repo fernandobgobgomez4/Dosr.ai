@@ -1,3 +1,5 @@
+// PUSH (11-14): only changed rows are uploaded and only removed ids deleted (lib/syncRows.ts,
+// migration 0032). Older notes below that say "replace-all" describe the previous model.
 // Nutrition sync — the Food screen's data mirrored to Supabase. Local-first:
 // AppDataContext stays the primary store; these mirror it to/from the cloud.
 //
@@ -12,6 +14,7 @@
 // are unioned (set-like) while goals/water take the cloud value. Each pull
 // returns null on a genuine error so the caller SKIPS pushing (never wipes).
 import { supabase } from './supabase';
+import { pushChanged } from './syncRows';
 import type { FoodLog, Food, Goals } from './foods';
 import type { NutritionPlan } from './nutritionPlan';
 import type { WaterDay, WaterHistory, WaterPlan } from './water';
@@ -38,26 +41,18 @@ export async function pullNutritionLogs(userId: string): Promise<FoodLog[] | nul
   }));
 }
 
-export async function pushNutritionLogs(userId: string, logs: FoodLog[]): Promise<boolean> {
-  const del = await supabase.from('nutrition_logs').delete().eq('user_id', userId);
-  if (del.error) {
-    console.warn('[nutritionSync] logs push (delete) failed:', del.error.message);
-    return false;
-  }
-  if (logs.length === 0) return true;
-  const rows = logs.map((l) => ({
+// Uploads only what changed since `prev` (the last confirmed push): lib/syncRows.ts.
+export async function pushNutritionLogs(userId: string, logs: FoodLog[], prev: FoodLog[] | null = null): Promise<boolean> {
+  const toRow = (l: FoodLog) => ({
     user_id: userId,
     local_id: l.id,
     log_date: l.date || null,
     meal: l.meal || null,
     food_id: l.foodId || null,
     servings: typeof l.servings === 'number' ? l.servings : null,
-  }));
-  const ins = await supabase.from('nutrition_logs').insert(rows);
-  if (ins.error) {
-    console.warn('[nutritionSync] logs push (insert) failed:', ins.error.message);
-    return false;
-  }
+  });
+  const ok = await pushChanged('nutrition_logs', userId, logs.map(toRow), prev ? prev.map(toRow) : null, '[nutritionSync] logs');
+  if (!ok) return false;
   return true;
 }
 
@@ -87,14 +82,9 @@ export async function pullCustomFoods(userId: string): Promise<Food[] | null> {
   }));
 }
 
-export async function pushCustomFoods(userId: string, foods: Food[]): Promise<boolean> {
-  const del = await supabase.from('nutrition_custom_foods').delete().eq('user_id', userId);
-  if (del.error) {
-    console.warn('[nutritionSync] foods push (delete) failed:', del.error.message);
-    return false;
-  }
-  if (foods.length === 0) return true;
-  const rows = foods.map((food) => ({
+// Uploads only what changed since `prev` (the last confirmed push): lib/syncRows.ts.
+export async function pushCustomFoods(userId: string, foods: Food[], prev: Food[] | null = null): Promise<boolean> {
+  const toRow = (food: Food) => ({
     user_id: userId,
     local_id: food.id,
     name: food.name || null,
@@ -107,12 +97,9 @@ export async function pushCustomFoods(userId: string, foods: Food[]): Promise<bo
     fib: typeof food.fib === 'number' ? food.fib : null,
     cat: food.cat || null,
     photo: food.photo || null,
-  }));
-  const ins = await supabase.from('nutrition_custom_foods').insert(rows);
-  if (ins.error) {
-    console.warn('[nutritionSync] foods push (insert) failed:', ins.error.message);
-    return false;
-  }
+  });
+  const ok = await pushChanged('nutrition_custom_foods', userId, foods.map(toRow), prev ? prev.map(toRow) : null, '[nutritionSync] foods');
+  if (!ok) return false;
   return true;
 }
 

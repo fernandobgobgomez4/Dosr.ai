@@ -1,3 +1,5 @@
+// PUSH (11-14): only changed rows are uploaded and only removed ids deleted (lib/syncRows.ts,
+// migration 0032). Older notes below that say "replace-all" describe the previous model.
 // Progress sync — three collections from the Progress screen mirrored to
 // Supabase. Local-first: AppDataContext stays the primary store; these mirror
 // it to/from the cloud.
@@ -15,6 +17,7 @@
 // pull returns null on a genuine error (network / RLS / missing table) so the
 // caller SKIPS pushing and never wipes the cloud.
 import { supabase } from './supabase';
+import { pushChanged } from './syncRows';
 import { uploadImage } from './storageUploads';
 import type { WeightEntry, LiftSession, CustomExercise, LiftSet, ProgressPhoto } from './lifts';
 
@@ -87,29 +90,18 @@ export async function pullLiftSessions(userId: string): Promise<LiftSession[] | 
   }));
 }
 
-export async function pushLiftSessions(
-  userId: string,
-  sessions: LiftSession[],
-): Promise<boolean> {
-  const del = await supabase.from('lift_sessions').delete().eq('user_id', userId);
-  if (del.error) {
-    console.warn('[progressSync] lifts push (delete) failed:', del.error.message);
-    return false;
-  }
-  if (sessions.length === 0) return true;
-  const rows = sessions.map((s) => ({
+// Uploads only what changed since `prev` (the last confirmed push): lib/syncRows.ts.
+export async function pushLiftSessions(userId: string, sessions: LiftSession[], prev: LiftSession[] | null = null): Promise<boolean> {
+  const toRow = (s: LiftSession) => ({
     user_id: userId,
     local_id: s.id,
     session_date: s.date || null,
     exercise_id: s.exerciseId || null,
     sets: Array.isArray(s.sets) ? s.sets : [],
     notes: s.notes || null,
-  }));
-  const ins = await supabase.from('lift_sessions').insert(rows);
-  if (ins.error) {
-    console.warn('[progressSync] lifts push (insert) failed:', ins.error.message);
-    return false;
-  }
+  });
+  const ok = await pushChanged('lift_sessions', userId, sessions.map(toRow), prev ? prev.map(toRow) : null, '[progressSync] lifts');
+  if (!ok) return false;
   return true;
 }
 
@@ -131,29 +123,18 @@ export async function pullCustomExercises(userId: string): Promise<CustomExercis
   }));
 }
 
-export async function pushCustomExercises(
-  userId: string,
-  exercises: CustomExercise[],
-): Promise<boolean> {
-  const del = await supabase.from('custom_exercises').delete().eq('user_id', userId);
-  if (del.error) {
-    console.warn('[progressSync] exercises push (delete) failed:', del.error.message);
-    return false;
-  }
-  if (exercises.length === 0) return true;
-  const rows = exercises.map((e) => ({
+// Uploads only what changed since `prev` (the last confirmed push): lib/syncRows.ts.
+export async function pushCustomExercises(userId: string, exercises: CustomExercise[], prev: CustomExercise[] | null = null): Promise<boolean> {
+  const toRow = (e: CustomExercise) => ({
     user_id: userId,
     local_id: e.id,
     label: e.l || null,
     category: e.cat || null,
     muscle: e.muscle || null,
     equip: e.equip || null,
-  }));
-  const ins = await supabase.from('custom_exercises').insert(rows);
-  if (ins.error) {
-    console.warn('[progressSync] exercises push (insert) failed:', ins.error.message);
-    return false;
-  }
+  });
+  const ok = await pushChanged('custom_exercises', userId, exercises.map(toRow), prev ? prev.map(toRow) : null, '[progressSync] exercises');
+  if (!ok) return false;
   return true;
 }
 
