@@ -5,7 +5,7 @@
 // real plan, logs, planned days and kitchen; the label copy is the canvas's.
 import React, { useMemo } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRouter } from 'expo-router';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { Pressable } from '../../components/Pressable';
@@ -65,6 +65,7 @@ export default function NutritionPlanScreen() {
   const router = useRouter();
   const nav = useNavigation();
   const k = useKit();
+  const insets = useSafeAreaInsets();
   const win = useWinFeedback();
   const { unitSystem, nutritionLogs } = useAppData();
   const n = useNutrition();
@@ -144,7 +145,9 @@ export default function NutritionPlanScreen() {
   );
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
+    // Insets from context, not <SafeAreaView>: that one measures after its first frame, so a
+    // freshly pushed screen drew without the notch gap and jumped (Today -> Plan, Alex 1.0.5).
+    <View style={{ flex: 1, backgroundColor: k.bg, paddingTop: insets.top }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: 10, paddingBottom: 138, gap: 16 }} showsVerticalScrollIndicator={false}>
         <SplitHeader
           kicker={kicker}
@@ -314,6 +317,6 @@ export default function NutritionPlanScreen() {
           <Tag text="Pro" />
         </Pressable>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

@@ -7,6 +7,7 @@ import { useCallback, useMemo } from 'react';
 import type { Protocol } from './AppDataContext';
 import type { Dose } from './streak';
 import { LIBRARY } from './compounds';
+import { runningCompounds } from './compoundModes';
 import { localDateStr, parseLocalDate } from './dates';
 import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
@@ -28,12 +29,9 @@ export function isAAS(name: string, custom: Lib[] = []): boolean {
   return /trenbolone|\btren\b|nandrolone|\bdeca\b|\bnpp\b|masteron|drostanolone|primobolan|equipoise|boldenone|anavar|oxandrolone|dianabol|\bdbol\b|anadrol|oxymetholone|winstrol|stanozolol|turinabol|halotestin|superdrol|proviron|ostarine|mk-?2866|ligandrol|lgd|rad-?140|testolone|yk-?11|s-?4\b|andarine/i.test(name);
 }
 
-/** The compounds that put the user in this mode (stack + last 30 doses), plus any testosterone alongside. */
+/** The compounds that put the user in this mode (their stack, else the last 30 days of doses), plus any testosterone alongside. */
 export function aasCompounds(protocols: Protocol[], doses: Dose[], custom: Lib[] = []): string[] {
-  const names = [
-    ...(protocols || []).flatMap((p) => (p.items || []).map((i) => i.compound)),
-    ...(doses || []).slice(-30).map((d) => d.peptide),
-  ].filter(Boolean);
+  const names = runningCompounds(protocols, doses);
   const uniq = [...new Set(names.map((n) => n.trim()))];
   if (!uniq.some((n) => isAAS(n, custom))) return [];
   return uniq.filter((n) => isAAS(n, custom) || isTestosterone(n));

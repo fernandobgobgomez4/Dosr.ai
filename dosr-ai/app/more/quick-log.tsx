@@ -22,7 +22,7 @@ import { Sticker, stickerFor } from '../../components/nutrition/plate';
 import { FoodSheet } from '../../components/nutrition/FoodSheet';
 import { amountLabel, stepOf } from '../../components/nutrition/amount';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
-import { AI_FAIL_TEXT, photoToText } from '../../lib/nutritionAi';
+import { aiFail, photoToText } from '../../lib/nutritionAi';
 import { haptic } from '../../lib/haptics';
 import { useWinFeedback } from '../../components/winFeedback';
 import { useAppData } from '../../lib/AppDataContext';
@@ -95,7 +95,7 @@ export default function QuickLogScreen() {
   const n = useNutrition(params.date || undefined);
   const { nutritionCustomFoods } = useAppData();
   const kitchen = useKitchen();
-  const { presentPaywall } = useRevenueCat();
+  const { isPaid, presentPaywall } = useRevenueCat();
 
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
@@ -134,7 +134,8 @@ export default function QuickLogScreen() {
       });
       const r = await photoToText(small.base64 ?? '', 'image/jpeg');
       if (!r.ok) {
-        setSnap({ error: AI_FAIL_TEXT[r.reason], paywall: r.reason === 'free_limit' || r.reason === 'pro_required' });
+        const f = aiFail(r.reason, isPaid);
+        setSnap({ error: f.text, paywall: f.paywall });
         return;
       }
       if (!r.data) {

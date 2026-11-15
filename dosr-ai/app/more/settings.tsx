@@ -249,8 +249,8 @@ export default function SettingsScreen() {
           <View style={{ gap: 8 }}>
             <SectionTitle text="Developer" colors={colors} />
             {([
-              ['Preview Paywall (shipped)', () => presentPaywall()],
-              ['Preview first-dose paywall', () => presentPaywall('first-dose')],
+              ['Preview Paywall (shipped)', () => presentPaywall('default', { preview: true })],
+              ['Preview first-dose paywall', () => presentPaywall('first-dose', { preview: true })],
               ['Preview Pro welcome', () => presentWelcome()],
             ] as [string, () => void][]).map(([label, open]) => (
             <Pressable

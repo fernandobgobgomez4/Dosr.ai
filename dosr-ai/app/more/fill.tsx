@@ -18,7 +18,7 @@ import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { MACROS, addTotals, dominantMacro, timeLabel, useNutrition, type MealState, type Totals } from '../../lib/nutritionPlan';
 import { useKitchen } from '../../lib/kitchen';
 import { aboutMe, useSavedAnswers } from '../../components/nutrition/onboarding/state';
-import { AI_FAIL_TEXT, fillToday, logSized, sizedLabel, sumSized, type FillOptions, type Sized } from '../../lib/nutritionAi';
+import { aiFail, fillToday, logSized, sizedLabel, sumSized, type FillOptions, type Sized } from '../../lib/nutritionAi';
 import { fonts } from '../../lib/theme';
 
 type From = NonNullable<FillOptions['from']>;
@@ -67,7 +67,10 @@ export default function FillScreen() {
     else setState('busy');
     const r = await fillToday(n.meals, ctx, { from, keep, notes: [notes.trim(), aboutMe(savedAnswers)].filter(Boolean).join('. '), only: only ?? chosen.map((m) => m.id) });
     setSwapping(null);
-    if (!r.ok) return setState({ error: AI_FAIL_TEXT[r.reason], paywall: r.reason === 'pro_required' });
+    if (!r.ok) {
+      const f = aiFail(r.reason, isPaid);
+      return setState({ error: f.text, paywall: f.paywall });
+    }
     if (!Object.keys(r.data).length) return setState({ error: 'Nothing came back that fits. Try again, or widen where it builds from.' });
     haptic('success');
     setProposal((p) => (only && p ? { ...p, ...r.data } : r.data));

@@ -23,7 +23,7 @@ import { localDateStr, shiftDays } from '../../lib/dates';
 import { mealTargets, mealsForDay, timeLabel, useNutrition, type PlanMeal, type Totals } from '../../lib/nutritionPlan';
 import { useKitchen, type Planned, type PlannedEntry, type Recipe } from '../../lib/kitchen';
 import { portionMult, type Food } from '../../lib/foods';
-import { AI_FAIL_TEXT, fromPlanned, planDays, sizedLabel, sumSized, toPlanned, type Sized, type WeekDay } from '../../lib/nutritionAi';
+import { aiFail, fromPlanned, planDays, sizedLabel, sumSized, toPlanned, type Sized, type WeekDay } from '../../lib/nutritionAi';
 import { fonts } from '../../lib/theme';
 
 // ── Small bits the kit doesn't have (the canvas's own glyphs) ────────────────
@@ -209,7 +209,10 @@ export default function PlanWeekScreen() {
     setBusy(only ?? 'all');
     const r = await planDays(days.map(toWeekDay), legacyStyle, allNotes, ctx, { cooking, variety });
     setBusy(null);
-    if (!r.ok) return setError({ text: AI_FAIL_TEXT[r.reason], paywall: r.reason === 'pro_required' });
+    if (!r.ok) {
+      const f = aiFail(r.reason, isPaid);
+      return setError({ text: f.text, paywall: f.paywall });
+    }
     if (!Object.keys(r.data).length) return setError({ text: 'Nothing came back that fits. Try again.' });
     haptic('success');
     setProposal((p) => (only && p ? { ...p, meals: { ...p.meals, ...r.data } } : { days, meals: r.data, how: 'build' }));

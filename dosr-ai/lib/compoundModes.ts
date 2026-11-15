@@ -14,12 +14,21 @@ const isGlp1 = (name: string, custom: { name: string; cat?: string }[]) => {
   return c?.cat === 'glp1' || /semaglutide|tirzepatide|retatrutide|liraglutide|dulaglutide|ozempic|wegovy|mounjaro|zepbound/i.test(name);
 };
 
+/**
+ * What the user is running: their stacks when they have one, else what they've
+ * dosed in the last 30 days. A stray log (a test tap, a one-off) never outvotes
+ * the stack: Alex 1.0.5 saw Trenbolone on the focus card with a Test-only stack.
+ */
+export function runningCompounds(protocols: Protocol[], doses: Dose[], today = localDateStr()): string[] {
+  const stacked = (protocols || []).flatMap((p) => (p.items || []).map((i) => i.compound)).filter(Boolean);
+  if (stacked.length) return stacked;
+  const from = addDays(today, -30);
+  return (doses || []).filter((d) => d.peptide && (d.date || '').slice(0, 10) >= from).map((d) => d.peptide);
+}
+
 /** The modes on for this user: from their stacks, else what they've dosed recently. */
 export function modesOf(protocols: Protocol[], doses: Dose[], custom: { name: string; cat?: string }[] = []): { glp1?: string; trt?: string } {
-  const names = [
-    ...(protocols || []).flatMap((p) => (p.items || []).map((i) => i.compound)),
-    ...(doses || []).slice(-30).map((d) => d.peptide),
-  ].filter(Boolean);
+  const names = runningCompounds(protocols, doses);
   return { glp1: names.find((n) => isGlp1(n, custom)), trt: names.find(isTestosterone) };
 }
 

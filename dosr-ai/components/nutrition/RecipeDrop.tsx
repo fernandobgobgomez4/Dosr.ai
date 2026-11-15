@@ -1,0 +1,120 @@
+// Drop in a recipe (Alex 1.0.5): paste a link or the recipe text, or pick a screenshot. The AI
+// reads it (nutrition-ai task 'recipe'); the app matches each ingredient to a food and shows
+// what it found before anything is saved. Unmatched lines are listed, never guessed.
+import React, { useState } from 'react';
+import { ActivityIndicator, Text, TextInput, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
+import { A, BOLD, Btn, Sheet, SheetTitle, useKit } from './kit';
+import { Icon } from '../Icon';
+import { haptic } from '../../lib/haptics';
+import { useRevenueCat } from '../../lib/RevenueCatContext';
+import { useAppData } from '../../lib/AppDataContext';
+import { aiFail, recipeFrom, type DroppedRecipe, type RecipeSource } from '../../lib/nutritionAi';
+
+const isLink = (s: string) => /^https?:\/\/\S+$/i.test(s.trim());
+
+export function RecipeDrop({ onClose, onSave }: { onClose: () => void; onSave: (r: DroppedRecipe) => void }) {
+  const k = useKit();
+  const { isPaid, presentPaywall } = useRevenueCat();
+  const { nutritionCustomFoods } = useAppData();
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<{ text: string; paywall: boolean } | null>(null);
+  const [got, setGot] = useState<DroppedRecipe | null>(null);
+
+  const run = async (src: RecipeSource) => {
+    setBusy(true);
+    setErr(null);
+    const r = await recipeFrom(src, nutritionCustomFoods);
+    setBusy(false);
+    if (!r.ok) {
+      setErr(aiFail(r.reason, isPaid));
+      return;
+    }
+    haptic('success');
+    setGot(r.data);
+  };
+
+  const read = () => {
+    const s = input.trim();
+    if (!s) return;
+    haptic('light');
+    void run(isLink(s) ? { url: s } : { text: s });
+  };
+
+  const screenshot = async () => {
+    haptic('light');
+    const lib = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!lib.granted) return;
+    const res = await ImagePicker.launchImageLibraryAsync({ quality: 0.8, mediaTypes: ['images'] });
+    if (res.canceled || !res.assets?.[0]) return;
+    setBusy(true);
+    // Recipe screenshots are text: keep them sharper than a meal photo.
+    const small = await ImageManipulator.manipulateAsync(res.assets[0].uri, [{ resize: { width: 1400 } }], { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG, base64: true });
+    void run({ image: small.base64 ?? '', mime: 'image/jpeg' });
+  };
+
+  const matched = got?.lines.filter((l) => l.food) ?? [];
+  const missed = got?.lines.filter((l) => !l.food) ?? [];
+
+  return (
+    <Sheet onClose={onClose} top="full">
+      <SheetTitle title={got ? got.name : 'Drop in a recipe'} sub={got ? `Serves ${got.servings} · ${matched.length} of ${got.lines.length} matched` : 'A link, the recipe text, or a screenshot'} onClose={onClose} />
+
+      {!got && (
+        <>
+          <TextInput
+            maxLength={12000}
+            value={input}
+            onChangeText={setInput}
+            multiline
+            placeholder={'Paste a link, or the ingredients\ne.g. 1.5 lb ground beef, 1 egg, 1 cup milk…'}
+            placeholderTextColor={A.dim}
+            style={{ minHeight: 120, maxHeight: 220, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: input ? k.accent : k.line, borderBottomWidth: 4, color: k.white, fontSize: 14, padding: 14, textAlignVertical: 'top', ...BOLD }}
+          />
+          {busy ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, justifyContent: 'center' }}>
+              <ActivityIndicator color={k.accent} />
+              <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>Reading the recipe…</Text>
+            </View>
+          ) : (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Btn label="Screenshot" onPress={() => void screenshot()} kind="secondary" size="lg" flex={1} left={<Icon name="camera" size={16} color={k.white} />} />
+              <Btn label={isLink(input) ? 'Read the link' : 'Read it'} onPress={read} kind="primary" size="lg" flex={1.3} disabled={!input.trim()} />
+            </View>
+          )}
+          {err && (
+            <View style={{ gap: 8 }}>
+              <Text style={{ fontSize: 13, ...BOLD, color: A.amber }}>{err.text}</Text>
+              {err.paywall && <Btn label="See Pro" onPress={() => presentPaywall()} kind="primary" size="md" />}
+            </View>
+          )}
+        </>
+      )}
+
+      {got && (
+        <>
+          <View style={{ gap: 6 }}>
+            {matched.map((l, i) => (
+              <View key={`m${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 12, borderRadius: 14, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
+                <Icon name="check" size={13} color={k.accent} strokeWidth={3} />
+                <Text style={{ flex: 1, fontSize: 13.5, ...BOLD, color: k.white }} numberOfLines={1}>{l.food!.name}</Text>
+                <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{l.grams > 0 ? `${l.grams} g` : ''}</Text>
+              </View>
+            ))}
+            {missed.length > 0 && (
+              <Text style={{ fontSize: 12, ...BOLD, color: A.muted, marginTop: 4 }}>
+                No match yet for {missed.map((l) => l.name).join(', ')}. They go in the notes so you can add them from the food list.
+              </Text>
+            )}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+            <Btn label="Try another" onPress={() => { setGot(null); setInput(''); }} kind="secondary" size="lg" flex={1} />
+            <Btn label="Save recipe" onPress={() => onSave(got)} kind="primary" size="lg" flex={1.3} disabled={!matched.length} />
+          </View>
+        </>
+      )}
+    </Sheet>
+  );
+}

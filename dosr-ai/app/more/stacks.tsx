@@ -37,6 +37,7 @@ import { useVials } from '../../lib/useVials';
 import type { Dose } from '../../lib/streak';
 import { lowVials, nextDue } from '../../lib/stackStats';
 import { RestockLine, SectionRow, StackCard, StacksSummary, TemplateList, stackColor } from '../../components/stacks/StackViews';
+import { RouteNote } from '../../components/stacks/RouteNote';
 import { CycleSheet, NewStackSheet, StackMenuSheet } from '../../components/stacks/StackSheets';
 import { commaToDot } from '../../lib/numericField';
 
@@ -816,6 +817,7 @@ function CreateProtocolSheet({
                             <Icon name="x" size={12} color={colors.muted} />
                           </Pressable>
                         </View>
+                        <RouteNote compound={it.compound} />
                         <TextInput
                           maxLength={80}
                           value={it.dose}
@@ -931,6 +933,7 @@ function CompoundEditRow({
           <Icon name="x" size={13} color={colors.muted} />
         </Pressable>
       </View>
+      <RouteNote compound={item.compound} />
 
       <View>
         <Text style={subLabel}>Dose</Text>

@@ -1,0 +1,63 @@
+{
+  "id": "how-to-pin-im",
+  "path": "peptides",
+  "order": 3,
+  "title": "How to pin into the muscle",
+  "summary": "An intramuscular shot, step by step: oils like testosterone go into the muscle, not under the skin.",
+  "minutes": 5,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Muscle, not fat",
+      "body": "Intramuscular (IM) means deep into a muscle, past the fat under the skin. Oil-based compounds like testosterone go here; a shot under the skin is a different lesson. The compound's page in your stack says which route it takes."
+    },
+    {
+      "type": "text",
+      "title": "Pick your spot",
+      "body": "The usual spots:\n\n• Outer thigh: the middle third of the outer, front part of the thigh\n• Side of the hip (ventrogluteal): a thick muscle with few big nerves or vessels\n• Upper arm (deltoid): about 2 to 3 finger widths below the bony point of the shoulder; a small muscle, so small amounts only\n\nStay out of the middle of the buttock: the sciatic nerve runs there. Skip skin that is bruised, red, swollen, scarred, or hard."
+    },
+    {
+      "type": "text",
+      "title": "Move it every time",
+      "body": "Switch sides and spots from shot to shot. A muscle that gets hit over and over turns sore and knotted, and scar tissue builds up. DOSR-AI's Sites map tracks this and picks your next spot."
+    },
+    {
+      "type": "text",
+      "title": "Clean",
+      "body": "Wash your hands. Swab the vial's rubber stopper, then the spot on your skin. Let both air-dry before you go in."
+    },
+    {
+      "type": "text",
+      "title": "Draw your dose",
+      "body": "Use a new syringe. Oil is thick: holding the vial in your hand for a minute warms it and makes it draw easier. Many people draw with one needle and switch to a fresh one to inject, so the tip going in is sharp. Tap any bubbles to the top and push them out, then check the mark one more time."
+    },
+    {
+      "type": "text",
+      "title": "Spread, don't pinch",
+      "body": "Pinching lifts the fat, which is what you want under the skin, not here. Spread the skin flat between two fingers, or pull it to one side and hold it there. Letting it go after the shot closes the track, so the oil can't leak back out."
+    },
+    {
+      "type": "text",
+      "title": "Straight in",
+      "body": "Go in quickly, straight in (90°), all the way to the hub. Some people pull back on the plunger first: if blood comes into the syringe, pull out and start again with a new needle at a new spot."
+    },
+    {
+      "type": "text",
+      "title": "Push slowly",
+      "body": "Push the plunger slowly; thick oil can take several seconds or more. Wait a few seconds, pull straight out, then let go of the skin. If it bleeds a little, press with gauze. Don't rub the spot."
+    },
+    {
+      "type": "text",
+      "title": "After",
+      "body": "Put the syringe straight into the sharps container. Don't recap it, and never reuse it. Soreness for a day or two is normal. Call a doctor if you see spreading redness, swelling, red streaks, or warmth, or you get a fever. Get care right away if you start coughing, get short of breath, or your throat feels tight within minutes of an oil shot. Then log the dose, and your Sites map moves you to the next spot."
+    }
+  ],
+  "action": {
+    "kind": "open",
+    "label": "Open the Sites map",
+    "route": "/more/sites",
+    "done": "See where your next shot goes."
+  },
+  "source": "MedlinePlus (US National Library of Medicine), Intramuscular injections; CDC Pink Book, Vaccine Administration (IM sites, 90° angle, Z-track); Aveed (testosterone undecanoate) FDA label, pulmonary oil microembolism warning; Depo-Testosterone FDA label (store at 20-25 °C)"
+}
