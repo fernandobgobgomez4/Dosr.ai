@@ -120,7 +120,8 @@ const SessionContext = createContext<SessionValue>({
 
 export const useSession = () => useContext(SessionContext);
 
-const PUSH_DEBOUNCE_MS = 600;
+// 2 s (was 0.6 s, perf 11-14): a burst of taps is one upload, not one per tap.
+const PUSH_DEBOUNCE_MS = 2000;
 
 // Merge a cloud collection into the local one by the local numeric id. Cloud
 // wins on overlap (it's authoritative once synced); local-only rows are kept
