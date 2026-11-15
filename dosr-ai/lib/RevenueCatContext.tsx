@@ -14,6 +14,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { Platform } from 'react-native';
@@ -129,7 +130,8 @@ type RevenueCatValue = {
   // itself calls useRevenueCat(), so importing it would be a circular import.
   paywallVisible: boolean;
   paywallVariant: PaywallVariant;
-  presentPaywall: (variant?: PaywallVariant) => void;
+  /** Never opens for a Pro user; `preview` (Settings' dev buttons) opens it anyway. */
+  presentPaywall: (variant?: PaywallVariant, opts?: { preview?: boolean }) => void;
   dismissPaywall: () => void;
   // The post-purchase screens (components/ProWelcome.tsx), presented by the
   // root when the entitlement flips to Pro while a paywall is open.
@@ -164,7 +166,14 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   const [configured, setConfigured] = useState(false);
 
   // Global paywall controls — the single root <Paywall> instance reacts to these.
-  const presentPaywall = useCallback((variant: PaywallVariant = 'default') => {
+  // The one gate every paywall passes: a Pro user never sees it, whichever screen asks
+  // (Alex 1.0.5 got one with Pro). A ref, so the callback stays stable for its callers.
+  const isPaidRef = useRef(false);
+  useEffect(() => {
+    isPaidRef.current = computeIsPaid(customerInfo);
+  }, [customerInfo]);
+  const presentPaywall = useCallback((variant: PaywallVariant = 'default', opts?: { preview?: boolean }) => {
+    if (isPaidRef.current && !opts?.preview) return;
     setPaywallVariant(variant);
     setPaywallVisible(true);
   }, []);

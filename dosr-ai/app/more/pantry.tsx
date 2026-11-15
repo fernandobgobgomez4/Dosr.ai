@@ -21,7 +21,7 @@ import { haptic } from '../../lib/haptics';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { useAppData } from '../../lib/AppDataContext';
 import { MACROS, ZERO, useNutrition, type Macro } from '../../lib/nutritionPlan';
-import { AI_FAIL_TEXT, photoToText } from '../../lib/nutritionAi';
+import { aiFail, photoToText } from '../../lib/nutritionAi';
 import { parseQuickLog } from '../../lib/quickParse';
 import { SHELVES, starterFoods, useKitchen, type PantryItem, type Shelf, type Stock } from '../../lib/kitchen';
 
@@ -34,7 +34,7 @@ export default function PantryScreen() {
   const k = useKit();
   const kitchen = useKitchen();
   const n = useNutrition();
-  const { presentPaywall } = useRevenueCat();
+  const { isPaid, presentPaywall } = useRevenueCat();
   const params = useLocalSearchParams<{ shelf?: Shelf }>();
   const [list, setList] = useState<Shelf | null>(params.shelf ?? null);
   const [filter, setFilter] = useState<Filter>('all');
@@ -69,7 +69,10 @@ export default function PantryScreen() {
       setSnap('busy');
       const small = await ImageManipulator.manipulateAsync(res.assets[0].uri, [{ resize: { width: 1024 } }], { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG, base64: true });
       const r = await photoToText(small.base64 ?? '', 'image/jpeg');
-      if (!r.ok) return setSnap({ msg: AI_FAIL_TEXT[r.reason], paywall: r.reason === 'free_limit' || r.reason === 'pro_required' });
+      if (!r.ok) {
+        const f = aiFail(r.reason, isPaid);
+        return setSnap({ msg: f.text, paywall: f.paywall });
+      }
       const found = parseQuickLog(r.data).filter((p) => p.food);
       if (!found.length) return setSnap({ msg: "Couldn't make out any food in that photo. Try closer, or add things by hand." });
       for (const p of found) kitchen.addToPantry(p.food!);

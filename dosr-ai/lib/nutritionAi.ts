@@ -24,6 +24,17 @@ export const AI_FAIL_TEXT: Record<AiFail, string> = {
   unavailable: "Couldn't reach the AI right now. Try again in a bit.",
 };
 
+/**
+ * What to say when the AI says no. The server keeps its own copy of who is Pro, and it can
+ * lag the phone (a purchase minutes old, a missed RevenueCat webhook). A Pro user the server
+ * still reads as free is told it's syncing, never shown an upsell (Alex 1.0.5).
+ */
+export function aiFail(reason: AiFail, isPaid: boolean): { text: string; paywall: boolean } {
+  const upsell = reason === 'free_limit' || reason === 'pro_required';
+  if (isPaid && upsell) return { text: 'Your Pro is still syncing. Try again in a few minutes.', paywall: false };
+  return { text: AI_FAIL_TEXT[reason], paywall: upsell };
+}
+
 async function call<T>(body: Record<string, unknown>): Promise<AiResult<T>> {
   try {
     const { data, error } = await supabase.functions.invoke('nutrition-ai', { body, timeout: 45_000 }); // no endless 'Looking…' on a dead connection
