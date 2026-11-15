@@ -137,7 +137,8 @@ export function RestPill({ floating = false }: { floating?: boolean }) {
 
   if (!floating) return pill;
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: 10 }}>
+    // right: 100 leaves the panda's corner (components/Mascot.tsx, 84 wide, bottom-right) free to tap.
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 100, bottom: 10 }}>
       {pill}
     </View>
   );

@@ -23,7 +23,7 @@ export const setNotifyAccent = (hex: string) => {
 };
 export const look = <T extends Notifications.NotificationContentInput>(content: T): T => ({ ...content, color: accentHex });
 
-export const PREFIX = { dose: 'dose-', snooze: 'dose-snooze', water: 'water-', vial: 'vial-', bp: 'bp-', trial: 'trial-', streak: 'streak-' } as const;
+export const PREFIX = { dose: 'dose-', snooze: 'dose-snooze', water: 'water-', vial: 'vial-', bp: 'bp-', trial: 'trial-', streak: 'streak-', rest: 'rest-' } as const;
 
 /** App-wide quiet hours: 22:00 → 07:00. Water has its own (user-set) window on top. */
 export const QUIET_FROM = 22;

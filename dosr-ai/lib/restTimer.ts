@@ -19,7 +19,8 @@ import { useSyncExternalStore } from 'react';
 import { haptic } from './haptics';
 import { playSound } from './sound';
 import { LIFT_EXERCISES, type LiftExercise } from './lifts';
-import { ensureAndroidChannel, ANDROID_CHANNEL_ID, requestNotificationPermission } from './notifications';
+import { requestNotificationPermission } from './notifications';
+import { PREFIX } from './notifyBudget';
 
 export type Rest = {
   exerciseId: string;
@@ -35,13 +36,16 @@ const MIN_REST = 15;
 const MAX_REST = 600;
 // After this much overtime the pill lets go on its own.
 const OVERTIME_LIMIT = 5 * 60_000;
-const NOTIF_ID = 'rest-timer';
+// PREFIX.rest keeps the dose-reminder replan (cancelDailyReminder) from wiping it, and lets the
+// tap handler on Home skip the dose flow.
+const NOTIF_ID = `${PREFIX.rest}timer`;
+const CHANNEL = 'rest-timer';
 const KEY = 'dosr_rest_by_lift';
 
 // Single-joint by name; arms, calves, forearms and core are single-joint by muscle. Everything
 // else (presses, rows, squats, pulls, hinges) is multi-joint. Cardio gets no timer.
 const SINGLE_JOINT_NAME =
-  /fly|raise|curl|extension|ext\.?$|pushdown|kickback|pullover|face pull|crunch|rotation|abduct|adduct|shrug|straight-arm|skullcrusher|tate press|french press|frog pump|sissy/i;
+  /fly|crossover|raise|curl|extension|ext\.?$|pushdown|kickback|pullover|face pull|crunch|rotation|abduct|adduct|shrug|straight-arm|skullcrusher|tate press|french press|frog pump|sissy/i;
 const SINGLE_JOINT_MUSCLE = new Set(['Biceps', 'Calves', 'Forearms', 'Core']);
 
 export function defaultRestFor(ex: Pick<LiftExercise, 'l' | 'muscle'>): number | null {
@@ -102,8 +106,9 @@ function set(next: Rest | null) {
 }
 
 function onDone() {
-  // In the background the notification does the job; a buzz nobody feels is wasted.
-  if (AppState.currentState !== 'active') return;
+  // In the background the notification does the job; a buzz nobody feels is wasted. JS timers pause
+  // in the background, so a late fire on return to the app would chime long after 0: skip it too.
+  if (AppState.currentState !== 'active' || !rest || Date.now() - rest.endsAt > 2000) return;
   haptic('success');
   playSound('chime');
   emit();
@@ -147,7 +152,12 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '
 function scheduleNotice(r: Rest) {
   const at = new Date(r.endsAt);
   (async () => {
-    await ensureAndroidChannel();
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync(CHANNEL, {
+        name: 'Rest timer',
+        importance: Notifications.AndroidImportance.HIGH,
+      });
+    }
     await Notifications.scheduleNotificationAsync({
       identifier: NOTIF_ID,
       content: {
@@ -157,7 +167,7 @@ function scheduleNotice(r: Rest) {
         interruptionLevel: 'timeSensitive',
         ...(Platform.OS === 'android' ? { priority: Notifications.AndroidNotificationPriority.HIGH } : {}),
       },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: ANDROID_CHANNEL_ID },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
     });
   })().catch(() => {});
 }
