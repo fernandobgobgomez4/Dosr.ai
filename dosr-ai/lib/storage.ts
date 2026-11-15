@@ -17,6 +17,7 @@
 // 'disclaimerAccepted' and 'onboarded'.
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState } from 'react-native';
 
 const PREFIX = 'dosr_';
 
@@ -28,10 +29,45 @@ const valueCache = new Map<string, unknown>();
 // Mounted instances per storage key, so a write can broadcast to its peers.
 const subscribers = new Map<string, Set<(v: never) => void>>();
 
+// ── Coalesced disk writes (perf, 11-14) ──────────────────────────────────────
+// Every write used to JSON.stringify the WHOLE value on the spot: one glass of water
+// re-serialised the full history on the JS thread, mid-animation. Now the newest value
+// per key is written once, WRITE_DELAY_MS after the last change, and everything pending
+// is flushed the moment the app leaves the foreground. Reads are unaffected: valueCache
+// always holds the newest value.
+const WRITE_DELAY_MS = 400;
+const pendingWrites = new Map<string, unknown>();
+let writeTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function flushPersistentWrites() {
+  if (writeTimer) clearTimeout(writeTimer);
+  writeTimer = null;
+  const batch = [...pendingWrites.entries()];
+  pendingWrites.clear();
+  if (!batch.length) return;
+  AsyncStorage.multiSet(batch.map(([k, v]) => [k, JSON.stringify(serialize(v))] as [string, string])).catch(() => {
+    // Storage write failed — the hook still works as plain in-memory state.
+  });
+}
+
+function queueWrite(storageKey: string, value: unknown) {
+  pendingWrites.set(storageKey, value);
+  if (writeTimer) clearTimeout(writeTimer);
+  writeTimer = setTimeout(flushPersistentWrites, WRITE_DELAY_MS);
+}
+
+AppState.addEventListener('change', (s) => {
+  if (s !== 'active') flushPersistentWrites();
+});
+
 // Drop every cached value. Call after a bulk wipe of AsyncStorage (account
 // deletion) — otherwise the cache keeps serving values whose backing rows are
 // gone, and the next mounted instance reads deleted data.
 export function clearPersistentCache() {
+  // A queued write would put deleted data back after the wipe.
+  if (writeTimer) clearTimeout(writeTimer);
+  writeTimer = null;
+  pendingWrites.clear();
   valueCache.clear();
 }
 
@@ -191,9 +227,7 @@ export function usePersistentState<T>(key: string, initial: T) {
 
       // Persist unconditionally: an explicit write is intentional even before
       // hydration finishes, and dirtyRef stops the in-flight read undoing it.
-      AsyncStorage.setItem(storageKey, JSON.stringify(serialize(resolved))).catch(() => {
-        // Storage write failed — hook still works as plain in-memory state.
-      });
+      queueWrite(storageKey, resolved);
     },
     [storageKey],
   );
