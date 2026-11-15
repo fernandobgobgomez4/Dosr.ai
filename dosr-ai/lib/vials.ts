@@ -14,6 +14,7 @@ import type { Dose } from './streak';
 import { getScheduledOn } from './streak';
 import type { Protocol } from './AppDataContext';
 import { localDateStr } from './dates';
+import { LIBRARY } from './compounds';
 
 export const RESTOCK_DAYS = 7;
 /** The standard use-by for a punctured multi-dose vial (USP <797>, via CDC): 28 days unless its label says otherwise. */
@@ -218,3 +219,23 @@ export const EVERY_OPTIONS: { v: number; l: string }[] = [
   { v: 3, l: '2× a week' },
   { v: 7, l: 'Weekly' },
 ];
+
+type LibLike = { name: string; cat?: string; route?: string };
+const findLib = (name: string, custom: LibLike[]) => [...(LIBRARY as LibLike[]), ...custom].find((c) => sameCompound(c.name, name));
+const OIL = /testosterone|sustanon|nandrolone|\bdeca\b|trenbolone|\btren\b|masteron|drostanolone|primobolan|boldenone|equipoise/i;
+
+/** How it goes in, from the compound library (custom compounds included). Unknown names: IM if it reads as an oil, else SubQ. */
+export function routeOf(name: string, custom: LibLike[] = []): string {
+  return findLib(name, custom)?.route || (OIL.test(name) ? 'IM' : 'SubQ');
+}
+
+/**
+ * Where a vial lives. Oil-based steroids (testosterone and the like) stay at room temperature,
+ * 20-25 °C: the labels say so, and the cold thickens the oil and can crystallise it (Alex 1.0.5).
+ * Peptides, mixed or premixed, go in the fridge at 2-8 °C.
+ */
+export function storageOf(v: Pick<Vial, 'compound' | 'form'>, custom: LibLike[] = []): 'fridge' | 'room' {
+  if (v.form !== 'liquid') return 'fridge';
+  const c = findLib(v.compound, custom);
+  return c?.cat === 'steroid' || (!c && OIL.test(v.compound)) ? 'room' : 'fridge';
+}

@@ -87,8 +87,9 @@ export function VialGlyph({ vial, height = 96, short }: { vial: Vial; height?: n
         {/* label band */}
         <Rect x={BX} y={BTOP + 1} width={BW} height={FILL_TOP - BTOP - 1} fill="#f4f4f5" />
         {short ? (
-          <SvgText x={20} y={BTOP + 6.6} fontSize={4.6} fontWeight="700" fill="#18181b" textAnchor="middle">
-            {short.slice(0, 9)}
+          // Shrinks to fit the 32-wide band instead of cutting ("TESTOSTER", Alex 1.0.5).
+          <SvgText x={20} y={BTOP + 6.6} fontSize={Math.min(4.6, 29 / (Math.min(short.length, 12) * 0.62))} fontWeight="700" fill="#18181b" textAnchor="middle">
+            {short.slice(0, 12)}
           </SvgText>
         ) : null}
         <Rect x={BX} y={BTOP} width={BW} height={BBOT - BTOP} fill={`url(#${clipId}-g)`} />

@@ -18,13 +18,23 @@ import { useAppData } from '../lib/AppDataContext';
 import { useRecordDose } from '../lib/useRecordDose';
 import { useVials } from '../lib/useVials';
 import { parseLocalDate } from '../lib/dates';
-import { MIXED_DAYS, drawOrder, left, runway, shelfCompounds, upcomingDoseDays, type Runway, type Vial } from '../lib/vials';
+import { MIXED_DAYS, drawOrder, left, routeOf, runway, shelfCompounds, storageOf, upcomingDoseDays, type Runway, type Vial } from '../lib/vials';
 
 const fmtDay = (day: string) => parseLocalDate(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 const daysAgo = (day: string) => Math.max(0, Math.round((Date.now() - parseLocalDate(day).getTime()) / 86_400_000));
 
-function shortName(c: string) {
-  return c.length <= 9 ? c.toUpperCase() : c.split(/[\s-]/)[0].toUpperCase();
+// The short forms people write on vials: "Testosterone Cypionate" -> TEST CYP.
+const ABBR: Record<string, string> = {
+  testosterone: 'TEST', cypionate: 'CYP', enanthate: 'ENAN', propionate: 'PROP', undecanoate: 'UNDEC', suspension: 'SUSP',
+  nandrolone: 'NAND', decanoate: 'DEC', phenylpropionate: 'NPP', trenbolone: 'TREN', acetate: 'ACE', drostanolone: 'MAST', boldenone: 'EQ',
+};
+export function shortName(c: string) {
+  const words = c.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '';
+  const full = words.map((w) => ABBR[w.toLowerCase()] ?? w).join(' ').toUpperCase();
+  if (full.length <= 12) return full;
+  const first = (ABBR[words[0].toLowerCase()] ?? words[0]).toUpperCase();
+  return first.length <= 12 ? first : first.slice(0, 12);
 }
 
 function tagLine(r: Runway) {
@@ -43,6 +53,11 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
   const [logFor, setLogFor] = useState<Vial | null>(null);
 
   const compounds = useMemo(() => shelfCompounds(vials), [vials]);
+  // Fridge or shelf: oils (testosterone) stay at room temperature, peptides go cold (Alex 1.0.5).
+  const kept = useMemo(() => {
+    const k = new Set(vials.map((v) => storageOf(v, customCompounds || [])));
+    return k.size > 1 ? 'both' : k.has('room') ? 'room' : 'fridge';
+  }, [vials, customCompounds]);
   const runways = useMemo(() => {
     const m = new Map<string, Runway>();
     compounds.forEach((c) => m.set(c, runway(vials, c, protocols || [], doses || [])));
@@ -125,8 +140,9 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
         </View>
         <View style={{ alignItems: 'flex-end', gap: 6 }}>
           <View style={{ borderWidth: 1, borderColor: colors.emLine, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5, alignItems: 'center' }}>
-            <Text style={{ fontFamily: fonts.mono, fontSize: 9.5, color: colors.mutedHi }}>Fridge</Text>
-            <Text style={{ fontFamily: fonts.mono, fontSize: 13, color: colors.white }}>2–8°C</Text>
+            <Text style={{ fontFamily: fonts.mono, fontSize: 9.5, color: colors.mutedHi }}>{kept === 'room' ? 'Room temp' : kept === 'both' ? 'Peptides cold' : 'Fridge'}</Text>
+            <Text style={{ fontFamily: fonts.mono, fontSize: 13, color: colors.white }}>{kept === 'room' ? '20–25°C' : '2–8°C'}</Text>
+            {kept === 'both' && <Text style={{ fontFamily: fonts.mono, fontSize: 9.5, color: colors.mutedHi }}>oils 20–25°C</Text>}
             <Text style={{ fontFamily: fonts.mono, fontSize: 9.5, color: colors.mutedHi }}>
               {vials.length} vial{vials.length === 1 ? '' : 's'}
             </Text>
@@ -190,7 +206,7 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
                       {c}
                     </Text>
                     <Text style={{ fontFamily: fonts.mono, fontSize: 9.5, color: warn ? tone : colors.mutedHi }}>
-                      {r.status === 'ok' && old ? `Mixed ${MIXED_DAYS}+ days` : tagLine(r)}
+                      {r.status === 'ok' && old ? `${order.some((v) => v.form === 'powder') ? 'Mixed' : 'Opened'} ${MIXED_DAYS}+ days` : tagLine(r)}
                     </Text>
                   </View>
                 </View>
@@ -226,7 +242,7 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
         </View>
       )}
 
-      <LessonLink />
+      <LessonLink vials={vials} />
       {used.length > 0 && <UsedList used={used} open={showUsed} toggle={() => setShowUsed((s) => !s)} clear={clearUsed} />}
 
       {/* Vial detail */}
@@ -240,6 +256,7 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
             setLogFor(open);
           }}
           onToggleLock={() => update(open.id, { locked: !open.locked })}
+          onSetLeft={(n) => update(open.id, { taken: Math.max(0, open.per - n) })}
           onRemove={() =>
             Alert.alert('Remove this vial?', `It comes off your shelf. Doses you already logged stay in your history.`, [
               { text: 'Keep it', style: 'cancel' },
@@ -273,17 +290,30 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
 }
 
 // The compound path is still held in Learn, so its lessons open from here.
-const LESSONS: { id: string; title: string; icon: 'flask' | 'droplet' }[] = [
-  { id: 'how-to-reconstitute', title: 'New to mixing? How to reconstitute', icon: 'flask' },
-  { id: 'how-to-pin', title: 'Then: how to pin', icon: 'droplet' },
-];
+// Only the lessons the shelf needs (Alex 1.0.5): no "how to reconstitute" for a testosterone
+// vial (it comes as a liquid), and the pin lesson matches the route: into the muscle for IM.
+type Lesson = { id: string; title: string; icon: 'flask' | 'droplet'; meta: string };
+const MIX: Lesson = { id: 'how-to-reconstitute', title: 'New to mixing? How to reconstitute', icon: 'flask', meta: 'Learn · 4 min · 8 steps' };
+const PIN_SUBQ: Lesson = { id: 'how-to-pin', title: 'How to pin under the skin', icon: 'droplet', meta: 'Learn · 4 min · 8 steps' };
+const PIN_IM: Lesson = { id: 'how-to-pin-im', title: 'How to pin into the muscle', icon: 'droplet', meta: 'Learn · 5 min · 9 steps' };
 
-function LessonLink() {
+function LessonLink({ vials = [] }: { vials?: Vial[] }) {
   const { colors } = useTheme();
   const router = useRouter();
+  const { customCompounds } = useAppData();
+  const lessons = useMemo(() => {
+    if (!vials.length) return [MIX, PIN_SUBQ];
+    const routes = new Set(vials.map((v) => routeOf(v.compound, customCompounds || [])));
+    const out: Lesson[] = [];
+    if (vials.some((v) => v.form === 'powder')) out.push(MIX);
+    if (routes.has('SubQ')) out.push(PIN_SUBQ);
+    if (routes.has('IM')) out.push(PIN_IM);
+    return out;
+  }, [vials, customCompounds]);
+  if (!lessons.length) return null;
   return (
     <View style={{ backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: 14 }}>
-      {LESSONS.map((l, i) => (
+      {lessons.map((l, i) => (
         <Pressable
           key={l.id}
           onPress={() => {
@@ -298,7 +328,7 @@ function LessonLink() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ ...TYPE.rowTitle, color: colors.white, fontSize: 13.5 }}>{l.title}</Text>
-            <Text style={{ ...TYPE.rowSub, color: colors.mutedHi }}>Learn · 4 min · 8 steps</Text>
+            <Text style={{ ...TYPE.rowSub, color: colors.mutedHi }}>{l.meta}</Text>
           </View>
           <Icon name="chevR" size={14} color={colors.mutedHi} />
         </Pressable>
@@ -341,6 +371,7 @@ function VialSheet({
   onLog,
   onToggleLock,
   onRemove,
+  onSetLeft,
 }: {
   vial: Vial;
   r: Runway;
@@ -348,6 +379,8 @@ function VialSheet({
   onLog: () => void;
   onToggleLock: () => void;
   onRemove: () => void;
+  /** Set how many doses are left (a vial added part-used, or a count that drifted). */
+  onSetLeft: (n: number) => void;
 }) {
   const { colors } = useTheme();
   const sealed = vial.opened === null;
@@ -414,6 +447,30 @@ function VialSheet({
                         <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>each dose · {+(vial.ml * 100).toFixed(1)} units</Text>
                       </View>
                     </View>
+                    {/* Already used some? (Alex 1.0.5) A new vial starts full; this sets what's really left. */}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
+                      {([['−', -1], ['+', 1]] as const).map(([t, d]) => {
+                        const next = n + d;
+                        const ok = next >= 1 && next <= vial.per;
+                        return (
+                          <Pressable
+                            key={t}
+                            disabled={!ok}
+                            onPress={() => {
+                              haptic('tick');
+                              onSetLeft(next);
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={d < 0 ? 'One dose fewer left' : 'One dose more left'}
+                            hitSlop={4}
+                            style={{ width: 36, height: 32, borderRadius: 9, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.sub, alignItems: 'center', justifyContent: 'center', opacity: ok ? 1 : 0.4 }}
+                          >
+                            <Text style={{ fontFamily: fonts.bold, fontSize: 17, color: colors.white }}>{t}</Text>
+                          </Pressable>
+                        );
+                      })}
+                      <Text style={{ ...TYPE.caption, color: colors.mutedHi, flex: 1 }}>Used some already? Set what&apos;s left</Text>
+                    </View>
                   </>
                 )}
               </View>
@@ -428,8 +485,8 @@ function VialSheet({
                 )}
                 <Text style={{ ...TYPE.caption, color: daysAgo(vial.opened!) >= MIXED_DAYS ? colors.amber : colors.mutedHi, flex: 1 }}>
                   {daysAgo(vial.opened!) >= MIXED_DAYS
-                    ? `Mixed ${daysAgo(vial.opened!)} days ago. The standard rule for a punctured vial is ${MIXED_DAYS} days unless its label says otherwise.`
-                    : `Day ${daysAgo(vial.opened!) + 1} of ${MIXED_DAYS} since mixing. Some compounds go bad sooner, so follow your source.`}
+                    ? `${vial.form === 'powder' ? 'Mixed' : 'Opened'} ${daysAgo(vial.opened!)} days ago. The standard rule for a punctured vial is ${MIXED_DAYS} days unless its label says otherwise.`
+                    : `Day ${daysAgo(vial.opened!) + 1} of ${MIXED_DAYS} since ${vial.form === 'powder' ? 'mixing' : 'opening'}. Some compounds go bad sooner, so follow your label.`}
                 </Text>
               </View>
             )}
