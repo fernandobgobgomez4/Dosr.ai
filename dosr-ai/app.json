@@ -24,6 +24,7 @@
       },
       "supportsTablet": false,
       "bundleIdentifier": "com.dosrai.app",
+      "appleTeamId": "FZM9L888AM",
       "usesAppleSignIn": true,
       "icon": "./assets/images/icon-ios.png",
       "infoPlist": {
