@@ -1,7 +1,7 @@
 // Root layout — error boundary, launch splash, providers, the top-level
 // stack, and a first-launch gate (disclaimer → onboarding).
 import React, { useEffect, useRef, useState } from 'react';
-import { Stack, useRouter, usePathname } from 'expo-router';
+import { Stack, useNavigationContainerRef, useRouter, usePathname } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
@@ -46,10 +46,15 @@ import { scrubBreadcrumb, scrubEvent } from '../lib/sentryScrub';
 // Crash + performance reporting. DSN is safe to embed in the client (it is sent
 // with every event); the secret SENTRY_AUTH_TOKEN used for source-map uploads
 // lives only in the build env, never here.
+// Times each screen (and the launch) on real phones. tracesSampleRate alone never started a
+// trace under Expo Router: Sentry showed 0 traces ever (checked 11-14).
+const sentryNavigation = Sentry.reactNavigationIntegration({ enableTimeToInitialDisplay: true });
+
 Sentry.init({
   dsn: 'https://473d3ee2cddc826f3471d4f6a7f9700c@o4511504708468736.ingest.us.sentry.io/4511504711483392',
   enabled: true,
   tracesSampleRate: 0.2,
+  integrations: [sentryNavigation],
   // No health data leaves the phone in a crash report (lib/sentryScrub.ts).
   sendDefaultPii: false,
   beforeBreadcrumb: scrubBreadcrumb,
@@ -299,6 +304,12 @@ function RootPaywall() {
 
 function RootLayout() {
   const [splashDone, setSplashDone] = useState(false);
+  // Hand Sentry the navigator, so every screen change and the app launch become timed
+  // traces (slow and frozen frames per screen). Without it Sentry only ever saw errors.
+  const navRef = useNavigationContainerRef();
+  useEffect(() => {
+    if (navRef) sentryNavigation.registerNavigationContainer(navRef);
+  }, [navRef]);
 
   // Geist / Geist Mono — bundled in assets/fonts. Hold behind the native splash
   // until they resolve so text never renders in a fallback face then pops.
