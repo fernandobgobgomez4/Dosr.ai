@@ -11,7 +11,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from './Pressable';
@@ -48,6 +47,7 @@ import { BodyMap, useSitePositions } from './BodyMap';
 import { rotationNext, rotationSites, useSiteRotation } from '../lib/siteRotation';
 import { commaToDot } from '../lib/numericField';
 
+import { AppTextInput, FocusBox } from './Input';
 const UNITS = ['mcg', 'mg', 'g', 'IU', 'mL'];
 const SITE_ROUTES = ['SubQ', 'IM'];
 
@@ -433,11 +433,11 @@ export function LogModal({
                   >
                     <Icon name="chevL" size={18} color={colors.mutedHi} />
                   </Pressable>
-                  <View
+                  <FocusBox
                     style={[styles.searchBox, { backgroundColor: colors.bg, borderColor: colors.border }]}
                   >
                     <Icon name="search" size={16} color={colors.mutedHi} />
-                    <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
+                    <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       maxLength={80}
                       autoFocus
                       value={search}
@@ -451,7 +451,7 @@ export function LogModal({
                         <Icon name="x" size={14} color={colors.muted} />
                       </Pressable>
                     )}
-                  </View>
+                  </FocusBox>
                 </View>
                 <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 12 }}>
                 {!search && stackPicks.length > 0 && (
@@ -696,7 +696,7 @@ export function LogModal({
                       <Icon name="lock" size={14} color={colors.em} />
                     </Pressable>
                   )}
-                  <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
+                  <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     editable={!doseLocked}
                     maxLength={8}
                     value={f.amount}
@@ -895,7 +895,7 @@ export function LogModal({
                 </View>
               )}
               {noteOpen && (
-                <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
+                <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   maxLength={1000}
                   value={f.notes}
                   onChangeText={set('notes')}

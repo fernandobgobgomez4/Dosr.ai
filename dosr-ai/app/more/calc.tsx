@@ -32,6 +32,7 @@ import { useVials } from '../../lib/useVials';
 import { wholeDoses } from '../../lib/vials';
 import { parseNum } from '../../lib/numericField';
 
+import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 // Stagger helper for top-level calculator sections. Small delays so the whole
 // reveal lands in well under ~400ms.
 const stagger = (i: number) => FadeInDown.duration(360).delay(i * 55);
@@ -39,21 +40,9 @@ const stagger = (i: number) => FadeInDown.duration(360).delay(i * 55);
 // Shared label / input styles — the web build's calcLS / calcIS.
 function useCalcStyles() {
   const { colors } = useTheme();
-  const IS = {
-    width: '100%' as const,
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 9,
-    paddingVertical: 11,
-    paddingHorizontal: 13,
-    color: colors.white,
-    fontSize: 13,
-    fontFamily: fonts.mono,
-    fontWeight: '500' as const,
-  };
+  const IS = { ...fieldStyle(colors, 'number'), width: '100%' as const };
   // The app-wide kicker style (lib/theme.ts TYPE), so labels match every other screen.
-  const LS = { ...TYPE.kicker, color: colors.mutedHi, marginBottom: 6 };
+  const LS = fieldLabel(colors);
   return { IS, LS };
 }
 
@@ -232,7 +221,7 @@ function InputRow({
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: 13, fontWeight: '600', color: colors.text, fontFamily: fonts.semibold }} numberOfLines={1}>
         {label}
       </Text>
-      <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
+      <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
         maxLength={8}
         keyboardType="decimal-pad"
         placeholderTextColor={colors.muted}
@@ -484,7 +473,7 @@ function CostCard({
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1.2 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Vial price $</Text>
-              <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
+              <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 maxLength={8}
                 value={cost.price}
                 onChangeText={(v) => setCost({ ...cost, price: v })}
@@ -496,7 +485,7 @@ function CostCard({
             </View>
             <View style={{ flex: 1 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Doses/wk</Text>
-              <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
+              <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 maxLength={8}
                 value={cost.perWeek}
                 onChangeText={(v) => setCost({ ...cost, perWeek: v })}
@@ -507,7 +496,7 @@ function CostCard({
             </View>
             <View style={{ flex: 1 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Cycle wks</Text>
-              <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
+              <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 maxLength={8}
                 value={cost.cycleWeeks}
                 onChangeText={(v) => setCost({ ...cost, cycleWeeks: v })}
@@ -746,7 +735,7 @@ function ReconCalc({
               </View>
               {showSave && (
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, paddingHorizontal: 12 }}>
-                  <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
+                  <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     maxLength={80}
                     value={name}
                     onChangeText={setName}
@@ -928,7 +917,7 @@ function BlendCalc() {
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <View style={{ flex: 1 }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Bac Water (mL)</Text>
-          <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
+          <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
             maxLength={8}
             value={bac}
             onChangeText={setBac}
@@ -940,7 +929,7 @@ function BlendCalc() {
         </View>
         <View style={{ flex: 1 }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Draw per dose (mL)</Text>
-          <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
+          <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
             maxLength={8}
             value={draw}
             onChangeText={setDraw}
@@ -994,7 +983,7 @@ function BlendCalc() {
                       {i + 1}
                     </Text>
                   </View>
-                  <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
+                  <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     maxLength={80}
                     value={c.n}
                     onChangeText={(v) => setComp(i, 'n', v)}
@@ -1002,7 +991,7 @@ function BlendCalc() {
                     placeholderTextColor={colors.muted}
                     style={[IS, { flex: 2, fontFamily: fonts.regular, paddingVertical: 8, paddingHorizontal: 10, fontSize: 12.5 }]}
                   />
-                  <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
+                  <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     maxLength={8}
                     value={c.mg}
                     onChangeText={(v) => setComp(i, 'mg', v)}
@@ -1300,7 +1289,7 @@ function ConvertCalc() {
         <>
           <View>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Value</Text>
-            <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
+            <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
               maxLength={8}
               value={m.val}
               onChangeText={(v) => setM({ ...m, val: v })}
@@ -1341,7 +1330,7 @@ function ConvertCalc() {
         <>
           <View>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Value</Text>
-            <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
+            <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
               maxLength={8}
               value={hgh.val}
               onChangeText={(v) => setHgh({ ...hgh, val: v })}
@@ -1368,7 +1357,7 @@ function ConvertCalc() {
         <>
           <View>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Vial Strength (IU)</Text>
-            <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
+            <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
               maxLength={8}
               value={hcg.vialIU}
               onChangeText={(v) => setHcg({ ...hcg, vialIU: v })}
@@ -1379,7 +1368,7 @@ function ConvertCalc() {
           </View>
           <View>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Bac Water (mL)</Text>
-            <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
+            <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
               maxLength={8}
               value={hcg.bac}
               onChangeText={(v) => setHcg({ ...hcg, bac: v })}
@@ -1390,7 +1379,7 @@ function ConvertCalc() {
           </View>
           <View>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Target Dose (IU)</Text>
-            <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
+            <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
               maxLength={8}
               value={hcg.dose}
               onChangeText={(v) => setHcg({ ...hcg, dose: v })}
@@ -1406,7 +1395,7 @@ function ConvertCalc() {
         <>
           <View>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Volume (mL)</Text>
-            <TextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
+            <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
               maxLength={8}
               value={ins.ml}
               onChangeText={(v) => setIns({ ...ins, ml: v })}

@@ -2,7 +2,8 @@
 // reads it (nutrition-ai task 'recipe'); the app matches each ingredient to a food and shows
 // what it found before anything is saved. Unmatched lines are listed, never guessed.
 import React, { useState } from 'react';
-import { ActivityIndicator, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { AppTextInput } from '../Input';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { A, BOLD, Btn, Sheet, SheetTitle, useKit } from './kit';
@@ -64,7 +65,8 @@ export function RecipeDrop({ onClose, onSave }: { onClose: () => void; onSave: (
 
       {!got && (
         <>
-          <TextInput
+          <AppTextInput
+            focusRing={false}
             maxLength={12000}
             value={input}
             onChangeText={setInput}

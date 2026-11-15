@@ -22,7 +22,6 @@ import {
   Platform,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
@@ -61,6 +60,7 @@ import { SOCIAL_ENABLED } from '../../lib/featureFlags';
 import { InviteCard } from '../../components/InviteCard';
 import { signOutSocial } from '../../lib/socialAuth';
 
+import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 // Uppercase card-section label with the short accent rule — the web `label()`
 // helper (App.jsx:2749).
 function SectionLabel({ text, colors }: { text: string; colors: Palette }) {
@@ -185,27 +185,8 @@ function EditProfileModal({
     });
   };
 
-  const IS = {
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 11,
-    paddingVertical: 12,
-    paddingHorizontal: 13,
-    color: colors.white,
-    fontSize: 14,
-    fontFamily: fonts.medium,
-    fontWeight: '500' as const,
-  };
-  const labelStyle = {
-    fontSize: 10,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1.1,
-    textTransform: 'uppercase' as const,
-    marginBottom: 7,
-  };
+  const IS = { ...fieldStyle(colors) };
+  const labelStyle = fieldLabel(colors);
   const initials = (nicknameVal || usernameVal || 'A')
     .split(' ')
     .map((w) => w[0])
@@ -392,7 +373,7 @@ function EditProfileModal({
                       @
                     </Text>
                   </View>
-                  <TextInput
+                  <AppTextInput
                     maxLength={80}
                     value={usernameVal}
                     onChangeText={(v) => setUsernameVal(v.replace(/^@/, ''))}
@@ -446,7 +427,7 @@ function EditProfileModal({
               {/* Nickname */}
               <View style={{ marginBottom: 18 }}>
                 <Text style={labelStyle}>Nickname</Text>
-                <TextInput
+                <AppTextInput
                   maxLength={80}
                   value={nicknameVal}
                   onChangeText={setNicknameVal}
@@ -459,7 +440,7 @@ function EditProfileModal({
               {/* Bio */}
               <View style={{ marginBottom: 24 }}>
                 <Text style={labelStyle}>Bio</Text>
-                <TextInput
+                <AppTextInput
                   value={bioVal}
                   onChangeText={setBioVal}
                   placeholder="A short bio — goals, stack focus, whatever you want."
@@ -1375,7 +1356,7 @@ export default function ProfileScreen() {
             >
               Type DELETE to confirm
             </Text>
-            <TextInput
+            <AppTextInput
               maxLength={80}
               value={deleteConfirmText}
               onChangeText={setDeleteConfirmText}

@@ -7,7 +7,6 @@ import {
   Modal,
   Platform,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from './Pressable';
@@ -32,6 +31,7 @@ import { buildDoseSchedule, concentrationAt } from '../lib/pk';
 import { Icon } from './Icon';
 import { Mascot } from './Mascot';
 
+import { AppTextInput, FocusBox } from './Input';
 // 8-color deterministic palette — matches App.jsx:9317.
 const COMPOUND_COLORS = [
   '#10b981',
@@ -254,7 +254,7 @@ export function SerumLevelsView() {
                   </Text>
                 </View>
 
-                <View
+                <FocusBox
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -266,7 +266,7 @@ export function SerumLevelsView() {
                     paddingHorizontal: 14,
                   }}
                 >
-                  <TextInput
+                  <AppTextInput
                     maxLength={8}
                     value={draftWeight}
                     onChangeText={setDraftWeight}
@@ -287,7 +287,7 @@ export function SerumLevelsView() {
                   <Text style={{ fontSize: 13, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>
                     {wUnit}
                   </Text>
-                </View>
+                </FocusBox>
 
                 {latestLoggedKg != null && (
                   <Pressable

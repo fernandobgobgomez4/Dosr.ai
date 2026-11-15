@@ -1,7 +1,15 @@
 // Bottom sheets for the Progress tab v2: weekly check-in, a past weigh-in, a
 // signal's explainer, and "how the score works". Same look as FeelSheet.
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Pressable } from '../Pressable';
@@ -18,6 +26,7 @@ import { useBodyMeasures } from '../../lib/progress/checkins';
 import { BladeGlyph, BLADE_NAME } from './Shutter';
 import { commaToDot, parseNum } from '../../lib/numericField';
 
+import { AppTextInput, FocusBox } from '../Input';
 const LB = 2.20462;
 
 export function PSheet({ title, sub, onClose, children }: { title: string; sub?: string; onClose: () => void; children: React.ReactNode }) {
@@ -79,8 +88,8 @@ function Field({ label, unit, value, onChange, placeholder }: { label: string; u
   return (
     <View style={{ flex: 1 }}>
       <Text style={[s.label, { color: colors.mutedHi }]}>{label}</Text>
-      <View style={[s.input, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <TextInput
+      <FocusBox style={[s.input, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <AppTextInput
           value={value}
           onChangeText={(t) => onChange(commaToDot(t).replace(/[^0-9.]/g, '').slice(0, 6))}
           keyboardType="decimal-pad"
@@ -90,7 +99,7 @@ function Field({ label, unit, value, onChange, placeholder }: { label: string; u
           maxLength={6}
         />
         <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: 12 }}>{unit}</Text>
-      </View>
+      </FocusBox>
     </View>
   );
 }

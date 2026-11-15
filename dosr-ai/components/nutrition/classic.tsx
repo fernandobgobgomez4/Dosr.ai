@@ -10,7 +10,6 @@ import {
   Platform,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
@@ -53,6 +52,7 @@ import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { AnimatedBar } from '../../components/AnimatedBar';
 import { AnimatedRing } from '../../components/AnimatedRing';
 
+import { AppTextInput, FocusBox, fieldStyle, fieldLabel } from '../Input';
 // GOALS_DEFAULT moved to lib/foods (shared with AppDataContext).
 const MACRO_COLORS = MACRO;
 
@@ -462,19 +462,7 @@ export function AddFoodSheet({
     if (res?.granted) setScanActive(true);
   };
 
-  const IS = {
-    width: '100%' as const,
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 11,
-    paddingVertical: 11,
-    paddingHorizontal: 13,
-    color: colors.white,
-    fontSize: 13,
-    fontFamily: fonts.medium,
-    fontWeight: '500' as const,
-  };
+  const IS = { ...fieldStyle(colors), width: '100%' as const };
   const TABS = [
     { id: 'search', l: 'Search', ic: 'search' as const },
     { id: 'barcode', l: 'Barcode', ic: 'calc' as const },
@@ -560,7 +548,7 @@ export function AddFoodSheet({
 
                   {tab === 'search' && (
                     <>
-                      <TextInput
+                      <AppTextInput
                         maxLength={80}
                         value={search}
                         onChangeText={setSearch}
@@ -731,7 +719,7 @@ export function AddFoodSheet({
                         Or enter the number
                       </Text>
                       <View style={{ flexDirection: 'row', gap: 6 }}>
-                        <TextInput
+                        <AppTextInput
                           maxLength={8}
                           value={barcodeInput}
                           onChangeText={(v) => {
@@ -993,7 +981,7 @@ export function AddFoodSheet({
                       >
                         <Text style={{ color: colors.text, fontSize: 18, fontWeight: '600', fontFamily: fonts.semibold }}>−</Text>
                       </Pressable>
-                      <View
+                      <FocusBox
                         style={{
                           flex: 1,
                           flexDirection: 'row',
@@ -1006,7 +994,7 @@ export function AddFoodSheet({
                           borderRadius: 10,
                         }}
                       >
-                        <TextInput
+                        <AppTextInput
                           maxLength={8}
                           value={amount}
                           onChangeText={setAmount}
@@ -1025,7 +1013,7 @@ export function AddFoodSheet({
                         <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
                           {unit === 'serv' ? (amountNum === 1 ? 'serving' : 'servings') : unit}
                         </Text>
-                      </View>
+                      </FocusBox>
                       <Pressable
                         onPress={() => bump(step)}
                         hitSlop={6}
@@ -1178,15 +1166,7 @@ function GoalsSheet({
     : null;
   const goalLabel = demographics?.goal ? GOAL_FACTORS[demographics.goal].l : null;
 
-  const LS = {
-    fontSize: 10,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase' as const,
-    marginBottom: 5,
-  };
+  const LS = fieldLabel(colors);
   const FIELDS: { k: keyof Goals; l: string; u: string; c: string }[] = [
     { k: 'cal', l: 'Calories', u: 'kcal', c: colors.em },
     { k: 'p', l: 'Protein', u: 'g', c: MACRO_COLORS.p },
@@ -1403,7 +1383,7 @@ function GoalsSheet({
                     <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.white, letterSpacing: -0.1 }}>
                       {field.l}
                     </Text>
-                    <TextInput
+                    <AppTextInput
                       maxLength={8}
                       value={String(g[field.k])}
                       onChangeText={(v) => setG({ ...g, [field.k]: parseInt(v, 10) || 0 })}

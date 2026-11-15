@@ -20,7 +20,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -53,6 +52,7 @@ import { fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { providerFirstName } from '../lib/socialAuth';
 
+import { AppTextInput, FocusBox } from '../components/Input';
 const PANDA = {
   neutral: require('../assets/mascot/peek-neutral.png'),
   look: require('../assets/mascot/peek-look.png'),
@@ -411,7 +411,7 @@ export default function Onboarding() {
               ))}
             </View>
             {label('First, what do we call you?')}
-            <TextInput
+            <AppTextInput
               value={name}
               onChangeText={ruled(TEXT_RULES.name, setName)}
               maxLength={TEXT_RULES.name.max}
@@ -535,9 +535,9 @@ export default function Onboarding() {
             {seg([{ id: 'male', l: 'Male' }, { id: 'female', l: 'Female' }] as const, sex, setSex)}
             <View style={s.nums}>
               {fields.map((f) => (
-                <View key={f.k} style={[s.num, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <FocusBox key={f.k} style={[s.num, { backgroundColor: colors.card, borderColor: colors.border }]}>
                   <Text style={[s.numLabel, { color: colors.mutedHi }]}>{f.k}</Text>
-                  <TextInput
+                  <AppTextInput
                     value={f.v}
                     onChangeText={ruled(f.rule, f.set)}
                     maxLength={f.rule.max}
@@ -546,7 +546,7 @@ export default function Onboarding() {
                     keyboardType={f.kb}
                     style={[s.numInput, { color: colors.white }]}
                   />
-                </View>
+                </FocusBox>
               ))}
             </View>
             {label('Outside the gym, your day is mostly')}
@@ -585,9 +585,9 @@ export default function Onboarding() {
               })}
             </View>
             {showGw && (
-              <View style={[s.gw, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <FocusBox style={[s.gw, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[s.optSub, { color: colors.mutedHi }]}>Goal weight</Text>
-                <TextInput
+                <AppTextInput
                   value={goalWeight}
                   onChangeText={ruled(TEXT_RULES.digits3, setGoalWeight)}
                   maxLength={3}
@@ -600,7 +600,7 @@ export default function Onboarding() {
                 <Text style={[s.gwDelta, { color: colors.em }]}>
                   {delta !== null ? `${delta > 0 ? '+' : ''}${delta} ${unit}` : 'optional'}
                 </Text>
-              </View>
+              </FocusBox>
             )}
             {label('Also')}
             <View style={s.chips}>{EXTRAS.map((v) => chip(v, extras.includes(v), () => pickExtra(v)))}</View>
@@ -620,9 +620,9 @@ export default function Onboarding() {
               <Icon name="shield" size={12} color={colors.em} />
               <Text style={{ flex: 1, fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.regular }}>Private to you. Never sold. Name them however you like.</Text>
             </View>
-            <View style={[s.search, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <FocusBox style={[s.search, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Icon name="search" size={16} color={colors.mutedHi} />
-              <TextInput
+              <AppTextInput
                 value={query}
                 onChangeText={ruled(TEXT_RULES.compound, setQuery)}
                 maxLength={TEXT_RULES.compound.max}
@@ -636,7 +636,7 @@ export default function Onboarding() {
                 }}
                 style={[s.searchInput, { color: colors.white }]}
               />
-            </View>
+            </FocusBox>
             {hint ? note(hint, true) : null}
             {!q && label('Most logged')}
             <View style={{ gap: 4, marginBottom: 12 }}>

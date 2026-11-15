@@ -8,7 +8,11 @@
 //
 // Controlled: the sheet owns the weight (display unit, per dumbbell).
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { Pressable } from '../Pressable';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import Svg, { Rect } from 'react-native-svg';
@@ -19,6 +23,7 @@ import type { PlateUnit } from '../../lib/plates';
 import { LoaderHeader, LoaderPanel, PanelDivider } from './LoaderPanel';
 import { parseNum } from '../../lib/numericField';
 
+import { AppTextInput } from '../Input';
 // `tier`: the size only steps up every 10 lb / 5 kg, so neighbours look the same.
 const RACK: Record<PlateUnit, { min: number; max: number; step: number; tier: number; big: number }> = {
   lb: { min: 5, max: 150, step: 5, tier: 10, big: 120 },
@@ -107,7 +112,7 @@ export function DumbbellLoader({
       <LoaderHeader
         label="Each hand"
         value={
-          <TextInput
+          <AppTextInput
             maxLength={8}
             value={weight ? fmt(weight) : ''}
             onChangeText={(t) => {

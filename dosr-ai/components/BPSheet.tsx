@@ -2,7 +2,15 @@
 // ("not a diagnosis"), recent readings. From Home's TRT focus card and from
 // the weekly blood-pressure reminder (lib/bloodPressure.ts).
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
 import { fonts, TYPE } from '../lib/theme';
@@ -11,6 +19,7 @@ import { localDateStr, parseLocalDate } from '../lib/dates';
 import { BP_TONE, bpCategory, useBloodPressure } from '../lib/bloodPressure';
 import { nowHHMM } from './TimePickerField';
 
+import { AppTextInput, FocusBox } from './Input';
 export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (sys: number, dia: number) => void }) {
   const { colors } = useTheme();
   const { entries, add } = useBloodPressure();
@@ -38,8 +47,8 @@ export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (
             <Text style={[TYPE.sheetTitle, { color: colors.white }]}>Blood pressure</Text>
             <Text style={[styles.sub, { color: colors.mutedHi }]}>Seated, after 5 quiet minutes, arm at heart level</Text>
             <View style={styles.row}>
-              <View style={[styles.box, { borderColor: colors.borderHi }]}>
-                <TextInput
+              <FocusBox style={[styles.box, { borderColor: colors.borderHi }]}>
+                <AppTextInput
                   value={sys}
                   onChangeText={(v) => {
                     const n = v.replace(/\D/g, '').slice(0, 3);
@@ -54,10 +63,10 @@ export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (
                   style={[styles.num, { color: colors.white }]}
                 />
                 <Text style={[styles.cap, { color: colors.mutedHi }]}>SYSTOLIC</Text>
-              </View>
+              </FocusBox>
               <Text style={[styles.slash, { color: colors.mutedHi }]}>/</Text>
-              <View style={[styles.box, { borderColor: colors.borderHi }]}>
-                <TextInput
+              <FocusBox style={[styles.box, { borderColor: colors.borderHi }]}>
+                <AppTextInput
                   ref={diaRef}
                   value={dia}
                   onChangeText={(v) => setDia(v.replace(/\D/g, '').slice(0, 3))}
@@ -68,7 +77,7 @@ export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (
                   style={[styles.num, { color: colors.white }]}
                 />
                 <Text style={[styles.cap, { color: colors.mutedHi }]}>DIASTOLIC</Text>
-              </View>
+              </FocusBox>
             </View>
             {cat && (
               <View style={[styles.cat, { borderColor: `${BP_TONE[cat.tone]}55`, backgroundColor: `${BP_TONE[cat.tone]}14` }]}>

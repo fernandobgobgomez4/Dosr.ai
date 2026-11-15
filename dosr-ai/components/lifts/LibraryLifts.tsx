@@ -8,7 +8,16 @@
 // `id` changes, so the 3D player's WebView (browser start, 600 KB script, WebGL,
 // body model) boots once per Library visit. Later lifts only fetch their motion.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, FlatList, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import {
+  Animated,
+  BackHandler,
+  Easing,
+  FlatList,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { Pressable } from '../Pressable';
@@ -23,6 +32,7 @@ import { LiftGuideView } from './LiftGuideView';
 import { useHideMascotCorner } from '../Mascot';
 import { useIsFocused } from '@react-navigation/native';
 
+import { AppTextInput } from '../Input';
 const CATS = [
   { id: 'all', l: 'All' },
   { id: 'push', l: 'Push' },
@@ -84,7 +94,7 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
         <View style={{ position: 'absolute', left: 12, top: 0, bottom: 0, justifyContent: 'center', zIndex: 1 }}>
           <Icon name="search" size={14} color={colors.mutedHi} />
         </View>
-        <TextInput
+        <AppTextInput
           maxLength={80}
           value={q}
           onChangeText={setQ}

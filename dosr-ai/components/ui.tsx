@@ -7,7 +7,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
   type StyleProp,
   type TextInputProps,
@@ -20,6 +19,7 @@ import { haptic } from '../lib/haptics';
 import { fonts, TYPE } from '../lib/theme';
 import { Icon, type IconName } from './Icon';
 
+import { AppTextInput, fieldLabel, fieldStyle } from './Input';
 export function ScreenScroll({
   children,
   contentStyle,
@@ -85,17 +85,12 @@ export function TextField({
 }: { label?: string } & TextInputProps) {
   const { colors } = useTheme();
   return (
-    <View style={{ gap: 6 }}>
-      {label ? <Text style={[ui.fieldLabel, { color: colors.mutedHi }]}>{label}</Text> : null}
-      <TextInput
+    <View>
+      {label ? <Text style={fieldLabel(colors)}>{label}</Text> : null}
+      <AppTextInput
         maxLength={props.multiline ? 1000 : 80}
-        placeholderTextColor={colors.muted}
         {...props}
-        style={[
-          ui.input,
-          { backgroundColor: colors.bg, borderColor: colors.border, color: colors.white },
-          props.style,
-        ]}
+        style={[fieldStyle(colors), { paddingVertical: 14 }, props.style]}
       />
     </View>
   );

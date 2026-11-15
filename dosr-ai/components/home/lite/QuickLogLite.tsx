@@ -5,7 +5,11 @@
 // tilted plate filling by macro. Snap and Scan hand off to the full tools
 // (camera + AI on Quick log, the barcode panel), since they need their screens.
 import React, { useMemo, useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Pressable } from '../../Pressable';
@@ -24,6 +28,7 @@ import { VoiceButton, VoiceStatus } from '../../nutrition/VoiceButton';
 import { MACROS, ZERO, addTotals, dominantMacro, timeLabel, totalsOf, useNutrition } from '../../../lib/nutritionPlan';
 import { fonts } from '../../../lib/theme';
 
+import { AppTextInput } from '../../Input';
 const clock = (hhmm: string) => timeLabel(hhmm).replace(/[ap]$/, '');
 type Item = Parsed & { i: number };
 // Foods picked from the Recent row sit in the same list as typed ones; their
@@ -129,7 +134,7 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
       </View>
 
       <NoteBox minHeight={92} style={{ borderRadius: 16, borderColor: focused || text ? k.white : k.line }}>
-        <TextInput
+        <AppTextInput
           maxLength={1000}
           value={text}
           onChangeText={(v) => {

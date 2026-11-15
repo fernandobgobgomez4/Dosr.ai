@@ -1,7 +1,11 @@
 // Onboarding, the "your week" screens: 3 · Training (Ob3), 4 · Meals (Ob4),
 // 5 · Pantry (Ob5), 6 · Water (Ob6), 7 · Anything else (Ob7), Your plan (Ob8).
 import React, { useState } from 'react';
-import { ActivityIndicator, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Text,
+  View,
+} from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { Pressable } from '../../Pressable';
@@ -20,6 +24,7 @@ import { Frame, Q, type StepProps } from './Frame';
 import { MicIcon } from './StepsAbout';
 import { DAYS, SESSION_TYPES, VOICE_READY, clock, demographicsOf, planOf, sid, trainingOf, weightKgOf, type ObMeal, type Session, type Sizing } from './state';
 
+import { AppTextInput } from '../../Input';
 const PROTEIN = MACROS[0].color;
 const CARBS = MACROS[1].color;
 const FAT = MACROS[2].color;
@@ -220,7 +225,7 @@ export function MealsStep({ a, set, next, back }: StepProps) {
             <Chip label="+ other" onPress={() => setOtherAvoid('')} />
           </Chips>
           {otherAvoid !== null && (
-            <TextInput
+            <AppTextInput
               maxLength={80}
               value={otherAvoid}
               onChangeText={setOtherAvoid}
@@ -322,7 +327,7 @@ export function PantryStep({ a, set, next, back }: StepProps) {
                 <Chip label="+ add" onPress={() => { setAdding(g.l); setText(''); }} />
               </Chips>
               {adding === g.l && (
-                <TextInput
+                <AppTextInput
                   maxLength={80}
                   value={text}
                   onChangeText={setText}
@@ -480,7 +485,7 @@ export function AnythingStep({ a, set, next, back }: StepProps) {
     <Frame step={7} title="Anything else we should know?" sub={`The stuff a template would miss. ${VOICE_READY ? 'Type it or say it.' : 'Type it in your own words.'} We read it before building the plan.`} onBack={back} cta="Build my plan" onNext={next}>
       <View style={{ gap: 14 }}>
         <NoteBox minHeight={170} corner={VOICE_READY ? <CornerBtn label="Say it" onPress={() => setVoice(true)}><MicIcon color={k.white} /></CornerBtn> : undefined}>
-          <TextInput
+          <AppTextInput
             maxLength={1000}
             value={a.notes}
             onChangeText={(v) => set((x) => ({ ...x, notes: v }))}

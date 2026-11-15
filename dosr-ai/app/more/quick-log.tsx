@@ -9,7 +9,12 @@
 // Say it (11-10): the mic dictates into the same text box (lib/voice.ts), so voice goes through the
 // same matcher as typing and nothing extra goes to the AI.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -34,6 +39,7 @@ import { VoiceButton, VoiceStatus } from '../../components/nutrition/VoiceButton
 import { MACROS, ZERO, addTotals, dominantMacro, timeLabel, totalsOf, useNutrition, type MealState } from '../../lib/nutritionPlan';
 import { fonts } from '../../lib/theme';
 
+import { AppTextInput } from '../../components/Input';
 /** "4:30" — the artboard's chip time, without the a/p suffix timeLabel adds. */
 const clock = (hhmm: string) => timeLabel(hhmm).replace(/[ap]$/, '');
 
@@ -246,7 +252,7 @@ export default function QuickLogScreen() {
 
           {/* input */}
           <NoteBox minHeight={92} style={{ borderRadius: 16, borderColor: focused || text ? k.white : k.line }}>
-            <TextInput
+            <AppTextInput
               maxLength={1000}
               value={text}
               onChangeText={(v) => {

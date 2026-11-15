@@ -18,7 +18,6 @@ import {
   Platform,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
@@ -59,6 +58,7 @@ import { Mascot, type MascotPose } from '../../components/Mascot';
 import { stopLoop, useCalmMotion } from '../../lib/useCalmMotion';
 import { Icon, type IconName } from '../../components/Icon';
 
+import { AppTextInput } from '../../components/Input';
 // Free-tier AI Coach allowance: messages per local calendar day. Paid users are
 // unlimited and are never counted. (Locked product spec — do not change.)
 // 3 a day (11-05, walkthrough #05): enough for a real answer and a follow-up.
@@ -791,7 +791,7 @@ export default function AssistantScreen() {
             backgroundColor: colors.bg,
           }}
         >
-          <TextInput
+          <AppTextInput
             maxLength={2000}
             value={draft}
             onChangeText={setDraft}

@@ -5,7 +5,11 @@
 // "Custom" macros = your own numbers (plan.mode 'own'); High protein and
 // Balanced work them out from your body stats and phase.
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -23,6 +27,7 @@ import { MACROS, MEAL_TEMPLATES, PHASES, dayTargets, isTrainingDay, mealTargets,
 import { fonts } from '../../lib/theme';
 import { parseNum } from '../../lib/numericField';
 
+import { AppTextInput } from '../../components/Input';
 const LB = 2.20462;
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DEFAULT_TRAINING = { days: [1, 2, 4, 5], time: '17:00' };
@@ -227,7 +232,7 @@ export default function NutritionGoalsScreen() {
                   <View style={{ gap: 10 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                       <Text style={{ fontSize: 12.5, ...BOLD, color: A.muted }}>Goal weight</Text>
-                      <TextInput
+                      <AppTextInput
                         maxLength={8}
                         value={goalText}
                         onChangeText={(v) => {

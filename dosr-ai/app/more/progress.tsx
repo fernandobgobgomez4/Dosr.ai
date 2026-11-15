@@ -10,7 +10,6 @@ import {
   Platform,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
@@ -63,6 +62,7 @@ import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
 import { ThisWeekHero, TrackedPreviewCard } from '../../components/lifts/LiftsOverview';
 import { parseNum } from '../../lib/numericField';
 
+import { AppTextInput } from '../../components/Input';
 // v-next: flip true once the Social PostComposer is wired so progress photos can
 // be shared (see the TODO in the photo-card footer). Until then the "Share"
 // button is a no-op stub, so we don't render it.
@@ -307,7 +307,7 @@ function RepMaxCalc({ weightUnit }: { weightUnit: string }) {
                 >
                   {f.l}
                 </Text>
-                <TextInput
+                <AppTextInput
                   maxLength={80}
                   value={f.v}
                   onChangeText={f.set}
@@ -578,7 +578,7 @@ function WeightSheet({
             <View style={{ marginBottom: 10 }}>
               <DatePickerField value={date} onChange={setDate} />
             </View>
-            <TextInput
+            <AppTextInput
               maxLength={8}
               value={draft}
               onChangeText={setDraft}

@@ -12,7 +12,6 @@ import {
   Platform,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from './Pressable';
@@ -48,6 +47,7 @@ import { Bounce } from './Bounce';
 import { DatePickerField } from './DatePickerField';
 import { parseNum } from '../lib/numericField';
 
+import { AppTextInput, fieldStyle, fieldLabel } from './Input';
 export type BloodworkDraw = {
   id: number;
   date: string;
@@ -400,27 +400,8 @@ export function BloodworkUploadSheet({
           ? 'Type values from your lab report'
           : `${reviewItems.length} markers detected`;
 
-  const LS = {
-    fontSize: 10,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase' as const,
-    marginBottom: 5,
-  };
-  const IS = {
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 9,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    color: colors.white,
-    fontSize: 13,
-    fontFamily: fonts.medium,
-    fontWeight: '500' as const,
-  };
+  const LS = fieldLabel(colors);
+  const IS = { ...fieldStyle(colors) };
 
   const selectedPanel = BLOODWORK_PANELS.find((p) => p.id === panelTab) || BLOODWORK_PANELS[0];
 
@@ -859,7 +840,7 @@ export function BloodworkUploadSheet({
                     </View>
                     <View>
                       <Text style={LS}>Label (optional)</Text>
-                      <TextInput
+                      <AppTextInput
                         maxLength={80}
                         value={drawLabel}
                         onChangeText={setDrawLabel}
@@ -931,7 +912,7 @@ export function BloodworkUploadSheet({
                               flexShrink: 0,
                             }}
                           >
-                            <TextInput
+                            <AppTextInput
                               maxLength={8}
                               value={String(val)}
                               onChangeText={(v) => updateValue(id, v)}
@@ -1036,7 +1017,7 @@ export function BloodworkUploadSheet({
                     </View>
                     <View>
                       <Text style={LS}>Label</Text>
-                      <TextInput
+                      <AppTextInput
                         maxLength={80}
                         value={drawLabel}
                         onChangeText={setDrawLabel}
@@ -1165,7 +1146,7 @@ export function BloodworkUploadSheet({
                               flexShrink: 0,
                             }}
                           >
-                            <TextInput
+                            <AppTextInput
                               maxLength={8}
                               value={hasValue ? String(v) : ''}
                               onChangeText={(val) => updateValue(m.id, val)}

@@ -5,7 +5,11 @@
 // servings, time, tags, ingredients from the food list, and steps.
 // ?id=new opens a blank recipe in edit mode.
 import React, { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
@@ -22,6 +26,7 @@ import { MACROS, ZERO, dominantMacro, useNutrition } from '../../lib/nutritionPl
 import { RECIPE_TAGS, recipeTotals, shortName, useKitchen, type Recipe } from '../../lib/kitchen';
 import { fonts } from '../../lib/theme';
 
+import { AppTextInput } from '../../components/Input';
 const r0 = (n: number) => Math.round(n);
 
 export default function RecipeScreen() {
@@ -65,7 +70,7 @@ export default function RecipeScreen() {
             <View style={{ width: 42 }} />
           </View>
           <Card style={{ gap: 12, paddingVertical: 18 }}>
-            <TextInput
+            <AppTextInput
               maxLength={80}
               value={draft.name}
               onChangeText={(name) => set({ name })}
@@ -82,7 +87,7 @@ export default function RecipeScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: k.tile }}>
               <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>Time</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <TextInput
+                <AppTextInput
                   maxLength={8}
                   value={draft.minutes ? String(draft.minutes) : ''}
                   onChangeText={(v) => set({ minutes: parseInt(v, 10) > 0 ? parseInt(v, 10) : null })}
@@ -140,7 +145,7 @@ export default function RecipeScreen() {
           </Pressable>
 
           <Label text="Steps (optional) · one per line" />
-          <TextInput
+          <AppTextInput
             maxLength={1000}
             value={stepsText}
             onChangeText={setStepsText}

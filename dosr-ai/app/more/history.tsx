@@ -2,7 +2,8 @@
 // Dose sheet, and CSV bulk import. Ported fresh from the web build's
 // DoseLogScreen (App.jsx.txt:14193) and its EditDoseModal / CSVImportModal.
 import React, { useMemo, useState } from 'react';
-import { useVials } from '../../lib/useVials';
+import {
+  useVials } from '../../lib/useVials';
 import { doseKey } from '../../lib/vials';
 import {
   KeyboardAvoidingView,
@@ -10,7 +11,6 @@ import {
   Platform,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
@@ -39,6 +39,7 @@ import { DatePickerField } from '../../components/DatePickerField';
 import { TimePickerField } from '../../components/TimePickerField';
 import { commaToDot } from '../../lib/numericField';
 
+import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 type CSVRow = {
   date: string;
   time: string;
@@ -150,28 +151,8 @@ function EditDoseSheet({
     notes: dose.notes ?? '',
   });
 
-  const IS = {
-    width: '100%' as const,
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 9,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    color: colors.white,
-    fontSize: 13,
-    fontFamily: fonts.medium,
-    fontWeight: '500' as const,
-  };
-  const LS = {
-    fontSize: 10,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase' as const,
-    marginBottom: 5,
-  };
+  const IS = { ...fieldStyle(colors), width: '100%' as const };
+  const LS = fieldLabel(colors);
 
   const chip = (label: string, selected: boolean, onPress: () => void) => (
     <Pressable
@@ -282,7 +263,7 @@ function EditDoseSheet({
               <View style={{ gap: 11 }}>
                 <View>
                   <Text style={LS}>Amount</Text>
-                  <TextInput
+                  <AppTextInput
                     maxLength={8}
                     value={f.amount}
                     onChangeText={(v) => setF({ ...f, amount: commaToDot(v) })}
@@ -315,7 +296,7 @@ function EditDoseSheet({
                 </View>
                 <View>
                   <Text style={LS}>Notes</Text>
-                  <TextInput
+                  <AppTextInput
                     maxLength={1000}
                     value={f.notes}
                     onChangeText={(v) => setF({ ...f, notes: v })}

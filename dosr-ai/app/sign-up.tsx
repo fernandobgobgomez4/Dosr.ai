@@ -18,7 +18,6 @@ import {
   Platform,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from '../components/Pressable';
@@ -43,6 +42,7 @@ import { DosrLogo } from '../components/Brand';
 import { clearPendingInviteCode, getPendingInviteCode, normalizeInviteCode, redeemInviteCode } from '../lib/referrals';
 import { SocialSignIn } from '../components/SocialSignIn';
 
+import { AppTextInput, fieldStyle, fieldLabel } from '../components/Input';
 // Rotating ring — RN stand-in for the web build's CSS spin loader.
 function Spinner({ size, color }: { size: number; color: string }) {
   const rot = useSharedValue(0);
@@ -153,28 +153,8 @@ export default function SignUp() {
     });
   };
 
-  const IS = {
-    width: '100%' as const,
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 11,
-    paddingVertical: 13,
-    paddingHorizontal: 14,
-    color: colors.white,
-    fontSize: 14,
-    fontFamily: fonts.medium,
-    fontWeight: '500' as const,
-  };
-  const LS = {
-    fontSize: 10,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase' as const,
-    marginBottom: 6,
-  };
+  const IS = { ...fieldStyle(colors), width: '100%' as const };
+  const LS = fieldLabel(colors);
   const kicker = {
     fontSize: 11,
     color: colors.mutedHi,
@@ -274,7 +254,7 @@ export default function SignUp() {
                 </View>
 
                 <Text style={LS}>Email</Text>
-                <TextInput
+                <AppTextInput
                   maxLength={254}
                   autoCapitalize="none"
                   keyboardType="email-address"
@@ -290,7 +270,7 @@ export default function SignUp() {
 
                 <View style={{ marginTop: 16 }}>
                   <Text style={LS}>Password</Text>
-                  <TextInput
+                  <AppTextInput
                     maxLength={128}
                     secureTextEntry
                     textContentType="newPassword"
@@ -319,7 +299,7 @@ export default function SignUp() {
                 {inviteOpen ? (
                   <View style={{ marginTop: 16 }}>
                     <Text style={LS}>Invite code (optional)</Text>
-                    <TextInput
+                    <AppTextInput
                       maxLength={8}
                       autoCapitalize="characters"
                       autoCorrect={false}
