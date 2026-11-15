@@ -310,8 +310,8 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
           </View>
           <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: numSize, fontFamily: fonts.mono, fontWeight: '800', color: colors.white, letterSpacing: -0.4 }}>
-              {num(part.n)}
-              <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>
+              {part.goal > 0 ? num(part.n) : '—'}
+              {part.goal > 0 && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
             </Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color }]}>{near ? '1 to flip' : part.label}</Text>
           </View>
@@ -376,7 +376,9 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
   const [width, setWidth] = useState(0);
   const palette = handColors(accentKey);
   const cards = ORDER.map((k) => parts.find((p) => p.key === k)).filter(Boolean) as HandPart[];
-  const royal = cards.length > 1 && cards.every((p) => p.goal > 0 && p.n >= p.goal);
+  // A goal-0 card (the Ace on a rest day) has nothing to finish, so it neither counts nor blocks.
+  const live = cards.filter((p) => p.goal > 0);
+  const royal = live.length > 1 && live.every((p) => p.n >= p.goal);
 
   // The Royal hand plays once, when the last card turns over in front of you.
   const shownRoyal = useRef(royal);
@@ -498,8 +500,8 @@ export function PlayedCard({ part, rect }: { part: HandPart; rect: CardRect }) {
         )}
         <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: numSize, fontFamily: fonts.mono, fontWeight: '800', color: colors.white }}>
-            {num(part.n)}
-            <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>
+            {part.goal > 0 ? num(part.n) : '—'}
+            {part.goal > 0 && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
           </Text>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color }]}>{part.label}</Text>
         </View>

@@ -440,10 +440,13 @@ export default function HomeScreen() {
   };
   const doneN = scheduled.length - pendingScheduled.length;
   const handParts: HandPart[] = [];
-  if (!skipsCompounds && scheduled.length > 0) {
+  // The Ace stays in the hand whenever there's a stack (Alex 1.0.5: it vanished the day after a
+  // shot, so a weekly user lost the one-tap way in). Nothing due today = a "Rest" card, goal 0,
+  // that still opens Log Dose and never blocks the Royal hand.
+  if (!skipsCompounds && (scheduled.length > 0 || !noStack)) {
     handParts.push({
-      key: 'dose', label: 'Dose', n: doneN, goal: scheduled.length,
-      pips: Math.min(scheduled.length, 8), filled: Math.min(doneN, 8),
+      key: 'dose', label: scheduled.length > 0 ? 'Dose' : 'Rest', n: doneN, goal: scheduled.length,
+      pips: Math.max(1, Math.min(scheduled.length, 8)), filled: Math.min(doneN, 8),
       onTap: () => play('dose'),
       onHold: goStacks,
     });
