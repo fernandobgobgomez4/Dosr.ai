@@ -44,6 +44,8 @@ import { HornLoader } from './HornLoader';
 import { MachineDrawing } from './MachineDrawing';
 import { StackLoader, STACK_STEPS, stackFor } from './StackLoader';
 import { parseNum } from '../../lib/numericField';
+import { startRest } from '../../lib/restTimer';
+import { RestPill } from './RestPill';
 
 import { AppTextInput, fieldStyle, fieldLabel } from '../Input';
 const kgToLb = (kg: number) => kg * 2.20462;
@@ -620,6 +622,8 @@ export function LogLiftSheet({
       return;
     }
     setSets((prev) => [...prev, builderSet]);
+    // Rest starts by itself (lib/restTimer.ts), only when logging today, not when editing an old session.
+    if (!initial && date === todayStr()) startRest(exerciseId, sets.length + 2, customExercises);
   };
   const removeSet = (i: number) => {
     setSets((prev) => prev.filter((_, idx) => idx !== i));
@@ -1450,6 +1454,8 @@ export function LogLiftSheet({
                       </Pressable>
                     </View>
                   </View>
+
+                  <RestPill />
 
                   <Pressable
                     onPress={addSet}

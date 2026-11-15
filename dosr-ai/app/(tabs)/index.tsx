@@ -373,6 +373,8 @@ export default function HomeScreen() {
       setTimeout(() => play('water'), NOTIF_OPEN_MS);
       return;
     }
+    // The rest timer's "Rest is up": the app opening is the whole job (the pill is already on screen).
+    if (id.startsWith(PREFIX.rest)) return;
     if (id.startsWith(PREFIX.streak)) {
       goHomeTop();
       return;

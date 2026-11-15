@@ -19,6 +19,9 @@
       }
     },
     "ios": {
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
+      },
       "supportsTablet": false,
       "bundleIdentifier": "com.dosrai.app",
       "usesAppleSignIn": true,
