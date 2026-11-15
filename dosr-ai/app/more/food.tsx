@@ -9,7 +9,7 @@
 // planned-meal "Log the plan" block, win feedback, and the Goals link.
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
@@ -30,6 +30,7 @@ import { TYPE } from '../../lib/theme';
 export default function NutritionToday() {
   const router = useRouter();
   const k = useKit();
+  const insets = useSafeAreaInsets();
   // The day being viewed — today by default, back through past days with the arrows.
   const todayStr = localDateStr();
   const [viewDate, setViewDate] = useState(todayStr);
@@ -120,7 +121,9 @@ export default function NutritionToday() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
+    // Insets from context, not <SafeAreaView>: that one measures after its first frame, so a
+    // freshly pushed screen drew without the notch gap and jumped (Today -> Plan, Alex 1.0.5).
+    <View style={{ flex: 1, backgroundColor: k.bg, paddingTop: insets.top }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 40, gap: 16 }} showsVerticalScrollIndicator={false}>
         {/* Header — the shared split header (11-08); the past-day arrows sit around the date */}
         <SplitHeader
@@ -335,6 +338,6 @@ export default function NutritionToday() {
           <Chev color={A.muted} />
         </Pressable>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
