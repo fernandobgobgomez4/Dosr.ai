@@ -26,6 +26,7 @@ import Purchases, {
   type PurchasesPackage,
 } from 'react-native-purchases';
 import { useSession } from './SessionContext';
+import { track } from './analytics';
 
 // Entitlement identifier configured in the RevenueCat dashboard. Exact spelling
 // matters (note the period + capitalization).
@@ -176,8 +177,12 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
     if (isPaidRef.current && !opts?.preview) return;
     setPaywallVariant(variant);
     setPaywallVisible(true);
+    if (!opts?.preview) track('paywall_shown', { variant });
   }, []);
-  const dismissPaywall = useCallback(() => setPaywallVisible(false), []);
+  const dismissPaywall = useCallback(() => {
+    setPaywallVisible(false);
+    track('paywall_closed');
+  }, []);
 
   // ── Configure the SDK once, then fetch offerings + subscribe to updates.
   // Customer info is NOT fetched here — the identify effect below owns it, so
@@ -373,10 +378,13 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
     try {
       const { customerInfo: info } = await Purchases.purchasePackage(pkg);
       setCustomerInfo(info);
+      track('purchase', { result: 'ok', plan: pkg.packageType });
       return { ok: true };
     } catch (e) {
       console.warn('[RevenueCat] purchasePackage failed:', e);
-      return { ok: false, ...mapPurchaseError(e) };
+      const err = mapPurchaseError(e);
+      track('purchase', { result: err.reason === 'cancelled' ? 'cancelled' : 'failed', plan: pkg.packageType });
+      return { ok: false, ...err };
     }
   }, []);
 

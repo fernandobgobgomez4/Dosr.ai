@@ -30,6 +30,7 @@ import { MoreWheelProvider, MoreWheelOverlay } from '../components/MoreWheel';
 import { TourProvider, TourOverlay } from '../components/TourOverlay';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { MilestoneMoments } from '../components/MilestoneMoments';
+import { LogEvents } from '../lib/analytics';
 import { TrialReminderWatcher } from '../lib/trialReminder';
 import { ReminderAsk } from '../components/ReminderAsk';
 import { ProgressCloudSync } from '../components/ProgressCloudSync';
@@ -354,6 +355,7 @@ function RootLayout() {
                           <TourOverlay />
                           <RootPaywall />
                           <MilestoneMoments />
+                          <LogEvents />
                           <TrialReminderWatcher />
                           <ReminderAsk />
                           <WelcomeBack />

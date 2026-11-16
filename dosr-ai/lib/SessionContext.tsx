@@ -29,6 +29,7 @@ import { pullProfile, pushProfile } from './profileSync';
 import { pullStacks, pushStacks } from './stacksSync';
 import { pullDoseLogs, pushDoseLogs } from './doseLogsSync';
 import { prevList } from './syncRows';
+import { identifyUser } from './analytics';
 import { pullCustomCompounds, pushCustomCompounds } from './customCompoundsSync';
 import {
   pullSymptomEntries,
@@ -362,6 +363,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [incomingUrl]);
 
   const userId = session?.user?.id ?? null;
+  // Analytics knows the account by its random id only (lib/analytics.ts).
+  useEffect(() => identifyUser(userId), [userId]);
 
   // ── Pull profile on login ─────────────────────────────────────────────────
   useEffect(() => {
