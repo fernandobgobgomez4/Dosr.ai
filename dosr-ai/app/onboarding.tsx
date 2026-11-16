@@ -51,6 +51,7 @@ import type { ActivityId, GoalId } from '../lib/demographics';
 import { fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { providerFirstName } from '../lib/socialAuth';
+import { track } from '../lib/analytics';
 
 import { AppTextInput, FocusBox } from '../components/Input';
 const PANDA = {
@@ -170,6 +171,11 @@ export default function Onboarding() {
   }, [focus]);
   const [index, setIndex] = useState(0);
   const step = steps[Math.min(index, steps.length - 1)];
+  // Funnel: which screen people reach (step name + position only, never an answer).
+  useEffect(() => {
+    if (step === 'done') track('onboarding_done');
+    else track('onboarding_step', { step, index });
+  }, [step, index]);
   const questions = steps.length - 2;
   const lit = step === 'done' ? 6 : Math.round((Math.max(0, index - 1) / questions) * 6);
 
