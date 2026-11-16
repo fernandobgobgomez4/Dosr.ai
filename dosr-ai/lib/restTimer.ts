@@ -20,7 +20,7 @@ import { haptic } from './haptics';
 import { playSound } from './sound';
 import { LIFT_EXERCISES, type LiftExercise } from './lifts';
 import { requestNotificationPermission } from './notifications';
-import { PREFIX, notifyAccent } from './notifyBudget';
+import { PREFIX, look, notifyAccent } from './notifyBudget';
 import { endRestActivity, startRestActivity } from '../modules/rest-activity';
 
 export type Rest = {
@@ -167,13 +167,15 @@ function scheduleNotice(r: Rest) {
     }
     await Notifications.scheduleNotificationAsync({
       identifier: NOTIF_ID,
-      content: {
+      // look(): the accent on Android's icon + app name, like every other notification (iOS shows
+      // the app icon, which already follows the accent).
+      content: look({
         title: 'Rest is up',
         body: `${r.liftName} · set ${r.nextSet} · you rested ${fmt(r.total)}`,
         sound: true,
         interruptionLevel: 'timeSensitive',
         ...(Platform.OS === 'android' ? { priority: Notifications.AndroidNotificationPriority.HIGH } : {}),
-      },
+      }),
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
     });
   })().catch(() => {});

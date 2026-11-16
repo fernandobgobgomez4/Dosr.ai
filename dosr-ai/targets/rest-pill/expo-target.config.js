@@ -8,4 +8,6 @@ module.exports = {
   bundleIdentifier: '.restpill',
   deploymentTarget: '16.2',
   frameworks: ['SwiftUI', 'WidgetKit', 'ActivityKit'],
+  // The DOSR-AI blade mark, white on clear; RestPill.swift tints it with the accent.
+  images: { dosrMark: './dosr-mark.png' },
 };

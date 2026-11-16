@@ -6,6 +6,9 @@ import WidgetKit
 // (components/lifts/RestPill.tsx) — ring, big clock, "Bench · set 3 next". iOS counts it down by
 // itself (Text/ProgressView timerInterval), no app or network needed. When the rest ends, iOS marks
 // the activity stale (staleDate = end, set by modules/rest-activity) and this redraws it red.
+//
+// DOSR-AI look (11-15, after his phone test): the blade mark + "DOSR-AI · REST" on the lock screen,
+// the mark inside the ring and in the Dynamic Island, all in the accent he picked in Settings.
 
 // MUST stay identical to the copy in modules/rest-activity/ios/RestActivityModule.swift.
 @available(iOS 16.1, *)
@@ -46,7 +49,8 @@ struct RestPillModel {
   let nextSet: Int
   let range: ClosedRange<Date>
   let over: Bool
-  let tint: Color
+  let accent: Color  // the user's accent, always
+  let tint: Color  // accent while counting, red once the rest is up
 
   init(_ context: ActivityViewContext<RestActivityAttributes>) {
     let end = Date(timeIntervalSince1970: context.state.endsAt)
@@ -55,16 +59,34 @@ struct RestPillModel {
     nextSet = context.state.nextSet
     range = start...end
     over = context.isStale
-    tint = context.isStale ? pillRed : pillColor(context.attributes.accent)
+    accent = pillColor(context.attributes.accent)
+    tint = context.isStale ? pillRed : accent
   }
 }
 
+// The DOSR-AI blade mark (dosr-mark.png: white on clear, made from assets/images/app-icons), drawn
+// as a template so it takes any colour — the accent, or red when the rest is up.
+struct DosrMark: View {
+  let color: Color
+  let size: CGFloat
+
+  var body: some View {
+    Image("dosrMark")
+      .renderingMode(.template)
+      .resizable()
+      .scaledToFit()
+      .foregroundColor(color)
+      .frame(width: size, height: size)
+  }
+}
+
+// Ring that drains as the rest runs, with the mark in the middle. A solid ring once it's up.
 struct RestRing: View {
   let model: RestPillModel
   let size: CGFloat
 
   var body: some View {
-    Group {
+    ZStack {
       if model.over {
         Circle()
           .stroke(model.tint, lineWidth: size > 24 ? 3.5 : 2.5)
@@ -79,6 +101,9 @@ struct RestRing: View {
         .progressViewStyle(.circular)
         .tint(model.tint)
       }
+      if size > 24 {
+        DosrMark(color: model.tint, size: size * 0.42)
+      }
     }
     .frame(width: size, height: size)
   }
@@ -87,6 +112,7 @@ struct RestRing: View {
 struct RestClock: View {
   let model: RestPillModel
   let size: CGFloat
+  var color: Color = .white
 
   var body: some View {
     Group {
@@ -98,7 +124,7 @@ struct RestClock: View {
     }
     .font(.system(size: size, weight: .heavy, design: .monospaced))
     .monospacedDigit()
-    .foregroundColor(model.over ? pillRed : .white)
+    .foregroundColor(model.over ? pillRed : color)
     .lineLimit(1)
   }
 }
@@ -114,17 +140,40 @@ struct RestSubtitle: View {
   }
 }
 
+// The app's name on the lock screen: mark in the accent, "DOSR-AI" white, "REST" muted.
+struct RestBrandRow: View {
+  let model: RestPillModel
+
+  var body: some View {
+    HStack(spacing: 6) {
+      DosrMark(color: model.accent, size: 13)
+      Text("DOSR-AI")
+        .font(.system(size: 11, weight: .heavy))
+        .tracking(1.2)
+        .foregroundColor(.white)
+      Text("REST")
+        .font(.system(size: 11, weight: .semibold))
+        .tracking(1.2)
+        .foregroundColor(pillMuted)
+      Spacer(minLength: 0)
+    }
+  }
+}
+
 struct RestLockScreenView: View {
   let model: RestPillModel
 
   var body: some View {
-    HStack(spacing: 14) {
-      RestRing(model: model, size: 40)
-      VStack(alignment: .leading, spacing: 2) {
-        RestClock(model: model, size: 26)
-        RestSubtitle(model: model)
+    VStack(alignment: .leading, spacing: 10) {
+      RestBrandRow(model: model)
+      HStack(spacing: 14) {
+        RestRing(model: model, size: 46)
+        VStack(alignment: .leading, spacing: 2) {
+          RestClock(model: model, size: 28)
+          RestSubtitle(model: model)
+        }
+        Spacer(minLength: 0)
       }
-      Spacer(minLength: 0)
     }
     .padding(.horizontal, 18)
     .padding(.vertical, 14)
@@ -140,7 +189,7 @@ struct RestPillWidget: Widget {
     } dynamicIsland: { context in
       DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          RestRing(model: RestPillModel(context), size: 40)
+          RestRing(model: RestPillModel(context), size: 46)
             .padding(.leading, 4)
         }
         DynamicIslandExpandedRegion(.center) {
@@ -151,9 +200,10 @@ struct RestPillWidget: Widget {
           .frame(maxWidth: .infinity, alignment: .leading)
         }
       } compactLeading: {
-        RestRing(model: RestPillModel(context), size: 18)
+        // The mark is how you know it's DOSR-AI up there; it turns red with the rest.
+        DosrMark(color: RestPillModel(context).tint, size: 18)
       } compactTrailing: {
-        RestClock(model: RestPillModel(context), size: 14)
+        RestClock(model: RestPillModel(context), size: 14, color: RestPillModel(context).accent)
           .frame(maxWidth: 52)
       } minimal: {
         RestRing(model: RestPillModel(context), size: 18)
