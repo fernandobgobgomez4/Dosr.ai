@@ -21,6 +21,7 @@ let accentHex = '#34d399';
 export const setNotifyAccent = (hex: string) => {
   accentHex = hex;
 };
+export const notifyAccent = () => accentHex;
 export const look = <T extends Notifications.NotificationContentInput>(content: T): T => ({ ...content, color: accentHex });
 
 export const PREFIX = { dose: 'dose-', snooze: 'dose-snooze', water: 'water-', vial: 'vial-', bp: 'bp-', trial: 'trial-', streak: 'streak-', rest: 'rest-' } as const;
