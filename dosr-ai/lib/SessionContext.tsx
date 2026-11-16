@@ -128,6 +128,10 @@ const changed = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify
 // 2 s (was 0.6 s, perf 11-14): a burst of taps is one upload, not one per tap.
 const PUSH_DEBOUNCE_MS = 2000;
 
+// Coming back to the app re-pulls at most once a minute (pulling down Control Center flips
+// AppState too, and each pull is ~14 small reads).
+const FOREGROUND_PULL_MIN_MS = 60_000;
+
 // Merge a cloud collection into the local one by the local numeric id. Cloud
 // wins on overlap (it's authoritative once synced); local-only rows are kept
 // and appended so a row created offline isn't lost when the cloud is read. The
@@ -300,6 +304,27 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const socialFriendsSnapshotRef = useRef('');
   const socialThreadsSnapshotRef = useRef('');
 
+  // ── Pull again when the app comes back (11-16) ────────────────────────────
+  // The pull below used to run only at sign-in, so a log made on another device (or a
+  // restored backup) showed up only after a full restart. Each return to the foreground
+  // bumps pullTick, which re-runs that effect as a "refresh". A refresh is careful in two
+  // ways the first pull doesn't need to be: it skips a list whose local edits haven't
+  // reached the cloud yet (the merge would bring a just-deleted row back), and it drops a
+  // result if the list changed while the request was out (applying it would undo the edit).
+  const [pullTick, setPullTick] = useState(0);
+  const handledPullTickRef = useRef(0);
+  const lastPullAtRef = useRef(0);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let prev = AppState.currentState;
+    const sub = AppState.addEventListener('change', (next) => {
+      const cameBack = prev !== 'active' && next === 'active';
+      prev = next;
+      if (cameBack && Date.now() - lastPullAtRef.current > FOREGROUND_PULL_MIN_MS) setPullTick((n) => n + 1);
+    });
+    return () => sub.remove();
+  }, []);
+
   // ── Track the auth session ────────────────────────────────────────────────
   useEffect(() => {
     let active = true;
@@ -424,6 +449,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     usernameLastChanged,
   ]);
 
+  // The lists as of the last commit, so a refresh can tell, after its await, whether the
+  // user changed a list while the request was out. Same-object check: any edit makes a new array.
+  const latestListsRef = useRef<Record<string, unknown>>({});
+  useEffect(() => {
+    latestListsRef.current = {
+      doses, protocols, customCompounds, symptomEntries, customSymptoms, weights, liftSessions,
+      customExercises, progressPhotos, bloodworkDraws, siteLogs, restPeriods, nutritionLogs,
+      nutritionCustomFoods,
+    };
+  });
+
   // ── Pull doses + protocols on login (after local hydration) ───────────────
   // Waits for AppDataContext to finish hydrating from AsyncStorage so the merge
   // sees the real local data, not the initial empty arrays. Cloud wins per id;
@@ -432,6 +468,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // is never replaced (which would wipe the cloud rows behind it).
   useEffect(() => {
     if (!userId || !hydrated) {
+      // A return to the app while signed out must not make the next sign-in look like a refresh.
+      handledPullTickRef.current = pullTick;
       setDosesSyncReady(false);
       setProtocolsSyncReady(false);
       setCustomCompoundsSyncReady(false);
@@ -477,9 +515,19 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     let active = true;
+    // First pull after sign-in/hydration, or a refresh from coming back to the app?
+    const refresh = pullTick !== handledPullTickRef.current;
+    handledPullTickRef.current = pullTick;
+    lastPullAtRef.current = Date.now();
+    // Refresh only: every local edit to this list is confirmed in the cloud ('' = unknown).
+    const settled = (snap: string, local: unknown) =>
+      !refresh || (snap !== '' && snap === JSON.stringify(local));
+    // Refresh only: the list is still the one this pull started from.
+    const untouched = (key: string, local: unknown) => !refresh || latestListsRef.current[key] === local;
     (async () => {
+      if (!settled(dosesSnapshotRef.current, doses)) return;
       const cloud = await pullDoseLogs(userId);
-      if (!active || !cloud) return;
+      if (!active || !cloud || !untouched('doses', doses)) return;
       const merged = mergeById(doses, cloud);
       if (changed(doses, merged)) setDoses(merged);
       // If local has rows the cloud lacks, leave the snapshot stale ('') so the
@@ -489,8 +537,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setDosesSyncReady(true);
     })();
     (async () => {
+      if (!settled(protocolsSnapshotRef.current, protocols)) return;
       const cloud = await pullStacks(userId);
-      if (!active || !cloud) return;
+      if (!active || !cloud || !untouched('protocols', protocols)) return;
       const merged = mergeById(protocols, cloud);
       if (changed(protocols, merged)) setProtocols(merged);
       const localOnly = protocols.some((p) => !cloud.some((c) => c.id === p.id));
@@ -498,8 +547,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setProtocolsSyncReady(true);
     })();
     (async () => {
+      if (!settled(customCompoundsSnapshotRef.current, customCompounds)) return;
       const cloud = await pullCustomCompounds(userId);
-      if (!active || !cloud) return;
+      if (!active || !cloud || !untouched('customCompounds', customCompounds)) return;
       const merged = mergeById(customCompounds, cloud);
       if (changed(customCompounds, merged)) setCustomCompounds(merged);
       const localOnly = customCompounds.some((c) => !cloud.some((x) => x.id === c.id));
@@ -507,8 +557,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setCustomCompoundsSyncReady(true);
     })();
     (async () => {
+      if (!settled(symptomEntriesSnapshotRef.current, symptomEntries)) return;
       const cloud = await pullSymptomEntries(userId);
-      if (!active || !cloud) return;
+      if (!active || !cloud || !untouched('symptomEntries', symptomEntries)) return;
       const merged = mergeById(symptomEntries, cloud);
       if (changed(symptomEntries, merged)) setSymptomEntries(merged);
       const localOnly = symptomEntries.some((e) => !cloud.some((x) => x.id === e.id));
@@ -516,8 +567,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setSymptomEntriesSyncReady(true);
     })();
     (async () => {
+      if (!settled(customSymptomsSnapshotRef.current, customSymptoms)) return;
       const cloud = await pullCustomSymptoms(userId);
-      if (!active || !cloud) return;
+      if (!active || !cloud || !untouched('customSymptoms', customSymptoms)) return;
       const merged = mergeById(customSymptoms, cloud);
       if (changed(customSymptoms, merged)) setCustomSymptoms(merged);
       const localOnly = customSymptoms.some((c) => !cloud.some((x) => x.id === c.id));
@@ -525,6 +577,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setCustomSymptomsSyncReady(true);
     })();
     (async () => {
+      if (refresh) return; // launch-only: its snapshot is another shape, can't prove it's settled
       const cloud = await pullPosts(userId);
       if (!active || !cloud) return;
       const merged = mergeById(posts, cloud);
@@ -534,6 +587,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setPostsSyncReady(true);
     })();
     (async () => {
+      if (refresh) return; // launch-only: its snapshot is another shape, can't prove it's settled
       const cloud = await pullPostComments(userId);
       if (!active || !cloud) return;
       const merged = mergePostComments(postComments, cloud);
@@ -545,8 +599,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setPostCommentsSyncReady(true);
     })();
     (async () => {
+      if (!settled(weightsSnapshotRef.current, weights)) return;
       const cloud = await pullWeights(userId);
-      if (!active || !cloud) return;
+      if (!active || !cloud || !untouched('weights', weights)) return;
       const merged = mergeByKey(weights, cloud, (w) => w.date);
       if (changed(weights, merged)) setWeights(merged);
       const localOnly = weights.some((w) => !cloud.some((x) => x.date === w.date));
@@ -554,8 +609,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setWeightsSyncReady(true);
     })();
     (async () => {
+      if (!settled(liftSessionsSnapshotRef.current, liftSessions)) return;
       const cloud = await pullLiftSessions(userId);
-      if (!active || !cloud) return;
+      if (!active || !cloud || !untouched('liftSessions', liftSessions)) return;
       const merged = mergeById(liftSessions, cloud);
       if (changed(liftSessions, merged)) setLiftSessions(merged);
       const localOnly = liftSessions.some((l) => !cloud.some((x) => x.id === l.id));
@@ -563,8 +619,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setLiftSessionsSyncReady(true);
     })();
     (async () => {
+      if (!settled(customExercisesSnapshotRef.current, customExercises)) return;
       const cloud = await pullCustomExercises(userId);
-      if (!active || !cloud) return;
+      if (!active || !cloud || !untouched('customExercises', customExercises)) return;
       const merged = mergeById(customExercises, cloud);
       if (changed(customExercises, merged)) setCustomExercises(merged);
       const localOnly = customExercises.some((e) => !cloud.some((x) => x.id === e.id));
@@ -572,8 +629,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setCustomExercisesSyncReady(true);
     })();
     (async () => {
+      if (!settled(progressPhotosSnapshotRef.current, progressPhotos)) return;
       const cloud = await pullProgressPhotos(userId);
-      if (!active || !cloud) return;
+      if (!active || !cloud || !untouched('progressPhotos', progressPhotos)) return;
       const merged = mergeById(progressPhotos, cloud);
       if (changed(progressPhotos, merged)) setProgressPhotos(merged);
       const localOnly = progressPhotos.some((e) => !cloud.some((x) => x.id === e.id));
@@ -581,8 +639,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setProgressPhotosSyncReady(true);
     })();
     (async () => {
+      if (!settled(bloodworkSnapshotRef.current, bloodworkDraws)) return;
       const cloud = await pullBloodworkDraws(userId);
-      if (!active || !cloud) return;
+      if (!active || !cloud || !untouched('bloodworkDraws', bloodworkDraws)) return;
       const merged = mergeById(bloodworkDraws, cloud);
       if (changed(bloodworkDraws, merged)) setBloodworkDraws(merged);
       const localOnly = bloodworkDraws.some((d) => !cloud.some((x) => x.id === d.id));
@@ -590,8 +649,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setBloodworkSyncReady(true);
     })();
     (async () => {
+      if (!settled(siteLogsSnapshotRef.current, siteLogs)) return;
       const cloud = await pullSiteLogs(userId);
-      if (!active || !cloud) return;
+      if (!active || !cloud || !untouched('siteLogs', siteLogs)) return;
       const merged = mergeById(siteLogs, cloud);
       if (changed(siteLogs, merged)) setSiteLogs(merged);
       const localOnly = siteLogs.some((l) => !cloud.some((x) => x.id === l.id));
@@ -599,8 +659,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setSiteLogsSyncReady(true);
     })();
     (async () => {
+      if (!settled(restPeriodsSnapshotRef.current, restPeriods)) return;
       const cloud = await pullRestPeriods(userId);
-      if (!active || !cloud) return;
+      if (!active || !cloud || !untouched('restPeriods', restPeriods)) return;
       const merged = { ...restPeriods, ...cloud };
       if (changed(restPeriods, merged)) setRestPeriods(merged);
       const localOnly = Object.keys(restPeriods).some((k) => !(k in cloud));
@@ -608,8 +669,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setRestPeriodsSyncReady(true);
     })();
     (async () => {
+      if (!settled(nutritionLogsSnapshotRef.current, nutritionLogs)) return;
       const cloud = await pullNutritionLogs(userId);
-      if (!active || !cloud) return;
+      if (!active || !cloud || !untouched('nutritionLogs', nutritionLogs)) return;
       const merged = mergeById(nutritionLogs, cloud);
       if (changed(nutritionLogs, merged)) setNutritionLogs(merged);
       const localOnly = nutritionLogs.some((l) => !cloud.some((x) => x.id === l.id));
@@ -617,8 +679,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setNutritionLogsSyncReady(true);
     })();
     (async () => {
+      if (!settled(customFoodsSnapshotRef.current, nutritionCustomFoods)) return;
       const cloud = await pullCustomFoods(userId);
-      if (!active || !cloud) return;
+      if (!active || !cloud || !untouched('nutritionCustomFoods', nutritionCustomFoods)) return;
       const merged = mergeById(nutritionCustomFoods, cloud);
       if (changed(nutritionCustomFoods, merged)) setNutritionCustomFoods(merged);
       const localOnly = nutritionCustomFoods.some((fd) => !cloud.some((x) => x.id === fd.id));
@@ -626,6 +689,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setCustomFoodsSyncReady(true);
     })();
     (async () => {
+      if (refresh) return; // launch-only: its snapshot is another shape, can't prove it's settled
       const cloud = await pullNutritionPrefs(userId);
       if (!active || !cloud) return;
       if (cloud.goals) setNutritionGoals(cloud.goals);
@@ -659,6 +723,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setNutritionPrefsSyncReady(true);
     })();
     (async () => {
+      if (refresh) return; // launch-only: its snapshot is another shape, can't prove it's settled
       const res = await pullDemographics(userId);
       if (!active || !res) return;
       if (res.demographics) setDemographics(res.demographics); // cloud wins if present
@@ -669,6 +734,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setDemographicsSyncReady(true);
     })();
     (async () => {
+      if (refresh) return; // launch-only: its snapshot is another shape, can't prove it's settled
       const res = await pullSettings(userId);
       if (!active || !res) return;
       const c = res.settings;
@@ -693,6 +759,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setSettingsSyncReady(true);
     })();
     (async () => {
+      if (refresh) return; // launch-only: its snapshot is another shape, can't prove it's settled
       const res = await pullSocialFriends(userId);
       if (!active || !res) return;
       const merged = new Set<string>([...socialFriends, ...res.friends]);
@@ -702,6 +769,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setSocialFriendsSyncReady(true);
     })();
     (async () => {
+      if (refresh) return; // launch-only: its snapshot is another shape, can't prove it's settled
       const cloud = await pullThreads(userId);
       if (!active || !cloud) return;
       const merged = mergeRecordById(socialThreads, cloud);
@@ -715,10 +783,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-    // Keyed on user + hydration. doses/protocols are read at run time on
-    // purpose — adding them as deps would re-pull on every local edit.
+    // Keyed on user + hydration (+ pullTick: coming back to the app). doses/protocols are
+    // read at run time on purpose — adding them as deps would re-pull on every local edit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, hydrated]);
+  }, [userId, hydrated, pullTick]);
 
   // ── Mirror dose-log edits up (debounced, echo-guarded, changed rows only) ───────
   useEffect(() => {
