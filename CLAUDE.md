@@ -1,36 +1,61 @@
 # DOSR-AI — agent instructions and current state
 
-_Last updated **2026-10-27** (nutrition v2 test OTAs, the combined 1.0.4 plan; earlier: 10/07). Shrunk from 586 lines to
-this on 9/14; the detail moved to `docs/`, nothing was deleted. Paths are relative to the RN app
-root `dosr-ai/dosr-ai/` unless noted; the outer git root is `C:\Users\Fernando\Desktop\dosr-ai`._
+_Last updated **2026-11-17** (1.0.6 prep). The detail lives in `docs/`; nothing was deleted. Paths
+are relative to the RN app root `dosr-ai/` unless noted. The working checkout is
+`C:\Users\Fernando\Desktop\dosr-ai-integration` (branch `integration`); `Desktop\dosr-ai\dosr-ai`
+is a separate worktree parked on `feat/nutrition-v2`, so don't build there._
 
-**One home per fact.** Code, builds and OTA → this file. Business and launch state → the vault's
-`WIKI/Dosr-AI/DOSR-AI.md`. Work to be done → the vault's `WIKI/Queue.md`. Everything else in
-`docs/` is reference or dated history. The vault is `C:\Users\Fernando\Documents\claude-brain`
-(its own repo, Faro's source of truth) and is **often ahead of this file** — check it, and if the
-two disagree, say so to Fernando rather than silently picking one.
+**One home per fact.** Code, builds and OTA → this file. **What to work on and what's done → the
+improvement tracker** (claude.ai artifact `L3AggvHYQ6jFKAyo3uBWiK`, collection `items`, field
+`status`: inbox · idea · next · doing · testing · shipped). Read it before you call anything done or
+not done, and update it when work moves. Business and launch state → the vault's
+`WIKI/Dosr-AI/DOSR-AI.md`. Cross-project handoffs → the vault's `WIKI/Queue.md`. The vault
+(`C:\Users\Fernando\Documents\claude-brain`) is often ahead of this file. If the two disagree, tell
+Fernando instead of quietly picking one.
 
 > Any `claude/…` path mentioned in `docs/` is a **chat-lane document** (Claude.ai project files),
 > never a repo file. None has ever been tracked here.
 
-## Current state
+## Current state (2026-11-17)
 
-**Live on both stores, post-launch, pre-revenue.** Alex owns marketing. Maintenance mode ran
-9/13 → 1.0.3; since 10/07 Fernando is doing feature and polish work again (calculator, Log Dose /
-Sites rework), each on its own branch until he has tested it.
+**Live on both stores, post-launch, pre-revenue.** Alex owns marketing and is about to run ads.
 
 | Surface | State |
 |---|---|
-| iOS / Android | **1.0.3 live** — approved on both stores 10/02: iOS build 17 (`28f8371a`), Play vc 10 (`1d2ad2cc`), production profile, built 9/30 from `af50340`. Runtimes `610cae38…` (iOS) / `ad2dffeb…` (Android). Store name now "DOSR-AI". 1.0.2 (build 16 / vc 9) installs remain until users update. |
-| Fingerprints | **10/12: `integration` moved to the 1.0.4 fingerprint** (iOS runtime `3c3869e6…`, the 1.0.4 TestFlight build 18 `e22f148e`) with the 1.0.4 squash. A production OTA from it now reaches **only 1.0.4 installs**. A **1.0.3** hotfix publishes from `backup/integration-2026-10-12` (`1a3903c`, the last 1.0.3-runtime commit); a 1.0.2 one from `backup/integration-2026-09-29` (`e6c172a`). |
-| Update prompt | Migration `0025_app_release.sql` **applied** (10/02, Fernando, SQL editor); both `app_release` rows set to `latest_version` 1.0.3, mode **nudge**. 1.0.2 users got `UpdateNudge` in the 9/28 OTA, so they are now asked to update. |
-| OTA | **10/27: three iOS OTAs to the 1.0.4 runtime `3c3869e6` from `feat/nutrition-v2`** (TestFlight build 18 only; App Store is still 1.0.3): groups `2864b458` (`ca2d359`, initial v2), `b235139a` (`b4dcafa`, batch 1 fixes), `136f5e45` (`c47fa72`, batches 2–3). Not yet published: `2777a5c` (More wheel says Nutrition) and the voice-hide commit. Rollback for that phone: republish `d74b5b41`. Branch not merged. **10/13 (2nd): iOS OTA to the 1.0.4 runtime from `feat/accent-icons-flat` `4cd3ede`, group `d74b5b41`** — an accent pick just recolours (no screen dip); the options float, the chosen one lit from beneath. Branch not merged. **10/13 (1st): `7dce800`, group `45df14f3`** — accent options are the app icon in each accent (one flat PNG each, all blades, `components/AccentIcon.tsx`), PRO_REVIEW switch removed. Branch not merged. **10/11–12: seven iOS-only production OTAs to the 1.0.4 runtime** (so only Fernando's TestFlight phone): Log Dose v2, press feel on every button (`components/Pressable.tsx`), softer More slides, card depth (`lib/depth.ts`), hero glows, calculator layout A + pinned answer. Last group `5502293f` (`96924a0`). No store user has received any of it. Last OTA to 1.0.3 users: 9/30, `1fb7652`. |
-| 1.0.4 | **10/27 plan:** one combined test build of nutrition v2 + Learn (`feat/learn`, pushed 10/27) + home v2 (lab `PrzYvmEHX46JmFmzcxBsmT`, not built) + `feat/pro-app-icons-v2` + `react-native-webview` (for the 3D lift player that ships later), TestFlight run-through on that exact build, then submit. Step-by-step in the vault Queue (10-27 item). **Merged 10/12** (squash of `release/1.0.4-prep` @ `96924a0`, Fernando signed off on the calculator and Log Dose on his phone): More-wheel stack fix, calculator rework + layout A with pinned answer, sites history, Log Dose v2, mascot face, labs Insights label, press feel, card depth + hero glows, version 1.0.4. **Not yet submitted to either store**; Android 1.0.4 not built. Next: production builds, submit, then raise `app_release.latest_version` to 1.0.4 after approval. |
-| Previous OTA | **9/28** — `2840369` (squash of `test/0928-combined`, tested on the iOS dev build as group `8e68e820`): lift history charts top weight per session (PRs still est.-1RM, so more reps counts), edit/delete sessions from `/more/lift`, cable add-ons stack + 300 lb / 135 kg stacks, bar chips 45/35/25/15/Custom remembered per lift (`machineSetups`), Progress opens on Lifts, "137 lb" spacing, the store-update prompt (`components/UpdateNudge.tsx`, nudge mode chosen, SILENT until migration 0025 is applied and `app_release` is switched on), and the `0a55a92` reinstall-onboarding fix. iOS group `fe608647`, Android group `85d960d4`, runtimes `0b28936f…`/`4f22459f…` verified equal to the live 1.0.2 builds first. Rollback point: `backup/integration-2026-09-28` (`ac0c7c8`, the 9/25 OTA + docs). Android not device-tested. Published by Fernando by hand (production deploys stay a human step). |
-| Shipped in 1.0.3 | `c511885` female body map, the streak rework + Signature flame (`1339b65`; any log keeps the streak, overdue doses break it, tiers 1/3/7/14/30/60, `lib/useStreak.ts`), adaptive icon + version bump (`a1d7f2d`). **Nothing on `integration` is unshipped** as of 10/07 (HEAD `1fb7652`, published 9/30). |
-| Edge functions | **`supabase/functions/**` never ships by OTA.** It needs `supabase functions deploy <name>`, a separate rung from `eas update` and easy to forget because the commit sits in the same tree. **Pending (10/27): `nutrition-ai` refund fix `025e846`** (a failed AI call hands the daily use back) — Fernando runs `npx supabase functions deploy nutrition-ai --project-ref jkyqoatqlfdmfvhnebfj`. Also unverified: migrations 0026/0027 (`nutrition_prefs.plan_v2/water_v2/kitchen_v2`) applied in production. `coach-reply` deployed 9/21 (v14, ACTIVE) carrying `a88b7f2`. The deploy alone was a no-op, though: `index.ts` reads `Deno.env.get('ANTHROPIC_MODEL')` before its own default, and that secret had been pinned to `claude-sonnet-5` since 7/22, so it overrode Haiku. Fixed the same day with `supabase secrets set ANTHROPIC_MODEL=claude-haiku-4-5-20251001`. **Production now answers on Haiku 4.5** (~$0.006/call, down from ~$0.012). The secret is deliberately left set rather than unset: pointing it back at `claude-sonnet-5` is an instant rollback, no redeploy. |
-| Users | 37 accounts, 30 never confirmed their email. The fix shipped 9/1 — **re-measure before quoting activation.** 0 paying. |
-| Coach | Working in production. Entitlements in shadow mode, both enforce flags off. |
+| iOS | **1.0.5 live on the App Store** (production build 29, `6a8242d`, 11-10). Last production OTA: group `85fafb22` from `26213cc` (11-15) = Alex's 1.0.5 fixes + lag/sync work. |
+| Android | 1.0.5 production vc 14 (`.aab` uploaded by hand). Check Play Console for the live state before you claim it. |
+| `integration` | `5617049` and later, **version 1.0.6 = a new fingerprint.** A production OTA from it reaches **nobody** until 1.0.6 is in the stores. Merged and waiting for the 1.0.6 build: rest timer pill + time-sensitive alert, Live Activity rest pill (`modules/rest-activity`, `@bacons/apple-targets`, Team ID `FZM9L888AM`, `com.dosrai.app.restpill`), shared text boxes (`components/Input.tsx`), pull on foreground, weights/stacks swap sync, PostHog (`lib/analytics.ts`). |
+| 1.0.6 builds | Android production vc 15 from `5617049` finished 11-16, **not submitted**. iOS production **not built yet**. More work is landing first, so build both from the final commit. Before submitting: one phone walkthrough of every tracker item in `testing`, the App Store privacy label gets Usage Data → Product Interaction (PostHog), and a policy line goes in `Dosr-ai-legal`. After approval: `app_release.latest_version` → 1.0.6 (nudge). |
+| Migrations | Run through **0032** (`sync_upsert`, 11-15). Fernando runs SQL by hand in the editor. |
+| Edge functions | **Never ship by OTA.** Each needs `supabase functions deploy <name> --project-ref jkyqoatqlfdmfvhnebfj` (Fernando's step). `nutrition-ai` was last deployed 11-14 (recipe task). |
+| Native test builds | The `preview` profile is the native test lane now (iOS builds 31/32 tested the Live Activity on TestFlight). Apple credentials are saved on EAS. |
+
+## Every change, every time (design gate)
+
+These bind every session, subagent and Faro crew. If you can't meet one, stop and say so.
+
+1. **Use the app's own design system only:** colours from `lib/theme.ts` `C`, text roles from
+   `TYPE`, spacing from `SPACE`, Geist / Geist Mono, icons from `components/Icon.tsx`, and the
+   patterns already on the target screen. No new fonts, greys, gradients, glows or shadows.
+   Toggles are the 38×22 pill. Every text field goes through `AppTextInput` (`components/Input.tsx`).
+2. **Run the design gate** in the global `app-craft` skill (`~/.claude/skills/app-craft/SKILL.md`)
+   before merging any user-facing change: empty, loading and error states, a dark keyboard, the
+   selection colour, the type scale, tap targets, keeping screens low-noise.
+3. **Labs before builds:** a new screen or a visual change gets shown as a claude.ai artifact lab
+   built from the real tokens first. Fernando picks, then it gets built. Never ask him to run
+   `expo start --web` to look at something.
+4. **Logging is the tunnel:** the four daily logs (dose, lift, food, water) must stay the fastest
+   thing in the app. Don't add taps to them.
+5. **Facts need sources:** anything the app teaches (Learn, rest times, dosing context) cites a
+   primary source. Unverified claims don't ship.
+6. **Say the shipping rung:** written / committed / merged / OTA'd / in a store build / live. Never
+   say "fixed" alone; to Fernando it means "on my phone."
+7. **Batch the phone tests:** commit each fix on its branch and move on. Keep a running walkthrough
+   (screen → tap → expect) and hand it over in one piece before the build.
+8. **New worktree = copy `.env` in** from this checkout (never print it). An `eas update` without it
+   ships a bundle with no Supabase keys. Check the publish log for `env: load .env`.
+9. `npx tsc --noEmit` + eslint on changed files before a merge. Native work stays on a branch until
+   a build proves it.
 
 ## Rules
 
