@@ -1,6 +1,6 @@
 // Onboarding, the "your week" screens: 3 · Training (Ob3), 4 · Meals (Ob4),
 // 5 · Pantry (Ob5), 6 · Water (Ob6), 7 · Anything else (Ob7), Your plan (Ob8).
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Text,
@@ -20,9 +20,11 @@ import { MACROS, dayTargets, mealTargets } from '../../../lib/nutritionPlan';
 import { autoGoal, fmt, rangeLabel, toUnit, type CoffeeCount, type WaterButton } from '../../../lib/water';
 import { photoToText } from '../../../lib/nutritionAi';
 import { parseQuickLog } from '../../../lib/quickParse';
+import { useDictation } from '../../../lib/voice';
+import { VoiceStatus } from '../VoiceButton';
 import { Frame, Q, type StepProps } from './Frame';
 import { MicIcon } from './StepsAbout';
-import { DAYS, SESSION_TYPES, VOICE_READY, clock, demographicsOf, planOf, sid, trainingOf, weightKgOf, type ObMeal, type Session, type Sizing } from './state';
+import { DAYS, SESSION_TYPES, voiceReady, clock, demographicsOf, planOf, sid, trainingOf, weightKgOf, type ObMeal, type Session, type Sizing } from './state';
 
 import { AppTextInput } from '../../Input';
 const PROTEIN = MACROS[0].color;
@@ -274,7 +276,19 @@ export function PantryStep({ a, set, next, back }: StepProps) {
   const [adding, setAdding] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [snap, setSnap] = useState<'idle' | 'busy' | string>('idle');
-  const [voice, setVoice] = useState(false);
+  // Say it (11-17): say what's in the kitchen; when you stop, the foods it recognises get ticked.
+  const [heard, setHeard] = useState('');
+  const voice = useDictation(setHeard);
+  const wasListening = useRef(false);
+  useEffect(() => {
+    if (wasListening.current && !voice.listening && heard.trim()) {
+      const names = parseQuickLog(heard).filter((p) => p.food).map((p) => p.food!.name.replace(/\s*\(.*?\)/g, ''));
+      set((x) => ({ ...x, pantry: [...new Set([...x.pantry, ...names])] }));
+      setSnap(names.length ? `Added ${names.length} from what you said.` : "Didn't catch any foods. Tap what you have instead.");
+      setHeard('');
+    }
+    wasListening.current = voice.listening;
+  }, [voice.listening, heard, set]);
   const toggle = (v: string) => set((x) => ({ ...x, pantry: x.pantry.includes(v) ? x.pantry.filter((y) => y !== v) : [...x.pantry, v] }));
   const known = PANTRY.flatMap((g) => g.items);
 
@@ -301,7 +315,7 @@ export function PantryStep({ a, set, next, back }: StepProps) {
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
           {[
             { l: snap === 'busy' ? 'Looking…' : 'Snap kitchen', icon: snap === 'busy' ? <ActivityIndicator size="small" color={k.white} /> : <Icon name="camera" size={16} color={k.white} strokeWidth={2.4} />, on: snapKitchen },
-            ...(VOICE_READY ? [{ l: 'Say it', icon: <MicIcon color={k.white} />, on: () => setVoice(true) }] : []),
+            ...(voiceReady() ? [{ l: voice.listening ? 'Stop' : 'Say it', icon: <MicIcon color={k.white} />, on: () => (voice.listening ? voice.stop() : void voice.start('')) }] : []),
           ].map((b) => (
             <View key={b.l} style={{ flex: 1 }}>
               <Btn label={b.l} onPress={b.on} size="xl" left={b.icon} style={{ height: 52 }} />
@@ -309,7 +323,8 @@ export function PantryStep({ a, set, next, back }: StepProps) {
             </View>
           ))}
         </View>
-        {voice && <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>Voice is coming. Tap what you have for now.</Text>}
+        <VoiceStatus listening={voice.listening} error={voice.error} />
+        {voice.listening && !!heard && <Text style={{ fontSize: 12, ...BOLD, color: A.gray, textAlign: 'center' }}>&ldquo;{heard}&rdquo;</Text>}
         {typeof snap === 'string' && snap !== 'idle' && snap !== 'busy' && <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>{snap}</Text>}
 
         {PANTRY.map((g, gi) => {
@@ -480,11 +495,11 @@ const COMMON = ['Eat out some days', 'Hungry at night', 'Travel often', 'Shift w
 
 export function AnythingStep({ a, set, next, back }: StepProps) {
   const k = useKit();
-  const [voice, setVoice] = useState(false);
+  const voice = useDictation((t) => set((x) => ({ ...x, notes: t.slice(0, 1000) })));
   return (
-    <Frame step={7} title="Anything else we should know?" sub={`The stuff a template would miss. ${VOICE_READY ? 'Type it or say it.' : 'Type it in your own words.'} We read it before building the plan.`} onBack={back} cta="Build my plan" onNext={next}>
+    <Frame step={7} title="Anything else we should know?" sub={`The stuff a template would miss. ${voiceReady() ? 'Type it or say it.' : 'Type it in your own words.'} We read it before building the plan.`} onBack={back} cta="Build my plan" onNext={next}>
       <View style={{ gap: 14 }}>
-        <NoteBox minHeight={170} corner={VOICE_READY ? <CornerBtn label="Say it" onPress={() => setVoice(true)}><MicIcon color={k.white} /></CornerBtn> : undefined}>
+        <NoteBox minHeight={170} corner={voiceReady() ? <CornerBtn label={voice.listening ? 'Stop listening' : 'Say it'} onPress={() => (voice.listening ? voice.stop() : void voice.start(a.notes))}><MicIcon color={voice.listening ? k.accent : k.white} /></CornerBtn> : undefined}>
           <AppTextInput
             maxLength={1000}
             value={a.notes}
@@ -495,7 +510,7 @@ export function AnythingStep({ a, set, next, back }: StepProps) {
             style={{ fontSize: 14, ...BOLD, color: k.white, lineHeight: 20, minHeight: 140, textAlignVertical: 'top', padding: 0 }}
           />
         </NoteBox>
-        {voice && <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Voice is coming. Type it for now.</Text>}
+        <VoiceStatus listening={voice.listening} error={voice.error} />
         <View style={{ gap: 8 }}>
           <Q text="Common ones · tap to add" />
           <Chips>

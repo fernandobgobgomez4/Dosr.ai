@@ -16,10 +16,12 @@ import { STICKERS } from '../plate';
 import { haptic } from '../../../lib/haptics';
 import { MACROS } from '../../../lib/nutritionPlan';
 import { Frame, Q, type StepProps } from './Frame';
-import { VOICE_READY, type Answers, type DayType, type Goal, type Steps } from './state';
+import { voiceReady, type Answers, type DayType, type Goal, type Steps } from './state';
 import { parseNum } from '../../../lib/numericField';
 
 import { AppTextInput } from '../../Input';
+import { useDictation } from '../../../lib/voice';
+import { VoiceStatus } from '../VoiceButton';
 const PROTEIN = MACROS[0].color;
 const CARBS = MACROS[1].color;
 const FAT = MACROS[2].color;
@@ -59,7 +61,7 @@ export function Start({ onTalk, onQuestions, onClose }: { onTalk: () => void; on
           </View>
         </View>
         <View style={{ gap: 10 }}>
-          {VOICE_READY && (
+          {voiceReady() && (
             <Pressable
               onPress={() => {
                 haptic('light');
@@ -74,7 +76,7 @@ export function Start({ onTalk, onQuestions, onClose }: { onTalk: () => void; on
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>Just talk it through</Text>
-                <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Voice is coming soon · type it in your own words for now</Text>
+                <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Say it in your own words. It stays with your plan.</Text>
               </View>
               <Tag text="Pro" />
             </Pressable>
@@ -87,12 +89,12 @@ export function Start({ onTalk, onQuestions, onClose }: { onTalk: () => void; on
 }
 
 // ── Voice (ObVoice) ──────────────────────────────────────────────────────────
-// Voice capture is on hold (Fernando's call); the screen is as drawn, the
-// record button says so, and "Type" makes the transcript box a text box.
+// Talk it through (11-17): the red button dictates into the notes (lib/voice.ts), live, after
+// anything already there; tap again to stop. "Type" turns the transcript into a text box to fix it.
 export function Voice({ a, set, next, back }: StepProps) {
   const k = useKit();
   const [typing, setTyping] = useState(!!a.notes);
-  const [hint, setHint] = useState(false);
+  const voice = useDictation((t) => set((x) => ({ ...x, notes: t.slice(0, 1000) })));
   const picked = [
     a.weightNow && a.weightGoal ? `${a.weightNow} → ${a.weightGoal} ${a.units === 'metric' ? 'kg' : 'lb'}` : null,
     a.targetDate ? `by ${new Date(a.targetDate + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : null,
@@ -108,7 +110,7 @@ export function Voice({ a, set, next, back }: StepProps) {
     [A.white, 'anything weird about your week'],
   ];
   return (
-    <Frame step={1} title="Tell us about you" sub="Voice is coming soon. For now, type it: what you write stays with your plan and goes along with every fill-in and week plan." onBack={back} cta="On to the questions" onNext={next} below="The questions come next, pre-filled from what the app knows. Nothing is final until you say so.">
+    <Frame step={1} title="Tell us about you" sub="Say it or type it. What you tell us stays with your plan and goes along with every fill-in and week plan." onBack={back} cta="On to the questions" onNext={next} below="The questions come next, pre-filled from what the app knows. Nothing is final until you say so.">
       <View style={{ gap: 14 }}>
         <View style={{ gap: 8, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 20, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -172,17 +174,28 @@ export function Voice({ a, set, next, back }: StepProps) {
         </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 24 }}>
-          <Pressable onPress={() => setTyping(true)} accessibilityRole="button" style={{ width: 54, height: 54, borderRadius: 18, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 5, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable onPress={() => { voice.stop(); setTyping(true); }} accessibilityRole="button" style={{ width: 54, height: 54, borderRadius: 18, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 5, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ fontSize: 12.5, ...BOLD, color: k.white }}>Type</Text>
           </Pressable>
-          <Pressable onPress={() => setHint(true)} accessibilityRole="button" accessibilityLabel="Record" style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: A.red, borderBottomWidth: 6, borderBottomColor: '#9f1239', alignItems: 'center', justifyContent: 'center' }}>
-            <MicIcon color="#ffffff" size={30} />
+          <Pressable
+            onPress={() => {
+              haptic('light');
+              if (voice.listening) return voice.stop();
+              setTyping(false);
+              void voice.start(a.notes);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={voice.listening ? 'Stop listening' : 'Record'}
+            accessibilityState={{ busy: voice.listening }}
+            style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: A.red, borderBottomWidth: 6, borderBottomColor: '#9f1239', alignItems: 'center', justifyContent: 'center' }}
+          >
+            {voice.listening ? <View style={{ width: 26, height: 26, borderRadius: 7, backgroundColor: '#ffffff' }} /> : <MicIcon color="#ffffff" size={30} />}
           </Pressable>
           <Pressable onPress={() => set((x) => ({ ...x, notes: '' }))} accessibilityRole="button" style={{ width: 54, height: 54, borderRadius: 18, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 5, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ fontSize: 12.5, ...BOLD, color: k.white }}>Redo</Text>
           </Pressable>
         </View>
-        {hint && <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>Voice is coming. Tap Type and write it for now.</Text>}
+        <VoiceStatus listening={voice.listening} error={voice.error} />
       </View>
     </Frame>
   );

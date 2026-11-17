@@ -14,14 +14,15 @@ import { DEFAULT_MEALS, type MealKind, type NutritionPlan, type Phase, type Plan
 import type { CoffeeCount, WaterButton } from '../../../lib/water';
 import type { Profile } from '../../../lib/profile';
 import { parseNum } from '../../../lib/numericField';
+import { voiceAvailable } from '../../../lib/voice';
 
 export const ONBOARDED_KEY = 'nutritionOnboarded_v1';
 /** The answers themselves, kept so the plan builder and fill-ins can read the notes later. */
 export const ANSWERS_KEY = 'nutritionOnboardingAnswers_v1';
 /** The "Build your plan" card on Today was closed without doing the walkthrough. Goals still links to it. */
 export const CARD_HIDDEN_KEY = 'nutritionOnboardingCardHidden_v1';
-/** Voice capture isn't built yet. Off hides every mic and "coming soon" line (App Review 2.1); flip it on when voice ships. */
-export const VOICE_READY = false;
+/** Voice works when this build has the recognizer (build 28+) and the phone supports it. Off hides every mic (App Review 2.1). */
+export const voiceReady = () => voiceAvailable();
 
 export function useNutritionOnboarded() {
   const { userId } = useLocalUserId();
