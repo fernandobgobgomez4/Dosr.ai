@@ -27,6 +27,8 @@ import { aiFail, fillToday, logSized, sizedLabel, sumSized, type FillOptions, ty
 import { fonts } from '../../lib/theme';
 
 import { AppTextInput } from '../../components/Input';
+import { useDictation } from '../../lib/voice';
+import { VoiceStatus } from '../../components/nutrition/VoiceButton';
 type From = NonNullable<FillOptions['from']>;
 const FROM: { id: From; l: string }[] = [
   { id: 'pantry', l: 'My pantry only' },
@@ -56,7 +58,8 @@ export default function FillScreen() {
   const [notes, setNotes] = useState('');
   // What the nutrition onboarding was told rides along to the AI.
   const [savedAnswers] = useSavedAnswers();
-  const [voiceHint, setVoiceHint] = useState(false);
+  // Say it (11-17): dictates into the note, after anything typed (lib/voice.ts).
+  const voice = useDictation((t) => setNotes(t.slice(0, 1000)));
   const [state, setState] = useState<'idle' | 'busy' | { error: string; paywall?: boolean }>('idle');
   const [swapping, setSwapping] = useState<string | null>(null);
   const [proposal, setProposal] = useState<Record<string, Sized[]> | null>(null);
@@ -288,7 +291,7 @@ export default function FillScreen() {
               <Chip key={x.id} label={x.l} color={x.color} on={keep.includes(x.id)} onPress={() => setKeep((ks) => (ks.includes(x.id) ? ks.filter((y) => y !== x.id) : [...ks, x.id]))} />
             ))}
           </Chips>
-          <NoteBox minHeight={64} corner={<CornerBtn name="msg" label="Say it" onPress={() => setVoiceHint(true)} />}>
+          <NoteBox minHeight={64} corner={voice.available ? <CornerBtn name="msg" label={voice.listening ? 'Stop listening' : 'Say it'} onPress={() => (voice.listening ? voice.stop() : void voice.start(notes))} /> : undefined}>
             <AppTextInput
               maxLength={1000}
               value={notes}
@@ -299,7 +302,7 @@ export default function FillScreen() {
               style={{ fontSize: 14, ...BOLD, color: k.white, lineHeight: 20, minHeight: 40, textAlignVertical: 'top', padding: 0 }}
             />
           </NoteBox>
-          {voiceHint && <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Voice is coming. Type it for now.</Text>}
+          <VoiceStatus listening={voice.listening} error={voice.error} />
         </View>
         {errorBlock}
       </ScrollView>
