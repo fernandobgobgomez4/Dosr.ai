@@ -99,7 +99,9 @@ export type WaterEntry = { t: number; oz: number; kind?: WaterEntryKind };
 export type WaterDay = { date: string; entries: WaterEntry[] };
 // Totals for past days, newest last, trimmed to HISTORY_DAYS — enough for the week row.
 export type WaterHistory = Record<string, number>;
-export const HISTORY_DAYS = 14;
+// Two years (audit 11-18 #3: 14 days was also pushed to the cloud, deleting older history, while
+// the Water page's past weeks promise 12+). A day is one number, so this stays small.
+export const HISTORY_DAYS = 730;
 
 // Storage bases, scoped per user. SessionContext reads the same keys to sync them.
 export const WATER_KEYS = { plan: 'waterPlan_v2', day: 'waterDay_v2', history: 'waterHistory_v2' } as const;
@@ -296,19 +298,32 @@ export function useWater() {
   const writeEntries = useCallback(
     (fn: (prev: WaterEntry[]) => WaterEntry[]) => {
       const date = localDateStr();
+      // A log tapped on a screen last drawn before midnight: yesterday's total reaches history
+      // first (the new-day effect does the same; writing the same value twice is harmless).
+      if (day.date && day.date !== date && day.entries.length) {
+        const prevDate = day.date;
+        const prevOz = sumOz(day.entries, plan);
+        setHistory((h) => ({ ...h, [prevDate]: prevOz }));
+      }
       setDay((d) => {
         const next = fn(d.date === date ? d.entries : []);
         setWater(Math.round(sumOz(next, plan) / OZ_PER_CUP));
         return { date, entries: next };
       });
     },
-    [setDay, setWater, plan],
+    [setDay, setWater, setHistory, plan, day],
   );
 
   /** Log a drink, now or at an earlier time today (`at` = ms); coffee/tea by `kind`. */
   const log = useCallback(
     (oz: number, at?: number, kind?: WaterEntryKind) =>
-      writeEntries((p) => [...p, { t: at ?? Date.now(), oz, ...(kind && kind !== 'water' ? { kind } : {}) }].sort((a, b) => a.t - b.t)),
+      writeEntries((p) => {
+        // Every entry has its own time: two "earlier" drinks at the same minute would share one,
+        // and Undo / sync key on it (audit 11-18 #4).
+        let t = at ?? Date.now();
+        while (p.some((e) => e.t === t)) t += 1;
+        return [...p, { t, oz, ...(kind && kind !== 'water' ? { kind } : {}) }].sort((a, b) => a.t - b.t);
+      }),
     [writeEntries],
   );
   const remove = useCallback((t: number) => writeEntries((p) => p.filter((e) => e.t !== t)), [writeEntries]);

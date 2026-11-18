@@ -3,7 +3,7 @@
 // recent compounds up top, the dose as last time, and the injection site built
 // in — a small body map beside a short ranked list, already on the next site in
 // the rotation. A normal log is open, glance, save.
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -356,18 +356,38 @@ export function LogModal({
     setRouteOpen(false);
   };
 
+  // The dose is recorded when the celebration ends (2 s) — or the moment the sheet closes before
+  // that (a swipe, the backdrop, leaving the screen), so it's never lost or logged twice while
+  // Home still shows it pending (audit 11-18 #8).
+  const pendingSave = useRef<null | (() => void)>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushSave = () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    const run = pendingSave.current;
+    pendingSave.current = null;
+    run?.();
+  };
+  useEffect(() => () => flushSave(), []);
+  const closeNow = () => {
+    flushSave();
+    onClose();
+  };
+
   const save = () => {
-    if (!f.peptide || !f.amount) return;
+    if (!f.peptide || !f.amount || pendingSave.current) return;
     haptic('double');
     setDone(true);
     if (fromVial) {
       setVialCount(left(fromVial));
       take(f.peptide, doseKey(f));
     }
+    const dose = { id: Date.now(), ...f, siteId };
+    pendingSave.current = () => onSave(dose);
     // Let the celebration land — confetti runs 1.8s; close just after it
     // settles instead of cutting it off mid-air.
-    setTimeout(() => {
-      onSave({ id: Date.now(), ...f, siteId });
+    saveTimer.current = setTimeout(() => {
+      flushSave();
       onClose();
     }, 2000);
   };
@@ -377,13 +397,13 @@ export function LogModal({
   // Closing just closes: a dose log is a few taps, so no "Discard?" prompt
   // (11-08, his call). A sub-screen (site picker) steps back to the form first.
   // Swiping the sheet down closes it outright, from any screen (Alex 1.0.5).
-  const drag = useSheetDrag(onClose);
+  const drag = useSheetDrag(closeNow);
   const requestClose = () => {
     if (screen !== 'form') {
       setScreen('form');
       return;
     }
-    onClose();
+    closeNow();
   };
 
   const whenDay = parseLocalDate(f.date);
@@ -738,7 +758,7 @@ export function LogModal({
                 <Pressable
                   onPress={() => {
                     haptic('light');
-                    onClose();
+                    closeNow();
                     router.push((fromVial ? '/more/calc?tab=vials' : '/more/calc') as never);
                   }}
                   hitSlop={8}

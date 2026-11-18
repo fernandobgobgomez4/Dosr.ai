@@ -161,11 +161,13 @@ export default function HomeScreen() {
   const todayStr = localDateStr();
   const scheduled = useMemo(() => getScheduledToday(protocols, doses), [protocols, doses]);
 
-  const loggedTodaySet = useMemo(
-    () => new Set((doses || []).filter((d) => d.date === todayStr).map((d) => d.peptide)),
-    [doses, todayStr],
-  );
-  const pendingScheduled = scheduled.filter((s) => !loggedTodaySet.has(s.compound));
+  // Logged today, per compound: a 2x / 3x daily dose stays pending until all of them are in (audit 11-18 #9).
+  const loggedTodayCount = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const d of doses || []) if (d.date === todayStr) m.set(d.peptide, (m.get(d.peptide) ?? 0) + 1);
+    return m;
+  }, [doses, todayStr]);
+  const pendingScheduled = scheduled.filter((s) => (loggedTodayCount.get(s.compound) ?? 0) < (s.perDay ?? 1));
 
   const openLog = (prefill: LogModalPrefill = null) => {
     // Tour non-goal: the tour never creates data. While it runs, every
@@ -322,6 +324,8 @@ export default function HomeScreen() {
   // "Log it" on the reminder: save the next dose without the sheet. False when there's no dose to
   // log (nothing due, or a stack item with no dose yet), and the caller opens Log Dose instead.
   const quickLog = () => {
+    // The tour never creates data (same rule as openLog).
+    if (isTourEventsActive()) return false;
     if (!next) return false;
     const v = nextVial(vials, next.compound);
     const m = v ? null : (next.dose || '').match(/(\d+(?:\.\d+)?)\s*(mcg|mg|g|IU|mL)/i);
@@ -369,7 +373,12 @@ export default function HomeScreen() {
       return;
     }
     if (act === ACTION_LOG) {
-      if (!quickLog()) openLog(next ? { compound: next.compound, dose: next.dose } : null);
+      // "Log it" logs the dose the reminder NAMED (audit 11-18 #2). The one-tap path is built for
+      // `next` (its vial, route and site), so another named dose opens Log Dose on that compound.
+      const namedLog = (n.request.content.data as { compound?: string } | null | undefined)?.compound;
+      const target = (namedLog && pendingScheduled.find((s) => s.compound === namedLog)) || next;
+      if (target === next && quickLog()) return;
+      openLog(target ? { compound: target.compound, dose: target.dose } : null);
       return;
     }
     if (act !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
@@ -470,6 +479,8 @@ export default function HomeScreen() {
     handParts.push({
       // Shown in the user's unit (oz or ml); done-ness is the same either way.
       key: 'water', label: 'Water', n: cardWater(water.totalOz), goal: cardWater(water.goalOz),
+      // Done on the real ounces, not the rounded card number (audit 11-18 #10: 63.5 of 64 oz flipped it).
+      done: wDone,
       pips, filled: wDone ? pips : Math.min(pips - 1, Math.floor((water.totalOz / water.goalOz) * pips)),
       onTap: () => play('water'),
       onHold: () => router.push('/more/water' as never),
@@ -500,7 +511,7 @@ export default function HomeScreen() {
   // Royal hands, remembered per day for the week row under the Hand.
   const { userId, hydrated: idReady } = useLocalUserId();
   const [sealed, setSealed, sealedReady] = usePersistentState<string[]>(scopedKey('dosr_royal_days', userId), []);
-  const royalToday = handParts.length > 1 && handParts.every((p) => p.goal > 0 && p.n >= p.goal);
+  const royalToday = handParts.length > 1 && handParts.every((p) => p.goal > 0 && (p.done ?? p.n >= p.goal));
   useEffect(() => {
     // Wait for the account and the stored list, so a day never lands in the signed-out bucket.
     if (!idReady || !sealedReady) return;

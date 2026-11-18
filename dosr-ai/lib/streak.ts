@@ -212,6 +212,8 @@ export type ScheduledItem = {
   slot: string;
   slots?: string[];
   stackName: string;
+  /** How many doses of it today (2x / 3x daily, every N hours). Home keeps it pending until that many are logged. */
+  perDay?: number;
 };
 
 // Days between doses for the "N× weekly" strings, and the day offsets (from
@@ -267,10 +269,12 @@ export function getScheduledOn(protocols: Protocol[], day: Date, doses: Dose[] =
   };
 
   protocols.forEach((stack) => {
-    const startDate = stack.startDate ? new Date(stack.startDate) : today;
+    // Calendar days, not hours since the minute the stack was made (audit 11-18 #1: an every-other-day
+    // dose flipped due / not due at that clock time each day). Noon-to-noon so DST can't shift a day.
+    const startKey = stack.startDate ? localDateStr(new Date(stack.startDate)) : todayKey;
     const daysSinceStart = Math.max(
       0,
-      Math.floor((today.getTime() - startDate.getTime()) / 86400000),
+      Math.round((Date.parse(`${todayKey}T12:00:00`) - Date.parse(`${startKey}T12:00:00`)) / 86400000),
     );
 
     (stack.items || []).forEach((item: any) => {
@@ -291,6 +295,7 @@ export function getScheduledOn(protocols: Protocol[], day: Date, doses: Dose[] =
               slot: dosesPerDay > 1 ? `${dosesPerDay}×/day` : 'anytime',
               slots,
               stackName: stack.name,
+              perDay: dosesPerDay,
             });
           }
           return;
@@ -343,6 +348,7 @@ export function getScheduledOn(protocols: Protocol[], day: Date, doses: Dose[] =
           dose: item.dose,
           freq: item.freq,
           slot,
+          perDay: slot === 'AM/PM' ? 2 : slot === '3x' ? 3 : 1,
           stackName: stack.name,
         });
       }

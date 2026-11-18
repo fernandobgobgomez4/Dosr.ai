@@ -28,7 +28,7 @@ import { haptic } from '../../lib/haptics';
 import { MOTION } from '../../lib/motion';
 import { fonts } from '../../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES } from '../../lib/compounds';
-import { INJECTION_SITES } from '../../lib/sites';
+import { INJECTION_SITES, siteLogIdForDose } from '../../lib/sites';
 import { localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import type { Dose } from '../../lib/streak';
 import { HistorySwitch } from '../../components/HistorySwitch';
@@ -705,7 +705,7 @@ function CSVImportSheet({
 export default function DoseLogScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { doses, removeDose, editDose, addDose } = useAppData();
+  const { doses, removeDose, editDose, addDose, setSiteLogs } = useAppData();
   const { giveBackDose } = useVials();
   const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
   // Free-tier history wall cutoff (local today − 30 days). Stable for the session.
@@ -1151,6 +1151,8 @@ export default function DoseLogScreen() {
                               removeDose(d.id);
                               // A dose drawn from a vial goes back into it.
                               giveBackDose(doseKey(d));
+                              // Its injection site goes too, so rotation doesn't skip a site never used (audit 11-18 #6).
+                              setSiteLogs((prev) => prev.filter((l) => l.id !== siteLogIdForDose(d.id)));
                             }}
                             hitSlop={12}
                             style={{ padding: 5 }}
