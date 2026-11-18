@@ -4,7 +4,7 @@
 // sizes and − / +, the guessed-size tag, and "<meal> after this" with the
 // tilted plate filling by macro. Snap and Scan hand off to the full tools
 // (camera + AI on Quick log, the barcode panel), since they need their screens.
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ScrollView,
   Text,
@@ -36,7 +36,7 @@ type Item = Parsed & { i: number };
 const PICK = 1000;
 const RECENT_CHIPS = 12;
 
-export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; onScan: () => void; above?: React.ReactNode }) {
+export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; onScan: (mealId?: string) => void; above?: React.ReactNode }) {
   const k = useKit();
   const router = useRouter();
   const win = useWinFeedback();
@@ -88,8 +88,10 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
     } else if (next < s * 0.5) setEdits((e) => ({ ...e, [x.i]: null }));
     else setEdits((e) => ({ ...e, [x.i]: { ...(e[x.i] ?? {}), servings: next, guessedSize: false } }));
   };
+  const logged = useRef(false);
   const logAll = () => {
-    if (!meal || !matched.length) return;
+    if (!meal || !matched.length || logged.current) return;
+    logged.current = true;
     for (const x of matched) n.addFood(x.food!, meal, x.servings);
     win.small({ title: `${matched.length} logged`, body: target ? `on ${target.label.toLowerCase()}` : undefined, icon: 'flame' });
     onClose();
@@ -151,14 +153,14 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
       </NoteBox>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
-        <Mode label="Snap it: take a photo of your food" onPress={() => { onClose(); setTimeout(() => router.push({ pathname: '/more/quick-log', params: { snap: '1' } } as never), 300); }}>
+        <Mode label="Snap it: take a photo of your food" onPress={() => { onClose(); setTimeout(() => router.push({ pathname: '/more/quick-log', params: { snap: '1', ...(meal ? { meal } : {}), ...(text.trim() ? { text } : {}) } } as never), 300); }}>
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={k.white} strokeWidth={2.4} strokeLinecap="round">
             <Path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2" />
             <Circle cx={12} cy={12} r={3.5} />
           </Svg>
         </Mode>
         {voice.available && <VoiceButton listening={voice.listening} onPress={() => (voice.listening ? voice.stop() : void voice.start(text))} />}
-        <Mode label="Scan a barcode" onPress={onScan}>
+        <Mode label="Scan a barcode" onPress={() => onScan(meal)}>
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={k.white} strokeWidth={2.4} strokeLinecap="round">
             <Path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M8 9v6M12 9v6M16 9v6" />
           </Svg>

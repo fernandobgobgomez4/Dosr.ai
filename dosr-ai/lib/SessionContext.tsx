@@ -624,10 +624,19 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!settled(liftSessionsSnapshotRef.current, liftSessions)) return;
       const cloud = await pullLiftSessions(userId);
       if (!active || !cloud || !untouched('liftSessions', liftSessions)) return;
-      const merged = mergeById(liftSessions, cloud);
+      // A session this phone has MORE sets in (Gym Mode adds sets to one row; the 2 s upload can be
+      // cut off by the app being killed) keeps its local copy and stays queued for upload, so a
+      // relaunch's first pull can't roll sets back (audit 11-18 #1).
+      const cloudById = new Map(cloud.map((x) => [x.id, x]));
+      const localAhead = (l: (typeof liftSessions)[number]) => {
+        const c = cloudById.get(l.id);
+        return !!c && (l.sets?.length ?? 0) > (c.sets?.length ?? 0);
+      };
+      const ahead = new Map(liftSessions.filter(localAhead).map((l) => [l.id, l]));
+      const merged = mergeById(liftSessions, cloud).map((m) => ahead.get(m.id) ?? m);
       if (changed(liftSessions, merged)) setLiftSessions(merged);
-      const localOnly = liftSessions.some((l) => !cloud.some((x) => x.id === l.id));
-      liftSessionsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      const localOnly = liftSessions.some((l) => !cloudById.has(l.id));
+      liftSessionsSnapshotRef.current = localOnly || ahead.size ? '' : JSON.stringify(merged);
       setLiftSessionsSyncReady(true);
     })();
     (async () => {

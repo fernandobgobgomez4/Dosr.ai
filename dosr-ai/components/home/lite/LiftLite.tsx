@@ -72,9 +72,11 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
   };
   const fmtSet = (s: { weight: number; reps: number }) => `${shown(s.weight)}×${s.reps}`;
 
+  const saved = useRef(false);
   const save = () => {
     const all = sets.length ? sets : weight > 0 || reps > 0 ? [{ weight, reps }] : [];
-    if (!all.length) return;
+    if (!all.length || saved.current) return;
+    saved.current = true;
     const session: Omit<LiftSession, 'id'> = { date: today, exerciseId, sets: all.map((s) => ({ weight: parseNum(toKg(s.weight).toFixed(2)), reps: s.reps })) };
     const newBest = Math.max(0, ...session.sets.map((s) => estimate1RM(s.weight, s.reps)));
     setLiftSessions((prev) => [...prev, { id: `ls_${Date.now()}`, ...session }].sort((a, b) => a.date.localeCompare(b.date)));

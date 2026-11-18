@@ -244,6 +244,11 @@ export type MealState = PlanMeal & {
  */
 export const mealLogged = (m: MealState) => m.status === 'done' || m.items.some((i) => i.log.meal === m.id);
 
+// A food log id that can't repeat: several logs land in the same millisecond (a recipe's
+// ingredients, a multi-item quick log), and sync + removal key on it (audit 11-18 #4).
+let foodLogSeq = 0;
+const newFoodLogId = () => `n${Date.now()}${String(++foodLogSeq % 1000).padStart(3, '0')}${Math.floor(Math.random() * 1000)}`;
+
 export function useNutrition(date = localDateStr()) {
   const { userId } = useLocalUserId();
   const {
@@ -314,7 +319,7 @@ export function useNutrition(date = localDateStr()) {
           ? 'done'
           : i === nowIdx
             ? 'now'
-            : isToday && i === nowIdx + 1
+            : isToday && nowIdx >= 0 && i === nowIdx + 1
               ? 'next'
               : isToday && toMinutes(m.time) + 120 < nowMin && m.eaten.cal === 0
                 ? 'missed'
@@ -348,7 +353,7 @@ export function useNutrition(date = localDateStr()) {
       }
       setNutritionLogs((prev) => [
         ...prev,
-        { id: `n${Date.now()}${Math.round(Math.random() * 1000)}`, date, meal, foodId: food.id, servings },
+        { id: newFoodLogId(), date, meal, foodId: food.id, servings },
       ]);
     },
     [date, setNutritionLogs, setNutritionCustomFoods],

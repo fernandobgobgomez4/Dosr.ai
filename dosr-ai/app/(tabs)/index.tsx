@@ -462,7 +462,8 @@ export default function HomeScreen() {
   // Where the played card sits, so its sheet can draw it lifted above the shade.
   const [playRect, setPlayRect] = useState<{ key: HandKey; rect: CardRect } | null>(null);
   // The lite loggers hand off to the full tools: the barcode panel, the full lift sheet.
-  const [foodScan, setFoodScan] = useState(false);
+  // The scan sheet, and the meal picked in the quick log before Scan (true = none picked).
+  const [foodScan, setFoodScan] = useState<string | boolean>(false);
   const [liftFull, setLiftFull] = useState(false);
   // Gym Mode (components/gym): the K card plays today's planned day; "Log one lift" keeps the lite logger.
   const [liftOne, setLiftOne] = useState(false);
@@ -549,9 +550,11 @@ export default function HomeScreen() {
 
   const playedPart = playRect ? handParts.find((p) => p.key === playRect.key) : undefined;
   const playedCard = playRect && playedPart ? <PlayedCard part={playedPart} rect={playRect.rect} /> : undefined;
-  const liftPick = firstLift?.ex ?? liftPlan?.lifts[0]?.ex;
   const planFirstId = gymToday.lifts.find((id) => !gymToday.doneIds.includes(id));
   const planFirst = planFirstId ? [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === planFirstId) : undefined;
+  // The lift the K card's sheet shows (today's plan) is the one "Log one lift" opens, so it counts
+  // on the card (audit 11-18 #5); the history guess only without a plan.
+  const liftPick = planFirst ?? firstLift?.ex ?? liftPlan?.lifts[0]?.ex;
   const planFirstLast = planFirstId
     ? liftSessions.filter((x) => x.exerciseId === planFirstId && x.sets.length).sort((a, b) => b.date.localeCompare(a.date))[0]?.sets.reduce((b, x) => (x.weight > b.weight ? x : b))
     : undefined;
@@ -741,7 +744,7 @@ export default function HomeScreen() {
       )}
 
       {playing === 'water' && <WaterLite onClose={endPlay} above={playedCard} />}
-      {playing === 'food' && <QuickLogLite onClose={endPlay} onScan={() => { endPlay(); setTimeout(() => setFoodScan(true), MODAL_HANDOFF_MS); }} above={playedCard} />}
+      {playing === 'food' && <QuickLogLite onClose={endPlay} onScan={(mealId) => { endPlay(); setTimeout(() => setFoodScan(mealId ?? true), MODAL_HANDOFF_MS); }} above={playedCard} />}
       {playing === 'lift' && !liftOne && (
         <GymStartSheet above={playedCard} onClose={endPlay} onLogOne={() => setLiftOne(true)} />
       )}
@@ -755,9 +758,9 @@ export default function HomeScreen() {
         />
       )}
       {(liftFull || (playing === 'lift' && liftOne && !liftLiftId)) && (
-        <LiftLogSheet startExerciseId={firstLift?.ex.id} onClose={() => { setLiftFull(false); setLiftOne(false); endPlay(); }} />
+        <LiftLogSheet startExerciseId={planFirstId ?? firstLift?.ex.id} onClose={() => { setLiftFull(false); setLiftOne(false); endPlay(); }} />
       )}
-      {foodScan && <FoodLogSheet startOnScan onClose={() => setFoodScan(false)} />}
+      {foodScan && <FoodLogSheet startOnScan mealId={typeof foodScan === 'string' ? foodScan : undefined} onClose={() => setFoodScan(false)} />}
 
       {showLog && (
         <LogModal
