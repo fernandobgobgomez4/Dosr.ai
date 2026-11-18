@@ -335,7 +335,7 @@ export function getScheduledOn(protocols: Protocol[], day: Date, doses: Dose[] =
       } else if (f === 'every other day' || f === 'eod') {
         scheduled = !preStart && daysSinceStart % 2 === 0;
       } else if (WEEKLY_GAP[f]) {
-        scheduled = weeklyDue(item.compound, WEEKLY_GAP[f], daysSinceStart);
+        scheduled = !preStart && weeklyDue(item.compound, WEEKLY_GAP[f], daysSinceStart);
       } else if (f === 'as needed') {
         scheduled = false;
       } else {

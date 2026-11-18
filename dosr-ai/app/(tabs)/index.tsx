@@ -81,6 +81,9 @@ const MODAL_HANDOFF_MS = 450;
 // A notification tap first brings Home to the front (it may be under another tab or page), then opens its sheet.
 const NOTIF_OPEN_MS = 350;
 
+/** A compound name as dose counting compares it (same as lib/reminderPlan). */
+const normName = (n: string | undefined) => (n || '').toLowerCase().trim();
+
 export default function HomeScreen() {
   const { colors, accentKey } = useTheme();
   const router = useRouter();
@@ -164,10 +167,11 @@ export default function HomeScreen() {
   // Logged today, per compound: a 2x / 3x daily dose stays pending until all of them are in (audit 11-18 #9).
   const loggedTodayCount = useMemo(() => {
     const m = new Map<string, number>();
-    for (const d of doses || []) if (d.date === todayStr) m.set(d.peptide, (m.get(d.peptide) ?? 0) + 1);
+    // Names matched the way reminders match them (lowercase, trimmed), so the two always agree.
+    for (const d of doses || []) if (d.date === todayStr) m.set(normName(d.peptide), (m.get(normName(d.peptide)) ?? 0) + 1);
     return m;
   }, [doses, todayStr]);
-  const pendingScheduled = scheduled.filter((s) => (loggedTodayCount.get(s.compound) ?? 0) < (s.perDay ?? 1));
+  const pendingScheduled = scheduled.filter((s) => (loggedTodayCount.get(normName(s.compound)) ?? 0) < (s.perDay ?? 1));
 
   const openLog = (prefill: LogModalPrefill = null) => {
     // Tour non-goal: the tour never creates data. While it runs, every
@@ -207,7 +211,7 @@ export default function HomeScreen() {
       dose.date === tStr &&
       pendingScheduled.length === 1 &&
       pendingScheduled[0].compound === dose.peptide &&
-      (loggedTodayCount.get(dose.peptide) ?? 0) + 1 >= (pendingScheduled[0].perDay ?? 1);
+      (loggedTodayCount.get(normName(dose.peptide)) ?? 0) + 1 >= (pendingScheduled[0].perDay ?? 1);
     const newStreak = streakWith(dose);
     // A milestone is the dose that carries the streak onto a new tier. (A meal
     // or lift logged earlier today may already have kept today alive.)
@@ -387,7 +391,7 @@ export default function HomeScreen() {
         const open = pendingScheduled.find((s) => s.compound === namedLog);
         if (open && open === next && quickLog()) return;
         const known = open ?? scheduled.find((s) => s.compound === namedLog);
-        openLog({ compound: namedLog, dose: known?.dose ?? '' });
+        openLog({ compound: namedLog, dose: known?.dose ?? '', siteId: open && open === next ? nextSiteForLog?.id : undefined });
         return;
       }
       if (quickLog()) return;
