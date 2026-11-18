@@ -17,7 +17,7 @@ import { useCallback, useMemo } from 'react';
 import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
 import { useAppData } from './AppDataContext';
-import { FOOD_DB, type Food, type FoodLog, type Goals } from './foods';
+import { FOOD_DB, GOALS_DEFAULT, type Food, type FoodLog, type Goals } from './foods';
 import { ACTIVITY_FACTORS, type Demographics } from './demographics';
 import { localDateStr } from './dates';
 import { MACRO } from './theme';
@@ -73,6 +73,8 @@ export type NutritionPlan = {
 export type Training = { days: number[]; time: string };
 
 export const NUTRITION_PLAN_KEY = 'nutritionPlan_v2';
+/** Set once the food-plan walkthrough is done (components/nutrition/onboarding/state re-exports it). */
+export const NUTRITION_ONBOARDED_KEY = 'nutritionOnboarded_v1';
 
 // Pre-workout lands an hour before the session, post-workout 30 min after it.
 const PRE_OFFSET_MIN = -60;
@@ -264,6 +266,10 @@ export function useNutrition(date = localDateStr()) {
     liftSessions,
   } = useAppData();
   const [plan, setPlan] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, userId), DEFAULT_PLAN);
+  // Real targets = a built food plan, or goals they set themselves. A fresh account's goals are the
+  // app's built-in defaults (2,200 cal / 165 P…): never show those as theirs (Fernando 11-18).
+  const [foodPlanBuilt] = usePersistentState<boolean>(scopedKey(NUTRITION_ONBOARDED_KEY, userId), false);
+  const hasTargets = foodPlanBuilt || (['cal', 'p', 'c', 'f'] as const).some((k) => nutritionGoals[k] !== GOALS_DEFAULT[k]);
   const liftedThatDay = liftSessions.some((s) => s.date === date);
   const trainingDay = isTrainingDay(plan.training, date, liftedThatDay);
   const dayMeals = useMemo(() => mealsForDay(plan, date, liftedThatDay), [plan, date, liftedThatDay]);
@@ -387,6 +393,8 @@ export function useNutrition(date = localDateStr()) {
     plan,
     savePlan,
     targets,
+    /** False until they built a plan or set goals: show what they ate, never a target. */
+    hasTargets,
     meals,
     eaten,
     fiber,

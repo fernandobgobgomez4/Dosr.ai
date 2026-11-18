@@ -10,13 +10,13 @@ import { usePersistentState } from '../../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../../lib/localUserId';
 import { localDateStr } from '../../../lib/dates';
 import type { ActivityId, Demographics, Gender } from '../../../lib/demographics';
-import { DEFAULT_MEALS, type MealKind, type NutritionPlan, type Phase, type PlanMeal, type Training } from '../../../lib/nutritionPlan';
+import { DEFAULT_MEALS, NUTRITION_ONBOARDED_KEY, type MealKind, type NutritionPlan, type Phase, type PlanMeal, type Training } from '../../../lib/nutritionPlan';
 import type { CoffeeCount, WaterButton } from '../../../lib/water';
 import type { Profile } from '../../../lib/profile';
 import { parseNum } from '../../../lib/numericField';
 import { voiceAvailable } from '../../../lib/voice';
 
-export const ONBOARDED_KEY = 'nutritionOnboarded_v1';
+export const ONBOARDED_KEY = NUTRITION_ONBOARDED_KEY;
 /** The answers themselves, kept so the plan builder and fill-ins can read the notes later. */
 export const ANSWERS_KEY = 'nutritionOnboardingAnswers_v1';
 /** The "Build your plan" card on Today was closed without doing the walkthrough. Goals still links to it. */

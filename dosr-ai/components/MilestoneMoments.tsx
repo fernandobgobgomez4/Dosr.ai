@@ -45,7 +45,7 @@ const madeAt = (id: string) => Number(/\d{13}/.exec(id)?.[0] ?? 0);
 
 export function MilestoneMoments() {
   const { nutritionLogs, liftSessions, hydrated, unitSystem, customExercises } = useAppData();
-  const { eaten, targets, findFood } = useNutrition();
+  const { eaten, targets, hasTargets, findFood } = useNutrition();
   const { isPaid, entitlementsKnown, presentPaywall, paywallVisible, welcomeVisible } = useRevenueCat();
   const celebrate = useCelebrate();
   // One automatic paywall a day, shared with the first-dose sheet.
@@ -152,14 +152,14 @@ export function MilestoneMoments() {
   const wasHit = useRef<boolean | null>(null);
   useEffect(() => {
     if (!ready) return;
-    const hit = targets.p > 0 && eaten.p >= targets.p;
+    const hit = hasTargets && targets.p > 0 && eaten.p >= targets.p;
     // Crossing the line has to come from a meal logged just now, not a sync.
     const last = nutritionLogs.reduce((m, l) => Math.max(m, madeAt(l.id)), 0);
     const byUser = last >= readyAt.current && Date.now() - last < 15_000;
     if (wasHit.current === false && hit && byUser) fire('protein', `Protein · ${Math.round(eaten.p)} / ${Math.round(targets.p)} g`);
     wasHit.current = hit;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, eaten.p, targets.p]);
+  }, [ready, eaten.p, targets.p, hasTargets]);
 
   return null;
 }

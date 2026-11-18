@@ -72,9 +72,9 @@ export function FocusCard({ onShowLift, onLogBP }: { onShowLift: () => void; onL
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>
-                Protein {protein} / {proteinGoal} g
+                {n.hasTargets ? `Protein ${protein} / ${proteinGoal} g` : `Protein ${protein} g today`}
               </Text>
-              {bar(proteinGoal > 0 ? protein / proteinGoal : 0, MACRO.p)}
+              {n.hasTargets && bar(proteinGoal > 0 ? protein / proteinGoal : 0, MACRO.p)}
             </View>
             {btn('+ Log food', () => router.push('/more/quick-log' as never))}
           </View>
