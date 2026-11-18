@@ -913,7 +913,7 @@ function CompoundEditRow({
             maxLength={8}
             value={dose.num}
             onChangeText={(v) => onUpdate('dose', combineDose(commaToDot(v), dose.unit))}
-            placeholder="250"
+            placeholder="0"
             placeholderTextColor={colors.muted}
             keyboardType="decimal-pad"
             style={[

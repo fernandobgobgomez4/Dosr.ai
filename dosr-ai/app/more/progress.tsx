@@ -197,8 +197,9 @@ function WeightChart({
 function RepMaxCalc({ weightUnit }: { weightUnit: string }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
-  const [weight, setWeight] = useState('100');
-  const [reps, setReps] = useState('5');
+  // Opens empty (Fernando 11-18: nothing pre-filled).
+  const [weight, setWeight] = useState('');
+  const [reps, setReps] = useState('');
 
   const w = parseNum(weight) || 0;
   const r = parseInt(reps, 10) || 0;
@@ -308,6 +309,7 @@ function RepMaxCalc({ weightUnit }: { weightUnit: string }) {
                   {f.l}
                 </Text>
                 <AppTextInput
+                  placeholder="0"
                   maxLength={80}
                   value={f.v}
                   onChangeText={f.set}

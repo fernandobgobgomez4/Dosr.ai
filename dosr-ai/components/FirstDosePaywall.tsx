@@ -87,11 +87,6 @@ function plusDaysLabel(ymd: string | undefined, days: number): string {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
-function todayLabel(): string {
-  const d = new Date();
-  return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
-}
-
 // 'HH:MM' (the Dose time) → "7:42 PM".
 function time12(hhmm: string | undefined): string {
   const m = hhmm?.match(/^(\d{1,2}):(\d{2})/);
@@ -361,7 +356,7 @@ export default function FirstDosePaywall({
                 borderBottomColor: colors.sub,
               }}
             >
-              <Dash text={`Bloodwork · Draw #4 · ${todayLabel()}`} colors={colors} small />
+              <Dash text="Bloodwork · example" colors={colors} small />
               <View
                 style={{
                   backgroundColor: colors.emDim,
