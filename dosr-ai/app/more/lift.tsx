@@ -4,7 +4,7 @@
 // lifts) and its sessions, each tappable to edit or delete in the Log a lift
 // sheet. Reached from Tracked lifts or the New PR banner; ?id=<exerciseId>.
 import React, { useMemo, useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -12,6 +12,7 @@ import Svg, { Rect } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
+import { undoable } from '../../lib/dialogs';
 import { Icon } from '../../components/Icon';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, sessionBest1RM, type LiftSession } from '../../lib/lifts';
@@ -129,19 +130,13 @@ export default function LiftDetailScreen() {
     setEditing(null);
     haptic('medium');
   };
+  // One tap, then Undo for 5 s (Fernando 11-18, "1-B"): no "are you sure?".
   const deleteSession = (s: LiftSession) => {
-    Alert.alert('Delete session?', `${exercise.l} — ${shortDate(s.date)}`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          setLiftSessions((prev) => prev.filter((x) => x.id !== s.id));
-          setEditing(null);
-          haptic('light');
-        },
-      },
-    ]);
+    const at = liftSessions.findIndex((x) => x.id === s.id);
+    setLiftSessions((prev) => prev.filter((x) => x.id !== s.id));
+    setEditing(null);
+    haptic('light');
+    undoable({ label: 'Session deleted', restore: () => setLiftSessions((prev) => (prev.some((x) => x.id === s.id) ? prev : at >= 0 && at <= prev.length ? [...prev.slice(0, at), s, ...prev.slice(at)] : [...prev, s])) });
   };
 
   const kicker = { fontSize: 10.5, color: colors.mutedHi, fontWeight: '700' as const, fontFamily: fonts.bold, letterSpacing: 1.2, textTransform: 'uppercase' as const };

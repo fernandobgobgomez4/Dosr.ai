@@ -10,11 +10,11 @@
 // same matcher as typing and nothing extra goes to the AI.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   Text,
   View,
 } from 'react-native';
+import { ShutterLoader } from '../../components/ShutterLoader';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -272,7 +272,7 @@ export default function QuickLogScreen() {
           {/* input modes: snap · say · scan */}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
             <ModeSquare label="Snap it: take a photo of your food" onPress={() => void snapIt()}>
-              {snap === 'busy' ? <ActivityIndicator size="small" color={k.white} /> : <SnapIcon color={k.white} />}
+              {snap === 'busy' ? <ShutterLoader size={16} /> : <SnapIcon color={k.white} />}
             </ModeSquare>
             {voice.available && <VoiceButton listening={voice.listening} onPress={() => (voice.listening ? voice.stop() : void voice.start(text))} />}
             <ModeSquare label="Scan a barcode" onPress={() => setScan(true)}>

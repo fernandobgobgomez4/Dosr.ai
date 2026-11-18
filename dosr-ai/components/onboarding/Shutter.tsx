@@ -26,8 +26,8 @@ import { useTheme } from '../../lib/ThemeContext';
 import { haptic } from '../../lib/haptics';
 
 export const BLADE = 'M-293,-169 L-11,-245 L40,-107 Z';
-const DIM = '#2a2a31';
-const DISC = '#0c0f0c';
+export const DIM = '#2a2a31';
+export const DISC = '#0c0f0c';
 
 export function ShutterMark({ size, lit, core = true }: { size: number; lit: number; core?: boolean }) {
   const { colors } = useTheme();

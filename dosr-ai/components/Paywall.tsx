@@ -11,13 +11,13 @@
 // via the hook's isPaid.
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Linking,
   Modal,
   ScrollView,
   Text,
   View,
 } from 'react-native';
+import { ShutterLoader } from './ShutterLoader';
 import { Pressable } from './Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
@@ -330,7 +330,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                     paddingTop: 6,
                   }}
                 >
-                  <ActivityIndicator size="small" color={colors.muted} />
+                  <ShutterLoader size={16} />
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.mutedHi }}>
                     Loading plans…
                   </Text>
@@ -395,7 +395,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                     opacity: retrying ? 0.6 : 1,
                   }}
                 >
-                  {retrying && <ActivityIndicator size="small" color={colors.em} />}
+                  {retrying && <ShutterLoader size={16} />}
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: 13,
@@ -480,7 +480,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                 gap: 9,
               }}
             >
-              {(busy || showLoading) && <ActivityIndicator size="small" color={colors.muted} />}
+              {(busy || showLoading) && <ShutterLoader size={16} />}
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: 15,

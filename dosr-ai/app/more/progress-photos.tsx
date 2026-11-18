@@ -2,7 +2,7 @@
 // play to run it like a flip-book, tap a photo for full screen. Photos stay on
 // the phone unless backup is on.
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, FlatList, Modal, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { FlatList, Modal, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -11,6 +11,7 @@ import { SignedImage } from '../../components/SignedImage';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
+import { undoable } from '../../lib/dialogs';
 import { localDateStr } from '../../lib/dates';
 import { useAppData } from '../../lib/AppDataContext';
 import { pickProgressPhoto } from '../../components/progress/Sheets';
@@ -62,18 +63,21 @@ export default function ProgressPhotos() {
     setIdx(photos.length - 1);
     requestAnimationFrame(() => list.current?.scrollToEnd({ animated: true }));
   }, [photos.length]);
+  // One tap, then Undo for 5 s (Fernando 11-18, "1-B"). The image file is only deleted once
+  // the Undo window closes, so Undo can bring the photo back.
   const remove = (p: ProgressPhoto) => {
-    Alert.alert('Delete this photo?', 'It is removed from your time-lapse.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete', style: 'destructive', onPress: () => {
-          if (p.dataUrl.startsWith('file://')) FileSystem.deleteAsync(p.dataUrl, { idempotent: true }).catch(() => {});
-          setProgressPhotos((prev) => prev.filter((x) => x.id !== p.id));
-          setFull(null);
-          setIdx((i) => Math.max(0, Math.min(i, photos.length - 2)));
-        },
+    const at = progressPhotos.findIndex((x) => x.id === p.id);
+    setProgressPhotos((prev) => prev.filter((x) => x.id !== p.id));
+    setFull(null);
+    setIdx((i) => Math.max(0, Math.min(i, photos.length - 2)));
+    haptic('light');
+    undoable({
+      label: 'Photo deleted',
+      restore: () => setProgressPhotos((prev) => (prev.some((x) => x.id === p.id) ? prev : at >= 0 && at <= prev.length ? [...prev.slice(0, at), p, ...prev.slice(at)] : [...prev, p])),
+      commit: () => {
+        if (p.dataUrl.startsWith('file://')) FileSystem.deleteAsync(p.dataUrl, { idempotent: true }).catch(() => {});
       },
-    ]);
+    });
   };
   const cur = photos[idx];
   const first = photos[0];

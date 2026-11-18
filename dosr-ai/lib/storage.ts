@@ -90,6 +90,22 @@ export function serialize(value: any) {
 // keys directly, outside any hook instance.
 export const STORAGE_PREFIX = PREFIX;
 
+/**
+ * Update a persisted key from outside any component, against its CURRENT value (the shared cache),
+ * then tell every mounted instance and save. For work that outlives the screen that started it
+ * (lib/dialogs.ts Undo): a closed screen's setter would resolve against its own frozen copy and
+ * overwrite whatever changed since. `initial` is used only if the key was never loaded.
+ */
+export function updatePersistentValue<T>(key: string, fn: (prev: T) => T, initial: T) {
+  const storageKey = PREFIX + key;
+  const prev = (valueCache.has(storageKey) ? valueCache.get(storageKey) : initial) as T;
+  const next = fn(prev);
+  valueCache.set(storageKey, next);
+  const peers = subscribers.get(storageKey);
+  if (peers) peers.forEach((notify) => (notify as unknown as (v: T) => void)(next));
+  queueWrite(storageKey, next);
+}
+
 export function usePersistentState<T>(key: string, initial: T) {
   const storageKey = PREFIX + key;
 

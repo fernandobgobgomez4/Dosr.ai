@@ -4,7 +4,7 @@
 // re-planned on every log (lib/waterNudges.ts).
 import { useCallback } from 'react';
 import * as Notifications from 'expo-notifications';
-import { usePersistentState } from './storage';
+import { updatePersistentValue, usePersistentState } from './storage';
 import { PREFIX, scheduleExtra } from './notifyBudget';
 import { scopedKey, useLocalUserId } from './localUserId';
 import { useAppData } from './AppDataContext';
@@ -97,6 +97,26 @@ export function useVials() {
   const giveBackDose = useCallback((key: string) => commit((p) => returnDoseByKey(p, key)), [commit]);
   const giveBack = useCallback((compound: string) => commit((p) => returnDose(p, compound)), [commit]);
   const remove = useCallback((id: string) => commit((p) => p.filter((v) => v.id !== id)), [commit]);
+  /**
+   * Undo a remove: the same vial back in its place (vials are kept in the order they were made).
+   * Works on the live list, not this hook's copy: Undo can land after the screen has closed and
+   * a dose has taken from another vial since (lib/storage.ts updatePersistentValue).
+   */
+  const restore = useCallback(
+    (v: Vial) =>
+      updatePersistentValue<Vial[]>(
+        scopedKey('vials', userId),
+        (p) => {
+          if (p.some((x) => x.id === v.id)) return p;
+          const next = [...p, v].sort((a, b) => a.createdAt - b.createdAt);
+          // Same as commit(): its restock reminder comes back with it.
+          planRestockReminders(next, protocols || [], doses || [], discreet);
+          return next;
+        },
+        [],
+      ),
+    [userId, protocols, doses, discreet],
+  );
   const update = useCallback(
     (id: string, patch: Partial<Vial>) => commit((p) => p.map((v) => (v.id === id ? { ...v, ...patch } : v))),
     [commit],
@@ -112,6 +132,7 @@ export function useVials() {
     giveBack,
     giveBackDose,
     remove,
+    restore,
     update,
     clearUsed,
   };

@@ -20,7 +20,8 @@
 // `poster`, the lift's still frame, covers the player until the page says
 // 'loaded', then fades out. The list rows already cached it, so it's instant.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ShutterLoader } from './ShutterLoader';
 import { Pressable } from './Pressable';
 import { Image } from 'expo-image';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
@@ -191,7 +192,11 @@ export function LiftPlayer({
       {covered && (
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: colors.bg, opacity: fade }]}>
           {poster ? <Image source={{ uri: poster }} style={styles.poster} contentFit="contain" /> : null}
-          {!failed && <ActivityIndicator style={styles.spinner} size="small" color={colors.mutedHi} />}
+          {!failed && (
+            <View style={styles.spinner}>
+              <ShutterLoader size={20} label="Loading the 3D view" />
+            </View>
+          )}
         </Animated.View>
       )}
       {covered && failed && (

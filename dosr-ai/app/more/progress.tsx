@@ -4,7 +4,6 @@
 // its RepMaxCalc, LogLiftModal and CustomExerciseModal.
 import React, { useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -38,6 +37,7 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
+import { undoable } from '../../lib/dialogs';
 import { fonts } from '../../lib/theme';
 import { useMascot } from '../../components/Mascot';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
@@ -1454,21 +1454,11 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
                             </Pressable>
                             <Pressable
                               onPress={() => {
-                                Alert.alert(
-                                  'Delete session?',
-                                  `${ex?.l || s.exerciseId} — ${dayLabel}`,
-                                  [
-                                    { text: 'Cancel', style: 'cancel' },
-                                    {
-                                      text: 'Delete',
-                                      style: 'destructive',
-                                      onPress: () => {
-                                        setLiftSessions((prev) => prev.filter((x) => x.id !== s.id));
-                                        haptic('light');
-                                      },
-                                    },
-                                  ],
-                                );
+                                // One tap, then Undo for 5 s (Fernando 11-18, "1-B").
+                                const at = liftSessions.findIndex((x) => x.id === s.id);
+                                setLiftSessions((prev) => prev.filter((x) => x.id !== s.id));
+                                haptic('light');
+                                undoable({ label: 'Session deleted', restore: () => setLiftSessions((prev) => (prev.some((x) => x.id === s.id) ? prev : at >= 0 && at <= prev.length ? [...prev.slice(0, at), s, ...prev.slice(at)] : [...prev, s])) });
                               }}
                               hitSlop={8}
                               style={{

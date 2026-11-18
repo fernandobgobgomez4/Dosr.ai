@@ -50,6 +50,7 @@ import { uploadImage } from '../../lib/storageUploads';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { useStreak } from '../../lib/useStreak';
 import { haptic } from '../../lib/haptics';
+import { notice } from '../../lib/dialogs';
 import { supabase } from '../../lib/supabase';
 import { Icon, type IconName } from '../../components/Icon';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
@@ -534,7 +535,7 @@ export default function ProfileScreen() {
     });
     const available = await Sharing.isAvailableAsync();
     if (!available) {
-      Alert.alert('Sharing unavailable', `File saved to ${uri} but the share sheet isn't available on this device.`);
+      notice({ title: "Couldn't share the export", body: "Sharing isn't available on this device, so the file couldn't be sent anywhere. Nothing in the app changed.", icon: 'share' });
       return;
     }
     await Sharing.shareAsync(uri, { mimeType: mime, dialogTitle: filename });
@@ -576,8 +577,8 @@ export default function ProfileScreen() {
       }
       const stamp = localDateStr();
       await shareFile(`dosrai_protocols_${stamp}.csv`, rows.join('\n'), 'text/csv');
-    } catch (e) {
-      Alert.alert('Export failed', e instanceof Error ? e.message : 'Unknown error');
+    } catch {
+      notice({ title: "Export didn't finish", body: 'Nothing was lost: your data is still on this phone. Try again, and if it keeps failing, restart the app.', icon: 'upload', warn: true, action: { label: 'Try again', onPress: () => void exportProtocolsCsv() } });
     } finally {
       setExportBusy(null);
     }
@@ -608,8 +609,8 @@ export default function ProfileScreen() {
         JSON.stringify(payload, null, 2),
         'application/json',
       );
-    } catch (e) {
-      Alert.alert('Export failed', e instanceof Error ? e.message : 'Unknown error');
+    } catch {
+      notice({ title: "Export didn't finish", body: 'Nothing was lost: your data is still on this phone. Try again, and if it keeps failing, restart the app.', icon: 'upload', warn: true, action: { label: 'Try again', onPress: () => void exportLogsJson() } });
     } finally {
       setExportBusy(null);
     }
