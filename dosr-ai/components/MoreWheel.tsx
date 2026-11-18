@@ -25,6 +25,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { MOTION } from '../lib/motion';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Pressable } from './Pressable';
 import Animated, {
@@ -78,12 +79,12 @@ export const SVG_C = SVG / 2; // canvas centre (== wheel centre in local coords)
 // mid-angle and scales up, springing into place. Tight + snappy for response.
 const POP = 14; // outward travel in px
 const POP_SCALE = 0.08; // extra scale at full pop
-const POP_SPRING = { damping: 12, stiffness: 260, mass: 0.5 } as const;
+const POP_SPRING = MOTION.character.wheelPop;
 
 // Open/close springs. The dial "peeks" up into place on touch and springs back
 // down on release, so even an instant tap gets visible feedback.
-const OPEN_SPRING = { damping: 16, stiffness: 340, mass: 0.6 } as const;
-const CLOSE_SPRING = { damping: 22, stiffness: 300, mass: 0.55 } as const;
+const OPEN_SPRING = MOTION.character.wheelOpen;
+const CLOSE_SPRING = MOTION.character.wheelClose;
 const PEEK_LIFT = 14; // px the dial rises through as it opens
 // Hard backstop for the unmount: if the close spring is interrupted and never
 // reports completion, this still tears the overlay down.

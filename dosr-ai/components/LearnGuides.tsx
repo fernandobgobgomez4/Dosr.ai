@@ -6,6 +6,7 @@
 // the protocol/template system, so rendering it cannot run any gated code.
 // Content lives in lib/learnGuides.ts.
 import React, { useMemo, useState } from 'react';
+import { MOTION } from '../lib/motion';
 import { ScrollView, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -202,7 +203,7 @@ export function GuideDetail({ guide, onBack }: { guide: LearnGuide; onBack: () =
         </Pressable>
 
         <Animated.View
-          entering={FadeIn.duration(240)}
+          entering={FadeIn.duration(MOTION.duration.nav)}
           style={{
             backgroundColor: colors.cardHi,
             borderWidth: 1,
@@ -241,7 +242,7 @@ export function GuideDetail({ guide, onBack }: { guide: LearnGuide; onBack: () =
         </Animated.View>
 
         <Animated.View
-          entering={FadeInDown.duration(320).delay(60)}
+          entering={FadeInDown.duration(MOTION.duration.base).delay(60)}
           style={{
             backgroundColor: colors.card,
             ...CARD_DEPTH,
@@ -283,7 +284,7 @@ export function LearnGuides() {
         showsVerticalScrollIndicator={false}
       >
         {/* Title */}
-        <Animated.View entering={FadeInDown.duration(360)}>
+        <Animated.View entering={FadeInDown.duration(MOTION.duration.base)}>
           <Text
             style={{
               fontSize: 11,
@@ -312,13 +313,13 @@ export function LearnGuides() {
         </Animated.View>
 
         {/* Disclaimer — visible before any guide is opened */}
-        <Animated.View entering={FadeInDown.duration(360).delay(55)}>
+        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(55)}>
           <DisclaimerNote />
         </Animated.View>
 
         {/* Category filter strip */}
         <Animated.View
-          entering={FadeInDown.duration(360).delay(110)}
+          entering={FadeInDown.duration(MOTION.duration.base).delay(110)}
           style={{ marginHorizontal: -16 }}
         >
           <ScrollView
@@ -356,7 +357,7 @@ export function LearnGuides() {
         {list.map((g, i) => {
           const meta = catMeta(g.category, colors);
           return (
-            <Animated.View key={g.id} entering={FadeInDown.duration(340).delay(165 + i * 40)}>
+            <Animated.View key={g.id} entering={FadeInDown.duration(MOTION.duration.base).delay(165 + i * 40)}>
               <Pressable
                 onPress={() => {
                   haptic('light');

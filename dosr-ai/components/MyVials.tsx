@@ -4,6 +4,8 @@
 // next restock. Tap a vial for its detail sheet; "Log a dose" opens the app's
 // real Log Dose (components/LogModal), which takes the dose from the vial.
 import React, { useMemo, useState } from 'react';
+import { MOTION } from '../lib/motion';
+import { sprung } from '../lib/motionAnims';
 import { Modal, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
@@ -123,7 +125,7 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
   return (
     <View style={{ gap: 12 }}>
       {/* The big number: the next restock */}
-      <Animated.View entering={FadeInDown.duration(260)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
+      <Animated.View entering={FadeInDown.duration(MOTION.duration.nav)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
         <View style={{ flex: 1 }}>
           {urgent && urgent.r.status === 'red' ? (
             <Text style={{ fontFamily: fonts.mono, fontSize: 52, color: colors.red, letterSpacing: -2 }}>Out</Text>
@@ -168,7 +170,7 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
               <View key={c} style={{ alignItems: 'center' }}>
                 <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, paddingHorizontal: 4 }}>
                   {order.map((v, i) => (
-                    <Animated.View key={v.id} entering={FadeInDown.delay(80 * (gi + i)).springify().damping(16)}>
+                    <Animated.View key={v.id} entering={sprung(FadeInDown.delay(80 * (gi + i)).springify(), MOTION.spring.snappy)}>
                       <Pressable
                         onPress={() => {
                           haptic('light');

@@ -6,6 +6,7 @@
 // unit) and add-on. Total = pin × step + add-on, where add-on is the sum of the
 // add-on plates switched on (each is its own toggle, so both can be on).
 import React, { useEffect } from 'react';
+import { MOTION } from '../../lib/motion';
 import { Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -77,7 +78,7 @@ function StackPlate({ index, on, isPin, label, accent, accentHi, h, pitch }: {
 }) {
   const lift = useSharedValue(on ? -LIFT : 0);
   useEffect(() => {
-    lift.value = withSpring(on ? -LIFT : 0, { damping: 11, stiffness: 260, mass: 0.6 });
+    lift.value = withSpring(on ? -LIFT : 0, MOTION.character.pin);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on]);
   const style = useAnimatedStyle(() => ({ transform: [{ translateY: lift.value }] }));

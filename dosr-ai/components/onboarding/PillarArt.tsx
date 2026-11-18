@@ -4,6 +4,7 @@
 // drop (protein accent, carbs amber, fat violet, as on Today), and the syringe
 // fills to the mark (SyringeBody's look).
 import React, { useEffect } from 'react';
+import { MOTION } from '../../lib/motion';
 import { View } from 'react-native';
 import Animated, {
   useAnimatedProps,
@@ -37,7 +38,7 @@ function Barbell({ on }: { on: boolean }) {
   const { colors } = useTheme();
   const p = useSharedValue(on ? 1 : 0);
   useEffect(() => {
-    p.value = on ? withSpring(1, { damping: 9, stiffness: 160 }) : withTiming(0, { duration: 250 });
+    p.value = on ? withSpring(1, MOTION.character.pillar) : withTiming(0, { duration: 250 });
   }, [on, p]);
   const left = useAnimatedStyle(() => ({ transform: [{ translateX: -26 * (1 - p.value) }] }));
   const right = useAnimatedStyle(() => ({ transform: [{ translateX: 26 * (1 - p.value) }] }));

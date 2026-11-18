@@ -6,6 +6,7 @@
 //   UndoHost — the Undo toast: bottom, above the tab bar where the thumb already is, a ring that
 //     drains over 5 s. Non-modal, so the screen stays usable.
 import React, { useEffect } from 'react';
+import { MOTION } from '../lib/motion';
 import { AccessibilityInfo, Modal, Text, View } from 'react-native';
 import Animated, { Easing, FadeInDown, FadeOutDown, SlideInDown, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -55,7 +56,7 @@ function DialogSheet({ kind, opts }: { kind: 'confirm' | 'notice'; opts: Confirm
     <Modal visible transparent animationType="fade" onRequestClose={closeDialog} statusBarTranslucent>
       <SheetRoot>
         <Pressable feel="none" onPress={closeDialog} accessibilityLabel="Close" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' }}>
-          <Animated.View entering={SlideInDown.duration(300).easing(EASE)} style={drag.style}>
+          <Animated.View entering={SlideInDown.duration(MOTION.duration.base).easing(EASE)} style={drag.style}>
             <Pressable
               feel="none"
               onPress={(e) => e.stopPropagation()}
@@ -160,8 +161,8 @@ function UndoToast({ label }: { label: string }) {
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 84, alignItems: 'center' }}>
       <Animated.View
-        entering={FadeInDown.duration(260).easing(EASE)}
-        exiting={FadeOutDown.duration(180)}
+        entering={FadeInDown.duration(MOTION.duration.nav).easing(EASE)}
+        exiting={FadeOutDown.duration(MOTION.duration.fast)}
         accessibilityLiveRegion="polite"
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7, paddingLeft: 10, paddingRight: 7, borderRadius: 999, backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.borderHi }}
       >

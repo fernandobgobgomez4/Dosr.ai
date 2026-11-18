@@ -107,6 +107,11 @@ export const TYPE = {
 // Spacing scale — pick from these instead of inventing one-off gaps.
 export const SPACE = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const;
 
+// Corner shapes (Fernando 11-18): four shapes plus one for sheet tops. Bars and dots under 6 px
+// keep their own geometry. The existing ~1,500 radii move onto these in the 1.0.7 sweep;
+// scripts/gate.mjs blocks any NEW radius that isn't one of them.
+export const RADIUS = { sm: 6, md: 11, lg: 16, sheet: 22, pill: 999 } as const;
+
 // Category color tags — used by the compound library and protocol cards.
 export const CAT_COLOR: Record<string, string> = {
   healing: C.em, gut: C.em, tendon: C.em,

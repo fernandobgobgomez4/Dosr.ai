@@ -4,6 +4,7 @@
 // sections. Ported fresh from the web build's NutritionScreen (App.jsx.txt:9905)
 // plus its NutritionWaterCard, AddFoodModal and GoalsModal.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { listLayout } from '../../lib/motionAnims';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -15,7 +16,7 @@ import {
 import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
-import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { lookupBarcodeFood, searchFoodDatabase } from '../../lib/foodSearch';
 import { useRouter } from 'expo-router';
@@ -1618,7 +1619,7 @@ export function ClassicNutritionScreen() {
 
         {/* Day navigator */}
         <Animated.View
-          entering={FadeInDown.duration(360).delay(0)}
+          entering={FadeInDown.duration(MOTION.duration.base).delay(0)}
           style={{
             backgroundColor: colors.card,
             ...CARD_DEPTH,
@@ -1691,7 +1692,7 @@ export function ClassicNutritionScreen() {
 
         {/* Hero ring + macros */}
         <Animated.View
-          entering={FadeInDown.duration(360).delay(55)}
+          entering={FadeInDown.duration(MOTION.duration.base).delay(55)}
           style={{
             backgroundColor: colors.cardHi,
             borderWidth: 1,
@@ -1741,12 +1742,12 @@ export function ClassicNutritionScreen() {
         </Animated.View>
 
         {/* Water */}
-        <Animated.View entering={FadeInDown.duration(360).delay(110)}>
+        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(110)}>
           <WaterCard water={water} addWater={addWater} goal={goals.water || 8} />
         </Animated.View>
 
         {/* Meals */}
-        <Animated.View entering={FadeInDown.duration(360).delay(165)} style={{ gap: 12 }}>
+        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(165)} style={{ gap: 12 }}>
           <Text
             style={{
               fontSize: 10,
@@ -1845,7 +1846,7 @@ export function ClassicNutritionScreen() {
                         key={item.id}
                         entering={FadeInDown.duration(MOTION.duration.base)}
                         exiting={FadeOut.duration(MOTION.duration.fast)}
-                        layout={LinearTransition.springify()}
+                        layout={listLayout()}
                         style={{
                           flexDirection: 'row',
                           justifyContent: 'space-between',

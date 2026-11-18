@@ -4,6 +4,7 @@
 // The dose-logging flow, its celebrations and the tour targets (streak, Log
 // Dose, Stacks) are unchanged.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MOTION } from '../../lib/motion';
 import { Platform, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -611,7 +612,7 @@ export default function HomeScreen() {
             unverified email; auto-clears once verified. */}
         <VerifyEmailBanner />
 
-        <Animated.View entering={FadeInDown.duration(360)}>
+        <Animated.View entering={FadeInDown.duration(MOTION.duration.base)}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>
             {dayName} · {greeting.toLowerCase()}
           </Text>

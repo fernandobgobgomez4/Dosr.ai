@@ -3,6 +3,7 @@
 // and every entry there can be edited or removed. Ported fresh from the web build's SiteTrackerScreen
 // (App.jsx.txt:12357) plus BodyMap, SelectedSiteCard and SiteLogModal.
 import React, { useMemo, useState } from 'react';
+import { MOTION } from '../../lib/motion';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -1155,7 +1156,7 @@ export default function SiteTrackerScreen() {
               />
               {adjusting && (
                 <Animated.View
-                  entering={FadeIn.duration(160)}
+                  entering={FadeIn.duration(MOTION.duration.fast)}
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',

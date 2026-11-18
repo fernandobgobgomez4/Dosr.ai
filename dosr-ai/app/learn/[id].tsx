@@ -3,6 +3,8 @@
 // lesson read, and when the lesson has an action it's a real button (decision
 // 03): pressing it counts as "did it" and takes the user to the screen.
 import React, { useEffect, useState } from 'react';
+import { MOTION } from '../../lib/motion';
+import { sprung } from '../../lib/motionAnims';
 import { ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -89,7 +91,7 @@ export default function LessonScreen() {
             {path?.title ?? 'Learn'} · {lesson.title}
           </Text>
           {i === 0 ? (
-            <Animated.View entering={FadeIn.duration(200)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Animated.View entering={FadeIn.duration(MOTION.duration.fast)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <EvidenceBadge evidence={lesson.evidence} />
               <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>
                 {lesson.minutes} min · {cards.length} cards
@@ -99,10 +101,10 @@ export default function LessonScreen() {
         </View>
 
         {atEnd ? (
-          <Animated.View key="end" entering={FadeInDown.duration(260)} style={{ gap: 18, flex: 1 }}>
+          <Animated.View key="end" entering={FadeInDown.duration(MOTION.duration.nav)} style={{ gap: 18, flex: 1 }}>
             <View style={{ alignItems: 'center', gap: 10, paddingTop: 16 }}>
               <Animated.View
-                entering={ZoomIn.springify().damping(12)}
+                entering={sprung(ZoomIn.springify(), MOTION.spring.pop)}
                 style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center' }}
               >
                 <Icon name="check" size={26} color="#000" strokeWidth={3} />
@@ -124,7 +126,7 @@ export default function LessonScreen() {
             )}
           </Animated.View>
         ) : (
-          <Animated.View key={i} entering={FadeIn.duration(220)} style={{ gap: 18 }}>
+          <Animated.View key={i} entering={FadeIn.duration(MOTION.duration.nav)} style={{ gap: 18 }}>
             <CurrentLesson.Provider value={lesson.id}>
               <Card card={cards[i]} />
             </CurrentLesson.Provider>

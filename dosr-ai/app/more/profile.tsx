@@ -14,6 +14,7 @@
 //   - Export buttons are visual only — wired to // TODO (no file APIs added).
 //   - Edit + Retake-tutorial buttons are wired to // TODO (modals built later).
 import React, { useEffect, useState } from 'react';
+import { MOTION } from '../../lib/motion';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -863,7 +864,7 @@ export default function ProfileScreen() {
 
         {/* Profile card */}
         <Animated.View
-          entering={FadeInDown.duration(360).delay(0)}
+          entering={FadeInDown.duration(MOTION.duration.base).delay(0)}
           style={{
             backgroundColor: colors.card,
             ...CARD_DEPTH,
@@ -1020,7 +1021,7 @@ export default function ProfileScreen() {
         <InviteCard delay={30} />
 
         {/* Achievements — 3x2 streak tier grid */}
-        <Animated.View entering={FadeInDown.duration(360).delay(55)} style={card}>
+        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(55)} style={card}>
           <SectionLabel text="Achievements" colors={colors} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {badges.map((b) => (
@@ -1066,7 +1067,7 @@ export default function ProfileScreen() {
         </Animated.View>
 
         {/* Notifications */}
-        <Animated.View entering={FadeInDown.duration(360).delay(110)} style={card}>
+        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(110)} style={card}>
           <SectionLabel text="Notifications" colors={colors} />
           {NOTIF.map((x, i) => (
             <View
@@ -1098,7 +1099,7 @@ export default function ProfileScreen() {
 
         {/* Data — both export buttons write a file and open the share sheet
             via expo-sharing. */}
-        <Animated.View entering={FadeInDown.duration(360).delay(165)} style={card}>
+        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(165)} style={card}>
           <SectionLabel text="Your data" colors={colors} />
           {/* The privacy promise (competitor research #6, 11-03): this audience logs
               sensitive compounds, and rival trackers headline privacy. Every line
@@ -1163,7 +1164,7 @@ export default function ProfileScreen() {
         </Animated.View>
 
         {/* Retake tutorial — restarts the TourOverlay spotlight tour. */}
-        <Animated.View entering={FadeInDown.duration(360).delay(220)}>
+        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(220)}>
           <Pressable
             onPress={() => tutorial.start()}
             style={{
@@ -1189,7 +1190,7 @@ export default function ProfileScreen() {
         </Animated.View>
 
         {/* Sign out */}
-        <Animated.View entering={FadeInDown.duration(360).delay(275)}>
+        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(275)}>
           <Pressable
             onPress={() => {
               haptic('light');

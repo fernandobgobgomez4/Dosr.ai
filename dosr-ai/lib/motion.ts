@@ -15,6 +15,7 @@ export const MOTION = {
     base: 320, // standard transitions, entrances
     slow: 520, // deliberate reveals
     count: 600, // number count-ups
+    page: 380, // one page sliding to the next inside a flow (Pro welcome)
   },
   // Springs.
   spring: {
@@ -24,6 +25,33 @@ export const MOTION = {
     pop: { damping: 9, stiffness: 260, mass: 0.5 },
     // Gentle settle — for soft, slow-moving elements.
     soft: { damping: 20, stiffness: 180, mass: 0.8 },
+  },
+  // Character springs (Fernando 11-18, "one spring for the whole app"): every everyday UI motion
+  // uses the three above. These are the moments with a personality of their own, in designs he
+  // picked in a lab (onboarding v5, the habit dial + flame 11-07, The Hand 11-09, Gym Mode's
+  // loaders, the panda). They keep the exact values they shipped with, named here so nothing
+  // inlines a new one. Adding to this list is a design decision, not a shortcut.
+  character: {
+    stamp: { damping: 7, stiffness: 220 }, // onboarding DAY 1 stamp slam
+    hop: { damping: 8 }, // onboarding coach hop; habit flame settle
+    peek: { damping: 11 }, // onboarding panda peek
+    watermark: { damping: 14, stiffness: 90 }, // onboarding shutter turning a blade per step
+    pillar: { damping: 9, stiffness: 160 }, // onboarding pillar art lighting up
+    dialSwing: { damping: 7, stiffness: 160 }, // habit dial needle ("rev and die")
+    wobble: { damping: 6 }, // habit dial + flame overshoot
+    flameGrow: { damping: 7, stiffness: 120 }, // habit flame growing in
+    mascot: { damping: 6, stiffness: 220, mass: 0.5 }, // mascot + streak flame bounce
+    panda: { damping: 11, stiffness: 160 }, // panda settle
+    handSettle: { damping: 12 }, // The Hand: a card landing after its lift
+    handDeal: { damping: 9 }, // The Hand: a card dealt / flipped
+    handBanner: { damping: 10, stiffness: 140 }, // The Hand: day-done banner
+    handRise: { damping: 13, stiffness: 160 }, // The Hand: rising in
+    plate: { damping: 9, stiffness: 170, mass: 0.7 }, // dumbbell loader weight swap
+    pin: { damping: 11, stiffness: 260, mass: 0.6 }, // machine stack pin lift
+    wheelPop: { damping: 12, stiffness: 260, mass: 0.5 }, // shutter More wheel: items popping out (lab 10-28)
+    wheelOpen: { damping: 16, stiffness: 340, mass: 0.6 }, // shutter More wheel opening
+    wheelClose: { damping: 22, stiffness: 300, mass: 0.55 }, // shutter More wheel closing
+    sheetSnap: { damping: 20, stiffness: 240 }, // a sheet springing back after a short drag (SheetDrag)
   },
   // Stagger step (ms) for entrance reveals; cap total so screens never feel slow.
   stagger: 55,

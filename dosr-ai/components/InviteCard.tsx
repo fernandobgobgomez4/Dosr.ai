@@ -7,6 +7,7 @@
 // also gets a "Have a friend's code?" field for its first 3 days.
 // No idle animation: nothing here loops.
 import React, { useCallback, useState } from 'react';
+import { MOTION } from '../lib/motion';
 import {
   Text,
   View,
@@ -131,7 +132,7 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
 
   return (
     <Animated.View
-      entering={FadeInDown.duration(360).delay(delay)}
+      entering={FadeInDown.duration(MOTION.duration.base).delay(delay)}
       style={{
         backgroundColor: colors.card,
         ...CARD_DEPTH,

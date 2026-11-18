@@ -17,6 +17,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { MOTION } from '../lib/motion';
+import { sprung } from '../lib/motionAnims';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import Animated, {
@@ -276,8 +278,8 @@ function BigMoment({ item, onDone }: { item: QueuedEvent; onDone: () => void }) 
   const ring = useSharedValue(0);
   useEffect(() => {
     if (reduced) return;
-    rise.value = withSpring(1, { damping: 9, stiffness: 140, mass: 0.7 });
-    title.value = withDelay(180, withSpring(1, { damping: 8, stiffness: 160, mass: 0.6 }));
+    rise.value = withSpring(1, MOTION.spring.pop);
+    title.value = withDelay(180, withSpring(1, MOTION.spring.pop));
     ring.value = withDelay(260, withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic) }));
   }, [reduced, rise, title, ring]);
   const pandaStyle = useAnimatedStyle(() => ({
@@ -296,7 +298,7 @@ function BigMoment({ item, onDone }: { item: QueuedEvent; onDone: () => void }) 
   return (
     <Animated.View entering={FadeIn} style={[styles.modalBackdrop, { backgroundColor: 'rgba(0,0,0,0.88)' }]}>
       <Animated.View
-        entering={reduced ? FadeIn : ZoomIn.springify().damping(12).stiffness(140)}
+        entering={reduced ? FadeIn : sprung(ZoomIn.springify(), MOTION.spring.pop)}
         style={[styles.bigCard, { backgroundColor: colors.surface, borderColor: colors.emLine }]}
       >
         <View style={styles.confettiAnchor} pointerEvents="none">

@@ -1,6 +1,7 @@
 // Launch splash — animated brand mark shown over the app on cold start,
 // fading out once the root layout is ready. Pure on-device animation.
 import React, { useEffect } from 'react';
+import { MOTION } from '../lib/motion';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
@@ -34,7 +35,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
   }));
 
   return (
-    <Animated.View style={styles.root} exiting={FadeOut.duration(350)}>
+    <Animated.View style={styles.root} exiting={FadeOut.duration(MOTION.duration.base)}>
       <Animated.View style={[styles.center, markStyle]}>
         <DosrLogo size={88} />
         <View style={{ height: 14 }} />

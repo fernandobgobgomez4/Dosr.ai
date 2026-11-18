@@ -11,6 +11,7 @@
 // that was tapped from and slides it over. Only a fresh tap does this; opening
 // the page later never animates (the memory expires and is used once).
 import React, { useEffect, useState } from 'react';
+import { MOTION } from '../lib/motion';
 import { Text, View, type LayoutChangeEvent } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -24,7 +25,7 @@ import { CARD_DEPTH } from '../lib/depth';
 export type SplitOption<T extends string> = { id: T; label: string; icon: IconName };
 
 const PAD = 4;
-const SLIDE = { damping: 16, stiffness: 260, mass: 0.6 };
+const SLIDE = MOTION.spring.snappy;
 const TAP_FRESH_MS = 1500;
 const lastTap = new Map<string, { from: number; at: number }>();
 

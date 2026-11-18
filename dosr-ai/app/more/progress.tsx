@@ -3,6 +3,7 @@
 // Ported fresh from the web build's ProgressScreen (App.jsx.txt:16782) plus
 // its RepMaxCalc, LogLiftModal and CustomExerciseModal.
 import React, { useState } from 'react';
+import { listLayout } from '../../lib/motionAnims';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -17,7 +18,6 @@ import Animated, {
   FadeIn,
   FadeInDown,
   FadeOut,
-  LinearTransition,
   runOnJS,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -284,7 +284,7 @@ function RepMaxCalc({ weightUnit }: { weightUnit: string }) {
 
       {open && (
         <Animated.View
-          entering={FadeIn.duration(240)}
+          entering={FadeIn.duration(MOTION.duration.nav)}
           style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 10 }}
         >
           {/* Inputs */}
@@ -905,12 +905,12 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
         </View>
         )}
 
-        <Animated.View key={tab} entering={FadeIn.duration(280)} style={{ gap: 12 }}>
+        <Animated.View key={tab} entering={FadeIn.duration(MOTION.duration.nav)} style={{ gap: 12 }}>
           {tab === 'body' && (
             <>
               {/* Weight hero card */}
               <Animated.View
-                entering={FadeInDown.duration(360).delay(0)}
+                entering={FadeInDown.duration(MOTION.duration.base).delay(0)}
                 style={{
                   backgroundColor: colors.cardHi,
                   borderWidth: 1,
@@ -1065,7 +1065,7 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
               </Animated.View>
 
               {/* Progress photos */}
-              <Animated.View entering={FadeInDown.duration(360).delay(55)}>
+              <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(55)}>
                 {/* Centered per user request (web is a left/right row). */}
                 <View style={{ alignItems: 'center', marginBottom: 7 }}>
                   <Text
@@ -1179,7 +1179,7 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
                         key={p.id}
                         entering={FadeInDown.duration(MOTION.duration.base)}
                         exiting={FadeOut.duration(MOTION.duration.fast)}
-                        layout={LinearTransition.springify()}
+                        layout={listLayout()}
                         style={{
                           width: '48.5%',
                           backgroundColor: colors.card,
@@ -1312,7 +1312,7 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
           {tab === 'lifts' && (
             <>
               {/* This week: volume, the training calendar, streak, latest PR */}
-              <Animated.View entering={FadeInDown.duration(360).delay(0)}>
+              <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(0)}>
                 <ThisWeekHero
                   sessions={liftSessions}
                   exercises={allLiftExercises}
@@ -1323,7 +1323,7 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
               </Animated.View>
 
               {/* Log session CTA */}
-              <Animated.View entering={FadeInDown.duration(360).delay(55)}>
+              <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(55)}>
                 <Pressable
                   onPress={() => {
                     haptic('light');
@@ -1349,7 +1349,7 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
               </Animated.View>
 
               {/* Tracked lifts: three most recent, opens the full list */}
-              <Animated.View entering={FadeInDown.duration(360).delay(110)}>
+              <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(110)}>
                 <TrackedPreviewCard
                   sessions={liftSessions}
                   exercises={allLiftExercises}
@@ -1358,13 +1358,13 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
                 />
               </Animated.View>
 
-              <Animated.View entering={FadeInDown.duration(360).delay(165)}>
+              <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(165)}>
                 <RepMaxCalc weightUnit={weightUnit} />
               </Animated.View>
 
               {/* Recent sessions */}
               {liftSessions.length > 0 && (
-                <Animated.View entering={FadeInDown.duration(360).delay(220)}>
+                <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(220)}>
                   <Text style={[kicker, { marginBottom: 7, textAlign: 'center' }]}>Recent sessions</Text>
                   <View style={{ gap: 5 }}>
                     {[...liftSessions]
@@ -1381,7 +1381,7 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
                             key={s.id}
                             entering={FadeInDown.duration(MOTION.duration.base)}
                             exiting={FadeOut.duration(MOTION.duration.fast)}
-                            layout={LinearTransition.springify()}
+                            layout={listLayout()}
                             style={{
                               backgroundColor: colors.card,
                               borderWidth: 1,

@@ -52,9 +52,12 @@ blocking += tscErr.length;
 
 // 2. ESLint on the checked code files only (26 old hook errors in social/message stay out of a diff's way).
 if (code.length) {
-  const es = spawnSync('npx', ['eslint', '-f', 'json', ...code], { encoding: 'utf8', shell: true, maxBuffer: 64 << 20 });
-  let report;
-  try { report = JSON.parse(es.stdout); } catch { fail(`GATE ERROR: eslint crashed (exit ${es.status}):\n${(es.stdout + es.stderr).slice(0, 800)}`); }
+  // In chunks: Windows caps a command line near 8 KB, and a whole-app audit lists 300+ files.
+  let report = [];
+  for (let i = 0; i < code.length; i += 60) {
+    const es = spawnSync('npx', ['eslint', '-f', 'json', ...code.slice(i, i + 60)], { encoding: 'utf8', shell: true, maxBuffer: 64 << 20 });
+    try { report = report.concat(JSON.parse(es.stdout)); } catch { fail(`GATE ERROR: eslint crashed (exit ${es.status}):\n${(es.stdout + es.stderr).slice(0, 800)}`); }
+  }
   const lines = [], errs = [];
   for (const r of report) for (const m of r.messages) {
     const f = rel(r.filePath.replace(/\\/g, '/').replace(/^.*?\/dosr-ai\//, 'dosr-ai/'));
@@ -80,13 +83,27 @@ const RULES = [
   { id: 'console-log', block: false, re: /console\.log\(/, why: 'debug log left in' },
   { id: 'doctor-word', block: true, re: /\b(doc|doctor)\b/i, why: 'the coach never says doc/doctor (check it is user-facing copy)', only: /\.(tsx|ts)$/, skip: /docs\// },
   { id: 'social-flag', block: true, re: /SOCIAL_ENABLED\s*=\s*true/, why: 'SOCIAL_ENABLED stays false (Apple 1.2)' },
+  // Tokens (Fernando 11-18: motion now, corners/spacing/type swept in 1.0.7). NEW code uses them.
+  // Any spring number written outside lib/motion*: an inline config, a local const, a builder call
+  // (.damping(12)), or Reanimated 4's dampingRatio. 'mass' needs a number so data like { mass: kg } passes.
+  { id: 'inline-spring', block: true, re: /\b(?:damping|stiffness|dampingRatio)\s*[:(]\s*[\d.]|\bmass\s*[:(]\s*0?\.\d/, why: 'springs come from lib/motion.ts MOTION.spring.* (or a named MOTION.character.*); builders via lib/motionAnims sprung()', skip: /lib\/motion/ },
+  // A plain number only (12 * scale or size / 2 is geometry, not a corner choice). 999 = pill.
+  { id: 'radius', block: true, re: /[bB]order(?:Top|Bottom)?(?:Left|Right|Start|End)?Radius:\s*(\d+(?:\.\d+)?)\s*(?=[,}\n]|$)/, test: (m) => { const v = +m[1]; return v > 5 && v !== 999 && ![6, 11, 16, 22].includes(v); }, why: 'corners are RADIUS.sm 6 · md 11 · lg 16 · sheet 22 · pill 999 (lib/theme.ts); under 6 is bar/dot geometry' },
+  { id: 'fade-ms', block: true, re: /\.duration\((\d+)\)/, test: (m) => !/Keyframe/.test(m.input) && ![160, 230, 320, 380, 520, 600].includes(+m[1]), why: 'enter/exit animations use MOTION.duration (fast 160 · nav 230 · base 320 · page 380 · slow 520)' },
+  { id: 'spacing', block: false, re: /\b(?:padding|margin)(?:Horizontal|Vertical|Top|Bottom|Left|Right)?:\s*(\d+(?:\.\d+)?)\b|\b[gG]ap:\s*(\d+(?:\.\d+)?)\b/, test: (m) => ![0, 4, 8, 12, 16, 24].includes(+(m[1] ?? m[2])), why: 'spacing is SPACE 4/8/12/16/24 (the 1.0.7 sweep moves the rest)' },
+  { id: 'font-size', block: false, re: /\bfontSize:\s*(\d+(?:\.\d+)?)\b/, why: 'text uses a TYPE role (lib/theme.ts) where one fits' },
 ];
 const hits = [];
 const scanLine = (f, n, text) => {
   for (const r of RULES) {
     if (r.skip?.test(f) || (r.only && !r.only.test(f))) continue;
-    const m = text.match(r.re);
-    if (m) hits.push({ r, at: `${f}:${n}`, text: text.trim().slice(0, 110), match: m[0] });
+    // Every value on the line, not just the first ("padding: 16, gap: 18").
+    const re = new RegExp(r.re.source, r.re.flags.includes('g') ? r.re.flags : r.re.flags + 'g');
+    for (const m of text.matchAll(re)) {
+      if (r.test && !r.test(m)) continue;
+      hits.push({ r, at: `${f}:${n}`, text: text.trim().slice(0, 110), match: m[0] });
+      break;
+    }
   }
 };
 if (!audit) {

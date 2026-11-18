@@ -12,6 +12,8 @@
 // hand waves through the cards. Changes made on another screen play when Home
 // is next in focus. Low Power Mode / Reduce Motion keep the flip, drop the rest.
 import React, { useEffect, useRef, useState } from 'react';
+import { MOTION } from '../../lib/motion';
+import { sprung } from '../../lib/motionAnims';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
@@ -198,8 +200,8 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
       haptic('success');
       flip.value = withTiming(1, { duration: 600, easing: Easing.bezier(0.3, 1.3, 0.5, 1) });
       if (!calm) {
-        lift.value = withSequence(withTiming(-22, { duration: 260 }), withTiming(-16, { duration: 360 }), withSpring(0, { damping: 12 }));
-        scale.value = withSequence(withTiming(1.16, { duration: 260 }), withTiming(1.12, { duration: 360 }), withSpring(1, { damping: 12 }));
+        lift.value = withSequence(withTiming(-22, { duration: 260 }), withTiming(-16, { duration: 360 }), withSpring(0, MOTION.character.handSettle));
+        scale.value = withSequence(withTiming(1.16, { duration: 260 }), withTiming(1.12, { duration: 360 }), withSpring(1, MOTION.character.handSettle));
         shine.value = -1;
         shine.value = withDelay(350, withTiming(1, { duration: 800 }));
         setTimeout(() => setBurst((b) => b + 1), 260);
@@ -216,7 +218,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
   useEffect(() => {
     if (!royalWave || calm) return;
     const delay = 500 + index * 120;
-    lift.value = withDelay(delay, withSequence(withTiming(-16, { duration: 240 }), withSpring(0, { damping: 9 })));
+    lift.value = withDelay(delay, withSequence(withTiming(-16, { duration: 240 }), withSpring(0, MOTION.character.handDeal)));
     shine.value = -1;
     shine.value = withDelay(delay, withTiming(1, { duration: 800 }));
     const t = setTimeout(() => setBurst((b) => b + 1), delay);
@@ -304,7 +306,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
                 const on = i < shownFilled;
                 const pop = on && popFrom != null && i >= popFrom;
                 return (
-                  <Animated.View key={`${i}${on ? 'f' : 'e'}`} entering={pop && !calm ? ZoomIn.springify().damping(9) : undefined}>
+                  <Animated.View key={`${i}${on ? 'f' : 'e'}`} entering={pop && !calm ? sprung(ZoomIn.springify(), MOTION.character.handDeal) : undefined}>
                     <Pip k={part.key} size={pipSize} filled={on} color={color} />
                   </Animated.View>
                 );
@@ -403,7 +405,7 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
         setTimeout(() => haptic('heavy'), 820);
       }
       banner.value = 0;
-      banner.value = withDelay(calm ? 0 : 650, withSpring(1, { damping: 10, stiffness: 140 }));
+      banner.value = withDelay(calm ? 0 : 650, withSpring(1, MOTION.character.handBanner));
     } else if (!royal) {
       banner.value = withTiming(0, { duration: 200 });
     }
@@ -476,7 +478,7 @@ export function PlayedCard({ part, rect }: { part: HandPart; rect: CardRect }) {
   const color = handColors(accentKey)[part.key];
   const rise = useSharedValue(0);
   useEffect(() => {
-    rise.value = withSpring(1, { damping: 13, stiffness: 160 });
+    rise.value = withSpring(1, MOTION.character.handRise);
   }, [rise]);
   const style = useAnimatedStyle(() => ({
     transform: [{ translateY: -18 * rise.value }, { scale: 1 + 0.08 * rise.value }],

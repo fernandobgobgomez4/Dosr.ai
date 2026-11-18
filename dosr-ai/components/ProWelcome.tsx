@@ -17,6 +17,7 @@
 // Shown once per purchase: RootPaywall (app/_layout.tsx) presents it when
 // the entitlement flips to Pro while a paywall is open.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { MOTION } from '../lib/motion';
 import { Modal, Platform, ScrollView, Text, View, useWindowDimensions, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
@@ -196,11 +197,11 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
     onClose();
   };
 
-  const enter = (ms: number) => (reduced ? undefined : FadeInDown.delay(ms).duration(360).easing(EASE_OUT));
-  const slideIn = screen === 'pro' ? undefined : reduced ? FadeIn.duration(200) : (dir === 1 ? SlideInRight : SlideInLeft).duration(380).easing(EASE_OUT);
+  const enter = (ms: number) => (reduced ? undefined : FadeInDown.delay(ms).duration(MOTION.duration.base).easing(EASE_OUT));
+  const slideIn = screen === 'pro' ? undefined : reduced ? FadeIn.duration(MOTION.duration.fast) : (dir === 1 ? SlideInRight : SlideInLeft).duration(MOTION.duration.page).easing(EASE_OUT);
   // No exit slide on web: reanimated's web layout animations throw when the
   // leaving screen's node is gone before the animation cleans up (dev check).
-  const slideOut = reduced || Platform.OS === 'web' ? undefined : (dir === 1 ? SlideOutLeft : SlideOutRight).duration(380).easing(EASE_OUT);
+  const slideOut = reduced || Platform.OS === 'web' ? undefined : (dir === 1 ? SlideOutLeft : SlideOutRight).duration(MOTION.duration.page).easing(EASE_OUT);
 
   const kicker = { fontSize: 9.5 * k, fontFamily: fonts.mono, fontWeight: '500' as const, letterSpacing: 1.1 * k, color: colors.mutedHi };
   const h2 = { fontSize: 26 * k, fontWeight: '800' as const, fontFamily: fonts.extrabold, letterSpacing: -0.9 * k, lineHeight: 29 * k, color: colors.white };

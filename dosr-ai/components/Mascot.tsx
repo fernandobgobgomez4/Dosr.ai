@@ -22,6 +22,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { MOTION } from '../lib/motion';
 import { Image, Keyboard, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import Animated, {
@@ -540,7 +541,7 @@ export function JarMascot({
   useEffect(() => {
     pop.value = withSequence(
       withTiming(1.12, { duration: 110, easing: Easing.out(Easing.quad) }),
-      withSpring(1, { damping: 6, stiffness: 220, mass: 0.5 }),
+      withSpring(1, MOTION.character.mascot),
     );
   }, [pose, pop]);
 
@@ -821,7 +822,7 @@ export function MascotCorner() {
     <View style={styles.cornerWrap} pointerEvents="box-none">
       <View style={styles.cornerInner}>
         {bubble && (
-          <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(160)}>
+          <Animated.View entering={FadeIn.duration(MOTION.duration.nav)} exiting={FadeOut.duration(MOTION.duration.fast)}>
             <Pressable
               onPress={dismissBubble}
               style={[styles.bubble, { backgroundColor: colors.card, borderColor: colors.emLine }]}

@@ -7,6 +7,7 @@
 // root (usePlateDrop().ghost) so it can float over everything; positions come
 // from the gesture's window coordinates and measure() of the root and plate.
 import React, { useCallback, useRef, useState } from 'react';
+import { MOTION } from '../../lib/motion';
 import { Text, View } from 'react-native';
 import Animated, { measure, runOnJS, useAnimatedRef, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 // The gesture library's ScrollView, so a drag that's started wins over scrolling.
@@ -108,7 +109,7 @@ export function usePlateDrop(onDrop: (food: Food, servings: number) => void) {
   };
 
   const plateStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: withSpring(over.value ? 1.05 : 1, { damping: 14, stiffness: 240 }) }],
+    transform: [{ scale: withSpring(over.value ? 1.05 : 1, MOTION.spring.snappy) }],
     opacity: withTiming(active.value && !over.value ? 0.85 : 1, { duration: 120 }),
   }));
   const ringStyle = useAnimatedStyle(() => ({ opacity: withTiming(over.value ? 1 : active.value ? 0.35 : 0, { duration: 120 }) }));
@@ -123,7 +124,7 @@ function Ghost({ item, x, y, over, root }: { item: TrayItem; x: Num; y: Num; ove
   const style = useAnimatedStyle(() => ({
     left: x.value - root.value.x - GHOST_W / 2,
     top: y.value - root.value.y - GHOST_H - 18, // above the finger, so you can see it
-    transform: [{ scale: withSpring(over.value ? 0.9 : 1.05) }],
+    transform: [{ scale: withSpring(over.value ? 0.9 : 1.05, MOTION.spring.snappy) }],
   }));
   const m = macroOf(dominantMacro(item.food));
   return (

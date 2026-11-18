@@ -11,6 +11,7 @@
 // Rules: down past 110 px or a quick flick closes; anything less springs back.
 // Sideways moves fail the drag, so sliders and swipeable rows keep working.
 import React, { useCallback, useMemo, useRef } from 'react';
+import { MOTION } from '../lib/motion';
 import { View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView, type GestureType } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
@@ -47,7 +48,7 @@ export function useSheetDrag(onClose: () => void): SheetDrag {
           if (done) runOnJS(fire)();
         });
       } else {
-        y.value = withSpring(0, { damping: 20, stiffness: 240 });
+        y.value = withSpring(0, MOTION.character.sheetSnap);
       }
     };
     const grip = Gesture.Pan()

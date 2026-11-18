@@ -2,6 +2,8 @@
 // full-page compound detail view. Both ported fresh from the web build's
 // LibScreen + CompoundDetailView (App.jsx.txt:13354, 13052).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MOTION } from '../../lib/motion';
+import { listLayout } from '../../lib/motionAnims';
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -17,7 +19,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
   FadeIn,
   FadeInDown,
-  LinearTransition,
 } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
@@ -718,7 +719,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         {/* Mechanism — hidden for custom compounds with no recognised mechanism
             type and no user-entered mechanism text. */}
         {showMech && (
-          <Animated.View entering={FadeIn.duration(360).delay(60)}>
+          <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(60)}>
             {sectionHeader('Mechanism', cmcol, 'spark')}
             {mechType && <MechanismAnim type={mechType} accent={cmcol} seed={compound.name} />}
             {detail.mechanism.trim().length > 0 && (
@@ -733,7 +734,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
 
         {/* Typical Dosing — hidden for custom compounds (no catalogued dose). */}
         {showDosing && (
-          <Animated.View entering={FadeIn.duration(360).delay(130)}>
+          <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(130)}>
           {sectionHeader('Typical Dosing', cmcol, 'vial')}
           <View
             style={{
@@ -792,7 +793,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
 
         {/* Benefits — hidden when a custom compound supplies none. */}
         {showBenefits && (
-          <Animated.View entering={FadeIn.duration(360).delay(200)}>
+          <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(200)}>
           {sectionHeader('Benefits', '#10b981', 'check')}
           <View style={{ gap: 5 }}>
             {detail.benefits.map((b, i) => (
@@ -839,7 +840,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
 
         {/* Side Effects — hidden when a custom compound supplies none. */}
         {showSideEffects && (
-          <Animated.View entering={FadeIn.duration(360).delay(270)}>
+          <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(270)}>
           {sectionHeader('Side Effects', '#ef4444', 'warn')}
           <View style={{ gap: 5 }}>
             {detail.sideEffects.map((s, i) => (
@@ -886,7 +887,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
 
         {/* Research — only when present */}
         {detail.studies.length > 0 && (
-          <Animated.View entering={FadeIn.duration(360).delay(340)}>
+          <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(340)}>
             {sectionHeader('Research', cmcol, 'book')}
             <View style={{ gap: 6 }}>
               {detail.studies.map((s, i) => (
@@ -948,7 +949,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         {/* Your side-effect history — only when the user has linked symptoms
             to doses of this compound. Mirrors App.jsx:13229. */}
         {personalHistory && (
-          <Animated.View entering={FadeIn.duration(360).delay(410)}>
+          <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(410)}>
             {sectionHeader('Your side-effect history', '#fbbf24', 'activity')}
             <View style={{ gap: 5 }}>
               {personalHistory.map((r) => {
@@ -1052,7 +1053,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         {/* Custom compound footer — gentle "this is yours" note + delete. Only
             renders for user-created compounds. */}
         {compound.custom && (
-          <Animated.View entering={FadeIn.duration(360).delay(120)} style={{ gap: 11, marginTop: 4 }}>
+          <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(120)} style={{ gap: 11, marginTop: 4 }}>
             <View
               style={{
                 flexDirection: 'row',
@@ -1118,7 +1119,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
       {justAdded && (
         <Animated.View
           pointerEvents="none"
-          entering={FadeIn.duration(280)}
+          entering={FadeIn.duration(MOTION.duration.nav)}
           style={{
             position: 'absolute',
             alignSelf: 'center',
@@ -1662,7 +1663,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
 
               {status === 'sent' ? (
                 <Animated.View
-                  entering={FadeIn.duration(280)}
+                  entering={FadeIn.duration(MOTION.duration.nav)}
                   style={{
                     backgroundColor: colors.card,
                     ...CARD_DEPTH,
@@ -2096,7 +2097,7 @@ export default function LibraryScreen() {
       {switcher}
 
       {/* Search, with + Custom at its end (it used to sit top-right) */}
-      <Animated.View entering={FadeInDown.duration(360).delay(55)} style={{ flexDirection: 'row', gap: 8 }}>
+      <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(55)} style={{ flexDirection: 'row', gap: 8 }}>
         <View style={{ flex: 1, position: 'relative' }}>
         <View
           style={{
@@ -2153,7 +2154,7 @@ export default function LibraryScreen() {
       {/* Category: one centred pill that opens a sheet (11-09, lab option A).
           13 chips filled two rows; the pill says what you're looking at and
           scales as categories are added. */}
-      <Animated.View entering={FadeInDown.duration(360).delay(110)} style={{ alignItems: 'center' }}>
+      <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(110)} style={{ alignItems: 'center' }}>
         {(() => {
           const t = tabs.find((x) => x.id === cat) ?? tabs[0];
           return (
@@ -2178,7 +2179,7 @@ export default function LibraryScreen() {
       </Animated.View>
 
       {/* Result count */}
-      <Animated.View entering={FadeInDown.duration(360).delay(165)}>
+      <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(165)}>
         <Text
           style={{
             fontSize: 10,
@@ -2230,7 +2231,7 @@ export default function LibraryScreen() {
         // created or a filter narrows the list). FlatList recycling makes
         // per-item entering/exiting unreliable, so we use the recycler-safe
         // layout-animation hook instead.
-        itemLayoutAnimation={LinearTransition.springify()}
+        itemLayoutAnimation={listLayout()}
         renderItem={({ item, index }) => {
           const meta = categoryMeta(item.cat);
           const barColor = item.custom ? colors.violet : meta.c;
