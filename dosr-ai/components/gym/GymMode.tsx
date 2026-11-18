@@ -44,7 +44,7 @@ import {
 } from '../../lib/gymSession';
 import { GymLoader, LoaderNote, goStepFor } from './GymLoader';
 import { InSheet } from './InSheet';
-import { useGymActions } from './useGymActions';
+import { canUndoSet, UNDO_SET_MS, useGymActions } from './useGymActions';
 import { SplitSetupSheet } from './SplitSetup';
 
 const LB = 2.20462;
@@ -155,7 +155,15 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
   const insets = useSafeAreaInsets();
   const lift = partColors(accentKey).lift;
   const { liftSessions, weights, unitSystem, machineSetups, customExercises, gymPlan } = useAppData();
-  const { all, logSet, editSet } = useGymActions();
+  const { all, logSet, undoSet, editSet } = useGymActions();
+  // A mistaken Done can be taken back for a few seconds (11-18). The app's Undo toast can't show over
+  // this Modal (iOS), so the button lives here, beside the coach line.
+  const [undoN, setUndoN] = useState<{ n: number; at: number } | null>(null);
+  useEffect(() => {
+    if (undoN == null) return;
+    const t = setTimeout(() => setUndoN(null), UNDO_SET_MS);
+    return () => clearTimeout(t);
+  }, [undoN]);
   const { shown, unit } = useUnits();
   const L = w.lifts[w.li];
   const i = currentSet(w);
@@ -212,10 +220,11 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
     setCoach({ pose, line, key: Date.now() });
   };
   useEffect(() => {
-    if (!coach) return;
+    // The line's 3.4 s only starts once Undo has given the row back, so a PR line is always seen.
+    if (!coach || undoN != null) return;
     const t = setTimeout(() => setCoach(null), 3400);
     return () => clearTimeout(t);
-  }, [coach]);
+  }, [coach, undoN]);
 
   // One set per tap: a double-tap (or a bounce) inside 600 ms logs once.
   const doneAt = useRef(0);
@@ -225,6 +234,7 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
     doneAt.current = Date.now();
     const name = ex?.l ?? 'Lift';
     const r = logSet();
+    setUndoN(r.finished ? null : { n: i + 1, at: Date.now() }); // a new object per Done restarts the 5 s
     if (r.finished) return;
     if (r.pr) say('proud', `New best on ${name}.`);
     else if (r.liftDone) {
@@ -317,7 +327,21 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
           label={lastSet ? `Done · last set` : `Done · set ${i + 1}`}
         />
         <View style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-          {coach ? (
+          {/* For 5 s after a Done, Undo takes this row (the coach line waits): it fits a small phone and
+              sits under the thumb that just tapped Done. */}
+          {undoN != null && canUndoSet() ? (
+            <Btn
+              label="Undo last set"
+              size="sm"
+              onPress={() => {
+                setUndoN(null);
+                if (undoSet()) setCoach(null);
+              }}
+              accessibilityLabel={`Undo set ${undoN.n}: take it off and do it again`}
+              style={{ height: 44 }}
+              left={<Icon name="reply" size={14} color={colors.white} strokeWidth={2.4} />}
+            />
+          ) : coach ? (
             <Animated.View key={coach.key} entering={FadeInDown.duration(MOTION.duration.nav)} exiting={FadeOut.duration(MOTION.duration.fast)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <View style={{ width: 40, height: 40, borderRadius: 20, overflow: 'hidden', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderHi }}>
                 <Image source={POSE[coach.pose]} style={{ position: 'absolute', left: -9, top: -3, width: 58, height: 58 }} />

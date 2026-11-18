@@ -19,10 +19,14 @@ import { usePersistentState } from './storage';
 import { useRevenueCat } from './RevenueCatContext';
 import { SHUTTER_LIFETIME } from '../components/ShutterToast';
 import { useAutoPaywallBudget } from './autoPaywall';
+import { gymState, useGym } from './gymSession';
 
 // The first dose of the day gets the ring toast; the sheet slides up a beat
 // after it has left.
 const AFTER_TOAST_MS = SHUTTER_LIFETIME.ring + 400;
+
+// Module-level, not per screen: a first dose logged from Sites mid-workout is still shown by Home.
+const heldFirstDose = { current: false };
 
 export function useFirstDosePaywall() {
   const { doses, hydrated } = useAppData();
@@ -36,6 +40,21 @@ export function useFirstDosePaywall() {
   const budget = useAutoPaywallBudget();
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // First dose logged during a live workout: hold the sheet until the workout ends (rule 12: wait, don't drop).
+  // "Ended" = no workout AND the summary closed (gym.open stays true while it's on screen).
+  const gym = useGym();
+  const inGym = !!gym.workout || gym.open;
+  useEffect(() => {
+    if (inGym || !heldFirstDose.current) return;
+    heldFirstDose.current = false;
+    // Same checks as the immediate path: they may have gone Pro, or spent today's paywall, meanwhile.
+    if (shown || !entitlementsKnown || isPaid || !budget.available) return;
+    setShown(true);
+    budget.spend();
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => presentPaywall('first-dose'), AFTER_TOAST_MS);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inGym]);
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
@@ -45,15 +64,21 @@ export function useFirstDosePaywall() {
 
   // `doses` here is the array BEFORE the dose being saved lands (addDose is a
   // state update), so its length is "how many doses existed already".
-  return useCallback(() => {
-    if (!hydrated || !userHydrated || !shownHydrated || shown) return;
-    if (doses.length > 0) return;
-    if (!entitlementsKnown || isPaid) return;
-    if (!budget.available) return; // a milestone paywall already showed today
+  // Returns true when the sheet is on its way, so the caller doesn't stack another sheet on it (audit 11-18).
+  return useCallback((): boolean => {
+    if (!hydrated || !userHydrated || !shownHydrated || shown) return false;
+    if (doses.length > 0) return false;
+    if (!entitlementsKnown || isPaid) return false;
+    if (!budget.available) return false; // a milestone paywall already showed today
+    if (gymState().workout) {
+      heldFirstDose.current = true; // shows once the workout ends
+      return true;
+    }
     setShown(true);
     budget.spend();
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => presentPaywall('first-dose'), AFTER_TOAST_MS);
+    return true;
   }, [
     hydrated,
     userHydrated,

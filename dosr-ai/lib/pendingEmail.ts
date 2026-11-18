@@ -20,6 +20,14 @@ import { haptic } from './haptics';
 // about.
 export const RESEND_COOLDOWN_S = 60;
 
+/**
+ * Which email link this phone asked for last: a password reset or a sign-up confirmation. An expired
+ * link can't say which it was, so auth-callback reads this to offer the RIGHT new link (audit 11-18).
+ */
+export function useLastAuthLink() {
+  return usePersistentState<'recovery' | 'signup' | ''>('lastAuthLink', '');
+}
+
 export function usePendingEmail() {
   return usePersistentState<string>('pendingEmail', '');
 }
@@ -63,6 +71,7 @@ export function useResendConfirmation() {
   // Until storage answers, `sentAt` reads 0 and the cooldown computes to zero —
   // which would re-open the very gap this hook exists to close. Stay disabled
   // through that window.
+  const [, setLastLink] = useLastAuthLink();
   const canResend = sentAtHydrated && cooldown === 0 && state !== 'sending';
 
   const resend = useCallback(
@@ -73,6 +82,7 @@ export function useResendConfirmation() {
       setState('sending');
       setError('');
       const { error: err } = await supabase.auth.resend({ type: 'signup', email: target });
+      if (!err) setLastLink('signup');
       if (err) {
         // No cooldown on failure: a network blip should be retryable straight
         // away, and Supabase's own interval error is self-limiting.
@@ -86,7 +96,7 @@ export function useResendConfirmation() {
       setSentAt(Date.now());
       setNow(Date.now());
     },
-    [canResend, setSentAt],
+    [canResend, setSentAt, setLastLink],
   );
 
   // Label shared by every resend affordance so the surfaces can't drift.

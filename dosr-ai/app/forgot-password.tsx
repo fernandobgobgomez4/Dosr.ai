@@ -7,6 +7,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { supabase } from '../lib/supabase';
 import { getAuthRedirectUri } from '../lib/authDeepLink';
+import { useLastAuthLink } from '../lib/pendingEmail';
 import { DosrLogo } from '../components/Brand';
 import { PrimaryButton, TextField } from '../components/ui';
 import { fonts } from '../lib/theme';
@@ -18,6 +19,7 @@ export default function ForgotPassword() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
+  const [, setLastLink] = useLastAuthLink();
 
   const submit = async () => {
     if (loading) return;
@@ -32,6 +34,7 @@ export default function ForgotPassword() {
       setError(authError.message);
       return;
     }
+    setLastLink('recovery'); // an expired reset link then offers a new RESET link, not a sign-up resend
     haptic('success');
     setSent(true);
   };
@@ -47,7 +50,7 @@ export default function ForgotPassword() {
               <DosrLogo size={56} accent={colors.em} />
               <Text style={[styles.title, { color: colors.white }]}>Reset password</Text>
               <Text style={[styles.sub, { color: colors.mutedHi }]}>
-                Enter your email and we'll send a reset link.
+                Enter your email and we&apos;ll send a reset link.
               </Text>
             </View>
 
@@ -80,7 +83,7 @@ export default function ForgotPassword() {
             <DosrLogo size={56} accent={colors.em} />
             <Text style={[styles.title, { color: colors.white }]}>Check your inbox</Text>
             <Text style={[styles.sub, { color: colors.mutedHi }]}>
-              If an account exists for that email, we've sent a reset link.
+              If an account exists for that email, we&apos;ve sent a reset link.
             </Text>
           </View>
         )}

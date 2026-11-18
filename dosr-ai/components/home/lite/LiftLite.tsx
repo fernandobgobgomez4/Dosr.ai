@@ -12,6 +12,8 @@ import { useWinFeedback } from '../../winFeedback';
 import { useTheme } from '../../../lib/ThemeContext';
 import { fonts, TEXT_SCALE_CAP } from '../../../lib/theme';
 import { haptic } from '../../../lib/haptics';
+import { startRest } from '../../../lib/restTimer';
+import { RestPill } from '../../lifts/RestPill';
 import { useAppData } from '../../../lib/AppDataContext';
 import { localDateStr } from '../../../lib/dates';
 import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, estimate1RM, type LiftSession } from '../../../lib/lifts';
@@ -193,6 +195,8 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
         </View>
       </View>
 
+      {/* Rest counts down here while the sheet is up (the floating pill sits under this Modal). */}
+      <RestPill />
       <Pressable
         onPress={() => {
           haptic('light');
@@ -200,7 +204,11 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
             const at = editing;
             setSets((s) => s.map((x, j) => (j === at ? { weight, reps } : x)));
             setEditing(null);
-          } else setSets((s) => [...s, { weight, reps }]);
+          } else {
+            setSets((s) => [...s, { weight, reps }]);
+            // Same rest timer Gym Mode starts: counts down to the next set (lib/restTimer).
+            startRest(exerciseId, sets.length + 2, customExercises);
+          }
           setNewest(null);
         }}
         accessibilityRole="button"

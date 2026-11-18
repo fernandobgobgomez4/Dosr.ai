@@ -43,6 +43,8 @@ type Props = {
   addLabel?: string;
   /** Skip the size step: hand back the food as soon as it's tapped (pantry, grocery). */
   pickOnly?: boolean;
+  /** The host closes on every add (Home): one Add button, no "add and go back". */
+  oneShot?: boolean;
   /** Show the Recipes tab; picking one logs a serving of it. */
   onAddRecipe?: (recipe: Recipe) => void;
 };
@@ -52,7 +54,7 @@ type Open = { food: Food; servings: number; key: string };
 
 const r0 = (n: number) => Math.round(n);
 
-export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recent, favorites, onClose, onAdd, startOnScan, addLabel, pickOnly, onAddRecipe }: Props) {
+export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recent, favorites, onClose, onAdd, startOnScan, addLabel, pickOnly, onAddRecipe, oneShot }: Props) {
   const k = useKit();
   const kitchen = useKitchen();
   const [macro, setMacro] = useState<Macro>(initialMacro);
@@ -136,6 +138,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
         label={addLabel ?? 'Add to plate'}
         onChange={(s) => setOpen({ ...open, servings: s })}
         onCollapse={() => setOpen(null)}
+        oneShot={oneShot}
         onAdd={(close) => {
           onAdd(food, open.servings, close);
           setOpen(null);
@@ -459,6 +462,7 @@ function SizeCard({
   onChange,
   onCollapse,
   onAdd,
+  oneShot,
 }: {
   food: Food;
   servings: number;
@@ -470,6 +474,7 @@ function SizeCard({
   onChange: (servings: number) => void;
   onCollapse: () => void;
   onAdd: (close: boolean) => void;
+  oneShot?: boolean;
 }) {
   const k = useKit();
   const m = macroOf(macro);
@@ -612,11 +617,11 @@ function SizeCard({
 
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Btn label={label} onPress={() => onAdd(false)} kind="color" color={m.color} size="lg" flex={1} disabled={!(servings > 0)} />
-        <IconBtn label="Add and go back to the plate" onPress={() => onAdd(true)} size={46}>
+        {!oneShot && <IconBtn label="Add and go back to the plate" onPress={() => onAdd(true)} size={46}>
           <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={k.white} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
             <Path d="M12 5v14M5 12l7-7 7 7" />
           </Svg>
-        </IconBtn>
+        </IconBtn>}
       </View>
     </View>
   );
