@@ -390,7 +390,7 @@ function PinnedAnswer({ pin }: { pin: PinInfo }) {
 // re-asked every Reconstitution input. Now a card under the answer that reads
 // doses-per-vial from whichever calculator it sits in.
 type CostInputs = { price: string; perWeek: string; cycleWeeks: string };
-const COST_DEFAULT: CostInputs = { price: '', perWeek: '7', cycleWeeks: '8' };
+const COST_DEFAULT: CostInputs = { price: '', perWeek: '', cycleWeeks: '' };
 
 function CostCard({
   dosesPerVial,
@@ -477,7 +477,7 @@ function CostCard({
                 maxLength={8}
                 value={cost.price}
                 onChangeText={(v) => setCost({ ...cost, price: v })}
-                placeholder="45"
+                placeholder="0"
                 placeholderTextColor={colors.muted}
                 keyboardType="decimal-pad"
                 style={inputStyle}
@@ -489,6 +489,7 @@ function CostCard({
                 maxLength={8}
                 value={cost.perWeek}
                 onChangeText={(v) => setCost({ ...cost, perWeek: v })}
+                placeholder="0"
                 placeholderTextColor={colors.muted}
                 keyboardType="decimal-pad"
                 style={inputStyle}
@@ -500,6 +501,7 @@ function CostCard({
                 maxLength={8}
                 value={cost.cycleWeeks}
                 onChangeText={(v) => setCost({ ...cost, cycleWeeks: v })}
+                placeholder="0"
                 placeholderTextColor={colors.muted}
                 keyboardType="decimal-pad"
                 style={inputStyle}
@@ -551,7 +553,9 @@ type Preset = {
 };
 
 type ReconInputs = Omit<Preset, 'name' | 'compound'>;
-const RECON_DEFAULT: ReconInputs = { vialSize: '10', vialUnit: 'mg', bac: '2', dose: '250', doseUnit: 'mcg' };
+// Opens empty: nothing pre-filled, and no dose the user didn't type (Fernando 11-18; CLAUDE.md rules).
+// Someone who used it before gets their own last numbers back (reconLast).
+const RECON_DEFAULT: ReconInputs = { vialSize: '', vialUnit: 'mg', bac: '', dose: '', doseUnit: 'mcg' };
 
 function ReconCalc({
   userId,
@@ -775,7 +779,7 @@ function ReconCalc({
             label="Vial strength"
             value={r.vialSize}
             onChangeText={(v) => set('vialSize', v)}
-            placeholder="10"
+            placeholder="0"
             {...focus}
             trailing={
               <Seg
@@ -792,7 +796,7 @@ function ReconCalc({
             label="Water added"
             value={r.bac}
             onChangeText={(v) => set('bac', v)}
-            placeholder="2"
+            placeholder="0"
             {...focus}
             trailing={<UnitTag>mL</UnitTag>}
           />
@@ -800,7 +804,7 @@ function ReconCalc({
             label="Dose"
             value={r.dose}
             onChangeText={(v) => set('dose', v)}
-            placeholder="250"
+            placeholder="0"
             {...focus}
             trailing={
               <Seg
@@ -851,12 +855,13 @@ const BLEND_PRESETS: Record<string, { n: string; mg: number }[]> = {
 function BlendCalc() {
   const { colors } = useTheme();
   const { IS, LS } = useCalcStyles();
-  const [bac, setBac] = useState('3');
-  const [draw, setDraw] = useState('0.2');
+  // Opens empty. A preset chip fills the compounds; water and draw are always theirs to type.
+  const [bac, setBac] = useState('');
+  const [draw, setDraw] = useState('');
   const [comps, setComps] = useState([
-    { n: 'GHK-Cu', mg: '50' },
-    { n: 'BPC-157', mg: '10' },
-    { n: 'TB-500', mg: '10' },
+    { n: '', mg: '' },
+    { n: '', mg: '' },
+    { n: '', mg: '' },
     { n: '', mg: '' },
   ]);
 
@@ -921,7 +926,7 @@ function BlendCalc() {
             maxLength={8}
             value={bac}
             onChangeText={setBac}
-            placeholder="3"
+            placeholder="0"
             placeholderTextColor={colors.muted}
             keyboardType="decimal-pad"
             style={IS}
@@ -933,7 +938,7 @@ function BlendCalc() {
             maxLength={8}
             value={draw}
             onChangeText={setDraw}
-            placeholder="0.2"
+            placeholder="0"
             placeholderTextColor={colors.muted}
             keyboardType="decimal-pad"
             style={IS}
@@ -1107,10 +1112,11 @@ function ConvertCalc() {
   const { colors } = useTheme();
   const { IS, LS } = useCalcStyles();
   const [mode, setMode] = useState('mass');
-  const [m, setM] = useState({ val: '5', from: 'mg', to: 'mcg' });
-  const [hgh, setHgh] = useState({ val: '4', from: 'iu' });
-  const [hcg, setHcg] = useState({ vialIU: '5000', bac: '1', dose: '500' });
-  const [ins, setIns] = useState({ ml: '0.25', syr: 'u100' });
+  // Opens empty: no example amounts (several of these are prescription drugs).
+  const [m, setM] = useState({ val: '', from: 'mg', to: 'mcg' });
+  const [hgh, setHgh] = useState({ val: '', from: 'iu' });
+  const [hcg, setHcg] = useState({ vialIU: '', bac: '', dose: '' });
+  const [ins, setIns] = useState({ ml: '', syr: 'u100' });
 
   const massResult =
     m.val && MASS_CONV[m.from] && MASS_CONV[m.to]
@@ -1118,8 +1124,9 @@ function ConvertCalc() {
       : null;
   // WHO standard: 1 mg somatropin = 3 IU exactly (0.333 drifted: 10 mg read 30.03 IU).
   const hghMg = hgh.from === 'iu' ? parseNum(hgh.val) / 3 : parseNum(hgh.val) * 3;
-  const hcgConcPerMl = parseNum(hcg.vialIU) / parseNum(hcg.bac);
-  const hcgMl = parseNum(hcg.dose) / hcgConcPerMl;
+  const hcgConcPerMl = parseNum(hcg.bac) > 0 ? parseNum(hcg.vialIU) / parseNum(hcg.bac) : NaN;
+  // No answer until vial, water and dose are all typed (never NaN units or 0.000 mL).
+  const hcgMl = hcgConcPerMl > 0 && parseNum(hcg.dose) > 0 ? parseNum(hcg.dose) / hcgConcPerMl : NaN;
   const insMl = parseNum(ins.ml);
   const insUnits = ins.syr === 'u40' ? insMl * 40 : insMl * 100;
 
@@ -1252,14 +1259,14 @@ function ConvertCalc() {
         )}
         {mode === 'hcg' && (
           <>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={heroLabel}>Draw for {hcg.dose} IU</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={heroLabel}>{hcg.dose ? `Draw for ${hcg.dose} IU` : 'Draw'}</Text>
             {isFinite(hcgMl) ? (
               <AnimatedNumber value={hcgMl} format={(n) => n.toFixed(3)} style={bigNum(42)} />
             ) : (
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={bigNum(42)}>—</Text>
             )}
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={heroSub}>mL</Text>
-            {isFinite(hcgConcPerMl) && (
+            {isFinite(hcgMl) && (
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11, color: colors.em, marginTop: 8, fontWeight: '600', fontFamily: fonts.semibold }}>
                 <AnimatedNumber value={hcgConcPerMl} /> IU/mL ·{' '}
                 <AnimatedNumber value={hcgMl * 100} /> units on U-100
@@ -1292,6 +1299,7 @@ function ConvertCalc() {
             <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
               maxLength={8}
               value={m.val}
+              placeholder="0"
               onChangeText={(v) => setM({ ...m, val: v })}
               keyboardType="decimal-pad"
               placeholderTextColor={colors.muted}
@@ -1333,6 +1341,7 @@ function ConvertCalc() {
             <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
               maxLength={8}
               value={hgh.val}
+              placeholder="0"
               onChangeText={(v) => setHgh({ ...hgh, val: v })}
               keyboardType="decimal-pad"
               placeholderTextColor={colors.muted}
@@ -1360,6 +1369,7 @@ function ConvertCalc() {
             <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
               maxLength={8}
               value={hcg.vialIU}
+              placeholder="0"
               onChangeText={(v) => setHcg({ ...hcg, vialIU: v })}
               keyboardType="decimal-pad"
               placeholderTextColor={colors.muted}
@@ -1371,6 +1381,7 @@ function ConvertCalc() {
             <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
               maxLength={8}
               value={hcg.bac}
+              placeholder="0"
               onChangeText={(v) => setHcg({ ...hcg, bac: v })}
               keyboardType="decimal-pad"
               placeholderTextColor={colors.muted}
@@ -1382,6 +1393,7 @@ function ConvertCalc() {
             <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
               maxLength={8}
               value={hcg.dose}
+              placeholder="0"
               onChangeText={(v) => setHcg({ ...hcg, dose: v })}
               keyboardType="decimal-pad"
               placeholderTextColor={colors.muted}
@@ -1398,6 +1410,7 @@ function ConvertCalc() {
             <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
               maxLength={8}
               value={ins.ml}
+              placeholder="0"
               onChangeText={(v) => setIns({ ...ins, ml: v })}
               keyboardType="decimal-pad"
               placeholderTextColor={colors.muted}
@@ -1443,12 +1456,14 @@ function ConvertCalc() {
 }
 
 // ── Premixed ───────────────────────────────────────────────────────────────
+// A chip fills what's printed on the vial (strength and size). The dose is always the user's own:
+// the app never suggests one (CLAUDE.md never-violate; Fernando 11-18, nothing pre-filled).
 const PREMIX_QUICK = [
-  { l: 'Lipo-C', conc: '250', concUnit: 'mg', dose: '500', doseUnit: 'mg', vialSize: '30' },
-  { l: 'Lipo-B12', conc: '5', concUnit: 'mg', dose: '1', doseUnit: 'mg', vialSize: '30' },
-  { l: 'Test Cyp 200', conc: '200', concUnit: 'mg', dose: '100', doseUnit: 'mg', vialSize: '10' },
-  { l: 'Test E 250', conc: '250', concUnit: 'mg', dose: '125', doseUnit: 'mg', vialSize: '10' },
-  { l: 'Mounjaro 5mg', conc: '5', concUnit: 'mg', dose: '2.5', doseUnit: 'mg', vialSize: '3' },
+  { l: 'Lipo-C', conc: '250', concUnit: 'mg', vialSize: '30' },
+  { l: 'Lipo-B12', conc: '5', concUnit: 'mg', vialSize: '30' },
+  { l: 'Test Cyp 200', conc: '200', concUnit: 'mg', vialSize: '10' },
+  { l: 'Test E 250', conc: '250', concUnit: 'mg', vialSize: '10' },
+  { l: 'Mounjaro 5mg', conc: '5', concUnit: 'mg', vialSize: '3' },
 ];
 
 function PremixCalc({
@@ -1467,12 +1482,13 @@ function PremixCalc({
   const { userId } = useLocalUserId();
   // Liquid vials get the same drawn syringe as powder ones (Alex 1.0.5), with their own remembered pick.
   const [syrId, setSyrId] = usePersistentState<string>(scopedKey('premixSyringe', userId), 'u100');
+  // Opens empty: no example concentration or dose.
   const [p, setP] = useState({
-    conc: '250',
+    conc: '',
     concUnit: 'mg',
-    dose: '500',
+    dose: '',
     doseUnit: 'mg',
-    vialSize: '10',
+    vialSize: '',
   });
 
   const factor = (u: string) => (u === 'mg' ? 1000 : u === 'g' ? 1000000 : 1);
@@ -1592,7 +1608,7 @@ function PremixCalc({
                     key={q.l}
                     onPress={() => {
                       haptic('light');
-                      setP({ conc: q.conc, concUnit: q.concUnit, dose: q.dose, doseUnit: q.doseUnit, vialSize: q.vialSize });
+                      setP((cur) => ({ ...cur, conc: q.conc, concUnit: q.concUnit, vialSize: q.vialSize }));
                     }}
                     hitSlop={6}
                     style={{
@@ -1617,6 +1633,7 @@ function PremixCalc({
             first
             label="Strength per mL"
             value={p.conc}
+            placeholder="0"
             onChangeText={(v) => setP({ ...p, conc: v })}
             {...focus}
             trailingWidth={124}
@@ -1625,6 +1642,7 @@ function PremixCalc({
           <InputRow
             label="Dose"
             value={p.dose}
+            placeholder="0"
             onChangeText={(v) => setP({ ...p, dose: v })}
             {...focus}
             trailingWidth={124}
@@ -1633,6 +1651,7 @@ function PremixCalc({
           <InputRow
             label="Vial size"
             value={p.vialSize}
+            placeholder="0"
             onChangeText={(v) => setP({ ...p, vialSize: v })}
             {...focus}
             trailingWidth={124}
