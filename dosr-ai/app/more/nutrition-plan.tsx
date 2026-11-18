@@ -4,7 +4,6 @@
 // half cards, and the AI fill row. Sample data on the canvas is bound to the
 // real plan, logs, planned days and kitchen; the label copy is the canvas's.
 import React, { useMemo } from 'react';
-import { RADIUS } from '../../lib/theme';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRouter } from 'expo-router';
@@ -19,6 +18,7 @@ import { PHASES, ZERO, addTotals, totalsOf, useNutrition, type Totals } from '..
 import { recipeTotals, useKitchen, type Planned } from '../../lib/kitchen';
 import { fromPlanned } from '../../lib/nutritionAi';
 import { daysBetween, localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
+import { RADIUS } from '../../lib/theme';
 
 const LB = 2.20462;
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];

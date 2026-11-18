@@ -53,6 +53,8 @@ import { LIBRARY } from '../../lib/compounds';
 import { nowHHMM } from '../../components/TimePickerField';
 import { PlayedCard, TodayHand, handColors, type CardRect, type HandKey, type HandPart } from '../../components/home/TodayHand';
 import { plateOf } from '../../components/home/HandFaces';
+import { useNutritionOnboarded } from '../../components/nutrition/onboarding/state';
+import { GOALS_DEFAULT } from '../../lib/foods';
 import { NextUpCard, type NextUp } from '../../components/home/NextUpCard';
 import { FoodLogSheet, LiftLogSheet, currentMeal } from '../../components/home/HandSheets';
 import { GymStartSheet } from '../../components/gym/GymStartSheet';
@@ -88,7 +90,11 @@ const normName = (n: string | undefined) => (n || '').toLowerCase().trim();
 export default function HomeScreen() {
   const { colors, accentKey } = useTheme();
   const router = useRouter();
-  const { doses, protocols, customCompounds, customExercises, liftSessions, updateProtocol, unitSystem, machineSetups, gymPlan, hydrated: dataReady } = useAppData();
+  const { doses, protocols, customCompounds, customExercises, liftSessions, updateProtocol, unitSystem, machineSetups, gymPlan, nutritionGoals, hydrated: dataReady } = useAppData();
+  // The plate measures against THEIR targets: a built food plan, or goals they set by hand.
+  // A fresh account's built-in defaults (165 g protein…) would put made-up numbers on the card.
+  const [foodPlanBuilt] = useNutritionOnboarded();
+  const ownGoals = (['cal', 'p', 'c', 'f'] as const).some((k) => nutritionGoals[k] !== GOALS_DEFAULT[k]);
   const recordDose = useRecordDose();
   const showFirstDosePaywall = useFirstDosePaywall();
   const celebrate = useCelebrate();
@@ -514,7 +520,7 @@ export default function HomeScreen() {
       key: 'food', label: 'Food', n: ate, goal: meals.length, pips: Math.min(meals.length, 8), filled: Math.min(ate, 8),
       // One plate filling by macros (lab "Arcs"); the number stays meals logged, and the flip
       // stays "every meal logged" (his 11-18 rule) until he says otherwise.
-      plate: plateOf(eaten, targets) ?? undefined,
+      plate: foodPlanBuilt || ownGoals ? plateOf(eaten, targets) ?? undefined : undefined,
       onTap: () => play('food'),
       onHold: () => router.push('/more/food' as never),
     });

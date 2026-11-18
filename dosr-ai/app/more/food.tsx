@@ -193,7 +193,7 @@ export default function NutritionToday() {
               <Text style={{ fontSize: 14.5, ...BOLD, color: k.white }}>Build your plan</Text>
               <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>Calories, macros, meals, water · a few minutes</Text>
             </View>
-            <IconBtn name="x" label="Hide this card. You can set up your plan from Goals any time" size={34} iconSize={12} onPress={() => setCardHidden(true)} />
+            <IconBtn name="x" label="Hide this card. You can set up your plan from Plan, Goals, any time" size={34} iconSize={12} onPress={() => setCardHidden(true)} />
           </Card>
         )}
 

@@ -19,6 +19,7 @@ const clamp01 = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v))
 
 /** Today's plate from eaten vs targets (grams). Null when there are no macro targets to fill. */
 export function plateOf(eaten: { p: number; c: number; f: number }, t: { p: number; c: number; f: number }): { plate: Plate; behind: Behind } | null {
+  // All three need a target (a 0-carb plan, say, keeps the meal pips instead).
   if (!(t.p > 0 && t.c > 0 && t.f > 0)) return null;
   const plate = { p: clamp01(eaten.p / t.p), c: clamp01(eaten.c / t.c), f: clamp01(eaten.f / t.f) };
   const rows = ([['P', 'p'], ['C', 'c'], ['F', 'f']] as const)
@@ -70,10 +71,12 @@ export function PlateFace({ size, plate, behind }: { size: number; plate: Plate;
       })}
       {behind ? (
         <>
-          <SvgText x={32} y={31} textAnchor="middle" fontFamily={fonts.mono} fontWeight="800" fontSize={9} fill={tint}>
+          {/* ~11 / 10 pt on a 375 pt phone (the plate is ~60 px there). Geist Mono is loaded in one
+              weight only, so no fontWeight (iOS would swap to the system font to fake it). */}
+          <SvgText x={32} y={31} textAnchor="middle" fontFamily={fonts.mono} fontSize={12} fill={tint}>
             {behind.k}
           </SvgText>
-          <SvgText x={32} y={40} textAnchor="middle" fontFamily={fonts.mono} fontWeight="700" fontSize={7.5} fill={colors.text}>
+          <SvgText x={32} y={42.5} textAnchor="middle" fontFamily={fonts.mono} fontSize={10.5} fill={colors.text}>
             {`${behind.g}g`}
           </SvgText>
         </>

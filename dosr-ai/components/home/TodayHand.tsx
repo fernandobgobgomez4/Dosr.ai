@@ -289,7 +289,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
         }}
         delayLongPress={450}
         accessibilityRole="button"
-        accessibilityLabel={`${part.label}: ${part.n} of ${part.goal}${done ? ', done' : ''}${part.plate?.behind ? `, ${{ P: 'protein', C: 'carbs', F: 'fat' }[part.plate.behind.k]} ${part.plate.behind.g} grams left` : ''}. Tap to log, hold to open.`}
+        accessibilityLabel={`${part.label}: ${part.n} of ${part.goal}${done ? ', done' : ''}${part.plate?.behind ? `, ${{ P: 'protein', C: 'carbs', F: 'fat' }[part.plate.behind.k]} ${part.plate.behind.g} grams left` : part.plate ? ', macros hit' : ''}. Tap to log, hold to open.`}
         style={{ width: w, height: h }}
       >
         {/* Face down: plain, its colour creeping into the edge once in play. */}
