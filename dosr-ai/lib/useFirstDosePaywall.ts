@@ -19,7 +19,7 @@ import { usePersistentState } from './storage';
 import { useRevenueCat } from './RevenueCatContext';
 import { SHUTTER_LIFETIME } from '../components/ShutterToast';
 import { useAutoPaywallBudget } from './autoPaywall';
-import { gymState } from './gymSession';
+import { gymState, useGym } from './gymSession';
 
 // The first dose of the day gets the ring toast; the sheet slides up a beat
 // after it has left.
@@ -37,6 +37,18 @@ export function useFirstDosePaywall() {
   const budget = useAutoPaywallBudget();
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // First dose logged during a live workout: hold the sheet until the workout ends (rule 12: wait, don't drop).
+  const waiting = useRef(false);
+  const { workout } = useGym();
+  useEffect(() => {
+    if (workout || !waiting.current) return;
+    waiting.current = false;
+    setShown(true);
+    budget.spend();
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => presentPaywall('first-dose'), AFTER_TOAST_MS);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workout]);
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
@@ -52,7 +64,10 @@ export function useFirstDosePaywall() {
     if (doses.length > 0) return false;
     if (!entitlementsKnown || isPaid) return false;
     if (!budget.available) return false; // a milestone paywall already showed today
-    if (gymState().workout) return false; // never during a live workout (Gym Mode rule 12)
+    if (gymState().workout) {
+      waiting.current = true; // shows once the workout ends
+      return true;
+    }
     setShown(true);
     budget.spend();
     if (timer.current) clearTimeout(timer.current);

@@ -13,6 +13,7 @@ import { useTheme } from '../../../lib/ThemeContext';
 import { fonts, TEXT_SCALE_CAP } from '../../../lib/theme';
 import { haptic } from '../../../lib/haptics';
 import { startRest } from '../../../lib/restTimer';
+import { RestPill } from '../../lifts/RestPill';
 import { useAppData } from '../../../lib/AppDataContext';
 import { localDateStr } from '../../../lib/dates';
 import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, estimate1RM, type LiftSession } from '../../../lib/lifts';
@@ -194,6 +195,8 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
         </View>
       </View>
 
+      {/* Rest counts down here while the sheet is up (the floating pill sits under this Modal). */}
+      <RestPill />
       <Pressable
         onPress={() => {
           haptic('light');

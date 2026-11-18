@@ -220,7 +220,8 @@ export default function Onboarding() {
     if (!on) {
       setLevel((l) => { const { [p]: _gone, ...rest } = l; return rest; });
       if (p === 'lift') { setDays([]); setTrainsAt(null); }
-      if (p === 'food') setAvoid([]);
+      if (p === 'food') { setAvoid([]); setPlan(null); }
+      if (p === 'cmpd') { setStack([]); setMixes(null); setQuery(''); }
     }
     setQuip(FOCUS_QUIP[next.length] ?? '');
   };
