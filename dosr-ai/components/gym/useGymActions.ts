@@ -29,6 +29,13 @@ import {
 
 const LB = 2.20462;
 
+// The last Done, so a mis-tap can be taken back (11-18 quick win). Module-level: survives a remount
+// of Gym Mode; cleared by the next Done, a finish, or the 5 s window running out.
+type LastDone = { workout: GymWorkout; sessionId: string; setsBefore: number; at: number };
+let lastDone: LastDone | null = null;
+export const UNDO_SET_MS = 5000;
+export const canUndoSet = () => !!lastDone && Date.now() - lastDone.at < UNDO_SET_MS && gymState().workout?.id === lastDone.workout.id;
+
 export function useGymActions() {
   const { liftSessions, setLiftSessions, customExercises, unitSystem, machineSetups, gymPlan, setGymPlan, weights } = useAppData();
   // Latest body weight (kg), for assisted lifts: load = body weight − assist, as the log sheet stores it.
@@ -107,6 +114,7 @@ export function useGymActions() {
     const sessionId = L.sessionId ?? `ls_${Date.now()}`;
     const priorBest = sessionBest1RM(liftSessions.filter((x) => x.exerciseId === L.exerciseId && x.id !== sessionId).flatMap((x) => x.sets));
     const pr = priorBest > 0 && estimate1RM(set.weight, set.reps) > priorBest && !w.prs.includes(L.exerciseId);
+    lastDone = { workout: w, sessionId, setsBefore: liftSessions.find((x) => x.id === sessionId)?.sets.length ?? 0, at: Date.now() };
     setLiftSessions((prev) => {
       const at = prev.findIndex((x) => x.id === sessionId);
       if (at >= 0) return prev.map((x, k) => (k === at ? { ...x, sets: [...x.sets, set] } : x));
@@ -129,6 +137,7 @@ export function useGymActions() {
     track('log_added', { kind: 'lift' });
     const after = gymState().workout!;
     if (finished) {
+      lastDone = null; // the workout is over: its summary is the place to fix things
       endRest();
       finish(after);
     } else {
@@ -139,6 +148,26 @@ export function useGymActions() {
     return { pr, liftDone, finished };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liftSessions, setLiftSessions, customExercises, bwKg]);
+
+  /** Undo the last Done: the set comes off history, un-ticks on the ladder, rest stops. */
+  const undoSet = useCallback((): boolean => {
+    const u = lastDone;
+    lastDone = null;
+    if (!u || gymState().workout?.id !== u.workout.id) return false;
+    setLiftSessions((prev) =>
+      prev.flatMap((x) => {
+        if (x.id !== u.sessionId || x.sets.length !== u.setsBefore + 1) return [x];
+        // A session this Done created goes away whole; otherwise only its newest set.
+        return u.setsBefore === 0 ? [] : [{ ...x, sets: x.sets.slice(0, u.setsBefore) }];
+      }),
+    );
+    flushPersistentWrites();
+    updateWorkout(() => u.workout);
+    endRest();
+    haptic('soft');
+    track('gym_mode', { action: 'undo_set' });
+    return true;
+  }, [setLiftSessions]);
 
   /** End (Finish or End workout): the plan moves on only if something was logged. */
   const finish = useCallback(
@@ -278,5 +307,5 @@ export function useGymActions() {
     [gymPlan, setGymPlan],
   );
 
-  return { start, logSet, finish, editSet, swap, addLift, removeLift, setCount, all };
+  return { start, logSet, undoSet, finish, editSet, swap, addLift, removeLift, setCount, all };
 }

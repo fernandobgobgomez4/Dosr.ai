@@ -44,7 +44,7 @@ import {
 } from '../../lib/gymSession';
 import { GymLoader, LoaderNote, goStepFor } from './GymLoader';
 import { InSheet } from './InSheet';
-import { useGymActions } from './useGymActions';
+import { canUndoSet, UNDO_SET_MS, useGymActions } from './useGymActions';
 import { SplitSetupSheet } from './SplitSetup';
 
 const LB = 2.20462;
@@ -155,7 +155,15 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
   const insets = useSafeAreaInsets();
   const lift = partColors(accentKey).lift;
   const { liftSessions, weights, unitSystem, machineSetups, customExercises, gymPlan } = useAppData();
-  const { all, logSet, editSet } = useGymActions();
+  const { all, logSet, undoSet, editSet } = useGymActions();
+  // A mistaken Done can be taken back for a few seconds (11-18). The app's Undo toast can't show over
+  // this Modal (iOS), so the button lives here, beside the coach line.
+  const [undoN, setUndoN] = useState<number | null>(null);
+  useEffect(() => {
+    if (undoN == null) return;
+    const t = setTimeout(() => setUndoN(null), UNDO_SET_MS);
+    return () => clearTimeout(t);
+  }, [undoN]);
   const { shown, unit } = useUnits();
   const L = w.lifts[w.li];
   const i = currentSet(w);
@@ -225,6 +233,7 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
     doneAt.current = Date.now();
     const name = ex?.l ?? 'Lift';
     const r = logSet();
+    setUndoN(r.finished ? null : i + 1);
     if (r.finished) return;
     if (r.pr) say('proud', `New best on ${name}.`);
     else if (r.liftDone) {
@@ -316,7 +325,19 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
           left={<Icon name="check" size={20} color="#000" strokeWidth={3} />}
           label={lastSet ? `Done · last set` : `Done · set ${i + 1}`}
         />
-        <View style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+          {undoN != null && canUndoSet() && (
+            <Btn
+              label={`Undo set ${undoN}`}
+              size="sm"
+              onPress={() => {
+                setUndoN(null);
+                if (undoSet()) setCoach(null);
+              }}
+              accessibilityLabel={`Undo set ${undoN}: take it off and do it again`}
+              left={<Icon name="rotate" size={13} color={colors.white} strokeWidth={2.4} />}
+            />
+          )}
           {coach ? (
             <Animated.View key={coach.key} entering={FadeInDown.duration(MOTION.duration.nav)} exiting={FadeOut.duration(MOTION.duration.fast)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <View style={{ width: 40, height: 40, borderRadius: 20, overflow: 'hidden', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderHi }}>
