@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
-import { A, BOLD, MONO, Bar, Btn, Card, Chev, Fraction, IconBtn, Rule, round, useKit } from '../../components/nutrition/kit';
+import { A, BOLD, Bar, Btn, Card, Chev, Fraction, IconBtn, Rule, round, useKit } from '../../components/nutrition/kit';
 import { PlateCard, stickersOf } from '../../components/nutrition/plate';
 import { MacroRows } from '../../components/nutrition/ui';
 import { useNutritionOnboarded, useOnboardingCardHidden } from '../../components/nutrition/onboarding/state';
@@ -25,7 +25,7 @@ import { useKitchen } from '../../lib/kitchen';
 import { fromPlanned, logSized, sizedLabel, sumSized } from '../../lib/nutritionAi';
 import { useWinFeedback } from '../../components/winFeedback';
 import { SplitHeader } from '../../components/SplitHeader';
-import { TYPE } from '../../lib/theme';
+import { RADIUS, TYPE } from '../../lib/theme';
 
 export default function NutritionToday() {
   const router = useRouter();
@@ -147,20 +147,6 @@ export default function NutritionToday() {
           onChange={(v) => v === 'plan' && router.push('/more/nutrition-plan')}
         />
 
-        {/* Build your plan — one self-contained block, shown until the walkthrough is done or the card is closed (Goals still links to it) */}
-        {!onboarded && !cardHidden && !past && (
-          <Card border={k.accent} pad={16} onPress={() => router.push('/more/nutrition-onboarding')} accessibilityLabel="Build your plan" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="spark" size={18} color={k.onAccent} strokeWidth={2.4} />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontSize: 14.5, ...BOLD, color: k.white }}>Build your plan</Text>
-              <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>Calories, macros, meals, water · a few minutes</Text>
-            </View>
-            <IconBtn name="x" label="Hide this card. You can set up your plan from Goals any time" size={34} iconSize={12} onPress={() => setCardHidden(true)} />
-          </Card>
-        )}
-
         {/* HERO: calories + macros */}
         <Card style={{ gap: 18 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -191,6 +177,25 @@ export default function NutritionToday() {
 
           <MacroRows eaten={eaten} goal={targets} fiber={n.fiber} />
         </Card>
+
+        {/* Log food, right under the numbers (Fernando 11-18): people open Food to log. Inside, they type, snap, scan or say it. */}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Btn label="Log food" size="lg" flex={1} left={<Icon name="edit" size={15} color={k.accent} strokeWidth={2.4} />} onPress={() => router.push({ pathname: '/more/quick-log', params: withDate({}) })} />
+        </View>
+
+        {/* Build your plan: a suggestion under the numbers, not the first thing on the page (11-18). Gone once the plan is built or the card is closed; Plan › Goals still links to it. */}
+        {!onboarded && !cardHidden && !past && (
+          <Card border={k.accent} pad={16} onPress={() => router.push('/more/nutrition-onboarding')} accessibilityLabel="Build your plan" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="spark" size={18} color={k.onAccent} strokeWidth={2.4} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontSize: 14.5, ...BOLD, color: k.white }}>Build your plan</Text>
+              <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>Calories, macros, meals, water · a few minutes</Text>
+            </View>
+            <IconBtn name="x" label="Hide this card. You can set up your plan from Plan, Goals, any time" size={34} iconSize={12} onPress={() => setCardHidden(true)} />
+          </Card>
+        )}
 
         {/* MEAL — today: the up-next meal; a past day: that day's meals */}
         {past ? (
@@ -312,31 +317,6 @@ export default function NutritionToday() {
           </View>
         </Card>
 
-        {/* One Quick log (11-09): inside it you type, snap, scan or say it. */}
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Btn label="Quick log" size="lg" flex={1} left={<Icon name="edit" size={15} color={k.accent} strokeWidth={2.4} />} onPress={() => router.push({ pathname: '/more/quick-log', params: withDate({}) })} />
-        </View>
-
-        {/* Goals — kept from the current screen (not on the canvas), the one road to the targets from here */}
-        <Pressable
-          onPress={() => router.push('/more/nutrition-goals')}
-          accessibilityRole="button"
-          accessibilityLabel="Goals"
-          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 54, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile }}
-        >
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Goals</Text>
-            <Text style={{ fontSize: 12.5, ...MONO, color: k.white }}>
-              {round(targets.cal).toLocaleString()} cal ·{' '}
-              {MACROS.map((m) => (
-                <Text key={m.k} style={{ color: m.color }}>
-                  {m.letter} {round(targets[m.k])}{' '}
-                </Text>
-              ))}
-            </Text>
-          </View>
-          <Chev color={A.muted} />
-        </Pressable>
       </ScrollView>
     </View>
   );

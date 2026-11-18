@@ -35,8 +35,8 @@ function weekOf(anchor: string): string[] {
 
 const shortDate = (key: string) => parseLocalDate(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-/** "Breakfast" → "Bfast", "Pre-workout" → "Pre": the chips' short names. */
-const shortMeal = (label: string) => label.replace(/^Breakfast$/i, 'Bfast').replace(/-?workout$/i, '').trim();
+// Full meal names (11-18: 'Bfast' read as 'Be fast'); only '-workout' is trimmed (Pre, Post).
+const shortMeal = (label: string) => label.replace(/-?workout$/i, '').trim();
 
 function CartIcon({ size, color }: { size: number; color: string }) {
   return (
@@ -346,8 +346,9 @@ export default function WeekScreen() {
                   key={m.id}
                   style={{ flex: 1, height: 34, borderRadius: 10, backgroundColor: done ? k.accent : k.tile, borderWidth: done ? 0 : 2, borderColor: lit ? k.white : k.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}
                 >
-                  <Text style={{ fontSize: 11.5, ...BOLD, color: done ? k.onAccent : lit ? k.white : A.muted }} numberOfLines={1}>
-                    {done ? `${shortMeal(m.label)} ✓` : now ? `${shortMeal(m.label)} · now` : shortMeal(m.label)}
+                  {/* The lit border already says "now"; the tick stays visible by shrinking the text, never cutting it. */}
+                  <Text style={{ fontSize: 11.5, ...BOLD, color: done ? k.onAccent : lit ? k.white : A.muted }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                    {done ? `${shortMeal(m.label)} ✓` : shortMeal(m.label)}
                   </Text>
                 </View>
               );

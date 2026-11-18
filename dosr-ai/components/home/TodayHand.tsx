@@ -29,6 +29,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useIsFocused } from '@react-navigation/native';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
+import { DropFace, PlateFace, type Behind, type Plate } from './HandFaces';
 import { fonts, partColors, TEXT_SCALE_CAP, type AccentKey } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useCalmMotion } from '../../lib/useCalmMotion';
@@ -49,6 +50,10 @@ export type HandPart = {
   onHold: () => void;
   /** A Gym Mode workout is running (K card): a LIVE badge, a lit edge, "Gym Mode" on the card. */
   live?: boolean;
+  /** Food (Q): one plate filling by macros instead of meal pips (Fernando 11-18, lab "Arcs"). */
+  plate?: { plate: Plate; behind: Behind };
+  /** Water (J): one drop filling instead of glass pips, 0..1 (lab "Rising"). */
+  drop?: number;
   /** Set when "done" can't be read from n/goal (water: the card shows rounded oz / L). */
   done?: boolean;
 };
@@ -284,7 +289,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
         }}
         delayLongPress={450}
         accessibilityRole="button"
-        accessibilityLabel={`${part.label}: ${part.n} of ${part.goal}${done ? ', done' : ''}. Tap to log, hold to open.`}
+        accessibilityLabel={`${part.label}: ${part.n} of ${part.goal}${done ? ', done' : ''}${part.plate?.behind ? `, ${{ P: 'protein', C: 'carbs', F: 'fat' }[part.plate.behind.k]} ${part.plate.behind.g} grams left` : part.plate ? ', macros hit' : ''}. Tap to log, hold to open.`}
         style={{ width: w, height: h }}
       >
         {/* Face down: plain, its colour creeping into the edge once in play. */}
@@ -303,6 +308,11 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
           {frame(shownFilled > 0 && !near ? `${color}2e` : colors.border)}
           {corner}
           <View style={[styles.pips, { top: Math.round(h * 0.17), height: Math.round(h * 0.54) }]}>
+            {part.plate ? (
+              <PlateFace size={Math.min(Math.round(w * 0.76), Math.round(h * 0.54))} plate={part.plate.plate} behind={part.plate.behind} />
+            ) : part.drop != null ? (
+              <DropFace width={Math.round(w * 0.69)} height={Math.round(h * 0.5)} frac={part.drop} color={color} />
+            ) : (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: cols * pipSize + (cols - 1) * Math.round(pipSize * 0.45), columnGap: Math.round(pipSize * 0.45), rowGap: Math.max(2, Math.round(pipSize * 0.22)), justifyContent: 'center' }}>
               {Array.from({ length: part.pips }, (_, i) => {
                 const on = i < shownFilled;
@@ -314,6 +324,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
                 );
               })}
             </View>
+            )}
           </View>
           <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: numSize, fontFamily: fonts.mono, fontWeight: '800', color: colors.white, letterSpacing: -0.4 }}>
@@ -506,9 +517,15 @@ export function PlayedCard({ part, rect }: { part: HandPart; rect: CardRect }) {
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.bigRank, { top: Math.round(h * 0.11), fontSize: Math.round(w * 0.6), lineHeight: Math.round(w * 0.66), color }]}>{RANK[part.key]}</Text>
         ) : (
           <View style={[styles.pips, { top: Math.round(h * 0.17), height: Math.round(h * 0.54) }]}>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: cols * pipSize + (cols - 1) * Math.round(pipSize * 0.45), columnGap: Math.round(pipSize * 0.45), rowGap: Math.max(2, Math.round(pipSize * 0.22)), justifyContent: 'center' }}>
-              {Array.from({ length: part.pips }, (_, i) => <Pip key={i} k={part.key} size={pipSize} filled={i < part.filled} color={color} />)}
-            </View>
+            {part.plate ? (
+              <PlateFace size={Math.min(Math.round(w * 0.76), Math.round(h * 0.54))} plate={part.plate.plate} behind={part.plate.behind} />
+            ) : part.drop != null ? (
+              <DropFace width={Math.round(w * 0.69)} height={Math.round(h * 0.5)} frac={part.drop} color={color} />
+            ) : (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: cols * pipSize + (cols - 1) * Math.round(pipSize * 0.45), columnGap: Math.round(pipSize * 0.45), rowGap: Math.max(2, Math.round(pipSize * 0.22)), justifyContent: 'center' }}>
+                {Array.from({ length: part.pips }, (_, i) => <Pip key={i} k={part.key} size={pipSize} filled={i < part.filled} color={color} />)}
+              </View>
+            )}
           </View>
         )}
         <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
