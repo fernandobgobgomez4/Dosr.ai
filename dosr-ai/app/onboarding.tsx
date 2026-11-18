@@ -52,6 +52,7 @@ import { fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { providerFirstName } from '../lib/socialAuth';
 import { track } from '../lib/analytics';
+import { useOnboardingPaywall } from '../lib/useOnboardingPaywall';
 
 import { AppTextInput, FocusBox } from '../components/Input';
 const PANDA = {
@@ -131,6 +132,7 @@ export default function Onboarding() {
   const { setOnboarded } = useOnboarded();
   const { session } = useSession();
   const [pendingEmail] = usePendingEmail();
+  const proOffer = useOnboardingPaywall();
   const [, setProfile] = useProfile();
   const metric = unitSystem === 'metric';
 
@@ -823,7 +825,18 @@ export default function Onboarding() {
   const onCta = () => {
     if (!ready) return;
     if (step === 'done') {
-      leave(plan === 'now' ? '/more/nutrition-onboarding' : undefined);
+      // The Pro sheet (lab MpyvJWsaJoL6eQsUyrgNC2): straight after this tap on the
+      // Home path; after the food builder saves on the food path. Not while they
+      // still have to verify their email (no account yet to attach a purchase to).
+      const verifying = !session && !!pendingEmail;
+      if (plan === 'now') {
+        if (!verifying) proOffer.defer();
+        leave('/more/nutrition-onboarding');
+      } else {
+        leave(undefined);
+        // A beat after the route change, so the sheet never opens mid-transition.
+        if (!verifying) proOffer.offer(400);
+      }
       return;
     }
     haptic('medium');
