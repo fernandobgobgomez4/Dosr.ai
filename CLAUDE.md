@@ -56,6 +56,14 @@ These bind every session, subagent and Faro crew. If you can't meet one, stop an
    ships a bundle with no Supabase keys. Check the publish log for `env: load .env`.
 9. `npx tsc --noEmit` + eslint on changed files before a merge. Native work stays on a branch until
    a build proves it.
+10. **A tap never resets a screen** (Fernando 11-17, "it restarts"). No component defined inside
+   another component (a new type every render = remount = scroll lost), stable keys, no state lifted so
+    high that a parent remounts the screen. Check: scroll down, tap a stepper, the scroll stays.
+11. **Verify before handoff** (Fernando 11-17). Finished work goes through a separate verifier agent
+    (tsc/eslint, this gate, an overlap/alignment pass on the real screens, the diff against the ask)
+    before commit/push/"done". Report what it found and what was fixed.
+12. **Nothing pops up mid-workout.** While a Gym Mode workout is live (`lib/gymSession` useGym), automatic
+    sheets, celebrations and paywalls wait until it ends.
 
 ## Rules
 

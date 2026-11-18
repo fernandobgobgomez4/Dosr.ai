@@ -45,6 +45,8 @@ export type HandPart = {
   filled: number;
   onTap: () => void;
   onHold: () => void;
+  /** A Gym Mode workout is running (K card): a LIVE badge, a lit edge, "Gym Mode" on the card. */
+  live?: boolean;
 };
 
 const RANK: Record<HandKey, string> = { dose: 'A', lift: 'K', food: 'Q', water: 'J' };
@@ -289,8 +291,9 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
             {
               borderRadius: radius,
               backgroundColor: colors.card,
-              borderColor: near ? color : shownFilled > 0 ? `${color}73` : colors.borderHi,
+              borderColor: part.live || near ? color : shownFilled > 0 ? `${color}73` : colors.borderHi,
             },
+            part.live ? { boxShadow: `0px 0px 28px ${color}2e, inset 0px 1px 0px ${color}1f` } : null,
           ]}
         >
           {frame(shownFilled > 0 && !near ? `${color}2e` : colors.border)}
@@ -313,7 +316,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
               {part.goal > 0 ? num(part.n) : '—'}
               {part.goal > 0 && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
             </Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color }]}>{near ? '1 to flip' : part.label}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color }]}>{part.live ? 'Gym Mode' : near ? '1 to flip' : part.label}</Text>
           </View>
         </Animated.View>
 
@@ -339,6 +342,12 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
           </View>
         </Animated.View>
       </Pressable>
+      {part.live && !done && (
+        <View pointerEvents="none" style={{ position: 'absolute', top: -8, right: -6, zIndex: 5, flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 3, paddingHorizontal: 7, borderRadius: 8, backgroundColor: color }}>
+          <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: '#fff' }} />
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9, fontFamily: fonts.black, color: '#fff', letterSpacing: 0.8 }}>LIVE</Text>
+        </View>
+      )}
       {burst > 0 && <Burst key={burst} k={part.key} color={color} count={royalWave ? 10 : 14} />}
     </Animated.View>
   );

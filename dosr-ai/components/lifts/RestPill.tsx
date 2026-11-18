@@ -13,6 +13,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { endRest, fmtClock, nudgeRest, secondsLeft, useRest } from '../../lib/restTimer';
+import { useGym } from '../../lib/gymSession';
 
 const R = 13;
 const CIRC = 2 * Math.PI * R;
@@ -20,6 +21,8 @@ const CIRC = 2 * Math.PI * R;
 export function RestPill({ floating = false }: { floating?: boolean }) {
   const { colors } = useTheme();
   const rest = useRest();
+  // While a Gym Mode workout is live, its own pill carries the rest outside the layer (one pill, never two).
+  const gym = useGym();
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (!rest) return;
@@ -28,6 +31,7 @@ export function RestPill({ floating = false }: { floating?: boolean }) {
     return () => clearInterval(t);
   }, [rest]);
   if (!rest) return null;
+  if (floating && gym.workout) return null;
 
   const left = secondsLeft(rest, now);
   const over = left <= 0;

@@ -1,0 +1,169 @@
+// Set up your split (lab round 7): how many days a week → which days → your week → save.
+// Opens on the split you have. Saved mid-workout, it waits for the next workout (today's sets and
+// today's name stay). Used from the Lifts page (a LiteSheet) and from Gym Mode's Plan (inline).
+import React, { useState } from 'react';
+import { Text, View } from 'react-native';
+import { Pressable } from '../Pressable';
+import { Btn, Chip, useKit } from '../nutrition/kit';
+import { LiteSheet } from '../home/LiteSheet';
+import { InSheet } from './InSheet';
+import { useTheme } from '../../lib/ThemeContext';
+import { fonts, TEXT_SCALE_CAP } from '../../lib/theme';
+import { haptic } from '../../lib/haptics';
+import { track } from '../../lib/analytics';
+import { useAppData } from '../../lib/AppDataContext';
+import { LIFT_EXERCISES } from '../../lib/lifts';
+import { BEST_FIT, DAY_NAME, DEFAULT_DAYS, SPLITS, liftsFor, type GymPlan, type SplitKey } from '../../lib/gymPlan';
+import { gymState, useGym } from '../../lib/gymSession';
+
+const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+type Fixed = Exclude<SplitKey, 'custom'>;
+
+function weekOf(split: SplitKey, days: boolean[]) {
+  const seq = split === 'custom' ? [] : SPLITS[split].seq;
+  let n = 0;
+  return days.map((on) => (on && seq.length ? seq[n++ % seq.length] : null));
+}
+
+export function SplitSetupSheet({ inline, onClose }: { inline?: boolean; onClose: () => void }) {
+  const { colors } = useTheme();
+  const { gymPlan, setGymPlan } = useAppData();
+  const { workout } = useGym();
+  const startSplit: Fixed = gymPlan.pending?.split && gymPlan.pending.split !== 'custom' ? gymPlan.pending.split : gymPlan.split === 'custom' ? 'ppl' : gymPlan.split;
+  const startDays = gymPlan.pending?.days ?? gymPlan.days;
+  const [step, setStep] = useState(0);
+  const [count, setCount] = useState(Math.min(6, Math.max(2, startDays.filter(Boolean).length)));
+  const [split, setSplit] = useState<Fixed>(startSplit);
+  const [days, setDays] = useState<boolean[]>(startDays.slice());
+  const ok = step !== 1 || days.filter(Boolean).length === count;
+
+  const save = () => {
+    haptic('success');
+    // Saved while a workout is live: it waits for the next workout (today keeps its day and its sets).
+    const live = !!gymState().workout;
+    setGymPlan((p: GymPlan) =>
+      live
+        ? { ...p, pending: { split, days }, updatedAt: new Date().toISOString() }
+        : { ...p, split, days, lastDone: p.split === split ? p.lastDone : null, pending: null, updatedAt: new Date().toISOString() },
+    );
+    track('gym_mode', { action: 'split_saved' });
+    onClose();
+  };
+
+  const body = (
+    <>
+      <View style={{ flexDirection: 'row', gap: 4 }}>
+        {[0, 1, 2].map((k) => (
+          <View key={k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: k <= step ? colors.em : colors.border }} />
+        ))}
+      </View>
+      {step === 0 && <StepCount count={count} split={split} onCount={(n) => { setCount(n); setSplit(BEST_FIT[n]); setDays(DEFAULT_DAYS[n].slice()); }} onSplit={setSplit} />}
+      {step === 1 && <StepDays count={count} days={days} onToggle={(k) => setDays((d) => d.map((v, j) => (j === k ? !v : v)))} />}
+      {step === 2 && <StepReview split={split} days={days} live={!!workout} />}
+    </>
+  );
+  const footer = (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      {step > 0 && <Btn label="Back" size="xl" flex={1} onPress={() => setStep((s) => s - 1)} />}
+      <Btn
+        kind="primary"
+        size="xl"
+        flex={2}
+        disabled={!ok}
+        label={step === 2 ? 'Save my split' : 'Next'}
+        onPress={() => (step === 2 ? save() : ok && setStep((s) => s + 1))}
+      />
+    </View>
+  );
+  const sub = `Step ${step + 1} of 3 · saved to your account`;
+  if (inline) return <InSheet title="Set up your split" sub={sub} onClose={onClose} footer={footer}>{body}</InSheet>;
+  return <LiteSheet title="Set up your split" sub={sub} onClose={onClose} footer={footer}>{body}</LiteSheet>;
+}
+
+function StepCount({ count, split, onCount, onSplit }: { count: number; split: Fixed; onCount: (n: number) => void; onSplit: (s: Fixed) => void }) {
+  const { colors } = useTheme();
+  const k = useKit();
+  const best = BEST_FIT[count];
+  const order = [best, ...(Object.keys(SPLITS) as Fixed[]).filter((s) => s !== best)];
+  return (
+    <>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 17, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.4 }}>How many days a week can you lift?</Text>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {[2, 3, 4, 5, 6].map((n) => (
+          <Chip key={n} label={String(n)} on={count === n} color="white" onPress={() => onCount(n)} style={{ flex: 1, justifyContent: 'center' }} />
+        ))}
+      </View>
+      {order.map((s) => {
+        const on = s === split;
+        return (
+          <Pressable
+            key={s}
+            onPress={() => { haptic('tick'); onSplit(s); }}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            style={{ gap: 4, borderRadius: 18, borderWidth: 2, borderBottomWidth: 4, borderColor: on ? colors.em : k.line, borderBottomColor: on ? k.accentEdge : k.line, backgroundColor: colors.card, paddingVertical: 12, paddingHorizontal: 14 }}
+          >
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <Text style={{ fontSize: 15.5, fontFamily: fonts.extrabold, color: colors.white }}>{SPLITS[s].name}</Text>
+              {s === best && (
+                <View style={{ backgroundColor: colors.em, borderRadius: 7, paddingVertical: 3, paddingHorizontal: 8 }}>
+                  <Text style={{ fontSize: 10, fontFamily: fonts.extrabold, color: '#000', letterSpacing: 0.6 }}>BEST FIT</Text>
+                </View>
+              )}
+            </View>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, lineHeight: 18, color: colors.text }}>{SPLITS[s].why}</Text>
+          </Pressable>
+        );
+      })}
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10.5, lineHeight: 16, fontFamily: fonts.mono, color: colors.muted }}>
+        Any of these builds muscle when the weekly sets add up. With the same total sets, how often you train a muscle matters less (Schoenfeld, Grgic &amp; Krieger, J Sports Sci 2019). Pick the one you&apos;ll stick to.
+      </Text>
+    </>
+  );
+}
+
+function StepDays({ count, days, onToggle }: { count: number; days: boolean[]; onToggle: (k: number) => void }) {
+  const { colors } = useTheme();
+  return (
+    <>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 17, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.4 }}>Which days?</Text>
+      <View style={{ flexDirection: 'row', gap: 4 }}>
+        {DN.map((d, k) => (
+          <Chip key={d} label={d} on={days[k]} color="white" height={46} onPress={() => onToggle(k)} style={{ flex: 1, paddingHorizontal: 0, justifyContent: 'center' }} />
+        ))}
+      </View>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, lineHeight: 18, color: colors.mutedHi }}>
+        Pick {count} ({days.filter(Boolean).length} picked). Missed one? Gym Mode just serves the next workout in order, so nothing gets skipped.
+      </Text>
+    </>
+  );
+}
+
+function StepReview({ split, days, live }: { split: Fixed; days: boolean[]; live: boolean }) {
+  const { colors } = useTheme();
+  const { gymPlan } = useAppData();
+  const week = weekOf(split, days);
+  const name = (id: string) => LIFT_EXERCISES.find((e) => e.id === id)?.l ?? id;
+  return (
+    <>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 17, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.4 }}>Your week</Text>
+      <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.card }}>
+        {week.map((d, k) =>
+          !d ? null : (
+            <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderTopWidth: k === week.findIndex(Boolean) ? 0 : 1, borderTopColor: colors.border }}>
+              <Text style={{ width: 32, fontSize: 11, fontFamily: fonts.mono, color: colors.muted }}>{DN[k]}</Text>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontSize: 14, fontFamily: fonts.extrabold, color: colors.white }}>{DAY_NAME[d]} day</Text>
+                <Text numberOfLines={1} style={{ fontSize: 10.5, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{liftsFor(gymPlan, d).map((p) => name(p.exerciseId)).join(' · ')}</Text>
+              </View>
+              <Text style={{ fontSize: 12, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>{liftsFor(gymPlan, d).length} lifts</Text>
+            </View>
+          ),
+        )}
+      </View>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, lineHeight: 18, color: colors.mutedHi }}>
+        {live ? "You're mid-workout: today's sets stay, and this split starts with your next one. " : ''}Weights start from your history; new lifts start light and fill in after your first set. Edit any day later.
+      </Text>
+    </>
+  );
+}

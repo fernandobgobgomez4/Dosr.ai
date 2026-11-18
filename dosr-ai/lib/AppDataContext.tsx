@@ -10,6 +10,7 @@ import type { Dose } from './streak';
 import type { SymptomEntry, CustomSymptom } from './symptoms';
 import type { WeightEntry, LiftSession, CustomExercise, ProgressPhoto } from './lifts';
 import type { MachineSetups } from './liftLoaders';
+import { defaultPlan, type GymPlan } from './gymPlan';
 import type { BloodworkDraw } from '../components/BloodworkUploadSheet';
 import type { SiteLog } from './sites';
 import { GOALS_DEFAULT, type FoodLog, type Goals, type Food } from './foods';
@@ -168,6 +169,10 @@ type AppDataValue = {
   homeSections: HomeSection[];
   setHomeSections: (s: HomeSection[]) => void;
 
+  // Gym Mode plan (lib/gymPlan.ts): split, weekdays, lifts per day. Synced to user_settings.gym_plan.
+  gymPlan: GymPlan;
+  setGymPlan: (v: GymPlan | ((prev: GymPlan) => GymPlan)) => void;
+
   // Progress (lifted from the Progress screen so cloud sync can observe them).
   weights: WeightEntry[];
   setWeights: React.Dispatch<React.SetStateAction<WeightEntry[]>>;
@@ -278,6 +283,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     k('homeSections'),
     HOME_SECTIONS_DEFAULT,
   );
+  const [gymPlan, setGymPlan, gymPlanHydrated] = usePersistentState<GymPlan>(k('gymPlan'), defaultPlan());
   const [weights, setWeights, weightsHydrated] = usePersistentState<WeightEntry[]>(k('weights_v2'), []);
   const [liftSessions, setLiftSessions, liftSessionsHydrated] = usePersistentState<LiftSession[]>(
     k('liftSessions_v2'),
@@ -606,6 +612,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setFollowingCount,
       homeSections,
       setHomeSections,
+      gymPlan,
+      setGymPlan,
       weights,
       setWeights,
       liftSessions,
@@ -671,7 +679,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         unitSystemHydrated &&
         mascotChatterHydrated &&
         socialFriendsHydrated &&
-        socialThreadsHydrated,
+        socialThreadsHydrated &&
+        gymPlanHydrated,
     }),
     [
       userIdHydrated,
@@ -727,6 +736,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setFollowingCount,
       homeSections,
       setHomeSections,
+      gymPlan,
+      setGymPlan,
       weights,
       setWeights,
       liftSessions,
@@ -790,6 +801,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       mascotChatterHydrated,
       socialFriendsHydrated,
       socialThreadsHydrated,
+      gymPlanHydrated,
     ],
   );
 

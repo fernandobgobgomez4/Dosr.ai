@@ -88,7 +88,8 @@ import {
 import { EMPTY_KITCHEN, KITCHEN_KEY, type Kitchen } from './kitchen';
 import { localDateStr } from './dates';
 import { pullDemographics, pushDemographics } from './demographicsSync';
-import { pullSettings, pushSettings } from './settingsSync';
+import { pullGymPlan, pullSettings, pushGymPlan, pushSettings } from './settingsSync';
+import { revivePlan } from './gymPlan';
 import { useTheme } from './ThemeContext';
 import { createSessionFromUrl } from './authDeepLink';
 import { usePendingEmail } from './pendingEmail';
@@ -241,6 +242,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setMascotChatter,
     homeSections,
     setHomeSections,
+    gymPlan,
+    setGymPlan,
     socialFriends,
     setSocialFriends,
     socialThreads,
@@ -302,6 +305,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const nutritionPrefsSnapshotRef = useRef('');
   const demographicsSnapshotRef = useRef('');
   const settingsSnapshotRef = useRef('');
+  const gymPlanSnapshotRef = useRef('');
+  const gymPlanRef = useRef(gymPlan);
+  gymPlanRef.current = gymPlan;
+  const [gymPlanSyncReady, setGymPlanSyncReady] = useState(false);
   const socialFriendsSnapshotRef = useRef('');
   const socialThreadsSnapshotRef = useRef('');
 
@@ -513,6 +520,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       nutritionPrefsSnapshotRef.current = '';
       demographicsSnapshotRef.current = '';
       settingsSnapshotRef.current = '';
+      gymPlanSnapshotRef.current = '';
+      setGymPlanSyncReady(false);
       socialFriendsSnapshotRef.current = '';
       socialThreadsSnapshotRef.current = '';
       return;
@@ -760,6 +769,18 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
           })
         : '';
       setSettingsSyncReady(true);
+    })();
+    (async () => {
+      if (refresh) return; // launch-only, like settings
+      const res = await pullGymPlan(userId);
+      if (!active || !res) return;
+      // The newer plan wins (a phone edited offline keeps its edit).
+      const cloud = revivePlan(res.plan);
+      const local = gymPlanRef.current;
+      const applied = cloud && cloud.updatedAt > local.updatedAt ? cloud : local;
+      if (applied === cloud) setGymPlan(cloud);
+      gymPlanSnapshotRef.current = cloud ? JSON.stringify(applied) : '';
+      setGymPlanSyncReady(true);
     })();
     (async () => {
       if (refresh) return; // launch-only: its snapshot is another shape, can't prove it's settled
@@ -1275,6 +1296,21 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     accentKey,
     themeKey,
   ]);
+
+  // ── Mirror the Gym Mode plan up (debounced, echo-guarded) ─────────────────
+  useEffect(() => {
+    if (!userId || !hydrated || !gymPlanSyncReady) return;
+    const current = JSON.stringify(gymPlan);
+    if (current === gymPlanSnapshotRef.current) return;
+    const t = setTimeout(() => {
+      pushGymPlan(userId, gymPlan)
+        .then((ok) => {
+          if (ok) gymPlanSnapshotRef.current = current;
+        })
+        .catch(() => {});
+    }, PUSH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [userId, hydrated, gymPlanSyncReady, gymPlan]);
 
   // ── Mirror social friends up (debounced, echo-guarded, jsonb upsert) ──────
   useEffect(() => {

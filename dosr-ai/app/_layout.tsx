@@ -44,6 +44,7 @@ import { UpdateNudge } from '../components/UpdateNudge';
 import * as Sentry from '@sentry/react-native';
 import { scrubBreadcrumb, scrubEvent } from '../lib/sentryScrub';
 import { RestPill } from '../components/lifts/RestPill';
+import { GymHost, GymPill } from '../components/gym/GymMode';
 
 // Crash + performance reporting. DSN is safe to embed in the client (it is sent
 // with every event); the secret SENTRY_AUTH_TOKEN used for source-map uploads
@@ -349,9 +350,13 @@ function RootLayout() {
                             <RootStack />
                             {/* Rest timer (lib/restTimer.ts): floats just above the tab bar on every screen. */}
                             <RestPill floating />
+                            {/* Gym Mode live: one pill back in (it stands in for the rest pill). */}
+                            <GymPill />
                           </View>
                           <TabBar />
                           <MoreWheelOverlay />
+                          {/* Gym Mode (components/gym): a layer over the running app, never a new screen. */}
+                          <GymHost />
                           <TourOverlay />
                           <RootPaywall />
                           <MilestoneMoments />
