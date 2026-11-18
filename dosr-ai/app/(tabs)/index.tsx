@@ -81,6 +81,9 @@ const MODAL_HANDOFF_MS = 450;
 // A notification tap first brings Home to the front (it may be under another tab or page), then opens its sheet.
 const NOTIF_OPEN_MS = 350;
 
+/** A compound name as dose counting compares it (same as lib/reminderPlan). */
+const normName = (n: string | undefined) => (n || '').toLowerCase().trim();
+
 export default function HomeScreen() {
   const { colors, accentKey } = useTheme();
   const router = useRouter();
@@ -161,11 +164,14 @@ export default function HomeScreen() {
   const todayStr = localDateStr();
   const scheduled = useMemo(() => getScheduledToday(protocols, doses), [protocols, doses]);
 
-  const loggedTodaySet = useMemo(
-    () => new Set((doses || []).filter((d) => d.date === todayStr).map((d) => d.peptide)),
-    [doses, todayStr],
-  );
-  const pendingScheduled = scheduled.filter((s) => !loggedTodaySet.has(s.compound));
+  // Logged today, per compound: a 2x / 3x daily dose stays pending until all of them are in (audit 11-18 #9).
+  const loggedTodayCount = useMemo(() => {
+    const m = new Map<string, number>();
+    // Names matched the way reminders match them (lowercase, trimmed), so the two always agree.
+    for (const d of doses || []) if (d.date === todayStr) m.set(normName(d.peptide), (m.get(normName(d.peptide)) ?? 0) + 1);
+    return m;
+  }, [doses, todayStr]);
+  const pendingScheduled = scheduled.filter((s) => (loggedTodayCount.get(normName(s.compound)) ?? 0) < (s.perDay ?? 1));
 
   const openLog = (prefill: LogModalPrefill = null) => {
     // Tour non-goal: the tour never creates data. While it runs, every
@@ -199,8 +205,13 @@ export default function HomeScreen() {
     const dosesToday = (doses || []).filter((x) => x.date === tStr).length;
     const scheduledToday = scheduled.length;
     const willBeFirstToday = dosesToday === 0 && dose.date === tStr;
+    // Complete only when this dose clears the LAST open item (a 2x daily needs both; audit 11-18).
     const willCompleteDay =
-      scheduledToday > 0 && dose.date === tStr && dosesToday + 1 >= scheduledToday;
+      scheduledToday > 0 &&
+      dose.date === tStr &&
+      pendingScheduled.length === 1 &&
+      pendingScheduled[0].compound === dose.peptide &&
+      (loggedTodayCount.get(normName(dose.peptide)) ?? 0) + 1 >= (pendingScheduled[0].perDay ?? 1);
     const newStreak = streakWith(dose);
     // A milestone is the dose that carries the streak onto a new tier. (A meal
     // or lift logged earlier today may already have kept today alive.)
@@ -322,6 +333,8 @@ export default function HomeScreen() {
   // "Log it" on the reminder: save the next dose without the sheet. False when there's no dose to
   // log (nothing due, or a stack item with no dose yet), and the caller opens Log Dose instead.
   const quickLog = () => {
+    // The tour never creates data (same rule as openLog).
+    if (isTourEventsActive()) return false;
     if (!next) return false;
     const v = nextVial(vials, next.compound);
     const m = v ? null : (next.dose || '').match(/(\d+(?:\.\d+)?)\s*(mcg|mg|g|IU|mL)/i);
@@ -369,7 +382,20 @@ export default function HomeScreen() {
       return;
     }
     if (act === ACTION_LOG) {
-      if (!quickLog()) openLog(next ? { compound: next.compound, dose: next.dose } : null);
+      // "Log it" logs the dose the reminder NAMED (audit 11-18 #2). The one-tap path is built for
+      // `next` (its vial, route and site), so another named dose opens Log Dose on that compound.
+      const namedLog = (n.request.content.data as { compound?: string } | null | undefined)?.compound;
+      if (namedLog) {
+        // One tap only when the named dose IS the next one; otherwise Log Dose opens on the named
+        // compound (even if it was logged since), never a different one.
+        const open = pendingScheduled.find((s) => s.compound === namedLog);
+        if (open && open === next && quickLog()) return;
+        const known = open ?? scheduled.find((s) => s.compound === namedLog);
+        openLog({ compound: namedLog, dose: known?.dose ?? '', siteId: open && open === next ? nextSiteForLog?.id : undefined });
+        return;
+      }
+      if (quickLog()) return;
+      openLog(next ? { compound: next.compound, dose: next.dose } : null);
       return;
     }
     if (act !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
@@ -470,6 +496,8 @@ export default function HomeScreen() {
     handParts.push({
       // Shown in the user's unit (oz or ml); done-ness is the same either way.
       key: 'water', label: 'Water', n: cardWater(water.totalOz), goal: cardWater(water.goalOz),
+      // Done on the real ounces, not the rounded card number (audit 11-18 #10: 63.5 of 64 oz flipped it).
+      done: wDone,
       pips, filled: wDone ? pips : Math.min(pips - 1, Math.floor((water.totalOz / water.goalOz) * pips)),
       onTap: () => play('water'),
       onHold: () => router.push('/more/water' as never),
@@ -500,7 +528,7 @@ export default function HomeScreen() {
   // Royal hands, remembered per day for the week row under the Hand.
   const { userId, hydrated: idReady } = useLocalUserId();
   const [sealed, setSealed, sealedReady] = usePersistentState<string[]>(scopedKey('dosr_royal_days', userId), []);
-  const royalToday = handParts.length > 1 && handParts.every((p) => p.goal > 0 && p.n >= p.goal);
+  const royalToday = handParts.length > 1 && handParts.every((p) => p.goal > 0 && (p.done ?? p.n >= p.goal));
   useEffect(() => {
     // Wait for the account and the stored list, so a day never lands in the signed-out bucket.
     if (!idReady || !sealedReady) return;
@@ -522,7 +550,7 @@ export default function HomeScreen() {
   const isImperial = unitSystem === 'imperial';
   const behind = handParts
     // A workout already ended today doesn't ask for more lifting.
-    .filter((p) => p.key !== 'dose' && p.n < p.goal && !(p.key === 'lift' && gymToday.endedToday))
+    .filter((p) => p.key !== 'dose' && !(p.done ?? p.n >= p.goal) && !(p.key === 'lift' && gymToday.endedToday))
     .sort((a, b) => a.n / a.goal - b.n / b.goal);
   let nextUp: NextUp;
   const liveLift = gymToday.live ? [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === gymToday.currentLift) : undefined;

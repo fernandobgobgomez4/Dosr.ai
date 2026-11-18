@@ -1,7 +1,7 @@
 // Streak + schedule helpers — pure functions, no React. Ported from the web
 // build (App.jsx.txt:3523+, 3871+).
 import type { Protocol } from './AppDataContext';
-import { localDateStr, parseLocalDate } from './dates';
+import { daysBetween, localDateStr, parseLocalDate } from './dates';
 
 export type Dose = {
   id: number;
@@ -212,6 +212,8 @@ export type ScheduledItem = {
   slot: string;
   slots?: string[];
   stackName: string;
+  /** How many doses of it today (2x / 3x daily, every N hours). Home keeps it pending until that many are logged. */
+  perDay?: number;
 };
 
 // Days between doses for the "N× weekly" strings, and the day offsets (from
@@ -267,11 +269,13 @@ export function getScheduledOn(protocols: Protocol[], day: Date, doses: Dose[] =
   };
 
   protocols.forEach((stack) => {
-    const startDate = stack.startDate ? new Date(stack.startDate) : today;
-    const daysSinceStart = Math.max(
-      0,
-      Math.floor((today.getTime() - startDate.getTime()) / 86400000),
-    );
+    // LOCAL calendar days, not hours since the minute the stack was made (audit 11-18 #1: an
+    // every-other-day dose flipped due / not due at that clock time each day). daysBetween reads a
+    // date-only start ('2026-11-10', what StackSheets + the cloud store) as a LOCAL day; new Date()
+    // would read it as UTC midnight, a day early west of UTC.
+    const rawDays = stack.startDate ? daysBetween(stack.startDate, todayKey) : 0;
+    const preStart = rawDays < 0; // the stack hasn't started on this day
+    const daysSinceStart = Math.max(0, rawDays);
 
     (stack.items || []).forEach((item: any) => {
       // Structured freq object: { type:"interval" } or { type:"weekday" }.
@@ -291,6 +295,7 @@ export function getScheduledOn(protocols: Protocol[], day: Date, doses: Dose[] =
               slot: dosesPerDay > 1 ? `${dosesPerDay}×/day` : 'anytime',
               slots,
               stackName: stack.name,
+              perDay: dosesPerDay,
             });
           }
           return;
@@ -328,9 +333,9 @@ export function getScheduledOn(protocols: Protocol[], day: Date, doses: Dose[] =
         scheduled = true;
         slot = '3x';
       } else if (f === 'every other day' || f === 'eod') {
-        scheduled = daysSinceStart % 2 === 0;
+        scheduled = !preStart && daysSinceStart % 2 === 0;
       } else if (WEEKLY_GAP[f]) {
-        scheduled = weeklyDue(item.compound, WEEKLY_GAP[f], daysSinceStart);
+        scheduled = !preStart && weeklyDue(item.compound, WEEKLY_GAP[f], daysSinceStart);
       } else if (f === 'as needed') {
         scheduled = false;
       } else {
@@ -343,6 +348,7 @@ export function getScheduledOn(protocols: Protocol[], day: Date, doses: Dose[] =
           dose: item.dose,
           freq: item.freq,
           slot,
+          perDay: slot === 'AM/PM' ? 2 : slot === '3x' ? 3 : 1,
           stackName: stack.name,
         });
       }

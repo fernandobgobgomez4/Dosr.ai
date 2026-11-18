@@ -49,6 +49,8 @@ export type HandPart = {
   onHold: () => void;
   /** A Gym Mode workout is running (K card): a LIVE badge, a lit edge, "Gym Mode" on the card. */
   live?: boolean;
+  /** Set when "done" can't be read from n/goal (water: the card shows rounded oz / L). */
+  done?: boolean;
 };
 
 const RANK: Record<HandKey, string> = { dose: 'A', lift: 'K', food: 'Q', water: 'J' };
@@ -146,7 +148,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
     if (targetRef) (targetRef as React.MutableRefObject<View | null>).current = v;
   };
   const { colors } = useTheme();
-  const done = part.goal > 0 && part.n >= part.goal;
+  const done = part.goal > 0 && (part.done ?? part.n >= part.goal);
   const near = !done && part.pips > 1 && part.filled === part.pips - 1;
 
   // What the card is showing, which only catches up with the data while Home is in focus,
@@ -389,7 +391,7 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
   const cards = ORDER.map((k) => parts.find((p) => p.key === k)).filter(Boolean) as HandPart[];
   // A goal-0 card (the Ace on a rest day) has nothing to finish, so it neither counts nor blocks.
   const live = cards.filter((p) => p.goal > 0);
-  const royal = live.length > 1 && live.every((p) => p.n >= p.goal);
+  const royal = live.length > 1 && live.every((p) => p.done ?? p.n >= p.goal);
 
   // The Royal hand plays once, when the last card turns over in front of you.
   const shownRoyal = useRef(royal);
@@ -484,7 +486,7 @@ export function PlayedCard({ part, rect }: { part: HandPart; rect: CardRect }) {
     transform: [{ translateY: -18 * rise.value }, { scale: 1 + 0.08 * rise.value }],
   }));
   const { w, h } = rect;
-  const done = part.goal > 0 && part.n >= part.goal;
+  const done = part.goal > 0 && (part.done ?? part.n >= part.goal);
   const radius = Math.max(8, Math.round(w * 0.12));
   const cols = part.pips === 1 ? 1 : part.pips <= 3 ? 1 : part.pips <= 8 ? 2 : 3;
   const rows = Math.ceil(part.pips / cols);

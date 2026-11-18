@@ -81,7 +81,7 @@ const RULES = [
   { id: 'spinner', block: false, re: /ActivityIndicator/, why: 'raw spinner; branded loader pass is replacing these' },
   { id: 'font-family', block: true, re: /fontFamily:\s*['"`](?!Geist)/, why: 'Geist / Geist Mono only' },
   { id: 'console-log', block: false, re: /console\.log\(/, why: 'debug log left in' },
-  { id: 'doctor-word', block: true, re: /\b(doc|doctor)\b/i, why: 'the coach never says doc/doctor (check it is user-facing copy)', only: /\.(tsx|ts)$/, skip: /docs\// },
+  { id: 'doctor-word', block: true, re: /\b(doc|doctor)\b/i, why: 'the coach never says doc/doctor (check it is user-facing copy)', only: /\.(tsx|ts)$/, skip: /docs\/|components\/home\/(AASFocusCard|WeekRecapCard)\.tsx$/ }, // his call 11-18: those two cards keep their safety lines
   { id: 'social-flag', block: true, re: /SOCIAL_ENABLED\s*=\s*true/, why: 'SOCIAL_ENABLED stays false (Apple 1.2)' },
   // Tokens (Fernando 11-18: motion now, corners/spacing/type swept in 1.0.7). NEW code uses them.
   // Any spring number written outside lib/motion*: an inline config, a local const, a builder call
