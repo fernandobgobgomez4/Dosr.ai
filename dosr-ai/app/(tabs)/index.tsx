@@ -52,6 +52,7 @@ import { doseKey, nextVial } from '../../lib/vials';
 import { LIBRARY } from '../../lib/compounds';
 import { nowHHMM } from '../../components/TimePickerField';
 import { PlayedCard, TodayHand, handColors, type CardRect, type HandKey, type HandPart } from '../../components/home/TodayHand';
+import { plateOf } from '../../components/home/HandFaces';
 import { NextUpCard, type NextUp } from '../../components/home/NextUpCard';
 import { FoodLogSheet, LiftLogSheet, currentMeal } from '../../components/home/HandSheets';
 import { GymStartSheet } from '../../components/gym/GymStartSheet';
@@ -444,7 +445,7 @@ export default function HomeScreen() {
   // the likely answer (never a blind log: every log keeps its data). Holding a
   // card opens its page. Next up below says the one thing to do now.
   const water = useWater();
-  const { meals } = useNutrition();
+  const { meals, eaten, targets } = useNutrition();
   const liftPlan = useMemo(
     () => planNext(liftSessions, [...LIFT_EXERCISES, ...customExercises], todayStr),
     [liftSessions, customExercises, todayStr],
@@ -499,6 +500,8 @@ export default function HomeScreen() {
       // Done on the real ounces, not the rounded card number (audit 11-18 #10: 63.5 of 64 oz flipped it).
       done: wDone,
       pips, filled: wDone ? pips : Math.min(pips - 1, Math.floor((water.totalOz / water.goalOz) * pips)),
+      // One drop filling instead of glasses (lab "Rising"); pips still drive the flip.
+      drop: water.goalOz > 0 ? water.totalOz / water.goalOz : undefined,
       onTap: () => play('water'),
       onHold: () => router.push('/more/water' as never),
     });
@@ -509,6 +512,9 @@ export default function HomeScreen() {
   if (meals.length > 0) {
     handParts.push({
       key: 'food', label: 'Food', n: ate, goal: meals.length, pips: Math.min(meals.length, 8), filled: Math.min(ate, 8),
+      // One plate filling by macros (lab "Arcs"); the number stays meals logged, and the flip
+      // stays "every meal logged" (his 11-18 rule) until he says otherwise.
+      plate: plateOf(eaten, targets) ?? undefined,
       onTap: () => play('food'),
       onHold: () => router.push('/more/food' as never),
     });
