@@ -15,7 +15,7 @@ const KG_TO_LB = 2.20462;
 
 export function useProgress() {
   const app = useAppData();
-  const { findFood, targets, plan } = useNutrition();
+  const { findFood, targets, hasTargets } = useNutrition();
   const { entries: bp } = useBloodPressure();
   const [profile] = useProfile();
   const { checkins, saveCheckIn, hydrated: ckHydrated } = useCheckIns();
@@ -54,14 +54,14 @@ export function useProgress() {
       plannedTrainingDays: profile?.trainingDays?.length || 0,
       fuel: [...perDay.values()],
       targets: { kcal: targets?.cal || 2200, protein: targets?.p || 150 },
-      defaultTargets: !plan,
+      defaultTargets: !hasTargets,
       doses: app.doses || [],
       protocols: app.protocols || [],
       anyLogDays: anyLog,
       draws: app.bloodworkDraws || [],
       bp: bp || [],
     };
-  }, [app.nutritionLogs, app.weights, app.liftSessions, app.doses, app.protocols, app.bloodworkDraws, app.symptomEntries, app.siteLogs, app.demographics, findFood, targets, plan, profile, checkins, bp, today]);
+  }, [app.nutritionLogs, app.weights, app.liftSessions, app.doses, app.protocols, app.bloodworkDraws, app.symptomEntries, app.siteLogs, app.demographics, findFood, targets, hasTargets, profile, checkins, bp, today]);
 
   const scored = useMemo(() => weekChange(input), [input]);
 

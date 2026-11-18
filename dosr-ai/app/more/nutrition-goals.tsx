@@ -137,6 +137,13 @@ export default function NutritionGoalsScreen() {
             </Pressable>
           </View>
 
+          {/* No targets yet: the numbers below are a starting point, not theirs (11-18). */}
+          {!n.hasTargets && (
+            <Text style={{ fontSize: 12.5, ...BOLD, color: A.muted, lineHeight: 18 }}>
+              Suggested starting numbers, not yours yet. Change them and save, or let the setup work them out for you.
+            </Text>
+          )}
+
           {/* The walkthrough, any time: the one way back to it once Today's card is gone */}
           <Pressable
             onPress={() => router.push('/more/nutrition-onboarding')}

@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { FoodSheet } from '../nutrition/FoodSheet';
 import { LogLiftSheet } from '../lifts/LogLiftSheet';
 import { useWinFeedback } from '../winFeedback';
-import { timeLabel, useNutrition, type MealState } from '../../lib/nutritionPlan';
+import { timeLabel, useNutrition, type MealState, ZERO } from '../../lib/nutritionPlan';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES, sessionBest1RM, type LiftSession } from '../../lib/lifts';
 import { summarise } from '../../lib/liftStats';
@@ -37,7 +37,7 @@ export function FoodLogSheet({ onClose, startOnScan, mealId }: { onClose: () => 
       startOnScan={startOnScan}
       mealLabel={meal.label}
       macro="p"
-      target={meal.target}
+      target={n.hasTargets ? meal.target : ZERO}
       eaten={meal.eaten}
       recent={n.recentFoods}
       favorites={n.favorites}

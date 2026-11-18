@@ -156,12 +156,15 @@ function fuel(i: ScoreInput, today: string): BladeResult {
   const stale = diff(last, today) > 7;
   const pDays = days.filter((d) => d.protein >= 0.9 * i.targets.protein).length / days.length;
   const kDays = days.filter((d) => Math.abs(d.kcal - i.targets.kcal) <= 0.1 * i.targets.kcal).length / days.length;
-  const parts: Part[] = [
-    { label: 'Protein days', score: pDays * 100, weight: 50 },
-    { label: 'Calorie days', score: kDays * 100, weight: 35 },
-    { label: 'Days logged', score: clamp((days.length / 24) * 100), weight: 15 },
-  ];
-  const notes = [i.defaultTargets ? 'Using default targets · set your plan' : '', stale ? `Last meal logged ${diff(last, today)} days ago` : ''].filter(Boolean);
+  // Without their own targets, only logging counts: no grading against the app's defaults (11-18).
+  const parts: Part[] = i.defaultTargets
+    ? [{ label: 'Days logged', score: clamp((days.length / 24) * 100), weight: 100 }]
+    : [
+        { label: 'Protein days', score: pDays * 100, weight: 50 },
+        { label: 'Calorie days', score: kDays * 100, weight: 35 },
+        { label: 'Days logged', score: clamp((days.length / 24) * 100), weight: 15 },
+      ];
+  const notes = [i.defaultTargets ? 'Set your plan to score protein and calories' : '', stale ? `Last meal logged ${diff(last, today)} days ago` : ''].filter(Boolean);
   return { id: 'fuel', state: stale ? 'stale' : 'active', score: weighted(parts), parts, note: notes.join(' · ') || undefined };
 }
 

@@ -309,10 +309,10 @@ function PandaWatcher({ onEvent, onSulk }: { onEvent: (e: MascotEvent) => void; 
   }, [water.entries.length, settled, onEvent]);
 
   // Protein or calorie goal reached today, once each.
-  const { eaten, targets } = nutrition;
+  const { eaten, targets, hasTargets } = nutrition;
   useEffect(() => {
     for (const k of ['cal', 'p'] as const) {
-      const hit = targets[k] > 0 && eaten[k] >= targets[k];
+      const hit = hasTargets && targets[k] > 0 && eaten[k] >= targets[k];
       if (!hit) continue;
       if (!settled) {
         goalDay.current[k] = today; // already met before launch: not news
@@ -323,7 +323,7 @@ function PandaWatcher({ onEvent, onSulk }: { onEvent: (e: MascotEvent) => void; 
         onEvent('goal');
       }
     }
-  }, [eaten, targets, settled, today, onEvent]);
+  }, [eaten, targets, hasTargets, settled, today, onEvent]);
 
   // Missed yesterday: they've used the app before, logged nothing at all
   // yesterday, and nothing yet today.

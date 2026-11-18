@@ -101,7 +101,7 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
     <LiteSheet
       look="kit"
       title="Quick log"
-      sub={target ? `${target.label} · ${round(target.target.cal).toLocaleString()} kcal planned` : undefined}
+      sub={target ? (n.hasTargets ? `${target.label} · ${round(target.target.cal).toLocaleString()} kcal planned` : target.label) : undefined}
       onClose={onClose}
       above={above}
       // No button until there's something to log: an empty "Type what you ate"
@@ -255,7 +255,8 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
             );
           })}
 
-          {target && matched.length > 0 && (
+          {/* "Lunch after this" compares with targets: only when they have real ones. */}
+          {target && n.hasTargets && matched.length > 0 && (
             <View style={{ gap: 8, paddingVertical: 14, paddingHorizontal: 14, borderRadius: 16, backgroundColor: k.tile }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>{target.label} after this</Text>

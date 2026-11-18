@@ -6,6 +6,7 @@
 // what it sees, the food list matches it, and it goes on the shelves.
 // ?shelf=protein|carbs|fats|veg opens straight on a list.
 import React, { useMemo, useState } from 'react';
+import { useHasTargets } from '../../lib/nutritionPlan';
 import {
   ScrollView,
   Text,
@@ -37,6 +38,7 @@ const SHELF_MACRO: Partial<Record<Shelf, Macro>> = { protein: 'p', carbs: 'c', f
 
 export default function PantryScreen() {
   const router = useRouter();
+  const hasTargets = useHasTargets(); // Fill sizes plates to THEIR targets (11-18)
   const k = useKit();
   const kitchen = useKitchen();
   const n = useNutrition();
@@ -269,7 +271,7 @@ export default function PantryScreen() {
 
       <Footer style={{ flexDirection: 'row' }}>
         <Btn label={`Grocery · ${kitchen.grocery.length}`} onPress={() => router.push('/more/grocery')} size="xl" flex={1} left={<CartIcon color={k.white} />} style={{ height: 50 }} />
-        <Btn label="Fill today from this" onPress={() => router.push('/more/fill')} kind="primary" size="xl" flex={1.3} left={<SparkIcon color={k.onAccent} />} style={{ height: 50 }} />
+        <Btn label="Fill today from this" onPress={() => router.push(hasTargets ? '/more/fill' : '/more/nutrition-onboarding')} kind="primary" size="xl" flex={1.3} left={<SparkIcon color={k.onAccent} />} style={{ height: 50 }} />
       </Footer>
       {foodSheet}
     </SafeAreaView>

@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
-import { A, BOLD, Bar, Btn, Card, Chev, Fraction, IconBtn, Rule, round, useKit } from '../../components/nutrition/kit';
+import { A, BOLD, MONO as MONO_TEXT, Bar, Btn, Card, Chev, Fraction, IconBtn, Rule, round, useKit } from '../../components/nutrition/kit';
 import { PlateCard, stickersOf } from '../../components/nutrition/plate';
 import { MacroRows } from '../../components/nutrition/ui';
 import { useNutritionOnboarded, useOnboardingCardHidden } from '../../components/nutrition/onboarding/state';
@@ -156,16 +156,27 @@ export default function NutritionToday() {
               <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>{past ? `Calories · ${dayWord}` : 'Calories today'}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
                 <Text style={{ fontSize: 44, lineHeight: 46, ...BOLD, color: k.accent, letterSpacing: -2 }}>{round(eaten.cal).toLocaleString()}</Text>
-                <Text style={{ fontSize: 15, ...BOLD, color: A.muted }}>/ {round(targets.cal).toLocaleString()}</Text>
+                {n.hasTargets && <Text style={{ fontSize: 15, ...BOLD, color: A.muted }}>/ {round(targets.cal).toLocaleString()}</Text>}
               </View>
             </View>
-            <View style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.accent }}>
-              <Text style={{ fontSize: 14, ...BOLD, color: k.onAccent }}>{left > 0 ? `${round(left).toLocaleString()} left` : 'Done'}</Text>
-            </View>
+            {n.hasTargets && (
+              <View style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: RADIUS.lg, backgroundColor: k.accent }}>
+                <Text style={{ fontSize: 14, ...BOLD, color: k.onAccent }}>{left > 0 ? `${round(left).toLocaleString()} left` : 'Done'}</Text>
+              </View>
+            )}
           </View>
 
+          {/* No targets yet (a new account): what they ate, and where targets come from. Never the app's defaults. */}
+          {!n.hasTargets && (
+            <Pressable onPress={() => router.push('/more/nutrition-onboarding')} accessibilityRole="link" accessibilityLabel="Build your plan to get your targets" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}>
+              <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
+                {loggedLine} · <Text style={{ color: k.accent }}>build your plan</Text> to get your targets
+              </Text>
+            </Pressable>
+          )}
+
           {/* calorie bar with a pace line: where you'd be at this time of day */}
-          <View style={{ gap: 8 }}>
+          {n.hasTargets && <View style={{ gap: 8 }}>
             <Bar pct={pct} color={k.accent} height={26} pace={past ? null : pace} />
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <Text style={{ fontSize: 12, ...BOLD, color: paceColor }}>{paceWord}</Text>
@@ -173,11 +184,11 @@ export default function NutritionToday() {
                 {loggedLine}
               </Text>
             </View>
-          </View>
+          </View>}
 
           <Rule />
 
-          <MacroRows eaten={eaten} goal={targets} fiber={n.fiber} />
+          <MacroRows eaten={eaten} goal={n.hasTargets ? targets : null} fiber={n.fiber} />
         </Card>
 
         {/* Log food, right under the numbers (Fernando 11-18): people open Food to log. Inside, they type, snap, scan or say it. */}
@@ -217,7 +228,11 @@ export default function NutritionToday() {
                     {m.items.length ? m.items.map((i) => i.food.name).join(', ') : 'Nothing logged'}
                   </Text>
                 </View>
-                <Fraction value={round(m.eaten.cal)} goal={round(m.target.cal)} color={m.items.length ? k.white : A.muted} size={13} />
+                {n.hasTargets ? (
+                  <Fraction value={round(m.eaten.cal)} goal={round(m.target.cal)} color={m.items.length ? k.white : A.muted} size={13} />
+                ) : (
+                  <Text style={{ fontSize: 13, ...MONO_TEXT, color: m.items.length ? k.white : A.muted }}>{round(m.eaten.cal)}</Text>
+                )}
                 <Chev size={13} color={A.muted} />
               </Pressable>
             ))}
@@ -237,16 +252,21 @@ export default function NutritionToday() {
                 <Btn label="All meals" size="md" right={<Chev />} onPress={() => router.push('/more/meals')} style={{ paddingLeft: 16, paddingRight: 12, gap: 6 }} />
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                <PlateCard target={up.target} eaten={up.eaten} width={128} stickers={stickersOf(up.items)} />
+                {/* Without targets the plate shows only what's on it (no made-up split). */}
+                <PlateCard target={n.hasTargets ? up.target : up.eaten} eaten={up.eaten} width={128} stickers={stickersOf(up.items)} />
                 <View style={{ flex: 1, gap: 10 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <View style={{ flex: 1 }}>
-                      <Bar pct={up.target.cal > 0 ? up.eaten.cal / up.target.cal : 0} color={k.accent} height={18} />
+                  {n.hasTargets ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <View style={{ flex: 1 }}>
+                        <Bar pct={up.target.cal > 0 ? up.eaten.cal / up.target.cal : 0} color={k.accent} height={18} />
+                      </View>
+                      <Fraction value={round(up.eaten.cal)} goal={round(up.target.cal)} color={k.accent} size={14} />
                     </View>
-                    <Fraction value={round(up.eaten.cal)} goal={round(up.target.cal)} color={k.accent} size={14} />
-                  </View>
+                  ) : (
+                    <Text style={{ fontSize: 14, ...MONO_TEXT, color: k.accent }}>{round(up.eaten.cal)} kcal</Text>
+                  )}
                   <Text style={{ fontSize: 12, ...BOLD, color: A.muted }} numberOfLines={1}>
-                    {allDone ? 'All done · nice' : gap && gap.g > 2 ? `${round(gap.g)} g ${gap.m.l.toLowerCase()} to go` : up.items.length ? 'Plate is full' : 'Nothing on the plate yet'}
+                    {!n.hasTargets ? (up.items.length ? `${up.items.length} on the plate` : 'Nothing on the plate yet') : allDone ? 'All done · nice' : gap && gap.g > 2 ? `${round(gap.g)} g ${gap.m.l.toLowerCase()} to go` : up.items.length ? 'Plate is full' : 'Nothing on the plate yet'}
                   </Text>
                   {plannedUp.length === 0 && <Btn label={up.items.length ? 'Continue' : 'Build this plate'} kind="primary" size="lg" onPress={() => openPlate(up)} />}
                 </View>

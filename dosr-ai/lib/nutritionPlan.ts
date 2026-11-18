@@ -17,7 +17,7 @@ import { useCallback, useMemo } from 'react';
 import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
 import { useAppData } from './AppDataContext';
-import { FOOD_DB, type Food, type FoodLog, type Goals } from './foods';
+import { FOOD_DB, GOALS_DEFAULT, type Food, type FoodLog, type Goals } from './foods';
 import { ACTIVITY_FACTORS, type Demographics } from './demographics';
 import { localDateStr } from './dates';
 import { MACRO } from './theme';
@@ -73,6 +73,8 @@ export type NutritionPlan = {
 export type Training = { days: number[]; time: string };
 
 export const NUTRITION_PLAN_KEY = 'nutritionPlan_v2';
+/** Set once the food-plan walkthrough is done (components/nutrition/onboarding/state re-exports it). */
+export const NUTRITION_ONBOARDED_KEY = 'nutritionOnboarded_v1';
 
 // Pre-workout lands an hour before the session, post-workout 30 min after it.
 const PRE_OFFSET_MIN = -60;
@@ -249,6 +251,20 @@ export const mealLogged = (m: MealState) => m.status === 'done' || m.items.some(
 let foodLogSeq = 0;
 const newFoodLogId = () => `n${Date.now()}${String(++foodLogSeq % 1000).padStart(3, '0')}${Math.floor(Math.random() * 1000)}`;
 
+/** Goals that aren't the app's built-in defaults: set by hand, or synced from another phone. */
+export const ownGoals = (g: Pick<Goals, 'cal' | 'p' | 'c' | 'f'>) => (['cal', 'p', 'c', 'f'] as const).some((k) => g[k] !== GOALS_DEFAULT[k]);
+
+/**
+ * Real nutrition targets exist: a built/saved food plan, or goals of their own. Until then every
+ * screen shows what they ATE, never the defaults as theirs (Fernando 11-18). Light: no food data.
+ */
+export function useHasTargets() {
+  const { userId } = useLocalUserId();
+  const { nutritionGoals } = useAppData();
+  const [built] = usePersistentState<boolean>(scopedKey(NUTRITION_ONBOARDED_KEY, userId), false);
+  return built || ownGoals(nutritionGoals);
+}
+
 export function useNutrition(date = localDateStr()) {
   const { userId } = useLocalUserId();
   const {
@@ -264,6 +280,10 @@ export function useNutrition(date = localDateStr()) {
     liftSessions,
   } = useAppData();
   const [plan, setPlan] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, userId), DEFAULT_PLAN);
+  // Real targets = a built food plan, or goals they set themselves. A fresh account's goals are the
+  // app's built-in defaults (2,200 cal / 165 P…): never show those as theirs (Fernando 11-18).
+  const [foodPlanBuilt, setFoodPlanBuilt] = usePersistentState<boolean>(scopedKey(NUTRITION_ONBOARDED_KEY, userId), false);
+  const hasTargets = foodPlanBuilt || ownGoals(nutritionGoals);
   const liftedThatDay = liftSessions.some((s) => s.date === date);
   const trainingDay = isTrainingDay(plan.training, date, liftedThatDay);
   const dayMeals = useMemo(() => mealsForDay(plan, date, liftedThatDay), [plan, date, liftedThatDay]);
@@ -305,7 +325,9 @@ export function useNutrition(date = localDateStr()) {
     // afternoon (10-29); earlier uneaten meals fall to "missed" below instead.
     let nowIdx = -1;
     if (isToday) {
-      const open = (m: (typeof list)[number]) => m.eaten.cal < m.target.cal * 0.85;
+      // Without their own targets, a meal is open until something is logged to it (no made-up 85%).
+      const own = (m: (typeof list)[number]) => m.items.some((i) => i.log.meal === m.id);
+      const open = (m: (typeof list)[number]) => (hasTargets ? m.eaten.cal < m.target.cal * 0.85 : !own(m));
       let lastDue = -1;
       list.forEach((m, i) => {
         if (toMinutes(m.time) <= nowMin + 60) lastDue = i;
@@ -315,7 +337,7 @@ export function useNutrition(date = localDateStr()) {
     return list.map((m, i) => ({
       ...m,
       status:
-        m.target.cal > 0 && m.eaten.cal >= m.target.cal * 0.85
+        (hasTargets ? m.target.cal > 0 && m.eaten.cal >= m.target.cal * 0.85 : m.items.some((i) => i.log.meal === m.id))
           ? 'done'
           : i === nowIdx
             ? 'now'
@@ -325,7 +347,7 @@ export function useNutrition(date = localDateStr()) {
                 ? 'missed'
                 : 'later',
     }));
-  }, [dayMeals, perMeal, items, isToday, nowMin]);
+  }, [dayMeals, perMeal, items, isToday, nowMin, hasTargets]);
 
   // Pace: the calories planned for the meals whose time has passed. Each meal phases in over
   // the 90 min after its time, so 8:01 isn't a whole breakfast "behind".
@@ -377,8 +399,10 @@ export function useNutrition(date = localDateStr()) {
       setPlan(next);
       const t = own ?? dayTargets(next, demographics, nutritionGoals);
       setNutritionGoals((g) => ({ ...g, cal: t.cal, p: t.p, c: t.c, f: t.f }));
+      // Saving a plan or Goals means these are THEIR targets now, even if they kept the suggested numbers.
+      setFoodPlanBuilt(true);
     },
-    [setPlan, setNutritionGoals, demographics, nutritionGoals],
+    [setPlan, setNutritionGoals, demographics, nutritionGoals, setFoodPlanBuilt],
   );
 
   return {
@@ -387,6 +411,8 @@ export function useNutrition(date = localDateStr()) {
     plan,
     savePlan,
     targets,
+    /** False until they built a plan or set goals: show what they ate, never a target. */
+    hasTargets,
     meals,
     eaten,
     fiber,

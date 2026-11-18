@@ -19,7 +19,8 @@ export function MacroBar({ value, goal, color, height = 18, pace }: { value: num
  * name, an 18 px bar with the stripe, and "84/200" in mono. Fiber, when given,
  * is a quieter fourth line.
  */
-export function MacroRows({ eaten, goal, fiber }: { eaten: Totals; goal: Totals; fiber?: { eaten: number; goal: number } }) {
+/** goal null = no targets yet (a new account): grams eaten, no bars, no made-up goals. */
+export function MacroRows({ eaten, goal, fiber }: { eaten: Totals; goal: Totals | null; fiber?: { eaten: number; goal: number } }) {
   const k = useKit();
   return (
     <View style={{ gap: 14 }}>
@@ -28,14 +29,18 @@ export function MacroRows({ eaten, goal, fiber }: { eaten: Totals; goal: Totals;
           <MacroDot k={m.k} size={34} />
           <Text style={{ width: 56, fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: k.white }}>{m.l}</Text>
           <View style={{ flex: 1 }}>
-            <Bar pct={goal[m.k] > 0 ? eaten[m.k] / goal[m.k] : 0} color={m.color} height={18} />
+            {goal && <Bar pct={goal[m.k] > 0 ? eaten[m.k] / goal[m.k] : 0} color={m.color} height={18} />}
           </View>
           <View style={{ width: 66, alignItems: 'flex-end' }}>
-            <Fraction value={round(eaten[m.k])} goal={round(goal[m.k])} color={m.color} size={14} />
+            {goal ? (
+              <Fraction value={round(eaten[m.k])} goal={round(goal[m.k])} color={m.color} size={14} />
+            ) : (
+              <Text style={{ fontSize: 14, fontFamily: fonts.mono, color: m.color }}>{round(eaten[m.k])} g</Text>
+            )}
           </View>
         </View>
       ))}
-      {fiber && fiber.goal > 0 && (
+      {goal && fiber && fiber.goal > 0 && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ width: 34, alignItems: 'center' }}>
             <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: MACRO.fib }} />
