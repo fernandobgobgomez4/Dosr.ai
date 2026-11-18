@@ -482,7 +482,8 @@ export default function HomeScreen() {
       onHold: () => router.push('/more/food' as never),
     });
   }
-  if ((showsLift || gymToday.live) && gymToday.lifts.length > 0) {
+  // The K card shows for people who lift (history or the lift focus), as before; Gym Mode feeds it the plan.
+  if ((liftSessions.length > 0 || profile.focus.includes('lift') || gymToday.live) && gymToday.lifts.length > 0) {
     const lifted = gymToday.doneIds.length;
     const goal = gymToday.lifts.length;
     handParts.push({
@@ -516,9 +517,9 @@ export default function HomeScreen() {
   // Next up: a due dose always wins; otherwise the part you're furthest behind on.
   const handColor = handColors(accentKey);
   const isImperial = unitSystem === 'imperial';
-  const DAY_NAME: Record<string, string> = { push: 'Push', pull: 'Pull', legs: 'Legs', core: 'Core' };
   const behind = handParts
-    .filter((p) => p.key !== 'dose' && p.n < p.goal)
+    // A workout already ended today doesn't ask for more lifting.
+    .filter((p) => p.key !== 'dose' && p.n < p.goal && !(p.key === 'lift' && gymToday.endedToday))
     .sort((a, b) => a.n / a.goal - b.n / b.goal);
   let nextUp: NextUp;
   const liveLift = gymToday.live ? [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === gymToday.currentLift) : undefined;
@@ -548,7 +549,7 @@ export default function HomeScreen() {
       title: meal ? `${meal.label} · ${Math.round(meal.target.cal).toLocaleString()} kcal` : 'Log a meal',
       sub: `${meal ? `${timeLabel(meal.time)} · ` : ''}${ate} of ${meals.length} meals in`, cta: 'Log food', onPress: () => play('food'),
     };
-  } else if (behind[0]?.key === 'lift' && gymToday.day && planFirst) {
+  } else if (behind[0]?.key === 'lift' && gymToday.day && planFirst && !gymToday.endedToday) {
     const last = planFirstLast;
     nextUp = {
       kicker: 'Next up · Lift', color: handColor.lift,
@@ -702,7 +703,7 @@ export default function HomeScreen() {
       {playing === 'lift' && liftOne && liftLiftId && (
         <LiftLite
           exerciseId={liftLiftId}
-          subtitle={liftPlan ? `${DAY_NAME[liftPlan.cat] ?? liftPlan.cat} day · ${liftPlan.lifts.filter((l) => l.doneToday).length + 1} of ${liftPlan.lifts.length}` : undefined}
+          subtitle={gymToday.day ? `${planDayName(gymPlan, gymToday.day)} day · one quick lift` : undefined}
           onClose={() => { setLiftOne(false); endPlay(); }}
           onFull={() => { setLiftOne(false); endPlay(); setTimeout(() => setLiftFull(true), MODAL_HANDOFF_MS); }}
           above={playedCard}

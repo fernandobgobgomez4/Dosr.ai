@@ -23,6 +23,7 @@ import { useAppData } from '../../lib/AppDataContext';
 import { useLocalUserId, scopedKey } from '../../lib/localUserId';
 import { LIFT_EQUIP_LABEL, estimate1RM, sessionBest1RM, type LiftExercise } from '../../lib/lifts';
 import { liftAnim } from '../../lib/liftAnim';
+import { routeFor } from '../../lib/liftLoaders';
 import { fmtClock, secondsLeft, useRest } from '../../lib/restTimer';
 import { dayName, liftsFor, nextDay, splitName, type DayKey } from '../../lib/gymPlan';
 import { swapOptions } from '../../lib/liftSwap';
@@ -70,19 +71,26 @@ export function GymHost() {
   useEffect(() => {
     if (hydrated) hydrateGym(scopedKey('dosr_gym_workout', userId));
   }, [userId, hydrated]);
-  // Coming back to the app after the cut-off wraps the workout up (its sets are already saved).
+  // 3 h after the last set the workout wraps itself up (its sets are already saved; the plan moves on),
+  // quietly: on a cold start, on coming back to the app, and while it sits open.
+  // Only once the saved plan has loaded: finishing writes the plan, and a write before it loads
+  // would replace the user's plan with the default (verifier, 11-17).
+  const { hydrated: dataReady } = useAppData();
+  const wid = g.workout?.id;
   useEffect(() => {
+    if (!dataReady) return;
     const check = () => {
       const w = gymState().workout;
-      if (w && expired(w)) {
-        finish(w);
-        closeSummary();
-      }
+      if (w && expired(w)) finish(w, true);
     };
     check();
     const sub = AppState.addEventListener('change', (s) => s === 'active' && check());
-    return () => sub.remove();
-  }, [finish]);
+    const t = setInterval(check, 60_000);
+    return () => {
+      sub.remove();
+      clearInterval(t);
+    };
+  }, [finish, wid, dataReady]);
   if (!g.open || (!g.workout && !g.ended)) return null;
   return <GymScreen />;
 }
@@ -93,10 +101,12 @@ function GymScreen() {
   const insets = useSafeAreaInsets();
   const g = useGym();
   const drag = useSheetDrag(() => (g.ended ? closeSummary() : minimizeGym()));
-  const [sheet, setSheet] = useState<null | 'swap' | 'plan' | 'end' | 'pick' | 'split'>(null);
+  const [sheet, setSheet] = useState<null | 'swap' | 'plan' | 'end' | 'pick' | 'add' | 'split'>(null);
   const w = g.workout;
+  // Android back: an open sheet closes first; then Gym Mode minimises (never ends).
+  const back = () => (sheet ? setSheet(sheet === 'pick' ? 'swap' : sheet === 'add' ? 'plan' : null) : g.ended ? closeSummary() : minimizeGym());
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={() => (g.ended ? closeSummary() : minimizeGym())} statusBarTranslucent>
+    <Modal visible transparent animationType="slide" onRequestClose={back} statusBarTranslucent>
       <SheetRoot>
         <Animated.View style={[{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }, drag.style]}>
           <SheetGrip drag={drag} color={colors.borderHi}>
@@ -105,7 +115,8 @@ function GymScreen() {
           {g.ended ? <Summary w={g.ended} /> : w ? <SetScreen w={w} onSwap={() => setSheet('swap')} /> : null}
           {w && sheet === 'swap' && <SwapSheet w={w} onClose={() => setSheet(null)} onPickOwn={() => setSheet('pick')} />}
           {w && sheet === 'pick' && <PickSheet w={w} mode="swap" onClose={() => setSheet(null)} onBack={() => setSheet('swap')} />}
-          {w && sheet === 'plan' && <PlanSheet w={w} onClose={() => setSheet(null)} onEnd={() => setSheet('end')} onAdd={() => setSheet('pick')} onSplit={() => setSheet('split')} />}
+          {w && sheet === 'add' && <PickSheet w={w} mode="add" onClose={() => setSheet('plan')} onBack={() => setSheet('plan')} />}
+          {w && sheet === 'plan' && <PlanSheet w={w} onClose={() => setSheet(null)} onEnd={() => setSheet('end')} onAdd={() => setSheet('add')} onSplit={() => setSheet('split')} />}
           {w && sheet === 'end' && <EndSheet w={w} onClose={() => setSheet(null)} />}
           {sheet === 'split' && <SplitSetupSheet inline onClose={() => setSheet(null)} />}
         </Animated.View>
@@ -139,6 +150,7 @@ function TopBar({ w, onPlan }: { w: GymWorkout; onPlan: () => void }) {
 // ─────────────────────────────────────────────────────────────────────────────
 function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
   const { colors, accentKey } = useTheme();
+  const insets = useSafeAreaInsets();
   const lift = partColors(accentKey).lift;
   const { liftSessions, weights, unitSystem, machineSetups, customExercises, gymPlan } = useAppData();
   const { all, logSet, editSet } = useGymActions();
@@ -164,6 +176,11 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
     return e ? shown(e.kg) : null;
   }, [weights, shown]);
   const step = goStepFor(L.exerciseId, unitSystem, machineSetups, customExercises);
+  const assisted = routeFor(ex, machineSetups[L.exerciseId]?.loader).loader === 'assisted';
+  const lastAssist = lastRef ? lastRef.sets.reduce<number | undefined>((b, x) => (x.assist != null && (b == null || x.assist < b) ? x.assist : b), undefined) : undefined;
+  // Go ↑ lands on a weight the loader can make (91.9 kg + 2.5 → 92.5, not 94.4).
+  const goTo = (from: number) => Math.round((Math.floor(from / step + 1e-6) * step + step) * 100) / 100;
+  const loadAssist = (a: number) => { editSet({ assist: a }); if (bw != null) editSet({ display: Math.max(0, Math.round((bw - a) * 10) / 10) }); };
   const isBw = ex?.equip === 'bw';
   const fw = (kg: number) => (isBw ? (kg > 0 ? `+${shown(kg)}` : 'BW') : `${shown(kg)}`);
   const lastLift = w.li === w.lifts.length - 1 || w.lifts.slice(w.li + 1).every((l) => l.sets.every((x) => x.done));
@@ -198,8 +215,12 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
     return () => clearTimeout(t);
   }, [coach]);
 
+  // One set per tap: a double-tap (or a bounce) inside 600 ms logs once.
+  const doneAt = useRef(0);
   const tapDone = () => {
     if (i < 0) return;
+    if (Date.now() - doneAt.current < 600) return;
+    doneAt.current = Date.now();
     const name = ex?.l ?? 'Lift';
     const r = logSet();
     if (r.finished) return;
@@ -264,11 +285,11 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
                 <Text style={{ fontSize: 9.5, fontFamily: fonts.bold, color: colors.mutedHi, letterSpacing: 1, textTransform: 'uppercase' }}>Last time</Text>
                 <Text numberOfLines={1} style={{ fontSize: 11.5, color: colors.text, fontFamily: fonts.mono, marginTop: 1 }}>{lastRef.sets.map((x) => `${fw(x.weight)}×${x.reps}`).join(' · ')}</Text>
               </View>
-              <Pressable onPress={() => { haptic('tick'); setWeight(shown(lastTopKg ?? 0)); }} style={{ minHeight: 36, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' }}>
-                <Text style={{ fontSize: 11, fontFamily: fonts.bold, color: colors.text }}>Load {fw(lastTopKg ?? 0)}</Text>
+              <Pressable onPress={() => { haptic('tick'); if (assisted && lastAssist != null) loadAssist(shown(lastAssist)); else setWeight(shown(lastTopKg ?? 0)); }} hitSlop={6} style={{ minHeight: 36, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' }}>
+                <Text style={{ fontSize: 11, fontFamily: fonts.bold, color: colors.text }}>Load {assisted && lastAssist != null ? `−${shown(lastAssist)}` : fw(lastTopKg ?? 0)}</Text>
               </Pressable>
-              <Pressable onPress={() => { haptic('tick'); setWeight(Math.round((shown(lastTopKg ?? 0) + step) * 100) / 100); }} style={{ minHeight: 36, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, justifyContent: 'center' }}>
-                <Text style={{ fontSize: 11, fontFamily: fonts.extrabold, color: colors.em }}>Go {isBw ? `+${shown(lastTopKg ?? 0) + step}` : Math.round((shown(lastTopKg ?? 0) + step) * 100) / 100} ↑</Text>
+              <Pressable onPress={() => { haptic('tick'); if (assisted && lastAssist != null) loadAssist(Math.max(0, shown(lastAssist) - step)); else setWeight(goTo(shown(lastTopKg ?? 0))); }} hitSlop={6} style={{ minHeight: 36, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, justifyContent: 'center' }}>
+                <Text style={{ fontSize: 11, fontFamily: fonts.extrabold, color: colors.em }}>Go {assisted && lastAssist != null ? `−${Math.max(0, shown(lastAssist) - step)}` : isBw ? `+${goTo(shown(lastTopKg ?? 0))}` : goTo(shown(lastTopKg ?? 0))} ↑</Text>
               </Pressable>
             </View>
           )}
@@ -282,7 +303,7 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
         </Animated.View>
       </ScrollView>
 
-      <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 28, gap: 8, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg }}>
+      <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(20, insets.bottom + 8), gap: 8, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg }}>
         <RestPill />
         <Btn
           kind="primary"
@@ -545,7 +566,7 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
           return (
             <View key={`${r.id}${k}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingHorizontal: 12, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border, backgroundColor: finished ? colors.emDim : 'transparent' }}>
               {editing && r.done === 0 && rows.length > 1 ? (
-                <Pressable onPress={() => { haptic('tick'); removeLift(k, day); }} hitSlop={8} accessibilityLabel={`Remove ${ex?.l}`} style={{ width: 22, alignItems: 'center' }}>
+                <Pressable onPress={() => { haptic('tick'); removeLift(k, day); }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 10 }} accessibilityLabel={`Remove ${ex?.l}`} style={{ width: 22, alignItems: 'center' }}>
                   <Icon name="x" size={13} color={colors.mutedHi} strokeWidth={2.4} />
                 </Pressable>
               ) : (
@@ -578,7 +599,7 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
 function MiniBtn({ label, text, onPress }: { label: string; text: string; onPress: () => void }) {
   const { colors } = useTheme();
   return (
-    <Pressable onPress={() => { haptic('tick'); onPress(); }} accessibilityLabel={label} hitSlop={4} style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.borderHi, alignItems: 'center', justifyContent: 'center' }}>
+    <Pressable onPress={() => { haptic('tick'); onPress(); }} accessibilityLabel={label} hitSlop={6} style={{ width: 34, height: 34, borderRadius: 9, backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.borderHi, alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ fontSize: 16, fontFamily: fonts.bold, color: colors.white }}>{text}</Text>
     </Pressable>
   );
@@ -614,6 +635,7 @@ function SummaryTop() {
 
 function Summary({ w }: { w: GymWorkout }) {
   const { colors, accentKey } = useTheme();
+  const insets = useSafeAreaInsets();
   const { gymPlan } = useAppData();
   const { all } = useGymActions();
   const { shown, unit } = useUnits();
@@ -659,7 +681,7 @@ function Summary({ w }: { w: GymWorkout }) {
           ))}
         </View>
       </ScrollView>
-      <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 28, borderTopWidth: 1, borderTopColor: colors.border }}>
+      <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(20, insets.bottom + 8), borderTopWidth: 1, borderTopColor: colors.border }}>
         <Btn kind="primary" size="xl" label="Back to Home" style={{ height: 60 }} onPress={closeSummary} />
       </View>
     </>
@@ -670,9 +692,15 @@ function Summary({ w }: { w: GymWorkout }) {
 // The pill above the tab bar while a workout is live and you're elsewhere. It stands in for the
 // floating rest pill (one pill, never two) and reopens Gym Mode.
 export function GymPill() {
+  const g = useGym();
+  const w = g.workout;
+  if (!w || g.open) return null;
+  return <GymPillLive w={w} />;
+}
+
+function GymPillLive({ w }: { w: GymWorkout }) {
   const { colors, accentKey } = useTheme();
   const lift = partColors(accentKey).lift;
-  const g = useGym();
   const rest = useRest();
   const { all } = useGymActions();
   const [, tick] = useState(0);
@@ -680,8 +708,6 @@ export function GymPill() {
     const t = setInterval(() => tick((n) => n + 1), 1000);
     return () => clearInterval(t);
   }, []);
-  const w = g.workout;
-  if (!w || g.open) return null;
   const i = currentSet(w);
   const L = w.lifts[w.li];
   const name = all.find((e) => e.id === L?.exerciseId)?.l ?? 'Lift';
@@ -716,14 +742,18 @@ export function useGymToday() {
   const { gymPlan, liftSessions } = useAppData();
   const g = useGym();
   const w = g.workout;
-  const day = w?.day ?? nextDay(gymPlan);
+  const ds0 = (() => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; })();
+  const ended = !w && gymPlan.lastWorkout?.date === ds0 ? gymPlan.lastWorkout : null;
+  const day = w?.day ?? ended?.day ?? nextDay(gymPlan);
   const today = new Date();
   const ds = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  const lifts = w ? w.lifts.map((l) => l.exerciseId) : day ? liftsFor(gymPlan, day).map((p) => p.exerciseId) : [];
+  const lifts = w ? w.lifts.map((l) => l.exerciseId) : ended ? ended.lifts : day ? liftsFor(gymPlan, day).map((p) => p.exerciseId) : [];
   const doneIds = w
     ? w.lifts.filter((l) => l.sets.every((s) => s.done)).map((l) => l.exerciseId)
-    : lifts.filter((id) => liftSessions.some((s) => s.date === ds && s.exerciseId === id));
+    : ended
+      ? ended.done
+      : lifts.filter((id) => liftSessions.some((s) => s.date === ds && s.exerciseId === id));
   const i = w ? currentSet(w) : -1;
-  return { day, live: !!w, lifts, doneIds, currentLift: w ? w.lifts[w.li]?.exerciseId : undefined, currentSet: i, setsOf: w?.lifts[w.li]?.sets.length ?? 0, doneSets: w ? doneSets(w) : 0, totalSets: w ? totalSets(w) : 0 };
+  return { day, live: !!w, endedToday: !!ended, lifts, doneIds, currentLift: w ? w.lifts[w.li]?.exerciseId : undefined, currentSet: i, setsOf: w?.lifts[w.li]?.sets.length ?? 0, doneSets: w ? doneSets(w) : 0, totalSets: w ? totalSets(w) : 0 };
 }
 

@@ -37,6 +37,8 @@ export type GymPlan = {
   pending?: { split: SplitKey; days: boolean[] } | null;
   /** The panda's one-liners in Gym Mode (Lifts page setting). */
   coach?: boolean;
+  /** The workout that ended most recently: Home keeps crediting it for the rest of that day. */
+  lastWorkout?: { date: string; day: DayKey; lifts: string[]; done: string[] } | null;
   updatedAt: string;
 };
 
@@ -151,14 +153,17 @@ export function revivePlan(v: unknown): GymPlan | null {
   if (!v || typeof v !== 'object') return null;
   const p = v as Partial<GymPlan>;
   if (typeof p.split !== 'string' || !Array.isArray(p.days) || p.days.length !== 7) return null;
+  // A split this version doesn't know (written by a newer app) falls back instead of crashing.
+  const split: SplitKey = p.split === 'custom' || p.split in SPLITS ? (p.split as SplitKey) : 'ppl';
   return {
-    split: p.split as SplitKey,
+    split,
     days: p.days.map(Boolean),
     lifts: p.lifts && typeof p.lifts === 'object' ? p.lifts : {},
     custom: Array.isArray(p.custom) ? p.custom : undefined,
     lastDone: (p.lastDone as DayKey) ?? null,
     pending: p.pending ?? null,
     coach: p.coach !== false,
+    lastWorkout: p.lastWorkout ?? null,
     updatedAt: typeof p.updatedAt === 'string' ? p.updatedAt : new Date(0).toISOString(),
   };
 }

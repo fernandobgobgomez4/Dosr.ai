@@ -26,6 +26,7 @@ function weekOf(split: SplitKey, days: boolean[]) {
 }
 
 export function SplitSetupSheet({ inline, onClose }: { inline?: boolean; onClose: () => void }) {
+  const { colors } = useTheme();
   const { gymPlan, setGymPlan } = useAppData();
   const { workout } = useGym();
   const startSplit: Fixed = gymPlan.pending?.split && gymPlan.pending.split !== 'custom' ? gymPlan.pending.split : gymPlan.split === 'custom' ? 'ppl' : gymPlan.split;
@@ -38,10 +39,10 @@ export function SplitSetupSheet({ inline, onClose }: { inline?: boolean; onClose
 
   const save = () => {
     haptic('success');
-    const live = gymState().workout;
-    const logged = !!live && live.lifts.some((l) => l.sets.some((s) => s.done));
+    // Saved while a workout is live: it waits for the next workout (today keeps its day and its sets).
+    const live = !!gymState().workout;
     setGymPlan((p: GymPlan) =>
-      logged
+      live
         ? { ...p, pending: { split, days }, updatedAt: new Date().toISOString() }
         : { ...p, split, days, lastDone: p.split === split ? p.lastDone : null, pending: null, updatedAt: new Date().toISOString() },
     );
@@ -53,7 +54,7 @@ export function SplitSetupSheet({ inline, onClose }: { inline?: boolean; onClose
     <>
       <View style={{ flexDirection: 'row', gap: 4 }}>
         {[0, 1, 2].map((k) => (
-          <View key={k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: k <= step ? '#10b981' : '#1d1d24' }} />
+          <View key={k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: k <= step ? colors.em : colors.border }} />
         ))}
       </View>
       {step === 0 && <StepCount count={count} split={split} onCount={(n) => { setCount(n); setSplit(BEST_FIT[n]); setDays(DEFAULT_DAYS[n].slice()); }} onSplit={setSplit} />}

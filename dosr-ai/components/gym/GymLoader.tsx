@@ -17,7 +17,8 @@ import { rememberedBar, routeFor } from '../../lib/liftLoaders';
 import { PLATES, barbellTotal, barsFor, plateUnit, splitBarbell, splitPerSide } from '../../lib/plates';
 import { BarbellLoader, type LoadedPlate } from '../lifts/BarbellLoader';
 import { DumbbellLoader } from '../lifts/DumbbellLoader';
-import { StackLoader, STACK_STEPS, stackFor } from '../lifts/StackLoader';
+import { StackLoader, STACK_STEPS, stackCount, stackFor } from '../lifts/StackLoader';
+import { localDateStr } from '../../lib/dates';
 import { HornLoader } from '../lifts/HornLoader';
 import { AssistLoader, ASSIST_STEPS, snapAssist } from '../lifts/AssistLoader';
 import { MachineDrawing } from '../lifts/MachineDrawing';
@@ -43,7 +44,7 @@ export function GymLoader({
   onWeight: (w: number) => void;
   onAssist?: (a: number) => void;
 }) {
-  const { unitSystem, customExercises, machineSetups, setMachineSetups } = useAppData();
+  const { unitSystem, customExercises, machineSetups, setMachineSetups, setWeights } = useAppData();
   const unit = plateUnit(unitSystem);
   const ex = [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === exerciseId);
   const { loader, family } = routeFor(ex, machineSetups[exerciseId]?.loader);
@@ -110,7 +111,10 @@ export function GymLoader({
     const inc = unit === 'lb' ? 5 : 2.5;
     const base = loader === 'barbell' ? bar : 0;
     const stepOf = loader === 'stack' ? stack.step : inc;
-    const down = Math.max(base, base + Math.floor((weight - base) / stepOf) * stepOf);
+    // Round down to something this loader can make; a stack can't go past its last plate.
+    const ceiling = loader === 'stack' ? stack.step * stackCount(unit, stack.step) : Infinity;
+    const down = Math.min(ceiling, Math.max(base, base + Math.floor((weight - base) / stepOf) * stepOf));
+    const where = loader === 'stack' ? 'on the stack' : loader === 'plates' ? 'on the machine' : 'on the bar';
     return (
       <LoaderPanel>
         <LoaderHeader
@@ -128,7 +132,7 @@ export function GymLoader({
               <Btn key={d} flex={1} size="md" label={`${d > 0 ? '+' : '−'}${Math.abs(d)} ${unit}`} onPress={() => { haptic('tick'); onWeight(r2(Math.max(0, weight + d))); }} />
             ))}
           </View>
-          <Btn kind="primary" size="md" label={`Load ${down} ${loader === 'stack' ? 'on the stack' : 'on the bar'}`} onPress={() => { haptic('tick'); onWeight(down); }} />
+          <Btn kind="primary" size="md" label={`Load ${down} ${where}`} onPress={() => { haptic('tick'); onWeight(down); }} />
         </View>
       </LoaderPanel>
     );
@@ -217,6 +221,13 @@ export function GymLoader({
           const s = snapAssist(unit, next);
           onAssist?.(s);
           if (bodyWeight != null) onWeight(Math.max(0, r2(bodyWeight - s)));
+        }}
+        onBodyWeight={(d) => {
+          // A body weight typed here is a real reading: it goes into the Body log for today.
+          const kg = Math.round((unit === 'lb' ? d / 2.20462 : d) * 100) / 100;
+          const date = localDateStr();
+          setWeights((prev) => [...prev.filter((x) => x.date !== date), { date, kg }].sort((a, b) => a.date.localeCompare(b.date)));
+          onWeight(Math.max(0, r2(d - a)));
         }}
       />
     );

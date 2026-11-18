@@ -64,7 +64,8 @@ export async function hydrateGym(key: string) {
   try {
     const raw = await AsyncStorage.getItem(key);
     const w = raw ? (JSON.parse(raw) as GymWorkout) : null;
-    if (w && Array.isArray(w.lifts) && !expired(w)) set({ workout: w, open: false, ended: null }, false);
+    // Expired ones are kept too: GymHost wraps them up (plan moves on), quietly, no summary.
+    if (w && Array.isArray(w.lifts) && w.lifts.length) set({ workout: w, open: false, ended: null }, false);
     else set({ workout: null, open: false, ended: null });
   } catch {
     set({ workout: null, open: false, ended: null }, false);
@@ -95,9 +96,10 @@ export function updateWorkout(fn: (w: GymWorkout) => GymWorkout) {
 }
 
 /** End it: the summary shows what was done; unfinished lifts stay in the plan for next time. */
-export function endWorkout() {
+export function endWorkout(quiet = false) {
   const w = state.workout;
-  set({ workout: null, ended: w && doneSets(w) > 0 ? w : null, open: !!(w && doneSets(w) > 0) });
+  const show = !quiet && !!w && doneSets(w) > 0;
+  set({ workout: null, ended: show ? w : null, open: show });
 }
 /** Close the summary (back to Home). */
 export const closeSummary = () => set({ ended: null, open: false }, false);

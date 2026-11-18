@@ -8,6 +8,7 @@ import { LIFT_EXERCISES, estimate1RM, sessionBest1RM, type LiftExercise, type Li
 import { routeFor } from '../../lib/liftLoaders';
 import { plateUnit, barsFor } from '../../lib/plates';
 import { STACK_STEPS } from '../lifts/StackLoader';
+import { ASSIST_STEPS } from '../lifts/AssistLoader';
 import { localDateStr } from '../../lib/dates';
 import { startRest, endRest } from '../../lib/restTimer';
 import { haptic } from '../../lib/haptics';
@@ -28,7 +29,9 @@ import {
 const LB = 2.20462;
 
 export function useGymActions() {
-  const { liftSessions, setLiftSessions, customExercises, unitSystem, machineSetups, gymPlan, setGymPlan } = useAppData();
+  const { liftSessions, setLiftSessions, customExercises, unitSystem, machineSetups, gymPlan, setGymPlan, weights } = useAppData();
+  // Latest body weight (kg), for assisted lifts: load = body weight − assist, as the log sheet stores it.
+  const bwKg = weights.length ? weights.slice().sort((a, b) => a.date.localeCompare(b.date))[weights.length - 1].kg : null;
   const all: LiftExercise[] = [...LIFT_EXERCISES, ...customExercises];
   const unit = plateUnit(unitSystem);
 
@@ -47,14 +50,30 @@ export function useGymActions() {
     [machineSetups, unit, customExercises],
   );
 
+  /** A lift's starting load (kg): last time's top set, else where a new one starts. Assisted lifts carry
+   *  their counterweight (half-way down the stack when new) and load = body weight − assist. */
+  const loadOf = useCallback(
+    (id: string): { kg: number; assist?: number } => {
+      const last = lastTop(liftSessions, id);
+      const ex = all.find((e) => e.id === id);
+      const assisted = routeFor(ex, machineSetups[id]?.loader).loader === 'assisted';
+      if (last) return { kg: last.top.weight, ...(last.top.assist != null ? { assist: last.top.assist } : assisted ? { assist: Math.max(0, (bwKg ?? 0) - last.top.weight) } : {}) };
+      if (assisted) {
+        const assist = (ASSIST_STEPS[unit].step * 6) / (unit === 'lb' ? LB : 1);
+        return { kg: bwKg != null ? Math.max(0, bwKg - assist) : 0, assist };
+      }
+      return { kg: startKg(id) };
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [liftSessions, startKg, bwKg, machineSetups, unit, customExercises],
+  );
+
   const liftFrom = useCallback(
     (p: PlanLift): GymLift => {
-      const last = lastTop(liftSessions, p.exerciseId);
-      const kg = last ? last.top.weight : startKg(p.exerciseId);
-      const assist = last?.top.assist;
+      const { kg, assist } = loadOf(p.exerciseId);
       return { exerciseId: p.exerciseId, sets: Array.from({ length: p.sets }, () => ({ kg, reps: p.reps, ...(assist != null ? { assist } : {}), done: false })) };
     },
-    [liftSessions, startKg],
+    [loadOf],
   );
 
   /** Start today's workout: the next day in your split, or the one you pick. */
@@ -63,6 +82,8 @@ export function useGymActions() {
       const d = day ?? nextDay(gymPlan);
       if (!d) return;
       const lifts = liftsFor(gymPlan, d).filter((p) => all.some((e) => e.id === p.exerciseId)).map(liftFrom);
+      // A day whose lifts were all deleted has nothing to start.
+      if (!lifts.length) return;
       startWorkout({ date: localDateStr(), day: d, lifts });
       haptic('medium');
       track('gym_mode', { action: 'start' });
@@ -79,7 +100,9 @@ export function useGymActions() {
     const i = currentSet(w);
     if (!L || i < 0) return { pr: false, liftDone: false, finished: false };
     const s = L.sets[i];
-    const set = { weight: Math.round(s.kg * 100) / 100, reps: s.reps, ...(s.assist != null ? { assist: s.assist } : {}) };
+    // Assisted: the load is body weight minus the counterweight (the log sheet's rule), when a body weight is known.
+    const kg = s.assist != null && bwKg != null ? Math.max(0, bwKg - s.assist) : s.kg;
+    const set = { weight: Math.round(kg * 100) / 100, reps: s.reps, ...(s.assist != null ? { assist: Math.round(s.assist * 100) / 100 } : {}) };
     const sessionId = L.sessionId ?? `ls_${Date.now()}`;
     const priorBest = sessionBest1RM(liftSessions.filter((x) => x.exerciseId === L.exerciseId && x.id !== sessionId).flatMap((x) => x.sets));
     const pr = priorBest > 0 && estimate1RM(set.weight, set.reps) > priorBest && !w.prs.includes(L.exerciseId);
@@ -111,17 +134,19 @@ export function useGymActions() {
     haptic(pr ? 'success' : 'light');
     return { pr, liftDone, finished };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liftSessions, setLiftSessions, customExercises]);
+  }, [liftSessions, setLiftSessions, customExercises, bwKg]);
 
   /** End (Finish or End workout): the plan moves on only if something was logged. */
   const finish = useCallback(
-    (w: GymWorkout | null = gymState().workout) => {
+    (w: GymWorkout | null = gymState().workout, quiet = false) => {
       if (!w) return;
       const logged = w.lifts.some((l) => l.sets.some((s) => s.done));
-      if (logged) setGymPlan((p) => applyPending({ ...p, lastDone: w.day, updatedAt: new Date().toISOString() }));
+      // Home keeps crediting today's workout after it ends (lastWorkout), and the plan moves on.
+      const record = { date: w.date, day: w.day, lifts: w.lifts.map((l) => l.exerciseId), done: w.lifts.filter((l) => l.sets.length && l.sets.every((s) => s.done)).map((l) => l.exerciseId) };
+      if (logged) setGymPlan((p) => applyPending({ ...p, lastDone: w.day, lastWorkout: record, updatedAt: new Date().toISOString() }));
       else setGymPlan((p) => applyPending(p));
       endRest();
-      endWorkout();
+      endWorkout(quiet);
       track('gym_mode', { action: allDone(w) ? 'finish' : logged ? 'end_early' : 'end_empty' });
     },
     [setGymPlan],
@@ -160,12 +185,11 @@ export function useGymActions() {
   /** Swap the lift on screen for another: its sets left move over at that lift's last weight. */
   const swap = useCallback(
     (id: string) => {
-      const last = lastTop(liftSessions, id);
-      const kg = last ? last.top.weight : startKg(id);
+      const { kg, assist } = loadOf(id);
       updateWorkout((w) => {
         const L = w.lifts[w.li];
         const done = L.sets.filter((s) => s.done);
-        const left = L.sets.filter((s) => !s.done).map((s) => ({ kg, reps: s.reps, done: false }));
+        const left = L.sets.filter((s) => !s.done).map((s) => ({ kg, reps: s.reps, ...(assist != null ? { assist } : {}), done: false }));
         const lifts = [...w.lifts];
         if (done.length) {
           lifts[w.li] = { ...L, sets: done };
@@ -177,7 +201,7 @@ export function useGymActions() {
       });
       track('gym_mode', { action: 'swap' });
     },
-    [liftSessions, startKg],
+    [loadOf],
   );
 
   /** Add a lift to today's workout (and to this day in your plan). */

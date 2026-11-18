@@ -306,6 +306,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const demographicsSnapshotRef = useRef('');
   const settingsSnapshotRef = useRef('');
   const gymPlanSnapshotRef = useRef('');
+  const gymPlanRef = useRef(gymPlan);
+  gymPlanRef.current = gymPlan;
   const [gymPlanSyncReady, setGymPlanSyncReady] = useState(false);
   const socialFriendsSnapshotRef = useRef('');
   const socialThreadsSnapshotRef = useRef('');
@@ -774,7 +776,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!active || !res) return;
       // The newer plan wins (a phone edited offline keeps its edit).
       const cloud = revivePlan(res.plan);
-      const applied = cloud && cloud.updatedAt > gymPlan.updatedAt ? cloud : gymPlan;
+      const local = gymPlanRef.current;
+      const applied = cloud && cloud.updatedAt > local.updatedAt ? cloud : local;
       if (applied === cloud) setGymPlan(cloud);
       gymPlanSnapshotRef.current = cloud ? JSON.stringify(applied) : '';
       setGymPlanSyncReady(true);

@@ -283,7 +283,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     k('homeSections'),
     HOME_SECTIONS_DEFAULT,
   );
-  const [gymPlan, setGymPlan] = usePersistentState<GymPlan>(k('gymPlan'), defaultPlan());
+  const [gymPlan, setGymPlan, gymPlanHydrated] = usePersistentState<GymPlan>(k('gymPlan'), defaultPlan());
   const [weights, setWeights, weightsHydrated] = usePersistentState<WeightEntry[]>(k('weights_v2'), []);
   const [liftSessions, setLiftSessions, liftSessionsHydrated] = usePersistentState<LiftSession[]>(
     k('liftSessions_v2'),
@@ -679,7 +679,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         unitSystemHydrated &&
         mascotChatterHydrated &&
         socialFriendsHydrated &&
-        socialThreadsHydrated,
+        socialThreadsHydrated &&
+        gymPlanHydrated,
     }),
     [
       userIdHydrated,
@@ -800,6 +801,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       mascotChatterHydrated,
       socialFriendsHydrated,
       socialThreadsHydrated,
+      gymPlanHydrated,
     ],
   );
 
