@@ -36,7 +36,7 @@ import type { Food } from '../../lib/foods';
 import { parseQuickLog, type Parsed } from '../../lib/quickParse';
 import { useDictation } from '../../lib/voice';
 import { VoiceButton, VoiceStatus } from '../../components/nutrition/VoiceButton';
-import { MACROS, ZERO, addTotals, dominantMacro, timeLabel, totalsOf, useNutrition, type MealState } from '../../lib/nutritionPlan';
+import { MACROS, ZERO, addTotals, dominantMacro, timeLabel, totalsOf, useNutrition, type MealState, mealLogged } from '../../lib/nutritionPlan';
 import { fonts } from '../../lib/theme';
 
 import { AppTextInput } from '../../components/Input';
@@ -217,7 +217,7 @@ export default function QuickLogScreen() {
             {n.meals.map((m) => {
               const on = m.id === meal;
               const label =
-                m.status === 'now' ? `${m.label} · now` : m.status === 'done' ? `${m.label} ✓` : m.kind === 'snack' ? m.label : `${m.label} · ${clock(m.time)}`;
+                m.status === 'now' && !mealLogged(m) ? `${m.label} · now` : mealLogged(m) ? `${m.label} ✓` : m.kind === 'snack' ? m.label : `${m.label} · ${clock(m.time)}`;
               const lifts = m.kind === 'pre' || m.kind === 'post';
               if (!on && m.status === 'done')
                 return (
