@@ -8,7 +8,8 @@
 // Every component here is top-level on purpose: a component defined inside another is a new type
 // each render, which remounts it and throws away its scroll (Fernando's "it restarts" bug class).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Image, Modal, ScrollView, Text, TextInput, View } from 'react-native';
+import { AppState, Image, Modal, ScrollView, Text, View } from 'react-native';
+import { AppTextInput } from '../Input';
 import Animated, { FadeInDown, FadeOut, SlideInRight } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from '../Pressable';
@@ -471,14 +472,12 @@ export function LiftPickerList({ exclude, prefer, actionLabel, onPick }: { exclu
   }, [q, exclude, prefer, logged, customExercises]);
   return (
     <>
-      <TextInput
+      <AppTextInput
         value={q}
         onChangeText={(t) => setQ(t.slice(0, 40))}
         placeholder={`Search ${all.length} lifts`}
-        placeholderTextColor={colors.muted}
-        keyboardAppearance="dark"
-        selectionColor={colors.em}
         autoCorrect={false}
+        returnKeyType="search"
         style={{ height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, color: colors.white, paddingHorizontal: 14, fontSize: 14, fontFamily: fonts.medium }}
       />
       <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.card }}>
