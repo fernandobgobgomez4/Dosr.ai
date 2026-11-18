@@ -92,14 +92,17 @@ export default function AuthCallback() {
           <>
             <Text style={[styles.title, { color: colors.white }]}>Link expired</Text>
             <Text style={[styles.sub, { color: colors.mutedHi }]}>
-              This link may have expired or already been used. Request a new one from sign in.
+              {pendingEmail
+                ? 'This link may have expired or already been used. Send yourself a new one.'
+                : 'This link may have expired or already been used. Sign in, or ask for a new link from there.'}
             </Text>
+            {/* Waiting on a confirmation: straight to the screen that can resend it (audit 11-18 #2). */}
             <Pressable
-              onPress={() => router.replace('/sign-in')}
+              onPress={() => router.replace(pendingEmail ? '/verify-email' : '/sign-in')}
               hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }}
             >
               <Text style={[styles.link, { color: colors.mutedHi }]}>
-                Back to <Text style={{ color: colors.em }}>Sign in</Text>
+                {pendingEmail ? <Text style={{ color: colors.em }}>Send a new link</Text> : <>Back to <Text style={{ color: colors.em }}>Sign in</Text></>}
               </Text>
             </Pressable>
           </>

@@ -109,6 +109,9 @@ const PUBLIC_AUTH_ROUTES = new Set([
   '/sign-up',
   '/forgot-password',
   '/reset-password',
+  // "Send a new link" from sign-in / an expired link: resending needs only the address, no session
+  // (audit 11-18 #2). Its "I'll do this later" goes to '/', which the gate sends back to sign-in.
+  '/verify-email',
 ]);
 
 // First-launch routing — session-aware. Once the local flags hydrate AND the

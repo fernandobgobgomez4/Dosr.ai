@@ -124,6 +124,14 @@ export default function SignUp() {
       setError(authError.message);
       return;
     }
+    // An email that already has an account: Supabase answers with a stand-in user that has no
+    // identities and sends no email (scripts/rls-audit/phase1-create-users.mjs). Going on would
+    // run onboarding under a fake id and promise an email that never comes (audit 11-18 #1).
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      haptic('error');
+      setError('That email already has an account. Sign in instead.');
+      return;
+    }
     // Email confirmation is on, so this returns a user but NO session. Keep the
     // id: it's the only thing identifying this account until the user confirms,
     // and it's what onboarding completion gets filed under in the meantime

@@ -569,7 +569,6 @@ export default function Onboarding() {
         const showGw = direction === 'fat' || direction === 'muscle';
         const delta = +goalWeight && +weight ? +goalWeight - +weight : null;
         const unit = metric ? 'kg' : 'lb';
-        const base = +weight || (metric ? 82 : 180);
         return (
           <>
             {title('What are you going for?')}
@@ -601,7 +600,6 @@ export default function Onboarding() {
                   onChangeText={ruled(TEXT_RULES.digits3, setGoalWeight)}
                   maxLength={3}
                   keyboardType="number-pad"
-                  placeholder={String(base + (direction === 'fat' ? (metric ? -7 : -15) : metric ? 5 : 10))}
                   placeholderTextColor={colors.muted}
                   style={[s.gwInput, { color: colors.white }]}
                 />

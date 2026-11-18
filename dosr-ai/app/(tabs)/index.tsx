@@ -637,7 +637,8 @@ export default function HomeScreen() {
           onPlayRect={(key, rect) => setPlayRect({ key, rect })}
         />
 
-        {!skipsCompounds && noStack ? (
+        {/* Not for someone who didn't come for compounds, even in week 1 (audit 11-18 #4). */}
+        {!cameWithoutCompounds && noStack ? (
           <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: 16, padding: 16 }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Start here</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 25, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -1, marginTop: 8 }}>

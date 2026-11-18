@@ -14,6 +14,8 @@
 //   - Export buttons are visual only — wired to // TODO (no file APIs added).
 //   - Edit + Retake-tutorial buttons are wired to // TODO (modals built later).
 import React, { useEffect, useState } from 'react';
+import { usePendingEmail } from '../../lib/pendingEmail';
+import { usePendingSignupUserId } from '../../lib/onboardingFlag';
 import { MOTION } from '../../lib/motion';
 import {
   Alert,
@@ -515,6 +517,8 @@ export default function ProfileScreen() {
   } = useAppData();
 
   const { isPaid, presentPaywall } = useRevenueCat();
+  const [, setPendingSignupUserId] = usePendingSignupUserId();
+  const [, setPendingEmail] = usePendingEmail();
 
   const [n, setN] = useState({ dose: true, weekly: true, safety: true });
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
@@ -670,6 +674,10 @@ export default function ProfileScreen() {
     setProfilePic('');
     setUsernameLastChanged(0);
     await supabase.auth.signOut();
+    // An email sign-up that was never confirmed lives on this id; without clearing it, the next
+    // launch lets a signed-out phone into Home (audit 11-18 #16).
+    setPendingSignupUserId('');
+    setPendingEmail(''); // a stale address would be offered a resend after sign-out
     // Google remembers the last account on the phone; forget it so the next
     // "Continue with Google" shows the picker. No-op for email and Apple.
     signOutSocial();
@@ -752,6 +760,8 @@ export default function ProfileScreen() {
       }
 
       // 3) Clear identity context + sign out (same pattern as doSignOut).
+      setPendingSignupUserId('');
+      setPendingEmail('');
       setUsername('');
       setNickname('');
       setBio('');

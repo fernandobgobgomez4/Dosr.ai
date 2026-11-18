@@ -688,6 +688,10 @@ const HIDDEN_ROUTES = [
   '/more/nutrition-onboarding',
   '/sign-in',
   '/sign-up',
+  '/verify-email',
+  '/auth-callback',
+  '/forgot-password',
+  '/reset-password',
   '/more/assistant',
   // Action bars pinned at the bottom right, where he sits ("Fill the rest", the lift page's cues).
   '/more/meals',
