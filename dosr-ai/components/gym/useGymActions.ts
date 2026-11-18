@@ -31,10 +31,22 @@ const LB = 2.20462;
 
 // The last Done, so a mis-tap can be taken back (11-18 quick win). Module-level: survives a remount
 // of Gym Mode; cleared by the next Done, a finish, or the 5 s window running out.
-type LastDone = { workout: GymWorkout; sessionId: string; setsBefore: number; at: number };
+type LoggedSet = { weight: number; reps: number; assist?: number };
+type LastDone = {
+  workoutId: string;
+  exerciseId: string;
+  setIndex: number;
+  li: number;
+  prs: string[];
+  lastSetAt: number | null;
+  sessionId: string;
+  created: boolean; // this Done created the history row
+  set: LoggedSet;
+  at: number;
+};
 let lastDone: LastDone | null = null;
 export const UNDO_SET_MS = 5000;
-export const canUndoSet = () => !!lastDone && Date.now() - lastDone.at < UNDO_SET_MS && gymState().workout?.id === lastDone.workout.id;
+export const canUndoSet = () => !!lastDone && Date.now() - lastDone.at < UNDO_SET_MS && gymState().workout?.id === lastDone.workoutId;
 
 export function useGymActions() {
   const { liftSessions, setLiftSessions, customExercises, unitSystem, machineSetups, gymPlan, setGymPlan, weights } = useAppData();
@@ -114,7 +126,7 @@ export function useGymActions() {
     const sessionId = L.sessionId ?? `ls_${Date.now()}`;
     const priorBest = sessionBest1RM(liftSessions.filter((x) => x.exerciseId === L.exerciseId && x.id !== sessionId).flatMap((x) => x.sets));
     const pr = priorBest > 0 && estimate1RM(set.weight, set.reps) > priorBest && !w.prs.includes(L.exerciseId);
-    lastDone = { workout: w, sessionId, setsBefore: liftSessions.find((x) => x.id === sessionId)?.sets.length ?? 0, at: Date.now() };
+    lastDone = { workoutId: w.id, exerciseId: L.exerciseId, setIndex: i, li: w.li, prs: w.prs, lastSetAt: w.lastSetAt, sessionId, created: !L.sessionId, set, at: Date.now() };
     setLiftSessions((prev) => {
       const at = prev.findIndex((x) => x.id === sessionId);
       if (at >= 0) return prev.map((x, k) => (k === at ? { ...x, sets: [...x.sets, set] } : x));
@@ -153,16 +165,32 @@ export function useGymActions() {
   const undoSet = useCallback((): boolean => {
     const u = lastDone;
     lastDone = null;
-    if (!u || gymState().workout?.id !== u.workout.id) return false;
+    if (!u || gymState().workout?.id !== u.workoutId) return false;
+    // History: drop the newest set that matches what this Done wrote; a row this Done created and
+    // that's now empty goes away whole.
+    const same = (a: LoggedSet, b: LoggedSet) => a.weight === b.weight && a.reps === b.reps && (a.assist ?? null) === (b.assist ?? null);
     setLiftSessions((prev) =>
       prev.flatMap((x) => {
-        if (x.id !== u.sessionId || x.sets.length !== u.setsBefore + 1) return [x];
-        // A session this Done created goes away whole; otherwise only its newest set.
-        return u.setsBefore === 0 ? [] : [{ ...x, sets: x.sets.slice(0, u.setsBefore) }];
+        if (x.id !== u.sessionId) return [x];
+        let k = -1;
+        for (let j = x.sets.length - 1; j >= 0; j--) if (same(x.sets[j], u.set)) { k = j; break; }
+        if (k < 0) return [x];
+        const sets = x.sets.filter((_, j) => j !== k);
+        return !sets.length && u.created ? [] : [{ ...x, sets }];
       }),
     );
     flushPersistentWrites();
-    updateWorkout(() => u.workout);
+    // The ladder: un-tick that set and put position/PRs back; edits, swaps or adds since are kept.
+    updateWorkout((cur) => {
+      if (cur.id !== u.workoutId) return cur;
+      const lifts = cur.lifts.map((l) =>
+        l.exerciseId !== u.exerciseId || (l.sessionId && l.sessionId !== u.sessionId)
+          ? l
+          : { ...l, ...(u.created ? { sessionId: undefined } : {}), sets: l.sets.map((x, j) => (j === u.setIndex ? { ...x, done: false } : x)) },
+      );
+      const back = lifts.findIndex((l) => l.exerciseId === u.exerciseId);
+      return { ...cur, lifts, li: back >= 0 ? back : cur.li, prs: u.prs, lastSetAt: u.lastSetAt };
+    });
     endRest();
     haptic('soft');
     track('gym_mode', { action: 'undo_set' });

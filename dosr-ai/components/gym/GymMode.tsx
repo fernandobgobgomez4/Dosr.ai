@@ -325,20 +325,22 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
           left={<Icon name="check" size={20} color="#000" strokeWidth={3} />}
           label={lastSet ? `Done · last set` : `Done · set ${i + 1}`}
         />
-        <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-          {undoN != null && canUndoSet() && (
+        <View style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+          {/* For 5 s after a Done, Undo takes this row (the coach line waits): it fits a small phone and
+              sits under the thumb that just tapped Done. */}
+          {undoN != null && canUndoSet() ? (
             <Btn
-              label={`Undo set ${undoN}`}
+              label="Undo last set"
               size="sm"
               onPress={() => {
                 setUndoN(null);
                 if (undoSet()) setCoach(null);
               }}
               accessibilityLabel={`Undo set ${undoN}: take it off and do it again`}
-              left={<Icon name="rotate" size={13} color={colors.white} strokeWidth={2.4} />}
+              style={{ height: 44 }}
+              left={<Icon name="reply" size={14} color={colors.white} strokeWidth={2.4} />}
             />
-          )}
-          {coach ? (
+          ) : coach ? (
             <Animated.View key={coach.key} entering={FadeInDown.duration(MOTION.duration.nav)} exiting={FadeOut.duration(MOTION.duration.fast)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <View style={{ width: 40, height: 40, borderRadius: 20, overflow: 'hidden', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderHi }}>
                 <Image source={POSE[coach.pose]} style={{ position: 'absolute', left: -9, top: -3, width: 58, height: 58 }} />

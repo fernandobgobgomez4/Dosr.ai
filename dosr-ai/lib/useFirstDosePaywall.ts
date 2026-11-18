@@ -39,16 +39,20 @@ export function useFirstDosePaywall() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // First dose logged during a live workout: hold the sheet until the workout ends (rule 12: wait, don't drop).
   const waiting = useRef(false);
-  const { workout } = useGym();
+  // "Ended" = no workout AND the summary closed (gym.open stays true while it's on screen).
+  const gym = useGym();
+  const inGym = !!gym.workout || gym.open;
   useEffect(() => {
-    if (workout || !waiting.current) return;
+    if (inGym || !waiting.current) return;
     waiting.current = false;
+    // Same checks as the immediate path: they may have gone Pro, or spent today's paywall, meanwhile.
+    if (shown || !entitlementsKnown || isPaid || !budget.available) return;
     setShown(true);
     budget.spend();
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => presentPaywall('first-dose'), AFTER_TOAST_MS);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workout]);
+  }, [inGym]);
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
