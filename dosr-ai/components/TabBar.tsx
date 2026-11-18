@@ -69,7 +69,7 @@ export const TAB_ICON_CENTER_FROM_TOP = {
 } as const;
 
 // Routes that suppress the bar — startup / auth flow (mirrors MascotCorner).
-const HIDDEN_ROUTES = ['/disclaimer', '/onboarding', '/sign-in', '/sign-up'];
+const HIDDEN_ROUTES = ['/disclaimer', '/onboarding', '/sign-in', '/sign-up', '/verify-email', '/auth-callback', '/forgot-password', '/reset-password'];
 
 export function TabBar() {
   const { colors } = useTheme();

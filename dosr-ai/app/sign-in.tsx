@@ -4,7 +4,7 @@
 // downstream still keys off the locally-stored username (set during sign-up).
 // Apple / Google sit above the email form (components/SocialSignIn.tsx, 11-10).
 import React, { useState } from 'react';
-import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -16,6 +16,7 @@ import { PrimaryButton, TextField } from '../components/ui';
 import { SocialSignIn } from '../components/SocialSignIn';
 import { fonts } from '../lib/theme';
 import { usePersistentState } from '../lib/storage';
+import { usePendingEmail } from '../lib/pendingEmail';
 
 export default function SignIn() {
   const { colors } = useTheme();
@@ -25,10 +26,14 @@ export default function SignIn() {
   const [loading, setLoading] = useState(false);
   const [, setDisclaimerAccepted] = usePersistentState<boolean>('disclaimerAccepted', false);
   const [error, setError] = useState('');
+  // Signed up by email but never confirmed: the error offers the screen that resends the link.
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [, setPendingEmail] = usePendingEmail();
 
   const submit = async () => {
     if (loading) return;
     setError('');
+    setUnconfirmed(false);
     setLoading(true);
     const { error: authError } = await supabase.auth.signInWithPassword({
       email: email.trim(),
@@ -37,7 +42,13 @@ export default function SignIn() {
     setLoading(false);
     if (authError) {
       haptic('error');
-      setError(authError.message);
+      if (/not confirmed/i.test(authError.message)) {
+        setUnconfirmed(true);
+        setPendingEmail(email.trim());
+        setError('Confirm your email first: tap the link we sent you.');
+      } else {
+        setError(authError.message);
+      }
       return;
     }
     // Signing in under the agree line below is the disclaimer acceptance.
@@ -50,6 +61,9 @@ export default function SignIn() {
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]}>
+      {/* The keyboard never covers Sign in (audit 11-18 #6): same wrapper as sign-up. */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <Pressable style={styles.body} onPress={() => Keyboard.dismiss()}>
         <View style={styles.head}>
           <DosrLogo size={56} accent={colors.em} />
@@ -80,6 +94,8 @@ export default function SignIn() {
             autoComplete="password"
             autoCapitalize="none"
             autoCorrect={false}
+            returnKeyType="go"
+            onSubmitEditing={() => canSubmit && void submit()}
           />
           {!!error && (
             <Text
@@ -94,6 +110,11 @@ export default function SignIn() {
             >
               {error}
             </Text>
+          )}
+          {unconfirmed && (
+            <Pressable onPress={() => router.push('/verify-email')} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} style={{ alignSelf: 'center', minHeight: 36, justifyContent: 'center' }}>
+              <Text style={[styles.link, { color: colors.em }]}>Send a new link</Text>
+            </Pressable>
           )}
           <PrimaryButton
             label={loading ? 'Signing in…' : 'Sign in'}
@@ -123,6 +144,8 @@ export default function SignIn() {
           </Text>
         </Pressable>
       </Pressable>
+      </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

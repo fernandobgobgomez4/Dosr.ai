@@ -10,7 +10,11 @@ const collapse = (v: string) => v.replace(/\s{2,}/g, ' ');
 // Latin (with accents), Greek and Cyrillic letters. Spelled out as ranges rather than \p{L},
 // which not every Hermes build accepts.
 const L = 'A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F\u0370-\u03FF\u0400-\u04FF';
-const NOT_NAME = new RegExp(`[^${L}' -]`, 'g');
+// Names: ANY script's letters (audit 11-18 #3: a Chinese, Arabic or Hindi name came out empty and
+// locked onboarding). Strip only what isn't a name: control chars, digits, ASCII and Latin-1
+// symbols, general punctuation and symbol blocks, emoji (surrogates) and variation selectors.
+// Kept: letters of every script, space, ' - and the curly apostrophe ’ (U+2019, iOS Smart Punctuation).
+const NOT_NAME = /[\u0000-\u001F\u0021-\u0026\u0028-\u002C\u002E-\u0040\u005B-\u0060\u007B-\u00BF\u00D7\u00F7\u2000-\u200B\u200E-\u2018\u201A-\u206F\u2190-\u2BFF\uD800-\uDFFF\uFE00-\uFE0F]/g;
 // The hyphen goes last in the class: anywhere else it reads as a range.
 const NOT_COMPOUND = new RegExp(`[^${L}0-9 +().,/-]`, 'g');
 

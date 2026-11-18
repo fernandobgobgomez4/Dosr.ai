@@ -30,11 +30,16 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeContext';
 import { useSession } from '../lib/SessionContext';
 import { usePendingEmail, useResendConfirmation } from '../lib/pendingEmail';
+import { usePendingSignupUserId } from '../lib/onboardingFlag';
 import { fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 
 import { AppTextInput, fieldStyle } from '../components/Input';
 export default function VerifyEmail() {
+  // Signed up on THIS phone (onboarding ran here): its logs wait on this phone for the confirm.
+  // Arriving from sign-in on another phone, that line would be untrue (audit 11-18).
+  const [pendingSignupUserId] = usePendingSignupUserId();
+  const signedUpHere = !!pendingSignupUserId;
   const { colors } = useTheme();
   const router = useRouter();
   const { session } = useSession();
@@ -122,9 +127,13 @@ export default function VerifyEmail() {
                 lineHeight: 18.75,
               }}
             >
-              {known
-                ? `We sent a link to ${known}. Until you confirm it, your logs live only on this phone — confirming backs them up and unlocks your coach.`
-                : "Enter the email you signed up with and we'll send a fresh confirmation link. Until you confirm it, your logs live only on this phone — confirming backs them up and unlocks your coach."}
+              {!signedUpHere
+                ? known
+                  ? `Tap the link we sent to ${known} to finish setting up your account. Didn't get it? Send a new one below.`
+                  : "Enter the email you signed up with and we'll send a fresh confirmation link."
+                : known
+                  ? `We sent a link to ${known}. Until you confirm it, your logs live only on this phone — confirming backs them up and unlocks your coach.`
+                  : "Enter the email you signed up with and we'll send a fresh confirmation link. Until you confirm it, your logs live only on this phone — confirming backs them up and unlocks your coach."}
             </Text>
 
             {!known && (
