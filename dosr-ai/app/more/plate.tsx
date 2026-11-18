@@ -292,7 +292,7 @@ export default function PlateScreen() {
                   accessibilityState={{ selected: on }}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: on ? k.accent : k.line }}
                 >
-                  <PlateMini target={n.hasTargets ? x.target : x.eaten} width={40} />
+                  <PlateMini target={n.hasTargets ? x.target : x.eaten} dashed={!n.hasTargets && !x.items.length} width={40} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>{x.label}</Text>
                     <Text style={{ fontSize: 11.5, ...MONO, color: A.muted }}>
