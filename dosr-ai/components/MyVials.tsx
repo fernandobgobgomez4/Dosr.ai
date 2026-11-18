@@ -4,7 +4,7 @@
 // next restock. Tap a vial for its detail sheet; "Log a dose" opens the app's
 // real Log Dose (components/LogModal), which takes the dose from the vial.
 import React, { useMemo, useState } from 'react';
-import { Alert, Modal, ScrollView, Text, View } from 'react-native';
+import { Modal, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { Pressable } from './Pressable';
@@ -14,6 +14,7 @@ import { LogModal } from './LogModal';
 import { useTheme } from '../lib/ThemeContext';
 import { fonts, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
+import { undoable } from '../lib/dialogs';
 import { useAppData } from '../lib/AppDataContext';
 import { useRecordDose } from '../lib/useRecordDose';
 import { useVials } from '../lib/useVials';
@@ -47,7 +48,7 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
   const { colors } = useTheme();
   const { protocols, doses, customCompounds } = useAppData();
   const recordDose = useRecordDose();
-  const { vials, used, remove, update, clearUsed } = useVials();
+  const { vials, used, remove, restore, update, clearUsed } = useVials();
   const [openId, setOpenId] = useState<string | null>(null);
   const [showUsed, setShowUsed] = useState(false);
   const [logFor, setLogFor] = useState<Vial | null>(null);
@@ -257,19 +258,14 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
           }}
           onToggleLock={() => update(open.id, { locked: !open.locked })}
           onSetLeft={(n) => update(open.id, { taken: Math.max(0, open.per - n) })}
-          onRemove={() =>
-            Alert.alert('Remove this vial?', `It comes off your shelf. Doses you already logged stay in your history.`, [
-              { text: 'Keep it', style: 'cancel' },
-              {
-                text: 'Remove',
-                style: 'destructive',
-                onPress: () => {
-                  remove(open.id);
-                  setOpenId(null);
-                },
-              },
-            ])
-          }
+          onRemove={() => {
+            // One tap, then Undo for 5 s (Fernando 11-18, "1-B"). Logged doses never change.
+            const v = open;
+            remove(v.id);
+            setOpenId(null);
+            haptic('light');
+            undoable({ label: 'Vial removed', restore: () => restore(v) });
+          }}
         />
       )}
 

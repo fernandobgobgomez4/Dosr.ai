@@ -4,7 +4,6 @@
 // (App.jsx.txt:12357) plus BodyMap, SelectedSiteCard and SiteLogModal.
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -19,6 +18,7 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
+import { undoable } from '../../lib/dialogs';
 import { useSelectPop } from '../../components/SelectPop';
 import { fonts } from '../../lib/theme';
 import {
@@ -902,7 +902,7 @@ export default function SiteTrackerScreen() {
 
   // User-placed dot positions — drag any dot in Adjust mode and it persists,
   // overriding the catalogue defaults. Reset clears back to defaults.
-  const { sites: positionedSites, setSitePos } = useSitePositions(gender);
+  const { sites: positionedSites, setSitePos, restoreSitePos } = useSitePositions(gender);
   const [adjusting, setAdjusting] = useState(false);
   const moveSite = (id: string, x: number, y: number) =>
     setSitePos((prev) => ({ ...prev, [id]: { x, y } }));
@@ -1176,19 +1176,17 @@ export default function SiteTrackerScreen() {
                     Drag any dot to where the site sits on your body. Positions save automatically.
                   </Text>
                   <Pressable
-                    onPress={() =>
-                      Alert.alert('Reset dot positions', 'Move every dot back to its default spot?', [
-                        { text: 'Cancel', style: 'cancel' },
-                        {
-                          text: 'Reset',
-                          style: 'destructive',
-                          onPress: () => {
-                            haptic('medium');
-                            setSitePos({});
-                          },
-                        },
-                      ])
-                    }
+                    onPress={() => {
+                      // One tap, then Undo for 5 s (Fernando 11-18, "1-B"). The setter runs its
+                      // updater right away, so `before` holds the positions being reset.
+                      let before: Record<string, { x: number; y: number }> = {};
+                      setSitePos((prev) => {
+                        before = prev;
+                        return {};
+                      });
+                      haptic('medium');
+                      undoable({ label: 'Dots reset', restore: () => restoreSitePos(before) });
+                    }}
                     hitSlop={6}
                     style={{
                       backgroundColor: colors.sub,

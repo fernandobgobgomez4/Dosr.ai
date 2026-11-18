@@ -5,11 +5,11 @@
 // them. Pro.
 import React, { useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   Text,
   View,
 } from 'react-native';
+import { BusyRow, ShutterLoader } from '../../components/ShutterLoader';
 import Svg, { Path } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -215,7 +215,7 @@ export default function FillScreen() {
                     size="md"
                     flex={1}
                     disabled={!!swapping}
-                    left={swapping === id ? <ActivityIndicator size="small" color={k.white} /> : <RefreshIcon color={k.white} />}
+                    left={swapping === id ? <ShutterLoader size={16} /> : <RefreshIcon color={k.white} />}
                   />
                   <Btn label="Edit on plate" onPress={() => addMeal(id, true)} size="md" flex={1} />
                 </View>
@@ -308,10 +308,7 @@ export default function FillScreen() {
       </ScrollView>
       <Footer>
         {state === 'busy' ? (
-          <View style={{ height: 54, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 }}>
-            <ActivityIndicator color={k.accent} />
-            <Text style={{ fontSize: 13.5, ...BOLD, color: A.muted }}>Building your plates…</Text>
-          </View>
+          <BusyRow color={A.muted} lines={['Building your plates…', 'Matching your targets…', 'Using foods you keep…']} />
         ) : (
           <Btn
             label={!isPaid ? 'Unlock with Pro' : `Fill ${chosen.length} meal${chosen.length === 1 ? '' : 's'}`}

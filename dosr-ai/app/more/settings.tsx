@@ -16,7 +16,7 @@
 //     600/700/800 weights all use Geist-Bold.
 import { trackHabit } from '../../lib/habitEvents';
 import React, { useCallback } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { Linking, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
 import { AccentDot } from '../../components/AccentDot';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -26,6 +26,7 @@ import { CARD_DEPTH } from '../../lib/depth';
 import { ACCENTS, fonts, TYPE, type AccentKey, type Palette } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
 import { haptic, setHapticsEnabled, useHapticsEnabled } from '../../lib/haptics';
+import { notice } from '../../lib/dialogs';
 import { Icon } from '../../components/Icon';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { usePanda } from '../../components/Panda';
@@ -103,7 +104,7 @@ export default function SettingsScreen() {
       return;
     }
     if (!(await requestNotificationPermission())) {
-      Alert.alert('Notifications are off', 'Enable them in your device Settings to use reminders.');
+      notice({ title: 'Reminders need notifications', body: "Notifications are off for DOSR-AI. Turn them on in Settings, then come back and flip this on.", icon: 'bell', action: { label: 'Open Settings', onPress: () => void Linking.openSettings() } });
       return;
     }
     setBpReminder(true);
@@ -119,10 +120,7 @@ export default function SettingsScreen() {
     if (!reminderEnabled) {
       const granted = await requestNotificationPermission();
       if (!granted) {
-        Alert.alert(
-          'Notifications are off',
-          'Enable them in your device Settings to use reminders.',
-        );
+        notice({ title: 'Reminders need notifications', body: "Notifications are off for DOSR-AI. Turn them on in Settings, then come back and flip this on.", icon: 'bell', action: { label: 'Open Settings', onPress: () => void Linking.openSettings() } });
         return; // keep the toggle OFF — no lying toggle
       }
       setReminderEnabled(true);

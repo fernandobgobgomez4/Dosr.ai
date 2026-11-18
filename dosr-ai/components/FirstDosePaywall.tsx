@@ -15,7 +15,8 @@
 //   Coach 2/day (assistant.tsx) · History 30 days (history.tsx) · Stacks 2 ·
 //   Bloodwork draws 3 (labs.tsx) · accent picker (settings.tsx) · CSV + JSON.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Modal, ScrollView, Text, View, type TextStyle } from 'react-native';
+import { Image, Linking, Modal, ScrollView, Text, View, type TextStyle } from 'react-native';
+import { ShutterLoader } from './ShutterLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
@@ -488,7 +489,7 @@ export default function FirstDosePaywall({
                     paddingTop: 6,
                   }}
                 >
-                  <ActivityIndicator size="small" color={colors.muted} />
+                  <ShutterLoader size={16} />
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.mutedHi }}>
                     Loading plans…
                   </Text>
@@ -555,7 +556,7 @@ export default function FirstDosePaywall({
                     opacity: pw.retrying ? 0.6 : 1,
                   }}
                 >
-                  {pw.retrying && <ActivityIndicator size="small" color={colors.em} />}
+                  {pw.retrying && <ShutterLoader size={16} />}
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}
                   >
@@ -652,7 +653,7 @@ export default function FirstDosePaywall({
                   gap: 9,
                 }}
               >
-                {(pw.busy || pw.showLoading) && <ActivityIndicator size="small" color={colors.muted} />}
+                {(pw.busy || pw.showLoading) && <ShutterLoader size={16} />}
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: 15,
@@ -808,7 +809,7 @@ function CtaFoot({ colors, tone, label, note, onPress, disabled, busy, children 
           gap: 9,
         }}
       >
-        {busy && <ActivityIndicator size="small" color="#04110b" />}
+        {busy && <ShutterLoader size={16} />}
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 16, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.2, color: disabled ? tone.quiet : '#04110b' }}>{label}</Text>
       </Bounce>
       {!!note && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, lineHeight: 17, fontFamily: fonts.regular, color: tone.quiet, textAlign: 'center' }}>{note}</Text>}

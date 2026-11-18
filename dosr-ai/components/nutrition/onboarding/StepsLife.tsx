@@ -2,10 +2,10 @@
 // 5 · Pantry (Ob5), 6 · Water (Ob6), 7 · Anything else (Ob7), Your plan (Ob8).
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Text,
   View,
 } from 'react-native';
+import { ShutterLoader } from '../../ShutterLoader';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { Pressable } from '../../Pressable';
@@ -314,7 +314,7 @@ export function PantryStep({ a, set, next, back }: StepProps) {
       <View style={{ gap: 14 }}>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
           {[
-            { l: snap === 'busy' ? 'Looking…' : 'Snap kitchen', icon: snap === 'busy' ? <ActivityIndicator size="small" color={k.white} /> : <Icon name="camera" size={16} color={k.white} strokeWidth={2.4} />, on: snapKitchen },
+            { l: snap === 'busy' ? 'Looking…' : 'Snap kitchen', icon: snap === 'busy' ? <ShutterLoader size={16} /> : <Icon name="camera" size={16} color={k.white} strokeWidth={2.4} />, on: snapKitchen },
             ...(voiceReady() ? [{ l: voice.listening ? 'Stop' : 'Say it', icon: <MicIcon color={k.white} />, on: () => (voice.listening ? voice.stop() : void voice.start('')) }] : []),
           ].map((b) => (
             <View key={b.l} style={{ flex: 1 }}>

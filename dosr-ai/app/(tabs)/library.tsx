@@ -3,7 +3,6 @@
 // LibScreen + CompoundDetailView (App.jsx.txt:13354, 13052).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   FlatList,
   KeyboardAvoidingView,
   Linking,
@@ -30,6 +29,7 @@ import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, compoundAliases, type Compou
 import type { CustomCompound , Protocol } from '../../lib/AppDataContext';
 import { getCompoundDetail } from '../../lib/compoundDetails';
 import { haptic } from '../../lib/haptics';
+import { confirm } from '../../lib/dialogs';
 import { fonts, TYPE } from '../../lib/theme';
 import { emitTourEvent, isTourEventsActive } from '../../lib/tourEvents';
 import {
@@ -378,23 +378,21 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
   const showBenefits = detail.benefits.length > 0;
   const showSideEffects = detail.sideEffects.length > 0;
 
+  // Permanent, so it keeps a confirm, now the app's own sheet (Fernando 11-18, "1-B").
   const confirmDelete = () => {
-    Alert.alert(
-      'Delete compound',
-      `Remove "${compound.name}" from your custom compounds? This can't be undone.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            removeCustomCompound(compound.id);
-            win.small({ title: 'Compound deleted', icon: 'x' });
-            onBack();
-          },
-        },
-      ],
-    );
+    confirm({
+      title: 'Delete this compound?',
+      icon: 'flask',
+      object: { title: compound.name, meta: 'CUSTOM COMPOUND' },
+      keep: ['Doses you already logged stay in your history.'],
+      lose: ["It leaves your library. This can't be undone."],
+      action: 'Delete compound',
+      onConfirm: () => {
+        removeCustomCompound(compound.id);
+        win.small({ title: 'Compound deleted', icon: 'x' });
+        onBack();
+      },
+    });
   };
 
   // Personal side-effect history — aggregates symptoms the user has linked to

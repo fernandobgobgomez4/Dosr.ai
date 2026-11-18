@@ -11,11 +11,11 @@ import {
 import React,
   { useMemo,
   useState } from 'react';
-import { ActivityIndicator,
-  ScrollView,
+import { ScrollView,
   Text,
   View,
 } from 'react-native';
+import { BusyRow, ShutterLoader } from '../../components/ShutterLoader';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -342,7 +342,7 @@ export default function PlanWeekScreen() {
                   </View>
                   <View style={{ flexDirection: 'row', gap: 6 }}>
                     <IconBtn size={36} label={`Redo ${dayLong(d.date)}`} onPress={() => run(d.date)}>
-                      {busy === d.date ? <ActivityIndicator size="small" color={k.white} /> : <Refresh size={14} color={k.white} />}
+                      {busy === d.date ? <ShutterLoader size={16} /> : <Refresh size={14} color={k.white} />}
                     </IconBtn>
                     <IconBtn size={36} name="edit" iconSize={14} label={`Edit ${dayLong(d.date)} on the plate`} onPress={() => router.push({ pathname: '/more/plate', params: { date: d.date } })} />
                   </View>
@@ -404,10 +404,7 @@ export default function PlanWeekScreen() {
 
         <Footer>
           {busy === 'all' ? (
-            <View style={{ height: 54, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 }}>
-              <ActivityIndicator color={k.accent} />
-              <Text style={{ fontSize: 13.5, ...BOLD, color: A.muted }}>Planning {days.length} days…</Text>
-            </View>
+            <BusyRow color={A.muted} lines={[`Planning ${days.length} days…`, 'Matching your macros…', 'Picking foods you eat…']} />
           ) : (
             <Btn kind="primary" size="xl" label={grocery ? `Approve week · add ${grocery} to grocery` : 'Approve week'} onPress={() => approve()} />
           )}
@@ -603,10 +600,7 @@ export default function PlanWeekScreen() {
 
       <Footer>
         {busy === 'all' ? (
-          <View style={{ height: 54, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 }}>
-            <ActivityIndicator color={k.accent} />
-            <Text style={{ fontSize: 13.5, ...BOLD, color: A.muted }}>Planning {count} days…</Text>
-          </View>
+          <BusyRow color={A.muted} lines={[`Planning ${count} days…`, 'Matching your macros…', 'Picking foods you eat…']} />
         ) : (
           <Btn kind="primary" size="xl" left={locked ? undefined : star} label={locked ? 'Unlock with Pro' : `Plan ${count} day${count === 1 ? '' : 's'}`} onPress={() => run()} disabled={!count} />
         )}

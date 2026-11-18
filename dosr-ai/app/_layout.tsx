@@ -12,6 +12,7 @@ import { AppDataProvider, useAppData } from '../lib/AppDataContext';
 import { SessionProvider, useSession } from '../lib/SessionContext';
 import { RevenueCatProvider, useRevenueCat } from '../lib/RevenueCatContext';
 import { useOnboardingPaywall } from '../lib/useOnboardingPaywall';
+import { DialogHost, UndoHost } from '../components/AppDialogs';
 import { usePersistentState } from '../lib/storage';
 import { useOnboarded, usePendingSignupUserId } from '../lib/onboardingFlag';
 import { useLegacyDataMigration } from '../lib/dataMigration';
@@ -378,6 +379,9 @@ function RootLayout() {
                           <GymHost />
                           <TourOverlay />
                           <RootPaywall />
+                          {/* The app's own confirm / notice sheet and Undo toast (lib/dialogs.ts). */}
+                          <UndoHost />
+                          <DialogHost />
                           <MilestoneMoments />
                           <LogEvents />
                           <TrialReminderWatcher />

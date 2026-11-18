@@ -2,13 +2,13 @@
 // Shared by the Sites screen (full size, tappable dots) and Log Dose (a small
 // map beside the site list, and a full-size picker). Moved out of
 // app/more/sites.tsx 10/10 so both draw the same figure and the same dots.
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '../lib/ThemeContext';
-import { usePersistentState } from '../lib/storage';
+import { updatePersistentValue, usePersistentState } from '../lib/storage';
 import { useLocalUserId, scopedKey } from '../lib/localUserId';
 import { haptic } from '../lib/haptics';
 import { fonts } from '../lib/theme';
@@ -62,10 +62,10 @@ const FEMALE_BODY_READY = true;
  */
 export function useSitePositions(gender: 'male' | 'female') {
   const { userId } = useLocalUserId();
-  const [sitePos, setSitePos] = usePersistentState<Record<string, { x: number; y: number }>>(
-    scopedKey('sitePosOverrides', userId),
-    {},
-  );
+  const key = scopedKey('sitePosOverrides', userId);
+  const [sitePos, setSitePos] = usePersistentState<Record<string, { x: number; y: number }>>(key, {});
+  /** Put a whole map back (Undo of a reset), against the live value, safe after the screen closed. */
+  const restoreSitePos = useCallback((map: Record<string, { x: number; y: number }>) => updatePersistentValue(key, () => map, {}), [key]);
   const sites = useMemo(
     () =>
       INJECTION_SITES.map((s) => {
@@ -74,7 +74,7 @@ export function useSitePositions(gender: 'male' | 'female') {
       }),
     [sitePos, gender],
   );
-  return { sites, setSitePos };
+  return { sites, setSitePos, restoreSitePos };
 }
 
 // ── Draggable dot (adjust mode) ──────────────────────────────────────────────

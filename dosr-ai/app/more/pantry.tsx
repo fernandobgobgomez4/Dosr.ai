@@ -7,11 +7,11 @@
 // ?shelf=protein|carbs|fats|veg opens straight on a list.
 import React, { useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   Text,
   View,
 } from 'react-native';
+import { ShutterLoader } from '../../components/ShutterLoader';
 import Svg, { Path } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -233,7 +233,7 @@ export default function PantryScreen() {
 
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
           {[
-            { l: snap === 'busy' ? 'Looking…' : 'Snap kitchen', icon: snap === 'busy' ? <ActivityIndicator size="small" color={k.white} /> : <FrameIcon color={k.white} />, on: snapKitchen },
+            { l: snap === 'busy' ? 'Looking…' : 'Snap kitchen', icon: snap === 'busy' ? <ShutterLoader size={16} /> : <FrameIcon color={k.white} />, on: snapKitchen },
           ].map((b) => (
             <View key={b.l} style={{ flex: 1 }}>
               <Btn label={b.l} onPress={b.on} size="xl" left={b.icon} style={{ height: 52 }} disabled={snap === 'busy'} />
