@@ -158,7 +158,7 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
   const { all, logSet, undoSet, editSet } = useGymActions();
   // A mistaken Done can be taken back for a few seconds (11-18). The app's Undo toast can't show over
   // this Modal (iOS), so the button lives here, beside the coach line.
-  const [undoN, setUndoN] = useState<number | null>(null);
+  const [undoN, setUndoN] = useState<{ n: number; at: number } | null>(null);
   useEffect(() => {
     if (undoN == null) return;
     const t = setTimeout(() => setUndoN(null), UNDO_SET_MS);
@@ -234,7 +234,7 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
     doneAt.current = Date.now();
     const name = ex?.l ?? 'Lift';
     const r = logSet();
-    setUndoN(r.finished ? null : i + 1);
+    setUndoN(r.finished ? null : { n: i + 1, at: Date.now() }); // a new object per Done restarts the 5 s
     if (r.finished) return;
     if (r.pr) say('proud', `New best on ${name}.`);
     else if (r.liftDone) {
@@ -337,7 +337,7 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
                 setUndoN(null);
                 if (undoSet()) setCoach(null);
               }}
-              accessibilityLabel={`Undo set ${undoN}: take it off and do it again`}
+              accessibilityLabel={`Undo set ${undoN.n}: take it off and do it again`}
               style={{ height: 44 }}
               left={<Icon name="reply" size={14} color={colors.white} strokeWidth={2.4} />}
             />
