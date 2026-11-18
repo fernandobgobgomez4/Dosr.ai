@@ -3,6 +3,7 @@
 // The workout's position lives in lib/gymSession.ts; the sets themselves live in liftSessions,
 // exactly where the Log a lift sheet puts them, so Progress and Tracked lifts read them unchanged.
 import { useCallback } from 'react';
+import { flushPersistentWrites } from '../../lib/storage';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES, estimate1RM, sessionBest1RM, type LiftExercise, type LiftSession } from '../../lib/lifts';
 import { routeFor } from '../../lib/liftLoaders';
@@ -112,6 +113,9 @@ export function useGymActions() {
       const fresh: LiftSession = { id: sessionId, date: w.date, exerciseId: L.exerciseId, sets: [set] };
       return [...prev, fresh].sort((a, b) => a.date.localeCompare(b.date));
     });
+    // Write it now, not after the 400 ms batch: a crash in between left the set ticked in the
+    // ladder but missing from history (audit 11-18 #10).
+    flushPersistentWrites();
     let liftDone = false;
     let finished = false;
     updateWorkout((cur) => {

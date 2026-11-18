@@ -2,7 +2,7 @@
 // lite's Scan) and the full Log a lift sheet (LiftLite's Change, or a first lift
 // with no split yet), plus currentMeal, the meal a food log belongs to now.
 // The lite loggers themselves live in ./lite.
-import React from 'react';
+import React, { useState } from 'react';
 import { FoodSheet } from '../nutrition/FoodSheet';
 import { LogLiftSheet } from '../lifts/LogLiftSheet';
 import { useWinFeedback } from '../winFeedback';
@@ -12,14 +12,25 @@ import { LIFT_EXERCISES, sessionBest1RM, type LiftSession } from '../../lib/lift
 import { summarise } from '../../lib/liftStats';
 
 /** The meal a food log belongs to right now: the current one, else the next unfinished, else the last. */
-export function currentMeal(meals: MealState[]): MealState | undefined {
-  return meals.find((m) => m.status === 'now') ?? meals.find((m) => m.status === 'next') ?? meals.find((m) => m.status !== 'done') ?? meals[meals.length - 1];
+export function currentMeal(meals: MealState[], isToday = true): MealState | undefined {
+  // Backfilling a past day: the first meal not done, else the first meal (no meal is "now" there).
+  if (!isToday) return meals.find((m) => m.status !== 'done') ?? meals[0];
+  // Nothing current (e.g. after a full dinner): a snack, else the day's last meal. Never the
+  // earliest unfinished one, which put a 9 pm snack on Breakfast (audit 11-18 #2).
+  return (
+    meals.find((m) => m.status === 'now') ??
+    meals.find((m) => m.status === 'next') ??
+    meals.find((m) => m.kind === 'snack' && m.status !== 'done') ??
+    meals[meals.length - 1]
+  );
 }
 
-export function FoodLogSheet({ onClose, startOnScan }: { onClose: () => void; startOnScan?: boolean }) {
+export function FoodLogSheet({ onClose, startOnScan, mealId }: { onClose: () => void; startOnScan?: boolean; mealId?: string }) {
   const n = useNutrition();
   const win = useWinFeedback();
-  const meal = currentMeal(n.meals);
+  // Locked for as long as the sheet is open: the meal they picked, else the current one when it opened.
+  const [lockedId] = useState(() => mealId ?? currentMeal(n.meals)?.id);
+  const meal = n.meals.find((m) => m.id === lockedId) ?? currentMeal(n.meals);
   if (!meal) return null;
   return (
     <FoodSheet

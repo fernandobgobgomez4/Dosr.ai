@@ -9,6 +9,7 @@
 // Say it (11-10): the mic dictates into the same text box (lib/voice.ts), so voice goes through the
 // same matcher as typing and nothing extra goes to the AI.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { currentMeal } from '../../components/home/HandSheets';
 import {
   ScrollView,
   Text,
@@ -97,17 +98,17 @@ export default function QuickLogScreen() {
   const router = useRouter();
   const k = useKit();
   const win = useWinFeedback();
-  const params = useLocalSearchParams<{ date?: string; snap?: string }>();
+  const params = useLocalSearchParams<{ date?: string; snap?: string; meal?: string; text?: string }>();
   const n = useNutrition(params.date || undefined);
   const { nutritionCustomFoods } = useAppData();
   const kitchen = useKitchen();
   const { isPaid, presentPaywall } = useRevenueCat();
 
-  const [text, setText] = useState('');
+  const [text, setText] = useState(params.text ?? '');
   const [focused, setFocused] = useState(false);
   // The meal you picked, else the one that's up now (follows the plan once it loads).
-  const [picked, setMeal] = useState<string | undefined>();
-  const meal = picked && n.meals.some((m) => m.id === picked) ? picked : (n.meals.find((m) => m.status === 'now') ?? n.meals.find((m) => m.status !== 'done') ?? n.meals[0])?.id;
+  const [picked, setMeal] = useState<string | undefined>(params.meal);
+  const meal = picked && n.meals.some((m) => m.id === picked) ? picked : currentMeal(n.meals, n.isToday)?.id;
   // Edits on top of the parse, keyed by the chunk's position (null = removed).
   const [edits, setEdits] = useState<Record<number, Partial<Parsed> | null>>({});
   // Foods the barcode scanner added, appended after the typed ones.
@@ -186,8 +187,10 @@ export default function QuickLogScreen() {
     else setEdits((e) => ({ ...e, [x.i]: { ...(e[x.i] ?? {}), servings: next, guessedSize: false } }));
   };
 
+  const logged = useRef(false);
   const logAll = () => {
-    if (!meal) return;
+    if (!meal || logged.current) return;
+    logged.current = true;
     for (const x of matched) n.addFood(x.food!, meal, x.servings);
     win.small({ title: `${matched.length} logged`, icon: 'flame' });
     router.back();
