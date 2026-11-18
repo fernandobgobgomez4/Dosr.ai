@@ -188,7 +188,9 @@ export function useGymActions() {
           ? l
           : { ...l, ...(u.created ? { sessionId: undefined } : {}), sets: l.sets.map((x, j) => (j === u.setIndex ? { ...x, done: false } : x)) },
       );
-      const back = lifts.findIndex((l) => l.exerciseId === u.exerciseId);
+      // The copy that was un-ticked (same session), else the first copy of that lift with an open set.
+      let back = cur.lifts.findIndex((l) => l.exerciseId === u.exerciseId && l.sessionId === u.sessionId);
+      if (back < 0) back = lifts.findIndex((l) => l.exerciseId === u.exerciseId && l.sets.some((x) => !x.done));
       return { ...cur, lifts, li: back >= 0 ? back : cur.li, prs: u.prs, lastSetAt: u.lastSetAt };
     });
     endRest();

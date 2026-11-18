@@ -25,6 +25,9 @@ import { gymState, useGym } from './gymSession';
 // after it has left.
 const AFTER_TOAST_MS = SHUTTER_LIFETIME.ring + 400;
 
+// Module-level, not per screen: a first dose logged from Sites mid-workout is still shown by Home.
+const heldFirstDose = { current: false };
+
 export function useFirstDosePaywall() {
   const { doses, hydrated } = useAppData();
   const { userId, hydrated: userHydrated } = useLocalUserId();
@@ -38,13 +41,12 @@ export function useFirstDosePaywall() {
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // First dose logged during a live workout: hold the sheet until the workout ends (rule 12: wait, don't drop).
-  const waiting = useRef(false);
   // "Ended" = no workout AND the summary closed (gym.open stays true while it's on screen).
   const gym = useGym();
   const inGym = !!gym.workout || gym.open;
   useEffect(() => {
-    if (inGym || !waiting.current) return;
-    waiting.current = false;
+    if (inGym || !heldFirstDose.current) return;
+    heldFirstDose.current = false;
     // Same checks as the immediate path: they may have gone Pro, or spent today's paywall, meanwhile.
     if (shown || !entitlementsKnown || isPaid || !budget.available) return;
     setShown(true);
@@ -69,7 +71,7 @@ export function useFirstDosePaywall() {
     if (!entitlementsKnown || isPaid) return false;
     if (!budget.available) return false; // a milestone paywall already showed today
     if (gymState().workout) {
-      waiting.current = true; // shows once the workout ends
+      heldFirstDose.current = true; // shows once the workout ends
       return true;
     }
     setShown(true);

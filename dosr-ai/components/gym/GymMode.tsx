@@ -220,10 +220,11 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
     setCoach({ pose, line, key: Date.now() });
   };
   useEffect(() => {
-    if (!coach) return;
+    // The line's 3.4 s only starts once Undo has given the row back, so a PR line is always seen.
+    if (!coach || undoN != null) return;
     const t = setTimeout(() => setCoach(null), 3400);
     return () => clearTimeout(t);
-  }, [coach]);
+  }, [coach, undoN]);
 
   // One set per tap: a double-tap (or a bounce) inside 600 ms logs once.
   const doneAt = useRef(0);
