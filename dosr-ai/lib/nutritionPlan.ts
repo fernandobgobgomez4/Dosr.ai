@@ -236,6 +236,14 @@ export type MealState = PlanMeal & {
   status: 'done' | 'now' | 'next' | 'later' | 'missed';
 };
 
+/**
+ * A meal counts as logged once anything was logged TO it (Fernando 11-18: a whole meal that missed
+ * its macros is still a meal), or it reached its target. Logs from a meal that's since turned off
+ * ride on the last meal for the totals, but don't make that meal "logged".
+ * One rule for every screen that counts or ticks meals (Home card, Next up, the quick loggers).
+ */
+export const mealLogged = (m: MealState) => m.status === 'done' || m.items.some((i) => i.log.meal === m.id);
+
 export function useNutrition(date = localDateStr()) {
   const { userId } = useLocalUserId();
   const {

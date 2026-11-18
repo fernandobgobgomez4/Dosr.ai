@@ -64,7 +64,7 @@ import { LiftLite } from '../../components/home/lite/LiftLite';
 import { usePersistentState } from '../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 import { fmt as fmtWater, toUnit as waterUnit, useWater } from '../../lib/water';
-import { timeLabel, useNutrition } from '../../lib/nutritionPlan';
+import { timeLabel, useNutrition, mealLogged } from '../../lib/nutritionPlan';
 import { planNext } from '../../lib/nextLift';
 import { LIFT_EXERCISES } from '../../lib/lifts';
 import { routeFor } from '../../lib/liftLoaders';
@@ -475,7 +475,9 @@ export default function HomeScreen() {
       onHold: () => router.push('/more/water' as never),
     });
   }
-  const ate = meals.filter((m) => m.status === 'done').length;
+  // A meal counts once anything is logged to it (Fernando 11-18: a whole meal that missed its
+  // macros still counts). Logging is the habit; how close the macros got is shown on Food.
+  const ate = meals.filter(mealLogged).length;
   if (meals.length > 0) {
     handParts.push({
       key: 'food', label: 'Food', n: ate, goal: meals.length, pips: Math.min(meals.length, 8), filled: Math.min(ate, 8),
@@ -544,7 +546,8 @@ export default function HomeScreen() {
       sub: `${fmtWater(water.totalOz, u)} of ${fmtWater(water.goalOz, u)} today`, cta: 'Log water', onPress: () => play('water'),
     };
   } else if (behind[0]?.key === 'food') {
-    const meal = currentMeal(meals);
+    // The next meal that has nothing in it yet (the one just logged is already counted below).
+    const meal = meals.find((m) => !mealLogged(m) && m.status !== 'missed') ?? meals.find((m) => !mealLogged(m)) ?? currentMeal(meals);
     nextUp = {
       kicker: 'Next up · Food', color: handColor.food,
       title: meal ? `${meal.label} · ${Math.round(meal.target.cal).toLocaleString()} kcal` : 'Log a meal',

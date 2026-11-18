@@ -25,7 +25,7 @@ import { useAppData } from '../../../lib/AppDataContext';
 import { parseQuickLog, type Parsed } from '../../../lib/quickParse';
 import { useDictation } from '../../../lib/voice';
 import { VoiceButton, VoiceStatus } from '../../nutrition/VoiceButton';
-import { MACROS, ZERO, addTotals, dominantMacro, timeLabel, totalsOf, useNutrition } from '../../../lib/nutritionPlan';
+import { MACROS, ZERO, addTotals, dominantMacro, timeLabel, totalsOf, useNutrition, mealLogged } from '../../../lib/nutritionPlan';
 import { fonts } from '../../../lib/theme';
 
 import { AppTextInput } from '../../Input';
@@ -128,7 +128,7 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
             color="white"
             height={38}
             onPress={() => setMeal(m.id)}
-            right={m.status === 'done' ? <Icon name="check" size={11} color={m.id === meal ? A.ink : A.muted} strokeWidth={3} /> : undefined}
+            right={mealLogged(m) ? <Icon name="check" size={11} color={m.id === meal ? A.ink : A.muted} strokeWidth={3} /> : undefined}
           />
         ))}
       </View>
