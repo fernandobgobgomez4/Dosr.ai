@@ -108,7 +108,7 @@ export default function QuickLogScreen() {
   const [focused, setFocused] = useState(false);
   // The meal you picked, else the one that's up now (follows the plan once it loads).
   const [picked, setMeal] = useState<string | undefined>(params.meal);
-  const meal = picked && n.meals.some((m) => m.id === picked) ? picked : currentMeal(n.meals)?.id;
+  const meal = picked && n.meals.some((m) => m.id === picked) ? picked : currentMeal(n.meals, n.isToday)?.id;
   // Edits on top of the parse, keyed by the chunk's position (null = removed).
   const [edits, setEdits] = useState<Record<number, Partial<Parsed> | null>>({});
   // Foods the barcode scanner added, appended after the typed ones.

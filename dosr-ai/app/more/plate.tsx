@@ -306,7 +306,7 @@ export default function PlateScreen() {
           <Sheet onClose={() => setSheet(null)}>
             <SheetTitle title={meal.label} sub={`${meal.items.length} food${meal.items.length === 1 ? '' : 's'} on this plate`} onClose={() => setSheet(null)} />
             {[
-              { l: 'Quick log into this meal', icon: 'edit' as const, on: () => router.push({ pathname: '/more/quick-log', params: n.isToday ? {} : { date: n.date } }) },
+              { l: 'Quick log into this meal', icon: 'edit' as const, on: () => router.push({ pathname: '/more/quick-log', params: n.isToday ? { meal: meal.id } : { date: n.date, meal: meal.id } }) },
               { l: 'Scan a barcode', icon: 'camera' as const, on: () => setSheet('scan') },
               { l: 'Edit meals', icon: 'cal' as const, on: () => router.push('/more/nutrition-goals') },
               ...(meal.items.length

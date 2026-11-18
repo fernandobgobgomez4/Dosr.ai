@@ -12,7 +12,9 @@ import { LIFT_EXERCISES, sessionBest1RM, type LiftSession } from '../../lib/lift
 import { summarise } from '../../lib/liftStats';
 
 /** The meal a food log belongs to right now: the current one, else the next unfinished, else the last. */
-export function currentMeal(meals: MealState[]): MealState | undefined {
+export function currentMeal(meals: MealState[], isToday = true): MealState | undefined {
+  // Backfilling a past day: the first meal not done, else the first meal (no meal is "now" there).
+  if (!isToday) return meals.find((m) => m.status !== 'done') ?? meals[0];
   // Nothing current (e.g. after a full dinner): a snack, else the day's last meal. Never the
   // earliest unfinished one, which put a 9 pm snack on Breakfast (audit 11-18 #2).
   return (

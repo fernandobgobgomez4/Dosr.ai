@@ -626,16 +626,22 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!active || !cloud || !untouched('liftSessions', liftSessions)) return;
       // A session this phone has MORE sets in (Gym Mode adds sets to one row; the 2 s upload can be
       // cut off by the app being killed) keeps its local copy and stays queued for upload, so a
-      // relaunch's first pull can't roll sets back (audit 11-18 #1).
+      // relaunch's first pull can't roll sets back (audit 11-18 #1). Trade-off, accepted: a set
+      // deleted on ANOTHER device can come back from a phone that still holds the longer copy.
+      // Merged against the list as it is NOW (not the one this pull started from), so a Done
+      // tapped while the launch pull was in flight isn't dropped.
+      const base = (latestListsRef.current.liftSessions as typeof liftSessions | undefined) ?? liftSessions;
       const cloudById = new Map(cloud.map((x) => [x.id, x]));
-      const localAhead = (l: (typeof liftSessions)[number]) => {
+      const localAhead = (l: (typeof base)[number]) => {
         const c = cloudById.get(l.id);
         return !!c && (l.sets?.length ?? 0) > (c.sets?.length ?? 0);
       };
-      const ahead = new Map(liftSessions.filter(localAhead).map((l) => [l.id, l]));
-      const merged = mergeById(liftSessions, cloud).map((m) => ahead.get(m.id) ?? m);
-      if (changed(liftSessions, merged)) setLiftSessions(merged);
-      const localOnly = liftSessions.some((l) => !cloudById.has(l.id));
+      const ahead = new Map(base.filter(localAhead).map((l) => [l.id, l]));
+      const merged = mergeById(base, cloud).map((m) => ahead.get(m.id) ?? m);
+      if (changed(base, merged)) setLiftSessions(merged);
+      // Nothing changed locally but rows are ahead: a new array re-runs the push so they upload.
+      else if (ahead.size) setLiftSessions((p) => [...p]);
+      const localOnly = base.some((l) => !cloudById.has(l.id));
       liftSessionsSnapshotRef.current = localOnly || ahead.size ? '' : JSON.stringify(merged);
       setLiftSessionsSyncReady(true);
     })();

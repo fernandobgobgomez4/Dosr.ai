@@ -758,7 +758,7 @@ export default function HomeScreen() {
         />
       )}
       {(liftFull || (playing === 'lift' && liftOne && !liftLiftId)) && (
-        <LiftLogSheet startExerciseId={planFirstId ?? firstLift?.ex.id} onClose={() => { setLiftFull(false); setLiftOne(false); endPlay(); }} />
+        <LiftLogSheet startExerciseId={planFirst?.id ?? firstLift?.ex.id} onClose={() => { setLiftFull(false); setLiftOne(false); endPlay(); }} />
       )}
       {foodScan && <FoodLogSheet startOnScan mealId={typeof foodScan === 'string' ? foodScan : undefined} onClose={() => setFoodScan(false)} />}
 

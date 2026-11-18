@@ -8,6 +8,7 @@
 // current screen: past-day arrows (folded into the date line), quick log, the
 // planned-meal "Log the plan" block, win feedback, and the Goals link.
 import React, { useEffect, useRef, useState } from 'react';
+import { currentMeal } from '../../components/home/HandSheets';
 import { AppState, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -78,7 +79,8 @@ export default function NutritionToday() {
 
   // ── The meal card: the now/next meal; the last one when everything is done ──
   const allDone = meals.length > 0 && meals.every((m) => m.status === 'done');
-  const up: MealState | undefined = meals.find((m) => m.status === 'now') ?? meals.find((m) => m.status === 'next') ?? meals.find((m) => m.status !== 'done') ?? meals[meals.length - 1];
+  // The same pick as every logger (a 9 pm snack never lands on a missed Breakfast; audit 11-18).
+  const up: MealState | undefined = currentMeal(meals, !past);
   const gap = up ? MACROS.map((m) => ({ m, g: up.target[m.k] - up.eaten[m.k] })).sort((a, b) => b.g - a.g)[0] : null;
   const openPlate = (m: MealState) => router.push({ pathname: '/more/plate', params: withDate({ meal: m.id }) });
 
