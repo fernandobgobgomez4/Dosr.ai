@@ -213,7 +213,7 @@ export default function WeekScreen() {
               <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>Average so far</Text>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
                 <Text style={{ fontSize: 30, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 32 }}>{avg === null ? '—' : avg.toLocaleString()}</Text>
-                <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>/ {Math.round(targets.cal).toLocaleString()}</Text>
+                {n.hasTargets && <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>/ {Math.round(targets.cal).toLocaleString()}</Text>}
               </View>
             </View>
             <View style={{ paddingVertical: 9, paddingHorizontal: 13, borderRadius: 12, backgroundColor: k.accent }}>
@@ -318,7 +318,7 @@ export default function WeekScreen() {
                 {dayName} · {rel}
               </Text>
               <Text style={{ fontSize: 20, ...BOLD, color: k.white, letterSpacing: -0.5 }}>
-                {Math.round(shown).toLocaleString()} <Text style={{ color: A.muted, fontSize: 14, fontFamily: fonts.regular }}>/ {Math.round(targets.cal).toLocaleString()}</Text>
+                {Math.round(shown).toLocaleString()} {n.hasTargets && <Text style={{ color: A.muted, fontSize: 14, fontFamily: fonts.regular }}>/ {Math.round(targets.cal).toLocaleString()}</Text>}
               </Text>
             </View>
             <Pressable

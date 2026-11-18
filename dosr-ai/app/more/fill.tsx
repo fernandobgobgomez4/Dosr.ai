@@ -71,6 +71,11 @@ export default function FillScreen() {
   const colorOf = (m: MealState) => (m.kind === 'post' ? MACROS[0].color : m.kind === 'pre' ? MACROS[1].color : m.kind === 'snack' ? k.line : A.gray);
 
   const run = async (only?: string[]) => {
+    // Plates are sized to THEIR targets: without them, the plan comes first (11-18).
+    if (!n.hasTargets) {
+      router.push('/more/nutrition-onboarding');
+      return;
+    }
     if (!isPaid) return presentPaywall();
     if (only) setSwapping(only[0]);
     else setState('busy');

@@ -166,8 +166,10 @@ export function FuelChart({ input }: { input: ScoreInput }) {
   const today = input.today!;
   const days = Array.from({ length: 14 }, (_, i) => dayOffset(today, i - 13));
   const byDay = new Map(input.fuel.map((f) => [f.date, f]));
+  // No target line or "hit" colouring until the targets are theirs (11-18).
+  const showTarget = !input.defaultTargets;
   const target = input.targets.protein;
-  const max = Math.max(target * 1.3, ...input.fuel.filter((f) => days.includes(f.date)).map((f) => f.protein));
+  const max = Math.max(showTarget ? target * 1.3 : 1, ...input.fuel.filter((f) => days.includes(f.date)).map((f) => f.protein));
   const bw = (W - 13 * 5) / 14;
   const y = (g: number) => pt + (1 - g / max) * (H - pt - pb);
   const c = bladeColor('fuel', colors.em, accentKey);
@@ -188,15 +190,15 @@ export function FuelChart({ input }: { input: ScoreInput }) {
         {days.map((d, i) => {
           const f = byDay.get(d), x = i * (bw + 5);
           if (!f) return <Rect key={d} x={x} y={H - pb - 3} width={bw} height={3} rx={1.5} fill={colors.sub} />;
-          const hit = f.protein >= target * 0.9;
+          const hit = showTarget && f.protein >= target * 0.9;
           return <Rect key={d} x={x} y={y(f.protein)} width={bw} height={H - pb - y(f.protein)} rx={3} fill={hit ? c : colors.borderHi} />;
         })}
-        <Line x1={0} x2={W} y1={y(target)} y2={y(target)} stroke={colors.white} strokeOpacity={0.45} strokeWidth={1} strokeDasharray="4 4" />
-        <SvgText x={W} y={y(target) - 4} textAnchor="end" fontFamily={fonts.mono} fontSize={9.5} fill={colors.mutedHi}>{Math.round(target)} g</SvgText>
+        {showTarget && <Line x1={0} x2={W} y1={y(target)} y2={y(target)} stroke={colors.white} strokeOpacity={0.45} strokeWidth={1} strokeDasharray="4 4" />}
+        {showTarget && <SvgText x={W} y={y(target) - 4} textAnchor="end" fontFamily={fonts.mono} fontSize={9.5} fill={colors.mutedHi}>{Math.round(target)} g</SvgText>}
         <SvgText x={0} y={H - 4} fontFamily={fonts.mono} fontSize={9.5} fill={colors.muted}>{shortDay(days[0])}</SvgText>
         <SvgText x={W} y={H - 4} textAnchor="end" fontFamily={fonts.mono} fontSize={9.5} fill={colors.mutedHi}>TODAY</SvgText>
       </Svg>
-      <Legend items={[{ c, l: 'Hit 90% of protein' }, { c: colors.borderHi, l: 'Under' }, { c: colors.white, l: 'Target', dash: true }]} />
+      {showTarget ? <Legend items={[{ c, l: 'Hit 90% of protein' }, { c: colors.borderHi, l: 'Under' }, { c: colors.white, l: 'Target', dash: true }]} /> : <Legend items={[{ c: colors.borderHi, l: 'Protein eaten · build your plan for a target' }]} />}
       {split && (
         <View style={{ marginTop: 16 }}>
           <Text style={cs.mono(colors.mutedHi)}>THIS WEEK’S CALORIES BY MACRO</Text>

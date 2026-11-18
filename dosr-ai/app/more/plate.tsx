@@ -21,7 +21,7 @@ import { useKitchen } from '../../lib/kitchen';
 import { FOOD_DB, portionMult, type Food } from '../../lib/foods';
 import { haptic } from '../../lib/haptics';
 import { useWinFeedback } from '../../components/winFeedback';
-import { MACROS, dominantMacro, macroOf, timeLabel, useNutrition, type Macro } from '../../lib/nutritionPlan';
+import { MACROS, ZERO, dominantMacro, macroOf, timeLabel, useNutrition, type Macro } from '../../lib/nutritionPlan';
 import { fonts } from '../../lib/theme';
 
 const r0 = (n: number) => Math.round(n);
@@ -47,7 +47,8 @@ export default function PlateScreen() {
     n.addFood(food, meal.id, servings);
     if (close) setSheet(null);
     const goal = n.targets.cal;
-    if (goal > 0 && before < goal && before + food.cal * servings >= goal) {
+    // Only their own goal is a goal worth a celebration (11-18).
+    if (n.hasTargets && goal > 0 && before < goal && before + food.cal * servings >= goal) {
       win.milestone({ title: 'Daily goal hit!', body: `You reached your ${r0(goal)} kcal target.`, icon: 'check', pose: 'cheering', line: "Nailed your calories today — that's how it's done." });
     } else {
       win.small({ title: `Added to ${meal.label.toLowerCase()}`, icon: 'flame' });
@@ -118,7 +119,7 @@ export default function PlateScreen() {
           <Card style={{ paddingTop: 14, paddingHorizontal: 16, paddingBottom: 18, gap: 10 }}>
             <View style={{ alignItems: 'center' }}>
               <Animated.View ref={drop.plateRef} style={drop.plateStyle}>
-                <PlateArt target={meal.target} eaten={meal.eaten} selected={sel} width={326} stickers={stickersOf(meal.items)} />
+                <PlateArt target={n.hasTargets ? meal.target : meal.eaten} eaten={meal.eaten} selected={sel} width={326} stickers={stickersOf(meal.items)} />
                 {/* Drop glow: faint while dragging, bright when you're over the plate */}
                 <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 14, right: 14, top: 8, bottom: 26, borderRadius: 999, borderWidth: 2, borderColor: m.color }, drop.ringStyle]} />
               </Animated.View>
@@ -138,7 +139,7 @@ export default function PlateScreen() {
               <View style={{ flex: 1.3, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 10, borderRadius: 16, backgroundColor: k.tile }}>
                 <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontSize: 22, ...BOLD, color: k.white, letterSpacing: -0.8, lineHeight: 24 }}>
                   {r0(meal.eaten.cal)}
-                  <Text style={{ fontSize: 12, color: A.muted, letterSpacing: 0, fontFamily: fonts.regular }}> / {r0(meal.target.cal)}</Text>
+                  {n.hasTargets && <Text style={{ fontSize: 12, color: A.muted, letterSpacing: 0, fontFamily: fonts.regular }}> / {r0(meal.target.cal)}</Text>}
                 </Text>
                 <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>calories</Text>
               </View>
@@ -153,12 +154,12 @@ export default function PlateScreen() {
                     }}
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}
-                    accessibilityLabel={`${x.l}, ${r0(meal.eaten[x.k])} of ${r0(meal.target[x.k])} grams`}
+                    accessibilityLabel={n.hasTargets ? `${x.l}, ${r0(meal.eaten[x.k])} of ${r0(meal.target[x.k])} grams` : `${x.l}, ${r0(meal.eaten[x.k])} grams`}
                     style={{ flex: 1, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 10, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: on ? x.color : 'transparent', opacity: on ? 1 : 0.55 }}
                   >
                     <Text style={{ fontSize: 16, ...MONO, color: x.color, lineHeight: 20 }}>
                       {r0(meal.eaten[x.k])}
-                      <Text style={{ fontSize: 10.5, color: A.muted, fontFamily: fonts.regular }}>/{r0(meal.target[x.k])}</Text>
+                      {n.hasTargets && <Text style={{ fontSize: 10.5, color: A.muted, fontFamily: fonts.regular }}>/{r0(meal.target[x.k])}</Text>}
                     </Text>
                     <Text style={{ fontSize: 10.5, ...BOLD, color: on ? A.white : A.muted }}>{x.l}</Text>
                   </Pressable>
@@ -178,11 +179,11 @@ export default function PlateScreen() {
                   <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>{m.l}</Text>
                   <Text style={{ fontSize: 12, ...MONO, color: m.color }}>
                     {r0(meal.eaten[sel])}
-                    <Text style={{ color: A.muted }}> / {r0(meal.target[sel])} g</Text>
+                    {n.hasTargets ? <Text style={{ color: A.muted }}> / {r0(meal.target[sel])} g</Text> : <Text style={{ color: A.muted }}> g</Text>}
                   </Text>
                 </View>
               </View>
-              <Pill text={gap > 2 ? `${r0(gap)} g to go` : gap < -2 ? `${r0(-gap)} g over` : 'Filled'} color={gap < -2 ? A.red : k.white} />
+              {n.hasTargets && <Pill text={gap > 2 ? `${r0(gap)} g to go` : gap < -2 ? `${r0(-gap)} g over` : 'Filled'} color={gap < -2 ? A.red : k.white} />}
             </View>
             {items.length === 0 ? (
               <Text style={{ fontSize: 12.5, ...BOLD, color: A.muted }}>Nothing here yet. Drag a food onto the plate, or swipe up below.</Text>
@@ -249,7 +250,7 @@ export default function PlateScreen() {
             startOnScan={sheet === 'scan'}
             mealLabel={meal.label}
             macro={sel}
-            target={meal.target}
+            target={n.hasTargets ? meal.target : ZERO}
             eaten={meal.eaten}
             recent={n.recentFoods}
             favorites={n.favorites}
@@ -288,11 +289,11 @@ export default function PlateScreen() {
                   accessibilityState={{ selected: on }}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: on ? k.accent : k.line }}
                 >
-                  <PlateMini target={x.target} width={40} />
+                  <PlateMini target={n.hasTargets ? x.target : x.eaten} width={40} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>{x.label}</Text>
                     <Text style={{ fontSize: 11.5, ...MONO, color: A.muted }}>
-                      {timeLabel(x.time)} · {r0(x.eaten.cal)} / {r0(x.target.cal)} cal
+                      {timeLabel(x.time)} · {r0(x.eaten.cal)}{n.hasTargets ? ` / ${r0(x.target.cal)}` : ''} cal
                     </Text>
                   </View>
                   {x.status === 'done' ? <Icon name="check" size={16} color={k.accent} strokeWidth={3} /> : x.status === 'now' ? <Text style={{ fontSize: 11.5, ...BOLD, color: k.accent }}>now</Text> : null}

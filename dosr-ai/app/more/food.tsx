@@ -224,7 +224,11 @@ export default function NutritionToday() {
                     {m.items.length ? m.items.map((i) => i.food.name).join(', ') : 'Nothing logged'}
                   </Text>
                 </View>
-                <Fraction value={round(m.eaten.cal)} goal={round(m.target.cal)} color={m.items.length ? k.white : A.muted} size={13} />
+                {n.hasTargets ? (
+                  <Fraction value={round(m.eaten.cal)} goal={round(m.target.cal)} color={m.items.length ? k.white : A.muted} size={13} />
+                ) : (
+                  <Text style={{ fontSize: 13, ...MONO_TEXT, color: m.items.length ? k.white : A.muted }}>{round(m.eaten.cal)}</Text>
+                )}
                 <Chev size={13} color={A.muted} />
               </Pressable>
             ))}

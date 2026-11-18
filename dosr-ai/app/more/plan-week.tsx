@@ -194,6 +194,11 @@ export default function PlanWeekScreen() {
   };
 
   const run = async (only?: string) => {
+    // Plates are sized to THEIR targets: without them, the plan comes first (11-18).
+    if (!n.hasTargets) {
+      router.push('/more/nutrition-onboarding');
+      return;
+    }
     if (!isPaid) return presentPaywall();
     const days = (only ? [only] : sorted).map(dayCtx);
     if (!days.length) return;

@@ -173,7 +173,7 @@ export default function NutritionPlanScreen() {
                 {`Current phase · ${weekTotal ? `week ${weekNo} of ${weekTotal}` : `week ${weekNo}`}`}
               </Text>
               <Text style={{ fontSize: 26, ...BOLD, color: k.white, letterSpacing: -0.8, lineHeight: 30 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                {plan.mode === 'own' ? 'Your own numbers' : phase?.l}
+                {!n.hasTargets ? 'No plan yet' : plan.mode === 'own' ? 'Your own numbers' : phase?.l}
               </Text>
             </View>
             {goalsBtn('Goals', () => router.push('/more/nutrition-goals'))}
@@ -187,7 +187,7 @@ export default function NutritionPlanScreen() {
               <Stat value={weight(plan.goalWeightKg, 0)} unit={unit} label="goal" />
             </Tile>
             <Tile style={{ flex: 1.3 }}>
-              <Stat value={targets.projected ? `~${shortDate(targets.projected)}` : '—'} label={targets.delta ? `at ${deltaLabel} / day · est.` : 'set a goal weight'} color={k.accent} />
+              <Stat value={n.hasTargets && targets.projected ? `~${shortDate(targets.projected)}` : '—'} label={!n.hasTargets ? 'build your plan' : targets.delta ? `at ${deltaLabel} / day · est.` : 'set a goal weight'} color={k.accent} />
             </Tile>
           </View>
         </Card>
@@ -312,7 +312,7 @@ export default function NutritionPlanScreen() {
           <View style={{ flex: 1, gap: 1 }}>
             <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>Fill the rest of today from my pantry</Text>
             <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
-              {leftCal.toLocaleString()} cal left · {mealsLeft} meal{mealsLeft === 1 ? '' : 's'}
+              {n.hasTargets ? `${leftCal.toLocaleString()} cal left · ${mealsLeft} meal${mealsLeft === 1 ? '' : 's'}` : 'Build your plan first'}
             </Text>
           </View>
           <Tag text="Pro" />

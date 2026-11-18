@@ -251,6 +251,20 @@ export const mealLogged = (m: MealState) => m.status === 'done' || m.items.some(
 let foodLogSeq = 0;
 const newFoodLogId = () => `n${Date.now()}${String(++foodLogSeq % 1000).padStart(3, '0')}${Math.floor(Math.random() * 1000)}`;
 
+/** Goals that aren't the app's built-in defaults: set by hand, or synced from another phone. */
+export const ownGoals = (g: Pick<Goals, 'cal' | 'p' | 'c' | 'f'>) => (['cal', 'p', 'c', 'f'] as const).some((k) => g[k] !== GOALS_DEFAULT[k]);
+
+/**
+ * Real nutrition targets exist: a built/saved food plan, or goals of their own. Until then every
+ * screen shows what they ATE, never the defaults as theirs (Fernando 11-18). Light: no food data.
+ */
+export function useHasTargets() {
+  const { userId } = useLocalUserId();
+  const { nutritionGoals } = useAppData();
+  const [built] = usePersistentState<boolean>(scopedKey(NUTRITION_ONBOARDED_KEY, userId), false);
+  return built || ownGoals(nutritionGoals);
+}
+
 export function useNutrition(date = localDateStr()) {
   const { userId } = useLocalUserId();
   const {
@@ -268,8 +282,8 @@ export function useNutrition(date = localDateStr()) {
   const [plan, setPlan] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, userId), DEFAULT_PLAN);
   // Real targets = a built food plan, or goals they set themselves. A fresh account's goals are the
   // app's built-in defaults (2,200 cal / 165 P…): never show those as theirs (Fernando 11-18).
-  const [foodPlanBuilt] = usePersistentState<boolean>(scopedKey(NUTRITION_ONBOARDED_KEY, userId), false);
-  const hasTargets = foodPlanBuilt || (['cal', 'p', 'c', 'f'] as const).some((k) => nutritionGoals[k] !== GOALS_DEFAULT[k]);
+  const [foodPlanBuilt, setFoodPlanBuilt] = usePersistentState<boolean>(scopedKey(NUTRITION_ONBOARDED_KEY, userId), false);
+  const hasTargets = foodPlanBuilt || ownGoals(nutritionGoals);
   const liftedThatDay = liftSessions.some((s) => s.date === date);
   const trainingDay = isTrainingDay(plan.training, date, liftedThatDay);
   const dayMeals = useMemo(() => mealsForDay(plan, date, liftedThatDay), [plan, date, liftedThatDay]);
@@ -383,8 +397,10 @@ export function useNutrition(date = localDateStr()) {
       setPlan(next);
       const t = own ?? dayTargets(next, demographics, nutritionGoals);
       setNutritionGoals((g) => ({ ...g, cal: t.cal, p: t.p, c: t.c, f: t.f }));
+      // Saving a plan or Goals means these are THEIR targets now, even if they kept the suggested numbers.
+      setFoodPlanBuilt(true);
     },
-    [setPlan, setNutritionGoals, demographics, nutritionGoals],
+    [setPlan, setNutritionGoals, demographics, nutritionGoals, setFoodPlanBuilt],
   );
 
   return {

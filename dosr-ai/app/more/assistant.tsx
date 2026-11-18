@@ -11,6 +11,7 @@
 // user-data context and returns a string. Swapping in an Anthropic API call
 // later is a one-spot change.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useHasTargets } from '../../lib/nutritionPlan';
 import { MOTION } from '../../lib/motion';
 import {
   Keyboard,
@@ -218,6 +219,8 @@ export default function AssistantScreen() {
     doses, protocols, userName, weights, liftSessions, customExercises,
     nutritionLogs, nutritionGoals, demographics, unitSystem,
   } = useAppData();
+  // No goals sent until they're theirs: the coach must never coach to the app's defaults (11-18).
+  const hasTargets = useHasTargets();
   // useSession() exposes `session` (not a bare userId); derive the id here.
   // Null when signed out or before the session resolves — the persistence
   // effects below guard on that.
@@ -257,12 +260,12 @@ export default function AssistantScreen() {
         liftSessions,
         customExercises,
         nutritionLogs,
-        nutritionGoals,
+        nutritionGoals: hasTargets ? nutritionGoals : null,
         streak,
         demographics,
         unitSystem,
       }),
-    [userName, protocols, doses, weights, liftSessions, customExercises, nutritionLogs, nutritionGoals, streak, demographics, unitSystem],
+    [userName, protocols, doses, weights, liftSessions, customExercises, nutritionLogs, nutritionGoals, streak, demographics, unitSystem, hasTargets],
   );
 
   const [draft, setDraft] = useState('');
@@ -435,7 +438,7 @@ export default function AssistantScreen() {
       liftSessions,
       customExercises,
       nutritionLogs,
-      nutritionGoals,
+      nutritionGoals: hasTargets ? nutritionGoals : null,
       streak,
       demographics,
       unitSystem,

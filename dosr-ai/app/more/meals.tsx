@@ -57,7 +57,13 @@ export default function MealsScreen() {
           title="Today's meals"
           sub={
             <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
-              {round(n.eaten.cal).toLocaleString()} / {round(n.targets.cal).toLocaleString()} cal · <Text style={{ color: paceColor }}>{paceWord}</Text>
+              {n.hasTargets ? (
+                <>
+                  {round(n.eaten.cal).toLocaleString()} / {round(n.targets.cal).toLocaleString()} cal · <Text style={{ color: paceColor }}>{paceWord}</Text>
+                </>
+              ) : (
+                `${round(n.eaten.cal).toLocaleString()} cal today`
+              )}
             </Text>
           }
           onBack={() => router.back()}
@@ -168,7 +174,7 @@ export default function MealsScreen() {
                             {m.label}
                           </Text>
                         </View>
-                        {gap.g > 2 && (
+                        {n.hasTargets && gap.g > 2 && (
                           <View style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, backgroundColor: gap.x.color }}>
                             <Text style={{ fontSize: 11.5, ...BOLD, color: A.ink }}>
                               {round(gap.g)} g {gap.x.l.toLowerCase()} to go
@@ -177,14 +183,18 @@ export default function MealsScreen() {
                         )}
                       </View>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                        <PlateCard target={m.target} eaten={m.eaten} width={110} stickers={stickersOf(m.items)} />
+                        <PlateCard target={n.hasTargets ? m.target : m.eaten} eaten={m.eaten} width={110} stickers={stickersOf(m.items)} />
                         <View style={{ flex: 1, gap: 10 }}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                            <View style={{ flex: 1 }}>
-                              <Bar pct={m.target.cal > 0 ? m.eaten.cal / m.target.cal : 0} color={k.accent} height={18} />
+                          {n.hasTargets ? (
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                              <View style={{ flex: 1 }}>
+                                <Bar pct={m.target.cal > 0 ? m.eaten.cal / m.target.cal : 0} color={k.accent} height={18} />
+                              </View>
+                              <Fraction value={round(m.eaten.cal)} goal={round(m.target.cal)} color={k.accent} size={14} />
                             </View>
-                            <Fraction value={round(m.eaten.cal)} goal={round(m.target.cal)} color={k.accent} size={14} />
-                          </View>
+                          ) : (
+                            <Text style={{ fontSize: 14, ...MONO, color: k.accent }}>{round(m.eaten.cal)} kcal</Text>
+                          )}
                           <Btn label={m.items.length ? 'Continue' : 'Build this plate'} kind="primary" size="lg" onPress={() => open(m)} style={{ height: 44 }} />
                         </View>
                       </View>
@@ -221,6 +231,10 @@ export default function MealsScreen() {
                       {planned.length ? (
                         <Text style={{ fontSize: 12, ...BOLD, color: A.muted }} numberOfLines={1}>
                           {planned.map(sizedLabel).join(', ')} · <Text style={{ color: k.accent }}>{recipe ? 'recipe' : 'planned'}</Text> · {round(sumSized(planned).cal)} cal
+                        </Text>
+                      ) : !n.hasTargets ? (
+                        <Text style={{ fontSize: 12, ...MONO, color: A.muted }} numberOfLines={1}>
+                          {m.items.length ? `${round(m.eaten.cal)} cal logged` : 'Nothing logged yet'}
                         </Text>
                       ) : (
                         <Text style={{ fontSize: 12, ...MONO, color: A.muted }} numberOfLines={1}>

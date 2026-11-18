@@ -369,7 +369,8 @@ export default function QuickLogScreen() {
               })}
 
               {/* effect on the meal */}
-              {target && matched.length > 0 && (
+              {/* "after this" compares with targets: only when they're real (11-18). */}
+              {target && n.hasTargets && matched.length > 0 && (
                 <View style={{ gap: 10, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 16, backgroundColor: k.tile }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                     <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>{target.label} after this</Text>
@@ -408,7 +409,7 @@ export default function QuickLogScreen() {
         <FoodSheet
           mealLabel={target?.label ?? 'Meal'}
           macro={swapItem?.food ? dominantMacro(swapItem.food) : 'p'}
-          target={target?.target ?? ZERO}
+          target={n.hasTargets ? target?.target ?? ZERO : ZERO}
           eaten={target?.eaten ?? ZERO}
           recent={n.recentFoods}
           favorites={n.favorites}
@@ -424,7 +425,7 @@ export default function QuickLogScreen() {
         <FoodSheet
           mealLabel={target?.label ?? 'Meal'}
           macro="p"
-          target={target?.target ?? ZERO}
+          target={n.hasTargets ? target?.target ?? ZERO : ZERO}
           eaten={target?.eaten ?? ZERO}
           recent={n.recentFoods}
           favorites={n.favorites}
