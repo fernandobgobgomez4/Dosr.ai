@@ -194,8 +194,9 @@ export default function PlanWeekScreen() {
   };
 
   const run = async (only?: string) => {
-    // Plates are sized to THEIR targets: without them, the plan comes first (11-18).
-    if (!n.hasTargets) {
+    // Plates are sized to THEIR targets: without them, the plan comes first (11-18). Repeat / copy only
+    // paste days already logged, so they don't need targets.
+    if (!n.hasTargets && how === 'build') {
       router.push('/more/nutrition-onboarding');
       return;
     }

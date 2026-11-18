@@ -164,7 +164,7 @@ function fuel(i: ScoreInput, today: string): BladeResult {
         { label: 'Calorie days', score: kDays * 100, weight: 35 },
         { label: 'Days logged', score: clamp((days.length / 24) * 100), weight: 15 },
       ];
-  const notes = [i.defaultTargets ? 'Using default targets · set your plan' : '', stale ? `Last meal logged ${diff(last, today)} days ago` : ''].filter(Boolean);
+  const notes = [i.defaultTargets ? 'Set your plan to score protein and calories' : '', stale ? `Last meal logged ${diff(last, today)} days ago` : ''].filter(Boolean);
   return { id: 'fuel', state: stale ? 'stale' : 'active', score: weighted(parts), parts, note: notes.join(' · ') || undefined };
 }
 

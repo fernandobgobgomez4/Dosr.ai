@@ -418,7 +418,8 @@ function wedgesOf(target: Totals, eaten: Totals) {
   return MACROS.map((m, i) => {
     const span = sum > 0 ? (kcal[i] / sum) * Math.PI * 2 : (Math.PI * 2) / 3;
     const fill = target[m.k] > 0 ? Math.min(1, eaten[m.k] / target[m.k]) : eaten[m.k] > 0 ? 1 : 0;
-    const w = { m, a0: a, a1: a + span, fill };
+    // One macro alone spans the whole plate: stop a hair short of 360°, or SVG drops the arc and the plate looks empty.
+    const w = { m, a0: a, a1: a + Math.min(span, Math.PI * 2 - 1e-4), fill };
     a += span;
     return w;
   });

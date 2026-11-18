@@ -170,7 +170,7 @@ export default function NutritionPlanScreen() {
                 phone the title, the week and Goals ran into each other (11-09). */}
             <View style={{ gap: 2, flex: 1, paddingRight: 10 }}>
               <Text style={{ fontSize: 13, ...BOLD, color: A.muted }} numberOfLines={1}>
-                {`Current phase · ${weekTotal ? `week ${weekNo} of ${weekTotal}` : `week ${weekNo}`}`}
+                {n.hasTargets ? `Current phase · ${weekTotal ? `week ${weekNo} of ${weekTotal}` : `week ${weekNo}`}` : 'Your plan'}
               </Text>
               <Text style={{ fontSize: 26, ...BOLD, color: k.white, letterSpacing: -0.8, lineHeight: 30 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                 {!n.hasTargets ? 'No plan yet' : plan.mode === 'own' ? 'Your own numbers' : phase?.l}
@@ -178,7 +178,7 @@ export default function NutritionPlanScreen() {
             </View>
             {goalsBtn('Goals', () => router.push('/more/nutrition-goals'))}
           </View>
-          <Bar pct={weekPct} color={k.accent} height={18} />
+          {n.hasTargets && <Bar pct={weekPct} color={k.accent} height={18} />}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Tile style={{ flex: 1 }}>
               <Stat value={weight(demographics?.weightKg)} unit={unit} label="now" />
@@ -300,7 +300,7 @@ export default function NutritionPlanScreen() {
 
         {/* AI fill (Pro) */}
         <Pressable
-          onPress={() => router.push('/more/fill')}
+          onPress={() => router.push(n.hasTargets ? '/more/fill' : '/more/nutrition-onboarding')}
           accessibilityRole="button"
           accessibilityLabel="Fill the rest of today from my pantry"
           feel="dim"

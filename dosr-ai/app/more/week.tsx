@@ -11,7 +11,7 @@ import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-
 import { Pressable } from '../../components/Pressable';
 import { A, BOLD, Card, Chev, Footer, HeaderB, Hint, IconBtn, SCREEN_PAD, useKit } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
-import { fonts } from '../../lib/theme';
+import { RADIUS, fonts } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
 import { PHASES, ZERO, addTotals, mealTargets, mealsForDay, toMinutes, totalsOf, useNutrition, type Totals } from '../../lib/nutritionPlan';
 import { useKitchen } from '../../lib/kitchen';
@@ -148,19 +148,22 @@ export default function WeekScreen() {
   const weekNo = plan.startDate ? Math.floor(Math.max(0, daysBetween(plan.startDate, today)) / 7) + 1 : 1;
   const totalDays = plan.startDate && targets.projected ? Math.max(7, daysBetween(plan.startDate, targets.projected)) : null;
   const weekTotal = totalDays ? Math.max(weekNo, Math.ceil(totalDays / 7)) : null;
-  const phaseName = plan.mode === 'own' ? 'Your own numbers' : phase?.l ?? 'Plan';
+  const T = n.hasTargets; // their own targets (11-18): without them, no target line, pace or red days
+  const phaseName = !T ? 'No plan yet' : plan.mode === 'own' ? 'Your own numbers' : phase?.l ?? 'Plan';
   const sub = isThisWeek ? `${phaseName} · ${weekTotal ? `week ${weekNo} of ${weekTotal}` : `week ${weekNo}`}` : `${shortDate(days[0])} – ${shortDate(days[6])}`;
 
   // ── Average so far + pace pill ──
   const eatenDays = week.filter((d) => d.when !== 'future' && d.hasLogs);
   const avg = eatenDays.length ? Math.round(eatenDays.reduce((s, d) => s + d.eaten.cal, 0) / eatenDays.length) : null;
   const perWeek = metric ? targets.lbPerWeek / LB : targets.lbPerWeek;
-  const pill = Math.abs(perWeek) < 0.05 ? 'Holding this week' : `${perWeek < 0 ? '−' : '+'}${Math.abs(perWeek).toFixed(1)} ${metric ? 'kg' : 'lb'} this week`;
+  const pill = !T ? '' : Math.abs(perWeek) < 0.05 ? 'Holding this week' : `${perWeek < 0 ? '−' : '+'}${Math.abs(perWeek).toFixed(1)} ${metric ? 'kg' : 'lb'} this week`;
 
   // ── Chart scale: the target sits at TARGET_Y, the baseline at BASE_Y ──
-  const scale = targets.cal > 0 ? (BASE_Y - TARGET_Y) / targets.cal : 0;
+  // Without targets the bars scale to the week's own biggest day (it sits where the target line would).
+  const ref = T ? targets.cal : Math.max(0, ...week.map((d) => Math.max(d.eaten.cal, d.planned.cal)));
+  const scale = ref > 0 ? (BASE_Y - TARGET_Y) / ref : 0;
   const hOf = (cal: number) => Math.min(BASE_Y - TOP_Y, Math.max(0, cal * scale));
-  const over = (cal: number) => targets.cal > 0 && cal > targets.cal * 1.05;
+  const over = (cal: number) => T && targets.cal > 0 && cal > targets.cal * 1.05;
 
   // ── Footer: the future days with nothing planned ──
   const unplanned = week.filter((d) => d.when === 'future' && !d.hasPlanned);
@@ -183,7 +186,7 @@ export default function WeekScreen() {
   const nowId = (() => {
     if (!selected.isToday) return null;
     const list = selected.meals;
-    const done = (id: string) => (selected.perMeal[id]?.cal ?? 0) > 0 && (selected.eatenBy[id]?.cal ?? 0) >= (selected.perMeal[id]?.cal ?? 0) * 0.85;
+    const done = (id: string) => (T ? (selected.perMeal[id]?.cal ?? 0) > 0 && (selected.eatenBy[id]?.cal ?? 0) >= (selected.perMeal[id]?.cal ?? 0) * 0.85 : (selected.eatenBy[id]?.cal ?? 0) > 0);
     const i = list.findIndex((m) => !done(m.id) && toMinutes(m.time) <= nowMin + 60);
     const j = i === -1 ? list.findIndex((m) => !done(m.id)) : i;
     return j === -1 ? null : list[j].id;
@@ -216,18 +219,22 @@ export default function WeekScreen() {
                 {n.hasTargets && <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>/ {Math.round(targets.cal).toLocaleString()}</Text>}
               </View>
             </View>
-            <View style={{ paddingVertical: 9, paddingHorizontal: 13, borderRadius: 12, backgroundColor: k.accent }}>
+            {!!pill && <View style={{ paddingVertical: 9, paddingHorizontal: 13, borderRadius: RADIUS.md, backgroundColor: k.accent }}>
               <Text style={{ fontSize: 13, ...BOLD, color: k.onAccent }}>{pill}</Text>
-            </View>
+            </View>}
           </View>
 
           <Svg width="100%" height={CH} viewBox={`0 0 ${CW} ${CH}`} accessibilityLabel="Seven columns, one per day, height is calories against the target line">
-            {/* target line */}
-            <Line x1={0} y1={TARGET_Y} x2={CW} y2={TARGET_Y} stroke={k.white} strokeWidth={2} strokeDasharray="4 5" opacity={0.5} />
-            <Rect x={258} y={48} width={60} height={18} rx={9} fill={k.tile} stroke={k.line} strokeWidth={2} />
-            <SvgText x={288} y={60.5} textAnchor="middle" fontFamily={fonts.bold} fontSize={9.5} fontWeight="800" fill={k.white}>
-              target
-            </SvgText>
+            {/* target line: only their own */}
+            {T && (
+              <>
+                <Line x1={0} y1={TARGET_Y} x2={CW} y2={TARGET_Y} stroke={k.white} strokeWidth={2} strokeDasharray="4 5" opacity={0.5} />
+                <Rect x={258} y={48} width={60} height={18} rx={9} fill={k.tile} stroke={k.line} strokeWidth={2} />
+                <SvgText x={288} y={60.5} textAnchor="middle" fontFamily={fonts.bold} fontSize={9.5} fontWeight="800" fill={k.white}>
+                  target
+                </SvgText>
+              </>
+            )}
             {/* baseline */}
             <Line x1={0} y1={BASE_Y} x2={CW} y2={BASE_Y} stroke={k.line} strokeWidth={3} strokeLinecap="round" />
 
@@ -253,7 +260,7 @@ export default function WeekScreen() {
                     <Rect x={x} y={TARGET_Y} width={COL_W} height={BASE_Y - TARGET_Y} rx={10} fill={k.tile} stroke={k.white} strokeWidth={2} />
                     {h > 0 && <Rect x={x} y={BASE_Y - h} width={COL_W} height={h} rx={10} fill={over(d.eaten.cal) ? A.red : k.accent} />}
                     {h > 14 && stripe(BASE_Y - h)}
-                    {d.expected > 0 && <Line x1={x - 4} y1={paceY} x2={x + COL_W + 4} y2={paceY} stroke={k.white} strokeWidth={3} strokeLinecap="round" />}
+                    {T && d.expected > 0 && <Line x1={x - 4} y1={paceY} x2={x + COL_W + 4} y2={paceY} stroke={k.white} strokeWidth={3} strokeLinecap="round" />}
                   </>
                 );
               } else if (d.when === 'future' && d.hasPlanned) {
@@ -337,7 +344,7 @@ export default function WeekScreen() {
           <View style={{ flexDirection: 'row', gap: 6 }}>
             {selected.meals.map((m) => {
               const target = selected.perMeal[m.id]?.cal ?? 0;
-              const done = selected.when !== 'future' && target > 0 && (selected.eatenBy[m.id]?.cal ?? 0) >= target * 0.85;
+              const done = selected.when !== 'future' && (T ? target > 0 && (selected.eatenBy[m.id]?.cal ?? 0) >= target * 0.85 : (selected.eatenBy[m.id]?.cal ?? 0) > 0);
               const now = m.id === nowId;
               const planned = selected.when === 'future' && (selected.plannedBy[m.id]?.cal ?? 0) > 0;
               const lit = now || planned;

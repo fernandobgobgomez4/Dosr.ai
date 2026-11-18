@@ -325,7 +325,8 @@ export function useNutrition(date = localDateStr()) {
     // afternoon (10-29); earlier uneaten meals fall to "missed" below instead.
     let nowIdx = -1;
     if (isToday) {
-      const open = (m: (typeof list)[number]) => m.eaten.cal < m.target.cal * 0.85;
+      // Without their own targets, a meal is open until something is logged to it (no made-up 85%).
+      const open = (m: (typeof list)[number]) => (hasTargets ? m.eaten.cal < m.target.cal * 0.85 : m.items.length === 0);
       let lastDue = -1;
       list.forEach((m, i) => {
         if (toMinutes(m.time) <= nowMin + 60) lastDue = i;
@@ -335,7 +336,7 @@ export function useNutrition(date = localDateStr()) {
     return list.map((m, i) => ({
       ...m,
       status:
-        m.target.cal > 0 && m.eaten.cal >= m.target.cal * 0.85
+        (hasTargets ? m.target.cal > 0 && m.eaten.cal >= m.target.cal * 0.85 : m.items.length > 0)
           ? 'done'
           : i === nowIdx
             ? 'now'
@@ -345,7 +346,7 @@ export function useNutrition(date = localDateStr()) {
                 ? 'missed'
                 : 'later',
     }));
-  }, [dayMeals, perMeal, items, isToday, nowMin]);
+  }, [dayMeals, perMeal, items, isToday, nowMin, hasTargets]);
 
   // Pace: the calories planned for the meals whose time has passed. Each meal phases in over
   // the 90 min after its time, so 8:01 isn't a whole breakfast "behind".

@@ -168,7 +168,13 @@ export default function NutritionToday() {
 
           {/* No targets yet (a new account): what they ate, and where targets come from. Never the app's defaults. */}
           {!n.hasTargets && (
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{loggedLine} · build your plan to get your targets</Text>
+            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
+              {loggedLine} ·{' '}
+              <Text style={{ color: k.accent }} onPress={() => router.push('/more/nutrition-onboarding')} accessibilityRole="link">
+                build your plan
+              </Text>{' '}
+              to get your targets
+            </Text>
           )}
 
           {/* calorie bar with a pace line: where you'd be at this time of day */}

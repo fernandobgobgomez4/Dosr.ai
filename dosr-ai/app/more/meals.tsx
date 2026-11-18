@@ -270,7 +270,7 @@ export default function MealsScreen() {
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: 14, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line }}
             >
               <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>+ Snack</Text>
-              {spare > 0 && <Text style={{ fontSize: 12, ...BOLD, color: A.dim }}>{spare.toLocaleString()} cal to spare</Text>}
+              {n.hasTargets && spare > 0 && <Text style={{ fontSize: 12, ...BOLD, color: A.dim }}>{spare.toLocaleString()} cal to spare</Text>}
             </Pressable>
           </View>
         </View>
@@ -285,7 +285,7 @@ export default function MealsScreen() {
             kind="primary"
             size="md"
             flex={1}
-            onPress={() => router.push('/more/fill')}
+            onPress={() => router.push(n.hasTargets ? '/more/fill' : '/more/nutrition-onboarding')}
             style={{ height: 46, gap: 6 }}
             left={
               <Svg width={14} height={14} viewBox="0 0 24 24" fill={k.onAccent}>
