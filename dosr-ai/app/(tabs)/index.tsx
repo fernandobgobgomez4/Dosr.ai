@@ -201,8 +201,13 @@ export default function HomeScreen() {
     const dosesToday = (doses || []).filter((x) => x.date === tStr).length;
     const scheduledToday = scheduled.length;
     const willBeFirstToday = dosesToday === 0 && dose.date === tStr;
+    // Complete only when this dose clears the LAST open item (a 2x daily needs both; audit 11-18).
     const willCompleteDay =
-      scheduledToday > 0 && dose.date === tStr && dosesToday + 1 >= scheduledToday;
+      scheduledToday > 0 &&
+      dose.date === tStr &&
+      pendingScheduled.length === 1 &&
+      pendingScheduled[0].compound === dose.peptide &&
+      (loggedTodayCount.get(dose.peptide) ?? 0) + 1 >= (pendingScheduled[0].perDay ?? 1);
     const newStreak = streakWith(dose);
     // A milestone is the dose that carries the streak onto a new tier. (A meal
     // or lift logged earlier today may already have kept today alive.)
@@ -376,9 +381,17 @@ export default function HomeScreen() {
       // "Log it" logs the dose the reminder NAMED (audit 11-18 #2). The one-tap path is built for
       // `next` (its vial, route and site), so another named dose opens Log Dose on that compound.
       const namedLog = (n.request.content.data as { compound?: string } | null | undefined)?.compound;
-      const target = (namedLog && pendingScheduled.find((s) => s.compound === namedLog)) || next;
-      if (target === next && quickLog()) return;
-      openLog(target ? { compound: target.compound, dose: target.dose } : null);
+      if (namedLog) {
+        // One tap only when the named dose IS the next one; otherwise Log Dose opens on the named
+        // compound (even if it was logged since), never a different one.
+        const open = pendingScheduled.find((s) => s.compound === namedLog);
+        if (open && open === next && quickLog()) return;
+        const known = open ?? scheduled.find((s) => s.compound === namedLog);
+        openLog({ compound: namedLog, dose: known?.dose ?? '' });
+        return;
+      }
+      if (quickLog()) return;
+      openLog(next ? { compound: next.compound, dose: next.dose } : null);
       return;
     }
     if (act !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
@@ -533,7 +546,7 @@ export default function HomeScreen() {
   const isImperial = unitSystem === 'imperial';
   const behind = handParts
     // A workout already ended today doesn't ask for more lifting.
-    .filter((p) => p.key !== 'dose' && p.n < p.goal && !(p.key === 'lift' && gymToday.endedToday))
+    .filter((p) => p.key !== 'dose' && !(p.done ?? p.n >= p.goal) && !(p.key === 'lift' && gymToday.endedToday))
     .sort((a, b) => a.n / a.goal - b.n / b.goal);
   let nextUp: NextUp;
   const liveLift = gymToday.live ? [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === gymToday.currentLift) : undefined;

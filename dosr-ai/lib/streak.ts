@@ -1,7 +1,7 @@
 // Streak + schedule helpers — pure functions, no React. Ported from the web
 // build (App.jsx.txt:3523+, 3871+).
 import type { Protocol } from './AppDataContext';
-import { localDateStr, parseLocalDate } from './dates';
+import { daysBetween, localDateStr, parseLocalDate } from './dates';
 
 export type Dose = {
   id: number;
@@ -269,13 +269,13 @@ export function getScheduledOn(protocols: Protocol[], day: Date, doses: Dose[] =
   };
 
   protocols.forEach((stack) => {
-    // Calendar days, not hours since the minute the stack was made (audit 11-18 #1: an every-other-day
-    // dose flipped due / not due at that clock time each day). Noon-to-noon so DST can't shift a day.
-    const startKey = stack.startDate ? localDateStr(new Date(stack.startDate)) : todayKey;
-    const daysSinceStart = Math.max(
-      0,
-      Math.round((Date.parse(`${todayKey}T12:00:00`) - Date.parse(`${startKey}T12:00:00`)) / 86400000),
-    );
+    // LOCAL calendar days, not hours since the minute the stack was made (audit 11-18 #1: an
+    // every-other-day dose flipped due / not due at that clock time each day). daysBetween reads a
+    // date-only start ('2026-11-10', what StackSheets + the cloud store) as a LOCAL day; new Date()
+    // would read it as UTC midnight, a day early west of UTC.
+    const rawDays = stack.startDate ? daysBetween(stack.startDate, todayKey) : 0;
+    const preStart = rawDays < 0; // the stack hasn't started on this day
+    const daysSinceStart = Math.max(0, rawDays);
 
     (stack.items || []).forEach((item: any) => {
       // Structured freq object: { type:"interval" } or { type:"weekday" }.
@@ -333,7 +333,7 @@ export function getScheduledOn(protocols: Protocol[], day: Date, doses: Dose[] =
         scheduled = true;
         slot = '3x';
       } else if (f === 'every other day' || f === 'eod') {
-        scheduled = daysSinceStart % 2 === 0;
+        scheduled = !preStart && daysSinceStart % 2 === 0;
       } else if (WEEKLY_GAP[f]) {
         scheduled = weeklyDue(item.compound, WEEKLY_GAP[f], daysSinceStart);
       } else if (f === 'as needed') {

@@ -128,8 +128,14 @@ function lateCopy(items: ScheduledItem[], dueAt: Date, variant: number, discreet
 /** What's still unlogged on `day` (scheduled minus logged that day). */
 export function openOn(protocols: Protocol[], doses: Dose[], day: Date): ScheduledItem[] {
   const key = localDateStr(day);
-  const logged = new Set((doses || []).filter((d) => d.date === key).map((d) => (d.peptide || '').toLowerCase().trim()));
-  return getScheduledOn(protocols, day, doses).filter((item) => !logged.has((item.compound || '').toLowerCase().trim()));
+  // Counted per compound, like Home: a 2x / 3x daily dose stays open until all are logged.
+  const logged = new Map<string, number>();
+  for (const d of doses || []) {
+    if (d.date !== key) continue;
+    const c = (d.peptide || '').toLowerCase().trim();
+    logged.set(c, (logged.get(c) ?? 0) + 1);
+  }
+  return getScheduledOn(protocols, day, doses).filter((item) => (logged.get((item.compound || '').toLowerCase().trim()) ?? 0) < (item.perDay ?? 1));
 }
 
 /**

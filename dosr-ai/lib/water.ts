@@ -300,7 +300,7 @@ export function useWater() {
       const date = localDateStr();
       // A log tapped on a screen last drawn before midnight: yesterday's total reaches history
       // first (the new-day effect does the same; writing the same value twice is harmless).
-      if (day.date && day.date !== date && day.entries.length) {
+      if (day.date && day.date !== date) {
         const prevDate = day.date;
         const prevOz = sumOz(day.entries, plan);
         setHistory((h) => ({ ...h, [prevDate]: prevOz }));
