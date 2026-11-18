@@ -14,6 +14,7 @@ import { Sparkline } from '../../components/lifts/Sparkline';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES } from '../../lib/lifts';
 import { agoLabel, prsWithin, shownValue, summarise } from '../../lib/liftStats';
+import { GymModeCard } from '../../components/gym/GymModeCard';
 
 type Sort = 'recent' | 'improved' | 'az';
 
@@ -68,6 +69,9 @@ export default function TrackedLiftsScreen() {
           <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1.1, textTransform: 'uppercase' }}>Your lifts</Text>
           <Text style={{ fontSize: 28, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.84, lineHeight: 31, marginTop: 3 }}>Tracked lifts</Text>
         </View>
+
+        {/* Gym Mode: split, settings and the week (11-17). Tracked lifts below are unchanged. */}
+        <GymModeCard />
 
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {tile('Lifts', rows.length)}

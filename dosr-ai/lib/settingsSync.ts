@@ -74,3 +74,26 @@ export async function pushSettings(
   }
   return true;
 }
+
+// ── Gym Mode plan (migration 0033: user_settings.gym_plan) ──────────────────
+// Kept apart from the settings above on purpose: if the column isn't there yet (migration not
+// run), only the plan sync fails; units, theme and the rest keep syncing.
+export async function pullGymPlan(userId: string): Promise<{ plan: unknown } | null> {
+  const { data, error } = await supabase.from('user_settings').select('gym_plan').eq('user_id', userId).maybeSingle();
+  if (error) {
+    console.warn('[settingsSync] gym plan pull failed:', error.message);
+    return null;
+  }
+  return { plan: data?.gym_plan ?? null };
+}
+
+export async function pushGymPlan(userId: string, plan: unknown): Promise<boolean> {
+  const { error } = await supabase
+    .from('user_settings')
+    .upsert({ user_id: userId, gym_plan: plan, updated_at: new Date().toISOString() });
+  if (error) {
+    console.warn('[settingsSync] gym plan push failed:', error.message);
+    return false;
+  }
+  return true;
+}

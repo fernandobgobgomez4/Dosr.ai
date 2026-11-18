@@ -20,6 +20,7 @@ import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { isTourEventsActive } from '../lib/tourEvents';
 import { useCelebrate, type MomentArt } from './Celebration';
 import { useAutoPaywallBudget } from '../lib/autoPaywall';
+import { useGym } from '../lib/gymSession';
 
 type Kind = 'meal' | 'workout' | 'pr' | 'protein';
 type Seen = { done: Partial<Record<Kind, string>> };
@@ -49,6 +50,10 @@ export function MilestoneMoments() {
   const celebrate = useCelebrate();
   // One automatic paywall a day, shared with the first-dose sheet.
   const budget = useAutoPaywallBudget();
+  // Never mid-workout (11-17): Gym Mode writes each set to history as you go, so the first-workout /
+  // PR moment (and its paywall) waits until the workout is over and you're back out.
+  const gym = useGym();
+  const inGym = !!gym.workout || gym.open;
   const { userId, hydrated: userHydrated } = useLocalUserId();
   const [seen, setSeen, seenHydrated] = usePersistentState<Seen>(scopedKey('milestones', userId), { done: {} });
 
@@ -112,14 +117,15 @@ export function MilestoneMoments() {
 
   // Lifts: the first workout ever, or the first PR ever.
   useEffect(() => {
-    if (!ready || !base.current) return;
+    if (!ready || !base.current || inGym) return;
     const known = base.current.lifts;
     const added = liftSessions.filter((s) => !known.has(s.id));
     if (!added.length) return;
     added.forEach((s) => known.add(s.id));
     // Only sessions made on this phone after launch; the rest arrived by sync.
     const fresh = added.filter((s) => madeAt(s.id) >= readyAt.current);
-    if (!fresh.length || fresh.length > 3) return;
+    // A whole Gym Mode workout lands as several sessions at once; a sync dump is far more.
+    if (!fresh.length || fresh.length > 12) return;
     const hadAny = liftSessions.some((s) => !fresh.includes(s));
     if (!hadAny) {
       fire('workout', liftStat(fresh[0]));
@@ -140,7 +146,7 @@ export function MilestoneMoments() {
       fire('pr', liftStat(pr, now > priorTop && priorTop > 0 ? priorTop : undefined));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, liftSessions]);
+  }, [ready, liftSessions, inGym]);
 
   // Protein: the first day the goal is reached (not one already met at launch).
   const wasHit = useRef<boolean | null>(null);

@@ -53,6 +53,10 @@ import { nowHHMM } from '../../components/TimePickerField';
 import { PlayedCard, TodayHand, handColors, type CardRect, type HandKey, type HandPart } from '../../components/home/TodayHand';
 import { NextUpCard, type NextUp } from '../../components/home/NextUpCard';
 import { FoodLogSheet, LiftLogSheet, currentMeal } from '../../components/home/HandSheets';
+import { GymStartSheet } from '../../components/gym/GymStartSheet';
+import { useGymToday } from '../../components/gym/GymMode';
+import { openGym } from '../../lib/gymSession';
+import { dayName as planDayName } from '../../lib/gymPlan';
 import { WaterLite } from '../../components/home/lite/WaterLite';
 import { QuickLogLite } from '../../components/home/lite/QuickLogLite';
 import { LiftLite } from '../../components/home/lite/LiftLite';
@@ -79,7 +83,7 @@ const NOTIF_OPEN_MS = 350;
 export default function HomeScreen() {
   const { colors, accentKey } = useTheme();
   const router = useRouter();
-  const { doses, protocols, customCompounds, customExercises, liftSessions, updateProtocol, unitSystem, machineSetups, hydrated: dataReady } = useAppData();
+  const { doses, protocols, customCompounds, customExercises, liftSessions, updateProtocol, unitSystem, machineSetups, gymPlan, hydrated: dataReady } = useAppData();
   const recordDose = useRecordDose();
   const showFirstDosePaywall = useFirstDosePaywall();
   const celebrate = useCelebrate();
@@ -426,6 +430,9 @@ export default function HomeScreen() {
   // The lite loggers hand off to the full tools: the barcode panel, the full lift sheet.
   const [foodScan, setFoodScan] = useState(false);
   const [liftFull, setLiftFull] = useState(false);
+  // Gym Mode (components/gym): the K card plays today's planned day; "Log one lift" keeps the lite logger.
+  const [liftOne, setLiftOne] = useState(false);
+  const gymToday = useGymToday();
   const endPlay = () => {
     setPlaying(null);
     setPlayRect(null);
@@ -475,11 +482,13 @@ export default function HomeScreen() {
       onHold: () => router.push('/more/food' as never),
     });
   }
-  if (showsLift && liftPlan && liftPlan.lifts.length > 0) {
-    const lifted = liftPlan.lifts.filter((l) => l.doneToday).length;
+  if ((showsLift || gymToday.live) && gymToday.lifts.length > 0) {
+    const lifted = gymToday.doneIds.length;
+    const goal = gymToday.lifts.length;
     handParts.push({
-      key: 'lift', label: 'Lift', n: lifted, goal: liftPlan.lifts.length, pips: liftPlan.lifts.length, filled: lifted,
-      onTap: () => play('lift'),
+      key: 'lift', label: 'Lift', n: lifted, goal, pips: Math.min(goal, 8), filled: Math.min(lifted, 8), live: gymToday.live,
+      // Mid-workout the card goes straight back into Gym Mode.
+      onTap: () => (gymToday.live ? openGym() : play('lift')),
       onHold: () => router.push('/more/lifts' as never),
     });
   }
@@ -497,6 +506,11 @@ export default function HomeScreen() {
   const playedPart = playRect ? handParts.find((p) => p.key === playRect.key) : undefined;
   const playedCard = playRect && playedPart ? <PlayedCard part={playedPart} rect={playRect.rect} /> : undefined;
   const liftPick = firstLift?.ex ?? liftPlan?.lifts[0]?.ex;
+  const planFirstId = gymToday.lifts.find((id) => !gymToday.doneIds.includes(id));
+  const planFirst = planFirstId ? [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === planFirstId) : undefined;
+  const planFirstLast = planFirstId
+    ? liftSessions.filter((x) => x.exerciseId === planFirstId && x.sets.length).sort((a, b) => b.date.localeCompare(a.date))[0]?.sets.reduce((b, x) => (x.weight > b.weight ? x : b))
+    : undefined;
   const liftLiftId = liftPick && routeFor(liftPick, machineSetups[liftPick.id]?.loader).loader !== 'assisted' ? liftPick.id : undefined;
 
   // Next up: a due dose always wins; otherwise the part you're furthest behind on.
@@ -507,7 +521,15 @@ export default function HomeScreen() {
     .filter((p) => p.key !== 'dose' && p.n < p.goal)
     .sort((a, b) => a.n / a.goal - b.n / b.goal);
   let nextUp: NextUp;
-  if (next && handParts.some((p) => p.key === 'dose')) {
+  const liveLift = gymToday.live ? [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === gymToday.currentLift) : undefined;
+  if (gymToday.live && liveLift) {
+    nextUp = {
+      kicker: 'Gym Mode · live', color: handColor.lift,
+      title: `${liveLift.l} · set ${gymToday.currentSet + 1} of ${gymToday.setsOf}`,
+      sub: `${gymToday.doneSets} of ${gymToday.totalSets} sets done · every set saved`,
+      count: `${gymToday.doneIds.length}/${gymToday.lifts.length}`, cta: 'Back to Gym Mode', onPress: openGym,
+    };
+  } else if (next && handParts.some((p) => p.key === 'dose')) {
     nextUp = {
       kicker: 'Next up · Dose', color: handColor.dose, title: next.compound,
       sub: [next.dose, nextSiteForLog ? `${nextSiteForLog.side ? `${nextSiteForLog.side} ` : ''}${nextSiteForLog.name}`.trim() : null].filter(Boolean).join(' · ') || undefined,
@@ -526,15 +548,15 @@ export default function HomeScreen() {
       title: meal ? `${meal.label} · ${Math.round(meal.target.cal).toLocaleString()} kcal` : 'Log a meal',
       sub: `${meal ? `${timeLabel(meal.time)} · ` : ''}${ate} of ${meals.length} meals in`, cta: 'Log food', onPress: () => play('food'),
     };
-  } else if (behind[0]?.key === 'lift' && liftPlan && firstLift) {
-    const last = firstLift.last;
+  } else if (behind[0]?.key === 'lift' && gymToday.day && planFirst) {
+    const last = planFirstLast;
     nextUp = {
       kicker: 'Next up · Lift', color: handColor.lift,
-      title: `${DAY_NAME[liftPlan.cat] ?? liftPlan.cat} day · ${firstLift.ex.l}`,
+      title: `${planDayName(gymPlan, gymToday.day)} day · ${planFirst.l}`,
       sub: last ? `Last time ${last.weight > 0 ? `${Math.round(isImperial ? last.weight * 2.20462 : last.weight)} ${isImperial ? 'lb' : 'kg'}` : 'body'} × ${last.reps}` : 'First time on this one',
-      count: `${liftPlan.lifts.filter((l) => l.doneToday).length}/${liftPlan.lifts.length}`, cta: 'Log lift', onPress: () => play('lift'),
+      count: `${gymToday.doneIds.length}/${gymToday.lifts.length}`, cta: 'Log lift', onPress: () => play('lift'),
     };
-  } else if (showsLift && !liftPlan) {
+  } else if (showsLift && !gymToday.lifts.length) {
     nextUp = { kicker: 'Next up · Lift', color: handColor.lift, title: 'Log your first lift', sub: 'Your split builds itself from what you log', cta: 'Log a lift', onPress: () => play('lift') };
   } else {
     nextUp = {
@@ -674,17 +696,20 @@ export default function HomeScreen() {
 
       {playing === 'water' && <WaterLite onClose={endPlay} above={playedCard} />}
       {playing === 'food' && <QuickLogLite onClose={endPlay} onScan={() => { endPlay(); setTimeout(() => setFoodScan(true), MODAL_HANDOFF_MS); }} above={playedCard} />}
-      {playing === 'lift' && liftLiftId && (
+      {playing === 'lift' && !liftOne && (
+        <GymStartSheet above={playedCard} onClose={endPlay} onLogOne={() => setLiftOne(true)} />
+      )}
+      {playing === 'lift' && liftOne && liftLiftId && (
         <LiftLite
           exerciseId={liftLiftId}
           subtitle={liftPlan ? `${DAY_NAME[liftPlan.cat] ?? liftPlan.cat} day · ${liftPlan.lifts.filter((l) => l.doneToday).length + 1} of ${liftPlan.lifts.length}` : undefined}
-          onClose={endPlay}
-          onFull={() => { endPlay(); setTimeout(() => setLiftFull(true), MODAL_HANDOFF_MS); }}
+          onClose={() => { setLiftOne(false); endPlay(); }}
+          onFull={() => { setLiftOne(false); endPlay(); setTimeout(() => setLiftFull(true), MODAL_HANDOFF_MS); }}
           above={playedCard}
         />
       )}
-      {(liftFull || (playing === 'lift' && !liftLiftId)) && (
-        <LiftLogSheet startExerciseId={firstLift?.ex.id} onClose={() => { setLiftFull(false); endPlay(); }} />
+      {(liftFull || (playing === 'lift' && liftOne && !liftLiftId)) && (
+        <LiftLogSheet startExerciseId={firstLift?.ex.id} onClose={() => { setLiftFull(false); setLiftOne(false); endPlay(); }} />
       )}
       {foodScan && <FoodLogSheet startOnScan onClose={() => setFoodScan(false)} />}
 

@@ -1,0 +1,729 @@
+// Gym Mode (lab 1CfX6NX964xFnL4acuPtYA, verified round 7, 11-17). A full-screen layer over the
+// running app (never a new screen, so Home never remounts): one lift at a time, the app's own
+// loaders in the middle, one tap on Done per set, rest starts by itself, the next set is loaded.
+//
+// Mounted once in app/_layout.tsx (GymHost). Leaving keeps the workout live: swipe the top bar
+// down or tap ⌄, and the floating GymPill (above the tab bar) brings you back.
+//
+// Every component here is top-level on purpose: a component defined inside another is a new type
+// each render, which remounts it and throws away its scroll (Fernando's "it restarts" bug class).
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Image, Modal, ScrollView, Text, TextInput, View } from 'react-native';
+import Animated, { FadeInDown, FadeOut, SlideInRight } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable } from '../Pressable';
+import { Icon } from '../Icon';
+import { SheetGrip, SheetRoot, useSheetDrag } from '../SheetDrag';
+import { RestPill } from '../lifts/RestPill';
+import { Btn, IconBtn, useKit } from '../nutrition/kit';
+import { useTheme } from '../../lib/ThemeContext';
+import { fonts, partColors, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
+import { haptic } from '../../lib/haptics';
+import { useAppData } from '../../lib/AppDataContext';
+import { useLocalUserId, scopedKey } from '../../lib/localUserId';
+import { LIFT_EQUIP_LABEL, estimate1RM, sessionBest1RM, type LiftExercise } from '../../lib/lifts';
+import { liftAnim } from '../../lib/liftAnim';
+import { fmtClock, secondsLeft, useRest } from '../../lib/restTimer';
+import { dayName, liftsFor, nextDay, splitName, type DayKey } from '../../lib/gymPlan';
+import { swapOptions } from '../../lib/liftSwap';
+import {
+  closeSummary,
+  currentSet,
+  doneSets,
+  expired,
+  gymState,
+  hydrateGym,
+  minimizeGym,
+  openGym,
+  totalSets,
+  useGym,
+  type GymWorkout,
+} from '../../lib/gymSession';
+import { GymLoader, LoaderNote, goStepFor } from './GymLoader';
+import { InSheet } from './InSheet';
+import { useGymActions } from './useGymActions';
+import { SplitSetupSheet } from './SplitSetup';
+
+const LB = 2.20462;
+const POSE = {
+  towel: require('../../assets/mascot/bench-towel.png'),
+  sip: require('../../assets/mascot/sip.png'),
+  overhead: require('../../assets/mascot/overhead.png'),
+  proud: require('../../assets/mascot/proud.png'),
+  flex: require('../../assets/mascot/flex.png'),
+};
+type Pose = keyof typeof POSE;
+
+function useUnits() {
+  const { unitSystem } = useAppData();
+  const lb = unitSystem === 'imperial';
+  const shown = (kg: number) => Math.round((lb ? kg * LB : kg) * 10) / 10;
+  return { lb, unit: lb ? 'lb' : 'kg', shown };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Host: loads the account's workout, ends it 3 h after the last set, shows the layer.
+export function GymHost() {
+  const { userId, hydrated } = useLocalUserId();
+  const g = useGym();
+  const { finish } = useGymActions();
+  useEffect(() => {
+    if (hydrated) hydrateGym(scopedKey('dosr_gym_workout', userId));
+  }, [userId, hydrated]);
+  // Coming back to the app after the cut-off wraps the workout up (its sets are already saved).
+  useEffect(() => {
+    const check = () => {
+      const w = gymState().workout;
+      if (w && expired(w)) {
+        finish(w);
+        closeSummary();
+      }
+    };
+    check();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && check());
+    return () => sub.remove();
+  }, [finish]);
+  if (!g.open || (!g.workout && !g.ended)) return null;
+  return <GymScreen />;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+function GymScreen() {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const g = useGym();
+  const drag = useSheetDrag(() => (g.ended ? closeSummary() : minimizeGym()));
+  const [sheet, setSheet] = useState<null | 'swap' | 'plan' | 'end' | 'pick' | 'split'>(null);
+  const w = g.workout;
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={() => (g.ended ? closeSummary() : minimizeGym())} statusBarTranslucent>
+      <SheetRoot>
+        <Animated.View style={[{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }, drag.style]}>
+          <SheetGrip drag={drag} color={colors.borderHi}>
+            {g.ended ? <SummaryTop /> : w ? <TopBar w={w} onPlan={() => setSheet('plan')} /> : null}
+          </SheetGrip>
+          {g.ended ? <Summary w={g.ended} /> : w ? <SetScreen w={w} onSwap={() => setSheet('swap')} /> : null}
+          {w && sheet === 'swap' && <SwapSheet w={w} onClose={() => setSheet(null)} onPickOwn={() => setSheet('pick')} />}
+          {w && sheet === 'pick' && <PickSheet w={w} mode="swap" onClose={() => setSheet(null)} onBack={() => setSheet('swap')} />}
+          {w && sheet === 'plan' && <PlanSheet w={w} onClose={() => setSheet(null)} onEnd={() => setSheet('end')} onAdd={() => setSheet('pick')} onSplit={() => setSheet('split')} />}
+          {w && sheet === 'end' && <EndSheet w={w} onClose={() => setSheet(null)} />}
+          {sheet === 'split' && <SplitSetupSheet inline onClose={() => setSheet(null)} />}
+        </Animated.View>
+      </SheetRoot>
+    </Modal>
+  );
+}
+
+function TopBar({ w, onPlan }: { w: GymWorkout; onPlan: () => void }) {
+  const { colors } = useTheme();
+  const { gymPlan } = useAppData();
+  const lift = partColors(useTheme().accentKey).lift;
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const mins = Math.max(0, Math.floor((now - w.startedAt) / 1000));
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 10 }}>
+      <IconBtn name="chevD" label="Minimise Gym Mode. Your sets are saved." onPress={minimizeGym} />
+      <View style={{ alignItems: 'center' }}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: lift }]}>Gym Mode · {dayName(gymPlan, w.day)}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: 13, color: colors.white, marginTop: 2, fontVariant: ['tabular-nums'] }}>{fmtClock(mins)}</Text>
+      </View>
+      <Btn label="Plan" size="sm" onPress={onPlan} left={<Icon name="menu" size={15} color={colors.white} strokeWidth={2.4} />} />
+    </View>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
+  const { colors, accentKey } = useTheme();
+  const lift = partColors(accentKey).lift;
+  const { liftSessions, weights, unitSystem, machineSetups, customExercises, gymPlan } = useAppData();
+  const { all, logSet, editSet } = useGymActions();
+  const { shown, unit } = useUnits();
+  const L = w.lifts[w.li];
+  const i = currentSet(w);
+  const s = i >= 0 ? L.sets[i] : L.sets[L.sets.length - 1];
+  const ex = all.find((e) => e.id === L.exerciseId);
+  const anim = liftAnim(L.exerciseId);
+  const display = shown(s.kg);
+  const prior = useMemo(
+    () => sessionBest1RM(liftSessions.filter((x) => x.exerciseId === L.exerciseId && x.id !== L.sessionId).flatMap((x) => x.sets)),
+    [liftSessions, L.exerciseId, L.sessionId],
+  );
+  const pr = prior > 0 && estimate1RM(s.kg, s.reps) > prior;
+  const lastRef = useMemo(() => {
+    const sx = liftSessions.filter((x) => x.exerciseId === L.exerciseId && x.id !== L.sessionId && x.date < w.date).sort((a, b) => b.date.localeCompare(a.date))[0];
+    return sx;
+  }, [liftSessions, L.exerciseId, L.sessionId, w.date]);
+  const lastTopKg = lastRef ? Math.max(...lastRef.sets.map((x) => x.weight)) : null;
+  const bw = useMemo(() => {
+    const e = weights.slice().sort((a, b) => a.date.localeCompare(b.date)).pop();
+    return e ? shown(e.kg) : null;
+  }, [weights, shown]);
+  const step = goStepFor(L.exerciseId, unitSystem, machineSetups, customExercises);
+  const isBw = ex?.equip === 'bw';
+  const fw = (kg: number) => (isBw ? (kg > 0 ? `+${shown(kg)}` : 'BW') : `${shown(kg)}`);
+  const lastLift = w.li === w.lifts.length - 1 || w.lifts.slice(w.li + 1).every((l) => l.sets.every((x) => x.done));
+  const lastSet = lastLift && L.sets.filter((x) => !x.done).length === 1;
+  const nextLift = w.lifts.find((l, k) => k > w.li && l.sets.some((x) => !x.done));
+  const cues = anim?.cues ?? [];
+  const cue = cues.length ? cues[Math.max(0, i) % cues.length] : null;
+  const delta = lastTopKg == null ? 'new' : Math.round((display - shown(lastTopKg)) * 10) / 10;
+  const [coach, setCoach] = useState<{ pose: Pose; line: string; key: number } | null>(null);
+  const rest = useRest();
+
+  // Rest's up: the panda says so once per rest.
+  const toldRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!rest || gymPlan.coach === false) return;
+    const ms = rest.endsAt - Date.now();
+    const t = setTimeout(() => {
+      if (toldRef.current === rest.endsAt) return;
+      toldRef.current = rest.endsAt;
+      say('overhead', "Rest's up. Back under the bar.");
+    }, Math.max(0, ms));
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rest?.endsAt, gymPlan.coach]);
+  const say = (pose: Pose, line: string) => {
+    if (gymPlan.coach === false) return;
+    setCoach({ pose, line, key: Date.now() });
+  };
+  useEffect(() => {
+    if (!coach) return;
+    const t = setTimeout(() => setCoach(null), 3400);
+    return () => clearTimeout(t);
+  }, [coach]);
+
+  const tapDone = () => {
+    if (i < 0) return;
+    const name = ex?.l ?? 'Lift';
+    const r = logSet();
+    if (r.finished) return;
+    if (r.pr) say('proud', `New best on ${name}.`);
+    else if (r.liftDone) {
+      const nw = gymState().workout;
+      const nx = nw ? all.find((e) => e.id === nw.lifts[nw.li].exerciseId) : undefined;
+      say('proud', `${name} done. ${nx?.l ?? 'Next lift'} is up.`);
+    } else say(i % 2 ? 'sip' : 'towel', i % 2 ? `Sip some water. Set ${i + 2} is ready.` : `Breathe. ${fw(s.kg)} × ${s.reps} is loaded.`);
+  };
+  const setWeight = (d: number) => {
+    const wasPr = pr;
+    editSet({ display: d });
+    if (!wasPr && prior > 0 && estimate1RM(isNaN(d) ? 0 : d / (unit === 'lb' ? LB : 1), s.reps) > prior) say('overhead', 'That beats your best. PR pace.');
+  };
+
+  return (
+    <>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 18, gap: 12 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <LiftPips w={w} color={lift} />
+        <Animated.View key={`${w.li}:${L.exerciseId}`} entering={SlideInRight.duration(260)} style={{ gap: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: lift }]}>{LIFT_EQUIP_LABEL[ex?.equip ?? ''] ?? ex?.equip}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 28, lineHeight: 31, fontFamily: fonts.black, color: colors.white, letterSpacing: -1.1, marginTop: 3 }}>{ex?.l ?? 'Lift'}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+                {(anim?.muscles ?? [ex?.muscle ?? '']).slice(0, 4).map((m) => (
+                  <View key={m} style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11, fontFamily: fonts.bold, color: colors.emHi }}>{m}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+            <Btn label="Swap" size="sm" onPress={onSwap} style={{ marginTop: 14 }} left={<Icon name="rotate" size={14} color={colors.white} strokeWidth={2.4} />} />
+          </View>
+
+          <SetLadder w={w} lift={lift} fw={fw} />
+
+          <GymLoader
+            exerciseId={L.exerciseId}
+            weight={display}
+            assist={s.assist != null ? shown(s.assist) : undefined}
+            bodyWeight={bw}
+            note={<View style={{ alignItems: 'flex-end', gap: 6 }}><LoaderNote pr={pr} est={0} unit={unit} />{!pr && <DeltaTag delta={delta} unit={unit} />}</View>}
+            onWeight={setWeight}
+            onAssist={(a) => editSet({ assist: a })}
+          />
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 14, paddingVertical: 8, paddingLeft: 14, paddingRight: 10 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>Reps</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <IconBtn label="One rep fewer" onPress={() => { haptic('tick'); editSet({ reps: s.reps - 1 }); }}><Text style={{ fontSize: 20, fontFamily: fonts.bold, color: colors.white }}>−</Text></IconBtn>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 30, fontFamily: fonts.mono, fontWeight: '800', color: colors.white, minWidth: 44, textAlign: 'center', fontVariant: ['tabular-nums'] }}>{s.reps}</Text>
+              <IconBtn label="One rep more" onPress={() => { haptic('tick'); editSet({ reps: s.reps + 1 }); }}><Text style={{ fontSize: 20, fontFamily: fonts.bold, color: colors.white }}>+</Text></IconBtn>
+            </View>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10.5, fontFamily: fonts.mono, color: colors.mutedHi, minWidth: 52, textAlign: 'right' }}>{isBw ? `${s.reps} reps` : `${Math.round(display * s.reps).toLocaleString()} ${unit}`}</Text>
+          </View>
+
+          {lastRef && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', borderRadius: 12, paddingVertical: 8, paddingLeft: 12, paddingRight: 8 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontSize: 9.5, fontFamily: fonts.bold, color: colors.mutedHi, letterSpacing: 1, textTransform: 'uppercase' }}>Last time</Text>
+                <Text numberOfLines={1} style={{ fontSize: 11.5, color: colors.text, fontFamily: fonts.mono, marginTop: 1 }}>{lastRef.sets.map((x) => `${fw(x.weight)}×${x.reps}`).join(' · ')}</Text>
+              </View>
+              <Pressable onPress={() => { haptic('tick'); setWeight(shown(lastTopKg ?? 0)); }} style={{ minHeight: 36, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' }}>
+                <Text style={{ fontSize: 11, fontFamily: fonts.bold, color: colors.text }}>Load {fw(lastTopKg ?? 0)}</Text>
+              </Pressable>
+              <Pressable onPress={() => { haptic('tick'); setWeight(Math.round((shown(lastTopKg ?? 0) + step) * 100) / 100); }} style={{ minHeight: 36, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, justifyContent: 'center' }}>
+                <Text style={{ fontSize: 11, fontFamily: fonts.extrabold, color: colors.em }}>Go {isBw ? `+${shown(lastTopKg ?? 0) + step}` : Math.round((shown(lastTopKg ?? 0) + step) * 100) / 100} ↑</Text>
+              </Pressable>
+            </View>
+          )}
+
+          {cue && (
+            <View style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 }}>
+              <Text style={{ fontSize: 9.5, fontFamily: fonts.bold, color: colors.em, letterSpacing: 1, textTransform: 'uppercase' }}>Form cue · set {Math.max(0, i) + 1}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, fontFamily: fonts.semibold, color: colors.text, marginTop: 3, lineHeight: 18 }}>{cue}</Text>
+            </View>
+          )}
+        </Animated.View>
+      </ScrollView>
+
+      <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 28, gap: 8, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg }}>
+        <RestPill />
+        <Btn
+          kind="primary"
+          size="xl"
+          onPress={tapDone}
+          accessibilityLabel={`Done, set ${i + 1}, ${fw(s.kg)} ${isBw ? '' : unit} times ${s.reps}`}
+          style={{ height: 60 }}
+          left={<Icon name="check" size={20} color="#000" strokeWidth={3} />}
+          label={lastSet ? `Done · last set` : `Done · set ${i + 1}`}
+        />
+        <View style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+          {coach ? (
+            <Animated.View key={coach.key} entering={FadeInDown.duration(260)} exiting={FadeOut.duration(200)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ width: 40, height: 40, borderRadius: 20, overflow: 'hidden', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderHi }}>
+                <Image source={POSE[coach.pose]} style={{ position: 'absolute', left: -9, top: -3, width: 58, height: 58 }} />
+              </View>
+              <View style={{ backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.borderHi, borderRadius: 12, borderBottomLeftRadius: 4, paddingVertical: 6, paddingHorizontal: 11, maxWidth: 290 }}>
+                <Text numberOfLines={2} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, fontFamily: fonts.bold, color: colors.white }}>{coach.line}</Text>
+              </View>
+            </Animated.View>
+          ) : w.li === 0 && i === 0 && !rest ? (
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.regular }}>
+              <Text style={{ color: colors.white, fontFamily: fonts.bold }}>Tap Done</Text> after each set. Rest starts by itself.
+            </Text>
+          ) : (
+            <Text numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5, color: colors.mutedHi }}>
+              {nextLift ? (
+                <>Up next · <Text style={{ color: colors.text, fontFamily: fonts.bold }}>{all.find((e) => e.id === nextLift.exerciseId)?.l}</Text> · {nextLift.sets.length}×{nextLift.sets[0]?.reps}</>
+              ) : (
+                'Last lift · finish after this'
+              )}
+            </Text>
+          )}
+        </View>
+      </View>
+    </>
+  );
+}
+
+function LiftPips({ w, color }: { w: GymWorkout; color: string }) {
+  const { colors } = useTheme();
+  const i = currentSet(w);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 5 }}>
+        {w.lifts.map((l, k) => {
+          const on = k === w.li || l.sets.every((x) => x.done);
+          return (
+            <View key={k} style={{ width: 18, height: 10, justifyContent: 'center' }}>
+              <View style={{ height: 4, borderRadius: 2, backgroundColor: on ? color : colors.border }} />
+            </View>
+          );
+        })}
+      </View>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ marginLeft: 'auto', fontSize: 11, fontFamily: fonts.mono, color: colors.mutedHi }}>
+        lift {w.li + 1} of {w.lifts.length} · set {Math.max(0, i) + 1} of {w.lifts[w.li].sets.length}
+      </Text>
+    </View>
+  );
+}
+
+function SetLadder({ w, lift, fw }: { w: GymWorkout; lift: string; fw: (kg: number) => string }) {
+  const { colors } = useTheme();
+  const L = w.lifts[w.li];
+  const i = currentSet(w);
+  return (
+    <View style={{ flexDirection: 'row', gap: 6 }}>
+      {L.sets.map((x, k) => {
+        const now = k === i;
+        return (
+          <View
+            key={k}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              borderRadius: 12,
+              borderWidth: 1,
+              paddingVertical: 8,
+              paddingHorizontal: 9,
+              backgroundColor: x.done ? colors.emDim : now ? `${lift}24` : colors.card,
+              borderColor: x.done ? colors.emLine : now ? lift : colors.border,
+            }}
+          >
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9.5, fontFamily: fonts.bold, letterSpacing: 1, color: x.done ? colors.emHi : now ? lift : colors.muted }}>SET {k + 1}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9.5, fontFamily: fonts.bold, letterSpacing: 1, color: x.done ? colors.emHi : lift }}>{x.done ? '✓' : now ? 'NOW' : ''}</Text>
+            </View>
+            <Text numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13.5, fontFamily: fonts.mono, fontWeight: '800', color: x.done || now ? colors.white : colors.mutedHi, marginTop: 3 }}>
+              {fw(x.kg)}×{x.reps}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function DeltaTag({ delta, unit }: { delta: number | 'new'; unit: string }) {
+  const { colors } = useTheme();
+  const up = typeof delta === 'number' && delta > 0;
+  const text = delta === 'new' ? 'New to you · set your weight' : delta === 0 ? 'Same as last time' : delta > 0 ? `+${delta} ${unit} on last time` : `${delta} ${unit} vs last time`;
+  return (
+    <View style={{ borderRadius: 7, borderWidth: 1, paddingVertical: 3, paddingHorizontal: 7, backgroundColor: up ? colors.emDim : colors.bg, borderColor: up ? colors.emLine : colors.border }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10, fontFamily: fonts.extrabold, color: up ? colors.emHi : colors.mutedHi }}>{text}</Text>
+    </View>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+function SwapSheet({ w, onClose, onPickOwn }: { w: GymWorkout; onClose: () => void; onPickOwn: () => void }) {
+  const { colors } = useTheme();
+  const k = useKit();
+  const { liftSessions } = useAppData();
+  const { all, swap } = useGymActions();
+  const { shown, unit } = useUnits();
+  const L = w.lifts[w.li];
+  const ex = all.find((e) => e.id === L.exerciseId);
+  const left = L.sets.filter((s) => !s.done).length;
+  const opts = ex ? swapOptions(ex, all, liftSessions, w.lifts.map((l) => l.exerciseId)) : [];
+  return (
+    <InSheet title={`Swap ${ex?.l ?? 'lift'}`} sub={`Taken or too busy? Same muscle, same movement. Your ${left} ${left === 1 ? 'set stays' : 'sets stay'}.`} onClose={onClose}>
+      {opts.map((o, i) => (
+        <Pressable
+          key={o.ex.id}
+          onPress={() => { haptic('light'); swap(o.ex.id); onClose(); }}
+          accessibilityRole="button"
+          style={{ gap: 6, borderRadius: 18, borderWidth: 2, borderBottomWidth: 4, borderColor: o.closest ? colors.em : k.line, borderBottomColor: o.closest ? k.accentEdge : k.line, backgroundColor: colors.card, paddingVertical: 12, paddingHorizontal: 14 }}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: 15.5, fontFamily: fonts.extrabold, color: colors.white }}>{o.ex.l}</Text>
+            <View style={{ borderRadius: 7, paddingVertical: 3, paddingHorizontal: 8, backgroundColor: o.closest ? colors.em : colors.bg, borderWidth: 1, borderColor: o.closest ? colors.em : colors.border }}>
+              <Text style={{ fontSize: 10, fontFamily: fonts.extrabold, letterSpacing: 0.6, color: o.closest ? '#000' : colors.mutedHi }}>{o.closest ? 'CLOSEST' : (LIFT_EQUIP_LABEL[o.ex.equip] ?? o.ex.equip).toUpperCase()}</Text>
+            </View>
+          </View>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, lineHeight: 18, color: colors.text }}>
+            <Text style={{ color: colors.mutedHi, fontFamily: fonts.bold }}>Why it&apos;s similar: </Text>
+            {o.why}
+          </Text>
+          <Text style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.mutedHi }}>{o.lastTop ? `last time ${shown(o.lastTop.weight)} ${unit} × ${o.lastTop.reps}` : 'new to you'}</Text>
+        </Pressable>
+      ))}
+      {!opts.length && <Text style={{ fontSize: 12.5, color: colors.mutedHi }}>No close match for this muscle. Pick your own below.</Text>}
+      <Pressable onPress={onPickOwn} accessibilityRole="button" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderHi }}>
+        <Text style={{ fontSize: 13, fontFamily: fonts.extrabold, color: colors.em }}>Pick my own lift</Text>
+        <Icon name="chevR" size={14} color={colors.em} />
+      </Pressable>
+    </InSheet>
+  );
+}
+
+/** Search every lift: swap the one on screen, or add to today. */
+export function LiftPickerList({ exclude, prefer, actionLabel, onPick }: { exclude: string[]; prefer?: string; actionLabel: string; onPick: (ex: LiftExercise) => void }) {
+  const { colors } = useTheme();
+  const { liftSessions, customExercises } = useAppData();
+  const { all } = useGymActions();
+  const [q, setQ] = useState('');
+  const logged = useMemo(() => new Set(liftSessions.map((s) => s.exerciseId)), [liftSessions]);
+  const list = useMemo(() => {
+    const n = q.trim().toLowerCase();
+    return all
+      .filter((e) => !exclude.includes(e.id) && e.muscle !== 'Cardio' && (!n || e.l.toLowerCase().includes(n) || e.muscle.toLowerCase().includes(n)))
+      .sort((a, b) => Number(b.muscle === prefer) - Number(a.muscle === prefer) || Number(logged.has(b.id)) - Number(logged.has(a.id)) || a.l.localeCompare(b.l))
+      .slice(0, 30);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, exclude, prefer, logged, customExercises]);
+  return (
+    <>
+      <TextInput
+        value={q}
+        onChangeText={(t) => setQ(t.slice(0, 40))}
+        placeholder={`Search ${all.length} lifts`}
+        placeholderTextColor={colors.muted}
+        keyboardAppearance="dark"
+        selectionColor={colors.em}
+        autoCorrect={false}
+        style={{ height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, color: colors.white, paddingHorizontal: 14, fontSize: 14, fontFamily: fonts.medium }}
+      />
+      <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.card }}>
+        {list.map((e, k) => (
+          <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} style={{ fontSize: 14, fontFamily: fonts.extrabold, color: colors.white }}>{e.l}</Text>
+              <Text numberOfLines={1} style={{ fontSize: 10.5, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{e.muscle} · {LIFT_EQUIP_LABEL[e.equip] ?? e.equip}{logged.has(e.id) ? ' · logged before' : ''}</Text>
+            </View>
+            <Btn label={actionLabel} size="sm" onPress={() => onPick(e)} />
+          </View>
+        ))}
+        {!list.length && <Text style={{ padding: 14, fontSize: 12.5, color: colors.mutedHi }}>No lift by that name.</Text>}
+      </View>
+    </>
+  );
+}
+
+function PickSheet({ w, mode, onClose, onBack }: { w: GymWorkout; mode: 'swap' | 'add'; onClose: () => void; onBack: () => void }) {
+  const { swap, addLift, all } = useGymActions();
+  const L = w.lifts[w.li];
+  const ex = all.find((e) => e.id === L.exerciseId);
+  return (
+    <InSheet title={mode === 'swap' ? 'Pick my own lift' : 'Add a lift'} sub={mode === 'swap' ? `Replaces ${ex?.l ?? 'this lift'} for the sets left today` : 'It comes in with 3 sets at your last weight'} onClose={onClose} onBack={onBack}>
+      <LiftPickerList
+        exclude={w.lifts.map((l) => l.exerciseId)}
+        prefer={ex?.muscle}
+        actionLabel={mode === 'swap' ? 'Use' : 'Add'}
+        onPick={(e) => {
+          haptic('light');
+          if (mode === 'swap') swap(e.id);
+          else addLift(e.id);
+          onClose();
+        }}
+      />
+    </InSheet>
+  );
+}
+
+function PlanSheet({ w, onClose, onEnd, onAdd, onSplit }: { w: GymWorkout; onClose: () => void; onEnd: () => void; onAdd: () => void; onSplit: () => void }) {
+  const { gymPlan } = useAppData();
+  return (
+    <InSheet
+      title="Today's plan"
+      sub={`${dayName(gymPlan, w.day)} day · saved to your account`}
+      onClose={onClose}
+      footer={
+        <>
+          <Btn kind="primary" size="xl" label="Back to my set" onPress={onClose} />
+          <Btn size="md" label="End workout" onPress={onEnd} />
+        </>
+      }
+    >
+      <PlanEditor day={w.day} live={w} onAdd={onAdd} onSplit={onSplit} />
+    </InSheet>
+  );
+}
+
+/** A day's lifts with set counts, remove and add. Live = today's workout (its done sets are kept). */
+export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: GymWorkout | null; onAdd: () => void; onSplit?: () => void }) {
+  const { colors } = useTheme();
+  const { gymPlan } = useAppData();
+  const { all, removeLift, setCount } = useGymActions();
+  const { shown, unit } = useUnits();
+  const [editing, setEditing] = useState(false);
+  const rows = live
+    ? live.lifts.map((l, k) => ({ id: l.exerciseId, sets: l.sets.length, reps: l.sets[0]?.reps ?? 0, kg: l.sets[0]?.kg ?? 0, done: l.sets.filter((s) => s.done).length, now: k === live.li }))
+    : liftsFor(gymPlan, day).map((p) => ({ id: p.exerciseId, sets: p.sets, reps: p.reps, kg: null as number | null, done: 0, now: false }));
+  return (
+    <>
+      {onSplit && (
+        <Pressable onPress={onSplit} accessibilityRole="button" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 12 }}>
+          <Text style={{ fontSize: 13, color: colors.text }}>Split</Text>
+          <Text style={{ fontSize: 11.5, fontFamily: fonts.mono, color: colors.mutedHi }}>{splitName(gymPlan)}{gymPlan.pending ? ' · new split next time' : ''} · Change ›</Text>
+        </Pressable>
+      )}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={[TYPE.kicker, { color: colors.mutedHi }]}>{rows.length} lifts · {rows.reduce((t, r) => t + r.sets, 0)} sets</Text>
+        <Btn size="sm" label={editing ? 'Done' : 'Edit'} onPress={() => setEditing((e) => !e)} />
+      </View>
+      <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.card }}>
+        {rows.map((r, k) => {
+          const ex = all.find((e) => e.id === r.id);
+          const finished = r.done > 0 && r.done === r.sets;
+          return (
+            <View key={`${r.id}${k}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingHorizontal: 12, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border, backgroundColor: finished ? colors.emDim : 'transparent' }}>
+              {editing && r.done === 0 && rows.length > 1 ? (
+                <Pressable onPress={() => { haptic('tick'); removeLift(k, day); }} hitSlop={8} accessibilityLabel={`Remove ${ex?.l}`} style={{ width: 22, alignItems: 'center' }}>
+                  <Icon name="x" size={13} color={colors.mutedHi} strokeWidth={2.4} />
+                </Pressable>
+              ) : (
+                <Text style={{ width: 22, fontSize: 11, fontFamily: fonts.mono, color: finished ? colors.emHi : colors.muted }}>{finished ? '✓' : r.now ? '▸' : k + 1}</Text>
+              )}
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={1} style={{ fontSize: 14, fontFamily: fonts.extrabold, color: colors.white }}>{ex?.l ?? r.id}</Text>
+                <Text numberOfLines={1} style={{ fontSize: 10.5, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>
+                  {r.done > 0 && !finished ? `${r.done} of ${r.sets} done` : `${ex?.muscle ?? ''}${r.kg != null && r.kg > 0 ? ` · ${shown(r.kg)} ${unit}` : ''}`}
+                </Text>
+              </View>
+              {editing ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <MiniBtn label="One set fewer" text="−" onPress={() => setCount(k, day, -1)} />
+                  <Text style={{ minWidth: 38, textAlign: 'center', fontSize: 12, fontFamily: fonts.mono, fontWeight: '700', color: colors.white }}>{r.sets}×{r.reps}</Text>
+                  <MiniBtn label="One set more" text="+" onPress={() => setCount(k, day, 1)} />
+                </View>
+              ) : (
+                <Text style={{ fontSize: 12, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>{r.sets} × {r.reps}</Text>
+              )}
+            </View>
+          );
+        })}
+      </View>
+      {editing && <Btn label="Add a lift" onPress={onAdd} left={<Icon name="plus" size={14} color={colors.white} strokeWidth={2.6} />} />}
+    </>
+  );
+}
+
+function MiniBtn({ label, text, onPress }: { label: string; text: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable onPress={() => { haptic('tick'); onPress(); }} accessibilityLabel={label} hitSlop={4} style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.borderHi, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontSize: 16, fontFamily: fonts.bold, color: colors.white }}>{text}</Text>
+    </Pressable>
+  );
+}
+
+function EndSheet({ w, onClose }: { w: GymWorkout; onClose: () => void }) {
+  const { colors } = useTheme();
+  const { finish } = useGymActions();
+  const n = doneSets(w);
+  return (
+    <InSheet
+      title="End today's workout?"
+      sub={n ? `${n} of ${totalSets(w)} sets logged. They're already saved.` : 'Nothing logged yet.'}
+      onClose={onClose}
+      footer={
+        <>
+          <Btn kind="primary" size="xl" label="End workout" onPress={() => { haptic('medium'); finish(); onClose(); }} />
+          <Btn size="md" label="Keep going" onPress={onClose} />
+        </>
+      }
+    >
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, lineHeight: 19, color: colors.mutedHi }}>
+        {n ? "Lifts you didn't get to stay in the plan for next time." : 'Nothing changes: no sets, no day used up.'} If you forget, Gym Mode wraps up on its own 3 hours after your last set.
+      </Text>
+    </InSheet>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+function SummaryTop() {
+  return <View style={{ height: 8 }} />;
+}
+
+function Summary({ w }: { w: GymWorkout }) {
+  const { colors, accentKey } = useTheme();
+  const { gymPlan } = useAppData();
+  const { all } = useGymActions();
+  const { shown, unit } = useUnits();
+  const lift = partColors(accentKey).lift;
+  const done = w.lifts.filter((l) => l.sets.some((s) => s.done));
+  const full = w.lifts.every((l) => l.sets.every((s) => s.done));
+  const vol = done.reduce((t, l) => t + l.sets.filter((s) => s.done).reduce((a, s) => a + shown(s.kg) * s.reps, 0), 0);
+  const mins = Math.max(1, Math.round(((w.lastSetAt ?? Date.now()) - w.startedAt) / 60000));
+  return (
+    <>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 18, gap: 12, alignItems: 'stretch' }}>
+        <Image source={POSE.flex} style={{ width: 150, height: 150, alignSelf: 'center', marginBottom: -6 }} accessibilityIgnoresInvertColors />
+        <View style={{ alignItems: 'center' }}>
+          <Text style={[TYPE.kicker, { color: lift }]}>Gym Mode</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 30, fontFamily: fonts.black, color: colors.white, letterSpacing: -1.3, marginTop: 4 }}>{full ? `${dayName(gymPlan, w.day)} day done.` : 'Workout saved.'}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, color: colors.mutedHi, marginTop: 2 }}>Every set was saved the moment you tapped Done.</Text>
+        </View>
+        <View style={{ flexDirection: 'row', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 18, overflow: 'hidden' }}>
+          {[['Sets', String(doneSets(w))], [`${unit} moved`, Math.round(vol).toLocaleString()], ['Time', `${mins}m`]].map(([l, v], k) => (
+            <View key={l} style={{ flex: 1, alignItems: 'center', paddingVertical: 12, borderLeftWidth: k ? 1 : 0, borderLeftColor: colors.border }}>
+              <Text style={{ fontSize: 9.5, fontFamily: fonts.bold, letterSpacing: 1, color: colors.mutedHi, textTransform: 'uppercase' }}>{l}</Text>
+              <Text style={{ fontSize: 19, fontFamily: fonts.mono, fontWeight: '800', color: colors.white, marginTop: 3 }}>{v}</Text>
+            </View>
+          ))}
+        </View>
+        {w.prs.map((id) => (
+          <View key={id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.emLine, backgroundColor: colors.emDim, padding: 12 }}>
+            <View style={{ backgroundColor: colors.em, borderRadius: 7, paddingVertical: 4, paddingHorizontal: 8 }}>
+              <Text style={{ fontSize: 10.5, fontFamily: fonts.extrabold, color: '#000' }}>PR</Text>
+            </View>
+            <Text style={{ flex: 1, fontSize: 15, fontFamily: fonts.extrabold, color: colors.white }}>{all.find((e) => e.id === id)?.l}</Text>
+          </View>
+        ))}
+        <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.card }}>
+          {done.map((l, k) => (
+            <View key={`${l.exerciseId}${k}`} style={{ flexDirection: 'row', gap: 10, paddingVertical: 11, paddingHorizontal: 12, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border }}>
+              <Text style={{ width: 18, color: colors.emHi, fontFamily: fonts.bold }}>✓</Text>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={1} style={{ fontSize: 14, fontFamily: fonts.extrabold, color: colors.white }}>{all.find((e) => e.id === l.exerciseId)?.l}</Text>
+                <Text numberOfLines={1} style={{ fontSize: 10.5, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{l.sets.filter((s) => s.done).map((s) => `${shown(s.kg)}×${s.reps}`).join(' · ')}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+      <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 28, borderTopWidth: 1, borderTopColor: colors.border }}>
+        <Btn kind="primary" size="xl" label="Back to Home" style={{ height: 60 }} onPress={closeSummary} />
+      </View>
+    </>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// The pill above the tab bar while a workout is live and you're elsewhere. It stands in for the
+// floating rest pill (one pill, never two) and reopens Gym Mode.
+export function GymPill() {
+  const { colors, accentKey } = useTheme();
+  const lift = partColors(accentKey).lift;
+  const g = useGym();
+  const rest = useRest();
+  const { all } = useGymActions();
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const w = g.workout;
+  if (!w || g.open) return null;
+  const i = currentSet(w);
+  const L = w.lifts[w.li];
+  const name = all.find((e) => e.id === L?.exerciseId)?.l ?? 'Lift';
+  const left = rest ? secondsLeft(rest) : null;
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 100, bottom: 10 }}>
+      <Pressable
+        onPress={() => { haptic('light'); openGym(); }}
+        accessibilityRole="button"
+        accessibilityLabel={`Back to Gym Mode, ${name}`}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 60, paddingLeft: 14, paddingRight: 8, borderRadius: 30, backgroundColor: colors.card, borderWidth: 1, borderColor: `${lift}66`, shadowColor: '#000', shadowOpacity: 0.6, shadowRadius: 16, shadowOffset: { width: 0, height: 12 }, elevation: 12 }}
+      >
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: lift }} />
+            <Text numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: 13, fontFamily: fonts.extrabold, color: colors.white }}>Gym Mode · {name}</Text>
+          </View>
+          <Text numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10.5, fontFamily: fonts.mono, color: left != null && left <= 0 ? colors.red : colors.mutedHi, marginTop: 2 }}>
+            {left != null ? (left > 0 ? `rest ${fmtClock(left)} · set ${i + 1} next` : `rest's up · set ${i + 1}`) : `set ${i + 1} of ${L?.sets.length ?? 0}`}
+          </Text>
+        </View>
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: lift, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="chevU" size={18} color="#fff" strokeWidth={2.6} />
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
+/** Today's day for the Home card: the live workout's, else the next one in order. */
+export function useGymToday() {
+  const { gymPlan, liftSessions } = useAppData();
+  const g = useGym();
+  const w = g.workout;
+  const day = w?.day ?? nextDay(gymPlan);
+  const today = new Date();
+  const ds = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const lifts = w ? w.lifts.map((l) => l.exerciseId) : day ? liftsFor(gymPlan, day).map((p) => p.exerciseId) : [];
+  const doneIds = w
+    ? w.lifts.filter((l) => l.sets.every((s) => s.done)).map((l) => l.exerciseId)
+    : lifts.filter((id) => liftSessions.some((s) => s.date === ds && s.exerciseId === id));
+  const i = w ? currentSet(w) : -1;
+  return { day, live: !!w, lifts, doneIds, currentLift: w ? w.lifts[w.li]?.exerciseId : undefined, currentSet: i, setsOf: w?.lifts[w.li]?.sets.length ?? 0, doneSets: w ? doneSets(w) : 0, totalSets: w ? totalSets(w) : 0 };
+}
+

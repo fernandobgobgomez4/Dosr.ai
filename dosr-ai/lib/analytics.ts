@@ -34,6 +34,7 @@ type Events = {
   paywall_closed: undefined;
   purchase: { result: 'ok' | 'cancelled' | 'failed'; plan: string };
   log_added: { kind: 'dose' | 'lift' | 'meal' };
+  gym_mode: { action: 'start' | 'finish' | 'end_early' | 'end_empty' | 'swap' | 'split_saved' };
 };
 
 export function track<E extends keyof Events>(event: E, ...props: Events[E] extends undefined ? [] : [Events[E]]) {
