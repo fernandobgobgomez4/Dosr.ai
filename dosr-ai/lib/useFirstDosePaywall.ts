@@ -19,6 +19,7 @@ import { usePersistentState } from './storage';
 import { useRevenueCat } from './RevenueCatContext';
 import { SHUTTER_LIFETIME } from '../components/ShutterToast';
 import { useAutoPaywallBudget } from './autoPaywall';
+import { gymState } from './gymSession';
 
 // The first dose of the day gets the ring toast; the sheet slides up a beat
 // after it has left.
@@ -45,15 +46,18 @@ export function useFirstDosePaywall() {
 
   // `doses` here is the array BEFORE the dose being saved lands (addDose is a
   // state update), so its length is "how many doses existed already".
-  return useCallback(() => {
-    if (!hydrated || !userHydrated || !shownHydrated || shown) return;
-    if (doses.length > 0) return;
-    if (!entitlementsKnown || isPaid) return;
-    if (!budget.available) return; // a milestone paywall already showed today
+  // Returns true when the sheet is on its way, so the caller doesn't stack another sheet on it (audit 11-18).
+  return useCallback((): boolean => {
+    if (!hydrated || !userHydrated || !shownHydrated || shown) return false;
+    if (doses.length > 0) return false;
+    if (!entitlementsKnown || isPaid) return false;
+    if (!budget.available) return false; // a milestone paywall already showed today
+    if (gymState().workout) return false; // never during a live workout (Gym Mode rule 12)
     setShown(true);
     budget.spend();
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => presentPaywall('first-dose'), AFTER_TOAST_MS);
+    return true;
   }, [
     hydrated,
     userHydrated,

@@ -49,7 +49,7 @@ export function SocialSignIn({
 }) {
   const { colors } = useTheme();
   const router = useRouter();
-  const [, setDisclaimerAccepted] = usePersistentState<boolean>('disclaimerAccepted', false);
+  const [disclaimerAccepted, setDisclaimerAccepted] = usePersistentState<boolean>('disclaimerAccepted', false);
   const [avail, setAvail] = useState<{ apple: boolean; google: boolean }>({ apple: false, google: false });
   const [busy, setBusy] = useState<'' | 'apple' | 'google'>('');
   const [error, setError] = useState('');
@@ -71,6 +71,10 @@ export function SocialSignIn({
     setError('');
     setBusy(which);
     onBusyChange?.(true);
+    // Continuing under the agree line IS the acceptance: set it on the tap, before the session lands, so the
+    // launch gate never flashes /disclaimer while Apple's name save finishes (first-run audit #12).
+    const hadAccepted = disclaimerAccepted;
+    if (!hadAccepted) setDisclaimerAccepted(true);
     let res: SocialResult;
     try {
       res = which === 'apple' ? await signInWithApple() : await signInWithGoogle();
@@ -78,8 +82,6 @@ export function SocialSignIn({
       res = { status: 'error', message: e instanceof Error ? e.message : 'Sign-in did not finish. Try again.' };
     }
     if (res.status === 'ok') {
-      // Continuing under the agree line is the disclaimer acceptance, same as email.
-      setDisclaimerAccepted(true);
       try {
         await onSignedIn?.();
       } catch {
@@ -91,6 +93,7 @@ export function SocialSignIn({
       router.replace('/');
       return;
     }
+    if (!hadAccepted) setDisclaimerAccepted(false); // cancelled or failed: nothing was accepted
     setBusy('');
     onBusyChange?.(false);
     if (res.status === 'error') {

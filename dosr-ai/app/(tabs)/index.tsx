@@ -57,7 +57,7 @@ import { NextUpCard, type NextUp } from '../../components/home/NextUpCard';
 import { FoodLogSheet, LiftLogSheet, currentMeal } from '../../components/home/HandSheets';
 import { GymStartSheet } from '../../components/gym/GymStartSheet';
 import { useGymToday } from '../../components/gym/GymMode';
-import { openGym } from '../../lib/gymSession';
+import { gymState, openGym } from '../../lib/gymSession';
 import { dayName as planDayName } from '../../lib/gymPlan';
 import { WaterLite } from '../../components/home/lite/WaterLite';
 import { QuickLogLite } from '../../components/home/lite/QuickLogLite';
@@ -231,13 +231,14 @@ export default function HomeScreen() {
         });
       });
     }
-    // GLP-1 mode: a one-tap check-in for the first 4 weeks, after Log Dose has closed.
-    const custom = (customCompounds || []) as { name: string; cat?: string }[];
-    if (isGlp1Name(dose.peptide, custom) && inGlp1CheckinWindow(doses || [], custom)) {
-      setTimeout(() => setFeelFor(dose.peptide), 2400);
-    }
     // Their first dose ever: the Pro sheet, once, after the toast below has run.
-    showFirstDosePaywall();
+    const paywallComing = showFirstDosePaywall();
+    // GLP-1 mode: a one-tap check-in for the first 4 weeks, after Log Dose has closed. Never stacked on
+    // the first-dose paywall (the next dose asks) and never over a live workout (audit 11-18).
+    const custom = (customCompounds || []) as { name: string; cat?: string }[];
+    if (!paywallComing && isGlp1Name(dose.peptide, custom) && inGlp1CheckinWindow(doses || [], custom)) {
+      setTimeout(() => !gymState().workout && setFeelFor(dose.peptide), 2400);
+    }
 
     // No mascot here: the panda is never attached to dose logging (mascot spec).
 

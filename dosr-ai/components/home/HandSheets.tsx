@@ -42,12 +42,12 @@ export function FoodLogSheet({ onClose, startOnScan, mealId }: { onClose: () => 
       recent={n.recentFoods}
       favorites={n.favorites}
       onClose={onClose}
-      onAdd={(food, servings, close) => {
+      // From Home a food log is one-and-done: BOTH buttons save, say so, and close (logger audit 11-18:
+      // the big button used to save silently and leave the sheet up). A toast can't show over an open sheet.
+      onAdd={(food, servings) => {
         n.addFood(food, meal.id, servings);
-        if (close !== false) {
-          win.small({ title: `${food.name} on ${meal.label.toLowerCase()}`, body: timeLabel(meal.time) });
-          onClose();
-        }
+        win.small({ title: `${food.name} on ${meal.label.toLowerCase()}`, body: timeLabel(meal.time) });
+        onClose();
       }}
     />
   );

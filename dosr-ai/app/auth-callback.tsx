@@ -12,7 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeContext';
 import { useSession } from '../lib/SessionContext';
-import { usePendingEmail } from '../lib/pendingEmail';
+import { useLastAuthLink, usePendingEmail } from '../lib/pendingEmail';
 import { DosrLogo } from '../components/Brand';
 import { fonts } from '../lib/theme';
 
@@ -36,6 +36,10 @@ export default function AuthCallback() {
   const router = useRouter();
   const { session, recoveryPending, emailConfirmed } = useSession();
   const [pendingEmail, , pendingHydrated] = usePendingEmail();
+  const [lastLink] = useLastAuthLink();
+  // The expired link was a password reset: offer a new reset link, never a sign-up resend.
+  const wasReset = lastLink === 'recovery';
+  const offerResend = !!pendingEmail && !wasReset;
   const [timedOut, setTimedOut] = useState(false);
 
   // Was a signup awaiting confirmation when this screen opened?
@@ -92,17 +96,17 @@ export default function AuthCallback() {
           <>
             <Text style={[styles.title, { color: colors.white }]}>Link expired</Text>
             <Text style={[styles.sub, { color: colors.mutedHi }]}>
-              {pendingEmail
+              {offerResend || wasReset
                 ? 'This link may have expired or already been used. Send yourself a new one.'
                 : 'This link may have expired or already been used. Sign in, or ask for a new link from there.'}
             </Text>
             {/* Waiting on a confirmation: straight to the screen that can resend it (audit 11-18 #2). */}
             <Pressable
-              onPress={() => router.replace(pendingEmail ? '/verify-email' : '/sign-in')}
+              onPress={() => router.replace(wasReset ? '/forgot-password' : offerResend ? '/verify-email' : '/sign-in')}
               hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }}
             >
               <Text style={[styles.link, { color: colors.mutedHi }]}>
-                {pendingEmail ? <Text style={{ color: colors.em }}>Send a new link</Text> : <>Back to <Text style={{ color: colors.em }}>Sign in</Text></>}
+                {offerResend || wasReset ? <Text style={{ color: colors.em }}>{wasReset ? 'Send a new reset link' : 'Send a new link'}</Text> : <>Back to <Text style={{ color: colors.em }}>Sign in</Text></>}
               </Text>
             </Pressable>
           </>

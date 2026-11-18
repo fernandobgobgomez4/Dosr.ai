@@ -34,7 +34,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { usePersistentState } from '../lib/storage';
 import { supabase } from '../lib/supabase';
 import { usePendingSignupUserId } from '../lib/onboardingFlag';
-import { usePendingEmail, useConfirmationSentAt } from '../lib/pendingEmail';
+import { useLastAuthLink, usePendingEmail, useConfirmationSentAt } from '../lib/pendingEmail';
 import { getAuthRedirectUri } from '../lib/authDeepLink';
 import { haptic } from '../lib/haptics';
 import { fonts } from '../lib/theme';
@@ -73,6 +73,7 @@ export default function SignUp() {
   const [, setDisclaimerAccepted] = usePersistentState<boolean>('disclaimerAccepted', false);
   const [, setPendingSignupUserId] = usePendingSignupUserId();
   const [, setPendingEmail] = usePendingEmail();
+  const [, setLastLink] = useLastAuthLink();
   const [, setConfirmSentAt] = useConfirmationSentAt();
 
   const [email, setEmail] = useState('');
@@ -141,6 +142,7 @@ export default function SignUp() {
     // The address itself, kept for the whole pre-confirmation window: it is the
     // only way to name the inbox or to call resend() before a session exists.
     setPendingEmail(email.trim());
+    setLastLink('signup');
     // signUp sends the first confirmation email itself, so Supabase's per-user
     // interval starts NOW. Record it or the first Resend the user reaches —
     // on /verify-email, after onboarding — would be enabled and fail.

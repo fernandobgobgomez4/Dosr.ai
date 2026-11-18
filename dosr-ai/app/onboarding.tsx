@@ -216,6 +216,12 @@ export default function Onboarding() {
     haptic(on ? 'medium' : 'soft');
     const next = PILLARS.map((x) => x.id).filter((id) => (id === p ? on : focus.includes(id)));
     setFocus(next);
+    // Turning a pillar off drops its answers, so the file card and the saved profile never keep them.
+    if (!on) {
+      setLevel((l) => { const { [p]: _gone, ...rest } = l; return rest; });
+      if (p === 'lift') { setDays([]); setTrainsAt(null); }
+      if (p === 'food') setAvoid([]);
+    }
     setQuip(FOCUS_QUIP[next.length] ?? '');
   };
   const pickDay = (d: number) => {
@@ -847,7 +853,7 @@ export default function Onboarding() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
       <ShutterWatermark lit={lit} step={index} visible={chrome} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={s.head}>
           <Pressable
             onPress={() => go(index - 1)}
