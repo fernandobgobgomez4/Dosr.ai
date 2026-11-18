@@ -5,6 +5,7 @@
 // When the day seals it leaps layer by layer, two rings burst out, sparks fly,
 // and it settles a size bigger. Flat shapes only: no gradient, no glow.
 import React, { useEffect, useRef } from 'react';
+import { MOTION } from '../../lib/motion';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
@@ -34,7 +35,7 @@ function Layer({ d, fill, size, delay, leapDelay, swayMs, seal, reduced, calm }:
   const leapY = useSharedValue(1);
   useEffect(() => {
     if (reduced) return;
-    grow.value = withDelay(delay, withSpring(1, { damping: 7, stiffness: 120 }));
+    grow.value = withDelay(delay, withSpring(1, MOTION.character.flameGrow));
   }, [reduced, delay, grow]);
   // The sway is an idle loop: it holds still in Low Power Mode / Reduce Motion.
   useEffect(() => {
@@ -53,8 +54,8 @@ function Layer({ d, fill, size, delay, leapDelay, swayMs, seal, reduced, calm }:
     }
     if (reduced || !seal) return;
     const at = leapDelay; // outer -> middle -> core
-    leapX.value = withDelay(at, withSequence(withTiming(1.18, { duration: 220 }), withTiming(0.94, { duration: 220 }), withSpring(1.06, { damping: 6 })));
-    leapY.value = withDelay(at, withSequence(withTiming(1.55, { duration: 220 }), withTiming(0.88, { duration: 220 }), withSpring(1.1, { damping: 6 })));
+    leapX.value = withDelay(at, withSequence(withTiming(1.18, { duration: 220 }), withTiming(0.94, { duration: 220 }), withSpring(1.06, MOTION.character.wobble)));
+    leapY.value = withDelay(at, withSequence(withTiming(1.55, { duration: 220 }), withTiming(0.88, { duration: 220 }), withSpring(1.1, MOTION.character.wobble)));
   }, [seal, reduced, leapDelay, leapX, leapY]);
   const style = useAnimatedStyle(() => ({
     transform: [
@@ -160,7 +161,7 @@ export function HabitFlame({
     }
     if (reduced || !seal) return;
     // Settles a size bigger: the streak grew.
-    settle.value = withDelay(500, withSpring(1.12, { damping: 8 }));
+    settle.value = withDelay(500, withSpring(1.12, MOTION.character.hop));
   }, [seal, reduced, settle]);
   const style = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ scale: settle.value }] }));
   const per = Math.max(150, growMs / 3);

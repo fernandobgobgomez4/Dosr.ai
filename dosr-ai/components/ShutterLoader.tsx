@@ -9,6 +9,7 @@
 // Each blade is its own full-size layer rotated about the centre, so only opacity animates and
 // it all runs on the UI thread. Reduce Motion: one lit blade, still. No glow, no shadow.
 import React, { useEffect, useState } from 'react';
+import { MOTION } from '../lib/motion';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
@@ -87,7 +88,7 @@ export function BusyRow({ lines, color, height = 54 }: { lines: string[]; color:
   return (
     <View style={{ height, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 }}>
       <ShutterLoader size={20} label={line} />
-      <Animated.Text key={line} entering={FadeIn.duration(220)} exiting={FadeOut.duration(140)} style={{ fontSize: 13.5, fontFamily: fonts.bold, fontWeight: '700', color }}>
+      <Animated.Text key={line} entering={FadeIn.duration(MOTION.duration.nav)} exiting={FadeOut.duration(MOTION.duration.fast)} style={{ fontSize: 13.5, fontFamily: fonts.bold, fontWeight: '700', color }}>
         {line}
       </Animated.Text>
     </View>

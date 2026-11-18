@@ -5,6 +5,7 @@
 // Colour is accent only (decision 09): paths are told apart by icon and name.
 // No red dots or counters anywhere on Learn (clutter budget, lab section 08).
 import React, { useMemo, useState } from 'react';
+import { MOTION } from '../../lib/motion';
 import { ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -78,7 +79,7 @@ export function LearnHome() {
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 130, gap: 11 }}
         showsVerticalScrollIndicator={false}
       >
-        <Animated.View entering={FadeInDown.duration(340)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
+        <Animated.View entering={FadeInDown.duration(MOTION.duration.base)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
           <View style={{ flex: 1 }}>
             <Text style={{ ...TYPE.kicker, color: colors.em }}>Educational</Text>
             <Text style={{ fontSize: 28, fontFamily: fonts.bold, color: colors.white, lineHeight: 31, marginTop: 3, letterSpacing: -0.84 }}>
@@ -99,7 +100,7 @@ export function LearnHome() {
         {/* Today's minute: the one solid-accent card on the screen. Flat fill,
             no glow: the colour itself is the emphasis. */}
         {minute ? (
-          <Animated.View entering={FadeInDown.duration(340).delay(50)}>
+          <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(50)}>
             <View style={{ backgroundColor: colors.em, borderRadius: 18, padding: 16, gap: 12, overflow: 'hidden' }}>
               {/* The lesson's number, big and faint in the corner: character without an asset */}
               <Text
@@ -123,7 +124,7 @@ export function LearnHome() {
                   {PATHS.find((p) => p.id === minute.path)?.title}
                 </Text>
               </View>
-              <Animated.View key={minute.id} entering={FadeIn.duration(200)} style={{ minHeight: 48, gap: 4 }}>
+              <Animated.View key={minute.id} entering={FadeIn.duration(MOTION.duration.fast)} style={{ minHeight: 48, gap: 4 }}>
                 <Text style={{ fontFamily: fonts.bold, fontSize: 21, lineHeight: 26, letterSpacing: -0.5, color: '#000' }}>
                   {minute.title}
                 </Text>
@@ -163,7 +164,7 @@ export function LearnHome() {
 
         {/* Found you: earned by the user's own logs, and says why */}
         {found.length ? (
-          <Animated.View entering={FadeInDown.duration(340).delay(100)} style={{ gap: 8 }}>
+          <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(100)} style={{ gap: 8 }}>
             <Kicker>Found you</Kicker>
             {found.map((l) => (
               <Pressable
@@ -200,7 +201,7 @@ export function LearnHome() {
         ) : null}
 
         {/* Paths */}
-        <Animated.View entering={FadeInDown.duration(340).delay(150)} style={{ gap: 8 }}>
+        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(150)} style={{ gap: 8 }}>
           <Kicker>Paths</Kicker>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {PATHS.map((p) => {
@@ -268,7 +269,7 @@ export function LearnHome() {
         </Animated.View>
 
         {/* The older text guides, kept: they carry the app-use and safety basics */}
-        <Animated.View entering={FadeInDown.duration(340).delay(200)} style={{ gap: 8 }}>
+        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(200)} style={{ gap: 8 }}>
           <Kicker>App guides</Kicker>
           <View style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: 14 }}>
             {LEARN_GUIDES.map((g, k) => (

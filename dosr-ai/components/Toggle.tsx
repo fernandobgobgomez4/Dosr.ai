@@ -5,6 +5,7 @@
 // colors animate via a Reanimated spring. `dim` mirrors the web's 0.6 opacity
 // for required/disabled-looking rows.
 import React, { useEffect } from 'react';
+import { MOTION } from '../lib/motion';
 import { Pressable } from './Pressable';
 import Animated, {
   interpolateColor,
@@ -28,7 +29,7 @@ export function Toggle({
   const progress = useSharedValue(on ? 1 : 0);
 
   useEffect(() => {
-    progress.value = withSpring(on ? 1 : 0, { damping: 15, stiffness: 210, mass: 0.6 });
+    progress.value = withSpring(on ? 1 : 0, MOTION.spring.snappy);
   }, [on, progress]);
 
   const trackStyle = useAnimatedStyle(() => ({

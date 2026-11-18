@@ -9,6 +9,7 @@
 //     close over the screen, the dot pulses, then they fly out and a ring
 //     ripples, revealing the user's file underneath.
 import React, { useEffect } from 'react';
+import { MOTION } from '../../lib/motion';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
@@ -69,7 +70,7 @@ export function ShutterWatermark({ lit, step, visible }: { lit: number; step: nu
   const rot = useSharedValue(step * 60);
   const op = useSharedValue(visible ? 1 : 0);
   useEffect(() => {
-    rot.value = withSpring(step * 60, { damping: 14, stiffness: 90 });
+    rot.value = withSpring(step * 60, MOTION.character.watermark);
   }, [step, rot]);
   useEffect(() => {
     op.value = withTiming(visible ? 1 : 0, { duration: 500 });

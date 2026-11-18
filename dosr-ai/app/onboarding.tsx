@@ -13,6 +13,7 @@
 // custom compound, and the rest (lib/profile.ts). It no longer writes
 // nutritionGoals: Nutrition's own setup does that math.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MOTION } from '../lib/motion';
 import {
   Image,
   KeyboardAvoidingView,
@@ -679,7 +680,7 @@ export default function Onboarding() {
                 stack.map((c) => (
                   <Animated.View
                     key={c}
-                    entering={reduced ? undefined : FadeIn.duration(200)}
+                    entering={reduced ? undefined : FadeIn.duration(MOTION.duration.fast)}
                     style={[s.stackRow, { borderTopColor: colors.border }]}
                   >
                     <Text style={[s.resText, { color: colors.white, flex: 1 }]} numberOfLines={1}>
@@ -894,7 +895,7 @@ export default function Onboarding() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <Animated.View entering={reduced ? undefined : FadeIn.duration(260)}>{screen()}</Animated.View>
+          <Animated.View entering={reduced ? undefined : FadeIn.duration(MOTION.duration.nav)}>{screen()}</Animated.View>
         </ScrollView>
         <View style={s.foot}>
           <Pressable
@@ -944,7 +945,7 @@ function Hop({ delay, children }: { delay: number; children: React.ReactNode }) 
   useEffect(() => {
     if (delay <= 0) return;
     o.value = withDelay(delay, withTiming(1, { duration: 200 }));
-    y.value = withDelay(delay, withSequence(withTiming(-10, { duration: 420 }), withSpring(0, { damping: 8 })));
+    y.value = withDelay(delay, withSequence(withTiming(-10, { duration: 420 }), withSpring(0, MOTION.character.hop)));
   }, [delay, y, o]);
   const a = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ translateY: y.value }] }));
   return <Animated.View style={a}>{children}</Animated.View>;
@@ -954,7 +955,7 @@ function Stamp({ delay, color }: { delay: number; color: string }) {
   const t = useSharedValue(delay > 0 ? 0 : 1);
   useEffect(() => {
     if (delay <= 0) return;
-    t.value = withDelay(delay, withSpring(1, { damping: 7, stiffness: 220 }));
+    t.value = withDelay(delay, withSpring(1, MOTION.character.stamp));
     const id = setTimeout(() => haptic('medium'), delay + 60);
     return () => clearTimeout(id);
   }, [delay, t]);
@@ -991,7 +992,7 @@ function PandaPeek({ name, reduced }: { name: string; reduced: boolean }) {
   useEffect(() => {
     if (shown.current || reduced) return;
     shown.current = true;
-    y.value = withDelay(450, withSequence(withSpring(42, { damping: 11 }), withDelay(3700, withTiming(160, { duration: 380 }))));
+    y.value = withDelay(450, withSequence(withSpring(42, MOTION.character.peek), withDelay(3700, withTiming(160, { duration: 380 }))));
     say.value = withDelay(900, withSequence(withTiming(1, { duration: 280 }), withDelay(3100, withTiming(0, { duration: 280 }))));
     const timers = [
       setTimeout(() => haptic('soft'), 500),

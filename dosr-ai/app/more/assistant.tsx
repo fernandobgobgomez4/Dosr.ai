@@ -11,6 +11,7 @@
 // user-data context and returns a string. Swapping in an Anthropic API call
 // later is a one-spot change.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MOTION } from '../../lib/motion';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -623,7 +624,7 @@ export default function AssistantScreen() {
             return (
               <Animated.View
                 key={m.id}
-                entering={FadeIn.duration(220)}
+                entering={FadeIn.duration(MOTION.duration.nav)}
                 style={{
                   flexDirection: isUser ? 'row-reverse' : 'row',
                   alignItems: 'flex-start',
@@ -677,7 +678,7 @@ export default function AssistantScreen() {
           })}
           {thinking && (
             <Animated.View
-              entering={FadeIn.duration(180)}
+              entering={FadeIn.duration(MOTION.duration.fast)}
               style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 7 }}
             >
               <CoachPanda size={38} pose="thinking" still />
@@ -721,7 +722,7 @@ export default function AssistantScreen() {
               keyboardShouldPersistTaps="handled"
             >
               {suggestions.map((s, i) => (
-                <Animated.View key={s.l} entering={FadeIn.duration(280).delay(i * 30)}>
+                <Animated.View key={s.l} entering={FadeIn.duration(MOTION.duration.nav).delay(i * 30)}>
                   <Pressable
                     onPress={() => {
                       if (thinking) return;

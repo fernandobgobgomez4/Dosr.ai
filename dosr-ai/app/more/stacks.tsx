@@ -3,6 +3,7 @@
 // web build's ProtocolsScreen + CreateProtocolModal + EditStackModal +
 // TemplatePreviewModal (App.jsx.txt:13841, 14042, 14003, 4680).
 import React, { useMemo, useState } from 'react';
+import { listLayout } from '../../lib/motionAnims';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -12,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
-import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
@@ -1414,7 +1415,7 @@ export default function StacksScreen() {
                 key={p.id}
                 entering={FadeInDown.duration(MOTION.duration.base).delay(Math.min(i, MOTION.staggerCap) * MOTION.stagger)}
                 exiting={FadeOut.duration(MOTION.duration.fast)}
-                layout={LinearTransition.springify()}
+                layout={listLayout()}
               >
                 <StackCard
                   protocol={p}

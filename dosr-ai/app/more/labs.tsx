@@ -6,10 +6,11 @@
 // Serum hosts the pharmacokinetic curves from PharmacokineticsScreen
 // (App.jsx:9281).
 import React, { useEffect, useMemo, useState } from 'react';
+import { listLayout } from '../../lib/motionAnims';
 import { ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
@@ -407,7 +408,7 @@ function MarkerRow({
         </View>
       </Pressable>
       {isOpen && (
-        <Animated.View entering={FadeIn.duration(200)} style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
+        <Animated.View entering={FadeIn.duration(MOTION.duration.fast)} style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
           {!!note && (
             <View
               style={{
@@ -477,7 +478,7 @@ function OverviewDrawChip({
     <Animated.View
       entering={FadeInDown.duration(MOTION.duration.base)}
       exiting={FadeOut.duration(MOTION.duration.fast)}
-      layout={LinearTransition.springify()}
+      layout={listLayout()}
     >
       <Pressable
         onPress={onPress}
@@ -1231,7 +1232,7 @@ function BloodworkView() {
           </Pressable>
         </View>
       ) : (
-        <Animated.View key={tab} entering={FadeIn.duration(220)} style={{ gap: 12 }}>
+        <Animated.View key={tab} entering={FadeIn.duration(MOTION.duration.nav)} style={{ gap: 12 }}>
           {/* ── OVERVIEW ─────────────────────────────────────────────── */}
           {tab === 'overview' && (
             <>
@@ -1272,7 +1273,7 @@ function BloodworkView() {
 
               {/* Summary card */}
               <Animated.View
-                entering={FadeInDown.duration(360).delay(55)}
+                entering={FadeInDown.duration(MOTION.duration.base).delay(55)}
                 style={{
                   backgroundColor: colors.cardHi,
                   borderWidth: 1,
@@ -1335,7 +1336,7 @@ function BloodworkView() {
 
               {/* Quick actions */}
               <Animated.View
-                entering={FadeInDown.duration(360).delay(110)}
+                entering={FadeInDown.duration(MOTION.duration.base).delay(110)}
                 style={{ flexDirection: 'row', gap: 8 }}
               >
                 <ActionTile
@@ -1360,7 +1361,7 @@ function BloodworkView() {
 
               {/* Flagged markers preview */}
               {flagged.length > 0 && (
-                <Animated.View entering={FadeInDown.duration(360).delay(165)}>
+                <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(165)}>
                   <Text style={[kicker, { marginBottom: 8 }]}>Out of range</Text>
                   <View style={{ gap: 8 }}>
                     {flagged.slice(0, 4).map(({ marker, value }) => (
@@ -1372,7 +1373,7 @@ function BloodworkView() {
 
               {/* AI insights teaser */}
               <Animated.View
-                entering={FadeInDown.duration(360).delay(220)}
+                entering={FadeInDown.duration(MOTION.duration.base).delay(220)}
                 style={{
                   backgroundColor: colors.emDim,
                   borderWidth: 1,

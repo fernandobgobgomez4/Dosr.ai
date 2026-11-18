@@ -35,7 +35,7 @@ import { parseNum } from '../../lib/numericField';
 import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 // Stagger helper for top-level calculator sections. Small delays so the whole
 // reveal lands in well under ~400ms.
-const stagger = (i: number) => FadeInDown.duration(360).delay(i * 55);
+const stagger = (i: number) => FadeInDown.duration(MOTION.duration.base).delay(i * 55);
 
 // Shared label / input styles — the web build's calcLS / calcIS.
 function useCalcStyles() {

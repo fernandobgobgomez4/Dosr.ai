@@ -10,6 +10,7 @@
 // only (no gradient, no glow, per engineering-conventions); every animation is
 // a transform, an opacity or a dash offset, all on the UI thread.
 import React, { useEffect, useRef, useState } from 'react';
+import { MOTION } from '../lib/motion';
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import Animated, {
@@ -102,7 +103,7 @@ export function StreakFlame({
         1100,
         withSequence(
           withTiming(1.16, { duration: 160, easing: Easing.out(Easing.quad) }),
-          withSpring(1, { damping: 6, stiffness: 200, mass: 0.5 }),
+          withSpring(1, MOTION.character.mascot),
         ),
       );
       heat.value = 0;

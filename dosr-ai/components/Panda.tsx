@@ -13,6 +13,7 @@
 //
 // Poses are transparent PNGs in assets/mascot/ (swap a file to change a pose).
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { MOTION } from '../lib/motion';
 import { AccessibilityInfo, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
@@ -449,7 +450,7 @@ function Pop({ steps, reduced, onDone }: { steps: { pose: Pose; ms: number }[]; 
       o.value = withSequence(withTiming(1, { duration: 200 }), withDelay(total - 400, withTiming(0, { duration: 200 }, (f) => f && runOnJS(onDone)())));
     } else {
       y.value = withSequence(
-        withSpring(0, { damping: 11, stiffness: 160 }),
+        withSpring(0, MOTION.character.panda),
         withDelay(total - 500, withTiming(POP_H, { duration: 260, easing: Easing.in(Easing.quad) }, (f) => f && runOnJS(onDone)())),
       );
     }
@@ -501,7 +502,7 @@ function Run({ width, reduced, onDone }: { width: number; reduced: boolean; onDo
   return (
     <View style={styles.runLane} pointerEvents="none">
       {prints.map((pp) => (
-        <Animated.View key={pp.id} entering={FadeIn.duration(120)} exiting={FadeOut} style={[styles.print, { right: PEEK_W / 2 - pp.x, bottom: 4 + (pp.id % 2) * 7 }]}>
+        <Animated.View key={pp.id} entering={FadeIn.duration(MOTION.duration.fast)} exiting={FadeOut} style={[styles.print, { right: PEEK_W / 2 - pp.x, bottom: 4 + (pp.id % 2) * 7 }]}>
           <Paw />
         </Animated.View>
       ))}

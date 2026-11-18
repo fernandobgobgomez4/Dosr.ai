@@ -1,6 +1,7 @@
 // A sheet drawn inside Gym Mode's layer (no Modal on a Modal), swipe down to close. Same look as
 // LiteSheet's 'modal': 0.8 shade, surface sheet, 24 radius, 40 px close.
 import React from 'react';
+import { MOTION } from '../../lib/motion';
 import { Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { Pressable } from '../Pressable';
@@ -8,7 +9,7 @@ import { Icon } from '../Icon';
 import { SheetGrip, SheetScroll, useSheetDrag } from '../SheetDrag';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../lib/ThemeContext';
-import { TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
+import { TEXT_SCALE_CAP, TYPE, RADIUS } from '../../lib/theme';
 
 export function InSheet({ title, sub, onClose, onBack, footer, children }: { title: string; sub?: string; onClose: () => void; onBack?: () => void; footer?: React.ReactNode; children: React.ReactNode }) {
   const { colors } = useTheme();
@@ -16,11 +17,11 @@ export function InSheet({ title, sub, onClose, onBack, footer, children }: { tit
   const insets = useSafeAreaInsets();
   return (
     <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>
-      <Animated.View entering={FadeIn.duration(200)} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.8)' }}>
+      <Animated.View entering={FadeIn.duration(MOTION.duration.fast)} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.8)' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" feel="none" />
       </Animated.View>
       <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
-        <Animated.View entering={FadeInDown.duration(260)} style={[{ maxHeight: '86%', backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderBottomWidth: 0, borderColor: colors.border }, drag.style]}>
+        <Animated.View entering={FadeInDown.duration(MOTION.duration.nav)} style={[{ maxHeight: '86%', backgroundColor: colors.surface, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderBottomWidth: 0, borderColor: colors.border }, drag.style]}>
           <SheetGrip drag={drag} color={colors.border}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 4 }}>
               <View style={{ flex: 1 }}>

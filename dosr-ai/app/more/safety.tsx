@@ -2,6 +2,7 @@
 // Ported fresh from the web build's SymptomsScreen (App.jsx.txt:7865) plus its
 // LogSymptomModal and SymptomDetailSheet.
 import React, { useMemo, useState } from 'react';
+import { listLayout } from '../../lib/motionAnims';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -17,7 +18,6 @@ import Animated, {
   FadeIn,
   FadeInDown,
   FadeOut,
-  LinearTransition,
   runOnJS,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -1496,7 +1496,7 @@ export default function SymptomsScreen() {
             {/* Pattern callout */}
             {patterns.length > 0 && (
               <Animated.View
-                entering={FadeIn.duration(360)}
+                entering={FadeIn.duration(MOTION.duration.base)}
                 style={{
                   backgroundColor: colors.emDim,
                   borderWidth: 1,
@@ -1716,7 +1716,7 @@ export default function SymptomsScreen() {
                         key={e.id}
                         entering={FadeInDown.duration(MOTION.duration.base)}
                         exiting={FadeOut.duration(MOTION.duration.fast)}
-                        layout={LinearTransition.springify()}
+                        layout={listLayout()}
                       >
                       <Pressable
                         onPress={() => setOpenDetail(sym.id)}

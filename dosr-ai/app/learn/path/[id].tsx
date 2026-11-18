@@ -3,6 +3,7 @@
 // lesson is simply the lit one. Lessons that found you earlier count here, so
 // nothing is read twice.
 import React from 'react';
+import { MOTION } from '../../../lib/motion';
 import { ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -58,7 +59,7 @@ export default function PathScreen() {
             const isNext = k === nextIdx;
             const last = k === lessons.length - 1;
             return (
-              <Animated.View key={l.id} entering={FadeInDown.duration(300).delay(Math.min(k, 6) * 45)}>
+              <Animated.View key={l.id} entering={FadeInDown.duration(MOTION.duration.base).delay(Math.min(k, 6) * 45)}>
                 <Pressable
                   feel="dim"
                   onPress={() => {

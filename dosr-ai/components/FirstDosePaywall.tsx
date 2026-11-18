@@ -15,6 +15,7 @@
 //   Coach 2/day (assistant.tsx) · History 30 days (history.tsx) · Stacks 2 ·
 //   Bloodwork draws 3 (labs.tsx) · accent picker (settings.tsx) · CSV + JSON.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MOTION } from '../lib/motion';
 import { Image, Linking, Modal, ScrollView, Text, View, type TextStyle } from 'react-native';
 import { ShutterLoader } from './ShutterLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -149,7 +150,7 @@ export default function FirstDosePaywall({
   };
 
   const enter = (ms: number) =>
-    reduced ? undefined : FadeInDown.delay(ms).duration(320).easing(EASE_OUT);
+    reduced ? undefined : FadeInDown.delay(ms).duration(MOTION.duration.base).easing(EASE_OUT);
 
   const kicker = {
     fontSize: 9.5,
@@ -1477,7 +1478,7 @@ function MarkerRow({
 
   return (
     <Animated.View
-      entering={reduced ? undefined : FadeInDown.delay(140 + index * 80).duration(300).easing(EASE_OUT)}
+      entering={reduced ? undefined : FadeInDown.delay(140 + index * 80).duration(MOTION.duration.base).easing(EASE_OUT)}
       style={{
         flexDirection: 'row',
         alignItems: 'center',

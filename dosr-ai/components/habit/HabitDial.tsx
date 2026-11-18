@@ -11,6 +11,7 @@
 // flashes as charge arrives. All flat shapes, no blur or glow (blue and white
 // are the White hot streak tier's inks).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MOTION } from '../../lib/motion';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
@@ -181,8 +182,8 @@ export function HabitDial({
       ang.value = target;
       return;
     }
-    ang.value = withSpring(target, { damping: 7, stiffness: 160 });
-    wrap.value = withSequence(withTiming(1.1, { duration: 160 }), withSpring(1, { damping: 6 }));
+    ang.value = withSpring(target, MOTION.character.dialSwing);
+    wrap.value = withSequence(withTiming(1.1, { duration: 160 }), withSpring(1, MOTION.character.wobble));
   }, [days, target, reduced, ang, wrap]);
 
   // Ambient: coil pulse, tip absorb, evening blink.

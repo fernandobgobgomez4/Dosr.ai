@@ -3,6 +3,7 @@
 // web build's CalScreen (App.jsx.txt:5201) but wired to REAL data (the web
 // version used random seeded counts and the chevL/chevR were dead buttons).
 import React, { useEffect, useMemo, useState } from 'react';
+import { MOTION } from '../lib/motion';
 import { Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -376,7 +377,7 @@ export function CalendarView() {
       {/* Day-detail card */}
       {sel != null && (
         <Animated.View
-          entering={FadeIn.duration(220)}
+          entering={FadeIn.duration(MOTION.duration.nav)}
           style={{
             backgroundColor: colors.cardHi,
             borderWidth: 1,

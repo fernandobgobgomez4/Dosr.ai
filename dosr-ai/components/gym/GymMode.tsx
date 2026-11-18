@@ -8,6 +8,7 @@
 // Every component here is top-level on purpose: a component defined inside another is a new type
 // each render, which remounts it and throws away its scroll (Fernando's "it restarts" bug class).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MOTION } from '../../lib/motion';
 import { AppState, Image, Modal, ScrollView, Text, View } from 'react-native';
 import { AppTextInput } from '../Input';
 import Animated, { FadeInDown, FadeOut, SlideInRight } from 'react-native-reanimated';
@@ -242,7 +243,7 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
     <>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 18, gap: 12 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <LiftPips w={w} color={lift} />
-        <Animated.View key={`${w.li}:${L.exerciseId}`} entering={SlideInRight.duration(260)} style={{ gap: 12 }}>
+        <Animated.View key={`${w.li}:${L.exerciseId}`} entering={SlideInRight.duration(MOTION.duration.nav)} style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: lift }]}>{LIFT_EQUIP_LABEL[ex?.equip ?? ''] ?? ex?.equip}</Text>
@@ -317,7 +318,7 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
         />
         <View style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
           {coach ? (
-            <Animated.View key={coach.key} entering={FadeInDown.duration(260)} exiting={FadeOut.duration(200)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Animated.View key={coach.key} entering={FadeInDown.duration(MOTION.duration.nav)} exiting={FadeOut.duration(MOTION.duration.fast)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <View style={{ width: 40, height: 40, borderRadius: 20, overflow: 'hidden', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderHi }}>
                 <Image source={POSE[coach.pose]} style={{ position: 'absolute', left: -9, top: -3, width: 58, height: 58 }} />
               </View>

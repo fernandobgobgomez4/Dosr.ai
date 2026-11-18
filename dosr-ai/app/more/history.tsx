@@ -2,6 +2,7 @@
 // Dose sheet, and CSV bulk import. Ported fresh from the web build's
 // DoseLogScreen (App.jsx.txt:14193) and its EditDoseModal / CSVImportModal.
 import React, { useMemo, useState } from 'react';
+import { listLayout } from '../../lib/motionAnims';
 import {
   useVials } from '../../lib/useVials';
 import { doseKey } from '../../lib/vials';
@@ -14,7 +15,7 @@ import {
   View,
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
-import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
@@ -873,7 +874,7 @@ export default function DoseLogScreen() {
         {tab === 'history' && (
           <View style={{ gap: 13 }}>
             {/* Summary stats */}
-        <Animated.View entering={FadeInDown.duration(360).delay(0)} style={{ flexDirection: 'row', gap: 7 }}>
+        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(0)} style={{ flexDirection: 'row', gap: 7 }}>
           {stats.map((s) => (
             <View
               key={s.l}
@@ -909,7 +910,7 @@ export default function DoseLogScreen() {
           ))}
         </Animated.View>
 
-        <Animated.View entering={FadeInDown.duration(360).delay(55)} style={{ gap: 13 }}>
+        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(55)} style={{ gap: 13 }}>
         {sortedDates.length === 0 ? (
           <View
             style={{
@@ -1067,7 +1068,7 @@ export default function DoseLogScreen() {
                       key={d.id}
                       entering={FadeInDown.duration(MOTION.duration.base)}
                       exiting={FadeOut.duration(MOTION.duration.fast)}
-                      layout={LinearTransition.springify()}
+                      layout={listLayout()}
                       style={{
                         backgroundColor: colors.card,
                         ...(hero ? heroGlow(colors.em) : CARD_DEPTH),
@@ -1171,7 +1172,7 @@ export default function DoseLogScreen() {
         )}
 
         {tab === 'calendar' && (
-          <Animated.View entering={FadeInDown.duration(360).delay(0)}>
+          <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(0)}>
             <CalendarView />
           </Animated.View>
         )}

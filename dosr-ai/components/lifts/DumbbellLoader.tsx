@@ -8,6 +8,7 @@
 //
 // Controlled: the sheet owns the weight (display unit, per dumbbell).
 import React, { useEffect, useRef, useState } from 'react';
+import { MOTION } from '../../lib/motion';
 import {
   ScrollView,
   Text,
@@ -59,7 +60,7 @@ export function DumbbellLoader({
   const scaleFor = (w: number) => 0.84 + size(w) * 0.3;
   const s = useSharedValue(scaleFor(weight));
   useEffect(() => {
-    s.value = withSpring(scaleFor(weight), { damping: 9, stiffness: 170, mass: 0.7 });
+    s.value = withSpring(scaleFor(weight), MOTION.character.plate);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weight]);
   const headStyle = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));

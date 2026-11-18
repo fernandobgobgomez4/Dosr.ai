@@ -5,6 +5,7 @@
 // The slider is drawn here with PanResponder rather than a slider package:
 // a new native dependency would change the fingerprint and need a store build.
 import React, { useMemo, useRef, useState } from 'react';
+import { MOTION } from '../../lib/motion';
 import { PanResponder, Text, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Pressable } from '../Pressable';
@@ -30,7 +31,7 @@ function Explain({ title, body }: { title: string; body: string }) {
   return (
     <Animated.View
       key={title + body}
-      entering={FadeIn.duration(180)}
+      entering={FadeIn.duration(MOTION.duration.fast)}
       style={{
         backgroundColor: colors.card,
         ...CARD_DEPTH,
@@ -55,7 +56,7 @@ export function TextCard({ card }: { card: TextCardT }) {
       {card.title ? <CardTitle>{card.title}</CardTitle> : null}
       <LearnText style={{ ...TYPE.body, fontSize: 15.5, lineHeight: 24, color: colors.text }}>{card.body}</LearnText>
       {card.panda ? (
-        <Animated.View entering={FadeIn.duration(260).delay(200)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: 6 }}>
+        <Animated.View entering={FadeIn.duration(MOTION.duration.nav).delay(200)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: 6 }}>
           <Mascot pose="happy" size={58} />
           <View style={{ flex: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: 14, borderBottomLeftRadius: 4, padding: 12 }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 14, lineHeight: 20, color: colors.white }}>{card.panda}</Text>
