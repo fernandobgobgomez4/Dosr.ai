@@ -4,6 +4,7 @@
 // half cards, and the AI fill row. Sample data on the canvas is bound to the
 // real plan, logs, planned days and kitchen; the label copy is the canvas's.
 import React, { useMemo } from 'react';
+import { RADIUS } from '../../lib/theme';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRouter } from 'expo-router';
@@ -191,44 +192,7 @@ export default function NutritionPlanScreen() {
           </View>
         </Card>
 
-        {/* THIS WEEK card */}
-        <Card style={{ paddingTop: 18 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ gap: 2 }}>
-              <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>This week</Text>
-              <Text style={{ fontSize: 20, ...BOLD, color: k.white, letterSpacing: -0.5 }}>{plannedCount} of 7 days planned</Text>
-            </View>
-            {goalsBtn('Week', () => router.push('/more/week'))}
-          </View>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {week.map((d, i) => {
-              const has = d.hasLogs || d.hasPlanned;
-              const text = d.isToday ? k.white : A.muted;
-              return (
-                <View
-                  key={d.date}
-                  style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 8, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: d.isToday ? k.white : 'transparent' }}
-                >
-                  <Text style={{ fontSize: 11, ...BOLD, color: text }}>{DAY_LETTERS[i]}</Text>
-                  {has ? (
-                    <PlateMini target={d.split} width={26} />
-                  ) : (
-                    <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
-                      <Text style={{ fontSize: 13, ...BOLD, color: A.dim, lineHeight: 15 }}>+</Text>
-                    </View>
-                  )}
-                  <Text style={{ fontSize: 9.5, ...MONO, color: has ? text : A.dim }}>{has ? fmtK(d.cal) : '—'}</Text>
-                </View>
-              );
-            })}
-          </View>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Btn label={`Copy today → ${copyLabel}`} onPress={copyToday} kind="secondary" size="lg" flex={1} disabled={!todayLogs.length} accessibilityLabel={`Copy today's foods to ${copyLabel}`} />
-            <Btn label="Plan the week" onPress={() => router.push('/more/plan-week')} kind="primary" size="lg" flex={1} />
-          </View>
-        </Card>
-
-        {/* PANTRY + RECIPES */}
+        {/* PANTRY + RECIPES — row 2 (11-18): they earn the higher spot */}
         <View style={{ flexDirection: 'row', gap: 12 }}>
           <Card pad={16} style={{ flex: 1, gap: 12, overflow: 'hidden' }} onPress={() => router.push('/more/pantry')} accessibilityLabel="Pantry">
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -296,6 +260,43 @@ export default function NutritionPlanScreen() {
             </View>
           </Card>
         </View>
+
+        {/* THIS WEEK card — row 3, an observation of the week */}
+        <Card style={{ paddingTop: 18 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ gap: 2 }}>
+              <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>This week</Text>
+              <Text style={{ fontSize: 20, ...BOLD, color: k.white, letterSpacing: -0.5 }}>{plannedCount} of 7 days planned</Text>
+            </View>
+            {goalsBtn('Week', () => router.push('/more/week'))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {week.map((d, i) => {
+              const has = d.hasLogs || d.hasPlanned;
+              const text = d.isToday ? k.white : A.muted;
+              return (
+                <View
+                  key={d.date}
+                  style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 8, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: d.isToday ? k.white : 'transparent' }}
+                >
+                  <Text style={{ fontSize: 11, ...BOLD, color: text }}>{DAY_LETTERS[i]}</Text>
+                  {has ? (
+                    <PlateMini target={d.split} width={26} />
+                  ) : (
+                    <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ fontSize: 13, ...BOLD, color: A.dim, lineHeight: 15 }}>+</Text>
+                    </View>
+                  )}
+                  <Text style={{ fontSize: 9.5, ...MONO, color: has ? text : A.dim }}>{has ? fmtK(d.cal) : '—'}</Text>
+                </View>
+              );
+            })}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Btn label={`Copy today → ${copyLabel}`} onPress={copyToday} kind="secondary" size="lg" flex={1} disabled={!todayLogs.length} accessibilityLabel={`Copy today's foods to ${copyLabel}`} />
+            <Btn label="Plan the week" onPress={() => router.push('/more/plan-week')} kind="primary" size="lg" flex={1} />
+          </View>
+        </Card>
 
         {/* AI fill (Pro) */}
         <Pressable

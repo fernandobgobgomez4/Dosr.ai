@@ -36,7 +36,8 @@ function weekOf(anchor: string): string[] {
 const shortDate = (key: string) => parseLocalDate(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
 /** "Breakfast" → "Bfast", "Pre-workout" → "Pre": the chips' short names. */
-const shortMeal = (label: string) => label.replace(/^Breakfast$/i, 'Bfast').replace(/-?workout$/i, '').trim();
+// Full meal names (11-18: 'Bfast' read as 'Be fast'); only '-workout' is trimmed (Pre, Post).
+const shortMeal = (label: string) => label.replace(/-?workout$/i, '').trim();
 
 function CartIcon({ size, color }: { size: number; color: string }) {
   return (
