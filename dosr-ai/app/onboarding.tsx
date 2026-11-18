@@ -826,9 +826,10 @@ export default function Onboarding() {
     if (!ready) return;
     if (step === 'done') {
       // The Pro sheet (lab MpyvJWsaJoL6eQsUyrgNC2): straight after this tap on the
-      // Home path; after the food builder saves on the food path. Not while they
-      // still have to verify their email (no account yet to attach a purchase to).
+      // Home path; after the food builder saves on the food path. Email sign-ups have
+      // no account until they confirm, so theirs waits for their first Home after that.
       const verifying = !session && !!pendingEmail;
+      if (verifying) proOffer.deferUntilVerified();
       if (plan === 'now') {
         if (!verifying) proOffer.defer();
         leave('/more/nutrition-onboarding');

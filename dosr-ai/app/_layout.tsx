@@ -11,6 +11,7 @@ import { ThemeProvider, useTheme } from '../lib/ThemeContext';
 import { AppDataProvider, useAppData } from '../lib/AppDataContext';
 import { SessionProvider, useSession } from '../lib/SessionContext';
 import { RevenueCatProvider, useRevenueCat } from '../lib/RevenueCatContext';
+import { useOnboardingPaywall } from '../lib/useOnboardingPaywall';
 import { usePersistentState } from '../lib/storage';
 import { useOnboarded, usePendingSignupUserId } from '../lib/onboardingFlag';
 import { useLegacyDataMigration } from '../lib/dataMigration';
@@ -301,8 +302,26 @@ function RootPaywall() {
       {/* One paywall for every entry point since 10-28: the personal sheet. */}
       <FirstDosePaywall visible={paywallVisible} onClose={dismissPaywall} />
       <ProWelcome visible={welcomeVisible} onClose={dismissWelcome} />
+      <OnboardingVerifyOffer />
     </>
   );
+}
+
+// Email sign-ups finish onboarding before they have an account, so their onboarding
+// Pro sheet waits (lib/useOnboardingPaywall.ts deferUntilVerified): it opens the first
+// time they're on Home with a session, once Pro status is known. Renders nothing.
+// The 2.5 s wait lets RevenueCat finish logging the new account in (entitlementsKnown
+// can still describe the pre-login customer); presentPaywall re-checks Pro when it fires.
+function OnboardingVerifyOffer() {
+  const { session } = useSession();
+  const { entitlementsKnown } = useRevenueCat();
+  const pathname = usePathname();
+  const { verifyPending, offer } = useOnboardingPaywall();
+  const onHome = pathname === '/';
+  useEffect(() => {
+    if (verifyPending && session && entitlementsKnown && onHome) offer(2500);
+  }, [verifyPending, session, entitlementsKnown, onHome, offer]);
+  return null;
 }
 
 function RootLayout() {
