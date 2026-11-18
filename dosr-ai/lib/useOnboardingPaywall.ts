@@ -1,0 +1,53 @@
+// The onboarding paywall (Fernando 11-18, lab MpyvJWsaJoL6eQsUyrgNC2): the Pro
+// sheet a new user sees once, right when their plan is ready.
+//   · "Go to Home" on the last onboarding screen → offer() straight away.
+//   · "Build my food plan" → defer(), and the food builder calls offer() after
+//     "Looks right. Start" saves the plan (they're most invested there).
+// Rules: once per account (same keying as the rest of the account's data), never
+// for Pro, never while the entitlement is still unknown (a miss is a miss), and
+// it does NOT spend the one-a-day automatic paywall budget (lib/autoPaywall.ts):
+// his call, so a first dose the same day still gets its own sheet.
+//
+// The sheet is the root paywall (presentPaywall('onboarding')), so it survives
+// the screen that asked for it navigating away. No unmount cleanup on purpose.
+import { useCallback } from 'react';
+import { scopedKey, useLocalUserId } from './localUserId';
+import { usePersistentState } from './storage';
+import { useRevenueCat } from './RevenueCatContext';
+import { gymState } from './gymSession';
+
+// The food-plan path's "offer it when the builder finishes" only holds for a day: someone who
+// leaves the builder and redoes it weeks later from Goals isn't at the end of onboarding.
+const PENDING_FOR_MS = 24 * 60 * 60 * 1000;
+
+export function useOnboardingPaywall() {
+  const { userId, hydrated: userHydrated } = useLocalUserId();
+  const [shown, setShown, shownHydrated] = usePersistentState<boolean>(scopedKey('onboardingPaywallShown', userId), false);
+  // When defer() was called (ms), 0 = nothing pending.
+  const [pendingAt, setPendingAt, pendingHydrated] = usePersistentState<number>(scopedKey('onboardingPaywallPendingAt', userId), 0);
+  const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
+  const ready = userHydrated && shownHydrated && pendingHydrated;
+
+  /** Show the sheet now, or after `delayMs` (to let a toast finish). Returns whether it will show. */
+  const offer = useCallback(
+    (delayMs = 0) => {
+      if (!ready || shown) return false;
+      setPendingAt(0); // one chance: a miss (entitlement unknown, Pro, mid-workout) doesn't carry over
+      if (!entitlementsKnown || isPaid || gymState().workout) return false;
+      setShown(true);
+      // Re-check at open time: a workout started during the toast still wins (rule 12).
+      if (delayMs > 0) setTimeout(() => !gymState().workout && presentPaywall('onboarding'), delayMs);
+      else presentPaywall('onboarding');
+      return true;
+    },
+    [ready, shown, entitlementsKnown, isPaid, setShown, setPendingAt, presentPaywall],
+  );
+
+  /** The food-plan path: remember to offer it when the builder finishes. */
+  const defer = useCallback(() => {
+    if (ready && !shown && !isPaid) setPendingAt(Date.now());
+  }, [ready, shown, isPaid, setPendingAt]);
+
+  const pending = ready && !shown && pendingAt > 0 && Date.now() - pendingAt < PENDING_FOR_MS;
+  return { offer, defer, pending };
+}

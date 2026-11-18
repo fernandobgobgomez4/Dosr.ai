@@ -102,7 +102,10 @@ function mapPurchaseError(e: unknown): {
 // shipped sheet every lock opens. 'first-dose' is components/FirstDosePaywall.tsx,
 // shown once, right after a user's first logged dose (lib/useFirstDosePaywall.ts);
 // it is built around that entry, so it only makes sense from that moment.
-export type PaywallVariant = 'default' | 'first-dose';
+// 'onboarding' is the same sheet with the user's own plan as step 1, shown once
+// when onboarding (or the food builder right after it) finishes
+// (lib/useOnboardingPaywall.ts).
+export type PaywallVariant = 'default' | 'first-dose' | 'onboarding';
 
 type RevenueCatValue = {
   isPaid: boolean;

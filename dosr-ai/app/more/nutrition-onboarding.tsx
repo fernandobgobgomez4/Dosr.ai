@@ -15,6 +15,8 @@ import { useKitchen } from '../../lib/kitchen';
 import { parseQuickLog } from '../../lib/quickParse';
 import { useWinFeedback } from '../../components/winFeedback';
 import { useProfile } from '../../lib/profile';
+import { useOnboardingPaywall } from '../../lib/useOnboardingPaywall';
+import { SHUTTER_LIFETIME } from '../../components/ShutterToast';
 import { initialAnswers, demographicsOf, planOf, redoAnswers, useNutritionOnboarded, useSavedAnswers, type Answers } from '../../components/nutrition/onboarding/state';
 import { BodyStep, GoalStep, Start, Voice } from '../../components/nutrition/onboarding/StepsAbout';
 import { AnythingStep, MealsStep, PantryStep, TrainingStep, WaterStep, YourPlan } from '../../components/nutrition/onboarding/StepsLife';
@@ -30,6 +32,7 @@ export default function NutritionOnboarding() {
   const water = useWater();
   const kitchen = useKitchen();
   const [, setDone] = useNutritionOnboarded();
+  const proOffer = useOnboardingPaywall();
   const [saved, setSaved] = useSavedAnswers();
   const [profile] = useProfile();
   // A redo starts from today's settings plus the earlier answers the settings don't hold, so it
@@ -106,6 +109,9 @@ export default function NutritionOnboarding() {
     win.small({ title: 'Your plan is set', icon: 'check' });
     // Back to Today, closing anything stacked on it (Goals, when the walkthrough was opened from there).
     router.dismissTo('/more/food');
+    // Came here from onboarding's "Build my food plan": the Pro sheet once the toast has left
+    // (same beat as the first-dose sheet after its ring toast).
+    if (proOffer.pending) proOffer.offer(SHUTTER_LIFETIME.shutter + 400);
   };
 
   const props = { a, set, next, back };

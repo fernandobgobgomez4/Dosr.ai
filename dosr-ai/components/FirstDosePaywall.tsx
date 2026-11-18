@@ -33,7 +33,7 @@ import { Icon, type IconName } from './Icon';
 import { PlanOption, PlanSkeleton, PRIVACY_URL, TERMS_URL } from './Paywall';
 import { useTheme } from '../lib/ThemeContext';
 import { CARD_DEPTH } from '../lib/depth';
-import { ACCENTS, fonts, TEXT_SCALE_CAP } from '../lib/theme';
+import { ACCENTS, fonts, MACRO, TEXT_SCALE_CAP } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { TRIAL_REMINDER_TITLE, trialReminderBody } from '../lib/trialReminder';
 import { hasNotificationPermission, requestNotificationPermission } from '../lib/notifications';
@@ -41,6 +41,11 @@ import { useAppData } from '../lib/AppDataContext';
 import { usePaywallPurchase } from '../lib/usePaywallPurchase';
 import { ALL_MARKERS, markerStatus, statusColor, statusLabel } from '../lib/bloodworkPanels';
 import { INJECTION_SITES } from '../lib/sites';
+import { useRevenueCat } from '../lib/RevenueCatContext';
+import { useProfile, type GoalDirection, type Pillar } from '../lib/profile';
+import { useNutrition, type Phase } from '../lib/nutritionPlan';
+import { useNutritionOnboarded } from './nutrition/onboarding/state';
+import { ShutterMark } from './onboarding/Shutter';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
@@ -112,6 +117,9 @@ export default function FirstDosePaywall({
   const { doses } = useAppData();
   const insets = useSafeAreaInsets();
   const pw = usePaywallPurchase({ visible, onClose });
+  // 'onboarding': step 1 is their plan, not the generic safety screen (lib/useOnboardingPaywall.ts).
+  const { paywallVariant } = useRevenueCat();
+  const onboarding = paywallVariant === 'onboarding';
   const reduced = useReducedMotion();
 
   // Entry #1 — their first dose ever: the one just saved when this opens
@@ -277,8 +285,11 @@ export default function FirstDosePaywall({
           </>
         )}
 
-        {stepped && step === 0 && (
+        {stepped && step === 0 && !onboarding && (
           <TrialSafetyStep key="s0" colors={colors} tone={tone} enter={enter} days={days} zero={zero} onNext={next} />
+        )}
+        {stepped && step === 0 && onboarding && (
+          <OnboardingStep key="o0" colors={colors} tone={tone} enter={enter} days={days} zero={zero} onNext={next} onFree={onClose} />
         )}
         {stepped && step === 1 && (
           <TrialReminderStep key="s1" colors={colors} tone={tone} light={light} enter={enter} days={days} onNext={next} />
@@ -303,7 +314,7 @@ export default function FirstDosePaywall({
                 letterSpacing: -0.7,
               }}
             >
-              {stepped ? 'Pick your plan.' : 'Keep all of it.'}
+              {stepped ? 'Pick your plan.' : onboarding ? 'Now run it with Pro.' : 'Keep all of it.'}
             </Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
@@ -316,12 +327,16 @@ export default function FirstDosePaywall({
             >
               {stepped
                 ? `Both start with ${days} days free. Cancel before ${chargeDay} and you pay nothing.`
-                : 'Free keeps 30 days. Pro keeps everything, plus bloodwork.'}
+                : onboarding
+                  ? 'Everything below works on your plan from today.'
+                  : 'Free keeps 30 days. Pro keeps everything, plus bloodwork.'}
             </Text>
           </View>
 
+          {!stepped && onboarding && <OnboardingTop colors={colors} tone={tone} />}
+
           {/* Hero — one bloodwork draw, drawn the way Labs draws a marker row */}
-          {!stepped && (
+          {!stepped && !onboarding && (
           <View
             style={{
               backgroundColor: colors.card,
@@ -389,7 +404,7 @@ export default function FirstDosePaywall({
           )}
 
           {/* The rail — Entry #1, the pencilled month, the day-30 lock */}
-          {!stepped && (
+          {!stepped && !onboarding && (
           <View style={{ paddingLeft: 4 }}>
             <Stop
               node="dot"
@@ -456,7 +471,7 @@ export default function FirstDosePaywall({
           </View>
           )}
 
-          {!stepped && <ProTiles colors={colors} accentKey={accentKey} enter={enter} kicker={kicker} />}
+          {!stepped && !onboarding && <ProTiles colors={colors} accentKey={accentKey} enter={enter} kicker={kicker} />}
 
           {/* Plans — the shipped cards, the shipped three states */}
           <View style={{ gap: 10, marginTop: 2 }}>
@@ -657,6 +672,7 @@ export default function FirstDosePaywall({
                 ? `You'll be charged ${pw.selectedPriceStr} on ${chargeDay} unless you cancel before. Cancel anytime in Settings. Auto-renews until canceled.`
                 : 'Cancel anytime in Settings. Auto-renews until canceled.'}
             </Text>
+            {onboarding && <StartOnFree tone={tone} onPress={onClose} />}
           </View>
         )}
 
@@ -801,13 +817,238 @@ function CtaFoot({ colors, tone, label, note, onPress, disabled, busy, children 
   );
 }
 
+// ── The onboarding variant (Fernando 11-18, lab MpyvJWsaJoL6eQsUyrgNC2) ──────
+// Step 1 is THEIR plan: the file they just watched get stamped (or the food plan
+// they just built), then three things Pro adds to it. Every row is a shipped gate:
+//   Coach 3 → 100 a day (assistant.tsx) · Fill my day, Plan the week (fill.tsx,
+//   plan-week.tsx, Pro only) · Stacks 2 / custom compounds 5 (stacks.tsx,
+//   library.tsx) · Bloodwork (labs.tsx, Pro only) · History 30 days (history.tsx).
+// Lifting has no Pro gate (Gym Mode is free), so a lifter's rows never claim one.
+
+type ProRow = { icon: IconName; title: string; line: string; lit?: boolean };
+
+const PILLAR_LABEL: Record<Pillar, string> = { lift: 'Lifting', food: 'Nutrition', cmpd: 'Compounds' };
+const DIRECTION_LABEL: Record<GoalDirection, string> = { fat: 'Lose fat', muscle: 'Build muscle', both: 'Both', maintain: 'Maintain' };
+const PHASE_LABEL: Record<Phase, string> = { cut: 'Cut', maintain: 'Maintain', leanbulk: 'Lean bulk', bulk: 'Bulk', recomp: 'Recomp' };
+const KG_TO_LB = 2.20462;
+
+/** The rows for what they signed up for. `food` = they just built a food plan. */
+function onboardingRows(focus: Pillar[], food: boolean, cal: number): { rows: ProRow[]; also: string } {
+  const hasFood = food || focus.includes('food');
+  const hasCmpd = focus.includes('cmpd');
+  const about = hasCmpd ? 'your stack, meals and training' : focus.includes('lift') ? 'your split, meals and recovery' : 'your plan';
+  const coach: ProRow = { icon: 'msg', title: 'Coach, 100 a day', line: `Ask about ${about} any time. Free has 3 a day.`, lit: true };
+  const fill: ProRow = {
+    icon: 'spark',
+    title: 'Fill my day',
+    line: cal > 0 ? `Builds the rest of today's meals to hit your ${cal.toLocaleString()} cal.` : "Builds the rest of today's meals to hit your targets.",
+  };
+  const week: ProRow = { icon: 'cal', title: 'Plan the week', line: 'Seven days of meals to your macros, in one tap.' };
+  const stacks: ProRow = { icon: 'vial', title: 'Stacks without a cap', line: 'Free holds 2 stacks and 5 custom compounds.' };
+  const labs: ProRow = { icon: 'droplet', title: 'Bloodwork', line: 'Log your draws and scan lab sheets in seconds.' };
+  const history: ProRow = { icon: 'clock', title: 'Every day of your history', line: 'Free keeps 30 days. Pro keeps all of it.' };
+  const HISTORY = 'every day of your history (free keeps 30)';
+  if (hasFood && hasCmpd) return { rows: [coach, fill, labs], also: `Also included: ${HISTORY}, unlimited stacks, week plans, accent colors and CSV export.` };
+  if (hasFood) return { rows: [coach, fill, week], also: `Also included: ${HISTORY}, 10 recipe drop-ins a day, accent colors and CSV export.` };
+  if (hasCmpd) return { rows: [coach, stacks, labs], also: `Also included: ${HISTORY}, AI meal plans, accent colors and CSV export.` };
+  return { rows: [coach, history, labs], also: 'Also included: AI meal plans, unlimited stacks, accent colors and CSV export.' };
+}
+
+/** Everything the onboarding sheet shows about them, read from what the app already saved. */
+function useOnboardingPlan() {
+  const { userName, nickname, unitSystem } = useAppData();
+  const [profile] = useProfile();
+  const { plan, targets } = useNutrition();
+  const [foodDone] = useNutritionOnboarded();
+  const metric = unitSystem === 'metric';
+  const unit = metric ? 'kg' : 'lb';
+  const weight = (kg: number) => Math.round(metric ? kg : kg * KG_TO_LB);
+  const opened = profile.openedAt ? new Date(profile.openedAt) : new Date();
+  const date = `${String(opened.getMonth() + 1).padStart(2, '0')}.${String(opened.getDate()).padStart(2, '0')}.${opened.getFullYear()}`;
+  const here = profile.focus.map((f) => PILLAR_LABEL[f]).join(' · ');
+  const goal = profile.direction
+    ? `${DIRECTION_LABEL[profile.direction]}${profile.goalWeightKg ? ` → ${weight(profile.goalWeightKg)} ${unit}` : ''}`
+    : '';
+  // The food plan's end date: the one they set, or where this pace lands.
+  const end = plan.targetDate ?? targets.projected;
+  const endMs = end ? new Date(`${end}T12:00:00`).getTime() : NaN;
+  const weeks = Number.isFinite(endMs) ? Math.max(1, Math.round((endMs - Date.now()) / (7 * 86_400_000))) : null;
+  const moving = plan.phase !== 'maintain';
+  const chip =
+    moving && plan.goalWeightKg && Number.isFinite(endMs)
+      ? `${weight(plan.goalWeightKg)} ${unit} by ${MONTHS[new Date(endMs).getMonth()]} ${new Date(endMs).getDate()}`
+      : '';
+  const { rows, also } = onboardingRows(profile.focus, foodDone, foodDone ? targets.cal : 0);
+  return {
+    food: foodDone,
+    name: (nickname || userName || '').trim() || 'You',
+    date,
+    here,
+    goal,
+    phase: `${PHASE_LABEL[plan.phase]}${moving && weeks ? ` · ${weeks} weeks` : ''}`,
+    chip,
+    targets,
+    rows,
+    also,
+  };
+}
+
+function OnboardingHero({ colors, p }: { colors: Colors; p: ReturnType<typeof useOnboardingPlan> }) {
+  const kick = { fontSize: 9.5, fontFamily: fonts.mono, letterSpacing: 1.2, color: colors.mutedHi };
+  const key = { width: 58, fontSize: 9.5, fontFamily: fonts.mono, letterSpacing: 1, color: colors.muted, paddingTop: 2 };
+  const val = { flex: 1, fontSize: 12, lineHeight: 16, fontFamily: fonts.regular, color: colors.text };
+  // card + text are the tokens the theme swaps, so this reads in Light as well as Dark.
+  const ink = colors.text;
+  const t = p.targets;
+  const kcal = [t.p * 4, t.c * 4, t.f * 9];
+  return (
+    <View style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, overflow: 'hidden' }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kick} numberOfLines={1}>
+          {p.food ? 'YOUR FOOD PLAN · SAVED' : `DOSR-AI · FILE · ${p.date}`}
+        </Text>
+        <ShutterMark size={18} lit={6} />
+      </View>
+      {p.food ? (
+        <>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 8, marginTop: 6 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: 17, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.3, color: ink }} numberOfLines={1}>
+              {p.phase}
+            </Text>
+            {!!p.chip && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, fontFamily: fonts.mono, color: colors.text }}>{p.chip}</Text>}
+          </View>
+          <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2, marginTop: 10 }}>
+            {kcal.map((k, i) => (k > 0 ? <View key={i} style={{ flex: k, backgroundColor: [MACRO.p, MACRO.c, MACRO.f][i] }} /> : null))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 12, marginTop: 7 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10.5, fontFamily: fonts.mono, color: ink }}>{Math.round(t.cal).toLocaleString()} cal</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10.5, fontFamily: fonts.mono, color: MACRO.p }}>P {Math.round(t.p)}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10.5, fontFamily: fonts.mono, color: MACRO.c }}>C {Math.round(t.c)}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10.5, fontFamily: fonts.mono, color: MACRO.f }}>F {Math.round(t.f)}</Text>
+          </View>
+        </>
+      ) : (
+        <>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 17, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.3, color: ink, marginTop: 6, marginBottom: 4, paddingRight: 70 }} numberOfLines={1}>
+            {p.name}
+          </Text>
+          {!!p.here && (
+            <View style={{ flexDirection: 'row', gap: 10, paddingVertical: 1, paddingRight: 64 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={key}>HERE FOR</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={val}>{p.here}</Text>
+            </View>
+          )}
+          {!!p.goal && (
+            <View style={{ flexDirection: 'row', gap: 10, paddingVertical: 1, paddingRight: 64 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={key}>GOAL</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={val}>{p.goal}</Text>
+            </View>
+          )}
+          {/* The DAY 1 stamp from the file screen, at rest. */}
+          <View style={{ position: 'absolute', right: 12, bottom: 12, borderWidth: 1.5, borderColor: colors.em, borderRadius: 6, paddingVertical: 3, paddingHorizontal: 7, transform: [{ rotate: '-8deg' }] }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10, letterSpacing: 1.4, fontFamily: fonts.mono, fontWeight: '700', color: colors.em }}>DAY 1</Text>
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+// The grouped list the trial flow uses: one surface, hairlines, the coach the only lit icon.
+function ProRows({ colors, tone, heading, rows, also }: { colors: Colors; tone: Tone; heading: string; rows: ProRow[]; also: string }) {
+  return (
+    <>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, fontFamily: fonts.medium, fontWeight: '500', color: tone.quiet, marginBottom: 10 }}>{heading}</Text>
+      <View style={{ backgroundColor: tone.surface, borderWidth: 1, borderColor: tone.hair, borderRadius: 18, overflow: 'hidden' }}>
+        {rows.map((r, i) => (
+          <View key={r.title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 16, borderTopWidth: i ? 1 : 0, borderTopColor: tone.hair }}>
+            <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: r.lit ? colors.emDim : tone.chip, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name={r.icon} size={18} color={r.lit ? colors.em : tone.body} strokeWidth={2} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 15, fontFamily: fonts.semibold, fontWeight: '600', color: tone.title, letterSpacing: -0.2 }}>{r.title}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, lineHeight: 18, fontFamily: fonts.regular, color: tone.body, marginTop: 2 }}>{r.line}</Text>
+            </View>
+          </View>
+        ))}
+      </View>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, lineHeight: 18, fontFamily: fonts.regular, color: tone.quiet, marginTop: 10, marginHorizontal: 2 }}>
+        {also}
+      </Text>
+    </>
+  );
+}
+
+// "Start on free": closing is safe and says so (his call 11-18). Same as ✕.
+function StartOnFree({ tone, onPress }: { tone: Tone; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={() => {
+        haptic('light');
+        onPress();
+      }}
+      hitSlop={8}
+      accessibilityRole="button"
+      style={{ alignSelf: 'center', minHeight: 44, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, fontFamily: fonts.medium, fontWeight: '500', color: tone.body }}>Start on free</Text>
+    </Pressable>
+  );
+}
+
+// Step 1 of the onboarding flow. "$0.00 today" sits in the lead so the safety
+// answer is above the fold; steps 2 and 3 are the shipped ones.
+function OnboardingStep({ colors, tone, enter, days, zero, onNext, onFree }: { colors: Colors; tone: Tone; enter: StepKit['enter']; days: number; zero: string; onNext: () => void; onFree: () => void }) {
+  const p = useOnboardingPlan();
+  return (
+    <>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 22, paddingBottom: 12, gap: 18 }} showsVerticalScrollIndicator={false}>
+        <Animated.View entering={enter(0)}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, fontFamily: fonts.medium, fontWeight: '500', color: colors.em, letterSpacing: 0.1 }}>
+            {p.food ? 'Your food plan is set' : 'Your plan is ready'}
+          </Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 31, lineHeight: 35, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -1, color: tone.title, marginTop: 6 }}>
+            Now run it with Pro.
+          </Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 15, lineHeight: 22, fontFamily: fonts.regular, color: tone.body, marginTop: 10, maxWidth: 320 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.semibold, fontWeight: '600', color: colors.em }}>{zero} today.</Text>
+            {` ${days} days free, and we remind you before it ends.`}
+          </Text>
+        </Animated.View>
+        <Animated.View entering={enter(110)}>
+          <OnboardingHero colors={colors} p={p} />
+        </Animated.View>
+        <Animated.View entering={enter(200)}>
+          <ProRows colors={colors} tone={tone} heading="What Pro adds to your plan" rows={p.rows} also={p.also} />
+        </Animated.View>
+      </ScrollView>
+      <CtaFoot colors={colors} tone={tone} label="Try it free" note="No payment due now. Cancel anytime." onPress={onNext}>
+        <StartOnFree tone={tone} onPress={onFree} />
+      </CtaFoot>
+    </>
+  );
+}
+
+// The sheet for someone whose trial is used up: same plan + rows, no trial words.
+function OnboardingTop({ colors, tone }: { colors: Colors; tone: Tone }) {
+  const p = useOnboardingPlan();
+  return (
+    <>
+      <OnboardingHero colors={colors} p={p} />
+      <View>
+        <ProRows colors={colors} tone={tone} heading="What Pro adds to your plan" rows={p.rows} also={p.also} />
+      </View>
+    </>
+  );
+}
+
 // Step 1, safety. "$0.00 due today" set as a statement, then the three things
 // Pro is bought for in one grouped list (coach first, the only lit icon).
 function TrialSafetyStep({ colors, tone, enter, days, zero, onNext }: { colors: Colors; tone: Tone; enter: StepKit['enter']; days: number; zero: string; onNext: () => void }) {
   const cut = zero.lastIndexOf('.');
   const whole = cut > 0 ? zero.slice(0, cut) : zero;
   const cents = cut > 0 ? zero.slice(cut) : '';
-  const rows: { icon: IconName; title: string; line: string; lit?: boolean }[] = [
+  const rows: ProRow[] = [
     { icon: 'msg', title: 'AI coach, all day', line: 'Your stack, meals and training. Up to 100 messages a day.', lit: true },
     { icon: 'cal', title: 'Every day of your history', line: 'Free keeps 30 days. Pro keeps all of it.' },
     { icon: 'droplet', title: 'Bloodwork', line: 'Log your draws and scan lab sheets in seconds.' },
@@ -840,23 +1081,7 @@ function TrialSafetyStep({ colors, tone, enter, days, zero, onNext }: { colors: 
           </View>
         </Animated.View>
         <Animated.View entering={enter(240)}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, fontFamily: fonts.medium, fontWeight: '500', color: tone.quiet, marginBottom: 10 }}>What you get</Text>
-          <View style={{ backgroundColor: tone.surface, borderWidth: 1, borderColor: tone.hair, borderRadius: 18, overflow: 'hidden' }}>
-            {rows.map((r, i) => (
-              <View key={r.title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 16, borderTopWidth: i ? 1 : 0, borderTopColor: tone.hair }}>
-                <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: r.lit ? colors.emDim : tone.chip, alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon name={r.icon} size={18} color={r.lit ? colors.em : tone.body} strokeWidth={2} />
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 15, fontFamily: fonts.semibold, fontWeight: '600', color: tone.title, letterSpacing: -0.2 }}>{r.title}</Text>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, lineHeight: 18, fontFamily: fonts.regular, color: tone.body, marginTop: 2 }}>{r.line}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, lineHeight: 18, fontFamily: fonts.regular, color: tone.quiet, marginTop: 10, marginHorizontal: 2 }}>
-            Also included: AI meal plans, unlimited stacks, accent colors and CSV export.
-          </Text>
+          <ProRows colors={colors} tone={tone} heading="What you get" rows={rows} also="Also included: AI meal plans, unlimited stacks, accent colors and CSV export." />
         </Animated.View>
       </ScrollView>
       <CtaFoot colors={colors} tone={tone} label="Try it free" note="No payment due now. Cancel anytime." onPress={onNext} />
