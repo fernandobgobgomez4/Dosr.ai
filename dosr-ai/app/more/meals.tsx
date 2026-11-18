@@ -217,7 +217,7 @@ export default function MealsScreen() {
                     accessibilityLabel={`${m.label}, ${when}, open plate`}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderLeftWidth: tint ? 6 : 2, borderLeftColor: tint ?? k.line, opacity: missed ? 0.55 : 1 }}
                   >
-                    {recipe ? <Sticker id="bowl" size={44} /> : <PlateMini target={m.target} width={48} />}
+                    {recipe ? <Sticker id="bowl" size={44} /> : <PlateMini target={n.hasTargets ? m.target : m.eaten} width={48} />}
                     <View style={{ flex: 1, gap: 3 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
                         <Text style={{ fontSize: 15, ...BOLD, color: k.white, flexShrink: 1 }} numberOfLines={1}>

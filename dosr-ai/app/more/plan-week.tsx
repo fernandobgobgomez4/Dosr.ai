@@ -328,7 +328,7 @@ export default function PlanWeekScreen() {
             else if (hasPost) notes.push('Protein right after the session.');
             if (d.eatOut) notes.push(`"Aim ~${fmtCal(openCal)}" is the calorie room left for the restaurant, so you know what to order.`);
             if (used.length) notes.push(`${[...new Set(used)].join(', ')} from your recipes.`);
-            if (!notes.length) notes.push(`Sized to ${fmtCal(dayCal(d))} cal across ${d.meals.length} meals.`);
+            if (!notes.length) notes.push(n.hasTargets ? `Sized to ${fmtCal(dayCal(d))} cal across ${d.meals.length} meals.` : `${fmtCal(dayCal(d))} cal across ${d.meals.length} meals.`);
             const regular = d.meals.filter((m) => m.kind === 'regular');
             const last = regular[regular.length - 1]?.id;
             return (
@@ -348,9 +348,11 @@ export default function PlanWeekScreen() {
                     </View>
                   </View>
                   <View style={{ flexDirection: 'row', gap: 6 }}>
-                    <IconBtn size={36} label={`Redo ${dayLong(d.date)}`} onPress={() => run(d.date)}>
-                      {busy === d.date ? <ShutterLoader size={16} /> : <Refresh size={14} color={k.white} />}
-                    </IconBtn>
+                    {n.hasTargets && (
+                      <IconBtn size={36} label={`Redo ${dayLong(d.date)}`} onPress={() => run(d.date)}>
+                        {busy === d.date ? <ShutterLoader size={16} /> : <Refresh size={14} color={k.white} />}
+                      </IconBtn>
+                    )}
                     <IconBtn size={36} name="edit" iconSize={14} label={`Edit ${dayLong(d.date)} on the plate`} onPress={() => router.push({ pathname: '/more/plate', params: { date: d.date } })} />
                   </View>
                 </View>

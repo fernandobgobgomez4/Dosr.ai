@@ -65,14 +65,16 @@ export default function PlateScreen() {
     const favs = n.allFoods.filter((f) => n.favorites.includes(f.id) && inMacro(f));
     const fills = fillSuggestions([...recent, ...favs, ...FOOD_DB.filter(inMacro)], sel, gapNow, recent.length);
     const out: TrayItem[] = fills.map((x) => ({ key: `fill-${x.f.id}`, food: x.f, servings: x.servings, fills: true }));
-    for (const f of [...recent, ...favs]) {
-      if (out.length >= 10) break;
+    // Without targets nothing "fills it": the tray still offers foods for this macro at a normal portion,
+    // so a new account keeps its one-drag log (11-18).
+    for (const f of n.hasTargets ? [...recent, ...favs] : [...recent, ...favs, ...FOOD_DB.filter(inMacro)]) {
+      if (out.length >= (n.hasTargets ? 10 : 6)) break;
       if (out.some((o) => o.food.id === f.id)) continue;
       out.push({ key: `food-${f.id}`, food: f, servings: portionMult(f) });
     }
     return out;
      
-  }, [sel, gapNow, n.recentFoods, n.allFoods, n.favorites]);
+  }, [sel, gapNow, n.recentFoods, n.allFoods, n.favorites, n.hasTargets]);
 
   // A swipe up on the bottom panel opens the food panel.
   const swipeUp = Gesture.Fling()
