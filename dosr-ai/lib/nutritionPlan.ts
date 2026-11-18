@@ -326,7 +326,8 @@ export function useNutrition(date = localDateStr()) {
     let nowIdx = -1;
     if (isToday) {
       // Without their own targets, a meal is open until something is logged to it (no made-up 85%).
-      const open = (m: (typeof list)[number]) => (hasTargets ? m.eaten.cal < m.target.cal * 0.85 : m.items.length === 0);
+      const own = (m: (typeof list)[number]) => m.items.some((i) => i.log.meal === m.id);
+      const open = (m: (typeof list)[number]) => (hasTargets ? m.eaten.cal < m.target.cal * 0.85 : !own(m));
       let lastDue = -1;
       list.forEach((m, i) => {
         if (toMinutes(m.time) <= nowMin + 60) lastDue = i;
@@ -336,7 +337,7 @@ export function useNutrition(date = localDateStr()) {
     return list.map((m, i) => ({
       ...m,
       status:
-        (hasTargets ? m.target.cal > 0 && m.eaten.cal >= m.target.cal * 0.85 : m.items.length > 0)
+        (hasTargets ? m.target.cal > 0 && m.eaten.cal >= m.target.cal * 0.85 : m.items.some((i) => i.log.meal === m.id))
           ? 'done'
           : i === nowIdx
             ? 'now'

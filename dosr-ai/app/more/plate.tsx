@@ -36,7 +36,7 @@ export default function PlateScreen() {
   const [mealId, setMealId] = useState(params.meal ?? (n.meals.find((m) => m.status === 'now') ?? n.meals[0])?.id);
   const meal = n.meals.find((m) => m.id === mealId) ?? n.meals[0];
   const [sel, setSel] = useState<Macro>(() => {
-    if (!meal) return 'p';
+    if (!meal || !n.hasTargets) return 'p';
     return MACROS.map((m) => ({ k: m.k, g: meal.target[m.k] - meal.eaten[m.k] })).sort((a, b) => b.g - a.g)[0].k;
   });
   const [sheet, setSheet] = useState<'food' | 'scan' | 'meals' | 'options' | null>(null);
@@ -57,7 +57,8 @@ export default function PlateScreen() {
   const drop = usePlateDrop((f, s) => add(f, s));
 
   // The tray: what fills the selected macro (sized), then recent and favorite foods in it.
-  const gapNow = meal ? meal.target[sel] - meal.eaten[sel] : 0;
+  // No gap to fill without their own targets (no "fills it" sized to a made-up number; 11-18).
+  const gapNow = meal && n.hasTargets ? meal.target[sel] - meal.eaten[sel] : 0;
   const tray: TrayItem[] = useMemo(() => {
     const inMacro = (f: Food) => dominantMacro(f) === sel && f[sel] > 0;
     const recent = n.recentFoods.filter(inMacro);

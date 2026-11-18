@@ -150,7 +150,7 @@ export default function WeekScreen() {
   const weekTotal = totalDays ? Math.max(weekNo, Math.ceil(totalDays / 7)) : null;
   const T = n.hasTargets; // their own targets (11-18): without them, no target line, pace or red days
   const phaseName = !T ? 'No plan yet' : plan.mode === 'own' ? 'Your own numbers' : phase?.l ?? 'Plan';
-  const sub = isThisWeek ? `${phaseName} · ${weekTotal ? `week ${weekNo} of ${weekTotal}` : `week ${weekNo}`}` : `${shortDate(days[0])} – ${shortDate(days[6])}`;
+  const sub = isThisWeek ? (!T ? phaseName : `${phaseName} · ${weekTotal ? `week ${weekNo} of ${weekTotal}` : `week ${weekNo}`}`) : `${shortDate(days[0])} – ${shortDate(days[6])}`;
 
   // ── Average so far + pace pill ──
   const eatenDays = week.filter((d) => d.when !== 'future' && d.hasLogs);
@@ -186,7 +186,7 @@ export default function WeekScreen() {
   const nowId = (() => {
     if (!selected.isToday) return null;
     const list = selected.meals;
-    const done = (id: string) => (T ? (selected.perMeal[id]?.cal ?? 0) > 0 && (selected.eatenBy[id]?.cal ?? 0) >= (selected.perMeal[id]?.cal ?? 0) * 0.85 : (selected.eatenBy[id]?.cal ?? 0) > 0);
+    const done = (id: string) => (T ? (selected.perMeal[id]?.cal ?? 0) > 0 && (selected.eatenBy[id]?.cal ?? 0) >= (selected.perMeal[id]?.cal ?? 0) * 0.85 : selected.eatenBy[id] != null);
     const i = list.findIndex((m) => !done(m.id) && toMinutes(m.time) <= nowMin + 60);
     const j = i === -1 ? list.findIndex((m) => !done(m.id)) : i;
     return j === -1 ? null : list[j].id;
@@ -224,7 +224,7 @@ export default function WeekScreen() {
             </View>}
           </View>
 
-          <Svg width="100%" height={CH} viewBox={`0 0 ${CW} ${CH}`} accessibilityLabel="Seven columns, one per day, height is calories against the target line">
+          <Svg width="100%" height={CH} viewBox={`0 0 ${CW} ${CH}`} accessibilityLabel={T ? 'Seven columns, one per day, height is calories against the target line' : 'Seven columns, one per day, height is calories eaten'}>
             {/* target line: only their own */}
             {T && (
               <>
@@ -313,7 +313,7 @@ export default function WeekScreen() {
             })}
           </Svg>
           <Hint>
-            Tap a day · solid = eaten · dashed = planned · <Text style={{ color: A.red }}>red</Text> = over
+            Tap a day · solid = eaten · dashed = planned{T && <> · <Text style={{ color: A.red }}>red</Text> = over</>}
           </Hint>
         </Card>
 
@@ -344,7 +344,7 @@ export default function WeekScreen() {
           <View style={{ flexDirection: 'row', gap: 6 }}>
             {selected.meals.map((m) => {
               const target = selected.perMeal[m.id]?.cal ?? 0;
-              const done = selected.when !== 'future' && (T ? target > 0 && (selected.eatenBy[m.id]?.cal ?? 0) >= target * 0.85 : (selected.eatenBy[m.id]?.cal ?? 0) > 0);
+              const done = selected.when !== 'future' && (T ? target > 0 && (selected.eatenBy[m.id]?.cal ?? 0) >= target * 0.85 : selected.eatenBy[m.id] != null);
               const now = m.id === nowId;
               const planned = selected.when === 'future' && (selected.plannedBy[m.id]?.cal ?? 0) > 0;
               const lit = now || planned;

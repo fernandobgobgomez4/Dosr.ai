@@ -130,7 +130,8 @@ export default function PlanWeekScreen() {
   const range = sorted.length ? (sorted.length === 1 ? dayShort(sorted[0]) : `${dayShort(sorted[0])} – ${dayShort(sorted[sorted.length - 1])}`) : 'No days';
   const training = n.plan.training;
   const trainingDays = sorted.filter((d) => training && training.days.includes(new Date(d + 'T12:00:00').getDay()));
-  const eatOutOn = eatOut && sorted.length > 0;
+  // Eating out leaves a dinner BUDGET open: only with their own targets (11-18).
+  const eatOutOn = eatOut && sorted.length > 0 && n.hasTargets;
   const eatOutDate = eatOutOn ? (eatOutDay && sorted.includes(eatOutDay) ? eatOutDay : sorted[0]) : null;
 
   // Each day's meals and targets, the way Today works them out; a training day the
@@ -196,7 +197,7 @@ export default function PlanWeekScreen() {
   const run = async (only?: string) => {
     // Plates are sized to THEIR targets: without them, the plan comes first (11-18). Repeat / copy only
     // paste days already logged, so they don't need targets.
-    if (!n.hasTargets && how === 'build') {
+    if (!n.hasTargets && (only || how === 'build')) {
       router.push('/more/nutrition-onboarding');
       return;
     }
@@ -434,14 +435,14 @@ export default function PlanWeekScreen() {
       on: !trainingOff.includes(d),
       onToggle: () => setTrainingOff((xs) => (xs.includes(d) ? xs.filter((x) => x !== d) : [...xs, d])),
     })),
-    {
+    ...(n.hasTargets ? [{
       id: 'eatout',
       dot: A.amber,
       title: 'Eating out one night',
       sub: 'leave dinner open, plan the rest around it',
       on: eatOut,
       onToggle: () => setEatOut((v) => !v),
-    },
+    }] : []),
     ...custom.map((c, i) => ({
       id: `c-${i}`,
       dot: k.white,
