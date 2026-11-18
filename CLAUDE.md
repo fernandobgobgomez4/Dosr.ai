@@ -60,8 +60,11 @@ These bind every session, subagent and Faro crew. If you can't meet one, stop an
    another component (a new type every render = remount = scroll lost), stable keys, no state lifted so
     high that a parent remounts the screen. Check: scroll down, tap a stepper, the scroll stays.
 11. **Verify before handoff** (Fernando 11-17). Finished work goes through a separate verifier agent
-    (tsc/eslint, this gate, an overlap/alignment pass on the real screens, the diff against the ask)
-    before commit/push/"done". Report what it found and what was fixed.
+    before commit/push/"done". Report what it found and what was fixed. It has two halves, never
+    improvise either: `node scripts/gate.mjs <base>` (tsc, eslint on changed files, pattern checks on
+    added lines; exit 2 = the gate didn't run = not a pass) and the `dosr-verifier` agent
+    (`~/.claude/agents/dosr-verifier.md`: give it the folder, the base and Fernando's ask in his words).
+    Canary-tested 11-18: caught 8/8 planted defects plus 2 unplanted ones.
 12. **Nothing pops up mid-workout.** While a Gym Mode workout is live (`lib/gymSession` useGym), automatic
     sheets, celebrations and paywalls wait until it ends.
 
