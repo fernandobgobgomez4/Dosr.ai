@@ -228,7 +228,7 @@ export default function NutritionToday() {
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <View style={{ gap: 2, flexShrink: 1 }}>
                   <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>
-                    {allDone ? 'Done' : up.status === 'now' ? 'Now' : 'Up next'} · {timeLabel(up.time)}
+                    {allDone ? 'Done' : up.status === 'now' ? 'Now' : up.status === 'done' ? 'Last meal' : 'Up next'} · {timeLabel(up.time)}
                   </Text>
                   <Text style={{ fontSize: 20, ...BOLD, color: k.white, letterSpacing: -0.5 }} numberOfLines={1}>
                     {up.label}
