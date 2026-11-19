@@ -318,27 +318,38 @@ function RootPaywall() {
 // The 2.5 s wait lets RevenueCat finish logging the new account in (entitlementsKnown
 // can still describe the pre-login customer); presentPaywall re-checks Pro when it fires.
 function OnboardingVerifyOffer() {
-  const { session } = useSession();
+  const { session, profileReady } = useSession();
   const { entitlementsKnown } = useRevenueCat();
   const pathname = usePathname();
-  const { verifyPending, offer } = useOnboardingPaywall();
+  const { verifyPending, offer, defer } = useOnboardingPaywall();
   const router = useRouter();
   const [firstStep, setFirstStep, firstStepHydrated] = usePendingFirstStep();
   const onHome = pathname === '/';
-  // The first-step card they tapped before confirming opens first (audit 11-18 #5); the
-  // Pro sheet then waits for the next time they're back on Home.
+  // After a first step opens, the Pro sheet waits until they LEAVE Home and come back:
+  // 'sent' -> (left Home) 'away' -> (back on Home) cleared. Declared before the offer
+  // effect so it updates first in the same commit.
+  const hold = useRef<'sent' | 'away' | null>(null);
   useEffect(() => {
-    if (!firstStepHydrated || !firstStep || !session || !onHome) return;
+    if (hold.current === 'sent' && !onHome) hold.current = 'away';
+    else if (hold.current === 'away' && onHome) hold.current = null;
+  }, [onHome]);
+  // The first-step card they tapped before confirming opens first (audit 11-18 #5). Waits
+  // for the profile pull, so StartupGate's own routing can't replace it.
+  useEffect(() => {
+    if (!firstStepHydrated || !firstStep || !session || !profileReady || !onHome) return;
+    hold.current = 'sent';
     setFirstStep('');
     try {
       const to = JSON.parse(firstStep) as Parameters<typeof router.push>[0];
+      // The food builder offers Pro when it saves, as it does for everyone else.
+      if (to === '/more/nutrition-onboarding') defer();
       setTimeout(() => router.push(to), 60);
     } catch {
-      // a bad value is dropped, never retried
+      hold.current = null; // a bad value is dropped, never retried
     }
-  }, [firstStepHydrated, firstStep, session, onHome, setFirstStep, router]);
+  }, [firstStepHydrated, firstStep, session, profileReady, onHome, setFirstStep, router, defer]);
   useEffect(() => {
-    if (!firstStepHydrated || firstStep) return;
+    if (!firstStepHydrated || firstStep || hold.current) return;
     if (verifyPending && session && entitlementsKnown && onHome) offer(2500);
   }, [firstStepHydrated, firstStep, verifyPending, session, entitlementsKnown, onHome, offer]);
   return null;

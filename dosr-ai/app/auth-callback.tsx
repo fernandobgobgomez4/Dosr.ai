@@ -13,9 +13,7 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeContext';
 import { useSession } from '../lib/SessionContext';
 import { useLastAuthLink, usePendingEmail } from '../lib/pendingEmail';
-import * as Linking from 'expo-linking';
 import { DosrLogo } from '../components/Brand';
-import { urlHasAuthError } from '../lib/authDeepLink';
 import { fonts } from '../lib/theme';
 
 // Give createSessionFromUrl plenty of room to finish. If nothing arrives
@@ -36,7 +34,7 @@ const CONFIRMED_DWELL_MS = 1600;
 export default function AuthCallback() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { session, recoveryPending, emailConfirmed } = useSession();
+  const { session, recoveryPending, emailConfirmed, authLinkFailed } = useSession();
   const [pendingEmail, , pendingHydrated] = usePendingEmail();
   const [lastLink] = useLastAuthLink();
   // The expired link was a password reset: offer a new reset link, never a sign-up resend.
@@ -80,9 +78,9 @@ export default function AuthCallback() {
   }, [session, recoveryPending, showConfirmed, router]);
 
   // A link Supabase already marked as expired/used carries `error=` instead of tokens: say so
-  // now, not after 8 s of "Signing you in" (audit 11-18 #14).
-  const url = Linking.useURL();
-  const linkFailed = urlHasAuthError(url);
+  // now, not after 8 s of "Signing you in" (audit 11-18 #14). SessionContext reads every
+  // incoming link (cold and warm opens); a second useURL() here would miss warm ones.
+  const linkFailed = authLinkFailed;
   useEffect(() => {
     if (linkFailed) {
       setTimedOut(true);

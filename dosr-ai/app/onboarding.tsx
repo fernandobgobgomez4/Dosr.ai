@@ -14,6 +14,7 @@
 // nutritionGoals: Nutrition's own setup does that math.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePersistentState } from '../lib/storage';
+import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { MOTION } from '../lib/motion';
 import {
   Image,
@@ -193,7 +194,11 @@ export default function Onboarding() {
     height: string; weight: string; dayType: typeof dayType; direction: GoalDirection | null;
     extras: string[]; goalWeight: string; stack: string[]; plan: typeof plan; index: number;
   };
-  const [draft, setDraft, draftHydrated] = usePersistentState<Draft | null>('onboardingDraft', null);
+  // Per local user (lib/localUserId: same id before and after an email confirm), so a
+  // half-finished draft never restores into another account on this phone.
+  const { userId: localId, hydrated: localIdHydrated } = useLocalUserId();
+  const [draft, setDraft, draftHydrated0] = usePersistentState<Draft | null>(scopedKey('onboardingDraft', localId), null);
+  const draftHydrated = draftHydrated0 && localIdHydrated;
   const restored = useRef(false);
   useEffect(() => {
     if (!draftHydrated || restored.current) return;
@@ -205,7 +210,9 @@ export default function Onboarding() {
     setDirection(draft.direction ?? null); setExtras(draft.extras ?? []); setGoalWeight(draft.goalWeight ?? '');
     setStack(draft.stack ?? []); setPlan(draft.plan ?? null);
     // Stop one short of the finale: 'done' saves on arrival, so they confirm it themselves.
-    setIndex(Math.max(0, draft.index ?? 0));
+    const f = draft.focus ?? [];
+    const count = 5 + (f.includes('cmpd') ? 1 : 0) + (f.includes('food') ? 1 : 0) + 1; // = steps.length
+    setIndex(Math.max(0, Math.min(draft.index ?? 0, count - 2)));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on hydrate
   }, [draftHydrated]);
   const finished = useRef(false);
@@ -235,13 +242,18 @@ export default function Onboarding() {
   })();
   // Say which number is out of range instead of a Continue that just won't light (audit 11-18 #8).
   // Only once the field looks finished, so typing "1" on the way to "180" isn't scolded.
+  // "Out" = too big, or too small even with another digit typed ("15" lb may become 150).
+  const out = (v: string, min: number, max: number) => {
+    const n = +v;
+    return v.length > 0 && (n > max || (n < min && n * 10 > max));
+  };
   const bodyRange = (() => {
     if (step !== 'body') return '';
-    if (age.length >= 2 && (+age < 13 || +age > 100)) return 'Age should be between 13 and 100.';
-    if (metric ? height.length >= 3 : height.trim().length >= 2) {
-      if (heightCm === null) return metric ? 'Height should be between 120 and 230 cm.' : "Height should be between 3'0\" and 8'11\". Like 5'10 or 70 (inches).";
+    if (out(age, 13, 100)) return 'Age should be between 13 and 100.';
+    if (metric ? out(height, 120, 230) : height.trim().length >= 2 && heightCm === null) {
+      return metric ? 'Height should be between 120 and 230 cm.' : "Height should be between 3'0\" and 8'11\". Like 5'10 or 70 (inches).";
     }
-    if (weight.length >= 2 && weightKg === null) return metric ? 'Weight should be between 30 and 300 kg.' : 'Weight should be between 67 and 661 lb.';
+    if (metric ? out(weight, 30, 300) : out(weight, 67, 661)) return metric ? 'Weight should be between 30 and 300 kg.' : 'Weight should be between 67 and 661 lb.';
     return '';
   })();
   const ready = (() => {
