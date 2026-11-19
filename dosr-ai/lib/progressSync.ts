@@ -16,6 +16,7 @@
 // Replace-all on push for the three text collections (photos upsert instead);
 // pull returns null on a genuine error (network / RLS / missing table) so the
 // caller SKIPS pushing and never wipes the cloud.
+import { selectAll } from './selectAll';
 import { supabase } from './supabase';
 import { pushChanged, swapRows } from './syncRows';
 import { uploadImage } from './storageUploads';
@@ -70,7 +71,7 @@ function reviveSets(v: unknown): LiftSet[] {
 }
 
 export async function pullLiftSessions(userId: string): Promise<LiftSession[] | null> {
-  const { data, error } = await supabase.from('lift_sessions').select('*').eq('user_id', userId);
+  const { data, error } = await selectAll('lift_sessions', userId);
   if (error) {
     console.warn('[progressSync] lifts pull failed:', error.message);
     return null;
@@ -102,7 +103,7 @@ export async function pushLiftSessions(userId: string, sessions: LiftSession[], 
 
 // ── Custom exercises ──────────────────────────────────────────────────────────
 export async function pullCustomExercises(userId: string): Promise<CustomExercise[] | null> {
-  const { data, error } = await supabase.from('custom_exercises').select('*').eq('user_id', userId);
+  const { data, error } = await selectAll('custom_exercises', userId);
   if (error) {
     console.warn('[progressSync] exercises pull failed:', error.message);
     return null;
@@ -139,7 +140,7 @@ export async function pushCustomExercises(userId: string, exercises: CustomExerc
 // bare Storage path; the display layer mints signed URLs from it (see
 // storageUploads.getSignedImageUrl). Never mint URLs here.
 export async function pullProgressPhotos(userId: string): Promise<ProgressPhoto[] | null> {
-  const { data, error } = await supabase.from('progress_photos').select('*').eq('user_id', userId);
+  const { data, error } = await selectAll('progress_photos', userId);
   if (error) {
     console.warn('[progressSync] progress photos pull failed:', error.message);
     return null;
