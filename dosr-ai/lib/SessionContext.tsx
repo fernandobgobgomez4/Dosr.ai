@@ -259,7 +259,6 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [profileReady, setProfileReady] = useState(false);
   const [recoveryPending, setRecoveryPending] = useState(false);
-  const [authLinkFailed, setAuthLinkFailed] = useState(false);
   const clearRecoveryPending = () => setRecoveryPending(false);
 
   // Snapshot of the last synced profile (JSON). The push effect skips when the
@@ -362,9 +361,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // createSessionFromUrl then fires onAuthStateChange, which the effect above
   // picks up — so no extra session plumbing is needed here.
   const incomingUrl = Linking.useURL();
+  // Worked out in render, so it changes in the same render as the link (an effect left the
+  // last link's error up for one render, and /auth-callback read it on a good link).
+  const authLinkFailed = useMemo(() => urlHasAuthError(incomingUrl), [incomingUrl]);
   useEffect(() => {
     if (!incomingUrl) return;
-    setAuthLinkFailed(urlHasAuthError(incomingUrl));
     createSessionFromUrl(incomingUrl)
       .then((result) => {
         if (result?.type === 'recovery') setRecoveryPending(true);
