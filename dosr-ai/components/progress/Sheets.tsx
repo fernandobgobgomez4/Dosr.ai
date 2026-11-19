@@ -18,6 +18,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { fonts, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
+import { deleteProgressPhotoCloud } from '../../lib/progressSync';
 import { localDateStr } from '../../lib/dates';
 import { useWinFeedback } from '../winFeedback';
 import { FEEL_LABEL, SIGNAL_INFO, type SignalId, BLADE_BLURB } from '../../lib/progress/copy';
@@ -116,7 +117,7 @@ function PrimaryBtn({ label, on, onPress }: { label: string; on: boolean; onPres
 /** The weekly check-in: weight, waist, photo, feel. 30 seconds. */
 export function CheckInSheet({ last, onSave, onClose }: { last?: CheckIn; onSave: (c: Omit<CheckIn, 'date'>) => void; onClose: () => void }) {
   const { colors } = useTheme();
-  const { unitSystem, weights, setProgressPhotos } = useAppData();
+  const { unitSystem, weights, progressPhotos, setProgressPhotos } = useAppData();
   const saveWeight = useSaveWeight();
   const win = useWinFeedback();
   const imp = unitSystem === 'imperial';
@@ -124,6 +125,15 @@ export function CheckInSheet({ last, onSave, onClose }: { last?: CheckIn; onSave
   const [waist, setWaist] = useState('');
   const [feel, setFeel] = useState<Feel | null>(null);
   const [photoId, setPhotoId] = useState<string | null>(null);
+  // Undo here is final (no 5 s window): drop the local file and the cloud copy too, or the
+  // next pull brings the photo back (11-19).
+  const undoPhoto = (id: string) => {
+    const p = progressPhotos.find((x) => x.id === id);
+    setProgressPhotos((prev) => prev.filter((x) => x.id !== id));
+    if (!p) return;
+    if (p.dataUrl.startsWith('file://')) FileSystem.deleteAsync(p.dataUrl, { idempotent: true }).catch(() => {});
+    void deleteProgressPhotoCloud(p);
+  };
   const today = localDateStr();
   const lastKg = weights.length ? weights[weights.length - 1].kg : null;
 
@@ -165,7 +175,7 @@ export function CheckInSheet({ last, onSave, onClose }: { last?: CheckIn; onSave
       {photoId ? (
         <View style={[s.row, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}>
           <Text style={{ color: colors.emHi, fontFamily: fonts.semibold, fontSize: 13, flex: 1 }}>Photo added to your time-lapse</Text>
-          <Pressable onPress={() => { const id = photoId; setProgressPhotos((prev) => prev.filter((p) => p.id !== id)); setPhotoId(null); }} hitSlop={8}><Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: 12 }}>Undo</Text></Pressable>
+          <Pressable onPress={() => { const id = photoId; undoPhoto(id); setPhotoId(null); }} hitSlop={8}><Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: 12 }}>Undo</Text></Pressable>
         </View>
       ) : (
         <View style={{ flexDirection: 'row', gap: 8 }}>
