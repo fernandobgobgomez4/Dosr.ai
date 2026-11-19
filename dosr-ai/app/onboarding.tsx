@@ -13,6 +13,7 @@
 // custom compound, and the rest (lib/profile.ts). It no longer writes
 // nutritionGoals: Nutrition's own setup does that math.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePersistentState } from '../lib/storage';
 import { MOTION } from '../lib/motion';
 import {
   Image,
@@ -44,7 +45,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { useAppData } from '../lib/AppDataContext';
 import { useOnboarded } from '../lib/onboardingFlag';
 import { useSession } from '../lib/SessionContext';
-import { usePendingEmail } from '../lib/pendingEmail';
+import { usePendingEmail, usePendingFirstStep } from '../lib/pendingEmail';
 import { useProfile, type GoalDirection, type Pillar } from '../lib/profile';
 import { TEXT_RULES, applyRule, type TextRule } from '../lib/textRules';
 import { LIBRARY } from '../lib/compounds';
@@ -110,9 +111,15 @@ function activityOf(dayType: string | null, days: number): ActivityId {
   return (['sedentary', 'light', 'moderate', 'active', 'athlete'] as const)[Math.min(score, 4)];
 }
 
-/** "5'10", 5'10", "5 10" or "5" → cm. */
+/** "5'10", 5'10", "5 10", "510" or "5" → cm; "70" (digits only, two of them) = 70 inches. */
 function imperialToCm(v: string): number | null {
-  const m = v.match(/^\s*(\d)\D*(\d{1,2})?/);
+  const t = v.trim();
+  // Two bare digits read as feet + inches made "70" = 7'0" (213 cm). It means inches.
+  if (/^\d{2}$/.test(t)) {
+    const inch = +t;
+    return inch >= 36 && inch <= 107 ? Math.round(inch * 2.54) : null;
+  }
+  const m = t.match(/^(\d)\D*(\d{1,2})?/);
   if (!m) return null;
   const ft = +m[1];
   const inch = m[2] ? +m[2] : 0;
@@ -133,6 +140,7 @@ export default function Onboarding() {
   const { setOnboarded } = useOnboarded();
   const { session } = useSession();
   const [pendingEmail] = usePendingEmail();
+  const [, setPendingFirstStep] = usePendingFirstStep();
   const proOffer = useOnboardingPaywall();
   const [, setProfile] = useProfile();
   const metric = unitSystem === 'metric';
@@ -174,6 +182,41 @@ export default function Onboarding() {
   }, [focus]);
   const [index, setIndex] = useState(0);
   const step = steps[Math.min(index, steps.length - 1)];
+
+  // ── Draft (audit 11-18 #9) ───────────────────────────────────────────────
+  // The answers so far live on disk, so a killed app, a phone call or a trip to Mail to
+  // confirm doesn't send them back to question one. Restored once, on the first hydrated
+  // render; cleared when onboarding saves. The finale ('done') is never restored into.
+  type Draft = {
+    name: string; focus: Pillar[]; level: Partial<Record<Pillar, 0 | 1 | 2>>; days: number[];
+    trainsAt: typeof trainsAt; avoid: string[]; mixes: typeof mixes; sex: typeof sex; age: string;
+    height: string; weight: string; dayType: typeof dayType; direction: GoalDirection | null;
+    extras: string[]; goalWeight: string; stack: string[]; plan: typeof plan; index: number;
+  };
+  const [draft, setDraft, draftHydrated] = usePersistentState<Draft | null>('onboardingDraft', null);
+  const restored = useRef(false);
+  useEffect(() => {
+    if (!draftHydrated || restored.current) return;
+    restored.current = true;
+    if (!draft) return;
+    setName(draft.name || name); setFocus(draft.focus ?? []); setLevel(draft.level ?? {}); setDays(draft.days ?? []);
+    setTrainsAt(draft.trainsAt ?? null); setAvoid(draft.avoid ?? []); setMixes(draft.mixes ?? null); setSex(draft.sex ?? null);
+    setAge(draft.age ?? ''); setHeight(draft.height ?? ''); setWeight(draft.weight ?? ''); setDayType(draft.dayType ?? null);
+    setDirection(draft.direction ?? null); setExtras(draft.extras ?? []); setGoalWeight(draft.goalWeight ?? '');
+    setStack(draft.stack ?? []); setPlan(draft.plan ?? null);
+    // Stop one short of the finale: 'done' saves on arrival, so they confirm it themselves.
+    setIndex(Math.max(0, draft.index ?? 0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on hydrate
+  }, [draftHydrated]);
+  const finished = useRef(false);
+  useEffect(() => {
+    if (!restored.current || finished.current || step === 'done') return;
+    setDraft({
+      name, focus, level, days, trainsAt, avoid, mixes, sex, age, height, weight, dayType,
+      direction, extras, goalWeight, stack, plan, index,
+    });
+  }, [name, focus, level, days, trainsAt, avoid, mixes, sex, age, height, weight, dayType,
+    direction, extras, goalWeight, stack, plan, index, step, setDraft]);
   // Funnel: which screen people reach (step name + position only, never an answer).
   useEffect(() => {
     if (step === 'done') track('onboarding_done');
@@ -189,6 +232,17 @@ export default function Onboarding() {
     if (!n) return null;
     const kg = metric ? n : n / 2.205;
     return kg >= 30 && kg <= 300 ? Math.round(kg) : null;
+  })();
+  // Say which number is out of range instead of a Continue that just won't light (audit 11-18 #8).
+  // Only once the field looks finished, so typing "1" on the way to "180" isn't scolded.
+  const bodyRange = (() => {
+    if (step !== 'body') return '';
+    if (age.length >= 2 && (+age < 13 || +age > 100)) return 'Age should be between 13 and 100.';
+    if (metric ? height.length >= 3 : height.trim().length >= 2) {
+      if (heightCm === null) return metric ? 'Height should be between 120 and 230 cm.' : "Height should be between 3'0\" and 8'11\". Like 5'10 or 70 (inches).";
+    }
+    if (weight.length >= 2 && weightKg === null) return metric ? 'Weight should be between 30 and 300 kg.' : 'Weight should be between 67 and 661 lb.';
+    return '';
   })();
   const ready = (() => {
     switch (step) {
@@ -258,6 +312,8 @@ export default function Onboarding() {
   const save = useCallback(() => {
     if (saved.current) return;
     saved.current = true;
+    finished.current = true;
+    setDraft(null);
     if (name.trim()) {
       setUserName(name.trim());
       // Sign-up no longer asks a nickname (11-05); the name they give here is it.
@@ -297,7 +353,7 @@ export default function Onboarding() {
       });
     }
   }, [name, sex, heightCm, weightKg, age, dayType, days, direction, goalWeight, metric, focus, level, trainsAt, avoid,
-    mixes, extras, stack, protocols, customCompounds, nickname, setNickname, setUserName, setDemographics, setProfile, addCustomCompound, addProtocol]);
+    mixes, extras, stack, protocols, customCompounds, nickname, setNickname, setUserName, setDemographics, setProfile, addCustomCompound, addProtocol, setDraft]);
 
   const go = (i: number) => {
     setQuip('');
@@ -313,6 +369,8 @@ export default function Onboarding() {
     haptic('light');
     setOnboarded(true);
     if (!session && pendingEmail) {
+      // Keep where they were headed: it opens on their first Home after confirming (audit #5).
+      setPendingFirstStep(to ? JSON.stringify(to) : '');
       router.replace('/verify-email');
       return;
     }
@@ -328,8 +386,12 @@ export default function Onboarding() {
   const endFinale = useCallback(() => setFinale(false), []);
 
   const order: Pillar[] = focus.length ? focus : ['lift'];
+  // They chose "Build it now": the builder IS the first step, so the card can't route around
+  // it (audit 11-18 #5). The card then does exactly what the main button does.
   const first: { title: string; sub: string; to: Route } =
-    order[0] === 'lift'
+    plan === 'now'
+      ? { title: 'Build your food plan', sub: 'About two minutes: meals, water, then your targets', to: '/more/nutrition-onboarding' }
+      : order[0] === 'lift'
       ? {
           title: 'Open your first lift in 3D',
           sub: `${trainsAt === 'home' ? 'Goblet Squat' : 'Back Squat'} · watch it, then log a set`,
@@ -568,7 +630,7 @@ export default function Onboarding() {
             {label('Outside the gym, your day is mostly')}
             {seg(DAY_TYPES, dayType, setDayType)}
             {dayType ? <Text style={[s.quip, { color: colors.em }]}>activity → {activityOf(dayType, days.length)}</Text> : null}
-            {note(hint || 'No calorie number here on purpose. Nutrition does that math when the plan is built.', !!hint)}
+            {note(hint || bodyRange || 'No calorie number here on purpose. Nutrition does that math when the plan is built.', !!(hint || bodyRange))}
           </>
         );
       }
@@ -757,7 +819,7 @@ export default function Onboarding() {
     const rows = [
       ['Here for', order.map((f) => PILLARS.find((p) => p.id === f)?.l).join(' · ')],
       days.length ? ['Trains', `${days.length}×/wk${trainsAt ? ` · ${trainsAt}` : ''}`] : null,
-      sex ? ['Body', `${sex === 'male' ? 'Male' : 'Female'} · ${age} · ${height}${metric ? ' cm' : ''} · ${weight} ${unit}`] : null,
+      sex ? ['Body', `${sex === 'male' ? 'Male' : 'Female'} · ${age} · ${height}${metric ? ' cm' : /^\d{2}$/.test(height.trim()) ? ' in' : ''} · ${weight} ${unit}`] : null,
       dir ? ['Goal', `${dir}${+goalWeight ? ` → ${goalWeight} ${unit}` : ''}${extras.length ? ` + ${extras.join(', ').toLowerCase()}` : ''}`] : null,
       focus.includes('cmpd') ? ['Stack', stack.length ? stack.join(', ') : 'empty for now'] : null,
     ].filter(Boolean) as [string, string][];
@@ -789,7 +851,7 @@ export default function Onboarding() {
           </View>
         </Rise>
         <Reveal delay={base && base + 850}>
-          <Pressable onPress={() => leave(first.to)} style={[s.next, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}>
+          <Pressable onPress={() => (plan === 'now' ? onCta() : leave(first.to))} style={[s.next, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}>
             <Text style={[s.label, { color: colors.em, marginBottom: 2 }]}>Your first step · day 1 of 7</Text>
             <Text style={[s.optTitle, { color: colors.white }]}>{first.title} ›</Text>
             <Text style={[s.optSub, { color: colors.mutedHi }]}>{first.sub}</Text>

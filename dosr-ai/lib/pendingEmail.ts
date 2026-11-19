@@ -28,6 +28,13 @@ export function useLastAuthLink() {
   return usePersistentState<'recovery' | 'signup' | ''>('lastAuthLink', '');
 }
 
+// The "first step" card an email sign-up tapped before confirming (audit 11-18 #5): JSON of
+// the route, '' = none. They go to /verify-email first; app/_layout.tsx opens it on their
+// first Home with a session, then clears it.
+export function usePendingFirstStep() {
+  return usePersistentState<string>('pendingFirstStep', '');
+}
+
 export function usePendingEmail() {
   return usePersistentState<string>('pendingEmail', '');
 }

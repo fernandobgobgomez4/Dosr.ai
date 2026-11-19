@@ -13,7 +13,9 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeContext';
 import { useSession } from '../lib/SessionContext';
 import { useLastAuthLink, usePendingEmail } from '../lib/pendingEmail';
+import * as Linking from 'expo-linking';
 import { DosrLogo } from '../components/Brand';
+import { urlHasAuthError } from '../lib/authDeepLink';
 import { fonts } from '../lib/theme';
 
 // Give createSessionFromUrl plenty of room to finish. If nothing arrives
@@ -77,10 +79,18 @@ export default function AuthCallback() {
     // re-runs, clears this timeout, and routes to /reset-password instead.
   }, [session, recoveryPending, showConfirmed, router]);
 
+  // A link Supabase already marked as expired/used carries `error=` instead of tokens: say so
+  // now, not after 8 s of "Signing you in" (audit 11-18 #14).
+  const url = Linking.useURL();
+  const linkFailed = urlHasAuthError(url);
   useEffect(() => {
+    if (linkFailed) {
+      setTimedOut(true);
+      return;
+    }
     const t = setTimeout(() => setTimedOut(true), TIMEOUT_MS);
     return () => clearTimeout(t);
-  }, []);
+  }, [linkFailed]);
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]}>

@@ -14,6 +14,7 @@ import { RevenueCatProvider, useRevenueCat } from '../lib/RevenueCatContext';
 import { useOnboardingPaywall } from '../lib/useOnboardingPaywall';
 import { DialogHost, UndoHost } from '../components/AppDialogs';
 import { usePersistentState } from '../lib/storage';
+import { usePendingFirstStep } from '../lib/pendingEmail';
 import { useOnboarded, usePendingSignupUserId } from '../lib/onboardingFlag';
 import { useLegacyDataMigration } from '../lib/dataMigration';
 import {
@@ -321,10 +322,25 @@ function OnboardingVerifyOffer() {
   const { entitlementsKnown } = useRevenueCat();
   const pathname = usePathname();
   const { verifyPending, offer } = useOnboardingPaywall();
+  const router = useRouter();
+  const [firstStep, setFirstStep, firstStepHydrated] = usePendingFirstStep();
   const onHome = pathname === '/';
+  // The first-step card they tapped before confirming opens first (audit 11-18 #5); the
+  // Pro sheet then waits for the next time they're back on Home.
   useEffect(() => {
+    if (!firstStepHydrated || !firstStep || !session || !onHome) return;
+    setFirstStep('');
+    try {
+      const to = JSON.parse(firstStep) as Parameters<typeof router.push>[0];
+      setTimeout(() => router.push(to), 60);
+    } catch {
+      // a bad value is dropped, never retried
+    }
+  }, [firstStepHydrated, firstStep, session, onHome, setFirstStep, router]);
+  useEffect(() => {
+    if (!firstStepHydrated || firstStep) return;
     if (verifyPending && session && entitlementsKnown && onHome) offer(2500);
-  }, [verifyPending, session, entitlementsKnown, onHome, offer]);
+  }, [firstStepHydrated, firstStep, verifyPending, session, entitlementsKnown, onHome, offer]);
   return null;
 }
 
