@@ -686,7 +686,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         const merged = three.merged.map((m) => ahead.get(m.id) ?? m);
         keepLiftBase = three.keepBase;
         // Rows ahead must still go up: snapshot = the cloud (known base) or '' (unknown).
-        snapshot = ahead.size ? (seen && three.keepBase ? JSON.stringify(cloud) : '') : three.snap;
+        // On a bad read: the merge's own snapshot minus the ahead rows, so only they go up.
+        snapshot = !ahead.size
+          ? three.snap
+          : !seen
+            ? ''
+            : three.keepBase
+              ? JSON.stringify(cloud)
+              : JSON.stringify((JSON.parse(three.snap) as L[]).filter((x) => !ahead.has(x.id)));
         // Nothing changed locally but rows are ahead: a new array re-runs the push so they upload.
         return changed(base, merged) ? merged : ahead.size ? [...base] : base;
       });

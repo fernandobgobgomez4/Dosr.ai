@@ -68,7 +68,8 @@ export function merge3Record<V>(base: Record<string, V> | undefined, cloud: Reco
 // uploads and deletes exactly the difference; or the merge itself when it already equals the
 // cloud (no push at all). `keepBase` false = don't record this pull as seen.
 //
-// A bad read is never a delete. Merged without deletes, nothing pushed, base kept as it was:
+// A bad read is never a delete. Merged without deletes, base kept as it was; the push sends
+// only rows new on this phone (never seen in the cloud), nothing else up and nothing deleted:
 //   - the phone is missing EVERY seen cloud row (its copy failed to load or was reset)
 //   - the cloud came back empty while this phone had seen rows
 //   - either side missing more than half of a list of over 20 seen rows
@@ -106,7 +107,10 @@ export function merge3Rows<T extends Row>(
     (goneThere > 20 && goneThere > local.length / 2);
   if (bad) {
     const merged = unionCloudWins(local, cloud);
-    return { merged, snap: JSON.stringify(merged), keepBase: false };
+    // The snapshot leaves out rows only this phone has and the cloud never had, so those
+    // upload; everything else already counts as confirmed (no re-upload, no delete).
+    const confirmed = merged.filter((m) => cloudIds.has(String(m.id)) || was.has(String(m.id)));
+    return { merged, snap: JSON.stringify(confirmed), keepBase: false };
   }
   const cById = new Map(cloud.map((x) => [String(x.id), x]));
   const merged = local
