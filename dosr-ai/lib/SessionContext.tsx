@@ -73,7 +73,7 @@ import {
   type NutritionV2,
   type WaterV2,
 } from './nutritionSync';
-import { merge3By, merge3Record, merge3Set, pick3 } from './merge3';
+import { merge3By, merge3Record, merge3Rows, merge3Set, pick3 } from './merge3';
 import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
 import { DEFAULT_PLAN as DEFAULT_NUTRITION_PLAN, NUTRITION_PLAN_KEY, type NutritionPlan } from './nutritionPlan';
@@ -142,43 +142,6 @@ const FOREGROUND_PULL_MIN_MS = 60_000;
 // wins on overlap (it's authoritative once synced); local-only rows are kept
 // and appended so a row created offline isn't lost when the cloud is read. The
 // local order is preserved to avoid reshuffling lists the UI renders.
-// Three-way merge (11-19). `seen` = the ids this phone last saw in the cloud for this list
-// (syncBase, kept on disk per account). With it, a row missing on one side can be read:
-//   on this phone, not in the cloud:  seen before -> deleted on another phone: drop it here;
-//                                     never seen  -> new on this phone: keep it (it uploads)
-//   in the cloud, not on this phone:  seen before -> deleted here, not yet pushed: leave it out
-//                                     never seen  -> new from another phone: add it
-// The returned snapshot is the cloud itself, so the next push uploads and deletes exactly the
-// difference. No `seen` yet (first pull after this update): the old two-way merge, which
-// never drops anything. Guard: a pull missing more than half of a sizeable list we'd seen
-// is treated as a bad read, not a mass delete, and nothing is dropped (both directions).
-function merge3<T extends { id: string | number }>(local: T[], cloud: T[], seen: string[] | undefined): { merged: T[]; snap: string } {
-  const cloudIds = new Set(cloud.map((x) => String(x.id)));
-  if (!seen) {
-    const merged = mergeById(local, cloud);
-    const localOnly = local.some((l) => !cloudIds.has(String(l.id)));
-    return { merged, snap: localOnly ? '' : JSON.stringify(merged) };
-  }
-  const was = new Set(seen);
-  const localIds = new Set(local.map((x) => String(x.id)));
-  const goneThere = local.filter((l) => !cloudIds.has(String(l.id)) && was.has(String(l.id))).length;
-  // The same guard the other way: this phone missing most of what the cloud has (local data
-  // lost or reset) must never read as "deleted here" and delete the cloud's rows.
-  const goneHere = cloud.filter((c) => !localIds.has(String(c.id)) && was.has(String(c.id))).length;
-  const badRead = (goneThere > 20 && goneThere > local.length / 2) || (goneHere > 20 && goneHere > cloud.length / 2);
-  if (badRead) {
-    console.warn('[sync] one side is missing most rows seen before; merging without deletes', goneThere, goneHere);
-    const merged = mergeById(local, cloud);
-    return { merged, snap: '' };
-  }
-  const cloudById = new Map(cloud.map((x) => [String(x.id), x]));
-  const merged = local
-    .filter((l) => cloudIds.has(String(l.id)) || !was.has(String(l.id)))
-    .map((l) => cloudById.get(String(l.id)) ?? l);
-  for (const c of cloud) if (!localIds.has(String(c.id)) && !was.has(String(c.id))) merged.push(c);
-  return { merged, snap: JSON.stringify(cloud) };
-}
-
 function mergeById<T extends { id: string | number }>(local: T[], cloud: T[]): T[] {
   const cloudById = new Map(cloud.map((x) => [x.id, x]));
   const localIds = new Set(local.map((x) => x.id));
@@ -425,9 +388,19 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // A ref, so the pull and push effects can call it without re-running on it.
   const setSyncBaseRef = useRef(setSyncBase);
   setSyncBaseRef.current = setSyncBase;
-  const noteBaseRef = useRef((list: string, items: { id: string | number }[]) =>
-    setSyncBaseRef.current((p) => ({ ...p, [list]: items.map((x) => String(x.id)) })),
-  );
+  // `owner` = the account the pull/push ran for: one still in flight across a sign-out must
+  // not write account A's ids into B's record. Unchanged ids skip the write.
+  const baseOwnerRef = useRef(userId);
+  baseOwnerRef.current = userId;
+  const noteBaseRef = useRef((list: string, items: { id: string | number }[], owner: string | null) => {
+    if (owner !== baseOwnerRef.current) return;
+    const ids = items.map((x) => String(x.id));
+    setSyncBaseRef.current((p) => {
+      const was = p[list];
+      if (was && was.length === ids.length && was.every((x, i) => x === ids[i])) return p;
+      return { ...p, [list]: ids };
+    });
+  });
   // Analytics knows the account by its random id only (lib/analytics.ts).
   useEffect(() => identifyUser(userId), [userId]);
 
@@ -600,22 +573,22 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!active || !cloud || !untouched('doses', doses)) return;
       // Three-way (11-19): what this phone last saw in the cloud tells "deleted on another
       // phone" from "new on this one" (merge3, syncBase).
-      const { merged, snap } = merge3(doses, cloud, syncBaseRef.current.doses);
+      const { merged, snap, keepBase } = merge3Rows(doses, cloud, syncBaseRef.current.doses);
       if (changed(doses, merged)) setDoses(merged);
       dosesSnapshotRef.current = snap;
-      noteBaseRef.current('doses', cloud);
+      if (keepBase) noteBaseRef.current('doses', cloud, userId);
       setDosesSyncReady(true);
     })();
     (async () => {
       if (!settled(protocolsSnapshotRef.current, protocols)) return;
       const cloud = await pullStacks(userId);
       if (!active || !cloud || !untouched('protocols', protocols)) return;
-      // Three-way (11-19): what this phone last saw in the cloud tells "deleted on another
-      // phone" from "new on this one" (merge3, syncBase).
-      const { merged, snap } = merge3(protocols, cloud, syncBaseRef.current.protocols);
+      // Not three-way: stacks push as a full replace (pushStacks), and a stack with no items
+      // has no cloud rows at all, so "missing from the cloud" can't mean "deleted" here.
+      const merged = mergeById(protocols, cloud);
       if (changed(protocols, merged)) setProtocols(merged);
-      protocolsSnapshotRef.current = snap;
-      noteBaseRef.current('protocols', cloud);
+      const localOnly = protocols.some((p) => !cloud.some((c) => c.id === p.id));
+      protocolsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
       setProtocolsSyncReady(true);
     })();
     (async () => {
@@ -624,10 +597,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!active || !cloud || !untouched('customCompounds', customCompounds)) return;
       // Three-way (11-19): what this phone last saw in the cloud tells "deleted on another
       // phone" from "new on this one" (merge3, syncBase).
-      const { merged, snap } = merge3(customCompounds, cloud, syncBaseRef.current.customCompounds);
+      const { merged, snap, keepBase } = merge3Rows(customCompounds, cloud, syncBaseRef.current.customCompounds);
       if (changed(customCompounds, merged)) setCustomCompounds(merged);
       customCompoundsSnapshotRef.current = snap;
-      noteBaseRef.current('customCompounds', cloud);
+      if (keepBase) noteBaseRef.current('customCompounds', cloud, userId);
       setCustomCompoundsSyncReady(true);
     })();
     (async () => {
@@ -636,10 +609,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!active || !cloud || !untouched('symptomEntries', symptomEntries)) return;
       // Three-way (11-19): what this phone last saw in the cloud tells "deleted on another
       // phone" from "new on this one" (merge3, syncBase).
-      const { merged, snap } = merge3(symptomEntries, cloud, syncBaseRef.current.symptomEntries);
+      const { merged, snap, keepBase } = merge3Rows(symptomEntries, cloud, syncBaseRef.current.symptomEntries);
       if (changed(symptomEntries, merged)) setSymptomEntries(merged);
       symptomEntriesSnapshotRef.current = snap;
-      noteBaseRef.current('symptomEntries', cloud);
+      if (keepBase) noteBaseRef.current('symptomEntries', cloud, userId);
       setSymptomEntriesSyncReady(true);
     })();
     (async () => {
@@ -648,10 +621,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!active || !cloud || !untouched('customSymptoms', customSymptoms)) return;
       // Three-way (11-19): what this phone last saw in the cloud tells "deleted on another
       // phone" from "new on this one" (merge3, syncBase).
-      const { merged, snap } = merge3(customSymptoms, cloud, syncBaseRef.current.customSymptoms);
+      const { merged, snap, keepBase } = merge3Rows(customSymptoms, cloud, syncBaseRef.current.customSymptoms);
       if (changed(customSymptoms, merged)) setCustomSymptoms(merged);
       customSymptomsSnapshotRef.current = snap;
-      noteBaseRef.current('customSymptoms', cloud);
+      if (keepBase) noteBaseRef.current('customSymptoms', cloud, userId);
       setCustomSymptomsSyncReady(true);
     })();
     (async () => {
@@ -704,20 +677,21 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         return !!c && (l.sets?.length ?? 0) > (c.sets?.length ?? 0);
       };
       let snapshot = '';
+      let keepLiftBase = true;
       setLiftSessions((base) => {
         const ahead = new Map(base.filter(localAhead).map((l) => [l.id, l]));
         // Three-way (11-19), as the other lists; rows ahead keep their local copy on top.
         const seen = syncBaseRef.current.liftSessions;
-        const three = merge3(base, cloud, seen);
+        const three = merge3Rows(base, cloud, seen);
         const merged = three.merged.map((m) => ahead.get(m.id) ?? m);
-        // Known base: the snapshot is the cloud, so the push uploads exactly what differs
-        // (rows ahead included). Unknown: the old rule, '' while anything must still go up.
-        snapshot = !seen && ahead.size ? '' : three.snap;
+        keepLiftBase = three.keepBase;
+        // Rows ahead must still go up: snapshot = the cloud (known base) or '' (unknown).
+        snapshot = ahead.size ? (seen && three.keepBase ? JSON.stringify(cloud) : '') : three.snap;
         // Nothing changed locally but rows are ahead: a new array re-runs the push so they upload.
         return changed(base, merged) ? merged : ahead.size ? [...base] : base;
       });
       liftSessionsSnapshotRef.current = snapshot;
-      noteBaseRef.current('liftSessions', cloud);
+      if (keepLiftBase) noteBaseRef.current('liftSessions', cloud, userId);
       setLiftSessionsSyncReady(true);
     })();
     (async () => {
@@ -726,10 +700,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!active || !cloud || !untouched('customExercises', customExercises)) return;
       // Three-way (11-19): what this phone last saw in the cloud tells "deleted on another
       // phone" from "new on this one" (merge3, syncBase).
-      const { merged, snap } = merge3(customExercises, cloud, syncBaseRef.current.customExercises);
+      const { merged, snap, keepBase } = merge3Rows(customExercises, cloud, syncBaseRef.current.customExercises);
       if (changed(customExercises, merged)) setCustomExercises(merged);
       customExercisesSnapshotRef.current = snap;
-      noteBaseRef.current('customExercises', cloud);
+      if (keepBase) noteBaseRef.current('customExercises', cloud, userId);
       setCustomExercisesSyncReady(true);
     })();
     (async () => {
@@ -738,10 +712,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!active || !cloud || !untouched('progressPhotos', progressPhotos)) return;
       // Three-way (11-19): what this phone last saw in the cloud tells "deleted on another
       // phone" from "new on this one" (merge3, syncBase).
-      const { merged, snap } = merge3(progressPhotos, cloud, syncBaseRef.current.progressPhotos);
+      const { merged, snap, keepBase } = merge3Rows(progressPhotos, cloud, syncBaseRef.current.progressPhotos);
       if (changed(progressPhotos, merged)) setProgressPhotos(merged);
       progressPhotosSnapshotRef.current = snap;
-      noteBaseRef.current('progressPhotos', cloud);
+      if (keepBase) noteBaseRef.current('progressPhotos', cloud, userId);
       setProgressPhotosSyncReady(true);
     })();
     (async () => {
@@ -750,10 +724,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!active || !cloud || !untouched('bloodworkDraws', bloodworkDraws)) return;
       // Three-way (11-19): what this phone last saw in the cloud tells "deleted on another
       // phone" from "new on this one" (merge3, syncBase).
-      const { merged, snap } = merge3(bloodworkDraws, cloud, syncBaseRef.current.bloodworkDraws);
+      const { merged, snap, keepBase } = merge3Rows(bloodworkDraws, cloud, syncBaseRef.current.bloodworkDraws);
       if (changed(bloodworkDraws, merged)) setBloodworkDraws(merged);
       bloodworkSnapshotRef.current = snap;
-      noteBaseRef.current('bloodworkDraws', cloud);
+      if (keepBase) noteBaseRef.current('bloodworkDraws', cloud, userId);
       setBloodworkSyncReady(true);
     })();
     (async () => {
@@ -762,10 +736,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!active || !cloud || !untouched('siteLogs', siteLogs)) return;
       // Three-way (11-19): what this phone last saw in the cloud tells "deleted on another
       // phone" from "new on this one" (merge3, syncBase).
-      const { merged, snap } = merge3(siteLogs, cloud, syncBaseRef.current.siteLogs);
+      const { merged, snap, keepBase } = merge3Rows(siteLogs, cloud, syncBaseRef.current.siteLogs);
       if (changed(siteLogs, merged)) setSiteLogs(merged);
       siteLogsSnapshotRef.current = snap;
-      noteBaseRef.current('siteLogs', cloud);
+      if (keepBase) noteBaseRef.current('siteLogs', cloud, userId);
       setSiteLogsSyncReady(true);
     })();
     (async () => {
@@ -784,10 +758,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!active || !cloud || !untouched('nutritionLogs', nutritionLogs)) return;
       // Three-way (11-19): what this phone last saw in the cloud tells "deleted on another
       // phone" from "new on this one" (merge3, syncBase).
-      const { merged, snap } = merge3(nutritionLogs, cloud, syncBaseRef.current.nutritionLogs);
+      const { merged, snap, keepBase } = merge3Rows(nutritionLogs, cloud, syncBaseRef.current.nutritionLogs);
       if (changed(nutritionLogs, merged)) setNutritionLogs(merged);
       nutritionLogsSnapshotRef.current = snap;
-      noteBaseRef.current('nutritionLogs', cloud);
+      if (keepBase) noteBaseRef.current('nutritionLogs', cloud, userId);
       setNutritionLogsSyncReady(true);
     })();
     (async () => {
@@ -796,10 +770,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!active || !cloud || !untouched('nutritionCustomFoods', nutritionCustomFoods)) return;
       // Three-way (11-19): what this phone last saw in the cloud tells "deleted on another
       // phone" from "new on this one" (merge3, syncBase).
-      const { merged, snap } = merge3(nutritionCustomFoods, cloud, syncBaseRef.current.nutritionCustomFoods);
+      const { merged, snap, keepBase } = merge3Rows(nutritionCustomFoods, cloud, syncBaseRef.current.nutritionCustomFoods);
       if (changed(nutritionCustomFoods, merged)) setNutritionCustomFoods(merged);
       customFoodsSnapshotRef.current = snap;
-      noteBaseRef.current('nutritionCustomFoods', cloud);
+      if (keepBase) noteBaseRef.current('nutritionCustomFoods', cloud, userId);
       setCustomFoodsSyncReady(true);
     })();
     (async () => {
@@ -924,7 +898,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         .then((ok) => {
           if (ok) {
             dosesSnapshotRef.current = current;
-            noteBaseRef.current('doses', doses);
+            noteBaseRef.current('doses', doses, userId);
           }
         })
         .catch(() => {});
@@ -940,10 +914,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushStacks(userId, protocols)
         .then((ok) => {
-          if (ok) {
-            protocolsSnapshotRef.current = current;
-            noteBaseRef.current('protocols', protocols);
-          }
+          if (ok) protocolsSnapshotRef.current = current;
         })
         .catch(() => {});
     }, PUSH_DEBOUNCE_MS);
@@ -960,7 +931,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         .then((ok) => {
           if (ok) {
             customCompoundsSnapshotRef.current = current;
-            noteBaseRef.current('customCompounds', customCompounds);
+            noteBaseRef.current('customCompounds', customCompounds, userId);
           }
         })
         .catch(() => {});
@@ -978,7 +949,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         .then((ok) => {
           if (ok) {
             symptomEntriesSnapshotRef.current = current;
-            noteBaseRef.current('symptomEntries', symptomEntries);
+            noteBaseRef.current('symptomEntries', symptomEntries, userId);
           }
         })
         .catch(() => {});
@@ -996,7 +967,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         .then((ok) => {
           if (ok) {
             customSymptomsSnapshotRef.current = current;
-            noteBaseRef.current('customSymptoms', customSymptoms);
+            noteBaseRef.current('customSymptoms', customSymptoms, userId);
           }
         })
         .catch(() => {});
@@ -1059,7 +1030,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         .then((ok) => {
           if (ok) {
             liftSessionsSnapshotRef.current = current;
-            noteBaseRef.current('liftSessions', liftSessions);
+            noteBaseRef.current('liftSessions', liftSessions, userId);
           }
         })
         .catch(() => {});
@@ -1077,7 +1048,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         .then((ok) => {
           if (ok) {
             customExercisesSnapshotRef.current = current;
-            noteBaseRef.current('customExercises', customExercises);
+            noteBaseRef.current('customExercises', customExercises, userId);
           }
         })
         .catch(() => {});
@@ -1095,7 +1066,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         .then((ok) => {
           if (ok) {
             progressPhotosSnapshotRef.current = current;
-            noteBaseRef.current('progressPhotos', progressPhotos);
+            noteBaseRef.current('progressPhotos', progressPhotos, userId);
           }
         })
         .catch(() => {});
@@ -1113,7 +1084,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         .then((ok) => {
           if (ok) {
             bloodworkSnapshotRef.current = current;
-            noteBaseRef.current('bloodworkDraws', bloodworkDraws);
+            noteBaseRef.current('bloodworkDraws', bloodworkDraws, userId);
           }
         })
         .catch(() => {});
@@ -1131,7 +1102,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         .then((ok) => {
           if (ok) {
             siteLogsSnapshotRef.current = current;
-            noteBaseRef.current('siteLogs', siteLogs);
+            noteBaseRef.current('siteLogs', siteLogs, userId);
           }
         })
         .catch(() => {});
@@ -1164,7 +1135,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         .then((ok) => {
           if (ok) {
             nutritionLogsSnapshotRef.current = current;
-            noteBaseRef.current('nutritionLogs', nutritionLogs);
+            noteBaseRef.current('nutritionLogs', nutritionLogs, userId);
           }
         })
         .catch(() => {});
@@ -1182,7 +1153,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         .then((ok) => {
           if (ok) {
             customFoodsSnapshotRef.current = current;
-            noteBaseRef.current('nutritionCustomFoods', nutritionCustomFoods);
+            noteBaseRef.current('nutritionCustomFoods', nutritionCustomFoods, userId);
           }
         })
         .catch(() => {});
