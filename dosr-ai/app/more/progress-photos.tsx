@@ -93,7 +93,7 @@ export default function ProgressPhotos() {
           <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: 14 }}>‹ Progress</Text>
         </Pressable>
         <Text style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: 26, letterSpacing: -0.5 }}>Photos</Text>
-        <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: 13 }}>Same spot, same light, once a week. Stays on your phone.</Text>
+        <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: 13 }}>Same spot, same light, once a week. Private: only you can see them.</Text>
       </View>
 
       {photos.length === 0 ? (
