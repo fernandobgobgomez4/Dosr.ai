@@ -170,17 +170,22 @@ export async function pullProgressPhotos(userId: string): Promise<ProgressPhoto[
 const uploaded = new Map<string, string>();
 const gone = new Set<string>();
 let inflight: Promise<boolean> | null = null;
+// Never wait on a stuck push for more than 30 s (RN fetch has no timeout of its own).
+const settle = (p: Promise<boolean> | null) =>
+  p ? Promise.race([p.catch(() => true), new Promise<boolean>((r) => setTimeout(() => r(true), 30_000))]) : Promise.resolve(true);
 
 export function pushProgressPhotos(
   userId: string,
   photos: ProgressPhoto[],
   prev: ProgressPhoto[] | null = null,
 ): Promise<boolean> {
-  const run = (inflight ?? Promise.resolve(true)).catch(() => true).then(() => pushPhotosNow(userId, photos, prev));
+  const run = settle(inflight).then(() => pushPhotosNow(userId, photos, prev));
   inflight = run;
-  void run.finally(() => {
-    if (inflight === run) inflight = null;
-  });
+  run
+    .finally(() => {
+      if (inflight === run) inflight = null;
+    })
+    .catch(() => {});
   return run;
 }
 
@@ -195,7 +200,9 @@ async function pushPhotosNow(userId: string, photos: ProgressPhoto[], prev: Prog
   for (const photo of todo) {
     let photoPath = photo.dataUrl;
     if (photo.dataUrl.includes('://')) {
-      const known = uploaded.get(photo.id);
+      // Only a path in this user's own folder (the map outlives a sign-out / account switch).
+      const kept = uploaded.get(photo.id);
+      const known = kept && kept.startsWith(`${userId}/`) ? kept : undefined;
       const uploadedPath = known ?? (await uploadImage(photo.dataUrl, 'progress'));
       if (!uploadedPath) {
         // Upload failed (fail-soft): skip this photo, and report the push as not done so the
@@ -260,7 +267,7 @@ async function pushPhotosNow(userId: string, photos: ProgressPhoto[], prev: Prog
 export async function deleteProgressPhotoCloud(photo: Pick<ProgressPhoto, 'id' | 'dataUrl'>): Promise<void> {
   gone.add(photo.id);
   try {
-    if (inflight) await inflight.catch(() => true);
+    await settle(inflight);
     const { data: auth } = await supabase.auth.getUser();
     const userId = auth?.user?.id;
     if (!userId) return;
