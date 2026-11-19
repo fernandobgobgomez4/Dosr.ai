@@ -171,7 +171,7 @@ export function CheckInSheet({ last, onSave, onClose }: { last?: CheckIn; onSave
         })}
       </View>
 
-      <Text style={[s.label, { color: colors.mutedHi, marginTop: 14 }]}>PHOTO · STAYS ON YOUR PHONE</Text>
+      <Text style={[s.label, { color: colors.mutedHi, marginTop: 14 }]}>PHOTO · ONLY YOU CAN SEE IT</Text>
       {photoId ? (
         <View style={[s.row, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}>
           <Text style={{ color: colors.emHi, fontFamily: fonts.semibold, fontSize: 13, flex: 1 }}>Photo added to your time-lapse</Text>
