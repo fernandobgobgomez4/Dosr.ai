@@ -38,7 +38,7 @@ function openAfterToast(open: () => void) {
   if (timer.current) clearTimeout(timer.current);
   timer.current = setTimeout(() => {
     timer.current = null;
-    if (gymState().workout) heldOpen.current = open;
+    if (gymState().workout || gymState().open) heldOpen.current = open;
     else open();
   }, AFTER_TOAST_MS);
 }
@@ -62,7 +62,8 @@ export function useFirstDosePaywall() {
     if (!inGym && heldOpen.current) {
       const open = heldOpen.current;
       heldOpen.current = null;
-      openAfterToast(open);
+      // Went Pro during the workout: nothing to offer.
+      if (!isPaid) openAfterToast(open);
       return;
     }
     if (inGym || !heldFirstDose.current) return;

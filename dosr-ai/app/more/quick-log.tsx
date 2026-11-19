@@ -112,7 +112,7 @@ export default function QuickLogScreen() {
   // Edits on top of the parse, keyed by the chunk's position (null = removed).
   const [edits, setEdits] = useState<Record<number, Partial<Parsed> | null>>({});
   // New text: carry each pick over to the same item in the new parse (audit 11-18), matched by
-  // the chunk's own words (nth copy -> nth copy), instead of wiping every swap and serving on
+  // the chunk's own words (first unused copy, in order), instead of wiping every swap and serving on
   // each keystroke. A chunk whose words changed starts fresh; scanner extras are kept as is.
   const textNow = useRef(text);
   const setTextKeep = (next: string) => {
@@ -131,9 +131,8 @@ export default function QuickLogScreen() {
         }
         const words = before[i];
         if (words == null) continue;
-        const nth = before.slice(0, i).filter((w) => w === words).length;
-        let seen = 0;
-        const j = after.findIndex((w, idx) => w === words && !used.has(idx) && seen++ === nth);
+        // Edits come in index order, so the first unused copy keeps "egg, egg" picks in order.
+        const j = after.findIndex((w, idx) => w === words && !used.has(idx));
         if (j >= 0) {
           used.add(j);
           out[j] = v;

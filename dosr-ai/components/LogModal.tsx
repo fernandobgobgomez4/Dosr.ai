@@ -23,7 +23,7 @@ import { fonts, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES, type Compound } from '../lib/compounds';
 import { useRouter } from 'expo-router';
 import { useVials } from '../lib/useVials';
-import { usePersistentState } from '../lib/storage';
+import { flushPersistentWrites, usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { doseKey, left, nextVial, sameCompound, shelfCompounds } from '../lib/vials';
 import { VialGlyph } from './VialGlyph';
@@ -371,10 +371,16 @@ export function LogModal({
   };
   useEffect(() => () => flushSave(), []);
   // Leaving the app inside the 2 s celebration saves now: a swipe-away kill passes through
-  // 'inactive'/'background' first, so the dose is never lost to it.
+  // 'inactive'/'background' first, so the dose is never lost to it. Only the save runs: the
+  // close timer stays (pulling Control Center is 'inactive' too, and the sheet still closes),
+  // and the disk writes go now rather than after the store's 400 ms batching.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
-      if (st !== 'active') flushSave();
+      if (st === 'active') return;
+      const run = pendingSave.current;
+      pendingSave.current = null;
+      run?.();
+      flushPersistentWrites();
     });
     return () => sub.remove();
   }, []);
