@@ -16,6 +16,7 @@ import { localDateStr } from '../../lib/dates';
 import { useAppData } from '../../lib/AppDataContext';
 import { pickProgressPhoto } from '../../components/progress/Sheets';
 import type { ProgressPhoto } from '../../lib/lifts';
+import { deleteProgressPhotoCloud } from '../../lib/progressSync';
 
 const LB = 2.20462;
 const fmt = (d: string) => { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
@@ -64,7 +65,7 @@ export default function ProgressPhotos() {
     requestAnimationFrame(() => list.current?.scrollToEnd({ animated: true }));
   }, [photos.length]);
   // One tap, then Undo for 5 s (Fernando 11-18, "1-B"). The image file is only deleted once
-  // the Undo window closes, so Undo can bring the photo back.
+  // the Undo window closes, so Undo can bring the photo back. Same for its cloud copy.
   const remove = (p: ProgressPhoto) => {
     const at = progressPhotos.findIndex((x) => x.id === p.id);
     setProgressPhotos((prev) => prev.filter((x) => x.id !== p.id));
@@ -76,6 +77,8 @@ export default function ProgressPhotos() {
       restore: () => setProgressPhotos((prev) => (prev.some((x) => x.id === p.id) ? prev : at >= 0 && at <= prev.length ? [...prev.slice(0, at), p, ...prev.slice(at)] : [...prev, p])),
       commit: () => {
         if (p.dataUrl.startsWith('file://')) FileSystem.deleteAsync(p.dataUrl, { idempotent: true }).catch(() => {});
+        // Gone from the cloud too, or the next pull brings it back (11-19).
+        void deleteProgressPhotoCloud(p);
       },
     });
   };

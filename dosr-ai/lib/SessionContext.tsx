@@ -977,13 +977,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(t);
   }, [userId, hydrated, customExercisesSyncReady, customExercises]);
 
-  // ── Mirror progress-photo edits up (debounced, echo-guarded, upload-once) ──
+  // ── Mirror progress-photo edits up (debounced, echo-guarded, upload-once, removals deleted) ──
   useEffect(() => {
     if (!userId || !hydrated || !progressPhotosSyncReady) return;
     const current = JSON.stringify(progressPhotos);
     if (current === progressPhotosSnapshotRef.current) return;
     const t = setTimeout(() => {
-      pushProgressPhotos(userId, progressPhotos)
+      pushProgressPhotos(userId, progressPhotos, prevList(progressPhotosSnapshotRef.current))
         .then((ok) => {
           if (ok) progressPhotosSnapshotRef.current = current;
         })
