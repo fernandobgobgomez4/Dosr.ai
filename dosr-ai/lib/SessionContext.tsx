@@ -91,7 +91,7 @@ import { pullDemographics, pushDemographics } from './demographicsSync';
 import { pullGymPlan, pullSettings, pushGymPlan, pushSettings } from './settingsSync';
 import { revivePlan } from './gymPlan';
 import { useTheme } from './ThemeContext';
-import { createSessionFromUrl } from './authDeepLink';
+import { createSessionFromUrl, urlHasAuthError } from './authDeepLink';
 import { usePendingEmail } from './pendingEmail';
 
 type SessionValue = {
@@ -109,6 +109,9 @@ type SessionValue = {
   // via clearRecoveryPending() after a successful updateUser call.
   recoveryPending: boolean;
   clearRecoveryPending: () => void;
+  // The last auth deep link came back with an error (expired / already used). Reset when
+  // the next link arrives. /auth-callback shows "Link expired" at once on it (audit #14).
+  authLinkFailed: boolean;
 };
 
 const SessionContext = createContext<SessionValue>({
@@ -119,6 +122,7 @@ const SessionContext = createContext<SessionValue>({
   refreshSession: () => {},
   recoveryPending: false,
   clearRecoveryPending: () => {},
+  authLinkFailed: false,
 });
 
 export const useSession = () => useContext(SessionContext);
@@ -357,6 +361,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // createSessionFromUrl then fires onAuthStateChange, which the effect above
   // picks up — so no extra session plumbing is needed here.
   const incomingUrl = Linking.useURL();
+  // Worked out in render, so it changes in the same render as the link (an effect left the
+  // last link's error up for one render, and /auth-callback read it on a good link).
+  const authLinkFailed = useMemo(() => urlHasAuthError(incomingUrl), [incomingUrl]);
   useEffect(() => {
     if (!incomingUrl) return;
     createSessionFromUrl(incomingUrl)
@@ -1435,8 +1442,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<SessionValue>(
-    () => ({ session, loaded, profileReady, emailConfirmed, refreshSession, recoveryPending, clearRecoveryPending }),
-    [session, loaded, profileReady, emailConfirmed, recoveryPending],
+    () => ({ session, loaded, profileReady, emailConfirmed, refreshSession, recoveryPending, clearRecoveryPending, authLinkFailed }),
+    [session, loaded, profileReady, emailConfirmed, recoveryPending, authLinkFailed],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

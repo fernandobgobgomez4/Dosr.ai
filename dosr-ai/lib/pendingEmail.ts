@@ -9,6 +9,7 @@
 // Stored as `dosr_pendingEmail` (usePersistentState applies the `dosr_`
 // prefix) and cleared by SessionContext the moment a confirmed session lands,
 // so a confirmed user can never be shown a stale prompt.
+import { scopedKey, useLocalUserId } from './localUserId';
 import { useCallback, useEffect, useState } from 'react';
 import { usePersistentState } from './storage';
 import { supabase } from './supabase';
@@ -26,6 +27,17 @@ export const RESEND_COOLDOWN_S = 60;
  */
 export function useLastAuthLink() {
   return usePersistentState<'recovery' | 'signup' | ''>('lastAuthLink', '');
+}
+
+// The "first step" card an email sign-up tapped before confirming (audit 11-18 #5): JSON of
+// the route, '' = none. They go to /verify-email first; app/_layout.tsx opens it on their
+// first Home with a session, then clears it.
+// Per local user, so an email sign-up that never confirms can't hand its first step to
+// another account signing in on this phone. Returns [value, set, hydrated].
+export function usePendingFirstStep() {
+  const { userId, hydrated } = useLocalUserId();
+  const [v, set, h] = usePersistentState<string>(scopedKey('pendingFirstStep', userId), '');
+  return [v, set, h && hydrated] as const;
 }
 
 export function usePendingEmail() {

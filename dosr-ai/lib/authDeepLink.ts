@@ -30,7 +30,7 @@ export function getAuthRedirectUri(): string {
 // Pull key/value pairs from BOTH the query string (?a=b) and the URL fragment
 // (#a=b). Supabase's implicit-flow links return tokens in the fragment, which
 // Linking.parse() doesn't expose — so we parse the raw URL ourselves.
-function extractParams(url: string): Record<string, string> {
+export function extractParams(url: string): Record<string, string> {
   const out: Record<string, string> = {};
   const add = (segment?: string) => {
     if (!segment) return;
@@ -64,6 +64,13 @@ function extractParams(url: string): Record<string, string> {
 // is configured for the implicit flow (tokens land in the URL fragment as
 // access_token/refresh_token) or the PKCE flow (a single `code` arrives in
 // the query and is traded for a session via exchangeCodeForSession).
+/** True when Supabase sent the user back with an error instead of tokens (expired / used link). */
+export function urlHasAuthError(url: string | null | undefined): boolean {
+  if (!url) return false;
+  const p = extractParams(url);
+  return !!(p.error || p.error_code);
+}
+
 export async function createSessionFromUrl(
   url: string,
 ): Promise<{ session: Session | null; type: string | null } | null> {
