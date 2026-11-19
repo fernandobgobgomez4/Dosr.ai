@@ -244,7 +244,7 @@ export function BodyMeasuresSheet({ onClose }: { onClose: () => void }) {
       <Text style={[s.hint, { color: colors.muted }]}>Neck: just below the Adam’s apple, tape sloping slightly down to the front.{female ? ' Hips: around the widest part.' : ''} Stand relaxed, tape snug but not pressing.</Text>
       {((neck && !okN) || (female && hips && !okH)) ? <Text style={[s.hint, { color: colors.amber }]}>That number looks off. Check the unit.</Text> : null}
       <PrimaryBtn label="Save" on={okN && okH} onPress={save} />
-      <Text style={[s.hint, { color: colors.muted, marginTop: 10 }]}>We’ll ask again in 3 months. Stays on your phone.</Text>
+      <Text style={[s.hint, { color: colors.muted, marginTop: 10 }]}>We’ll ask again in 3 months. Only you can see it.</Text>
     </PSheet>
   );
 }
