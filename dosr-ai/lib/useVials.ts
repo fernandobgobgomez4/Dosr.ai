@@ -12,7 +12,7 @@ import { localDateStr } from './dates';
 import { ensureAndroidChannel, hasNotificationPermission, ANDROID_CHANNEL_ID } from './notifications';
 import type { Protocol } from './AppDataContext';
 import type { Dose } from './streak';
-import { RESTOCK_DAYS, newVialId, returnDose, returnDoseByKey, runway, shelfCompounds, takeDose, type Vial } from './vials';
+import { RESTOCK_DAYS, newVialId, returnDose, returnLoggedDose, runway, shelfCompounds, takeDose, type Vial } from './vials';
 
 /** Every restock reminder id starts with this, so the dose reminder's cancel leaves them alone. */
 export const VIAL_ID_PREFIX = PREFIX.vial;
@@ -94,7 +94,24 @@ export function useVials() {
   );
 
   const take = useCallback((compound: string, key?: string) => commit((p) => takeDose(p, compound, localDateStr(), key)), [commit]);
-  const giveBackDose = useCallback((key: string) => commit((p) => returnDoseByKey(p, key)), [commit]);
+  /** take() for a save that can land after Log Dose has closed: writes the live list (like restore). */
+  const takeLive = useCallback(
+    (compound: string, key?: string) =>
+      updatePersistentValue<Vial[]>(
+        scopedKey('vials', userId),
+        (p) => {
+          const next = takeDose(p, compound, localDateStr(), key);
+          planRestockReminders(next, protocols || [], doses || [], discreet);
+          return next;
+        },
+        [],
+      ),
+    [userId, protocols, doses, discreet],
+  );
+  const giveBackDose = useCallback(
+    (dose: Parameters<typeof returnLoggedDose>[1]) => commit((p) => returnLoggedDose(p, dose)),
+    [commit],
+  );
   const giveBack = useCallback((compound: string) => commit((p) => returnDose(p, compound)), [commit]);
   const remove = useCallback((id: string) => commit((p) => p.filter((v) => v.id !== id)), [commit]);
   /**
@@ -129,6 +146,7 @@ export function useVials() {
     all,
     add,
     take,
+    takeLive,
     giveBack,
     giveBackDose,
     remove,

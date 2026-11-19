@@ -5,7 +5,6 @@ import React, { useMemo, useState } from 'react';
 import { listLayout } from '../../lib/motionAnims';
 import {
   useVials } from '../../lib/useVials';
-import { doseKey } from '../../lib/vials';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -1150,7 +1149,7 @@ export default function DoseLogScreen() {
                               haptic('light');
                               removeDose(d.id);
                               // A dose drawn from a vial goes back into it.
-                              giveBackDose(doseKey(d));
+                              giveBackDose(d);
                               // Its injection site goes too, so rotation doesn't skip a site never used (audit 11-18 #6).
                               setSiteLogs((prev) => prev.filter((l) => l.id !== siteLogIdForDose(d.id)));
                             }}
