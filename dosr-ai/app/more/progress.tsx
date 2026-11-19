@@ -61,6 +61,7 @@ import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
 import { ThisWeekHero, TrackedPreviewCard } from '../../components/lifts/LiftsOverview';
 import { parseNum } from '../../lib/numericField';
+import { deleteProgressPhotoCloud } from '../../lib/progressSync';
 
 import { AppTextInput } from '../../components/Input';
 // v-next: flip true once the Social PostComposer is wired so progress photos can
@@ -771,6 +772,8 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
     if (photo && photo.dataUrl.startsWith('file://')) {
       FileSystem.deleteAsync(photo.dataUrl, { idempotent: true }).catch(() => {});
     }
+    // Gone from the cloud too, or the next pull brings it back (11-19).
+    if (photo) void deleteProgressPhotoCloud(photo);
     setProgressPhotos((prev) => prev.filter((p) => p.id !== id));
   };
 

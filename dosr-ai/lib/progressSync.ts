@@ -153,25 +153,37 @@ export async function pullProgressPhotos(userId: string): Promise<ProgressPhoto[
   }));
 }
 
+// Changed photos only (11-19). `prev` is the last confirmed push (the caller's snapshot):
+//   - a photo that is new, or whose fields changed since `prev`, is uploaded + upserted. One
+//     unchanged since `prev` is skipped: the local copy keeps its file:// uri until the next
+//     pull, so without this every push re-uploaded every new photo and orphaned the last copy.
+//   - an id in `prev` that is gone now is deleted from the table (the photo was removed on
+//     this phone). Before 11-19 nothing was ever deleted, so a removed photo came back on the
+//     next pull. The image bytes are removed by deleteProgressPhotoCloud once Undo closes.
+//   - `prev` unknown (first push of a session): upsert everything, delete nothing. An empty
+//     or unknown list is never read as "wipe the cloud".
 export async function pushProgressPhotos(
   userId: string,
   photos: ProgressPhoto[],
+  prev: ProgressPhoto[] | null = null,
 ): Promise<boolean> {
-  // NOT replace-all: no delete here. Photo removal is handled in the photo's own
-  // delete path — an empty list means "nothing to push", never "wipe the cloud".
-  if (photos.length === 0) return true;
+  const before = new Map((prev ?? []).map((p) => [p.id, JSON.stringify(p)]));
+  const todo = prev ? photos.filter((p) => before.get(p.id) !== JSON.stringify(p)) : photos;
 
   // Upload-once: a dataUrl that still contains '://' is a local URI and needs
   // uploading; one with no '://' is already a bare Storage path — reuse as-is.
   // Build rows in a real async loop so each upload is awaited (not a bare .map).
+  let ok = true;
   const rows: Record<string, unknown>[] = [];
-  for (const photo of photos) {
+  for (const photo of todo) {
     let photoPath = photo.dataUrl;
     if (photo.dataUrl.includes('://')) {
       const uploadedPath = await uploadImage(photo.dataUrl, 'progress');
       if (!uploadedPath) {
-        // Upload failed (fail-soft) — skip this photo; it retries next sync.
+        // Upload failed (fail-soft): skip this photo, and report the push as not done so the
+        // snapshot isn't advanced past it; it retries on the next change or launch.
         console.warn('[progressSync] progress photo upload failed, skipping:', photo.id);
+        ok = false;
         continue;
       }
       photoPath = uploadedPath;
@@ -185,13 +197,60 @@ export async function pushProgressPhotos(
     });
   }
 
-  if (rows.length === 0) return true;
-  const ins = await supabase
-    .from('progress_photos')
-    .upsert(rows, { onConflict: 'user_id,local_id' });
-  if (ins.error) {
-    console.warn('[progressSync] progress photos push failed:', ins.error.message);
-    return false;
+  if (rows.length) {
+    const ins = await supabase
+      .from('progress_photos')
+      .upsert(rows, { onConflict: 'user_id,local_id' });
+    if (ins.error) {
+      console.warn('[progressSync] progress photos push failed:', ins.error.message);
+      return false;
+    }
   }
-  return true;
+
+  if (prev) {
+    const now = new Set(photos.map((p) => p.id));
+    const removed = prev.map((p) => p.id).filter((id) => !now.has(id));
+    if (removed.length) {
+      const del = await supabase.from('progress_photos').delete().eq('user_id', userId).in('local_id', removed);
+      if (del.error) {
+        console.warn('[progressSync] progress photos delete failed:', del.error.message);
+        return false;
+      }
+    }
+  }
+  return ok;
+}
+
+// A photo's delete is final (its Undo window closed): remove its table row (if the push
+// hasn't already) and its image from Storage. Storage paths come from the cloud row, since
+// the phone's copy may still be a file:// uri. Signed out = nothing in the cloud to remove.
+// Fail-soft: a failure leaves an orphan image, never a photo that comes back (the push
+// above already removed the row whenever it was online).
+export async function deleteProgressPhotoCloud(photo: ProgressPhoto): Promise<void> {
+  try {
+    const { data: auth } = await supabase.auth.getUser();
+    const userId = auth?.user?.id;
+    if (!userId) return;
+    const paths = new Set<string>();
+    if (photo.dataUrl && !photo.dataUrl.includes('://')) paths.add(photo.dataUrl);
+    const { data, error } = await supabase
+      .from('progress_photos')
+      .delete()
+      .eq('user_id', userId)
+      .eq('local_id', photo.id)
+      .select('photo_path');
+    if (error) console.warn('[progressSync] photo row delete failed:', error.message);
+    for (const r of (data ?? []) as Record<string, unknown>[]) {
+      const path = str(r.photo_path);
+      if (path) paths.add(path);
+    }
+    // Only this user's own folder (Storage RLS would refuse anything else anyway).
+    const mine = [...paths].filter((x) => x.startsWith(`${userId}/`));
+    if (mine.length) {
+      const rm = await supabase.storage.from('user-images').remove(mine);
+      if (rm.error) console.warn('[progressSync] photo image delete failed:', rm.error.message);
+    }
+  } catch (e) {
+    console.warn('[progressSync] photo cloud delete threw:', e instanceof Error ? e.message : e);
+  }
 }
