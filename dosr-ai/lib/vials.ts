@@ -51,8 +51,14 @@ export type Vial = {
   drew?: string[];
 };
 
-/** Identifies a logged dose without its id (the id is minted where it's saved). */
-export const doseKey = (d: { date: string; time?: string; amount?: string }) => `${d.date}|${d.time ?? ''}|${d.amount ?? ''}`;
+/**
+ * The key a vial keeps for each dose it gave (`drew`), so deleting the log gives it back.
+ * Since 11-19 it's the dose's own id: two compounds logged the same minute at the same amount
+ * no longer share a key, and editing a dose's time or amount no longer orphans it.
+ */
+export const doseKey = (d: { id: number }) => `id:${d.id}`;
+/** The pre-11-19 key (date|time|amount): only for finding doses logged before then. */
+export const legacyDoseKey = (d: { date: string; time?: string; amount?: string }) => `${d.date}|${d.time ?? ''}|${d.amount ?? ''}`;
 
 export const left = (v: Vial) => Math.max(0, v.per - v.taken);
 export const isEmpty = (v: Vial) => !!v.emptied || left(v) === 0;
@@ -101,6 +107,20 @@ export function takeDose(vials: Vial[], compound: string, today = localDateStr()
 export function returnDoseByKey(vials: Vial[], key: string): Vial[] {
   const v = vials.find((x) => x.drew?.includes(key));
   if (!v) return vials;
+  return giveBackTo(vials, v, key);
+}
+
+/** A deleted dose: its id key first; a dose logged before 11-19 falls back to its old key, on
+ *  that compound's vials only (the old key had no compound in it). */
+export function returnLoggedDose(vials: Vial[], dose: { id: number; peptide: string; date: string; time?: string; amount?: string }): Vial[] {
+  const key = doseKey(dose);
+  if (vials.some((x) => x.drew?.includes(key))) return returnDoseByKey(vials, key);
+  const old = legacyDoseKey(dose);
+  const v = vials.find((x) => sameCompound(x.compound, dose.peptide) && x.drew?.includes(old));
+  return v ? giveBackTo(vials, v, old) : vials;
+}
+
+function giveBackTo(vials: Vial[], v: Vial, key: string): Vial[] {
   return vials.map((x) =>
     x.id === v.id ? { ...x, taken: Math.max(0, x.taken - 1), emptied: undefined, drew: x.drew!.filter((k) => k !== key) } : x,
   );

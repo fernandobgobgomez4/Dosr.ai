@@ -5,6 +5,7 @@
 // the rotation. A normal log is open, glance, save.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AppState,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -22,7 +23,7 @@ import { fonts, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES, type Compound } from '../lib/compounds';
 import { useRouter } from 'expo-router';
 import { useVials } from '../lib/useVials';
-import { usePersistentState } from '../lib/storage';
+import { flushPersistentWrites, usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { doseKey, left, nextVial, sameCompound, shelfCompounds } from '../lib/vials';
 import { VialGlyph } from './VialGlyph';
@@ -136,7 +137,7 @@ export function LogModal({
   const { colors } = useTheme();
   const router = useRouter();
   const { doses, siteLogs, restPeriods, demographics } = useAppData();
-  const { vials, take } = useVials();
+  const { vials, takeLive } = useVials();
   const today = localDateStr();
   const gender: 'male' | 'female' = demographics?.gender === 'female' ? 'female' : 'male';
   const { sites: positionedSites } = useSitePositions(gender);
@@ -369,6 +370,20 @@ export function LogModal({
     run?.();
   };
   useEffect(() => () => flushSave(), []);
+  // Leaving the app inside the 2 s celebration saves now: a swipe-away kill passes through
+  // 'inactive'/'background' first, so the dose is never lost to it. Only the save runs: the
+  // close timer stays (pulling Control Center is 'inactive' too, and the sheet still closes),
+  // and the disk writes go now rather than after the store's 400 ms batching.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') return;
+      const run = pendingSave.current;
+      pendingSave.current = null;
+      run?.();
+      flushPersistentWrites();
+    });
+    return () => sub.remove();
+  }, []);
   const closeNow = () => {
     flushSave();
     onClose();
@@ -378,12 +393,16 @@ export function LogModal({
     if (!f.peptide || !f.amount || pendingSave.current) return;
     haptic('double');
     setDone(true);
-    if (fromVial) {
-      setVialCount(left(fromVial));
-      take(f.peptide, doseKey(f));
-    }
     const dose = { id: Date.now(), ...f, siteId };
-    pendingSave.current = () => onSave(dose);
+    if (fromVial) setVialCount(left(fromVial));
+    // The vial gives its dose in the same step the dose is saved (audit 11-18): before, it was
+    // taken at once and the dose saved 2 s later, so a kill in between emptied the vial for a
+    // dose that was never logged. Keyed by the dose's id (lib/vials.ts doseKey).
+    const fromV = fromVial;
+    pendingSave.current = () => {
+      if (fromV) takeLive(f.peptide, doseKey(dose));
+      onSave(dose);
+    };
     // Let the celebration land — confetti runs 1.8s; close just after it
     // settles instead of cutting it off mid-air.
     saveTimer.current = setTimeout(() => {

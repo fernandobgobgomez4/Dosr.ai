@@ -635,21 +635,25 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // cut off by the app being killed) keeps its local copy and stays queued for upload, so a
       // relaunch's first pull can't roll sets back (audit 11-18 #1). Trade-off, accepted: a set
       // deleted on ANOTHER device can come back from a phone that still holds the longer copy.
-      // Merged against the list as it is NOW (not the one this pull started from), so a Done
-      // tapped while the launch pull was in flight isn't dropped.
-      const base = (latestListsRef.current.liftSessions as typeof liftSessions | undefined) ?? liftSessions;
+      // Merged inside the setter, against the list at the moment it applies (audit 11-18): the
+      // ref read the list as of the last commit, so a Done tapped in the same few ms as the
+      // launch pull landed could still be overwritten by a merge built from the older list.
       const cloudById = new Map(cloud.map((x) => [x.id, x]));
-      const localAhead = (l: (typeof base)[number]) => {
+      type L = (typeof liftSessions)[number];
+      const localAhead = (l: L) => {
         const c = cloudById.get(l.id);
         return !!c && (l.sets?.length ?? 0) > (c.sets?.length ?? 0);
       };
-      const ahead = new Map(base.filter(localAhead).map((l) => [l.id, l]));
-      const merged = mergeById(base, cloud).map((m) => ahead.get(m.id) ?? m);
-      if (changed(base, merged)) setLiftSessions(merged);
-      // Nothing changed locally but rows are ahead: a new array re-runs the push so they upload.
-      else if (ahead.size) setLiftSessions((p) => [...p]);
-      const localOnly = base.some((l) => !cloudById.has(l.id));
-      liftSessionsSnapshotRef.current = localOnly || ahead.size ? '' : JSON.stringify(merged);
+      let snapshot = '';
+      setLiftSessions((base) => {
+        const ahead = new Map(base.filter(localAhead).map((l) => [l.id, l]));
+        const merged = mergeById(base, cloud).map((m) => ahead.get(m.id) ?? m);
+        const localOnly = base.some((l) => !cloudById.has(l.id));
+        snapshot = localOnly || ahead.size ? '' : JSON.stringify(merged);
+        // Nothing changed locally but rows are ahead: a new array re-runs the push so they upload.
+        return changed(base, merged) ? merged : ahead.size ? [...base] : base;
+      });
+      liftSessionsSnapshotRef.current = snapshot;
       setLiftSessionsSyncReady(true);
     })();
     (async () => {

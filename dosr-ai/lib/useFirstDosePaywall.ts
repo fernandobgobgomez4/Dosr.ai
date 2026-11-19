@@ -12,7 +12,7 @@
 // and then opens the 'first-dose' paywall after the toast. A miss (say the
 // entitlement wasn't known yet) is a miss: the sheet is about Entry #1 and is
 // never shown for Entry #2.
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useAppData } from './AppDataContext';
 import { scopedKey, useLocalUserId } from './localUserId';
 import { usePersistentState } from './storage';
@@ -27,6 +27,21 @@ const AFTER_TOAST_MS = SHUTTER_LIFETIME.ring + 400;
 
 // Module-level, not per screen: a first dose logged from Sites mid-workout is still shown by Home.
 const heldFirstDose = { current: false };
+// Also module-level, and never cleared on unmount (audit 11-18): the flag is spent the moment
+// the timer starts, so a screen closing inside the delay (log from Sites, back out) used to
+// cancel the one first-dose sheet for good. The sheet is the root paywall, so it opens fine
+// after the screen that asked for it is gone. A workout started meanwhile still wins.
+const timer = { current: null as ReturnType<typeof setTimeout> | null };
+// Already spent (flag set) but a workout started inside the delay: opens when it ends.
+const heldOpen = { current: null as null | (() => void) };
+function openAfterToast(open: () => void) {
+  if (timer.current) clearTimeout(timer.current);
+  timer.current = setTimeout(() => {
+    timer.current = null;
+    if (gymState().workout || gymState().open) heldOpen.current = open;
+    else open();
+  }, AFTER_TOAST_MS);
+}
 
 export function useFirstDosePaywall() {
   const { doses, hydrated } = useAppData();
@@ -39,28 +54,27 @@ export function useFirstDosePaywall() {
   // Shared with the milestone moments: one automatic paywall a day.
   const budget = useAutoPaywallBudget();
 
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // First dose logged during a live workout: hold the sheet until the workout ends (rule 12: wait, don't drop).
   // "Ended" = no workout AND the summary closed (gym.open stays true while it's on screen).
   const gym = useGym();
   const inGym = !!gym.workout || gym.open;
   useEffect(() => {
+    if (!inGym && heldOpen.current) {
+      const open = heldOpen.current;
+      heldOpen.current = null;
+      // Went Pro during the workout: nothing to offer.
+      if (!isPaid) openAfterToast(open);
+      return;
+    }
     if (inGym || !heldFirstDose.current) return;
     heldFirstDose.current = false;
     // Same checks as the immediate path: they may have gone Pro, or spent today's paywall, meanwhile.
     if (shown || !entitlementsKnown || isPaid || !budget.available) return;
     setShown(true);
     budget.spend();
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => presentPaywall('first-dose'), AFTER_TOAST_MS);
+    openAfterToast(() => presentPaywall('first-dose'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inGym]);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
 
   // `doses` here is the array BEFORE the dose being saved lands (addDose is a
   // state update), so its length is "how many doses existed already".
@@ -76,8 +90,7 @@ export function useFirstDosePaywall() {
     }
     setShown(true);
     budget.spend();
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => presentPaywall('first-dose'), AFTER_TOAST_MS);
+    openAfterToast(() => presentPaywall('first-dose'));
     return true;
   }, [
     hydrated,

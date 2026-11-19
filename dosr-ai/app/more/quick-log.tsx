@@ -111,6 +111,36 @@ export default function QuickLogScreen() {
   const meal = picked && n.meals.some((m) => m.id === picked) ? picked : currentMeal(n.meals, n.isToday)?.id;
   // Edits on top of the parse, keyed by the chunk's position (null = removed).
   const [edits, setEdits] = useState<Record<number, Partial<Parsed> | null>>({});
+  // New text: carry each pick over to the same item in the new parse (audit 11-18), matched by
+  // the chunk's own words (first unused copy, in order), instead of wiping every swap and serving on
+  // each keystroke. A chunk whose words changed starts fresh; scanner extras are kept as is.
+  const textNow = useRef(text);
+  const setTextKeep = (next: string) => {
+    const before = parseQuickLog(textNow.current, nutritionCustomFoods).map((p) => p.text.toLowerCase());
+    const after = parseQuickLog(next, nutritionCustomFoods).map((p) => p.text.toLowerCase());
+    textNow.current = next;
+    setText(next);
+    setEdits((prev) => {
+      const out: Record<number, Partial<Parsed> | null> = {};
+      const used = new Set<number>();
+      for (const [k, v] of Object.entries(prev)) {
+        const i = Number(k);
+        if (i >= EXTRA_BASE) {
+          out[i] = v;
+          continue;
+        }
+        const words = before[i];
+        if (words == null) continue;
+        // Edits come in index order, so the first unused copy keeps "egg, egg" picks in order.
+        const j = after.findIndex((w, idx) => w === words && !used.has(idx));
+        if (j >= 0) {
+          used.add(j);
+          out[j] = v;
+        }
+      }
+      return out;
+    });
+  };
   // Foods the barcode scanner added, appended after the typed ones.
   const [extras, setExtras] = useState<{ food: Food; servings: number }[]>([]);
   const [swap, setSwap] = useState<number | null>(null);
@@ -118,8 +148,7 @@ export default function QuickLogScreen() {
   const [snap, setSnap] = useState<'idle' | 'busy' | { error: string; paywall?: boolean } | 'done'>('idle');
   // Say it: what you say lands in the box after anything already typed, live, and parses like typing.
   const voice = useDictation((t) => {
-    setText(t.slice(0, 1000));
-    setEdits({});
+    setTextKeep(t.slice(0, 1000));
   });
 
   // Camera first; no camera permission falls back to the photo library.
@@ -150,8 +179,7 @@ export default function QuickLogScreen() {
         return;
       }
       haptic('success');
-      setText((t) => (t.trim() ? `${t.trim()}, ${r.data}` : r.data));
-      setEdits({});
+      setTextKeep(textNow.current.trim() ? `${textNow.current.trim()}, ${r.data}` : r.data);
       setSnap('done');
     } catch {
       setSnap({ error: 'Something went wrong with that photo. Try again, or type it.' });
@@ -258,10 +286,7 @@ export default function QuickLogScreen() {
             <AppTextInput
               maxLength={1000}
               value={text}
-              onChangeText={(v) => {
-                setText(v);
-                setEdits({});
-              }}
+              onChangeText={setTextKeep}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
               multiline

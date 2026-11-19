@@ -10,9 +10,10 @@ import type { Dose } from './streak';
 export function useRecordDose() {
   const { addDose, setSiteLogs } = useAppData();
   return useCallback(
-    (dose: Omit<Dose, 'id' | 'site'> & { siteId?: string }): number => {
-      const { siteId, ...rest } = dose;
-      const id = Date.now();
+    (dose: Omit<Dose, 'id' | 'site'> & { siteId?: string; id?: number }): number => {
+      const { siteId, id: given, ...rest } = dose;
+      // The caller's id when it has one: a vial keys the dose it gave by this id (lib/vials.ts doseKey).
+      const id = given ?? Date.now();
       // The site rides on the dose too (synced via migration 0014), so it shows
       // in the dose's own History row.
       addDose({ ...rest, id, site: siteId });

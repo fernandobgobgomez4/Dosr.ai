@@ -279,7 +279,7 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
           protocols={protocols}
           onClose={() => setLogFor(null)}
           onSave={(d) => {
-            recordDose({ peptide: d.peptide, amount: d.amount, unit: d.unit, date: d.date, time: d.time, route: d.route, notes: d.notes, siteId: d.siteId });
+            recordDose({ id: d.id, peptide: d.peptide, amount: d.amount, unit: d.unit, date: d.date, time: d.time, route: d.route, notes: d.notes, siteId: d.siteId });
           }}
         />
       )}
