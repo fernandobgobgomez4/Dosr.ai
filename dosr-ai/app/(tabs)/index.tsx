@@ -545,7 +545,7 @@ export default function HomeScreen() {
     const onlyForWeekOne = !(liftSessions.length > 0 || profile.focus.includes('lift') || gymToday.live);
     const goal = onlyForWeekOne && lifted === 0 ? 0 : gymToday.lifts.length;
     handParts.push({
-      key: 'lift', label: 'Lift', n: lifted, goal, pips: Math.min(goal, 8), filled: Math.min(lifted, 8), live: gymToday.live,
+      key: 'lift', label: 'Lift', n: lifted, goal, pips: Math.max(1, Math.min(goal, 8)), filled: Math.min(lifted, 8), live: gymToday.live,
       // Mid-workout the card goes straight back into Gym Mode.
       onTap: () => (gymToday.live ? openGym() : play('lift')),
       onHold: () => router.push('/more/lifts' as never),
