@@ -540,7 +540,10 @@ export default function HomeScreen() {
   // In week 1 every card is on Home (the First week card points at each one), as :294 promises.
   if ((liftSessions.length > 0 || profile.focus.includes('lift') || gymToday.live || inFirstWeek) && gymToday.lifts.length > 0) {
     const lifted = gymToday.doneIds.length;
-    const goal = gymToday.lifts.length;
+    // Shown only because it's week 1 (they didn't pick lifting): the card is there to find, but it
+    // doesn't block a royal hand or take over Next up (goal 0, like the Ace on a rest day).
+    const onlyForWeekOne = !(liftSessions.length > 0 || profile.focus.includes('lift') || gymToday.live);
+    const goal = onlyForWeekOne && lifted === 0 ? 0 : gymToday.lifts.length;
     handParts.push({
       key: 'lift', label: 'Lift', n: lifted, goal, pips: Math.min(goal, 8), filled: Math.min(lifted, 8), live: gymToday.live,
       // Mid-workout the card goes straight back into Gym Mode.

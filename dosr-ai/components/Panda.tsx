@@ -249,6 +249,8 @@ function PandaWatcher({ onEvent, onSulk }: { onEvent: (e: MascotEvent) => void; 
   const liteLift = useLiteLiftOpen();
   // A live Gym Mode workout saves each set as it goes: the reaction waits for the workout to end (Home audit 11-21).
   const gymLive = !!useGym().workout;
+  // Rows saved during a held workout all land at once when it ends: judge them as one log, not a sync.
+  const heldGym = useRef(false);
   const seenLifts = useRef<Set<string>>(new Set());
   const seenFood = useRef<Set<string>>(new Set());
   const waterCount = useRef(0);
@@ -279,11 +281,16 @@ function PandaWatcher({ onEvent, onSulk }: { onEvent: (e: MascotEvent) => void; 
       seenLifts.current = new Set(liftSessions.map((s) => s.id));
       return;
     }
-    if (liteLift || gymLive) return; // still adding sets (quick logger or Gym Mode): judge the rows once it's over
+    if (liteLift || gymLive) {
+      if (gymLive) heldGym.current = true;
+      return; // still adding sets (quick logger or Gym Mode): judge the rows once it's over
+    }
     const fresh = liftSessions.filter((s) => !seenLifts.current.has(s.id));
     for (const s of fresh) seenLifts.current.add(s.id);
     const todays = fresh.filter((s) => s.date === today);
-    if (!todays.length || fresh.length > 3) return; // a sync, not a log
+    const fromWorkout = heldGym.current;
+    heldGym.current = false;
+    if (!todays.length || (!fromWorkout && fresh.length > 3)) return; // a sync, not a log
     const isPr = todays.some((s) => {
       const prior = liftSessions.filter((x) => x.exerciseId === s.exerciseId && x.id !== s.id && !fresh.includes(x));
       const best = Math.max(0, ...prior.map((x) => sessionBest1RM(x.sets)));
