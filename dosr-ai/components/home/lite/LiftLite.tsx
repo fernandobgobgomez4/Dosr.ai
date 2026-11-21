@@ -10,7 +10,7 @@ import { BarbellLoader, type LoadedPlate } from '../../lifts/BarbellLoader';
 import { LiteSheet } from '../LiteSheet';
 import { useWinFeedback } from '../../winFeedback';
 import { useTheme } from '../../../lib/ThemeContext';
-import { fonts, TEXT_SCALE_CAP } from '../../../lib/theme';
+import { RADIUS, fonts, TEXT_SCALE_CAP } from '../../../lib/theme';
 import { haptic } from '../../../lib/haptics';
 import { startRest } from '../../../lib/restTimer';
 import { RestPill } from '../../lifts/RestPill';
@@ -196,11 +196,11 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
             <Text style={[LS, { marginBottom: 1 }]}>Last time</Text>
             <Text numberOfLines={1} style={{ fontSize: 11.5, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>{lastTime.sets.map((s) => `${shown(s.weight)}×${s.reps}`).join(' · ')}</Text>
           </View>
-          <Pressable onPress={() => load(shown(lastTop.weight), lastTop.reps)} style={{ minHeight: 36, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' }}>
+          <Pressable onPress={() => load(shown(lastTop.weight), lastTop.reps)} style={{ minHeight: 44, paddingHorizontal: 10, borderRadius: RADIUS.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' }}>
             <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Load {shown(lastTop.weight)}</Text>
           </Pressable>
           {lastTop.weight > 0 && (
-            <Pressable onPress={() => load(Math.round((shown(lastTop.weight) + goStep) * 100) / 100, lastTop.reps)} style={{ minHeight: 36, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, justifyContent: 'center' }}>
+            <Pressable onPress={() => load(Math.round((shown(lastTop.weight) + goStep) * 100) / 100, lastTop.reps)} style={{ minHeight: 44, paddingHorizontal: 10, borderRadius: RADIUS.md, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, justifyContent: 'center' }}>
               <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>Go {Math.round((shown(lastTop.weight) + goStep) * 100) / 100} ↑</Text>
             </Pressable>
           )}
@@ -266,7 +266,7 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
               >
                 <Text style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.muted, width: 14 }}>{i + 1}</Text>
                 <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>{fmtSet({ weight: toKg(s.weight), reps: s.reps })}</Text>
-                <Text style={{ flex: 1, fontSize: 10.5, fontFamily: fonts.mono, color: colors.mutedHi }}>est. 1RM {shown(e)}</Text>
+                <Text style={{ flex: 1, fontSize: 11.5, fontFamily: fonts.mono, color: colors.mutedHi }}>est. 1RM {Math.round(shown(e))}</Text>
                 {best > 0 && e > best && (
                   <View style={{ backgroundColor: colors.em, borderRadius: 6, paddingVertical: 3, paddingHorizontal: 7 }}>
                     <Text style={{ fontSize: 10, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000' }}>PR</Text>
@@ -277,7 +277,7 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
                     commitSets(sets.filter((_, j) => j !== i));
                     setEditing((e) => (e == null || e === i ? null : e > i ? e - 1 : e));
                   }}
-                  hitSlop={8}
+                  hitSlop={12}
                   accessibilityLabel="Remove set"
                 >
                   <Text style={{ fontSize: 13, color: colors.muted }}>✕</Text>

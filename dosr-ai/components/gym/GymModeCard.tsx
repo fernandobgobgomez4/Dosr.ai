@@ -68,6 +68,7 @@ export function GymModeCard() {
                 onPress={() => { haptic('tick'); setSel(k); }}
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
+                hitSlop={{ top: 4, bottom: 4 }}
                 accessibilityLabel={`${DN[k]}: ${d === 'rest' ? 'rest day' : `${dayName(gymPlan, d)} day`}`}
                 style={{
                   flex: 1,

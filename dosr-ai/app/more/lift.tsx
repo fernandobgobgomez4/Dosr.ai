@@ -209,7 +209,7 @@ export default function LiftDetailScreen() {
           </View>
 
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 2, paddingHorizontal: 16, paddingBottom: 14 }}>
-            <Text style={{ fontSize: 9.5, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>{shortDate(shown[0].session.date)}</Text>
+            <Text style={{ fontSize: 11, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>{shortDate(shown[0].session.date)}</Text>
             <View style={{ flexDirection: 'row', gap: 4, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 9, padding: 3 }}>
               {(
                 [
@@ -229,6 +229,7 @@ export default function LiftDetailScreen() {
                     }}
                     accessibilityRole="button"
                     accessibilityState={{ selected: sel }}
+                    hitSlop={{ top: 7, bottom: 7 }}
                     style={{ minHeight: 30, minWidth: 42, paddingHorizontal: 10, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? colors.em : 'transparent' }}
                   >
                     <Text style={{ fontSize: 10.5, fontWeight: '800', fontFamily: fonts.extrabold, color: sel ? '#000' : colors.mutedHi }}>{label}</Text>
@@ -236,7 +237,7 @@ export default function LiftDetailScreen() {
                 );
               })}
             </View>
-            <Text style={{ fontSize: 9.5, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>{shortDate(shown[shown.length - 1].session.date)}</Text>
+            <Text style={{ fontSize: 11, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>{shortDate(shown[shown.length - 1].session.date)}</Text>
           </View>
 
           <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.border }}>
