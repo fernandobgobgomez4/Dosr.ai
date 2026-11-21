@@ -107,7 +107,7 @@ export default function PlanWeekScreen() {
     const ahead = dates.filter((d) => d > today);
     return ahead.length ? ahead : [today];
   });
-  const [how, setHow] = useState<How>('build');
+  const [how, setHow] = useState<How>('repeat'); // 11-21 his call: opens on Repeat my usual week (works from what they logged)
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
   const [cooking, setCooking] = useState<Cooking>('prep');
   const [variety, setVariety] = useState<Variety>('same');
