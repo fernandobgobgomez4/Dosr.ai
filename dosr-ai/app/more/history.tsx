@@ -28,6 +28,8 @@ import { MOTION } from '../../lib/motion';
 import { fonts } from '../../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES } from '../../lib/compounds';
 import { INJECTION_SITES, siteLogIdForDose } from '../../lib/sites';
+import { doseKey, legacyDoseKey, sameCompound } from '../../lib/vials';
+import { undoable } from '../../lib/dialogs';
 import { localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import type { Dose } from '../../lib/streak';
 import { HistorySwitch } from '../../components/HistorySwitch';
@@ -704,8 +706,8 @@ function CSVImportSheet({
 export default function DoseLogScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { doses, removeDose, editDose, addDose, setSiteLogs } = useAppData();
-  const { giveBackDose } = useVials();
+  const { doses, removeDose, editDose, addDose, setSiteLogs, siteLogs } = useAppData();
+  const { giveBackDose, retakeDraw, all: allVials } = useVials();
   const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
   // Free-tier history wall cutoff (local today − 30 days). Stable for the session.
   const historyCutoff = useMemo(() => freeHistoryCutoff(), []);
@@ -1114,7 +1116,7 @@ export default function DoseLogScreen() {
                           </Text>
                           <Text
                             style={{
-                              fontSize: 10.5,
+                              fontSize: 11.5,
                               color: colors.mutedHi,
                               marginTop: 2,
                               fontFamily: fonts.mono,
@@ -1128,7 +1130,7 @@ export default function DoseLogScreen() {
                           {!!d.notes && (
                             <Text
                               style={{
-                                fontSize: 10.5,
+                                fontSize: 11.5,
                                 color: colors.text,
                                 marginTop: 5,
                                 fontFamily: fonts.regular,
@@ -1140,21 +1142,35 @@ export default function DoseLogScreen() {
                             </Text>
                           )}
                         </View>
-                        <View style={{ flexDirection: 'row', gap: 4 }}>
-                          <Pressable onPress={() => setEditing(d)} hitSlop={12} style={{ padding: 5 }}>
+                        <View style={{ flexDirection: 'row', gap: 14 }}>
+                          <Pressable onPress={() => setEditing(d)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 6 }} accessibilityLabel="Edit dose" style={{ padding: 7 }}>
                             <Icon name="edit" size={13} color={colors.mutedHi} strokeWidth={2} />
                           </Pressable>
                           <Pressable
                             onPress={() => {
                               haptic('light');
+                              // What Undo needs, read before anything changes.
+                              const site = siteLogs.find((l) => l.id === siteLogIdForDose(d.id));
+                              const fromVial = allVials.find((v) => v.drew?.includes(doseKey(d))) ?? allVials.find((v) => sameCompound(v.compound, d.peptide) && v.drew?.includes(legacyDoseKey(d)));
+                              const drawKey = fromVial?.drew?.includes(doseKey(d)) ? doseKey(d) : legacyDoseKey(d);
                               removeDose(d.id);
                               // A dose drawn from a vial goes back into it.
                               giveBackDose(d);
                               // Its injection site goes too, so rotation doesn't skip a site never used (audit 11-18 #6).
                               setSiteLogs((prev) => prev.filter((l) => l.id !== siteLogIdForDose(d.id)));
+                              // One tap, then Undo for 5 s (audit 11-21 #4): dose, vial draw and site all come back.
+                              undoable({
+                                label: 'Dose deleted',
+                                restore: () => {
+                                  addDose(d);
+                                  if (fromVial) retakeDraw(fromVial.id, drawKey, fromVial.emptied);
+                                  if (site) setSiteLogs((prev) => (prev.some((l) => l.id === site.id) ? prev : [...prev, site]));
+                                },
+                              });
                             }}
-                            hitSlop={12}
-                            style={{ padding: 5 }}
+                            accessibilityLabel="Delete dose"
+                            hitSlop={{ top: 12, bottom: 12, left: 6, right: 12 }}
+                            style={{ padding: 7 }}
                           >
                             <Icon name="x" size={13} color={colors.muted} />
                           </Pressable>
