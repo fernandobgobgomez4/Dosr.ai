@@ -128,7 +128,7 @@ export default function NutritionGoalsScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
       {/* The dimmed screen behind the sheet; tap it to close */}
       <Pressable onPress={() => router.back()} accessibilityLabel="Close goals" feel="none" style={{ height: 30 }} />
-      <View style={{ flex: 1, backgroundColor: k.card, borderWidth: 2, borderBottomWidth: 0, borderColor: k.line, borderTopLeftRadius: 28, borderTopRightRadius: 28 }}>
+      <View style={{ flex: 1, backgroundColor: k.card, borderWidth: 1, borderBottomWidth: 0, borderColor: k.line, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet }}>
         <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: k.line, alignSelf: 'center', marginTop: 12 }} />
         <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40, gap: 16 }} keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

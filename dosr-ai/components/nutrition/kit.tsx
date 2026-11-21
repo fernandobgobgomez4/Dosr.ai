@@ -23,7 +23,7 @@ import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
 import { Pressable, type PressFeel } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, waterColor, waterEdge } from '../../lib/theme';
+import { RADIUS, fonts, waterColor, waterEdge } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { MACROS, type Macro } from '../../lib/nutritionPlan';
 
@@ -88,9 +88,9 @@ export function useKit() {
     onAccent: accentKey === 'rose' ? '#ffffff' : A.ink,
     bg: dark ? A.bg : colors.bg,
     card: dark ? A.card : colors.card,
-    tile: dark ? A.tile : light ? '#e9e9ec' : colors.surface,
+    tile: dark ? colors.surface : light ? '#e9e9ec' : colors.surface,
     line: dark ? A.line : light ? '#d4d4d8' : colors.borderHi,
-    line2: dark ? A.line2 : light ? '#e4e4e7' : colors.border,
+    line2: dark ? colors.border : light ? '#e4e4e7' : colors.border,
     hair: A.hair,
     text: colors.text,
     muted: A.muted,
@@ -152,7 +152,7 @@ export function Card({
   accessibilityLabel?: string;
 }) {
   const k = useKit();
-  const s: ViewStyle = { backgroundColor: k.card, borderWidth: 2, borderColor: border ?? k.line, borderRadius: 24, padding: pad, gap: 14 };
+  const s: ViewStyle = { backgroundColor: k.card, borderWidth: 1, borderColor: border ?? k.line, borderRadius: RADIUS.lg, padding: pad, gap: 14 };
   if (onPress)
     return (
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} feel={feel} style={[s, style]}>
@@ -163,10 +163,10 @@ export function Card({
 }
 
 /** The dark inner tile (#0b0b0e) a card holds numbers and rows in. */
-export function Tile({ children, style, radius = 14, border }: { children: React.ReactNode; style?: ViewStyle; radius?: number; border?: string }) {
+export function Tile({ children, style, radius = RADIUS.md, border }: { children: React.ReactNode; style?: ViewStyle; radius?: number; border?: string }) {
   const k = useKit();
   return (
-    <View style={[{ backgroundColor: k.tile, borderRadius: radius, paddingVertical: 10, paddingHorizontal: 12, borderWidth: border ? 2 : 0, borderColor: border }, style]}>
+    <View style={[{ backgroundColor: k.tile, borderRadius: radius, paddingVertical: 10, paddingHorizontal: 12, borderWidth: border ? 1 : 0, borderColor: border }, style]}>
       {children}
     </View>
   );
@@ -255,9 +255,10 @@ export function Btn({
           height: h,
           borderRadius: radius,
           backgroundColor: fill,
-          borderWidth: kind === 'secondary' ? 2 : 0,
+          // 11-21 standard: only filled (primary) buttons get the pressed edge; secondary is flat.
+          borderWidth: kind === 'secondary' ? 1 : 0,
           borderColor: k.line,
-          borderBottomWidth: edge,
+          borderBottomWidth: kind === 'secondary' ? 1 : edge,
           borderBottomColor: edgeColor,
           paddingHorizontal: size === 'sm' ? 12 : 14,
           flexDirection: 'row',
@@ -315,9 +316,9 @@ export function IconBtn({
           height: size,
           borderRadius: size >= 42 ? 14 : 11,
           backgroundColor: primary ? k.accent : k.card,
-          borderWidth: primary ? 0 : 2,
+          borderWidth: primary ? 0 : 1,
           borderColor: k.line,
-          borderBottomWidth: 4,
+          borderBottomWidth: primary ? 4 : 1,
           borderBottomColor: primary ? k.accentEdge : k.line,
           alignItems: 'center',
           justifyContent: 'center',
@@ -368,7 +369,6 @@ export function Chip({
 }) {
   const k = useKit();
   const fill = color === 'accent' ? k.accent : color === 'white' ? A.white : color;
-  const edge = color === 'accent' ? k.accentEdge : color === 'white' ? A.whiteEdge : 'rgba(0,0,0,0.35)';
   const text = on ? (color === 'accent' ? k.onAccent : A.ink) : k.white;
   const fs = height <= 34 ? 12 : height <= 38 ? 12.5 : 13;
   return (
@@ -386,12 +386,11 @@ export function Chip({
         {
           height,
           paddingHorizontal: height <= 34 ? 11 : 14,
-          borderRadius: 12,
+          borderRadius: RADIUS.md,
           backgroundColor: on ? fill : k.card,
-          borderWidth: on ? 0 : 2,
-          borderColor: k.line,
-          borderBottomWidth: 4,
-          borderBottomColor: on ? edge : k.line,
+          // Chips are choices, not actions: flat (11-21 standard).
+          borderWidth: 1,
+          borderColor: on ? fill : k.line,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
@@ -416,13 +415,13 @@ export function Chips({ children, style, wrap = true }: { children: React.ReactN
   return <View style={[{ flexDirection: 'row', flexWrap: wrap ? 'wrap' : 'nowrap', gap: 6 }, style]}>{children}</View>;
 }
 
-/** The Today / Plan switch: 2 px border, 16 px radius, 3 px padding, accent pill. */
+/** The Today / Plan switch: 1 px border, 16 px radius, 3 px padding, accent pill. */
 export function Seg<T extends string>({ options, value, onChange, color, style }: { options: { id: T; label: string }[]; value: T; onChange: (v: T) => void; color?: 'accent' | 'white'; style?: ViewStyle }) {
   const k = useKit();
   const fill = color === 'white' ? A.white : k.accent;
   const onText = color === 'white' ? A.ink : k.onAccent;
   return (
-    <View style={[{ flexDirection: 'row', backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: 16, padding: 3 }, style]}>
+    <View style={[{ flexDirection: 'row', backgroundColor: k.card, borderWidth: 1, borderColor: k.line, borderRadius: RADIUS.lg, padding: 3 }, style]}>
       {options.map((o) => {
         const on = o.id === value;
         return (
@@ -459,7 +458,7 @@ export function Tag({ text, color, textColor, style }: { text: string; color?: s
 export function Pill({ text, color, border, style }: { text: string; color?: string; border?: string; style?: ViewStyle }) {
   const k = useKit();
   return (
-    <View style={[{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: k.tile, borderWidth: 2, borderColor: border ?? k.line }, style]}>
+    <View style={[{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 1, borderColor: border ?? k.line }, style]}>
       <Text style={{ fontSize: 12, ...BOLD, color: color ?? k.white }}>{text}</Text>
     </View>
   );
@@ -477,7 +476,7 @@ export function Stepper({ value, onMinus, onPlus, color, size = 34, minWidth = 4
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={4}
-      style={{ width: size, height: size, borderRadius: size >= 34 ? 10 : 9, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: size, height: size, borderRadius: size >= 34 ? 10 : 9, backgroundColor: k.card, borderWidth: 1, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}
     >
       <Text style={{ fontSize: size >= 34 ? 16 : 15, ...BOLD, color: k.white }}>{s}</Text>
     </Pressable>
@@ -684,11 +683,11 @@ export function OptionCard({
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       feel="dim"
-      style={[{ gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius, backgroundColor: k.card, borderWidth: 2, borderColor: on ? k.accent : k.line, borderBottomWidth: edge }, style]}
+      style={[{ gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius, backgroundColor: k.card, borderWidth: on ? 2 : 1, borderColor: on ? k.accent : k.line, borderBottomWidth: edge }, style]}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         {icon ? (
-          <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: on ? k.accent : k.card, borderWidth: on ? 0 : 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
+          <View style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: on ? k.accent : k.card, borderWidth: on ? 0 : 1, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
         ) : null}
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontSize: 14.5, ...BOLD, color: k.white }}>{title}</Text>
@@ -705,7 +704,7 @@ export function OptionCard({
 export function NoteBox({ children, corner, minHeight = 76, style }: { children: React.ReactNode; corner?: React.ReactNode; minHeight?: number; style?: ViewStyle }) {
   const k = useKit();
   return (
-    <View style={[{ minHeight, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, paddingVertical: 12, paddingLeft: 14, paddingRight: corner ? 56 : 14 }, style]}>
+    <View style={[{ minHeight, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 1, borderColor: k.line, paddingVertical: 12, paddingLeft: 14, paddingRight: corner ? 56 : 14 }, style]}>
       {children}
       {corner ? <View style={{ position: 'absolute', right: 10, bottom: 10 }}>{corner}</View> : null}
     </View>
@@ -716,7 +715,7 @@ export function NoteBox({ children, corner, minHeight = 76, style }: { children:
 export function CornerBtn({ name, label, onPress, children }: { name?: React.ComponentProps<typeof Icon>['name']; label: string; onPress: () => void; children?: React.ReactNode }) {
   const k = useKit();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6} style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6} style={{ width: 36, height: 36, borderRadius: RADIUS.md, backgroundColor: k.card, borderWidth: 1, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
       {children ?? (name ? <Icon name={name} size={16} color={k.white} strokeWidth={2.4} /> : null)}
     </Pressable>
   );
@@ -761,7 +760,7 @@ export function Sheet({
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" feel="none" />
-          <Animated.View style={[{ backgroundColor: k.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 2, borderBottomWidth: 0, borderColor: k.line, maxHeight: maxH as ViewStyle['maxHeight'] }, drag.style]}>
+          <Animated.View style={[{ backgroundColor: k.card, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderBottomWidth: 0, borderColor: k.line, maxHeight: maxH as ViewStyle['maxHeight'] }, drag.style]}>
             <SheetGrip drag={drag} color={k.line} />
             {scroll ? (
               <SheetScroll drag={drag} contentContainerStyle={{ paddingTop: 6, paddingHorizontal: 20, paddingBottom: footer ? 12 : 34, gap: 12 }} keyboardShouldPersistTaps="handled">
@@ -790,7 +789,7 @@ export function SheetTitle({ title, sub, onClose }: { title: string; sub?: strin
         <Text style={{ fontSize: 24, ...BOLD, color: k.white, letterSpacing: -0.7 }}>{title}</Text>
         {sub ? <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{sub}</Text> : null}
       </View>
-      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={6} style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={6} style={{ width: 38, height: 38, borderRadius: RADIUS.pill, backgroundColor: k.tile, borderWidth: 1, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name="x" size={14} color={k.white} strokeWidth={3} />
       </Pressable>
     </View>

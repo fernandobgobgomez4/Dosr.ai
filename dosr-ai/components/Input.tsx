@@ -37,9 +37,10 @@ export type AppTextInputProps = TextInputProps & {
 /** The box look. Spread it and add only what a screen really needs (width, textAlign). */
 export function fieldStyle(colors: Palette, kind: 'text' | 'number' = 'text') {
   return {
+    // 11-21 standard ("sharp sunken"): darker than the card it sits on, with a crisp edge.
     backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderHi,
     borderRadius: 11,
     paddingVertical: 12,
     paddingHorizontal: 13,
@@ -71,13 +72,13 @@ export function useFieldColors() {
  *  while the AppTextInput inside it is focused. */
 const FocusCtx = createContext<((on: boolean) => void) | null>(null);
 
-/** A View that takes the accent border + lifted fill while any AppTextInput inside is focused. */
+/** A View that takes the accent border (it stays dark: 11-21 "sharp sunken") while any AppTextInput inside is focused. */
 export function FocusBox({ style, children, ...rest }: React.ComponentProps<typeof View>) {
-  const { colors, accent } = useFieldColors();
+  const { accent } = useFieldColors();
   const [focused, setFocused] = useState(false);
   return (
     <FocusCtx.Provider value={setFocused}>
-      <View {...rest} style={[style, focused ? { borderColor: accent, backgroundColor: colors.card } : null]}>
+      <View {...rest} style={[style, focused ? { borderColor: accent } : null]}>
         {children}
       </View>
     </FocusCtx.Provider>
@@ -114,7 +115,7 @@ export const AppTextInput = forwardRef<TextInput, AppTextInputProps>(function Ap
       }}
       style={[
         style,
-        boxed && focused ? { borderColor: accent, backgroundColor: colors.card } : null,
+        boxed && focused ? { borderColor: accent } : null,
         invalid ? { borderColor: colors.red } : null,
       ]}
     />
@@ -180,7 +181,7 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
         style={[
           s.box,
           {
-            backgroundColor: focused ? colors.card : base.backgroundColor,
+            backgroundColor: base.backgroundColor,
             borderColor: ring,
             opacity: props.editable === false ? 0.5 : 1,
             transform: [{ translateX: nudge }],
