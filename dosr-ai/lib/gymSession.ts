@@ -82,6 +82,19 @@ export const liftsFinished = (w: GymWorkout) => w.lifts.filter((l) => l.sets.len
 export const allDone = (w: GymWorkout) => w.lifts.length > 0 && w.lifts.every((l) => l.sets.every((s) => s.done));
 /** First lift with a set left. */
 export const firstOpenLift = (w: GymWorkout) => Math.max(0, w.lifts.findIndex((l) => l.sets.some((s) => !s.done)));
+/**
+ * The lift after this one that still has a set left, wrapping to the top (-1 when none). One rule
+ * for "Up next", "last lift" and where Done goes, so a lift dragged above the current one is
+ * still reached (reorder 11-21).
+ */
+export const nextOpenLift = (w: GymWorkout, from = w.li) => {
+  const n = w.lifts.length;
+  for (let s = 1; s < n; s++) {
+    const k = (from + s) % n;
+    if (w.lifts[k].sets.some((x) => !x.done)) return k;
+  }
+  return -1;
+};
 
 export function startWorkout(w: Omit<GymWorkout, 'id' | 'startedAt' | 'lastSetAt' | 'li' | 'prs'>) {
   set({ workout: { ...w, id: `gm_${Date.now()}`, startedAt: Date.now(), lastSetAt: null, li: 0, prs: [] }, open: true, ended: null });

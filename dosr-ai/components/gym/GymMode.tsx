@@ -38,6 +38,7 @@ import {
   gymState,
   hydrateGym,
   minimizeGym,
+  nextOpenLift,
   openGym,
   totalSets,
   useGym,
@@ -194,9 +195,11 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
   const loadAssist = (a: number) => { editSet({ assist: a }); if (bw != null) editSet({ display: Math.max(0, Math.round((bw - a) * 10) / 10) }); };
   const isBw = ex?.equip === 'bw';
   const fw = (kg: number) => (isBw ? (kg > 0 ? `+${shown(kg)}` : 'BW') : `${shown(kg)}`);
-  const lastLift = w.li === w.lifts.length - 1 || w.lifts.slice(w.li + 1).every((l) => l.sets.every((x) => x.done));
+  // One rule with Done (lib/gymSession nextOpenLift): after this lift, wrapping to the top.
+  const nextIdx = nextOpenLift(w);
+  const lastLift = nextIdx < 0;
   const lastSet = lastLift && L.sets.filter((x) => !x.done).length === 1;
-  const nextLift = w.lifts.find((l, k) => k > w.li && l.sets.some((x) => !x.done));
+  const nextLift = nextIdx >= 0 ? w.lifts[nextIdx] : undefined;
   const cues = anim?.cues ?? [];
   const cue = cues.length ? cues[Math.max(0, i) % cues.length] : null;
   const delta = lastTopKg == null ? 'new' : Math.round((display - shown(lastTopKg)) * 10) / 10;
@@ -254,7 +257,7 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
     <>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 18, gap: 12 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <LiftPips w={w} color={lift} />
-        <Animated.View key={`${w.li}:${L.exerciseId}`} entering={SlideInRight.duration(MOTION.duration.nav)} style={{ gap: 12 }}>
+        <Animated.View key={`${L.sessionId ?? L.exerciseId}:${w.lifts.filter((x, k) => k < w.li && x.exerciseId === L.exerciseId).length}`} entering={SlideInRight.duration(MOTION.duration.nav)} style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: lift }]}>{LIFT_EQUIP_LABEL[ex?.equip ?? ''] ?? ex?.equip}</Text>
@@ -663,6 +666,7 @@ function DragHandle({ index, count, dy, rowH, label, onStart, onTarget, onDrop }
   const pan = useMemo(
     () =>
       Gesture.Pan()
+        .hitSlop({ top: 10, bottom: 10, left: 6, right: 10 })
         .minDistance(2)
         .onStart(() => {
           target.value = index;
@@ -680,8 +684,12 @@ function DragHandle({ index, count, dy, rowH, label, onStart, onTarget, onDrop }
         .onEnd(() => {
           runOnJS(onDrop)(index, target.value);
         })
-        .onFinalize(() => {
-          dy.value = 0;
+        .onFinalize((_e, success) => {
+          // Cancelled (interrupted, sheet closed): put the row back and clear the drag.
+          if (!success) {
+            dy.value = 0;
+            runOnJS(onDrop)(index, index);
+          }
         }),
     [index, count, dy, rowH, target, onStart, onTarget, onDrop],
   );

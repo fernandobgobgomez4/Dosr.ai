@@ -20,6 +20,7 @@ import {
   currentSet,
   endWorkout,
   firstOpenLift,
+  nextOpenLift,
   gymState,
   startWorkout,
   updateWorkout,
@@ -143,7 +144,7 @@ export function useGymActions() {
       const next: GymWorkout = { ...cur, lifts, lastSetAt: Date.now(), prs: pr ? [...cur.prs, L.exerciseId] : cur.prs };
       liftDone = next.lifts[next.li].sets.every((x) => x.done);
       finished = allDone(next);
-      if (liftDone && !finished) next.li = firstOpenLift(next);
+      if (liftDone && !finished) next.li = Math.max(0, nextOpenLift(next));
       return next;
     });
     track('log_added', { kind: 'lift' });
