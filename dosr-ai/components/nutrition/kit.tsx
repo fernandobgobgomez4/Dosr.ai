@@ -1,11 +1,11 @@
 // The Plate Planner kit — Alex's canvas (Tz1bwzZZjSn4w7nrmXk4Ya), as React Native
 // primitives. Every nutrition screen builds from these so the look is the
 // canvas's, not an approximation of it:
-//   · cards: #15151a, 2 px #2d2d36 border, 24 px radius, 18–20 px padding
-//   · inner tiles: #0b0b0e, 14–16 px radius
-//   · every button has a chunky bottom edge (2 px border + 4 px bottom; 5 px
-//     on the big 50–54 px ones); the primary one is the accent with a darker
-//     accent edge, the white one sits on #a1a1aa
+//   · 11-21 standard (Fernando's picks): cards #15151a, 1 px border, RADIUS.lg 16;
+//     inner tiles colors.surface, RADIUS.md 11; greys read the app theme
+//   · only filled (primary) buttons keep the pressed bottom edge (4 px; 5 px on
+//     the big ones); secondary buttons, chips, option cards and icon buttons are
+//     flat 1 px
 //   · chips: 40 px tall, 12 px radius; selected = filled with an edge
 //   · segment: 2 px border, 16 px radius, 3 px padding; selected pill = accent
 //   · bars: dark track, filled with a faint white stripe along the top
@@ -390,7 +390,8 @@ export function Chip({
           backgroundColor: on ? fill : k.card,
           // Chips are choices, not actions: flat (11-21 standard).
           borderWidth: 1,
-          borderColor: on ? fill : k.line,
+          // A white chip on the light page keeps an edge, or it vanishes.
+          borderColor: on ? (color === 'white' && k.white !== A.white ? k.line : fill) : k.line,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
@@ -660,8 +661,7 @@ export function OptionCard({
   icon,
   children,
   style,
-  edge = 5,
-  radius = 18,
+  radius = RADIUS.lg,
 }: {
   title: string;
   sub?: string;
@@ -670,7 +670,6 @@ export function OptionCard({
   icon?: React.ReactNode;
   children?: React.ReactNode;
   style?: ViewStyle;
-  edge?: number;
   radius?: number;
 }) {
   const k = useKit();
@@ -683,7 +682,7 @@ export function OptionCard({
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       feel="dim"
-      style={[{ gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius, backgroundColor: k.card, borderWidth: on ? 2 : 1, borderColor: on ? k.accent : k.line, borderBottomWidth: edge }, style]}
+      style={[{ gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius, backgroundColor: k.card, borderWidth: 1, borderColor: on ? k.accent : k.line }, style]}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         {icon ? (
@@ -789,7 +788,7 @@ export function SheetTitle({ title, sub, onClose }: { title: string; sub?: strin
         <Text style={{ fontSize: 24, ...BOLD, color: k.white, letterSpacing: -0.7 }}>{title}</Text>
         {sub ? <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{sub}</Text> : null}
       </View>
-      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={6} style={{ width: 38, height: 38, borderRadius: RADIUS.pill, backgroundColor: k.tile, borderWidth: 1, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={6} style={{ width: 38, height: 38, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 1, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name="x" size={14} color={k.white} strokeWidth={3} />
       </Pressable>
     </View>

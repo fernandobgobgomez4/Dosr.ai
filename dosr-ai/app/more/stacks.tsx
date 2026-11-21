@@ -328,7 +328,7 @@ function CompoundPicker({
             gap: 9,
             backgroundColor: colors.bg,
             borderWidth: 1,
-            borderColor: colors.border,
+            borderColor: colors.borderHi,
             borderRadius: 11,
             paddingHorizontal: 13,
             minHeight: 44,

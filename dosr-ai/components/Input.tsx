@@ -4,7 +4,8 @@
 //
 //   AppTextInput  drop-in for react-native's TextInput. Dark keyboard on dark themes, accent
 //                 cursor + selection, TEXT_SCALE_CAP, muted placeholder. A box with a border
-//                 lights up in the accent while focused (border + one shade lighter fill).
+//                 lights up in the accent while focused (border only: the fill stays dark,
+//                 11-21 "sharp sunken" standard).
 //   fieldStyle    the box look (was 15 drifting copies called IS). 'number' = Geist Mono.
 //   fieldLabel    the uppercase label above a box (was 13 drifting copies called LS).
 //   Input         label + box + unit + hint/error + counter + clear, for new forms.
@@ -160,7 +161,7 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
     ]).start();
   }, [error, nudge]);
 
-  const ring = error ? colors.red : focused ? accent : colors.border;
+  const ring = error ? colors.red : focused ? accent : colors.borderHi;
   return (
     <View style={containerStyle}>
       {label || showCount ? (
