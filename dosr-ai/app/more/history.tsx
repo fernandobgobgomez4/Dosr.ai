@@ -28,7 +28,7 @@ import { MOTION } from '../../lib/motion';
 import { fonts } from '../../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES } from '../../lib/compounds';
 import { INJECTION_SITES, siteLogIdForDose } from '../../lib/sites';
-import { doseKey, legacyDoseKey } from '../../lib/vials';
+import { doseKey, legacyDoseKey, sameCompound } from '../../lib/vials';
 import { undoable } from '../../lib/dialogs';
 import { localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import type { Dose } from '../../lib/streak';
@@ -1143,7 +1143,7 @@ export default function DoseLogScreen() {
                           )}
                         </View>
                         <View style={{ flexDirection: 'row', gap: 14 }}>
-                          <Pressable onPress={() => setEditing(d)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 6 }} accessibilityLabel="Edit dose" style={{ padding: 5 }}>
+                          <Pressable onPress={() => setEditing(d)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 6 }} accessibilityLabel="Edit dose" style={{ padding: 7 }}>
                             <Icon name="edit" size={13} color={colors.mutedHi} strokeWidth={2} />
                           </Pressable>
                           <Pressable
@@ -1151,7 +1151,7 @@ export default function DoseLogScreen() {
                               haptic('light');
                               // What Undo needs, read before anything changes.
                               const site = siteLogs.find((l) => l.id === siteLogIdForDose(d.id));
-                              const fromVial = allVials.find((v) => v.drew?.includes(doseKey(d))) ?? allVials.find((v) => v.drew?.includes(legacyDoseKey(d)));
+                              const fromVial = allVials.find((v) => v.drew?.includes(doseKey(d))) ?? allVials.find((v) => sameCompound(v.compound, d.peptide) && v.drew?.includes(legacyDoseKey(d)));
                               const drawKey = fromVial?.drew?.includes(doseKey(d)) ? doseKey(d) : legacyDoseKey(d);
                               removeDose(d.id);
                               // A dose drawn from a vial goes back into it.
@@ -1170,7 +1170,7 @@ export default function DoseLogScreen() {
                             }}
                             accessibilityLabel="Delete dose"
                             hitSlop={{ top: 12, bottom: 12, left: 6, right: 12 }}
-                            style={{ padding: 5 }}
+                            style={{ padding: 7 }}
                           >
                             <Icon name="x" size={13} color={colors.muted} />
                           </Pressable>

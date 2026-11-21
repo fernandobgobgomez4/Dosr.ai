@@ -131,7 +131,8 @@ function computeStreakInternal(doses: Dose[], extras: StreakExtras = {}): Streak
       const start = dayKey(it.startDate) ?? dayKey(p.startDate) ?? firstDose.get(compound) ?? null;
       if (!start) return [];
       const end =
-        dayKey(it.endDate) ?? (p.weeks && dayKey(p.startDate) ? addDays(dayKey(p.startDate)!, p.weeks * 7) : null);
+        // A cycle of N weeks is days 0..N*7-1 (matches stackStats' 'Cycle complete'); an item's own endDate is inclusive.
+        dayKey(it.endDate) ?? (p.weeks && dayKey(p.startDate) ? addDays(dayKey(p.startDate)!, p.weeks * 7 - 1) : null);
       return [{ compound, window, start, end }];
     }),
   );
@@ -282,7 +283,7 @@ export function getScheduledOn(protocols: Protocol[], day: Date, doses: Dose[] =
       // (or the stack's) start, or after its end date / the stack's last week, isn't due, so a
       // finished cycle stops showing on Home, the organizer, adherence, restock and reminders.
       const itemStart = dayKey(item.startDate) ?? dayKey(stack.startDate);
-      const itemEnd = dayKey(item.endDate) ?? (stack.weeks && dayKey(stack.startDate) ? addDays(dayKey(stack.startDate)!, stack.weeks * 7) : null);
+      const itemEnd = dayKey(item.endDate) ?? (stack.weeks && dayKey(stack.startDate) ? addDays(dayKey(stack.startDate)!, stack.weeks * 7 - 1) : null);
       if (itemStart && todayKey < itemStart) return;
       if (itemEnd && todayKey > itemEnd) return;
 
