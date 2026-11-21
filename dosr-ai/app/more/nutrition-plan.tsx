@@ -108,7 +108,8 @@ export default function NutritionPlanScreen() {
       }),
     [days, nutritionLogs, kitchen.planned, kitchen.find, kitchen.recipes, n, today],
   );
-  const plannedCount = week.filter((d) => d.hasPlanned).length;
+  // Same rule as the tiles: a day counts once it has food on it, planned or logged.
+  const plannedCount = week.filter((d) => d.hasLogs || d.hasPlanned).length;
   const rest = restOfWeek(days, today);
   const todayLogs = nutritionLogs.filter((l) => l.date === today);
   const copyTargets = rest.dates.length ? rest.dates : weekOf(shiftDays(7)); // Sunday: next week
@@ -274,7 +275,7 @@ export default function NutritionPlanScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ gap: 2 }}>
               <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>This week</Text>
-              <Text style={{ fontSize: 20, ...BOLD, color: k.white, letterSpacing: -0.5 }}>{plannedCount} of 7 days planned</Text>
+              <Text style={{ fontSize: 20, ...BOLD, color: k.white, letterSpacing: -0.5 }}>{plannedCount} of 7 days filled in</Text>
             </View>
             {goalsBtn('Week', () => router.push('/more/week'))}
           </View>

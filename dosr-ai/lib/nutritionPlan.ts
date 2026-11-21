@@ -390,7 +390,11 @@ export function useNutrition(date = localDateStr()) {
   const removeLog = useCallback((logId: string) => setNutritionLogs((prev) => prev.filter((l) => l.id !== logId)), [setNutritionLogs]);
   /** Put a removed log back as it was (Undo). No-op if it is still there. */
   const restoreLog = useCallback(
-    (log: (typeof nutritionLogs)[number]) => setNutritionLogs((prev) => (prev.some((l) => l.id === log.id) ? prev : [...prev, log])),
+    // Also a no-op if they already put the same food back in that meal (no double log).
+    (log: (typeof nutritionLogs)[number]) =>
+      setNutritionLogs((prev) =>
+        prev.some((l) => l.id === log.id || (l.foodId === log.foodId && l.meal === log.meal && l.date === log.date)) ? prev : [...prev, log],
+      ),
     [setNutritionLogs],
   );
   const toggleFav = useCallback(
