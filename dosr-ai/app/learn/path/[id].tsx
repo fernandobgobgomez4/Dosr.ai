@@ -64,7 +64,7 @@ export default function PathScreen() {
                   feel="dim"
                   onPress={() => {
                     haptic('light');
-                    router.push({ pathname: '/learn/[id]', params: { id: l.id } });
+                    router.push({ pathname: '/learn/[id]', params: st === 'half' ? { id: l.id, at: 'end' } : { id: l.id } });
                   }}
                   style={{ flexDirection: 'row', gap: 12, paddingBottom: last ? 0 : 18 }}
                 >

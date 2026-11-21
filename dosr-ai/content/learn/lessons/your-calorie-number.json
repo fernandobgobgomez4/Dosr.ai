@@ -10,7 +10,7 @@
     {
       "type": "text",
       "title": "Start from maintenance",
-      "body": "Your [[maintenance]] is about what you burn in a day. DOSR estimates it from your height, weight, age and how active you are. Estimates like this usually land within about 10% of the real number."
+      "body": "Your [[maintenance]] is about what you burn in a day. DOSR-AI estimates it from your height, weight, age and how active you are. Estimates like this usually land within about 10% of the real number."
     },
     {
       "type": "scale",

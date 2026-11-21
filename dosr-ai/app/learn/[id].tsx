@@ -2,7 +2,7 @@
 // one at a time with a pager, then an end screen. The end screen marks the
 // lesson read, and when the lesson has an action it's a real button (decision
 // 03): pressing it counts as "did it" and takes the user to the screen.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { sprung } from '../../lib/motionAnims';
 import { ScrollView, Text, View } from 'react-native';
@@ -40,13 +40,21 @@ function Card({ card }: { card: LessonCard }) {
 export default function LessonScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, at } = useLocalSearchParams<{ id: string; at?: string }>();
   const lessons = useLessons();
   const { markRead, setDid } = useLearnProgress();
   const lesson = lessons.find((l) => l.id === id);
   const cards = (lesson?.cards ?? []).filter((c) => DRAWN.has(c.type));
   const [i, setI] = useState(0);
   const atEnd = i >= cards.length;
+  // "Finish it" on a read lesson opens straight on the end screen, where its action is (Learn audit 11-21).
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (at === 'end' && cards.length && !jumped.current) {
+      jumped.current = true;
+      setI(cards.length);
+    }
+  }, [at, cards.length]);
 
   useEffect(() => {
     if (atEnd && lesson) markRead(lesson);

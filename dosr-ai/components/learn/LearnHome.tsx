@@ -55,12 +55,22 @@ export function LearnHome() {
   // at the beginning, skipping any already showing under Found you. Surprise me
   // steps through the rest in a shuffled order.
   const pool = useMemo(() => {
-    const unread = openLessons.filter((l) => !progress.read[l.id]);
+    // The paths' own order (lifting, splits, nutrition, …, anabolics last), not alphabetical:
+    // alphabetical put steroid blood work first for every new user (Learn audit 11-21).
+    const rank = (l: Lesson) => OPEN_PATHS.findIndex((p) => p.id === l.path);
+    const ordered = [...openLessons].sort((a, b) => rank(a) - rank(b) || a.order - b.order);
+    const unread = ordered.filter((l) => !progress.read[l.id]);
     const fresh = unread.filter((l) => !found.includes(l));
-    return fresh.length ? fresh : unread.length ? unread : openLessons;
+    return fresh.length ? fresh : unread.length ? unread : ordered;
   }, [openLessons, progress.read, found]);
   const [spin, setSpin] = useState(0);
-  const minute: Lesson | undefined = pool.length ? pool[(spin * 7) % pool.length] : undefined;
+  // Surprise me walks every lesson: a step that shares no factor with the pool size (a fixed 7
+  // only cycled 1-4 lessons when the pool was 7, 14, 21 or 28).
+  const step = useMemo(() => {
+    const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+    return [7, 5, 3, 11, 13, 1].find((k) => gcd(k, pool.length) === 1) ?? 1;
+  }, [pool.length]);
+  const minute: Lesson | undefined = pool.length ? pool[(spin * step) % pool.length] : undefined;
 
   const doneCount = openLessons.filter((l) => stateOf(l) === 'done').length;
   const knownCount = Object.keys(progress.known).length;

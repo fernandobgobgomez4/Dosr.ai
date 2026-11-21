@@ -145,7 +145,7 @@ function TermSheet({ term, onClose }: { term: string | null; onClose: () => void
               paddingHorizontal: 12,
             }}
           >
-            <Text style={{ ...TYPE.kicker, fontSize: 9.5, color: colors.mutedHi }}>Learn more</Text>
+            <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>Learn more</Text>
             <Text style={{ ...TYPE.body, flex: 1, color: colors.text }} numberOfLines={1}>
               {lesson.title} · {lesson.minutes} min
             </Text>
