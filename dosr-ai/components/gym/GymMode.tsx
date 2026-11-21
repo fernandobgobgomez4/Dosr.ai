@@ -598,7 +598,7 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
               )}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={{ fontSize: 14, fontFamily: fonts.extrabold, color: colors.white }}>{ex?.l ?? r.id}</Text>
-                <Text numberOfLines={1} style={{ fontSize: 10.5, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>
+                <Text numberOfLines={1} style={{ fontSize: 11.5, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>
                   {r.done > 0 && !finished ? `${r.done} of ${r.sets} done` : `${ex?.muscle ?? ''}${r.kg != null && r.kg > 0 ? ` · ${shown(r.kg)} ${unit}` : ''}`}
                 </Text>
               </View>
@@ -699,7 +699,7 @@ function Summary({ w }: { w: GymWorkout }) {
               <Text style={{ width: 18, color: colors.emHi, fontFamily: fonts.bold }}>✓</Text>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={{ fontSize: 14, fontFamily: fonts.extrabold, color: colors.white }}>{all.find((e) => e.id === l.exerciseId)?.l}</Text>
-                <Text numberOfLines={1} style={{ fontSize: 10.5, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{l.sets.filter((s) => s.done).map((s) => `${shown(s.kg)}×${s.reps}`).join(' · ')}</Text>
+                <Text numberOfLines={1} style={{ fontSize: 11.5, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{l.sets.filter((s) => s.done).map((s) => `${shown(s.kg)}×${s.reps}`).join(' · ')}</Text>
               </View>
             </View>
           ))}
@@ -749,7 +749,7 @@ function GymPillLive({ w }: { w: GymWorkout }) {
             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: lift }} />
             <Text numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: 13, fontFamily: fonts.extrabold, color: colors.white }}>Gym Mode · {name}</Text>
           </View>
-          <Text numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10.5, fontFamily: fonts.mono, color: left != null && left <= 0 ? colors.red : colors.mutedHi, marginTop: 2 }}>
+          <Text numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5, fontFamily: fonts.mono, color: left != null && left <= 0 ? colors.red : colors.mutedHi, marginTop: 2 }}>
             {left != null ? (left > 0 ? `rest ${fmtClock(left)} · set ${i + 1} next` : `rest's up · set ${i + 1}`) : `set ${i + 1} of ${L?.sets.length ?? 0}`}
           </Text>
         </View>

@@ -3,14 +3,14 @@
 // BarbellLoader for bar lifts (tap a plate and a pair slides on) or the weight
 // stepper for the rest, Last time with Load and Go ↑, centred reps, PR pace,
 // Add set and the set list. Saves the same LiftSession the full sheet does.
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Pressable } from '../../Pressable';
 import { BarbellLoader, type LoadedPlate } from '../../lifts/BarbellLoader';
 import { LiteSheet } from '../LiteSheet';
 import { useWinFeedback } from '../../winFeedback';
 import { useTheme } from '../../../lib/ThemeContext';
-import { fonts, TEXT_SCALE_CAP } from '../../../lib/theme';
+import { RADIUS, fonts, TEXT_SCALE_CAP } from '../../../lib/theme';
 import { haptic } from '../../../lib/haptics';
 import { startRest } from '../../../lib/restTimer';
 import { RestPill } from '../../lifts/RestPill';
@@ -21,6 +21,8 @@ import { summarise } from '../../../lib/liftStats';
 import { barbellTotal, barsFor, plateUnit, splitBarbell } from '../../../lib/plates';
 import { rememberedBar, routeFor } from '../../../lib/liftLoaders';
 import { parseNum } from '../../../lib/numericField';
+import { setLiteLiftOpen } from '../../../lib/liteLift';
+import { flushPersistentWrites } from '../../../lib/storage';
 
 const lbToKg = (lb: number) => lb / 2.20462;
 const kgToLb = (kg: number) => kg * 2.20462;
@@ -45,7 +47,14 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
     [liftSessions, exerciseId, today],
   );
   const lastTop = lastTime ? lastTime.sets.reduce((t, s) => (s.weight > t.weight ? s : t), lastTime.sets[0]) : undefined;
-  const best = summarise(liftSessions).get(exerciseId)?.best1RM ?? 0;
+  // Sets are saved as they're added (like Gym Mode's Done), so a stray tap, a swipe or an app kill
+  // never loses them. This sheet's own row is left out of "best" so it can still be beaten.
+  const sid = useRef<string | null>(null);
+  useEffect(() => {
+    setLiteLiftOpen(true);
+    return () => setLiteLiftOpen(false);
+  }, []);
+  const best = useMemo(() => summarise(liftSessions.filter((s) => s.id !== sid.current)).get(exerciseId)?.best1RM ?? 0, [liftSessions, exerciseId]);
 
   // The weight being built: plates on a bar, or a plain number.
   const plateId = useRef(1);
@@ -74,14 +83,37 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
   };
   const fmtSet = (s: { weight: number; reps: number }) => `${shown(s.weight)}×${s.reps}`;
 
+  const toStored = (all: { weight: number; reps: number }[]) => all.map((s) => ({ weight: parseNum(toKg(s.weight).toFixed(2)), reps: s.reps }));
+  /** Write this sheet's sets to its session row now (created on the first set, removed when the last one goes). */
+  const persist = (next: { weight: number; reps: number }[]) => {
+    if (saved.current) return;
+    if (!next.length) {
+      const gone = sid.current;
+      sid.current = null;
+      if (gone) setLiftSessions((prev) => prev.filter((x) => x.id !== gone));
+      return;
+    }
+    if (!sid.current) sid.current = `ls_${Date.now()}`;
+    const row: LiftSession = { id: sid.current, date: today, exerciseId, sets: toStored(next) };
+    setLiftSessions((prev) =>
+      prev.some((x) => x.id === row.id) ? prev.map((x) => (x.id === row.id ? row : x)) : [...prev, row].sort((a, b) => a.date.localeCompare(b.date)),
+    );
+    flushPersistentWrites(); // an app kill right after the tap still keeps the set (as Gym Mode's Done)
+  };
+  const commitSets = (next: { weight: number; reps: number }[]) => {
+    setSets(next);
+    persist(next);
+  };
+
   const saved = useRef(false);
   const save = () => {
     const all = sets.length ? sets : weight > 0 || reps > 0 ? [{ weight, reps }] : [];
     if (!all.length || saved.current) return;
-    saved.current = true;
-    const session: Omit<LiftSession, 'id'> = { date: today, exerciseId, sets: all.map((s) => ({ weight: parseNum(toKg(s.weight).toFixed(2)), reps: s.reps })) };
+    const session: Omit<LiftSession, 'id'> = { date: today, exerciseId, sets: toStored(all) };
     const newBest = Math.max(0, ...session.sets.map((s) => estimate1RM(s.weight, s.reps)));
-    setLiftSessions((prev) => [...prev, { id: `ls_${Date.now()}`, ...session }].sort((a, b) => a.date.localeCompare(b.date)));
+    if (sets.length) persist(sets); // already saved set by set; this just makes sure the row is current
+    else setLiftSessions((prev) => [...prev, { id: `ls_${Date.now()}`, ...session }].sort((a, b) => a.date.localeCompare(b.date)));
+    saved.current = true;
     onClose();
     const name = ex?.l ?? 'Lift';
     if (best > 0 && newBest > best) win.milestone({ title: 'New PR', body: `${name} · est. 1RM ${shown(newBest)} ${unit}`, pose: 'celebrating' });
@@ -171,11 +203,11 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
             <Text style={[LS, { marginBottom: 1 }]}>Last time</Text>
             <Text numberOfLines={1} style={{ fontSize: 11.5, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>{lastTime.sets.map((s) => `${shown(s.weight)}×${s.reps}`).join(' · ')}</Text>
           </View>
-          <Pressable onPress={() => load(shown(lastTop.weight), lastTop.reps)} style={{ minHeight: 36, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' }}>
+          <Pressable onPress={() => load(shown(lastTop.weight), lastTop.reps)} style={{ minHeight: 44, paddingHorizontal: 10, borderRadius: RADIUS.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' }}>
             <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Load {shown(lastTop.weight)}</Text>
           </Pressable>
           {lastTop.weight > 0 && (
-            <Pressable onPress={() => load(Math.round((shown(lastTop.weight) + goStep) * 100) / 100, lastTop.reps)} style={{ minHeight: 36, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, justifyContent: 'center' }}>
+            <Pressable onPress={() => load(Math.round((shown(lastTop.weight) + goStep) * 100) / 100, lastTop.reps)} style={{ minHeight: 44, paddingHorizontal: 10, borderRadius: RADIUS.md, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, justifyContent: 'center' }}>
               <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>Go {Math.round((shown(lastTop.weight) + goStep) * 100) / 100} ↑</Text>
             </Pressable>
           )}
@@ -202,10 +234,10 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
           haptic('light');
           if (editing != null && editing < sets.length) {
             const at = editing;
-            setSets((s) => s.map((x, j) => (j === at ? { weight, reps } : x)));
+            commitSets(sets.map((x, j) => (j === at ? { weight, reps } : x)));
             setEditing(null);
           } else {
-            setSets((s) => [...s, { weight, reps }]);
+            commitSets([...sets, { weight, reps }]);
             // Same rest timer Gym Mode starts: counts down to the next set (lib/restTimer).
             startRest(exerciseId, sets.length + 2, customExercises);
           }
@@ -241,7 +273,7 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
               >
                 <Text style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.muted, width: 14 }}>{i + 1}</Text>
                 <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>{fmtSet({ weight: toKg(s.weight), reps: s.reps })}</Text>
-                <Text style={{ flex: 1, fontSize: 10.5, fontFamily: fonts.mono, color: colors.mutedHi }}>est. 1RM {shown(e)}</Text>
+                <Text style={{ flex: 1, fontSize: 11.5, fontFamily: fonts.mono, color: colors.mutedHi }}>est. 1RM {Math.round(shown(e))}</Text>
                 {best > 0 && e > best && (
                   <View style={{ backgroundColor: colors.em, borderRadius: 6, paddingVertical: 3, paddingHorizontal: 7 }}>
                     <Text style={{ fontSize: 10, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000' }}>PR</Text>
@@ -249,10 +281,10 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
                 )}
                 <Pressable
                   onPress={() => {
-                    setSets((all) => all.filter((_, j) => j !== i));
+                    commitSets(sets.filter((_, j) => j !== i));
                     setEditing((e) => (e == null || e === i ? null : e > i ? e - 1 : e));
                   }}
-                  hitSlop={8}
+                  hitSlop={12}
                   accessibilityLabel="Remove set"
                 >
                   <Text style={{ fontSize: 13, color: colors.muted }}>✕</Text>

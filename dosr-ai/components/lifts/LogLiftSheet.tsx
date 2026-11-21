@@ -354,7 +354,10 @@ export function LogLiftSheet({
   const { colors } = useTheme();
   const { machineSetups, setMachineSetups, weights, setWeights } = useAppData();
   // Swipe down closes (Alex 1.0.5), from the log and the exercise picker alike.
-  const drag = useSheetDrag(onClose);
+  // Sets added here are never thrown away by a stray tap, a swipe or Android back: closing a new
+  // log that has sets saves it (same rule as Gym Mode and the Home quick logger). Edits still cancel.
+  const dismissRef = useRef(onClose);
+  const drag = useSheetDrag(() => dismissRef.current());
   const isImperial = unitSystem === 'imperial';
   const unitP = plateUnit(unitSystem);
   const weightUnit = isImperial ? 'lb' : 'kg';
@@ -687,6 +690,12 @@ export function LogLiftSheet({
     onSave({ date, exerciseId, sets: validSets, notes });
   };
 
+  const dismiss = () => {
+    if (!initial && sets.length > 0 && canSave) save();
+    else onClose();
+  };
+  dismissRef.current = dismiss;
+
   // The machine's own card: named settings, and the type switch for gyms
   // whose version differs. Both save straight away; they're preferences.
   const setupFields = setupFieldsFor(family);
@@ -766,11 +775,11 @@ export function LogLiftSheet({
   const stepTxt = { fontSize: 22, color: colors.white, fontFamily: fonts.bold, fontWeight: '700' as const };
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={showCustom ? () => setShowCustom(false) : onClose}>
+    <Modal visible transparent animationType="slide" onRequestClose={showCustom ? () => setShowCustom(false) : dismiss}>
       <SheetRoot>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
-          <Pressable style={{ flex: 1 }} onPress={onClose} />
+          <Pressable style={{ flex: 1 }} onPress={dismiss} />
           <Animated.View
             style={[{
               backgroundColor: colors.surface,
@@ -822,7 +831,7 @@ export function LogLiftSheet({
                   </Text>
                 </View>
                 <Pressable
-                  onPress={onClose}
+                  onPress={dismiss}
                   hitSlop={6}
                   accessibilityLabel="Close"
                   style={{
