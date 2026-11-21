@@ -11,7 +11,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { AppState, Image, Modal, ScrollView, Text, View } from 'react-native';
 import { AppTextInput } from '../Input';
-import Animated, { FadeInDown, FadeOut, SlideInRight } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOut, SlideInRight, runOnJS, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
@@ -38,6 +39,7 @@ import {
   gymState,
   hydrateGym,
   minimizeGym,
+  nextOpenLift,
   openGym,
   totalSets,
   useGym,
@@ -194,9 +196,11 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
   const loadAssist = (a: number) => { editSet({ assist: a }); if (bw != null) editSet({ display: Math.max(0, Math.round((bw - a) * 10) / 10) }); };
   const isBw = ex?.equip === 'bw';
   const fw = (kg: number) => (isBw ? (kg > 0 ? `+${shown(kg)}` : 'BW') : `${shown(kg)}`);
-  const lastLift = w.li === w.lifts.length - 1 || w.lifts.slice(w.li + 1).every((l) => l.sets.every((x) => x.done));
+  // One rule with Done (lib/gymSession nextOpenLift): after this lift, wrapping to the top.
+  const nextIdx = nextOpenLift(w);
+  const lastLift = nextIdx < 0;
   const lastSet = lastLift && L.sets.filter((x) => !x.done).length === 1;
-  const nextLift = w.lifts.find((l, k) => k > w.li && l.sets.some((x) => !x.done));
+  const nextLift = nextIdx >= 0 ? w.lifts[nextIdx] : undefined;
   const cues = anim?.cues ?? [];
   const cue = cues.length ? cues[Math.max(0, i) % cues.length] : null;
   const delta = lastTopKg == null ? 'new' : Math.round((display - shown(lastTopKg)) * 10) / 10;
@@ -254,7 +258,7 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
     <>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 18, gap: 12 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <LiftPips w={w} color={lift} />
-        <Animated.View key={`${w.li}:${L.exerciseId}`} entering={SlideInRight.duration(MOTION.duration.nav)} style={{ gap: 12 }}>
+        <Animated.View key={`${L.exerciseId}:${w.lifts.filter((x, k) => k < w.li && x.exerciseId === L.exerciseId).length}`} entering={SlideInRight.duration(MOTION.duration.nav)} style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: lift }]}>{LIFT_EQUIP_LABEL[ex?.equip ?? ''] ?? ex?.equip}</Text>
@@ -566,9 +570,20 @@ function PlanSheet({ w, onClose, onEnd, onAdd, onSplit }: { w: GymWorkout; onClo
 export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: GymWorkout | null; onAdd: () => void; onSplit?: () => void }) {
   const { colors } = useTheme();
   const { gymPlan } = useAppData();
-  const { all, removeLift, setCount } = useGymActions();
+  const { all, removeLift, setCount, moveLift } = useGymActions();
   const { shown, unit } = useUnits();
   const [editing, setEditing] = useState(false);
+  // Drag to reorder (handle on the right while editing). Live workout = today only; planner = the plan.
+  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
+  const dy = useSharedValue(0);
+  const rowH = useSharedValue(62);
+  const dropAt = (from: number, to: number) => {
+    setDrag(null);
+    if (from !== to) {
+      haptic('soft');
+      moveLift(from, to, day, live ? 'today' : 'plan');
+    }
+  };
   const rows = live
     ? live.lifts.map((l, k) => ({ id: l.exerciseId, sets: l.sets.length, reps: l.sets[0]?.reps ?? 0, kg: l.sets[0]?.kg ?? 0, done: l.sets.filter((s) => s.done).length, now: k === live.li }))
     : liftsFor(gymPlan, day).map((p) => ({ id: p.exerciseId, sets: p.sets, reps: p.reps, kg: null as number | null, done: 0, now: false }));
@@ -588,8 +603,10 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
         {rows.map((r, k) => {
           const ex = all.find((e) => e.id === r.id);
           const finished = r.done > 0 && r.done === r.sets;
+          // While a row is dragged, the rows it passes slide one slot to make room.
+          const shift = !drag || k === drag.from ? 0 : drag.from < drag.to && k > drag.from && k <= drag.to ? -1 : drag.from > drag.to && k >= drag.to && k < drag.from ? 1 : 0;
           return (
-            <View key={`${r.id}${k}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingHorizontal: 12, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border, backgroundColor: finished ? colors.emDim : 'transparent' }}>
+            <DragRow key={`${r.id}${k}`} active={drag?.from === k} shift={shift} dy={dy} rowH={rowH} onLayoutH={k === 0 ? (h) => { rowH.value = h; } : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingHorizontal: 12, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border, backgroundColor: drag?.from === k ? colors.cardHi : finished ? colors.emDim : colors.card }}>
               {editing && r.done === 0 && rows.length > 1 ? (
                 <Pressable onPress={() => { haptic('tick'); removeLift(k, day); }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 10 }} accessibilityLabel={`Remove ${ex?.l}`} style={{ width: 22, alignItems: 'center' }}>
                   <Icon name="x" size={13} color={colors.mutedHi} strokeWidth={2.4} />
@@ -608,16 +625,82 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
                   <MiniBtn label="One set fewer" text="−" onPress={() => setCount(k, day, -1)} />
                   <Text style={{ minWidth: 38, textAlign: 'center', fontSize: 12, fontFamily: fonts.mono, fontWeight: '700', color: colors.white }}>{r.sets}×{r.reps}</Text>
                   <MiniBtn label="One set more" text="+" onPress={() => setCount(k, day, 1)} />
+                  {rows.length > 1 && (
+                    <DragHandle
+                      index={k}
+                      count={rows.length}
+                      dy={dy}
+                      rowH={rowH}
+                      label={`Move ${ex?.l ?? 'lift'}`}
+                      onStart={(i) => { haptic('tick'); setDrag({ from: i, to: i }); }}
+                      onTarget={(t) => setDrag((d) => (d && d.to !== t ? { ...d, to: t } : d))}
+                      onDrop={dropAt}
+                    />
+                  )}
                 </View>
               ) : (
                 <Text style={{ fontSize: 12, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>{r.sets} × {r.reps}</Text>
               )}
-            </View>
+            </DragRow>
           );
         })}
       </View>
       {editing && <Btn label="Add a lift" onPress={onAdd} left={<Icon name="plus" size={14} color={colors.white} strokeWidth={2.6} />} />}
     </>
+  );
+}
+
+/** A plan row that lifts and follows the finger while dragged; the others step aside by one slot. */
+function DragRow({ active, shift, dy, rowH, onLayoutH, style, children }: { active: boolean; shift: number; dy: SharedValue<number>; rowH: SharedValue<number>; onLayoutH?: (h: number) => void; style: object; children: React.ReactNode }) {
+  const a = useAnimatedStyle(() => ({ transform: [{ translateY: active ? dy.value : shift * rowH.value }], zIndex: active ? 2 : 0 }));
+  return (
+    <Animated.View onLayout={onLayoutH ? (e) => onLayoutH(e.nativeEvent.layout.height) : undefined} style={[style, a]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/** The grip on an editing row: drag it up or down to move the lift. */
+function DragHandle({ index, count, dy, rowH, label, onStart, onTarget, onDrop }: { index: number; count: number; dy: SharedValue<number>; rowH: SharedValue<number>; label: string; onStart: (i: number) => void; onTarget: (t: number) => void; onDrop: (from: number, to: number) => void }) {
+  const { colors } = useTheme();
+  const target = useSharedValue(index);
+  const pan = useMemo(
+    () =>
+      Gesture.Pan()
+        .hitSlop({ top: 10, bottom: 10, left: 6, right: 10 })
+        .minDistance(2)
+        .onStart(() => {
+          target.value = index;
+          dy.value = 0;
+          runOnJS(onStart)(index);
+        })
+        .onUpdate((e) => {
+          dy.value = e.translationY;
+          const t = Math.max(0, Math.min(count - 1, index + Math.round(e.translationY / Math.max(1, rowH.value))));
+          if (t !== target.value) {
+            target.value = t;
+            runOnJS(onTarget)(t);
+          }
+        })
+        .onEnd((_e, success) => {
+          // Only a finished drag moves the lift; an interrupted one is handled in onFinalize.
+          if (success) runOnJS(onDrop)(index, target.value);
+        })
+        .onFinalize((_e, success) => {
+          // Cancelled (interrupted, sheet closed): put the row back and clear the drag.
+          if (!success) {
+            dy.value = 0;
+            runOnJS(onDrop)(index, index);
+          }
+        }),
+    [index, count, dy, rowH, target, onStart, onTarget, onDrop],
+  );
+  return (
+    <GestureDetector gesture={pan}>
+      <View accessible accessibilityLabel={label} accessibilityHint="Drag up or down to change the order" hitSlop={{ top: 10, bottom: 10, left: 6, right: 10 }} style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center', marginLeft: 2 }}>
+        <Icon name="menu" size={16} color={colors.mutedHi} strokeWidth={2.4} />
+      </View>
+    </GestureDetector>
   );
 }
 

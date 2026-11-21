@@ -20,6 +20,7 @@ import {
   currentSet,
   endWorkout,
   firstOpenLift,
+  nextOpenLift,
   gymState,
   startWorkout,
   updateWorkout,
@@ -143,7 +144,7 @@ export function useGymActions() {
       const next: GymWorkout = { ...cur, lifts, lastSetAt: Date.now(), prs: pr ? [...cur.prs, L.exerciseId] : cur.prs };
       liftDone = next.lifts[next.li].sets.every((x) => x.done);
       finished = allDone(next);
-      if (liftDone && !finished) next.li = firstOpenLift(next);
+      if (liftDone && !finished) next.li = Math.max(0, nextOpenLift(next));
       return next;
     });
     track('log_added', { kind: 'lift' });
@@ -346,5 +347,38 @@ export function useGymActions() {
     [gymPlan, setGymPlan],
   );
 
-  return { start, logSet, undoSet, finish, editSet, swap, addLift, removeLift, setCount, all };
+  /**
+   * Move a lift (Alex 11-21, Fernando's call): in today's workout it changes TODAY only and the
+   * screen stays on the lift you were on; in the planner (no live workout shown) it changes the
+   * saved plan, the default every future workout of that day starts from. Neither touches the other.
+   */
+  const moveLift = useCallback(
+    (from: number, to: number, day: DayKey, target: 'today' | 'plan') => {
+      if (from === to) return;
+      if (target === 'today') {
+        const w = gymState().workout;
+        if (!w || w.day !== day || !w.lifts[from] || to < 0 || to >= w.lifts.length) return;
+        updateWorkout((cur) => {
+          const onScreen = cur.lifts[cur.li];
+          const lifts = [...cur.lifts];
+          const [moved] = lifts.splice(from, 1);
+          lifts.splice(to, 0, moved);
+          return { ...cur, lifts, li: Math.max(0, lifts.indexOf(onScreen)) };
+        });
+        track('gym_mode', { action: 'reorder_today' });
+        return;
+      }
+      setGymPlan((plan) => {
+        const list = [...liftsFor(plan, day)];
+        if (!list[from] || to < 0 || to >= list.length) return plan;
+        const [moved] = list.splice(from, 1);
+        list.splice(to, 0, moved);
+        return { ...plan, lifts: { ...plan.lifts, [day]: list }, updatedAt: new Date().toISOString() };
+      });
+      track('gym_mode', { action: 'reorder_plan' });
+    },
+    [setGymPlan],
+  );
+
+  return { start, logSet, undoSet, finish, editSet, swap, addLift, removeLift, setCount, moveLift, all };
 }
