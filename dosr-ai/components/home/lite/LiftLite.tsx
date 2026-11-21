@@ -3,7 +3,7 @@
 // BarbellLoader for bar lifts (tap a plate and a pair slides on) or the weight
 // stepper for the rest, Last time with Load and Go ↑, centred reps, PR pace,
 // Add set and the set list. Saves the same LiftSession the full sheet does.
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Pressable } from '../../Pressable';
 import { BarbellLoader, type LoadedPlate } from '../../lifts/BarbellLoader';
@@ -21,6 +21,8 @@ import { summarise } from '../../../lib/liftStats';
 import { barbellTotal, barsFor, plateUnit, splitBarbell } from '../../../lib/plates';
 import { rememberedBar, routeFor } from '../../../lib/liftLoaders';
 import { parseNum } from '../../../lib/numericField';
+import { setLiteLiftOpen } from '../../../lib/liteLift';
+import { flushPersistentWrites } from '../../../lib/storage';
 
 const lbToKg = (lb: number) => lb / 2.20462;
 const kgToLb = (kg: number) => kg * 2.20462;
@@ -48,6 +50,10 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
   // Sets are saved as they're added (like Gym Mode's Done), so a stray tap, a swipe or an app kill
   // never loses them. This sheet's own row is left out of "best" so it can still be beaten.
   const sid = useRef<string | null>(null);
+  useEffect(() => {
+    setLiteLiftOpen(true);
+    return () => setLiteLiftOpen(false);
+  }, []);
   const best = useMemo(() => summarise(liftSessions.filter((s) => s.id !== sid.current)).get(exerciseId)?.best1RM ?? 0, [liftSessions, exerciseId]);
 
   // The weight being built: plates on a bar, or a plain number.
@@ -92,6 +98,7 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
     setLiftSessions((prev) =>
       prev.some((x) => x.id === row.id) ? prev.map((x) => (x.id === row.id ? row : x)) : [...prev, row].sort((a, b) => a.date.localeCompare(b.date)),
     );
+    flushPersistentWrites(); // an app kill right after the tap still keeps the set (as Gym Mode's Done)
   };
   const commitSets = (next: { weight: number; reps: number }[]) => {
     setSets(next);

@@ -462,6 +462,9 @@ export default function HomeScreen() {
   const [liftFull, setLiftFull] = useState(false);
   // Gym Mode (components/gym): the K card plays today's planned day; "Log one lift" keeps the lite logger.
   const [liftOne, setLiftOne] = useState(false);
+  // Frozen when the quick logger opens: its first set writes today's row, which moves the plan's
+  // "next lift" on; the open sheet must keep logging the lift it opened with.
+  const [liftOneId, setLiftOneId] = useState<string | null>(null);
   const gymToday = useGymToday();
   const endPlay = () => {
     setPlaying(null);
@@ -742,18 +745,18 @@ export default function HomeScreen() {
       {playing === 'water' && <WaterLite onClose={endPlay} above={playedCard} />}
       {playing === 'food' && <QuickLogLite onClose={endPlay} onScan={(mealId) => { endPlay(); setTimeout(() => setFoodScan(mealId ?? true), MODAL_HANDOFF_MS); }} above={playedCard} />}
       {playing === 'lift' && !liftOne && (
-        <GymStartSheet above={playedCard} onClose={endPlay} onLogOne={() => setLiftOne(true)} />
+        <GymStartSheet above={playedCard} onClose={endPlay} onLogOne={() => { setLiftOneId(liftLiftId ?? null); setLiftOne(true); }} />
       )}
-      {playing === 'lift' && liftOne && liftLiftId && (
+      {playing === 'lift' && liftOne && liftOneId && (
         <LiftLite
-          exerciseId={liftLiftId}
+          exerciseId={liftOneId}
           subtitle={gymToday.day ? `${planDayName(gymPlan, gymToday.day)} day · one quick lift` : undefined}
           onClose={() => { setLiftOne(false); endPlay(); }}
           onFull={() => { setLiftOne(false); endPlay(); setTimeout(() => setLiftFull(true), MODAL_HANDOFF_MS); }}
           above={playedCard}
         />
       )}
-      {(liftFull || (playing === 'lift' && liftOne && !liftLiftId)) && (
+      {(liftFull || (playing === 'lift' && liftOne && !liftOneId)) && (
         <LiftLogSheet startExerciseId={planFirst?.id ?? firstLift?.ex.id} onClose={() => { setLiftFull(false); setLiftOne(false); endPlay(); }} />
       )}
       {foodScan && <FoodLogSheet startOnScan mealId={typeof foodScan === 'string' ? foodScan : undefined} onClose={() => setFoodScan(false)} />}
