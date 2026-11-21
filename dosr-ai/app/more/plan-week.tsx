@@ -107,7 +107,7 @@ export default function PlanWeekScreen() {
     const ahead = dates.filter((d) => d > today);
     return ahead.length ? ahead : [today];
   });
-  const [how, setHow] = useState<How>('build');
+  const [howPick, setHow] = useState<How | null>(null);
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
   const [cooking, setCooking] = useState<Cooking>('prep');
   const [variety, setVariety] = useState<Variety>('same');
@@ -174,6 +174,9 @@ export default function PlanWeekScreen() {
     for (const l of nutritionLogs) if (l.date < today || l.date === today) set.add(l.date);
     return [...set].sort().reverse().slice(0, 7);
   }, [nutritionLogs, today]);
+  // 11-21 his call: opens on "Repeat my usual week" when there's a logged day to repeat; with
+  // nothing logged yet (planned days or recipes only) it opens on Build, so it never starts on an error.
+  const how: How = howPick ?? (loggedDays.length ? 'repeat' : 'build');
   const logsOf = (date: string): Record<string, PlannedEntry[]> => {
     const out: Record<string, PlannedEntry[]> = {};
     for (const l of nutritionLogs) {
@@ -208,7 +211,7 @@ export default function PlanWeekScreen() {
     const mode = only ? 'build' : how;
     if (mode === 'repeat' || mode === 'copy') {
       if (mode === 'copy' && !copyFrom) return setError({ text: 'Pick the day to copy first.' });
-      if (!loggedDays.length) return setError({ text: 'Nothing logged in the last week to repeat yet.' });
+      if (!loggedDays.length) return setError({ text: 'Nothing logged yet to repeat. Log a day of food first.' });
       const meals: Proposal = {};
       days.forEach((d, i) => {
         // Repeat: the most recent logged day with the same weekday, else walk the logged days.

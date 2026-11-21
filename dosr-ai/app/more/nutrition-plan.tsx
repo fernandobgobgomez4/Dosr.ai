@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRouter } from 'expo-router';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { Pressable } from '../../components/Pressable';
-import { A, BOLD, Bar, Btn, Card, Chev, MONO, SCREEN_PAD, Stat, Tag, Tile, useKit } from '../../components/nutrition/kit';
+import { A, BOLD, Bar, Btn, Card, Chev, MONO, Rule, SCREEN_PAD, Stat, Tag, Tile, useKit } from '../../components/nutrition/kit';
 import { PlateMini, STICKERS, stickerFor } from '../../components/nutrition/plate';
 import { useWinFeedback } from '../../components/winFeedback';
 import { SplitHeader } from '../../components/SplitHeader';
@@ -108,6 +108,14 @@ export default function NutritionPlanScreen() {
       }),
     [days, nutritionLogs, kitchen.planned, kitchen.find, kitchen.recipes, n, today],
   );
+  // ── Stages (11-21): Plan shows a feature only once it can do something with what they have.
+  // 0 nothing yet → one first step · 1 targets or a first log → targets + this week
+  // 2 two days logged (11-21 his call) → repeat / plan the week · 3 pantry or recipes → the full tool
+  const loggedDays = useMemo(() => new Set(nutritionLogs.map((l) => l.date)).size, [nutritionLogs]);
+  const kitchenUsed = kitchen.pantry.length > 0 || kitchen.recipes.length > 0;
+  const plannedAny = Object.values(kitchen.planned).some((d) => Object.values(d ?? {}).some((x) => x.length > 0));
+  // -1 until the kitchen has loaded, so a pantry user never sees an early stage flash first.
+  const stage = !kitchen.ready ? -1 : !n.hasTargets && loggedDays === 0 && !kitchenUsed && !plannedAny ? 0 : kitchenUsed ? 3 : loggedDays >= 2 || plannedAny ? 2 : 1;
   // Same rule as the tiles: a day counts once it has food on it, planned or logged.
   const plannedCount = week.filter((d) => d.hasLogs || d.hasPlanned).length;
   const rest = restOfWeek(days, today);
@@ -172,7 +180,48 @@ export default function NutritionPlanScreen() {
           onChange={(v) => v === 'today' && goToday()}
         />
 
-        {/* PHASE card */}
+        {/* STAGE 0: one first step, and a look at what fills in as they go */}
+        {stage === 0 && (
+          <Card style={{ paddingTop: 20, gap: 16 }}>
+            <View style={{ gap: 6 }}>
+              <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>Your plan</Text>
+              <Text style={{ fontSize: 24, ...BOLD, color: k.white, letterSpacing: -0.6, lineHeight: 29 }}>Start with one step</Text>
+              <Text style={{ fontSize: 14, lineHeight: 20, ...BOLD, color: A.muted }}>Set your targets in about 2 minutes, or just log food. Plan fills in as you go.</Text>
+            </View>
+            <View style={{ gap: 8 }}>
+              <Btn label="Set my targets" kind="primary" size="lg" onPress={() => router.push('/more/nutrition-onboarding')} />
+              <Btn label="Just log food" kind="secondary" size="lg" onPress={goToday} />
+            </View>
+            <Rule />
+            <View style={{ gap: 10 }}>
+              {[
+                ['Your week', 'after a few days of logging'],
+                ['Repeat a good week', 'once you have one'],
+                ['Pantry and recipes', 'for meals planned for you'],
+              ].map(([t, sub]) => (
+                <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <View style={{ width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: A.muted }} />
+                  <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>{t}</Text>
+                  <Text style={{ flex: 1, fontSize: 12.5, ...BOLD, color: A.muted }} numberOfLines={1}>{sub}</Text>
+                </View>
+              ))}
+            </View>
+          </Card>
+        )}
+
+        {/* STAGE 1+ without targets: logging already, targets are one tap away */}
+        {stage >= 1 && !n.hasTargets && (
+          <Card onPress={() => router.push('/more/nutrition-onboarding')} accessibilityLabel="Set my targets" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontSize: 15, ...BOLD, color: k.white }}>Set your targets</Text>
+              <Text style={{ fontSize: 12.5, ...BOLD, color: A.muted }}>About 2 minutes. Calories, macros, meals, water.</Text>
+            </View>
+            <Chev size={14} />
+          </Card>
+        )}
+
+        {/* PHASE card (once they have targets) */}
+        {stage >= 1 && n.hasTargets && (
         <Card onPress={() => router.push('/more/nutrition-goals')} accessibilityLabel="Current phase and goals" style={{ paddingTop: 18 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             {/* The week sits on the small line above, not beside the title: on a
@@ -200,8 +249,21 @@ export default function NutritionPlanScreen() {
             </Tile>
           </View>
         </Card>
+        )}
+
+        {/* STAGE 1-2: pantry + recipes wait as one quiet row until they're wanted */}
+        {(stage === 1 || stage === 2) && (
+          <Card pad={14} onPress={() => router.push('/more/pantry')} accessibilityLabel="Pantry and recipes" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>Pantry and recipes</Text>
+              <Text style={{ fontSize: 12.5, ...BOLD, color: A.muted }}>Add what you cook with, and Plan can build meals from it</Text>
+            </View>
+            <Chev size={14} />
+          </Card>
+        )}
 
         {/* PANTRY + RECIPES — row 2 (11-18): they earn the higher spot */}
+        {stage === 3 && (
         <View style={{ flexDirection: 'row', gap: 12 }}>
           <Card pad={16} style={{ flex: 1, gap: 12, overflow: 'hidden' }} onPress={() => router.push('/more/pantry')} accessibilityLabel="Pantry">
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -269,8 +331,10 @@ export default function NutritionPlanScreen() {
             </View>
           </Card>
         </View>
+        )}
 
-        {/* THIS WEEK card — row 3, an observation of the week */}
+        {/* THIS WEEK card — an observation of the week */}
+        {stage >= 1 && (
         <Card style={{ paddingTop: 18 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ gap: 2 }}>
@@ -301,13 +365,24 @@ export default function NutritionPlanScreen() {
               );
             })}
           </View>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Btn label={`Copy today → ${copyLabel}`} onPress={copyToday} kind="secondary" size="lg" flex={1} disabled={!todayLogs.length} accessibilityLabel={`Copy today's foods to ${copyLabel}`} />
-            <Btn label="Plan the week" onPress={() => router.push('/more/plan-week')} kind="primary" size="lg" flex={1} />
-          </View>
+          {stage === 1 ? (
+            // Nothing to repeat yet: say what unlocks it instead of showing buttons that can't help.
+            <Text style={{ fontSize: 13, lineHeight: 19, ...BOLD, color: A.muted }}>
+              Log food on {Math.max(1, 2 - loggedDays)} more day{2 - loggedDays === 1 ? '' : 's'} and you can repeat your week or plan the next one.
+            </Text>
+          ) : (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {todayLogs.length > 0 && (
+                <Btn label={`Copy today → ${copyLabel}`} onPress={copyToday} kind="secondary" size="lg" flex={1} accessibilityLabel={`Copy today's foods to ${copyLabel}`} />
+              )}
+              <Btn label="Plan the week" onPress={() => router.push('/more/plan-week')} kind="primary" size="lg" flex={1} />
+            </View>
+          )}
         </Card>
+        )}
 
         {/* AI fill (Pro) */}
+        {stage === 3 && (
         <Pressable
           onPress={() => router.push(n.hasTargets ? '/more/fill' : '/more/nutrition-onboarding')}
           accessibilityRole="button"
@@ -326,6 +401,7 @@ export default function NutritionPlanScreen() {
           </View>
           <Tag text="Pro" />
         </Pressable>
+        )}
       </ScrollView>
     </View>
   );

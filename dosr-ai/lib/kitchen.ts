@@ -366,6 +366,7 @@ export function useKitchen() {
     savePlanned,
     clearPlannedMeal,
     addPlannedToGrocery,
+    ready,
     pantry: k.pantry,
     recipes: k.recipes,
     grocery: groceryRows,
