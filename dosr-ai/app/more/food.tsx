@@ -1,6 +1,5 @@
 // Nutrition v2 — Today, built to Alex's canvas (Column artboard) from the kit.
-// Replaces the shipped Food page on feat/nutrition-v2; the old one is kept
-// unrouted in components/nutrition/classic.tsx.
+// Replaced the old Food page (deleted 11-21 with the food audit).
 //
 // Top to bottom, as the artboard has it: the date + "Nutrition" + Today/Plan,
 // the calories hero (pace line, macros), the up-next meal (→ its plate), the
@@ -38,6 +37,7 @@ export default function NutritionToday() {
   // Left open past midnight: whoever was on "today" moves to the new today when the app comes back
   // (a past day being looked at stays put). Coming back also re-renders, so the pace line catches up.
   const lastToday = useRef(todayStr);
+  const lastPlanLog = useRef(0);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
       if (st !== 'active') return;
@@ -285,6 +285,9 @@ export default function NutritionToday() {
                       size="lg"
                       flex={1}
                       onPress={() => {
+                        // A double tap would put the meal in twice: ignore a second tap within 1.5 s.
+                        if (Date.now() - lastPlanLog.current < 1500) return;
+                        lastPlanLog.current = Date.now();
                         logSized(plannedUp, up.id, n.addFood, kitchen.find);
                         win.small({ title: `${up.label} logged`, icon: 'flame' });
                       }}
@@ -332,7 +335,7 @@ export default function NutritionToday() {
             {!past && (
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {quick.map((b) => (
-                  <Btn key={b.id} label={`+${toUnit(b.oz, units)}`} size="md" textColor={A.water} onPress={() => logWater(b.oz)} accessibilityLabel={`Log ${toUnit(b.oz, units)} ${units}`} style={{ height: 40 }} />
+                  <Btn key={b.id} label={`+${toUnit(b.oz, units)}`} size="md" textColor={A.water} onPress={() => logWater(b.oz)} accessibilityLabel={`Log ${toUnit(b.oz, units)} ${units}`} style={{ height: 44 }} />
                 ))}
               </View>
             )}

@@ -117,9 +117,10 @@ export default function NutritionGoalsScreen() {
       disabled={!onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: !!on }}
-      style={{ paddingVertical: 4, paddingHorizontal: 8, borderRadius: 7, backgroundColor: on ? A.white : k.tile, borderWidth: on ? 0 : 2, borderColor: k.line }}
+      hitSlop={{ top: 10, bottom: 10, left: 2, right: 2 }}
+      style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 7, backgroundColor: on ? A.white : k.tile, borderWidth: on ? 0 : 2, borderColor: k.line }}
     >
-      <Text style={{ fontSize: 10.5, ...BOLD, color: on ? A.ink : k.white }}>{label}</Text>
+      <Text style={{ fontSize: 12, ...BOLD, color: on ? A.ink : k.white }}>{label}</Text>
     </Pressable>
   );
 

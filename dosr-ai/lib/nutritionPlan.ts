@@ -388,6 +388,11 @@ export function useNutrition(date = localDateStr()) {
     [setNutritionLogs],
   );
   const removeLog = useCallback((logId: string) => setNutritionLogs((prev) => prev.filter((l) => l.id !== logId)), [setNutritionLogs]);
+  /** Put a removed log back as it was (Undo). No-op if it is still there. */
+  const restoreLog = useCallback(
+    (log: (typeof nutritionLogs)[number]) => setNutritionLogs((prev) => (prev.some((l) => l.id === log.id) ? prev : [...prev, log])),
+    [setNutritionLogs],
+  );
   const toggleFav = useCallback(
     (id: string) => setFoodFavorites((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])),
     [setFoodFavorites],
@@ -427,6 +432,7 @@ export function useNutrition(date = localDateStr()) {
     addFood,
     setServings,
     removeLog,
+    restoreLog,
     demographics,
   };
 }
