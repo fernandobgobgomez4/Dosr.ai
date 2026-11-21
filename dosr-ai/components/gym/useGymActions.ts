@@ -291,8 +291,17 @@ export function useGymActions() {
         updateWorkout((cur) => {
           const lifts = cur.lifts.filter((_, k) => k !== index);
           const li = Math.min(cur.li > index ? cur.li - 1 : cur.li, lifts.length - 1);
-          return { ...cur, lifts, li };
+          const next = { ...cur, lifts, li };
+          // Never leave the screen on a finished lift (Done would do nothing): jump to one with a set left.
+          if (next.lifts[li]?.sets.every((x) => x.done)) next.li = firstOpenLift(next);
+          return next;
         });
+        // Removing the last open lift finishes the workout, the same as a last Done.
+        const after = gymState().workout;
+        if (after && allDone(after)) {
+          endRest();
+          finish(after);
+        }
       } else {
         id = liftsFor(gymPlan, day)[index]?.exerciseId;
       }
@@ -303,7 +312,7 @@ export function useGymActions() {
         return { ...plan, lifts: { ...plan.lifts, [day]: list.filter((_, k) => k !== at) }, updatedAt: new Date().toISOString() };
       });
     },
-    [gymPlan, setGymPlan],
+    [gymPlan, setGymPlan, finish],
   );
 
   /** One set more or fewer on a lift (today's workout, and the plan). */

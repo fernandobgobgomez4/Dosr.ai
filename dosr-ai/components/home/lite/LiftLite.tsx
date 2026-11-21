@@ -45,7 +45,10 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
     [liftSessions, exerciseId, today],
   );
   const lastTop = lastTime ? lastTime.sets.reduce((t, s) => (s.weight > t.weight ? s : t), lastTime.sets[0]) : undefined;
-  const best = summarise(liftSessions).get(exerciseId)?.best1RM ?? 0;
+  // Sets are saved as they're added (like Gym Mode's Done), so a stray tap, a swipe or an app kill
+  // never loses them. This sheet's own row is left out of "best" so it can still be beaten.
+  const sid = useRef<string | null>(null);
+  const best = useMemo(() => summarise(liftSessions.filter((s) => s.id !== sid.current)).get(exerciseId)?.best1RM ?? 0, [liftSessions, exerciseId]);
 
   // The weight being built: plates on a bar, or a plain number.
   const plateId = useRef(1);
@@ -74,14 +77,36 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
   };
   const fmtSet = (s: { weight: number; reps: number }) => `${shown(s.weight)}×${s.reps}`;
 
+  const toStored = (all: { weight: number; reps: number }[]) => all.map((s) => ({ weight: parseNum(toKg(s.weight).toFixed(2)), reps: s.reps }));
+  /** Write this sheet's sets to its session row now (created on the first set, removed when the last one goes). */
+  const persist = (next: { weight: number; reps: number }[]) => {
+    if (saved.current) return;
+    if (!next.length) {
+      const gone = sid.current;
+      sid.current = null;
+      if (gone) setLiftSessions((prev) => prev.filter((x) => x.id !== gone));
+      return;
+    }
+    if (!sid.current) sid.current = `ls_${Date.now()}`;
+    const row: LiftSession = { id: sid.current, date: today, exerciseId, sets: toStored(next) };
+    setLiftSessions((prev) =>
+      prev.some((x) => x.id === row.id) ? prev.map((x) => (x.id === row.id ? row : x)) : [...prev, row].sort((a, b) => a.date.localeCompare(b.date)),
+    );
+  };
+  const commitSets = (next: { weight: number; reps: number }[]) => {
+    setSets(next);
+    persist(next);
+  };
+
   const saved = useRef(false);
   const save = () => {
     const all = sets.length ? sets : weight > 0 || reps > 0 ? [{ weight, reps }] : [];
     if (!all.length || saved.current) return;
-    saved.current = true;
-    const session: Omit<LiftSession, 'id'> = { date: today, exerciseId, sets: all.map((s) => ({ weight: parseNum(toKg(s.weight).toFixed(2)), reps: s.reps })) };
+    const session: Omit<LiftSession, 'id'> = { date: today, exerciseId, sets: toStored(all) };
     const newBest = Math.max(0, ...session.sets.map((s) => estimate1RM(s.weight, s.reps)));
-    setLiftSessions((prev) => [...prev, { id: `ls_${Date.now()}`, ...session }].sort((a, b) => a.date.localeCompare(b.date)));
+    if (sets.length) persist(sets); // already saved set by set; this just makes sure the row is current
+    else setLiftSessions((prev) => [...prev, { id: `ls_${Date.now()}`, ...session }].sort((a, b) => a.date.localeCompare(b.date)));
+    saved.current = true;
     onClose();
     const name = ex?.l ?? 'Lift';
     if (best > 0 && newBest > best) win.milestone({ title: 'New PR', body: `${name} · est. 1RM ${shown(newBest)} ${unit}`, pose: 'celebrating' });
@@ -202,10 +227,10 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
           haptic('light');
           if (editing != null && editing < sets.length) {
             const at = editing;
-            setSets((s) => s.map((x, j) => (j === at ? { weight, reps } : x)));
+            commitSets(sets.map((x, j) => (j === at ? { weight, reps } : x)));
             setEditing(null);
           } else {
-            setSets((s) => [...s, { weight, reps }]);
+            commitSets([...sets, { weight, reps }]);
             // Same rest timer Gym Mode starts: counts down to the next set (lib/restTimer).
             startRest(exerciseId, sets.length + 2, customExercises);
           }
@@ -249,7 +274,7 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
                 )}
                 <Pressable
                   onPress={() => {
-                    setSets((all) => all.filter((_, j) => j !== i));
+                    commitSets(sets.filter((_, j) => j !== i));
                     setEditing((e) => (e == null || e === i ? null : e > i ? e - 1 : e));
                   }}
                   hitSlop={8}
