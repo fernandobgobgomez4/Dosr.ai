@@ -257,7 +257,7 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
     <>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 18, gap: 12 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <LiftPips w={w} color={lift} />
-        <Animated.View key={`${L.sessionId ?? L.exerciseId}:${w.lifts.filter((x, k) => k < w.li && x.exerciseId === L.exerciseId).length}`} entering={SlideInRight.duration(MOTION.duration.nav)} style={{ gap: 12 }}>
+        <Animated.View key={`${L.exerciseId}:${w.lifts.filter((x, k) => k < w.li && x.exerciseId === L.exerciseId).length}`} entering={SlideInRight.duration(MOTION.duration.nav)} style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: lift }]}>{LIFT_EQUIP_LABEL[ex?.equip ?? ''] ?? ex?.equip}</Text>
@@ -681,8 +681,9 @@ function DragHandle({ index, count, dy, rowH, label, onStart, onTarget, onDrop }
             runOnJS(onTarget)(t);
           }
         })
-        .onEnd(() => {
-          runOnJS(onDrop)(index, target.value);
+        .onEnd((_e, success) => {
+          // Only a finished drag moves the lift; an interrupted one is handled in onFinalize.
+          if (success) runOnJS(onDrop)(index, target.value);
         })
         .onFinalize((_e, success) => {
           // Cancelled (interrupted, sheet closed): put the row back and clear the drag.
