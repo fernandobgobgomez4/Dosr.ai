@@ -108,14 +108,15 @@ export default function NutritionPlanScreen() {
       }),
     [days, nutritionLogs, kitchen.planned, kitchen.find, kitchen.recipes, n, today],
   );
-  // Same rule as the tiles: a day counts once it has food on it, planned or logged.
   // ── Stages (11-21): Plan shows a feature only once it can do something with what they have.
   // 0 nothing yet → one first step · 1 targets or a first log → targets + this week
   // 2 two days logged (11-21 his call) → repeat / plan the week · 3 pantry or recipes → the full tool
   const loggedDays = useMemo(() => new Set(nutritionLogs.map((l) => l.date)).size, [nutritionLogs]);
   const kitchenUsed = kitchen.pantry.length > 0 || kitchen.recipes.length > 0;
   const plannedAny = Object.values(kitchen.planned).some((d) => Object.values(d ?? {}).some((x) => x.length > 0));
-  const stage = !n.hasTargets && loggedDays === 0 && !kitchenUsed && !plannedAny ? 0 : kitchenUsed ? 3 : loggedDays >= 2 || plannedAny ? 2 : 1;
+  // -1 until the kitchen has loaded, so a pantry user never sees an early stage flash first.
+  const stage = !kitchen.ready ? -1 : !n.hasTargets && loggedDays === 0 && !kitchenUsed && !plannedAny ? 0 : kitchenUsed ? 3 : loggedDays >= 2 || plannedAny ? 2 : 1;
+  // Same rule as the tiles: a day counts once it has food on it, planned or logged.
   const plannedCount = week.filter((d) => d.hasLogs || d.hasPlanned).length;
   const rest = restOfWeek(days, today);
   const todayLogs = nutritionLogs.filter((l) => l.date === today);
