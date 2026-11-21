@@ -11,6 +11,7 @@
 // truth on read; dose_amount/dose_unit are a parsed, queryable convenience.
 import { supabase } from './supabase';
 import { swapRows } from './syncRows';
+import { localDateStr } from './dates';
 import { LIBRARY } from './compounds';
 import type { Protocol, ProtocolItem } from './AppDataContext';
 
@@ -58,6 +59,12 @@ function freqFromText(v: unknown): ProtocolItem['freq'] {
 // date part; anything that isn't an ISO-ish date becomes null.
 function toDateOnly(s?: string): string | null {
   if (typeof s !== 'string') return null;
+  // A date-only value is already a local day. A full timestamp (stacks are made with
+  // new Date().toISOString()) is read as the LOCAL day it was made, not its UTC date: a stack
+  // made at 8 pm EST would otherwise come back from the cloud starting tomorrow (audit 11-21).
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) return localDateStr(d);
   const m = s.match(/^\d{4}-\d{2}-\d{2}/);
   return m ? m[0] : null;
 }

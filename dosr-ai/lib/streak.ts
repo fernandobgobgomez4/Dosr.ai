@@ -131,7 +131,8 @@ function computeStreakInternal(doses: Dose[], extras: StreakExtras = {}): Streak
       const start = dayKey(it.startDate) ?? dayKey(p.startDate) ?? firstDose.get(compound) ?? null;
       if (!start) return [];
       const end =
-        dayKey(it.endDate) ?? (p.weeks && dayKey(p.startDate) ? addDays(dayKey(p.startDate)!, p.weeks * 7) : null);
+        // A cycle of N weeks is days 0..N*7-1 (matches stackStats' 'Cycle complete'); an item's own endDate is inclusive.
+        dayKey(it.endDate) ?? (p.weeks && dayKey(p.startDate) ? addDays(dayKey(p.startDate)!, p.weeks * 7 - 1) : null);
       return [{ compound, window, start, end }];
     }),
   );
@@ -278,6 +279,14 @@ export function getScheduledOn(protocols: Protocol[], day: Date, doses: Dose[] =
     const daysSinceStart = Math.max(0, rawDays);
 
     (stack.items || []).forEach((item: any) => {
+      // Active range (audit 11-21 #2): the same start/end the streak uses. An item before its own
+      // (or the stack's) start, or after its end date / the stack's last week, isn't due, so a
+      // finished cycle stops showing on Home, the organizer, adherence, restock and reminders.
+      const itemStart = dayKey(item.startDate) ?? dayKey(stack.startDate);
+      const itemEnd = dayKey(item.endDate) ?? (stack.weeks && dayKey(stack.startDate) ? addDays(dayKey(stack.startDate)!, stack.weeks * 7 - 1) : null);
+      if (itemStart && todayKey < itemStart) return;
+      if (itemEnd && todayKey > itemEnd) return;
+
       // Structured freq object: { type:"interval" } or { type:"weekday" }.
       if (item.freq && typeof item.freq === 'object') {
         if (item.freq.type === 'interval') {
@@ -333,7 +342,10 @@ export function getScheduledOn(protocols: Protocol[], day: Date, doses: Dose[] =
         scheduled = true;
         slot = '3x';
       } else if (f === 'every other day' || f === 'eod') {
-        scheduled = !preStart && daysSinceStart % 2 === 0;
+        // From the last dose, like weekly (audit 11-21 #3): a shot taken a day late moves the next
+        // one, so the app never asks for two days in a row. No dose yet: the stack's start parity.
+        const c = (item.compound || '').toLowerCase().trim();
+        scheduled = !preStart && (lastBefore.has(c) || dosedToday.has(c) ? weeklyDue(item.compound, { gap: 2, offsets: [] }, daysSinceStart) : daysSinceStart % 2 === 0);
       } else if (WEEKLY_GAP[f]) {
         scheduled = !preStart && weeklyDue(item.compound, WEEKLY_GAP[f], daysSinceStart);
       } else if (f === 'as needed') {
