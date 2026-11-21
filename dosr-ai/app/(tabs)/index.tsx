@@ -17,6 +17,8 @@ import { useRecordDose } from '../../lib/useRecordDose';
 import { useFirstDosePaywall } from '../../lib/useFirstDosePaywall';
 import { useStreak } from '../../lib/useStreak';
 import { localDateStr } from '../../lib/dates';
+import { useToday } from '../../lib/useToday';
+import { bestRun } from '../../lib/habit';
 import { haptic, hapticRhythm } from '../../lib/haptics';
 import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { emitTourEvent, isTourEventsActive } from '../../lib/tourEvents';
@@ -153,6 +155,12 @@ export default function HomeScreen() {
   );
 
   const { streak, detail: streakDetail, streakWith } = useStreak();
+  // The streak sheet's LONGEST is the best run ever (same rule as Welcome back), never less than now (Home audit 11-21 #2).
+  const { nutritionLogs: allFood } = useAppData();
+  const longestRun = useMemo(
+    () => Math.max(streak, bestRun([...(doses || []).map((d) => d.date), ...(allFood || []).map((l) => l.date), ...(liftSessions || []).map((l) => l.date.slice(0, 10))].filter(Boolean)).len),
+    [streak, doses, allFood, liftSessions],
+  );
 
   const hour = new Date().getHours();
   const greeting =
@@ -162,8 +170,10 @@ export default function HomeScreen() {
     : hour < 22 ? 'Good evening'
     : 'Late night';
 
-  const todayStr = localDateStr();
-  const scheduled = useMemo(() => getScheduledToday(protocols, doses), [protocols, doses]);
+  // Changes at midnight and on resume, so nothing below stays on yesterday (Home audit 11-21 #1).
+  const todayStr = useToday();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- todayStr re-runs it on a new day
+  const scheduled = useMemo(() => getScheduledToday(protocols, doses), [protocols, doses, todayStr]);
 
   // Logged today, per compound: a 2x / 3x daily dose stays pending until all of them are in (audit 11-18 #9).
   const loggedTodayCount = useMemo(() => {
@@ -285,7 +295,8 @@ export default function HomeScreen() {
         };
     }
     return null;
-  }, [protocols, doses]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- todayStr re-runs it on a new day
+  }, [protocols, doses, todayStr]);
 
   const noStack = !protocols || protocols.length === 0;
   // Onboarding asked what they came for. Someone who didn't pick Compounds and has no stack
@@ -526,7 +537,8 @@ export default function HomeScreen() {
     });
   }
   // The K card shows for people who lift (history or the lift focus), as before; Gym Mode feeds it the plan.
-  if ((liftSessions.length > 0 || profile.focus.includes('lift') || gymToday.live) && gymToday.lifts.length > 0) {
+  // In week 1 every card is on Home (the First week card points at each one), as :294 promises.
+  if ((liftSessions.length > 0 || profile.focus.includes('lift') || gymToday.live || inFirstWeek) && gymToday.lifts.length > 0) {
     const lifted = gymToday.doneIds.length;
     const goal = gymToday.lifts.length;
     handParts.push({
@@ -540,7 +552,9 @@ export default function HomeScreen() {
   // Royal hands, remembered per day for the week row under the Hand.
   const { userId, hydrated: idReady } = useLocalUserId();
   const [sealed, setSealed, sealedReady] = usePersistentState<string[]>(scopedKey('dosr_royal_days', userId), []);
-  const royalToday = handParts.length > 1 && handParts.every((p) => p.goal > 0 && (p.done ?? p.n >= p.goal));
+  // Same rule as the Hand's banner (TodayHand): a goal-0 card (the Ace on a rest day) neither counts nor blocks.
+  const liveParts = handParts.filter((p) => p.goal > 0);
+  const royalToday = liveParts.length > 1 && liveParts.every((p) => p.done ?? p.n >= p.goal);
   useEffect(() => {
     // Wait for the account and the stored list, so a day never lands in the signed-out bucket.
     if (!idReady || !sealedReady) return;
@@ -713,7 +727,8 @@ export default function HomeScreen() {
         )}
 
         {/* Only when they have something to say (each hides itself otherwise). */}
-        <FirstWeekCard onShow={showCard} onLog={() => play('dose')} />
+        {/* Log it = whatever is next for THEM, not always a dose (food- or lift-only users have no stack). */}
+        <FirstWeekCard onShow={showCard} onLog={() => (nextUp.onPress ? nextUp.onPress() : play('dose'))} />
         <GoalReachedCard />
         <WeekRecapCard streak={streak} />
         <FocusCard onShowLift={() => showCard('lift')} onLogBP={() => setBpOpen(true)} />
@@ -736,7 +751,7 @@ export default function HomeScreen() {
       {showStreakDetail && (
         <StreakDetailModal
           count={streak}
-          longest={streak}
+          longest={longestRun}
           detail={streakDetail}
           onClose={() => setShowStreakDetail(false)}
         />

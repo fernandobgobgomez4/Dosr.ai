@@ -9,7 +9,7 @@
 //
 // Mounted once in app/_layout.tsx and held until the launch splash is gone,
 // so it never appears underneath or on top of the brand animation.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { Linking, Modal, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -50,6 +50,24 @@ async function openStore() {
     }
   }
 }
+
+// While the update card is up, other launch sheets (Welcome back) wait (Home audit 11-21 #5).
+let cardUp = false;
+const cardListeners = new Set<() => void>();
+const setCardUp = (v: boolean) => {
+  cardUp = v;
+  cardListeners.forEach((l) => l());
+};
+export const useUpdateCardUp = () =>
+  useSyncExternalStore(
+    (l) => {
+      cardListeners.add(l);
+      return () => {
+        cardListeners.delete(l);
+      };
+    },
+    () => cardUp,
+  );
 
 export function UpdateNudge({ ready }: { ready: boolean }) {
   const [release, setRelease] = useState<PendingRelease | null>(null);
@@ -102,6 +120,11 @@ export function UpdateCard({
   const rise = useSharedValue(block ? 0 : 60);
   const fade = useSharedValue(0);
   const turn = useSharedValue(-60);
+
+  useEffect(() => {
+    setCardUp(true);
+    return () => setCardUp(false);
+  }, []);
 
   useEffect(() => {
     scrim.value = withTiming(1, { duration: MOTION.duration.base });

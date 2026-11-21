@@ -34,6 +34,7 @@ import { WELCOME_BACK_DAYS, bestRun, daysBetween, guideDay } from '../lib/habit'
 import { streakTier } from '../lib/streak';
 import { INKS, SIG } from './StreakFlame';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { useUpdateCardUp } from './UpdateNudge';
 
 // Let the app settle (splash, update nudge) before anything slides up.
 const AFTER_OPEN_MS = 1500;
@@ -63,7 +64,8 @@ export function WelcomeBack() {
     return { last, first, away: daysBetween(last, localDateStr()), best: bestRun(dates), days: new Set(dates).size };
   }, [doses, nutritionLogs, liftSessions]);
 
-  const covered = paywallVisible || welcomeVisible;
+  const updateUp = useUpdateCardUp();
+  const covered = paywallVisible || welcomeVisible || updateUp;
   const ready = hydrated && userHydrated && seenHydrated && paywall.ready;
   // Past the first week: by onboarding date, or by their first log for older accounts.
   const accountDay = guideDay(profile.openedAt?.slice(0, 10) ?? info?.first ?? null) ?? 0;

@@ -38,6 +38,7 @@ import { playSound, setSoundsEnabled, type SoundName } from '../lib/sound';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { useCalmMotion } from '../lib/useCalmMotion';
 import { useLiteLiftOpen } from '../lib/liteLift';
+import { useGym } from '../lib/gymSession';
 
 const IMG = {
   'peek-neutral': require('../assets/mascot/peek-neutral.png'),
@@ -246,6 +247,8 @@ function PandaWatcher({ onEvent, onSulk }: { onEvent: (e: MascotEvent) => void; 
   const nutrition = useNutrition();
   const [settled, setSettled] = useState(false);
   const liteLift = useLiteLiftOpen();
+  // A live Gym Mode workout saves each set as it goes: the reaction waits for the workout to end (Home audit 11-21).
+  const gymLive = !!useGym().workout;
   const seenLifts = useRef<Set<string>>(new Set());
   const seenFood = useRef<Set<string>>(new Set());
   const waterCount = useRef(0);
@@ -276,7 +279,7 @@ function PandaWatcher({ onEvent, onSulk }: { onEvent: (e: MascotEvent) => void; 
       seenLifts.current = new Set(liftSessions.map((s) => s.id));
       return;
     }
-    if (liteLift) return; // the quick logger is still adding sets: judge the row once it closes
+    if (liteLift || gymLive) return; // still adding sets (quick logger or Gym Mode): judge the rows once it's over
     const fresh = liftSessions.filter((s) => !seenLifts.current.has(s.id));
     for (const s of fresh) seenLifts.current.add(s.id);
     const todays = fresh.filter((s) => s.date === today);
@@ -291,7 +294,7 @@ function PandaWatcher({ onEvent, onSulk }: { onEvent: (e: MascotEvent) => void; 
       lastWorkout.current = Date.now();
       onEvent('workout');
     }
-  }, [liftSessions, settled, today, onEvent, liteLift]);
+  }, [liftSessions, settled, today, onEvent, liteLift, gymLive]);
 
   // Meals.
   useEffect(() => {

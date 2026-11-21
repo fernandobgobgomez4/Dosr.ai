@@ -4,11 +4,14 @@
 import { useCallback, useMemo } from 'react';
 import { useAppData } from './AppDataContext';
 import { localDateStr } from './dates';
+import { useToday } from './useToday';
 import { computeStreak, computeStreakDetail, type Dose, type StreakDetail, type StreakExtras } from './streak';
 
 export function useStreak(): { streak: number; detail: StreakDetail; streakWith: (dose: Dose) => number } {
   const { doses, protocols, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, water, waterDate } =
     useAppData();
+  // A new day re-reads the streak even when no data changed (Home audit 11-21 #1).
+  const today = useToday();
 
   const extras = useMemo<StreakExtras>(
     () => ({
@@ -23,7 +26,8 @@ export function useStreak(): { streak: number; detail: StreakDetail; streakWith:
         ...(water > 0 && waterDate === localDateStr() ? [waterDate] : []),
       ],
     }),
-    [protocols, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, water, waterDate],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- today re-runs it on a new day
+    [protocols, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, water, waterDate, today],
   );
 
   const detail = useMemo(() => computeStreakDetail(doses || [], extras), [doses, extras]);

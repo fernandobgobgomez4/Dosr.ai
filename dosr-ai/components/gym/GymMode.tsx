@@ -17,6 +17,7 @@ import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { SheetGrip, SheetRoot, useSheetDrag } from '../SheetDrag';
 import { RestPill } from '../lifts/RestPill';
+import { useBottomChromeHidden } from '../Mascot';
 import { Btn, IconBtn, useKit } from '../nutrition/kit';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, partColors, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
@@ -717,8 +718,9 @@ function Summary({ w }: { w: GymWorkout }) {
 // floating rest pill (one pill, never two) and reopens Gym Mode.
 export function GymPill() {
   const g = useGym();
+  const hidden = useBottomChromeHidden();
   const w = g.workout;
-  if (!w || g.open) return null;
+  if (!w || g.open || hidden) return null;
   return <GymPillLive w={w} />;
 }
 
