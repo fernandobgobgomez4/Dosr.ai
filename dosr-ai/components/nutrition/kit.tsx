@@ -6,8 +6,8 @@
 //   · only filled (primary) buttons keep the pressed bottom edge (4 px; 5 px on
 //     the big ones); secondary buttons, chips, option cards and icon buttons are
 //     flat 1 px
-//   · chips: 40 px tall, 12 px radius; selected = filled with an edge
-//   · segment: 2 px border, 16 px radius, 3 px padding; selected pill = accent
+//   · chips: 40 px tall, RADIUS.md 11, flat 1 px; selected = filled (no edge)
+//   · segment: 1 px border, RADIUS.lg 16, 3 px padding; selected pill = accent
 //   · bars: dark track, filled with a faint white stripe along the top
 //   · labels: 12 px bold #71717a, sentence case; titles 800 white
 // Accent = the app's accent (lib/ThemeContext): the canvas's own accent swatches
