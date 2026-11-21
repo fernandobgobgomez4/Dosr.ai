@@ -14,6 +14,7 @@ import { fonts } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { endRest, fmtClock, nudgeRest, secondsLeft, useRest } from '../../lib/restTimer';
 import { useGym } from '../../lib/gymSession';
+import { useBottomChromeHidden } from '../Mascot';
 
 const R = 13;
 const CIRC = 2 * Math.PI * R;
@@ -30,8 +31,9 @@ export function RestPill({ floating = false }: { floating?: boolean }) {
     const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
   }, [rest]);
+  const chromeHidden = useBottomChromeHidden();
   if (!rest) return null;
-  if (floating && gym.workout) return null;
+  if (floating && (gym.workout || chromeHidden)) return null;
 
   const left = secondsLeft(rest, now);
   const over = left <= 0;

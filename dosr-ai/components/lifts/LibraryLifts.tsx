@@ -66,9 +66,11 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
     });
     return () => sub.remove();
   }, [openId, closeLift]);
-  useHideMascotCorner(openId !== null);
   // Another tab on screen: the kept player stops drawing (battery, and no lag elsewhere).
   const focused = useIsFocused();
+  // Only while this tab is on screen: the hide is shared with the Gym and rest pills, and a lift page
+  // left open behind another tab must not take the rest timer off every screen (Home audit 11-21).
+  useHideMascotCorner(openId !== null && focused);
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<(typeof CATS)[number]['id']>('all');
 

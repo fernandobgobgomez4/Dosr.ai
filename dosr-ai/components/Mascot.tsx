@@ -724,6 +724,28 @@ export function useHideMascotCorner(on: boolean) {
   }, [on]);
 }
 
+/**
+ * Everything that floats over the bottom of a screen (the panda corner, the Gym Mode pill, the
+ * rest pill) hides on the same pages: pinned bottom action bars, full-screen flows, a kept view
+ * like the Library lift page, and while the keyboard is up (Home audit 11-21: the pills covered
+ * those pages' bottom buttons, "Gym Mode looks out of place on some pages").
+ */
+export function useBottomChromeHidden(): boolean {
+  const hiddenByView = useSyncExternalStore(subscribeViewHides, () => viewHides > 0);
+  const pathname = usePathname();
+  const [keyboard, setKeyboard] = useState(false);
+  useEffect(() => {
+    const subs = [
+      Keyboard.addListener('keyboardWillShow', () => setKeyboard(true)),
+      Keyboard.addListener('keyboardWillHide', () => setKeyboard(false)),
+      Keyboard.addListener('keyboardDidShow', () => setKeyboard(true)),
+      Keyboard.addListener('keyboardDidHide', () => setKeyboard(false)),
+    ];
+    return () => subs.forEach((x) => x.remove());
+  }, []);
+  return HIDDEN_ROUTES.includes(pathname) || hiddenByView || keyboard;
+}
+
 export function MascotCorner() {
   const hiddenByView = useSyncExternalStore(subscribeViewHides, () => viewHides > 0);
   const { colors } = useTheme();
