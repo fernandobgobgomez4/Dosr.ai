@@ -2,7 +2,7 @@
 // one at a time with a pager, then an end screen. The end screen marks the
 // lesson read, and when the lesson has an action it's a real button (decision
 // 03): pressing it counts as "did it" and takes the user to the screen.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { sprung } from '../../lib/motionAnims';
 import { ScrollView, Text, View } from 'react-native';
@@ -40,13 +40,22 @@ function Card({ card }: { card: LessonCard }) {
 export default function LessonScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, at } = useLocalSearchParams<{ id: string; at?: string }>();
   const lessons = useLessons();
   const { markRead, setDid } = useLearnProgress();
   const lesson = lessons.find((l) => l.id === id);
   const cards = (lesson?.cards ?? []).filter((c) => DRAWN.has(c.type));
-  const [i, setI] = useState(0);
+  // Start on the end screen when asked and the cards are already here (no flash of card 1).
+  const [i, setI] = useState(() => (at === 'end' && cards.length ? cards.length : 0));
   const atEnd = i >= cards.length;
+  // "Finish it" on a read lesson opens straight on the end screen, where its action is (Learn audit 11-21).
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (at === 'end' && cards.length && !jumped.current) {
+      jumped.current = true;
+      setI(cards.length);
+    }
+  }, [at, cards.length]);
 
   useEffect(() => {
     if (atEnd && lesson) markRead(lesson);
@@ -124,6 +133,10 @@ export default function LessonScreen() {
                 Checked off on your {path?.title ?? ''} path.
               </Text>
             )}
+            {/* Opened straight on the end ("Finish it"): the cards are still one tap away. */}
+            <Pressable onPress={() => setI(0)} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}>
+              <Text style={{ ...TYPE.body, fontSize: 14, color: colors.mutedHi }}>Read it again</Text>
+            </Pressable>
           </Animated.View>
         ) : (
           <Animated.View key={i} entering={FadeIn.duration(MOTION.duration.nav)} style={{ gap: 18 }}>

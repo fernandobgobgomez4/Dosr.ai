@@ -24,7 +24,7 @@ export function EvidenceBadge({ evidence }: { evidence: Evidence }) {
         borderColor: early ? colors.mutedHi : colors.em,
       }}
     >
-      <Text style={{ ...TYPE.kicker, fontSize: 9, letterSpacing: 0.9, color: strong ? '#000' : early ? colors.mutedHi : colors.em }}>
+      <Text style={{ ...TYPE.kicker, letterSpacing: 0.9, color: strong ? '#000' : early ? colors.mutedHi : colors.em }}>
         {evidence} evidence
       </Text>
     </View>
@@ -35,7 +35,7 @@ export function SourceLine({ source }: { source: string }) {
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: 6, alignItems: 'baseline' }}>
-      <Text style={{ fontFamily: fonts.mono, fontSize: 9.5, letterSpacing: 1, color: colors.muted }}>SOURCE</Text>
+      <Text style={{ fontFamily: fonts.mono, fontSize: 10.5, letterSpacing: 1, color: colors.muted }}>SOURCE</Text>
       <Text style={{ ...TYPE.caption, flex: 1, color: colors.mutedHi }}>{source}</Text>
     </View>
   );

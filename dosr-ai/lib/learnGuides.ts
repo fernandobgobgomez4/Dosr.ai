@@ -36,7 +36,7 @@ export const LEARN_GUIDES: LearnGuide[] = [
     title: 'Build the habit: tracking that sticks',
     summary: 'Consistency is the whole game.',
     body: [
-      "The value of DOSR isn't any single log — it's the pattern that emerges when you log every day. A month of honest entries shows you what's working; a scattered week tells you nothing.",
+      "The value of DOSR-AI isn't any single log — it's the pattern that emerges when you log every day. A month of honest entries shows you what's working; a scattered week tells you nothing.",
       '• Log at the same moment each day — tie it to something automatic like your morning coffee.',
       '• Use the streak as a nudge, not a judge. A missed day is data, not failure — just pick it back up.',
       '• Log the boring days too. The unremarkable entries are what make your trends trustworthy.',
@@ -60,7 +60,7 @@ export const LEARN_GUIDES: LearnGuide[] = [
     title: 'Make your data mean something',
     summary: 'Numbers matter once you can see the trend.',
     body: [
-      'DOSR turns your daily logs into a picture over time.',
+      'DOSR-AI turns your daily logs into a picture over time.',
       '• Watch the direction, not the day — one data point is noise, the slope over weeks is signal.',
       "• Pair what you do with how you feel and what your results show; that's what makes data actionable.",
       "• Do a five-minute weekly look-back to catch drift early, while it's still easy to correct.",
@@ -72,7 +72,7 @@ export const LEARN_GUIDES: LearnGuide[] = [
     title: 'Track safely and responsibly',
     summary: 'A tracking and education tool — not medical advice.',
     body: [
-      "DOSR helps you keep honest records and understand your own patterns. It doesn't tell you what to take.",
+      "DOSR-AI helps you keep honest records and understand your own patterns. It doesn't tell you what to take.",
       '• Work with a licensed provider. Decisions affecting your health belong with a qualified professional who knows your full picture.',
       "• Keep good records. Consistent logs turn 'I think I've been consistent' into real data you can bring to a provider.",
       '• Educational, not medical. Everything here, including the coach, is for education only — verify anything important with a clinician.',

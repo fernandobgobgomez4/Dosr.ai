@@ -184,7 +184,9 @@ export function SliderCard({ card }: { card: SliderCardT }) {
             >
               <Text
                 numberOfLines={1}
-                style={{ ...TYPE.kicker, fontSize: 9, letterSpacing: 0.4, color: on ? '#000' : colors.mutedHi }}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+                style={{ ...TYPE.kicker, letterSpacing: 0.4, color: on ? '#000' : colors.mutedHi }}
               >
                 {z.label}
               </Text>

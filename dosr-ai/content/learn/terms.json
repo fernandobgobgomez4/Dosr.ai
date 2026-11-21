@@ -4,7 +4,7 @@
     "lesson": "sets-reps-rest"
   },
   "1RM": {
-    "meaning": "One-rep max: the most you could lift once. DOSR estimates it from your normal sets, so you never have to test it.",
+    "meaning": "One-rep max: the most you could lift once. DOSR-AI estimates it from your normal sets, so you never have to test it.",
     "lesson": "lift-chart"
   },
   "hard sets": {
