@@ -113,6 +113,25 @@ export function useVials() {
     [commit],
   );
   const giveBack = useCallback((compound: string) => commit((p) => returnDose(p, compound)), [commit]);
+  /**
+   * Undo of a dose delete (History): the draw goes back into the vial it came from. Live list, like
+   * restore(), because Undo can land after the screen has closed. A no-op if that draw is already there.
+   */
+  const retakeDraw = useCallback(
+    (vialId: string, key: string, emptied?: Vial['emptied']) =>
+      updatePersistentValue<Vial[]>(
+        scopedKey('vials', userId),
+        (p) => {
+          const next = p.map((x) =>
+            x.id === vialId && !x.drew?.includes(key) ? { ...x, taken: x.taken + 1, drew: [...(x.drew ?? []), key], emptied: emptied ?? x.emptied } : x,
+          );
+          planRestockReminders(next, protocols || [], doses || [], discreet);
+          return next;
+        },
+        [],
+      ),
+    [userId, protocols, doses, discreet],
+  );
   const remove = useCallback((id: string) => commit((p) => p.filter((v) => v.id !== id)), [commit]);
   /**
    * Undo a remove: the same vial back in its place (vials are kept in the order they were made).
@@ -149,6 +168,7 @@ export function useVials() {
     takeLive,
     giveBack,
     giveBackDose,
+    retakeDraw,
     remove,
     restore,
     update,
