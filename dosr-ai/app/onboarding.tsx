@@ -625,7 +625,7 @@ export default function Onboarding() {
             {seg([{ id: 'male', l: 'Male' }, { id: 'female', l: 'Female' }] as const, sex, setSex)}
             <View style={s.nums}>
               {fields.map((f) => (
-                <FocusBox key={f.k} style={[s.num, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <FocusBox key={f.k} style={[s.num, { backgroundColor: colors.card, borderColor: colors.borderHi }]}>
                   <Text style={[s.numLabel, { color: colors.mutedHi }]}>{f.k}</Text>
                   <AppTextInput
                     value={f.v}
@@ -674,7 +674,7 @@ export default function Onboarding() {
               })}
             </View>
             {showGw && (
-              <FocusBox style={[s.gw, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <FocusBox style={[s.gw, { backgroundColor: colors.card, borderColor: colors.borderHi }]}>
                 <Text style={[s.optSub, { color: colors.mutedHi }]}>Goal weight</Text>
                 <AppTextInput
                   value={goalWeight}

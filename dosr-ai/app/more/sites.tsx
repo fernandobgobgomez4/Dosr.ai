@@ -799,7 +799,7 @@ function SiteLogModal({
                   form and drops back to it. */}
               {pickerOpen && (
                 <>
-                  <FocusBox style={{ flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 11, paddingHorizontal: 13, minHeight: 44, marginBottom: 14 }}>
+                  <FocusBox style={{ flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.borderHi, borderRadius: 11, paddingHorizontal: 13, minHeight: 44, marginBottom: 14 }}>
                     <Icon name="search" size={16} color={colors.mutedHi} />
                     <AppTextInput
                       maxLength={80}
