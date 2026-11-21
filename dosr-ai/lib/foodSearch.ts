@@ -5,8 +5,7 @@
 //     reference the bundled FOOD_DB generics are pinned to (lib/usdaFoods.ts).
 //     Free key from https://fdc.nal.usda.gov/api-key-signup; DEMO_KEY works for
 //     testing at ~30 requests/hour per IP.
-// Shared by the Plate's food panel (components/nutrition/FoodSheet.tsx) and the old
-// picker (components/nutrition/classic.tsx). A picked result isn't in FOOD_DB, so
+// Used by the Plate's food panel (components/nutrition/FoodSheet.tsx). A picked result isn't in FOOD_DB, so
 // the caller persists it as a custom food on save (useNutrition → addFood does).
 import { FOOD_DB, type Food } from './foods';
 

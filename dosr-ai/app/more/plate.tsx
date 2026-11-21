@@ -20,6 +20,7 @@ import { PlateArt, PlateMini, stickersOf } from '../../components/nutrition/plat
 import { useKitchen } from '../../lib/kitchen';
 import { FOOD_DB, portionMult, type Food } from '../../lib/foods';
 import { haptic } from '../../lib/haptics';
+import { undoable } from '../../lib/dialogs';
 import { useWinFeedback } from '../../components/winFeedback';
 import { MACROS, ZERO, dominantMacro, macroOf, timeLabel, useNutrition, type Macro } from '../../lib/nutritionPlan';
 import { fonts } from '../../lib/theme';
@@ -129,9 +130,9 @@ export default function PlateScreen() {
             </View>
 
             {/* One dot per meal: done ones in the accent, this one long and white */}
-            <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: -4 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 14, marginTop: -4 }}>
               {n.meals.map((x, i) => (
-                <Pressable key={x.id} onPress={() => setMealId(x.id)} hitSlop={6} accessibilityRole="button" accessibilityLabel={x.label} feel="none">
+                <Pressable key={x.id} onPress={() => setMealId(x.id)} hitSlop={{ top: 19, bottom: 19, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel={x.label} feel="none">
                   <View style={{ width: i === mealIdx ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === mealIdx ? A.white : x.status === 'done' ? k.accent : k.line }} />
                 </Pressable>
               ))}
@@ -207,7 +208,12 @@ export default function PlateScreen() {
                       onPress={() => {
                         haptic('light');
                         const step = stepOf(i.food);
-                        n.setServings(i.log.id, Math.max(0, Math.round((i.log.servings + (s === '+' ? step : -step)) * 1000) / 1000));
+                        const next = Math.max(0, Math.round((i.log.servings + (s === '+' ? step : -step)) * 1000) / 1000);
+                        n.setServings(i.log.id, next);
+                        if (next <= 0) {
+                          const log = i.log;
+                          undoable({ label: `${i.food.name} removed`, restore: () => n.restoreLog(log) });
+                        }
                       }}
                       accessibilityRole="button"
                       accessibilityLabel={s === '+' ? `More ${i.food.name}` : `Less ${i.food.name}`}

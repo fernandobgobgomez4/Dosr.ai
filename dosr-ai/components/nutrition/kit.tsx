@@ -179,9 +179,9 @@ export function Stat({ value, unit, label, color, mono = true, size = 16 }: { va
     <View style={{ gap: 2 }}>
       <Text style={{ fontSize: size, ...(mono ? MONO : BOLD), color: color ?? k.white, letterSpacing: mono ? 0 : -0.5 }}>
         {value}
-        {unit ? <Text style={{ fontSize: 10.5, color: A.muted, ...BOLD }}> {unit}</Text> : null}
+        {unit ? <Text style={{ fontSize: 12, color: A.muted, ...BOLD }}> {unit}</Text> : null}
       </Text>
-      <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>{label}</Text>
+      <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{label}</Text>
     </View>
   );
 }
@@ -234,7 +234,7 @@ export function Btn({
   const h = size === 'sm' ? 36 : size === 'md' ? 42 : size === 'lg' ? 46 : 54;
   const radius = size === 'xl' ? 16 : size === 'sm' ? 12 : 14;
   const edge = size === 'xl' ? 5 : 4;
-  const fs = size === 'sm' ? 12.5 : size === 'xl' ? 15 : size === 'lg' ? 14 : 13;
+  const fs = size === 'sm' ? 13 : size === 'xl' ? 15 : size === 'lg' ? 14 : 13;
   const fill = kind === 'primary' ? k.accent : kind === 'white' ? A.white : kind === 'water' ? A.water : kind === 'color' ? (color ?? k.accent) : k.card;
   const edgeColor =
     kind === 'primary' ? k.accentEdge : kind === 'white' ? A.whiteEdge : kind === 'water' ? A.waterEdge : kind === 'color' ? shade(color ?? k.accent) : k.line;
@@ -249,6 +249,7 @@ export function Btn({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
+      hitSlop={h < 44 ? { top: Math.ceil((44 - h) / 2), bottom: Math.ceil((44 - h) / 2) } : undefined}
       style={[
         {
           height: h,
@@ -443,13 +444,13 @@ export function Seg<T extends string>({ options, value, onChange, color, style }
   );
 }
 
-/** "Pro", "Fills it", "2 low" — the small filled tag: 10.5 px bold, 9 px radius. */
+/** "Pro", "Fills it", "2 low" — the small filled tag: 11.5 px bold, 9 px radius. */
 export function Tag({ text, color, textColor, style }: { text: string; color?: string; textColor?: string; style?: ViewStyle }) {
   const k = useKit();
   const fill = color ?? k.accent;
   return (
     <View style={[{ paddingVertical: 5, paddingHorizontal: 9, borderRadius: 9, backgroundColor: fill }, style]}>
-      <Text style={{ fontSize: 10.5, ...BOLD, color: textColor ?? (fill === k.accent ? k.onAccent : A.ink) }}>{text}</Text>
+      <Text style={{ fontSize: 11.5, ...BOLD, color: textColor ?? (fill === k.accent ? k.onAccent : A.ink) }}>{text}</Text>
     </View>
   );
 }

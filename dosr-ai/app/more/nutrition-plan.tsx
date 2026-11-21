@@ -84,7 +84,8 @@ export default function NutritionPlanScreen() {
   const weekNo = Math.floor(dayOfPlan / 7) + 1;
   const totalDays = plan.startDate && targets.projected ? Math.max(7, daysBetween(plan.startDate, targets.projected)) : null;
   const weekTotal = totalDays ? Math.max(weekNo, Math.ceil(totalDays / 7)) : null;
-  const weekPct = totalDays ? Math.min(1, dayOfPlan / totalDays) : weekNo > 1 ? 0.5 : 0.08;
+  // No projected date = no honest progress to show, so no bar.
+  const weekPct = totalDays ? Math.min(1, dayOfPlan / totalDays) : null;
   const deltaLabel = `${targets.delta < 0 ? '−' : '+'}${Math.abs(Math.round(targets.delta))}`;
 
   // ── This week: one entry per day, Mon–Sun ──
@@ -107,6 +108,7 @@ export default function NutritionPlanScreen() {
       }),
     [days, nutritionLogs, kitchen.planned, kitchen.find, kitchen.recipes, n, today],
   );
+  // Same rule as the tiles: a day counts once it has food on it, planned or logged.
   const plannedCount = week.filter((d) => d.hasLogs || d.hasPlanned).length;
   const rest = restOfWeek(days, today);
   const todayLogs = nutritionLogs.filter((l) => l.date === today);
@@ -117,10 +119,17 @@ export default function NutritionPlanScreen() {
     if (!todayLogs.length) return;
     const dayPlan: Record<string, { foodId: string; servings: number }[]> = {};
     for (const l of todayLogs) (dayPlan[l.meal] = dayPlan[l.meal] ?? []).push({ foodId: l.foodId, servings: l.servings });
+    // Only into days with nothing planned yet: a day they planned by hand is never overwritten.
+    const open = copyTargets.filter((d) => !Object.values(kitchen.planned[d] ?? {}).some((x) => x.length > 0));
+    if (!open.length) {
+      win.small({ title: `${copyLabel[0].toUpperCase()}${copyLabel.slice(1)} is already planned`, icon: 'check' });
+      return;
+    }
     const out: Planned = {};
-    for (const d of copyTargets) out[d] = dayPlan;
+    for (const d of open) out[d] = dayPlan;
     kitchen.savePlanned(out);
-    win.small({ title: `Copied to ${copyLabel}`, icon: 'check' });
+    const skipped = copyTargets.length - open.length;
+    win.small({ title: skipped ? `Copied to ${open.length} open day${open.length === 1 ? '' : 's'}` : `Copied to ${copyLabel}`, icon: 'check' });
   };
 
   // ── Kitchen ──
@@ -178,7 +187,7 @@ export default function NutritionPlanScreen() {
             </View>
             {goalsBtn('Goals', () => router.push('/more/nutrition-goals'))}
           </View>
-          {n.hasTargets && <Bar pct={weekPct} color={k.accent} height={18} />}
+          {n.hasTargets && weekPct !== null && <Bar pct={weekPct} color={k.accent} height={18} />}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Tile style={{ flex: 1 }}>
               <Stat value={weight(demographics?.weightKg)} unit={unit} label="now" />
@@ -244,7 +253,7 @@ export default function NutritionPlanScreen() {
                     {topRecipe ? topRecipe.name : 'Save a meal you make'}
                   </Text>
                   {topRecipe ? (
-                    <Text style={{ fontSize: 10, ...MONO, color: A.muted }} numberOfLines={1}>
+                    <Text style={{ fontSize: 12, ...MONO, color: A.muted }} numberOfLines={1}>
                       {topRecipe.servings} serving{topRecipe.servings === 1 ? '' : 's'} · {topCal}
                     </Text>
                   ) : null}
@@ -266,7 +275,7 @@ export default function NutritionPlanScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ gap: 2 }}>
               <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>This week</Text>
-              <Text style={{ fontSize: 20, ...BOLD, color: k.white, letterSpacing: -0.5 }}>{plannedCount} of 7 days planned</Text>
+              <Text style={{ fontSize: 20, ...BOLD, color: k.white, letterSpacing: -0.5 }}>{plannedCount} of 7 days filled in</Text>
             </View>
             {goalsBtn('Week', () => router.push('/more/week'))}
           </View>
@@ -279,7 +288,7 @@ export default function NutritionPlanScreen() {
                   key={d.date}
                   style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 8, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: d.isToday ? k.white : 'transparent' }}
                 >
-                  <Text style={{ fontSize: 11, ...BOLD, color: text }}>{DAY_LETTERS[i]}</Text>
+                  <Text style={{ fontSize: 12, ...BOLD, color: text }}>{DAY_LETTERS[i]}</Text>
                   {has ? (
                     <PlateMini target={d.split} width={26} />
                   ) : (
@@ -287,7 +296,7 @@ export default function NutritionPlanScreen() {
                       <Text style={{ fontSize: 13, ...BOLD, color: A.dim, lineHeight: 15 }}>+</Text>
                     </View>
                   )}
-                  <Text style={{ fontSize: 9.5, ...MONO, color: has ? text : A.dim }}>{has ? fmtK(d.cal) : '—'}</Text>
+                  <Text style={{ fontSize: 11, ...MONO, color: has ? text : A.dim }}>{has ? fmtK(d.cal) : '—'}</Text>
                 </View>
               );
             })}

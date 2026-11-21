@@ -24,7 +24,7 @@ import { useNutritionOnboarded } from '../../components/nutrition/onboarding/sta
 import { useAppData } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
 import { MACROS, MEAL_TEMPLATES, PHASES, dayTargets, isTrainingDay, mealTargets, toMinutes, useNutrition, type NutritionPlan, type PlanMeal } from '../../lib/nutritionPlan';
-import { fonts } from '../../lib/theme';
+import { RADIUS, fonts } from '../../lib/theme';
 import { parseNum } from '../../lib/numericField';
 
 import { AppTextInput } from '../../components/Input';
@@ -117,9 +117,10 @@ export default function NutritionGoalsScreen() {
       disabled={!onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: !!on }}
-      style={{ paddingVertical: 4, paddingHorizontal: 8, borderRadius: 7, backgroundColor: on ? A.white : k.tile, borderWidth: on ? 0 : 2, borderColor: k.line }}
+      hitSlop={{ top: 10, bottom: 10, left: 2, right: 2 }}
+      style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: RADIUS.sm, backgroundColor: on ? A.white : k.tile, borderWidth: on ? 0 : 2, borderColor: k.line }}
     >
-      <Text style={{ fontSize: 10.5, ...BOLD, color: on ? A.ink : k.white }}>{label}</Text>
+      <Text style={{ fontSize: 12, ...BOLD, color: on ? A.ink : k.white }}>{label}</Text>
     </Pressable>
   );
 
