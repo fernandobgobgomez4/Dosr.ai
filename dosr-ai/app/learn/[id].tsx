@@ -45,7 +45,8 @@ export default function LessonScreen() {
   const { markRead, setDid } = useLearnProgress();
   const lesson = lessons.find((l) => l.id === id);
   const cards = (lesson?.cards ?? []).filter((c) => DRAWN.has(c.type));
-  const [i, setI] = useState(0);
+  // Start on the end screen when asked and the cards are already here (no flash of card 1).
+  const [i, setI] = useState(() => (at === 'end' && cards.length ? cards.length : 0));
   const atEnd = i >= cards.length;
   // "Finish it" on a read lesson opens straight on the end screen, where its action is (Learn audit 11-21).
   const jumped = useRef(false);
@@ -132,6 +133,10 @@ export default function LessonScreen() {
                 Checked off on your {path?.title ?? ''} path.
               </Text>
             )}
+            {/* Opened straight on the end ("Finish it"): the cards are still one tap away. */}
+            <Pressable onPress={() => setI(0)} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}>
+              <Text style={{ ...TYPE.body, fontSize: 14, color: colors.mutedHi }}>Read it again</Text>
+            </Pressable>
           </Animated.View>
         ) : (
           <Animated.View key={i} entering={FadeIn.duration(MOTION.duration.nav)} style={{ gap: 18 }}>
