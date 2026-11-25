@@ -10,7 +10,7 @@
     {
       "type": "text",
       "title": "Zones are a share of your max",
-      "body": "Each zone is a slice of your maximum heart rate. A rough guess at your max is 220 minus your age; a watch or a test is more accurate. The talk test below works with no watch at all."
+      "body": "Each zone is a slice of your maximum heart rate. A rough guess at your max is 208 minus 0.7 × your age (the older \"220 minus age\" runs high before 40 and low after it); a watch or a test is more accurate. The talk test below works with no watch at all."
     },
     {
       "type": "slider",
@@ -31,7 +31,7 @@
     {
       "type": "text",
       "title": "Breathing on cardio",
-      "body": "Easy zones: nose breathing keeps you honest; if you have to open your mouth, you've left zone 2. Hard zones: breathe in a steady rhythm with your steps or strokes, and focus on the exhale so you don't gasp."
+      "body": "Easy zones: if you can't keep talking in full sentences, ease off; that's the talk test. Hard zones: breathe in a steady rhythm with your steps or strokes, and focus on the exhale so you don't gasp."
     },
     {
       "type": "text",
