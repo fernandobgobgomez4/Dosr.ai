@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
+import { reportOnce } from './syncHealth';
 
 const PREFIX = 'dosr_';
 
@@ -38,6 +39,12 @@ const subscribers = new Map<string, Set<(v: never) => void>>();
 const WRITE_DELAY_MS = 400;
 const pendingWrites = new Map<string, unknown>();
 let writeTimer: ReturnType<typeof setTimeout> | null = null;
+// A failed disk write (phone storage full) used to be dropped: the value lived only in
+// memory and was gone on the next kill. Now the batch goes back in the queue (a newer
+// value for the same key wins) and retries with backoff; Sentry hears once per session.
+// wipeGen stops a retry from writing back data that clearPersistentCache just wiped.
+let wipeGen = 0;
+let failedWrites = 0;
 
 export function flushPersistentWrites() {
   if (writeTimer) clearTimeout(writeTimer);
@@ -45,9 +52,19 @@ export function flushPersistentWrites() {
   const batch = [...pendingWrites.entries()];
   pendingWrites.clear();
   if (!batch.length) return;
-  AsyncStorage.multiSet(batch.map(([k, v]) => [k, JSON.stringify(serialize(v))] as [string, string])).catch(() => {
-    // Storage write failed — the hook still works as plain in-memory state.
-  });
+  const startedGen = wipeGen;
+  AsyncStorage.multiSet(batch.map(([k, v]) => [k, JSON.stringify(serialize(v))] as [string, string]))
+    .then(() => {
+      failedWrites = 0;
+    })
+    .catch((e) => {
+      // The hook still works as in-memory state meanwhile.
+      if (startedGen !== wipeGen) return;
+      failedWrites += 1;
+      reportOnce('localSave', 'Local save failing', { failuresInARow: failedWrites, code: e instanceof Error ? e.name : 'unknown' });
+      for (const [k, v] of batch) if (!pendingWrites.has(k)) pendingWrites.set(k, v);
+      if (!writeTimer) writeTimer = setTimeout(flushPersistentWrites, Math.min(60_000, 2_000 * 2 ** failedWrites));
+    });
 }
 
 function queueWrite(storageKey: string, value: unknown) {
@@ -67,6 +84,7 @@ export function clearPersistentCache() {
   // A queued write would put deleted data back after the wipe.
   if (writeTimer) clearTimeout(writeTimer);
   writeTimer = null;
+  wipeGen += 1;
   pendingWrites.clear();
   valueCache.clear();
 }
