@@ -3,19 +3,17 @@
 //     no key. Name search and barcode lookup.
 //   · USDA FoodData Central — whole foods (SR Legacy + Foundation Foods), the same
 //     reference the bundled FOOD_DB generics are pinned to (lib/usdaFoods.ts).
-//     Free key from https://fdc.nal.usda.gov/api-key-signup; DEMO_KEY works for
-//     testing at ~30 requests/hour per IP.
+//     Searched through the food-search edge function, which holds the real key on
+//     the server (a key in the bundle is public). Signed-out users, or a server
+//     that isn't deployed yet, fall back to USDA's public DEMO_KEY (~30/hour per IP).
 // Used by the Plate's food panel (components/nutrition/FoodSheet.tsx). A picked result isn't in FOOD_DB, so
 // the caller persists it as a custom food on save (useNutrition → addFood does).
 import { FOOD_DB, type Food } from './foods';
+import { supabase } from './supabase';
 
 const OFF = 'https://world.openfoodfacts.org';
 const FDC = 'https://api.nal.usda.gov/fdc/v1';
 const r1 = (v: unknown) => Math.round((Number(v) || 0) * 10) / 10;
-
-/** True when a real FDC key is configured (EXPO_PUBLIC_USDA_API_KEY); false means DEMO_KEY. */
-export const USDA_KEY_SET = process.env.EXPO_PUBLIC_USDA_API_KEY !== undefined;
-const USDA_KEY = process.env.EXPO_PUBLIC_USDA_API_KEY ?? 'DEMO_KEY';
 
 /** Where a food's numbers come from, for the UI's source line. */
 export function foodSourceLabel(f: Food): string {
@@ -135,20 +133,44 @@ function toUsdaFood(r: any): Food | null {
 
 /**
  * Whole-food search against USDA FoodData Central (SR Legacy + Foundation Foods).
- * Per-100 g rows, `id` usda_<fdcId>. Throws on network or key errors (a 403/429
- * is the DEMO_KEY hourly cap). Results already pinned in FOOD_DB are dropped so
- * the bundled row wins.
+ * Per-100 g rows, `id` usda_<fdcId>. Results already pinned in FOOD_DB are dropped so
+ * the bundled row wins. Throws when no route answers (the caller shows the error state).
+ *
+ * Route: the food-search edge function first (server-held key, shared cache). When it
+ * can't serve this user (signed out, not deployed yet, switched off, USDA down) the
+ * phone asks USDA directly with the public DEMO_KEY, which is what every build did
+ * before. That includes the server's per-user 'limit': a heavy searcher spends their
+ * own IP's DEMO_KEY budget instead of the shared key, and never sees a dead search.
  */
 export async function searchUsda(q: string): Promise<Food[]> {
-  const res = await fetch(`${FDC}/foods/search?api_key=${encodeURIComponent(USDA_KEY)}`, {
+  const rows = (await viaServer(q)) ?? (await viaDemoKey(q));
+  const pinned = new Set(FOOD_DB.map((f) => f.fdcId).filter(Boolean));
+  return rows
+    .map(toUsdaFood)
+    .filter((f: Food | null): f is Food => !!f && f.cal > 0 && !pinned.has(f.fdcId));
+}
+
+/** Raw USDA rows from the edge function, or null = use the DEMO_KEY fallback. */
+async function viaServer(q: string): Promise<any[] | null> {
+  try {
+    const { data: s } = await supabase.auth.getSession();
+    if (!s.session) return null; // the function only serves signed-in users
+    const { data, error } = await supabase.functions.invoke('food-search', { body: { query: q }, timeout: 8_000 });
+    if (error) return null; // not deployed yet (404) or a network blip
+    if (!Array.isArray(data?.foods)) return null; // 'limit' / 'off' / 'upstream' / 'auth'
+    return data.foods;
+  } catch {
+    return null;
+  }
+}
+
+async function viaDemoKey(q: string): Promise<any[]> {
+  const res = await fetch(`${FDC}/foods/search?api_key=DEMO_KEY`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ query: q, dataType: ['SR Legacy', 'Foundation'], pageSize: 15 }),
   });
   if (!res.ok) throw new Error(`USDA search failed (${res.status})`);
   const data = await res.json();
-  const pinned = new Set(FOOD_DB.map((f) => f.fdcId).filter(Boolean));
-  return (data.foods || [])
-    .map(toUsdaFood)
-    .filter((f: Food | null): f is Food => !!f && f.cal > 0 && !pinned.has(f.fdcId));
+  return data.foods || [];
 }
