@@ -62,7 +62,9 @@ export function flushPersistentWrites() {
       if (startedGen !== wipeGen) return;
       failedWrites += 1;
       reportOnce('localSave', 'Local save failing', { failuresInARow: failedWrites, code: e instanceof Error ? e.name : 'unknown' });
-      for (const [k, v] of batch) if (!pendingWrites.has(k)) pendingWrites.set(k, v);
+      // Re-queue the NEWEST value per key, never the failed batch's copy: a later batch may
+      // already have written a newer value, and retrying the old one would overwrite it.
+      for (const [k] of batch) if (!pendingWrites.has(k) && valueCache.has(k)) pendingWrites.set(k, valueCache.get(k));
       if (!writeTimer) writeTimer = setTimeout(flushPersistentWrites, Math.min(60_000, 2_000 * 2 ** failedWrites));
     });
 }
