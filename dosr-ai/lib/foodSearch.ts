@@ -139,7 +139,8 @@ function toUsdaFood(r: any): Food | null {
  * Route: the food-search edge function first (server-held key, shared cache). When it
  * can't serve this user (signed out, not deployed yet, switched off, USDA down) the
  * phone asks USDA directly with the public DEMO_KEY, which is what every build did
- * before. A per-user 'limit' does NOT fall back: that's the server saying slow down.
+ * before. That includes the server's per-user 'limit': a heavy searcher spends their
+ * own IP's DEMO_KEY budget instead of the shared key, and never sees a dead search.
  */
 export async function searchUsda(q: string): Promise<Food[]> {
   const rows = (await viaServer(q)) ?? (await viaDemoKey(q));
@@ -149,20 +150,16 @@ export async function searchUsda(q: string): Promise<Food[]> {
     .filter((f: Food | null): f is Food => !!f && f.cal > 0 && !pinned.has(f.fdcId));
 }
 
-class SearchLimit extends Error {}
-
 /** Raw USDA rows from the edge function, or null = use the DEMO_KEY fallback. */
 async function viaServer(q: string): Promise<any[] | null> {
   try {
     const { data: s } = await supabase.auth.getSession();
     if (!s.session) return null; // the function only serves signed-in users
-    const { data, error } = await supabase.functions.invoke('food-search', { body: { query: q }, timeout: 12_000 });
+    const { data, error } = await supabase.functions.invoke('food-search', { body: { query: q }, timeout: 8_000 });
     if (error) return null; // not deployed yet (404) or a network blip
-    if (data?.reason === 'limit') throw new SearchLimit('USDA search: too many searches');
-    if (!Array.isArray(data?.foods)) return null; // 'off' / 'upstream' / 'auth'
+    if (!Array.isArray(data?.foods)) return null; // 'limit' / 'off' / 'upstream' / 'auth'
     return data.foods;
-  } catch (e) {
-    if (e instanceof SearchLimit) throw e;
+  } catch {
     return null;
   }
 }

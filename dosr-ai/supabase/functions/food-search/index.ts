@@ -19,8 +19,14 @@
 // Request  { query: string }            (signed-in users only)
 // Response { foods: UsdaRow[] }          raw USDA rows; the app maps them (lib/foodSearch.ts)
 //          { error, reason }             HTTP 200, reason 'auth' | 'limit' | 'bad_query' | 'upstream' | 'off'
+//          (POST only; anything else is a 405)
 // Results are cached in memory per query for 24 h, so popular searches
 // ("chicken breast") cost one USDA call per warm instance, not one per user.
+//
+// CEILINGS: a free USDA key allows ~1,000 requests/hour across ALL users. The per-user
+// cap lives in each warm instance's memory, so it's 120/h per instance, not a hard cap.
+// When either runs out the app falls back to DEMO_KEY (today's behaviour, never worse).
+// Before real growth: ask api.data.gov for a higher limit on the key (free, by email).
 
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -48,7 +54,7 @@ function json(body: unknown, status = 200): Response {
 
 // ── In-memory cache + per-user meter (per warm instance; best effort) ────────
 const CACHE_MS = 24 * 60 * 60 * 1000;
-const CACHE_MAX = 2000;
+const CACHE_MAX = 1000; // ~1-2 KB per query after slim() = a few MB at most
 const cache = new Map<string, { at: number; foods: unknown[] }>();
 const meter = new Map<string, { hour: number; n: number }>();
 
@@ -77,20 +83,19 @@ function overLimit(userId: string): boolean {
   return m.n > USER_HOURLY;
 }
 
-// Only the fields lib/foodSearch.ts toUsdaFood() reads, so the reply stays small.
+// Only what lib/foodSearch.ts toUsdaFood() reads: kcal 208, protein 203, carbs 205, fat 204,
+// fiber 291. A raw SR Legacy row carries 50-140 nutrients; keeping them all would make each
+// cached query ~100 KB and let the cache outgrow the function's memory (verifier 11-25).
+const KEEP = new Set(['208', '203', '205', '204', '291']);
 function slim(r: any) {
   return {
     fdcId: r?.fdcId,
-    description: r?.description,
-    foodCategory: r?.foodCategory,
+    description: typeof r?.description === 'string' ? r.description.slice(0, 200) : '',
+    foodCategory: typeof r?.foodCategory === 'string' ? r.foodCategory.slice(0, 80) : '',
     foodNutrients: Array.isArray(r?.foodNutrients)
-      ? r.foodNutrients.map((n: any) => ({
-          nutrientId: n?.nutrientId,
-          nutrientNumber: n?.nutrientNumber,
-          nutrientName: n?.nutrientName,
-          unitName: n?.unitName,
-          value: n?.value,
-        }))
+      ? r.foodNutrients
+          .filter((n: any) => KEEP.has(String(n?.nutrientNumber)))
+          .map((n: any) => ({ nutrientNumber: String(n.nutrientNumber), value: n?.value }))
       : [],
   };
 }
@@ -126,7 +131,7 @@ serve(async (req) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, dataType: ['SR Legacy', 'Foundation'], pageSize: 15 }),
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(5_000), // the phone still has its DEMO_KEY fallback after this
     });
     if (!res.ok) {
       console.error(`food-search: USDA ${res.status}`);
