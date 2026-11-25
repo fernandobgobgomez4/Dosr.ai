@@ -29,6 +29,7 @@ import { pullProfile, pushProfile } from './profileSync';
 import { pullStacks, pushStacks } from './stacksSync';
 import { pullDoseLogs, pushDoseLogs } from './doseLogsSync';
 import { prevList } from './syncRows';
+import { noteSync, resetSyncHealth, useSyncRetryTick } from './syncHealth';
 import { identifyUser } from './analytics';
 import { pullCustomCompounds, pushCustomCompounds } from './customCompoundsSync';
 import {
@@ -324,6 +325,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // reached the cloud yet (the merge would bring a just-deleted row back), and it drops a
   // result if the list changed while the request was out (applying it would undo the edit).
   const [pullTick, setPullTick] = useState(0);
+  // A failed push retries on this tick (lib/syncHealth.ts); every push effect depends on it.
+  const syncRetry = useSyncRetryTick();
   const handledPullTickRef = useRef(0);
   const lastPullAtRef = useRef(0);
   useEffect(() => {
@@ -379,6 +382,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const userId = session?.user?.id ?? null;
   // Analytics knows the account by its random id only (lib/analytics.ts).
   useEffect(() => identifyUser(userId), [userId]);
+  // A new account (or signed out) starts with a clean sync record.
+  useEffect(() => resetSyncHealth(), [userId]);
 
   // ── Pull profile on login ─────────────────────────────────────────────────
   useEffect(() => {
@@ -444,17 +449,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         usernameLastChanged,
       })
         .then((ok) => {
+          noteSync('profile', ok);
           // Only advance the echo-guard snapshot on a confirmed write. A
           // failed push (network/RLS/missing column) leaves the snapshot
           // stale so the change is retried on the next render.
           if (ok) snapshotRef.current = current;
         })
-        .catch(() => {
-          // pushProfile never throws, but stay defensive.
-        });
+        .catch((e) => noteSync('profile', false, e)); // pushProfile never throws; stay defensive
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [
+    syncRetry,
     userId,
     hydrated,
     profileReady,
@@ -846,12 +851,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushDoseLogs(userId, doses, prevList(dosesSnapshotRef.current))
         .then((ok) => {
+          noteSync('doseLogs', ok);
           if (ok) dosesSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('doseLogs', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, dosesSyncReady, doses]);
+  }, [syncRetry, userId, hydrated, dosesSyncReady, doses]);
 
   // ── Mirror protocol edits up (debounced, echo-guarded, replace-all) ───────
   useEffect(() => {
@@ -861,12 +867,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushStacks(userId, protocols)
         .then((ok) => {
+          noteSync('stacks', ok);
           if (ok) protocolsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('stacks', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, protocolsSyncReady, protocols]);
+  }, [syncRetry, userId, hydrated, protocolsSyncReady, protocols]);
 
   // ── Mirror custom-compound edits up (debounced, echo-guarded, changed rows only) ─
   useEffect(() => {
@@ -876,12 +883,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushCustomCompounds(userId, customCompounds, prevList(customCompoundsSnapshotRef.current))
         .then((ok) => {
+          noteSync('customCompounds', ok);
           if (ok) customCompoundsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('customCompounds', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, customCompoundsSyncReady, customCompounds]);
+  }, [syncRetry, userId, hydrated, customCompoundsSyncReady, customCompounds]);
 
   // ── Mirror symptom-entry edits up (debounced, echo-guarded, changed rows only) ──
   useEffect(() => {
@@ -891,12 +899,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushSymptomEntries(userId, symptomEntries, prevList(symptomEntriesSnapshotRef.current))
         .then((ok) => {
+          noteSync('symptomEntries', ok);
           if (ok) symptomEntriesSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('symptomEntries', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, symptomEntriesSyncReady, symptomEntries]);
+  }, [syncRetry, userId, hydrated, symptomEntriesSyncReady, symptomEntries]);
 
   // ── Mirror custom-symptom edits up (debounced, echo-guarded, changed rows only) ─
   useEffect(() => {
@@ -906,12 +915,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushCustomSymptoms(userId, customSymptoms, prevList(customSymptomsSnapshotRef.current))
         .then((ok) => {
+          noteSync('customSymptoms', ok);
           if (ok) customSymptomsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('customSymptoms', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, customSymptomsSyncReady, customSymptoms]);
+  }, [syncRetry, userId, hydrated, customSymptomsSyncReady, customSymptoms]);
 
   // ── Mirror post edits up (debounced, echo-guarded, replace-all) ───────────
   useEffect(() => {
@@ -921,12 +931,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushPosts(userId, posts)
         .then((ok) => {
+          noteSync('posts', ok);
           if (ok) postsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('posts', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, postsSyncReady, posts]);
+  }, [syncRetry, userId, hydrated, postsSyncReady, posts]);
 
   // ── Mirror comment edits up (debounced, echo-guarded, replace-all) ────────
   useEffect(() => {
@@ -936,12 +947,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushPostComments(userId, postComments)
         .then((ok) => {
+          noteSync('postComments', ok);
           if (ok) postCommentsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('postComments', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, postCommentsSyncReady, postComments]);
+  }, [syncRetry, userId, hydrated, postCommentsSyncReady, postComments]);
 
   // ── Mirror weight-log edits up (debounced, echo-guarded, replace-all) ─────
   useEffect(() => {
@@ -951,12 +963,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushWeights(userId, weights)
         .then((ok) => {
+          noteSync('weights', ok);
           if (ok) weightsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('weights', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, weightsSyncReady, weights]);
+  }, [syncRetry, userId, hydrated, weightsSyncReady, weights]);
 
   // ── Mirror lift-session edits up (debounced, echo-guarded, changed rows only) ───
   useEffect(() => {
@@ -966,12 +979,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushLiftSessions(userId, liftSessions, prevList(liftSessionsSnapshotRef.current))
         .then((ok) => {
+          noteSync('liftSessions', ok);
           if (ok) liftSessionsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('liftSessions', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, liftSessionsSyncReady, liftSessions]);
+  }, [syncRetry, userId, hydrated, liftSessionsSyncReady, liftSessions]);
 
   // ── Mirror custom-exercise edits up (debounced, echo-guarded, changed rows only) ─
   useEffect(() => {
@@ -981,12 +995,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushCustomExercises(userId, customExercises, prevList(customExercisesSnapshotRef.current))
         .then((ok) => {
+          noteSync('customExercises', ok);
           if (ok) customExercisesSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('customExercises', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, customExercisesSyncReady, customExercises]);
+  }, [syncRetry, userId, hydrated, customExercisesSyncReady, customExercises]);
 
   // ── Mirror progress-photo edits up (debounced, echo-guarded, upload-once, removals deleted) ──
   useEffect(() => {
@@ -996,12 +1011,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushProgressPhotos(userId, progressPhotos, prevList(progressPhotosSnapshotRef.current))
         .then((ok) => {
+          noteSync('progressPhotos', ok);
           if (ok) progressPhotosSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('progressPhotos', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, progressPhotosSyncReady, progressPhotos]);
+  }, [syncRetry, userId, hydrated, progressPhotosSyncReady, progressPhotos]);
 
   // ── Mirror bloodwork-draw edits up (debounced, echo-guarded, changed rows only) ──
   useEffect(() => {
@@ -1011,12 +1027,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushBloodworkDraws(userId, bloodworkDraws, prevList(bloodworkSnapshotRef.current))
         .then((ok) => {
+          noteSync('bloodworkDraws', ok);
           if (ok) bloodworkSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('bloodworkDraws', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, bloodworkSyncReady, bloodworkDraws]);
+  }, [syncRetry, userId, hydrated, bloodworkSyncReady, bloodworkDraws]);
 
   // ── Mirror site-log edits up (debounced, echo-guarded, changed rows only) ───────
   useEffect(() => {
@@ -1026,12 +1043,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushSiteLogs(userId, siteLogs, prevList(siteLogsSnapshotRef.current))
         .then((ok) => {
+          noteSync('siteLogs', ok);
           if (ok) siteLogsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('siteLogs', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, siteLogsSyncReady, siteLogs]);
+  }, [syncRetry, userId, hydrated, siteLogsSyncReady, siteLogs]);
 
   // ── Mirror rest-period edits up (debounced, echo-guarded, jsonb upsert) ───
   useEffect(() => {
@@ -1041,12 +1059,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushRestPeriods(userId, restPeriods)
         .then((ok) => {
+          noteSync('restPeriods', ok);
           if (ok) restPeriodsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('restPeriods', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, restPeriodsSyncReady, restPeriods]);
+  }, [syncRetry, userId, hydrated, restPeriodsSyncReady, restPeriods]);
 
   // ── Mirror food-log edits up (debounced, echo-guarded, changed rows only) ───────
   useEffect(() => {
@@ -1056,12 +1075,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushNutritionLogs(userId, nutritionLogs, prevList(nutritionLogsSnapshotRef.current))
         .then((ok) => {
+          noteSync('nutritionLogs', ok);
           if (ok) nutritionLogsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('nutritionLogs', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, nutritionLogsSyncReady, nutritionLogs]);
+  }, [syncRetry, userId, hydrated, nutritionLogsSyncReady, nutritionLogs]);
 
   // ── Mirror custom-food edits up (debounced, echo-guarded, changed rows only) ────
   useEffect(() => {
@@ -1071,12 +1091,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushCustomFoods(userId, nutritionCustomFoods, prevList(customFoodsSnapshotRef.current))
         .then((ok) => {
+          noteSync('customFoods', ok);
           if (ok) customFoodsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('customFoods', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, customFoodsSyncReady, nutritionCustomFoods]);
+  }, [syncRetry, userId, hydrated, customFoodsSyncReady, nutritionCustomFoods]);
 
   // ── Mirror nutrition prefs (goals + water + favorites) up (jsonb upsert) ──
   useEffect(() => {
@@ -1096,12 +1117,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         favorites: foodFavorites,
       })
         .then((ok) => {
+          noteSync('nutritionPrefs', ok);
           if (ok) nutritionPrefsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('nutritionPrefs', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, nutritionPrefsSyncReady, nutritionGoals, water, waterDate, foodFavorites]);
+  }, [syncRetry, userId, hydrated, nutritionPrefsSyncReady, nutritionGoals, water, waterDate, foodFavorites]);
 
   // ── Nutrition v2: the plan + water tracker (nutrition_prefs.plan_v2 / water_v2) ──
   // These live in their own storage keys (lib/nutritionPlan.ts, lib/water.ts),
@@ -1195,16 +1217,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushNutritionV2(userId, doc)
         .then((ok) => {
+          noteSync('nutritionV2', ok);
           if (!ok) return;
           nutritionV2SnapshotRef.current = current;
           setNutritionV2Base(doc);
         })
-        .catch(() => {});
+        .catch((e) => noteSync('nutritionV2', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
     // setNutritionV2Base is stable (usePersistentState).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, hydrated, nutritionV2SyncReady, nutritionPlanV2, waterPlanV2, waterDayV2, waterHistoryV2]);
+  }, [syncRetry, userId, hydrated, nutritionV2SyncReady, nutritionPlanV2, waterPlanV2, waterDayV2, waterHistoryV2]);
 
   // ── Kitchen: pantry + recipes + grocery (nutrition_prefs.kitchen_v2, 0027) ──
   // Pull is the same three-way merge by id (lib/merge3.ts), so a deletion here
@@ -1261,16 +1284,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushKitchen(userId, kitchen)
         .then((ok) => {
+          noteSync('kitchen', ok);
           if (!ok) return;
           kitchenSnapshotRef.current = current;
           setKitchenBase(kitchen);
         })
-        .catch(() => {});
+        .catch((e) => noteSync('kitchen', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
     // setKitchenBase is stable (usePersistentState).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, hydrated, kitchenSyncReady, kitchen]);
+  }, [syncRetry, userId, hydrated, kitchenSyncReady, kitchen]);
 
   // ── Mirror demographics up (debounced, echo-guarded, jsonb upsert) ────────
   useEffect(() => {
@@ -1280,12 +1304,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushDemographics(userId, demographics)
         .then((ok) => {
+          noteSync('demographics', ok);
           if (ok) demographicsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('demographics', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, demographicsSyncReady, demographics]);
+  }, [syncRetry, userId, hydrated, demographicsSyncReady, demographics]);
 
   // ── Mirror app settings up (debounced, echo-guarded, jsonb upsert) ────────
   useEffect(() => {
@@ -1307,12 +1332,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         theme: themeKey,
       })
         .then((ok) => {
+          noteSync('settings', ok);
           if (ok) settingsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('settings', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [
+    syncRetry,
     userId,
     hydrated,
     settingsSyncReady,
@@ -1331,12 +1358,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushGymPlan(userId, gymPlan)
         .then((ok) => {
+          noteSync('gymPlan', ok);
           if (ok) gymPlanSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('gymPlan', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, gymPlanSyncReady, gymPlan]);
+  }, [syncRetry, userId, hydrated, gymPlanSyncReady, gymPlan]);
 
   // ── Mirror social friends up (debounced, echo-guarded, jsonb upsert) ──────
   useEffect(() => {
@@ -1346,12 +1374,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushSocialFriends(userId, socialFriends)
         .then((ok) => {
+          noteSync('socialFriends', ok);
           if (ok) socialFriendsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('socialFriends', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, socialFriendsSyncReady, socialFriends]);
+  }, [syncRetry, userId, hydrated, socialFriendsSyncReady, socialFriends]);
 
   // ── Mirror DM threads up (debounced, echo-guarded, replace-all) ───────────
   useEffect(() => {
@@ -1361,12 +1390,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       pushThreads(userId, socialThreads)
         .then((ok) => {
+          noteSync('threads', ok);
           if (ok) socialThreadsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('threads', false, e));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, socialThreadsSyncReady, socialThreads]);
+  }, [syncRetry, userId, hydrated, socialThreadsSyncReady, socialThreads]);
 
   // Email confirmation state — `email_confirmed_at` is set by Supabase once
   // the user clicks the verification link. Null/absent → unconfirmed.
