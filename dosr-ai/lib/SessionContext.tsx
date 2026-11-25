@@ -29,6 +29,7 @@ import { pullProfile, pushProfile } from './profileSync';
 import { pullStacks, pushStacks } from './stacksSync';
 import { pullDoseLogs, pushDoseLogs } from './doseLogsSync';
 import { prevList } from './syncRows';
+import { noteSync, resetSyncHealth, syncGen, useSyncRetry } from './syncHealth';
 import { identifyUser } from './analytics';
 import { pullCustomCompounds, pushCustomCompounds } from './customCompoundsSync';
 import {
@@ -324,6 +325,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // reached the cloud yet (the merge would bring a just-deleted row back), and it drops a
   // result if the list changed while the request was out (applying it would undo the edit).
   const [pullTick, setPullTick] = useState(0);
+  // A failed push retries when its table's counter bumps (lib/syncHealth.ts); each push effect depends on its own.
+  const syncRetry = useSyncRetry();
   const handledPullTickRef = useRef(0);
   const lastPullAtRef = useRef(0);
   useEffect(() => {
@@ -379,6 +382,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const userId = session?.user?.id ?? null;
   // Analytics knows the account by its random id only (lib/analytics.ts).
   useEffect(() => identifyUser(userId), [userId]);
+  // A new account (or signed out) starts with a clean sync record.
+  useEffect(() => resetSyncHealth(), [userId]);
 
   // ── Pull profile on login ─────────────────────────────────────────────────
   useEffect(() => {
@@ -435,6 +440,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     if (current === snapshotRef.current) return; // unchanged since last sync
 
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushProfile(userId, {
         username,
         fullName: userName,
@@ -444,17 +450,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         usernameLastChanged,
       })
         .then((ok) => {
+          noteSync('profile', ok, undefined, gen);
           // Only advance the echo-guard snapshot on a confirmed write. A
           // failed push (network/RLS/missing column) leaves the snapshot
           // stale so the change is retried on the next render.
           if (ok) snapshotRef.current = current;
         })
-        .catch(() => {
-          // pushProfile never throws, but stay defensive.
-        });
+        .catch((e) => noteSync('profile', false, e, gen)); // pushProfile never throws; stay defensive
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [
+    syncRetry.profile,
     userId,
     hydrated,
     profileReady,
@@ -844,14 +850,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(doses);
     if (current === dosesSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushDoseLogs(userId, doses, prevList(dosesSnapshotRef.current))
         .then((ok) => {
+          noteSync('doseLogs', ok, undefined, gen);
           if (ok) dosesSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('doseLogs', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, dosesSyncReady, doses]);
+  }, [syncRetry.doseLogs, userId, hydrated, dosesSyncReady, doses]);
 
   // ── Mirror protocol edits up (debounced, echo-guarded, replace-all) ───────
   useEffect(() => {
@@ -859,14 +867,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(protocols);
     if (current === protocolsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushStacks(userId, protocols)
         .then((ok) => {
+          noteSync('stacks', ok, undefined, gen);
           if (ok) protocolsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('stacks', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, protocolsSyncReady, protocols]);
+  }, [syncRetry.stacks, userId, hydrated, protocolsSyncReady, protocols]);
 
   // ── Mirror custom-compound edits up (debounced, echo-guarded, changed rows only) ─
   useEffect(() => {
@@ -874,14 +884,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(customCompounds);
     if (current === customCompoundsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushCustomCompounds(userId, customCompounds, prevList(customCompoundsSnapshotRef.current))
         .then((ok) => {
+          noteSync('customCompounds', ok, undefined, gen);
           if (ok) customCompoundsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('customCompounds', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, customCompoundsSyncReady, customCompounds]);
+  }, [syncRetry.customCompounds, userId, hydrated, customCompoundsSyncReady, customCompounds]);
 
   // ── Mirror symptom-entry edits up (debounced, echo-guarded, changed rows only) ──
   useEffect(() => {
@@ -889,14 +901,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(symptomEntries);
     if (current === symptomEntriesSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushSymptomEntries(userId, symptomEntries, prevList(symptomEntriesSnapshotRef.current))
         .then((ok) => {
+          noteSync('symptomEntries', ok, undefined, gen);
           if (ok) symptomEntriesSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('symptomEntries', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, symptomEntriesSyncReady, symptomEntries]);
+  }, [syncRetry.symptomEntries, userId, hydrated, symptomEntriesSyncReady, symptomEntries]);
 
   // ── Mirror custom-symptom edits up (debounced, echo-guarded, changed rows only) ─
   useEffect(() => {
@@ -904,14 +918,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(customSymptoms);
     if (current === customSymptomsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushCustomSymptoms(userId, customSymptoms, prevList(customSymptomsSnapshotRef.current))
         .then((ok) => {
+          noteSync('customSymptoms', ok, undefined, gen);
           if (ok) customSymptomsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('customSymptoms', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, customSymptomsSyncReady, customSymptoms]);
+  }, [syncRetry.customSymptoms, userId, hydrated, customSymptomsSyncReady, customSymptoms]);
 
   // ── Mirror post edits up (debounced, echo-guarded, replace-all) ───────────
   useEffect(() => {
@@ -919,14 +935,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(posts);
     if (current === postsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushPosts(userId, posts)
         .then((ok) => {
+          noteSync('posts', ok, undefined, gen);
           if (ok) postsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('posts', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, postsSyncReady, posts]);
+  }, [syncRetry.posts, userId, hydrated, postsSyncReady, posts]);
 
   // ── Mirror comment edits up (debounced, echo-guarded, replace-all) ────────
   useEffect(() => {
@@ -934,14 +952,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(postComments);
     if (current === postCommentsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushPostComments(userId, postComments)
         .then((ok) => {
+          noteSync('postComments', ok, undefined, gen);
           if (ok) postCommentsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('postComments', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, postCommentsSyncReady, postComments]);
+  }, [syncRetry.postComments, userId, hydrated, postCommentsSyncReady, postComments]);
 
   // ── Mirror weight-log edits up (debounced, echo-guarded, replace-all) ─────
   useEffect(() => {
@@ -949,14 +969,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(weights);
     if (current === weightsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushWeights(userId, weights)
         .then((ok) => {
+          noteSync('weights', ok, undefined, gen);
           if (ok) weightsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('weights', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, weightsSyncReady, weights]);
+  }, [syncRetry.weights, userId, hydrated, weightsSyncReady, weights]);
 
   // ── Mirror lift-session edits up (debounced, echo-guarded, changed rows only) ───
   useEffect(() => {
@@ -964,14 +986,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(liftSessions);
     if (current === liftSessionsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushLiftSessions(userId, liftSessions, prevList(liftSessionsSnapshotRef.current))
         .then((ok) => {
+          noteSync('liftSessions', ok, undefined, gen);
           if (ok) liftSessionsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('liftSessions', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, liftSessionsSyncReady, liftSessions]);
+  }, [syncRetry.liftSessions, userId, hydrated, liftSessionsSyncReady, liftSessions]);
 
   // ── Mirror custom-exercise edits up (debounced, echo-guarded, changed rows only) ─
   useEffect(() => {
@@ -979,14 +1003,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(customExercises);
     if (current === customExercisesSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushCustomExercises(userId, customExercises, prevList(customExercisesSnapshotRef.current))
         .then((ok) => {
+          noteSync('customExercises', ok, undefined, gen);
           if (ok) customExercisesSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('customExercises', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, customExercisesSyncReady, customExercises]);
+  }, [syncRetry.customExercises, userId, hydrated, customExercisesSyncReady, customExercises]);
 
   // ── Mirror progress-photo edits up (debounced, echo-guarded, upload-once, removals deleted) ──
   useEffect(() => {
@@ -994,14 +1020,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(progressPhotos);
     if (current === progressPhotosSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushProgressPhotos(userId, progressPhotos, prevList(progressPhotosSnapshotRef.current))
         .then((ok) => {
+          noteSync('progressPhotos', ok, undefined, gen);
           if (ok) progressPhotosSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('progressPhotos', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, progressPhotosSyncReady, progressPhotos]);
+  }, [syncRetry.progressPhotos, userId, hydrated, progressPhotosSyncReady, progressPhotos]);
 
   // ── Mirror bloodwork-draw edits up (debounced, echo-guarded, changed rows only) ──
   useEffect(() => {
@@ -1009,14 +1037,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(bloodworkDraws);
     if (current === bloodworkSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushBloodworkDraws(userId, bloodworkDraws, prevList(bloodworkSnapshotRef.current))
         .then((ok) => {
+          noteSync('bloodworkDraws', ok, undefined, gen);
           if (ok) bloodworkSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('bloodworkDraws', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, bloodworkSyncReady, bloodworkDraws]);
+  }, [syncRetry.bloodworkDraws, userId, hydrated, bloodworkSyncReady, bloodworkDraws]);
 
   // ── Mirror site-log edits up (debounced, echo-guarded, changed rows only) ───────
   useEffect(() => {
@@ -1024,14 +1054,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(siteLogs);
     if (current === siteLogsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushSiteLogs(userId, siteLogs, prevList(siteLogsSnapshotRef.current))
         .then((ok) => {
+          noteSync('siteLogs', ok, undefined, gen);
           if (ok) siteLogsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('siteLogs', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, siteLogsSyncReady, siteLogs]);
+  }, [syncRetry.siteLogs, userId, hydrated, siteLogsSyncReady, siteLogs]);
 
   // ── Mirror rest-period edits up (debounced, echo-guarded, jsonb upsert) ───
   useEffect(() => {
@@ -1039,14 +1071,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(restPeriods);
     if (current === restPeriodsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushRestPeriods(userId, restPeriods)
         .then((ok) => {
+          noteSync('restPeriods', ok, undefined, gen);
           if (ok) restPeriodsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('restPeriods', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, restPeriodsSyncReady, restPeriods]);
+  }, [syncRetry.restPeriods, userId, hydrated, restPeriodsSyncReady, restPeriods]);
 
   // ── Mirror food-log edits up (debounced, echo-guarded, changed rows only) ───────
   useEffect(() => {
@@ -1054,14 +1088,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(nutritionLogs);
     if (current === nutritionLogsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushNutritionLogs(userId, nutritionLogs, prevList(nutritionLogsSnapshotRef.current))
         .then((ok) => {
+          noteSync('nutritionLogs', ok, undefined, gen);
           if (ok) nutritionLogsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('nutritionLogs', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, nutritionLogsSyncReady, nutritionLogs]);
+  }, [syncRetry.nutritionLogs, userId, hydrated, nutritionLogsSyncReady, nutritionLogs]);
 
   // ── Mirror custom-food edits up (debounced, echo-guarded, changed rows only) ────
   useEffect(() => {
@@ -1069,14 +1105,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(nutritionCustomFoods);
     if (current === customFoodsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushCustomFoods(userId, nutritionCustomFoods, prevList(customFoodsSnapshotRef.current))
         .then((ok) => {
+          noteSync('customFoods', ok, undefined, gen);
           if (ok) customFoodsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('customFoods', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, customFoodsSyncReady, nutritionCustomFoods]);
+  }, [syncRetry.customFoods, userId, hydrated, customFoodsSyncReady, nutritionCustomFoods]);
 
   // ── Mirror nutrition prefs (goals + water + favorites) up (jsonb upsert) ──
   useEffect(() => {
@@ -1089,6 +1127,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     });
     if (current === nutritionPrefsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushNutritionPrefs(userId, {
         goals: nutritionGoals,
         water,
@@ -1096,12 +1135,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         favorites: foodFavorites,
       })
         .then((ok) => {
+          noteSync('nutritionPrefs', ok, undefined, gen);
           if (ok) nutritionPrefsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('nutritionPrefs', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, nutritionPrefsSyncReady, nutritionGoals, water, waterDate, foodFavorites]);
+  }, [syncRetry.nutritionPrefs, userId, hydrated, nutritionPrefsSyncReady, nutritionGoals, water, waterDate, foodFavorites]);
 
   // ── Nutrition v2: the plan + water tracker (nutrition_prefs.plan_v2 / water_v2) ──
   // These live in their own storage keys (lib/nutritionPlan.ts, lib/water.ts),
@@ -1193,18 +1233,20 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(doc);
     if (current === nutritionV2SnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushNutritionV2(userId, doc)
         .then((ok) => {
+          noteSync('nutritionV2', ok, undefined, gen);
           if (!ok) return;
           nutritionV2SnapshotRef.current = current;
           setNutritionV2Base(doc);
         })
-        .catch(() => {});
+        .catch((e) => noteSync('nutritionV2', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
     // setNutritionV2Base is stable (usePersistentState).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, hydrated, nutritionV2SyncReady, nutritionPlanV2, waterPlanV2, waterDayV2, waterHistoryV2]);
+  }, [syncRetry.nutritionV2, userId, hydrated, nutritionV2SyncReady, nutritionPlanV2, waterPlanV2, waterDayV2, waterHistoryV2]);
 
   // ── Kitchen: pantry + recipes + grocery (nutrition_prefs.kitchen_v2, 0027) ──
   // Pull is the same three-way merge by id (lib/merge3.ts), so a deletion here
@@ -1259,18 +1301,20 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(kitchen);
     if (current === kitchenSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushKitchen(userId, kitchen)
         .then((ok) => {
+          noteSync('kitchen', ok, undefined, gen);
           if (!ok) return;
           kitchenSnapshotRef.current = current;
           setKitchenBase(kitchen);
         })
-        .catch(() => {});
+        .catch((e) => noteSync('kitchen', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
     // setKitchenBase is stable (usePersistentState).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, hydrated, kitchenSyncReady, kitchen]);
+  }, [syncRetry.kitchen, userId, hydrated, kitchenSyncReady, kitchen]);
 
   // ── Mirror demographics up (debounced, echo-guarded, jsonb upsert) ────────
   useEffect(() => {
@@ -1278,14 +1322,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(demographics);
     if (current === demographicsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushDemographics(userId, demographics)
         .then((ok) => {
+          noteSync('demographics', ok, undefined, gen);
           if (ok) demographicsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('demographics', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, demographicsSyncReady, demographics]);
+  }, [syncRetry.demographics, userId, hydrated, demographicsSyncReady, demographics]);
 
   // ── Mirror app settings up (debounced, echo-guarded, jsonb upsert) ────────
   useEffect(() => {
@@ -1299,6 +1345,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     });
     if (current === settingsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushSettings(userId, {
         unitSystem,
         mascotChatter,
@@ -1307,12 +1354,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         theme: themeKey,
       })
         .then((ok) => {
+          noteSync('settings', ok, undefined, gen);
           if (ok) settingsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('settings', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [
+    syncRetry.settings,
     userId,
     hydrated,
     settingsSyncReady,
@@ -1329,14 +1378,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(gymPlan);
     if (current === gymPlanSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushGymPlan(userId, gymPlan)
         .then((ok) => {
+          noteSync('gymPlan', ok, undefined, gen);
           if (ok) gymPlanSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('gymPlan', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, gymPlanSyncReady, gymPlan]);
+  }, [syncRetry.gymPlan, userId, hydrated, gymPlanSyncReady, gymPlan]);
 
   // ── Mirror social friends up (debounced, echo-guarded, jsonb upsert) ──────
   useEffect(() => {
@@ -1344,14 +1395,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify([...socialFriends].sort());
     if (current === socialFriendsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushSocialFriends(userId, socialFriends)
         .then((ok) => {
+          noteSync('socialFriends', ok, undefined, gen);
           if (ok) socialFriendsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('socialFriends', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, socialFriendsSyncReady, socialFriends]);
+  }, [syncRetry.socialFriends, userId, hydrated, socialFriendsSyncReady, socialFriends]);
 
   // ── Mirror DM threads up (debounced, echo-guarded, replace-all) ───────────
   useEffect(() => {
@@ -1359,14 +1412,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const current = JSON.stringify(socialThreads);
     if (current === socialThreadsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const gen = syncGen();
       pushThreads(userId, socialThreads)
         .then((ok) => {
+          noteSync('threads', ok, undefined, gen);
           if (ok) socialThreadsSnapshotRef.current = current;
         })
-        .catch(() => {});
+        .catch((e) => noteSync('threads', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [userId, hydrated, socialThreadsSyncReady, socialThreads]);
+  }, [syncRetry.threads, userId, hydrated, socialThreadsSyncReady, socialThreads]);
 
   // Email confirmation state — `email_confirmed_at` is set by Supabase once
   // the user clicks the verification link. Null/absent → unconfirmed.
