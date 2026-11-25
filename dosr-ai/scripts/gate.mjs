@@ -144,6 +144,18 @@ const CAP = audit ? 120 : 400;
 if (hits.length > CAP) out.push(`  ... ${hits.length - CAP} more not listed`);
 blocking += blockHits.length;
 
+// 4. Learn content: a lesson that fails isLesson() silently vanishes from the app, so any change
+// under content/learn (or lib/learn) runs the full lesson check. Its errors block; its notes don't.
+if ([...names].some((f) => /^(content\/learn|lib\/learn)\//.test(f))) {
+  const lc = spawnSync('node', ['scripts/learn-check.mjs'], { encoding: 'utf8', maxBuffer: 16 << 20 });
+  const lcOut = (lc.stdout || '') + (lc.stderr || '');
+  if (lc.status !== 0 && lc.status !== 1) fail(`GATE ERROR: learn-check exited ${lc.status}:\n${lcOut.slice(0, 800)}`);
+  const lcErr = lcOut.split('\n').filter((l) => l.includes('✗'));
+  out.push(`\n[learn] ${lcErr.length ? `${lcErr.length} lesson problem(s)` : 'clean'}`);
+  lcErr.forEach((l) => out.push('  BLOCK ' + l.trim().replace(/^✗\s*/, '')));
+  blocking += lcErr.length;
+}
+
 if (audit) {
   out.push(`\nAUDIT ${blocking ? 'FINDINGS' : 'CLEAN'} (${blocking} blocking). tsc covers the whole app; eslint + patterns cover only the audited paths.`);
 } else {
