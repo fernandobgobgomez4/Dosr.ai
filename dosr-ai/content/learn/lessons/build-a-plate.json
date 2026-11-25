@@ -17,7 +17,7 @@
       "title": "Lunch is a big bowl of rice and a few bites of chicken. What fills it out?",
       "options": [
         { "label": "More rice", "title": "Carbs are already covered", "body": "The rice has the carb slice handled. More of it pushes calories up without fixing the gap." },
-        { "label": "More chicken", "title": "Right: protein is the gap", "body": "A palm-sized piece of chicken, fish or tofu fills the protein slice most meals come up short on.", "sweet": true },
+        { "label": "More chicken", "title": "Right: protein is the gap", "body": "A palm-sized piece of chicken, fish or tofu fills the protein slice.", "sweet": true },
         { "label": "Some oil", "title": "Fat sneaks in anyway", "body": "Cooking oil and sauces usually cover the fat slice on their own." }
       ]
     },
