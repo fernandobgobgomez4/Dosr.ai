@@ -429,17 +429,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror local profile edits up (debounced, echo-guarded) ───────────────
   useEffect(() => {
     if (!userId || !hydrated || !profileReady) return;
-    const current = JSON.stringify({
-      username,
-      userName,
-      nickname,
-      bio,
-      profilePic,
-      usernameLastChanged,
-    });
-    if (current === snapshotRef.current) return; // unchanged since last sync
-
     const t = setTimeout(() => {
+      const current = JSON.stringify({
+        username,
+        userName,
+        nickname,
+        bio,
+        profilePic,
+        usernameLastChanged,
+      });
+      if (current === snapshotRef.current) return; // unchanged since last sync
       const gen = syncGen();
       pushProfile(userId, {
         username,
@@ -847,9 +846,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror dose-log edits up (debounced, echo-guarded, changed rows only) ───────
   useEffect(() => {
     if (!userId || !hydrated || !dosesSyncReady) return;
-    const current = JSON.stringify(doses);
-    if (current === dosesSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(doses);
+      if (current === dosesSnapshotRef.current) return;
       const gen = syncGen();
       pushDoseLogs(userId, doses, prevList(dosesSnapshotRef.current))
         .then((ok) => {
@@ -864,9 +863,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror protocol edits up (debounced, echo-guarded, replace-all) ───────
   useEffect(() => {
     if (!userId || !hydrated || !protocolsSyncReady) return;
-    const current = JSON.stringify(protocols);
-    if (current === protocolsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(protocols);
+      if (current === protocolsSnapshotRef.current) return;
       const gen = syncGen();
       pushStacks(userId, protocols)
         .then((ok) => {
@@ -881,9 +880,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror custom-compound edits up (debounced, echo-guarded, changed rows only) ─
   useEffect(() => {
     if (!userId || !hydrated || !customCompoundsSyncReady) return;
-    const current = JSON.stringify(customCompounds);
-    if (current === customCompoundsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(customCompounds);
+      if (current === customCompoundsSnapshotRef.current) return;
       const gen = syncGen();
       pushCustomCompounds(userId, customCompounds, prevList(customCompoundsSnapshotRef.current))
         .then((ok) => {
@@ -898,9 +897,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror symptom-entry edits up (debounced, echo-guarded, changed rows only) ──
   useEffect(() => {
     if (!userId || !hydrated || !symptomEntriesSyncReady) return;
-    const current = JSON.stringify(symptomEntries);
-    if (current === symptomEntriesSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(symptomEntries);
+      if (current === symptomEntriesSnapshotRef.current) return;
       const gen = syncGen();
       pushSymptomEntries(userId, symptomEntries, prevList(symptomEntriesSnapshotRef.current))
         .then((ok) => {
@@ -915,9 +914,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror custom-symptom edits up (debounced, echo-guarded, changed rows only) ─
   useEffect(() => {
     if (!userId || !hydrated || !customSymptomsSyncReady) return;
-    const current = JSON.stringify(customSymptoms);
-    if (current === customSymptomsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(customSymptoms);
+      if (current === customSymptomsSnapshotRef.current) return;
       const gen = syncGen();
       pushCustomSymptoms(userId, customSymptoms, prevList(customSymptomsSnapshotRef.current))
         .then((ok) => {
@@ -932,9 +931,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror post edits up (debounced, echo-guarded, replace-all) ───────────
   useEffect(() => {
     if (!userId || !hydrated || !postsSyncReady) return;
-    const current = JSON.stringify(posts);
-    if (current === postsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(posts);
+      if (current === postsSnapshotRef.current) return;
       const gen = syncGen();
       pushPosts(userId, posts)
         .then((ok) => {
@@ -949,9 +948,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror comment edits up (debounced, echo-guarded, replace-all) ────────
   useEffect(() => {
     if (!userId || !hydrated || !postCommentsSyncReady) return;
-    const current = JSON.stringify(postComments);
-    if (current === postCommentsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(postComments);
+      if (current === postCommentsSnapshotRef.current) return;
       const gen = syncGen();
       pushPostComments(userId, postComments)
         .then((ok) => {
@@ -966,9 +965,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror weight-log edits up (debounced, echo-guarded, replace-all) ─────
   useEffect(() => {
     if (!userId || !hydrated || !weightsSyncReady) return;
-    const current = JSON.stringify(weights);
-    if (current === weightsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(weights);
+      if (current === weightsSnapshotRef.current) return;
       const gen = syncGen();
       pushWeights(userId, weights)
         .then((ok) => {
@@ -983,9 +982,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror lift-session edits up (debounced, echo-guarded, changed rows only) ───
   useEffect(() => {
     if (!userId || !hydrated || !liftSessionsSyncReady) return;
-    const current = JSON.stringify(liftSessions);
-    if (current === liftSessionsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(liftSessions);
+      if (current === liftSessionsSnapshotRef.current) return;
       const gen = syncGen();
       pushLiftSessions(userId, liftSessions, prevList(liftSessionsSnapshotRef.current))
         .then((ok) => {
@@ -1000,9 +999,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror custom-exercise edits up (debounced, echo-guarded, changed rows only) ─
   useEffect(() => {
     if (!userId || !hydrated || !customExercisesSyncReady) return;
-    const current = JSON.stringify(customExercises);
-    if (current === customExercisesSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(customExercises);
+      if (current === customExercisesSnapshotRef.current) return;
       const gen = syncGen();
       pushCustomExercises(userId, customExercises, prevList(customExercisesSnapshotRef.current))
         .then((ok) => {
@@ -1017,9 +1016,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror progress-photo edits up (debounced, echo-guarded, upload-once, removals deleted) ──
   useEffect(() => {
     if (!userId || !hydrated || !progressPhotosSyncReady) return;
-    const current = JSON.stringify(progressPhotos);
-    if (current === progressPhotosSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(progressPhotos);
+      if (current === progressPhotosSnapshotRef.current) return;
       const gen = syncGen();
       pushProgressPhotos(userId, progressPhotos, prevList(progressPhotosSnapshotRef.current))
         .then((ok) => {
@@ -1034,9 +1033,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror bloodwork-draw edits up (debounced, echo-guarded, changed rows only) ──
   useEffect(() => {
     if (!userId || !hydrated || !bloodworkSyncReady) return;
-    const current = JSON.stringify(bloodworkDraws);
-    if (current === bloodworkSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(bloodworkDraws);
+      if (current === bloodworkSnapshotRef.current) return;
       const gen = syncGen();
       pushBloodworkDraws(userId, bloodworkDraws, prevList(bloodworkSnapshotRef.current))
         .then((ok) => {
@@ -1051,9 +1050,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror site-log edits up (debounced, echo-guarded, changed rows only) ───────
   useEffect(() => {
     if (!userId || !hydrated || !siteLogsSyncReady) return;
-    const current = JSON.stringify(siteLogs);
-    if (current === siteLogsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(siteLogs);
+      if (current === siteLogsSnapshotRef.current) return;
       const gen = syncGen();
       pushSiteLogs(userId, siteLogs, prevList(siteLogsSnapshotRef.current))
         .then((ok) => {
@@ -1068,9 +1067,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror rest-period edits up (debounced, echo-guarded, jsonb upsert) ───
   useEffect(() => {
     if (!userId || !hydrated || !restPeriodsSyncReady) return;
-    const current = JSON.stringify(restPeriods);
-    if (current === restPeriodsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(restPeriods);
+      if (current === restPeriodsSnapshotRef.current) return;
       const gen = syncGen();
       pushRestPeriods(userId, restPeriods)
         .then((ok) => {
@@ -1085,9 +1084,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror food-log edits up (debounced, echo-guarded, changed rows only) ───────
   useEffect(() => {
     if (!userId || !hydrated || !nutritionLogsSyncReady) return;
-    const current = JSON.stringify(nutritionLogs);
-    if (current === nutritionLogsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(nutritionLogs);
+      if (current === nutritionLogsSnapshotRef.current) return;
       const gen = syncGen();
       pushNutritionLogs(userId, nutritionLogs, prevList(nutritionLogsSnapshotRef.current))
         .then((ok) => {
@@ -1102,9 +1101,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror custom-food edits up (debounced, echo-guarded, changed rows only) ────
   useEffect(() => {
     if (!userId || !hydrated || !customFoodsSyncReady) return;
-    const current = JSON.stringify(nutritionCustomFoods);
-    if (current === customFoodsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(nutritionCustomFoods);
+      if (current === customFoodsSnapshotRef.current) return;
       const gen = syncGen();
       pushCustomFoods(userId, nutritionCustomFoods, prevList(customFoodsSnapshotRef.current))
         .then((ok) => {
@@ -1119,14 +1118,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror nutrition prefs (goals + water + favorites) up (jsonb upsert) ──
   useEffect(() => {
     if (!userId || !hydrated || !nutritionPrefsSyncReady) return;
-    const current = JSON.stringify({
-      goals: nutritionGoals,
-      water,
-      waterDate,
-      favorites: foodFavorites,
-    });
-    if (current === nutritionPrefsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify({
+        goals: nutritionGoals,
+        water,
+        waterDate,
+        favorites: foodFavorites,
+      });
+      if (current === nutritionPrefsSnapshotRef.current) return;
       const gen = syncGen();
       pushNutritionPrefs(userId, {
         goals: nutritionGoals,
@@ -1226,20 +1225,20 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!userId || !hydrated || !nutritionV2SyncReady) return;
-    const doc = {
+    const v2State = {
       plan: nutritionPlanV2,
       water: { plan: waterPlanV2, day: waterDayV2, history: waterHistoryV2 },
     };
-    const current = JSON.stringify(doc);
-    if (current === nutritionV2SnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(v2State);
+      if (current === nutritionV2SnapshotRef.current) return;
       const gen = syncGen();
-      pushNutritionV2(userId, doc)
+      pushNutritionV2(userId, v2State)
         .then((ok) => {
           noteSync('nutritionV2', ok, undefined, gen);
           if (!ok) return;
           nutritionV2SnapshotRef.current = current;
-          setNutritionV2Base(doc);
+          setNutritionV2Base(v2State);
         })
         .catch((e) => noteSync('nutritionV2', false, e, gen));
     }, PUSH_DEBOUNCE_MS);
@@ -1298,9 +1297,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!userId || !hydrated || !kitchenSyncReady) return;
-    const current = JSON.stringify(kitchen);
-    if (current === kitchenSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(kitchen);
+      if (current === kitchenSnapshotRef.current) return;
       const gen = syncGen();
       pushKitchen(userId, kitchen)
         .then((ok) => {
@@ -1319,9 +1318,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror demographics up (debounced, echo-guarded, jsonb upsert) ────────
   useEffect(() => {
     if (!userId || !hydrated || !demographicsSyncReady) return;
-    const current = JSON.stringify(demographics);
-    if (current === demographicsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(demographics);
+      if (current === demographicsSnapshotRef.current) return;
       const gen = syncGen();
       pushDemographics(userId, demographics)
         .then((ok) => {
@@ -1336,15 +1335,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror app settings up (debounced, echo-guarded, jsonb upsert) ────────
   useEffect(() => {
     if (!userId || !hydrated || !settingsSyncReady) return;
-    const current = JSON.stringify({
-      unitSystem,
-      mascotChatter,
-      homeSections,
-      accent: accentKey,
-      theme: themeKey,
-    });
-    if (current === settingsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify({
+        unitSystem,
+        mascotChatter,
+        homeSections,
+        accent: accentKey,
+        theme: themeKey,
+      });
+      if (current === settingsSnapshotRef.current) return;
       const gen = syncGen();
       pushSettings(userId, {
         unitSystem,
@@ -1375,9 +1374,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror the Gym Mode plan up (debounced, echo-guarded) ─────────────────
   useEffect(() => {
     if (!userId || !hydrated || !gymPlanSyncReady) return;
-    const current = JSON.stringify(gymPlan);
-    if (current === gymPlanSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(gymPlan);
+      if (current === gymPlanSnapshotRef.current) return;
       const gen = syncGen();
       pushGymPlan(userId, gymPlan)
         .then((ok) => {
@@ -1392,9 +1391,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror social friends up (debounced, echo-guarded, jsonb upsert) ──────
   useEffect(() => {
     if (!userId || !hydrated || !socialFriendsSyncReady) return;
-    const current = JSON.stringify([...socialFriends].sort());
-    if (current === socialFriendsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify([...socialFriends].sort());
+      if (current === socialFriendsSnapshotRef.current) return;
       const gen = syncGen();
       pushSocialFriends(userId, socialFriends)
         .then((ok) => {
@@ -1409,9 +1408,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // ── Mirror DM threads up (debounced, echo-guarded, replace-all) ───────────
   useEffect(() => {
     if (!userId || !hydrated || !socialThreadsSyncReady) return;
-    const current = JSON.stringify(socialThreads);
-    if (current === socialThreadsSnapshotRef.current) return;
     const t = setTimeout(() => {
+      const current = JSON.stringify(socialThreads);
+      if (current === socialThreadsSnapshotRef.current) return;
       const gen = syncGen();
       pushThreads(userId, socialThreads)
         .then((ok) => {

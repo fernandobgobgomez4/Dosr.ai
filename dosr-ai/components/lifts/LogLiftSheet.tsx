@@ -2,7 +2,7 @@
 // the custom-exercise sheet it opens. Moved out of app/more/progress.tsx
 // (2026-09-24). The picker leads with Recent; sets are built one at a time
 // (weight, centred reps, Add set) with Last time, Go ↑ and live PR pace.
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -327,6 +327,8 @@ const EQUIP_FILTERS = [
   { id: 'bw', l: 'Bodyweight' },
 ];
 
+const byNewest = (a: LiftSession, b: LiftSession) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id);
+
 export function LogLiftSheet({
   unitSystem,
   customExercises,
@@ -368,10 +370,17 @@ export function LogLiftSheet({
   const shown = (kg: number) => Math.round(toDisplay(kg) * 10) / 10;
 
   // Sessions other than the one being edited: what "before" means.
-  const history = sessions.filter((s) => s.id !== initial?.id);
-  const byNewest = (a: LiftSession, b: LiftSession) =>
-    b.date.localeCompare(a.date) || b.id.localeCompare(a.id);
-  const lastSessionOf = (id: string) => history.filter((s) => s.exerciseId === id).sort(byNewest)[0];
+  // Worked out once per change to the logged sessions, not on every stepper tap or keystroke
+  // (B2 #3, 11-26): this sheet re-renders constantly mid-workout and the history only grows.
+  const editingId = initial?.id;
+  const history = useMemo(() => sessions.filter((s) => s.id !== editingId), [sessions, editingId]);
+  const newest = useMemo(() => history.slice().sort(byNewest), [history]);
+  const lastById = useMemo(() => {
+    const m = new Map<string, LiftSession>();
+    for (const s of newest) if (!m.has(s.exerciseId)) m.set(s.exerciseId, s);
+    return m;
+  }, [newest]);
+  const lastSessionOf = (id: string) => lastById.get(id);
   // The set that best shows the session: its heaviest.
   const topSet = (s: LiftSession | undefined) => (s ? topSetOf(s.sets) : undefined);
   // An assisted set reads by its counterweight ("−60×8"): that's the number
@@ -379,7 +388,7 @@ export function LogLiftSheet({
   const fmtSet = (x: LiftSet) =>
     x.assist != null ? `−${shown(x.assist)}×${x.reps}` : x.weight > 0 ? `${shown(x.weight)}×${x.reps}` : `bw×${x.reps}`;
 
-  const [exerciseId, setExerciseId] = useState(initial?.exerciseId ?? startExerciseId ?? history.slice().sort(byNewest)[0]?.exerciseId ?? 'bench');
+  const [exerciseId, setExerciseId] = useState(initial?.exerciseId ?? startExerciseId ?? newest[0]?.exerciseId ?? 'bench');
   const [date, setDate] = useState(initial?.date ?? todayStr());
   // Committed sets, in display units.
   const [sets, setSets] = useState<{ weight: number; reps: number; assist?: number }[]>(
@@ -458,10 +467,11 @@ export function LogLiftSheet({
   // Body weight for the session: the latest entry on or before the date, else
   // the latest there is, else what gets typed into the loader (and logged).
   const [bwTyped, setBwTyped] = useState<number | null>(null);
-  const bwEntry = (() => {
-    const sorted = weights.slice().sort((a, b) => a.date.localeCompare(b.date));
-    return sorted.filter((w) => w.date <= date).pop() ?? sorted.pop();
-  })();
+  const weightsByDate = useMemo(() => weights.slice().sort((a, b) => a.date.localeCompare(b.date)), [weights]);
+  const bwEntry = useMemo(
+    () => weightsByDate.filter((w) => w.date <= date).pop() ?? weightsByDate[weightsByDate.length - 1],
+    [weightsByDate, date],
+  );
   const bodyWeight = bwTyped ?? (bwEntry ? shown(bwEntry.kg) : null);
   const bodyWeightDate = bwTyped == null && bwEntry ? bwEntry.date.slice(5).replace('-', '/') : undefined;
   // Can the current loader make this total exactly?
@@ -496,15 +506,19 @@ export function LogLiftSheet({
     );
   };
   const filteredExercises = allExercises.filter(matches);
-  const loggedCount = history.reduce<Record<string, number>>((acc, s) => {
-    acc[s.exerciseId] = (acc[s.exerciseId] ?? 0) + 1;
-    return acc;
-  }, {});
+  const loggedCount = useMemo(
+    () =>
+      history.reduce<Record<string, number>>((acc, s) => {
+        acc[s.exerciseId] = (acc[s.exerciseId] ?? 0) + 1;
+        return acc;
+      }, {}),
+    [history],
+  );
 
   // Recent: the latest session per exercise, newest first, top four — so a lift
   // you do every week is one tap away without searching or scrolling.
   const recent: { ex: (typeof allExercises)[number]; last: LiftSession }[] = [];
-  for (const s of history.slice().sort(byNewest)) {
+  for (const s of newest) {
     if (recent.length >= 4) break;
     if (recent.some((r) => r.ex.id === s.exerciseId)) continue;
     const ex = allExercises.find((e) => e.id === s.exerciseId);
@@ -560,9 +574,9 @@ export function LogLiftSheet({
   const builderSet = { weight: isNaN(builderWeight) ? 0 : builderWeight, reps, ...(onAssist ? { assist } : {}) };
 
   // PRs are judged against every other session of this exercise.
-  const priorBestKg = Math.max(
-    0,
-    ...history.filter((s) => s.exerciseId === exerciseId).map((s) => sessionBest1RM(s.sets)),
+  const priorBestKg = useMemo(
+    () => Math.max(0, ...history.filter((s) => s.exerciseId === exerciseId).map((s) => sessionBest1RM(s.sets))),
+    [history, exerciseId],
   );
   const est = (x: { weight: number; reps: number }) => estimate1RM(toKg(x.weight), x.reps);
   const builderEst = builderOk ? est(builderSet) : 0;
