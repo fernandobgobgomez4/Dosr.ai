@@ -7,7 +7,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useDepth } from '../../lib/depth';
 
 export type NextUp = {
@@ -74,14 +74,14 @@ export function NextUpCard({
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 16, padding: 14 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  mono: { fontSize: 11, fontFamily: fonts.mono },
-  title: { fontSize: 18, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.4, marginTop: 6 },
-  sub: { fontSize: 12, fontFamily: fonts.regular, marginTop: 3 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
-  cta: { height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { fontSize: 15, fontWeight: '900', fontFamily: fonts.black },
-  ghost: { height: 46, borderRadius: 12, borderWidth: 1, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
-  ghostText: { fontSize: 13, fontWeight: '700', fontFamily: fonts.bold },
+  card: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.lg },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.sm },
+  mono: { fontSize: SIZE.xs, fontFamily: fonts.mono },
+  title: { fontSize: SIZE.lg, fontFamily: fonts.extrabold, letterSpacing: -0.4, marginTop: SPACE.sm },
+  sub: { fontSize: SIZE.sm, fontFamily: fonts.regular, marginTop: SPACE.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginTop: SPACE.md },
+  cta: { height: 46, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
+  ctaText: { fontSize: SIZE.md, fontFamily: fonts.black },
+  ghost: { height: 46, borderRadius: RADIUS.md, borderWidth: 1, paddingHorizontal: SPACE.lg, alignItems: 'center', justifyContent: 'center' },
+  ghostText: { fontSize: SIZE.sm, fontFamily: fonts.bold },
 });

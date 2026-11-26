@@ -6,6 +6,7 @@ import React, { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
+import { RADIUS } from '../../lib/theme';
 
 export function PulseRing({ pulse }: { pulse: number }) {
   const { colors } = useTheme();
@@ -22,5 +23,5 @@ export function PulseRing({ pulse }: { pulse: number }) {
 }
 
 const styles = StyleSheet.create({
-  ring: { borderWidth: 2, borderRadius: 18, margin: -3 },
+  ring: { borderWidth: 2, borderRadius: RADIUS.lg, margin: -3 },
 });

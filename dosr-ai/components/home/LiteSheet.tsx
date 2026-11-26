@@ -2,15 +2,15 @@
 // 16a1totWiq9wGhz5ADMa4T round 4): a dark shade, the card you played drawn
 // lifted above it (passed in as `above`, at its spot in the hand), and the
 // sheet sliding up from the bottom. Two looks, matching where each logger comes
-// from: 'kit' is Alex's nutrition/water sheet (2 px line, 28 radius), 'modal'
-// is Log Dose / Log a lift (1 px border, 24 radius).
+// from: 'kit' is Alex's nutrition/water sheet (2 px line), 'modal' is Log Dose /
+// Log a lift (1 px border). Both take RADIUS.sheet corners and the one SCRIM (A3, 11-26).
 import React, { useEffect } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useKit, BOLD } from '../nutrition/kit';
 import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
 
@@ -44,7 +44,7 @@ export function LiteSheet({
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <SheetRoot>
-      <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.8)' }, shade]}>
+      <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: SCRIM }, shade]}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" feel="none" />
       </Animated.View>
       {above}
@@ -55,8 +55,8 @@ export function LiteSheet({
             {
               flexShrink: 1,
               backgroundColor: kit ? k.card : colors.surface,
-              borderTopLeftRadius: kit ? 28 : 24,
-              borderTopRightRadius: kit ? 28 : 24,
+              borderTopLeftRadius: RADIUS.sheet,
+              borderTopRightRadius: RADIUS.sheet,
               borderWidth: kit ? 2 : 1,
               borderBottomWidth: 0,
               borderColor: kit ? k.line : colors.border,
@@ -65,10 +65,10 @@ export function LiteSheet({
           ]}
         >
           <SheetGrip drag={drag} color={kit ? k.line : colors.border}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: kit ? 18 : 16, paddingTop: 6, paddingBottom: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm, paddingBottom: SPACE.xs }}>
               <View style={{ flex: 1 }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kit ? { fontSize: 24, ...BOLD, color: k.white, letterSpacing: -0.7 } : { ...TYPE.sheetTitle, color: colors.white }}>{title}</Text>
-                {sub ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, fontFamily: kit ? fonts.bold : fonts.regular, color: colors.mutedHi, marginTop: 1 }}>{sub}</Text> : null}
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kit ? { fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.7 } : { ...TYPE.sheetTitle, color: colors.white }}>{title}</Text>
+                {sub ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: kit ? fonts.bold : fonts.regular, color: colors.mutedHi, marginTop: 1 }}>{sub}</Text> : null}
               </View>
               <Pressable
                 onPress={onClose}
@@ -76,17 +76,17 @@ export function LiteSheet({
                 accessibilityLabel="Close"
                 hitSlop={6}
                 style={kit
-                  ? { width: 38, height: 38, borderRadius: 12, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }
-                  : { width: 40, height: 40, borderRadius: 10, backgroundColor: colors.sub, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+                  ? { width: 38, height: 38, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }
+                  : { width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: colors.sub, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
               >
                 <Icon name="x" size={14} color={kit ? k.white : colors.muted} strokeWidth={kit ? 3 : 2} />
               </Pressable>
             </View>
           </SheetGrip>
-          <SheetScroll drag={drag} automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: kit ? 18 : 16, paddingTop: 8, paddingBottom: footer ? 10 : 34, gap: 12 }}>
+          <SheetScroll drag={drag} automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm, paddingBottom: footer ? SPACE.md : 34, gap: SPACE.md }}>
             {children}
           </SheetScroll>
-          {footer ? <View style={{ paddingHorizontal: kit ? 18 : 16, paddingBottom: 30, paddingTop: 6, gap: 8 }}>{footer}</View> : <View style={{ height: 0 }} />}
+          {footer ? <View style={{ paddingHorizontal: SPACE.lg, paddingBottom: 30, paddingTop: SPACE.sm, gap: SPACE.sm }}>{footer}</View> : <View style={{ height: 0 }} />}
         </Animated.View>
         </Animated.View>
       </KeyboardAvoidingView>

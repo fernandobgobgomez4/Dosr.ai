@@ -9,13 +9,13 @@ import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
-import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { C, fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useDepth } from '../../lib/depth';
 import { localDateStr } from '../../lib/dates';
 import { getScheduledOn } from '../../lib/streak';
 import { isTrainingDay, useNutrition } from '../../lib/nutritionPlan';
 
-const MISSED = '#f59e0b';
+const MISSED = C.amber;
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
 function Dumbbell({ color }: { color: string }) {
@@ -136,21 +136,23 @@ export function WeekOrganizer({ onStacks, stacksRef, onLayout }: { onStacks: () 
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 16, padding: 14 },
+  card: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.lg },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  link: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 6 },
-  linkText: { fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.63, textTransform: 'uppercase' },
-  org: { flexDirection: 'row', gap: 5, marginTop: 14 },
-  cell: { flex: 1, height: 68, borderRadius: 9, borderWidth: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 6, gap: 5 },
-  lid: { position: 'absolute', left: -1, right: -1, top: -1, height: 15, borderTopLeftRadius: 9, borderTopRightRadius: 9, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: SPACE.sm },
+  linkText: { fontSize: SIZE.xs, fontFamily: fonts.bold, letterSpacing: 0.63, textTransform: 'uppercase' },
+  org: { flexDirection: 'row', gap: SPACE.xs, marginTop: SPACE.lg },
+  cell: { flex: 1, height: 68, borderRadius: RADIUS.md, borderWidth: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: SPACE.sm, gap: SPACE.xs },
+  lid: { position: 'absolute', left: -1, right: -1, top: -1, height: 15, borderTopLeftRadius: RADIUS.md, borderTopRightRadius: RADIUS.md, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   lidOpen: { transform: [{ translateY: -7 }, { rotate: '-6deg' }] },
-  lidText: { fontSize: 8, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.6 },
+  // Own geometry (like the Hand's ranks): the lid is 15px tall and the cell 68px, so these stay
+  // under the ladder; 11 would spill out of the lid at large text sizes.
+  lidText: { fontSize: 8, fontFamily: fonts.bold, letterSpacing: 0.6 },
   liftSlot: { height: 13, justifyContent: 'center' },
-  pips: { flexDirection: 'row', gap: 3, minHeight: 8, alignItems: 'center' },
+  pips: { flexDirection: 'row', gap: 3, minHeight: 8, alignItems: 'center' }, // 4 pips must fit a ~38px cell
   pip: { width: 7, height: 7, borderRadius: 4, borderWidth: 1.5 },
-  rest: { fontSize: 8, fontFamily: fonts.mono },
-  day: { fontSize: 9, fontFamily: fonts.mono },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 10 },
-  key: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  keyText: { fontSize: 10, fontFamily: fonts.mono },
+  rest: { fontSize: 8, fontFamily: fonts.mono }, // own geometry: fixed 68px cell
+  day: { fontSize: 9, fontFamily: fonts.mono }, // own geometry: fixed 68px cell
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.md, marginTop: SPACE.md },
+  key: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs },
+  keyText: { fontSize: SIZE.xs, fontFamily: fonts.mono },
 });

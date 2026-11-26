@@ -20,7 +20,8 @@ import { localDateStr } from '../../lib/dates';
 import { useToday } from '../../lib/useToday';
 import { bestRun } from '../../lib/habit';
 import { haptic, hapticRhythm } from '../../lib/haptics';
-import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 import { emitTourEvent, isTourEventsActive } from '../../lib/tourEvents';
 import {
   getTourTarget,
@@ -636,7 +637,11 @@ export default function HomeScreen() {
   }, [measureTargets, protocols, doses]);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // Obsidian backdrop sits over it, outside the ScrollView, so it never scrolls or re-renders with it.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView
         ref={scrollRef}
         onScroll={(e: { nativeEvent: { contentOffset: { y: number } } }) => {
@@ -646,11 +651,11 @@ export default function HomeScreen() {
           if (tutorialActive) measureTargets();
         }}
         scrollEventThrottle={48}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 18 }}
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 120, gap: SPACE.lg }}
         showsVerticalScrollIndicator={false}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
             <DosrLogo size={26} accent={colors.em} />
             <DosrWordmark size={14} accent={colors.em} />
           </View>
@@ -679,7 +684,7 @@ export default function HomeScreen() {
             {dayName} · {greeting.toLowerCase()}
           </Text>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-            style={{ fontSize: 22, lineHeight: 26, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em, letterSpacing: -0.66, marginTop: 4 }}
+            style={{ fontSize: SIZE.xl, lineHeight: 26, fontFamily: fonts.extrabold, color: colors.em, letterSpacing: -0.66, marginTop: SPACE.xs }}
           >
             {line}
           </Text>
@@ -698,25 +703,25 @@ export default function HomeScreen() {
 
         {/* Not for someone who didn't come for compounds, even in week 1 (audit 11-18 #4). */}
         {!cameWithoutCompounds && noStack ? (
-          <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: 16, padding: 16 }}>
+          <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.lg, padding: SPACE.lg }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Start here</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 25, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -1, marginTop: 8 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xl, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -1, marginTop: SPACE.sm }}>
               Add your first stack
             </Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, lineHeight: 19, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 6 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 19, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: SPACE.sm }}>
               A stack is the set of compounds you&apos;re running and when. Add one and your Ace joins the hand, with the site to use next.
             </Text>
-            <View ref={stacksWrapRef} onLayout={measureTargets} collapsable={false} style={{ marginTop: 14 }}>
+            <View ref={stacksWrapRef} onLayout={measureTargets} collapsable={false} style={{ marginTop: SPACE.lg }}>
               <Pressable
                 onPress={goStacks}
-                style={{ height: 50, borderRadius: 14, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center' }}
+                style={{ height: 50, borderRadius: RADIUS.lg, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 16, fontWeight: '900', fontFamily: fonts.black, color: '#000' }}>Add a stack</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.black, color: '#000' }}>Add a stack</Text>
               </Pressable>
             </View>
-            <View ref={logdoseWrapRef} onLayout={measureTargets} collapsable={false} style={{ marginTop: 8 }}>
+            <View ref={logdoseWrapRef} onLayout={measureTargets} collapsable={false} style={{ marginTop: SPACE.sm }}>
               <Pressable onPress={() => openLog(null)} style={{ height: 40, alignItems: 'center', justifyContent: 'center' }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Log a dose</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.em }}>Log a dose</Text>
               </Pressable>
             </View>
           </View>
@@ -794,5 +799,6 @@ export default function HomeScreen() {
         />
       )}
     </SafeAreaView>
+    </View>
   );
 }

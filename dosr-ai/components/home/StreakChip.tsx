@@ -17,14 +17,14 @@ import { stopLoop, useCalmMotion } from '../../lib/useCalmMotion';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { streakTier } from '../../lib/streak';
 import { EMBER, INKS, SIG, SIG_LEN } from '../StreakFlame';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const EASE_INK = Easing.bezier(0.65, 0, 0.35, 1);
-const SIZE = 22;
+const FLAME = 22;
 const STROKE = 7; // in the 100-unit box: ~1.5 px at 22 px
 
 export function StreakChip({ count, onPress }: { count: number; onPress?: () => void }) {
@@ -81,8 +81,8 @@ export function StreakChip({ count, onPress }: { count: number; onPress?: () => 
           : { backgroundColor: 'transparent', borderColor: colors.border, borderStyle: 'dashed' },
       ]}
     >
-      <Animated.View style={[{ width: SIZE, height: SIZE, transformOrigin: '50% 86%' }, swayStyle]}>
-        <Svg width={SIZE} height={SIZE} viewBox="0 0 100 100">
+      <Animated.View style={[{ width: FLAME, height: FLAME, transformOrigin: '50% 86%' }, swayStyle]}>
+        <Svg width={FLAME} height={FLAME} viewBox="0 0 100 100">
           {ink ? (
             <>
               <AnimatedPath
@@ -116,13 +116,13 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: SPACE.xs,
     height: 34,
-    paddingLeft: 7,
-    paddingRight: 11,
-    borderRadius: 99,
+    paddingLeft: SPACE.sm,
+    paddingRight: SPACE.md,
+    borderRadius: RADIUS.pill,
     borderWidth: 1,
   },
-  num: { fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.3 },
-  unit: { fontSize: 9, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.7, textTransform: 'uppercase' },
+  num: { fontSize: SIZE.md, fontFamily: fonts.extrabold, letterSpacing: -0.3 },
+  unit: { fontSize: SIZE.xs, fontFamily: fonts.bold, letterSpacing: 0.7, textTransform: 'uppercase' },
 });

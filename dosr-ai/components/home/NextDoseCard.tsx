@@ -11,7 +11,7 @@ import { Icon } from '../Icon';
 import { BodyMap, useSitePositions } from '../BodyMap';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
-import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { ACCENTS, C, fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useDepth } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { useRouter } from 'expo-router';
@@ -20,7 +20,7 @@ import { rotationNext, rotationSites, useSiteRotation } from '../../lib/siteRota
 import type { ScheduledItem } from '../../lib/streak';
 
 const slotColor = (slot: string) =>
-  slot === 'AM' ? '#fbbf24' : slot === 'PM' ? '#a78bfa' : slot === 'AM/PM' ? '#22d3ee' : '#71717a';
+  slot === 'AM' ? ACCENTS.amber.hi : slot === 'PM' ? C.violet : slot === 'AM/PM' ? C.cyan : C.mutedHi;
 
 /** The site Log Dose would suggest for this compound (saved rotation first, then the ranked pick). */
 export function useNextSite(compound: string | undefined, route = 'SubQ') {
@@ -76,7 +76,7 @@ export function NextDoseCard({
   const [ar, ag, ab] = accent.rgb.split(',').map(Number);
   const onAccent = 0.2126 * ar + 0.7152 * ag + 0.0722 * ab > 110 ? '#000' : '#fff';
   const logButton = (
-    <View ref={logRef} onLayout={onLayout} collapsable={false} style={{ marginTop: 14 }}>
+    <View ref={logRef} onLayout={onLayout} collapsable={false} style={{ marginTop: SPACE.lg }}>
       <Pressable
         onPress={() => {
           haptic('medium');
@@ -104,8 +104,8 @@ export function NextDoseCard({
     // plate and water lead: a date tile for the next dose, when it is, and Log a dose.
     const when = upcoming ? new Date(Date.now() + upcoming.daysAway * 86400000) : null;
     return (
-      <View style={[styles.card, depth.card, { borderColor: colors.border, padding: 14 }]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={[styles.card, depth.card, { borderColor: colors.border, padding: SPACE.lg }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
           {when && (
             <View style={[styles.tile, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.tileDay, { color: colors.em }]}>
@@ -138,7 +138,7 @@ export function NextDoseCard({
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
       <View style={styles.head}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.em }]}>Next up</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
           {!!next.slot && next.slot !== 'anytime' && (
             <View style={[styles.chip, { backgroundColor: `${slotColor(next.slot)}1a`, borderColor: `${slotColor(next.slot)}33` }]}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipText, { color: slotColor(next.slot) }]}>{next.slot}</Text>
@@ -175,7 +175,7 @@ export function NextDoseCard({
             <BodyMap view={site.view} gender={gender} sites={sites} statuses={statuses} selectedId={site.id} height={112} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi, fontSize: 9, fontFamily: fonts.regular }]}>Next site</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi, fontSize: SIZE.xs, fontFamily: fonts.regular }]}>Next site</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.siteName, { color: colors.white }]} numberOfLines={2}>
               {site.name}
             </Text>
@@ -195,22 +195,22 @@ export function NextDoseCard({
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 16, padding: 16 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  chip: { borderWidth: 1, borderRadius: 5, paddingVertical: 2.5, paddingHorizontal: 7 },
-  chipText: { fontSize: 9, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.54, textTransform: 'uppercase' },
-  big: { fontSize: 30, lineHeight: 32, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -1.2, marginTop: 8 },
-  sub: { fontSize: 11.5, fontFamily: fonts.mono, marginTop: 4 },
-  site: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, padding: 8, paddingRight: 12, borderRadius: 13, borderWidth: 1 },
-  fig: { width: 56, height: 112, borderRadius: 9, overflow: 'hidden' },
-  siteName: { fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold, marginTop: 3 },
-  siteState: { fontSize: 11, fontFamily: fonts.mono, marginTop: 3 },
+  card: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.lg },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.sm },
+  chip: { borderWidth: 1, borderRadius: 5, paddingVertical: 2.5, paddingHorizontal: SPACE.sm },
+  chipText: { fontSize: SIZE.xs, fontFamily: fonts.bold, letterSpacing: 0.54, textTransform: 'uppercase' },
+  big: { fontSize: SIZE.xxl, lineHeight: 32, fontFamily: fonts.extrabold, letterSpacing: -1.2, marginTop: SPACE.sm },
+  sub: { fontSize: SIZE.xs, fontFamily: fonts.mono, marginTop: SPACE.xs },
+  site: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginTop: SPACE.lg, padding: SPACE.sm, paddingRight: SPACE.md, borderRadius: RADIUS.md, borderWidth: 1 },
+  fig: { width: 56, height: 112, borderRadius: RADIUS.md, overflow: 'hidden' },
+  siteName: { fontSize: SIZE.sm, fontFamily: fonts.bold, marginTop: SPACE.xs },
+  siteState: { fontSize: SIZE.xs, fontFamily: fonts.mono, marginTop: SPACE.xs },
   stacks: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  stacksText: { fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.6, textTransform: 'uppercase' },
-  btn: { height: 50, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  btnLabel: { fontSize: 16, fontWeight: '900', fontFamily: fonts.black, color: '#000', letterSpacing: -0.3 },
-  tile: { width: 46, height: 52, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  tileDay: { fontSize: 9, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.7 },
-  tileNum: { fontSize: 20, lineHeight: 22, fontWeight: '800', fontFamily: fonts.extrabold },
-  compactLine: { fontSize: 17, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.3, marginTop: 3 },
+  stacksText: { fontSize: SIZE.xs, fontFamily: fonts.bold, letterSpacing: 0.6, textTransform: 'uppercase' },
+  btn: { height: 50, borderRadius: RADIUS.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm },
+  btnLabel: { fontSize: SIZE.md, fontFamily: fonts.black, color: '#000', letterSpacing: -0.3 },
+  tile: { width: 46, height: 52, borderRadius: RADIUS.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  tileDay: { fontSize: SIZE.xs, fontFamily: fonts.bold, letterSpacing: 0.7 },
+  tileNum: { fontSize: SIZE.xl, lineHeight: 22, fontFamily: fonts.extrabold },
+  compactLine: { fontSize: SIZE.lg, fontFamily: fonts.extrabold, letterSpacing: -0.3, marginTop: SPACE.xs },
 });

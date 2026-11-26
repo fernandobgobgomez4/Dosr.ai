@@ -12,10 +12,10 @@ import { Pressable } from '../Pressable';
 import { Bounce } from '../Bounce';
 import { HabitDial } from '../habit/HabitDial';
 import { HabitFlame } from '../habit/HabitFlame';
-import { INKS } from '../StreakFlame';
+import { EMBER, INKS } from '../StreakFlame';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useProfile } from '../../lib/profile';
@@ -101,7 +101,7 @@ export function FirstWeekCard({ onShow, onLog }: { onShow: (key: StepKey) => voi
           <View style={[styles.bar, { backgroundColor: colors.border }]}>
             <View style={{ width: `${(doneCount / steps.length) * 100}%`, height: '100%', backgroundColor: colors.em }} />
           </View>
-          <View style={{ marginTop: 6 }}>
+          <View style={{ marginTop: SPACE.sm }}>
             {steps.map((s, i) => {
               // Not what they came for and not done yet: crossed out, but it still works.
               const crossed = !s.primary && !s.done;
@@ -146,7 +146,7 @@ export function FirstWeekCard({ onShow, onLog }: { onShow: (key: StepKey) => voi
               </View>
             ))}
           </View>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.stepSub, { color: colors.mutedHi, marginTop: 10 }]}>That&apos;s a real week. The guide steps back after today.</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.stepSub, { color: colors.mutedHi, marginTop: SPACE.md }]}>That&apos;s a real week. The guide steps back after today.</Text>
         </>
       ) : (
         <>
@@ -324,7 +324,7 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
       </View>
 
       {nextTier ? (
-        <View style={{ marginTop: 14 }}>
+        <View style={{ marginTop: SPACE.lg }}>
           <View style={styles.ladderRow}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.white }]}>{tier.label}</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.mutedHi }]}>
@@ -341,7 +341,7 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
                     i < into
                       ? { backgroundColor: ink.line, borderColor: ink.line }
                       : i === into && !loggedToday
-                        ? { borderColor: evening ? '#c2410c' : colors.borderHi, borderStyle: 'dashed', backgroundColor: colors.surface }
+                        ? { borderColor: evening ? EMBER : colors.borderHi, borderStyle: 'dashed', backgroundColor: colors.surface }
                         : { borderColor: colors.border, backgroundColor: colors.surface },
                   ]}
                 />
@@ -352,13 +352,13 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
               <View style={{ width: `${(into / span) * 100}%`, height: '100%', backgroundColor: ink.line }} />
             </View>
           )}
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.mutedHi, marginTop: 6 }]}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.mutedHi, marginTop: SPACE.sm }]}>
             <Text style={{ color: colors.white }}>{dayWord(toGo)}</Text> to {nextTier.label}
             {evening ? ', if today holds' : ''}
           </Text>
         </View>
       ) : (
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.mutedHi, marginTop: 14 }]}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.mutedHi, marginTop: SPACE.lg }]}>
           <Text style={{ color: colors.white }}>{tier.label}</Text> · the top tier. Keep it lit.
         </Text>
       )}
@@ -368,11 +368,11 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>Habit days</Text>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.dialT, { color: colors.white }]}>{dialLine}</Text>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.caption, { color: colors.mutedHi, marginTop: 4 }]}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.caption, { color: colors.mutedHi, marginTop: SPACE.xs }]}>
             Every day you log adds a mark. Missed days never take one off.
           </Text>
           {nextMark && (
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.em, marginTop: 6 }]}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.em, marginTop: SPACE.sm }]}>
               Next: day {nextMark}
             </Text>
           )}
@@ -427,34 +427,35 @@ function useRecap(on: boolean, start: string) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 16, padding: 14 },
+  card: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.lg },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  hide: { fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.6, textTransform: 'uppercase' },
-  title: { fontSize: 19, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.5, marginTop: 6 },
-  bar: { height: 4, borderRadius: 2, marginTop: 8, overflow: 'hidden' },
-  step: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  check: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  stepTitle: { fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold },
-  stepSub: { fontSize: 11, fontFamily: fonts.mono, marginTop: 2 },
-  go: { fontSize: 12, fontWeight: '800', fontFamily: fonts.extrabold },
-  lesson: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed' },
-  recap: { flexDirection: 'row', marginTop: 10 },
+  hide: { fontSize: SIZE.xs, fontFamily: fonts.bold, letterSpacing: 0.6, textTransform: 'uppercase' },
+  title: { fontSize: SIZE.lg, fontFamily: fonts.extrabold, letterSpacing: -0.5, marginTop: SPACE.sm },
+  bar: { height: 4, borderRadius: 2, marginTop: SPACE.sm, overflow: 'hidden' },
+  step: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md },
+  check: { width: 22, height: 22, borderRadius: RADIUS.pill, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  stepTitle: { fontSize: SIZE.sm, fontFamily: fonts.bold },
+  stepSub: { fontSize: SIZE.xs, fontFamily: fonts.mono, marginTop: 2 },
+  go: { fontSize: SIZE.sm, fontFamily: fonts.extrabold },
+  lesson: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginTop: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, borderWidth: 1, borderStyle: 'dashed' },
+  recap: { flexDirection: 'row', marginTop: SPACE.md },
   recapCell: { flex: 1, alignItems: 'center' },
-  recapN: { fontSize: 22, fontWeight: '800', fontFamily: fonts.mono },
-  recapL: { fontSize: 10, fontFamily: fonts.mono, marginTop: 2 },
-  days: { flexDirection: 'row', gap: 4, marginTop: 10 },
-  dayDot: { flex: 1, alignItems: 'center', paddingVertical: 4, borderRadius: 6, borderWidth: 1 },
-  dayText: { fontSize: 9.5, fontWeight: '700', fontFamily: fonts.mono },
+  recapN: { fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono },
+  recapL: { fontSize: SIZE.xs, fontFamily: fonts.mono, marginTop: 2 },
+  days: { flexDirection: 'row', gap: SPACE.xs, marginTop: SPACE.md },
+  dayDot: { flex: 1, alignItems: 'center', paddingVertical: SPACE.xs, borderRadius: RADIUS.sm, borderWidth: 1 },
+  dayText: { fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.mono },
   sleepy: { position: 'absolute', right: 14, top: -34, width: 54, height: 54 },
-  hero: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 },
-  heroT: { fontSize: 17, lineHeight: 21, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.4 },
-  logBtn: { height: 34, paddingHorizontal: 14, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  logBtnT: { fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold, color: '#04110b' },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginTop: SPACE.md },
+  heroT: { fontSize: SIZE.lg, lineHeight: 21, fontFamily: fonts.extrabold, letterSpacing: -0.4 },
+  logBtn: { height: 34, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
+  logBtnT: { fontSize: SIZE.sm, fontFamily: fonts.bold, color: '#000' },
   ladderRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  mono: { fontSize: 10.5, fontFamily: fonts.mono },
-  pips: { flexDirection: 'row', gap: 4, marginTop: 6 },
+  mono: { fontSize: SIZE.xs, fontFamily: fonts.mono },
+  pips: { flexDirection: 'row', gap: SPACE.xs, marginTop: SPACE.sm },
   pip: { flex: 1, height: 8, borderRadius: 3, borderWidth: 1 },
-  dialRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 12, paddingTop: 12, borderTopWidth: 1 },
-  dialT: { fontSize: 14.5, lineHeight: 19, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.3, marginTop: 4 },
-  idea: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, marginHorizontal: -14, marginBottom: -14, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: 1 },
+  dialRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.lg, marginTop: SPACE.md, paddingTop: SPACE.md, borderTopWidth: 1 },
+  dialT: { fontSize: SIZE.md, lineHeight: 19, fontFamily: fonts.extrabold, letterSpacing: -0.3, marginTop: SPACE.xs },
+  // Bleeds to the card's edges: the negative margins cancel the card's padding (SPACE.lg).
+  idea: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginTop: SPACE.md, marginHorizontal: -SPACE.lg, marginBottom: -SPACE.lg, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.md, borderTopWidth: 1 },
 });

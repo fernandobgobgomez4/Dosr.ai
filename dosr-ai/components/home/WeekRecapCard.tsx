@@ -10,7 +10,7 @@ import { useReviewPrompt } from '../../lib/reviewPrompt';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useWater } from '../../lib/water';
@@ -108,14 +108,14 @@ export function WeekRecapCard({ streak }: { streak: number }) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 16, padding: 14 },
+  card: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.lg },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cells: { flexDirection: 'row', marginTop: 10 },
+  cells: { flexDirection: 'row', marginTop: SPACE.md },
   cell: { flex: 1, alignItems: 'center' },
-  n: { fontSize: 22, fontWeight: '800', fontFamily: fonts.mono },
-  l: { fontSize: 10, fontFamily: fonts.mono, marginTop: 2 },
-  line: { fontSize: 11.5, fontFamily: fonts.mono, marginTop: 10, textAlign: 'center' },
-  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: 1, borderRadius: 12, height: 44, marginTop: 12 },
-  btnText: { fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold },
-  hint: { fontSize: 11, fontFamily: fonts.regular, marginTop: 8, textAlign: 'center' },
+  n: { fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono },
+  l: { fontSize: SIZE.xs, fontFamily: fonts.mono, marginTop: 2 },
+  line: { fontSize: SIZE.xs, fontFamily: fonts.mono, marginTop: SPACE.md, textAlign: 'center' },
+  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, height: 44, marginTop: SPACE.md },
+  btnText: { fontSize: SIZE.md, fontFamily: fonts.extrabold },
+  hint: { fontSize: SIZE.xs, fontFamily: fonts.regular, marginTop: SPACE.sm, textAlign: 'center' },
 });

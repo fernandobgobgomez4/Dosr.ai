@@ -26,7 +26,7 @@ import { parseQuickLog, type Parsed } from '../../../lib/quickParse';
 import { useDictation } from '../../../lib/voice';
 import { VoiceButton, VoiceStatus } from '../../nutrition/VoiceButton';
 import { MACROS, ZERO, addTotals, dominantMacro, timeLabel, totalsOf, useNutrition, mealLogged } from '../../../lib/nutritionPlan';
-import { fonts } from '../../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../../../lib/theme';
 
 import { AppTextInput } from '../../Input';
 const clock = (hhmm: string) => timeLabel(hhmm).replace(/[ap]$/, '');
@@ -112,16 +112,16 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
             onPress={logAll}
             disabled={!matched.length}
             accessibilityRole="button"
-            style={{ height: 58, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: matched.length ? k.accent : k.tile, borderWidth: matched.length ? 0 : 2, borderColor: k.line, borderBottomWidth: 5, borderBottomColor: matched.length ? k.accentEdge : k.line }}
+            style={{ height: 58, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: matched.length ? k.accent : k.tile, borderWidth: matched.length ? 0 : 2, borderColor: k.line, borderBottomWidth: 5, borderBottomColor: matched.length ? k.accentEdge : k.line }}
           >
-            <Text style={{ fontSize: 17, ...BOLD, color: matched.length ? k.onAccent : A.dim }}>
+            <Text style={{ fontSize: SIZE.lg, ...BOLD, color: matched.length ? k.onAccent : A.dim }}>
               {matched.length ? `Log ${matched.length} item${matched.length === 1 ? '' : 's'}` : 'Type what you ate'}
             </Text>
           </Pressable>
         </>
       }
     >
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
         {n.meals.map((m) => (
           <Chip
             key={m.id}
@@ -135,7 +135,7 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
         ))}
       </View>
 
-      <NoteBox minHeight={92} style={{ borderRadius: 16, borderColor: focused || text ? k.white : k.line }}>
+      <NoteBox minHeight={92} style={{ borderRadius: RADIUS.lg, borderColor: focused || text ? k.white : k.line }}>
         <AppTextInput
           maxLength={1000}
           value={text}
@@ -148,11 +148,11 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
           multiline
           placeholder="“two scoops of rice, a banana and a scoop of whey”"
           placeholderTextColor={A.muted}
-          style={{ fontSize: 15, ...BOLD, color: k.white, lineHeight: 22, padding: 0, minHeight: 66, textAlignVertical: 'top' }}
+          style={{ fontSize: SIZE.md, ...BOLD, color: k.white, lineHeight: 22, padding: 0, minHeight: 66, textAlignVertical: 'top' }}
         />
       </NoteBox>
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.lg }}>
         <Mode label="Snap it: take a photo of your food" onPress={() => { onClose(); setTimeout(() => router.push({ pathname: '/more/quick-log', params: { snap: '1', ...(meal ? { meal } : {}), ...(text.trim() ? { text } : {}) } } as never), 300); }}>
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={k.white} strokeWidth={2.4} strokeLinecap="round">
             <Path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2" />
@@ -169,9 +169,9 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
       <VoiceStatus listening={voice.listening} error={voice.error} />
 
       {recentRow.length > 0 && (
-        <View style={{ gap: 8 }}>
-          <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Recent · tap to add</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 6, paddingRight: 8 }}>
+        <View style={{ gap: SPACE.sm }}>
+          <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Recent · tap to add</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: SPACE.sm, paddingRight: SPACE.sm }}>
             {recentRow.map(({ food, servings, fav }) => {
               const on = pickedIds.has(food.id);
               return (
@@ -198,23 +198,23 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
       {items.length > 0 && (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{text.trim() ? 'We heard' : 'Adding'} · use − / + to fix the size</Text>
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{items.length} item{items.length === 1 ? '' : 's'}</Text>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{text.trim() ? 'We heard' : 'Adding'} · use − / + to fix the size</Text>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{items.length} item{items.length === 1 ? '' : 's'}</Text>
           </View>
           {items.map((x) => {
             const food = x.food;
             const t = food ? totalsOf(food, x.servings) : null;
             return (
-              <View key={x.i} style={{ marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
+              <View key={x.i} style={{ marginTop: SPACE.xs, flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
                 {food && (x.guessedSize || x.unsure) && (
-                  <Tag text={x.unsure ? 'check this' : 'guessed size'} color={A.amber} textColor={A.ink} style={{ position: 'absolute', top: -12, right: 12, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 7 }} />
+                  <Tag text={x.unsure ? 'check this' : 'guessed size'} color={A.amber} textColor={A.ink} style={{ position: 'absolute', top: -12, right: 12, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }} />
                 )}
                 {food ? <Sticker id={stickerFor(food)} size={40} /> : <View style={{ width: 40, height: 40 }} />}
-                <View style={{ flex: 1, gap: 3 }}>
+                <View style={{ flex: 1, gap: SPACE.xs }}>
                   {food && t ? (
                     <>
-                      <Text style={{ fontSize: 14, ...BOLD, color: k.white }} numberOfLines={1}>{food.name}</Text>
-                      <Text style={{ fontSize: 11.5, ...MONO, color: A.muted }}>
+                      <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>{food.name}</Text>
+                      <Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>
                         {amountLabel(food, x.servings)} · {round(t.cal)} cal ·{' '}
                         {MACROS.map((m) => (
                           <Text key={m.k} style={{ color: m.color }}>
@@ -226,13 +226,13 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
                     </>
                   ) : (
                     <>
-                      <Text style={{ fontSize: 14, ...BOLD, color: k.white }} numberOfLines={1}>“{x.text}”</Text>
-                      <Text style={{ fontSize: 11.5, ...MONO, color: k.accent }}>No match · try other words</Text>
+                      <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>“{x.text}”</Text>
+                      <Text style={{ fontSize: SIZE.xs, ...MONO, color: k.accent }}>No match · try other words</Text>
                     </>
                   )}
                 </View>
                 {food ? (
-                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                     {([-1, 1] as const).map((dir) => (
                       <Pressable
                         key={dir}
@@ -240,9 +240,9 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
                         accessibilityRole="button"
                         accessibilityLabel={dir === 1 ? 'More' : 'Less'}
                         hitSlop={4}
-                        style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}
+                        style={{ width: 34, height: 34, borderRadius: RADIUS.md, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}
                       >
-                        <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>{dir === 1 ? '+' : '−'}</Text>
+                        <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>{dir === 1 ? '+' : '−'}</Text>
                       </Pressable>
                     ))}
                   </View>
@@ -257,21 +257,21 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
 
           {/* "Lunch after this" compares with targets: only when they have real ones. */}
           {target && n.hasTargets && matched.length > 0 && (
-            <View style={{ gap: 8, paddingVertical: 14, paddingHorizontal: 14, borderRadius: 16, backgroundColor: k.tile }}>
+            <View style={{ gap: SPACE.sm, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>{target.label} after this</Text>
-                <Tag text={verdict.text} color={verdict.color} textColor={A.ink} style={{ borderRadius: 8 }} />
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>{target.label} after this</Text>
+                <Tag text={verdict.text} color={verdict.color} textColor={A.ink} style={{ borderRadius: RADIUS.sm }} />
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                 <PlateCard target={target.target} eaten={after} width={128} stickers={stickers} />
-                <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 }}>
+                <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', rowGap: SPACE.sm }}>
                   {[{ k: 'cal' as const, l: 'calories', c: k.white }, ...MACROS.map((m) => ({ k: m.k, l: m.l.toLowerCase(), c: m.color }))].map((x) => (
                     <View key={x.k} style={{ width: '50%', gap: 1 }}>
-                      <Text style={{ fontSize: 15, ...MONO, color: x.c }}>
+                      <Text style={{ fontSize: SIZE.md, ...MONO, color: x.c }}>
                         {round(after[x.k])}
-                        <Text style={{ fontSize: 11, color: A.muted, fontFamily: fonts.regular }}> / {round(target.target[x.k])}</Text>
+                        <Text style={{ fontSize: SIZE.xs, color: A.muted, fontFamily: fonts.regular }}> / {round(target.target[x.k])}</Text>
                       </Text>
-                      <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>{x.l}</Text>
+                      <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>{x.l}</Text>
                     </View>
                   ))}
                 </View>
@@ -291,7 +291,7 @@ function Mode({ label, onPress, children }: { label: string; onPress: () => void
       onPress={() => { haptic('light'); onPress(); }}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={{ width: 54, height: 54, borderRadius: 18, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 5, alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: 54, height: 54, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 5, alignItems: 'center', justifyContent: 'center' }}
     >
       {children}
     </Pressable>

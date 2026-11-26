@@ -13,7 +13,7 @@ import { Pressable } from '../Pressable';
 import { LogLiftSheet } from '../lifts/LogLiftSheet';
 import { useWinFeedback } from '../winFeedback';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useDepth } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
@@ -103,7 +103,7 @@ export function NextLiftCard() {
               </Pressable>
             ))}
           </View>
-          <Pressable onPress={() => open()} hitSlop={8} style={{ alignSelf: 'flex-start', marginTop: 10 }}>
+          <Pressable onPress={() => open()} hitSlop={8} style={{ alignSelf: 'flex-start', marginTop: SPACE.md }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.link, { color: colors.em }]}>Pick another lift ›</Text>
           </Pressable>
         </>
@@ -125,17 +125,17 @@ export function NextLiftCard() {
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 16, padding: 14 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  mono: { fontSize: 10.5, fontFamily: fonts.mono },
-  big: { fontSize: 22, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.8, marginTop: 8 },
-  sub: { fontSize: 11.5, fontFamily: fonts.mono, marginTop: 4 },
-  rows: { gap: 6, marginTop: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
-  name: { fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold },
-  last: { fontSize: 11, fontFamily: fonts.mono, marginTop: 2 },
-  go: { fontSize: 12, fontWeight: '800', fontFamily: fonts.extrabold },
-  link: { fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold },
-  first: { height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
-  firstText: { fontSize: 15, fontWeight: '900', fontFamily: fonts.black, color: '#000' },
+  card: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.lg },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.sm },
+  mono: { fontSize: SIZE.xs, fontFamily: fonts.mono },
+  big: { fontSize: SIZE.xl, fontFamily: fonts.extrabold, letterSpacing: -0.8, marginTop: SPACE.sm },
+  sub: { fontSize: SIZE.xs, fontFamily: fonts.mono, marginTop: SPACE.xs },
+  rows: { gap: SPACE.sm, marginTop: SPACE.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md },
+  name: { fontSize: SIZE.sm, fontFamily: fonts.bold },
+  last: { fontSize: SIZE.xs, fontFamily: fonts.mono, marginTop: 2 },
+  go: { fontSize: SIZE.sm, fontFamily: fonts.extrabold },
+  link: { fontSize: SIZE.sm, fontFamily: fonts.bold },
+  first: { height: 46, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', marginTop: SPACE.lg },
+  firstText: { fontSize: SIZE.md, fontFamily: fonts.black, color: '#000' },
 });

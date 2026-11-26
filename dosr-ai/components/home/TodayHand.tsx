@@ -30,7 +30,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { DropFace, PlateFace, type Behind, type Plate } from './HandFaces';
-import { fonts, partColors, TEXT_SCALE_CAP, type AccentKey } from '../../lib/theme';
+import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, type AccentKey } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useCalmMotion } from '../../lib/useCalmMotion';
 import { localDateStr } from '../../lib/dates';
@@ -255,6 +255,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
     transform: [{ translateX: shine.value * w * 1.3 }, { rotate: '20deg' }],
   }));
 
+  // Own geometry (ladder B exception): the card's corners, rank, label and count scale with the card's width.
   const radius = Math.max(8, Math.round(w * 0.12));
   const rankSize = Math.round(w * 0.19);
   const cornerIcon = Math.round(w * 0.11);
@@ -358,9 +359,9 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
         </Animated.View>
       </Pressable>
       {part.live && !done && (
-        <View pointerEvents="none" style={{ position: 'absolute', top: -8, right: -6, zIndex: 5, flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 3, paddingHorizontal: 7, borderRadius: 8, backgroundColor: color }}>
+        <View pointerEvents="none" style={{ position: 'absolute', top: -8, right: -6, zIndex: 5, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, paddingVertical: 3, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, backgroundColor: color }}>
           <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: '#fff' }} />
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9, fontFamily: fonts.black, color: '#fff', letterSpacing: 0.8 }}>LIVE</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.black, color: '#fff', letterSpacing: 0.8 }}>LIVE</Text>
         </View>
       )}
       {burst > 0 && <Burst key={burst} k={part.key} color={color} count={royalWave ? 10 : 14} />}
@@ -437,7 +438,7 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
 
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, paddingTop: 14, paddingBottom: 6, minHeight: h + 20 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: SPACE.sm, paddingTop: SPACE.lg, paddingBottom: SPACE.sm, minHeight: h + 20 }}>
         {w > 0 &&
           cards.map((p, i) => (
             <HandCard
@@ -464,8 +465,8 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
       <Animated.View pointerEvents="none" style={[{ alignItems: 'center', height: royal ? 44 : 0, justifyContent: 'center' }, bannerStyle]}>
         {royal && (
           <>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 20, fontFamily: fonts.black, color: colors.white, letterSpacing: -0.2 }}>Royal hand</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.mutedHi }}>{[day > 0 ? `Day ${day} sealed` : 'Day sealed', `${Math.max(1, weekCount(sealed))} of 7 this week`].join(' · ')}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xl, fontFamily: fonts.black, color: colors.white, letterSpacing: -0.2 }}>Royal hand</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{[day > 0 ? `Day ${day} sealed` : 'Day sealed', `${Math.max(1, weekCount(sealed))} of 7 this week`].join(' · ')}</Text>
           </>
         )}
       </Animated.View>
@@ -479,7 +480,7 @@ const styles = StyleSheet.create({
   corner: { position: 'absolute', alignItems: 'center', zIndex: 2 },
   pips: { position: 'absolute', left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
   readout: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  label: { fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1.3, textTransform: 'uppercase', marginTop: 2 },
+  label: { fontFamily: fonts.bold, letterSpacing: 1.3, textTransform: 'uppercase', marginTop: 2 },
   bigRank: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontFamily: fonts.black, letterSpacing: -2 },
   backIcon: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   foil: { position: 'absolute', transform: [{ rotate: '20deg' }] },
@@ -498,6 +499,7 @@ export function PlayedCard({ part, rect }: { part: HandPart; rect: CardRect }) {
   }));
   const { w, h } = rect;
   const done = part.goal > 0 && (part.done ?? part.n >= part.goal);
+  // Own geometry (ladder B exception): corners and ranks scale with the card, same as HandCard.
   const radius = Math.max(8, Math.round(w * 0.12));
   const cols = part.pips === 1 ? 1 : part.pips <= 3 ? 1 : part.pips <= 8 ? 2 : 3;
   const rows = Math.ceil(part.pips / cols);

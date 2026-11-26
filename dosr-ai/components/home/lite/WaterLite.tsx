@@ -12,6 +12,7 @@ import { Vessel } from '../../water/parts';
 import { A, Bar, BOLD, MONO, Rule, useKit } from '../../nutrition/kit';
 import { LiteSheet } from '../LiteSheet';
 import { haptic } from '../../../lib/haptics';
+import { RADIUS, SIZE, SPACE } from '../../../lib/theme';
 import { DEFAULT_BED, DEFAULT_WAKE, dayFraction, fmt, shapeFor, shortClock, toUnit, useWater } from '../../../lib/water';
 
 const timeOf = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -50,46 +51,46 @@ export function WaterLite({ onClose, above }: { onClose: () => void; above?: Rea
         <Pressable
           onPress={onClose}
           accessibilityRole="button"
-          style={{ height: 54, borderRadius: 16, backgroundColor: k.accent, borderBottomWidth: 5, borderBottomColor: k.accentEdge, alignItems: 'center', justifyContent: 'center' }}
+          style={{ height: 54, borderRadius: RADIUS.lg, backgroundColor: k.accent, borderBottomWidth: 5, borderBottomColor: k.accentEdge, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Text style={{ fontSize: 16, ...BOLD, color: k.onAccent }}>
+          <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.onAccent }}>
             {added.length ? `Done · +${fmt(added.reduce((s, e) => s + e.oz, 0), u)}` : 'Done'}
           </Text>
         </Pressable>
       }
     >
-      <View style={{ backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, borderRadius: 24, padding: 18, gap: 14 }}>
+      <View style={{ backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, borderRadius: RADIUS.sheet, padding: SPACE.lg, gap: SPACE.lg }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ gap: 2 }}>
-            <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>Today</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-              <Text style={{ fontSize: 44, ...BOLD, color: A.water, letterSpacing: -2, lineHeight: 46 }}>{toUnit(totalOz, u).toLocaleString()}</Text>
-              <Text style={{ fontSize: 15, ...BOLD, color: A.muted }}>/ {fmt(goalOz, u)}</Text>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Today</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
+              <Text style={{ fontSize: SIZE.display, ...BOLD, color: A.water, letterSpacing: -2, lineHeight: 46 }}>{toUnit(totalOz, u).toLocaleString()}</Text>
+              <Text style={{ fontSize: SIZE.md, ...BOLD, color: A.muted }}>/ {fmt(goalOz, u)}</Text>
             </View>
           </View>
-          <View style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: behind ? A.red : k.accent }}>
-            <Text style={{ fontSize: 14, ...BOLD, color: behind ? '#ffffff' : k.onAccent }}>{done ? 'Goal hit' : behind ? `${fmt(behindOz, u)} behind` : 'On pace'}</Text>
+          <View style={{ paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: behind ? A.red : k.accent }}>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: behind ? '#ffffff' : k.onAccent }}>{done ? 'Goal hit' : behind ? `${fmt(behindOz, u)} behind` : 'On pace'}</Text>
           </View>
         </View>
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: SPACE.sm }}>
           <Bar pct={goalOz > 0 ? totalOz / goalOz : 0} color={A.water} height={26} pace={done ? null : pace} />
-          <Text style={{ fontSize: 12, ...BOLD, color: k.accent }}>
+          <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.accent }}>
             {done ? 'Goal hit · nice' : behind ? (cover ? `One ${cover.label.toLowerCase()} puts you back on pace` : `${fmt(behindOz, u)} to catch up`) : 'On pace'}
           </Text>
         </View>
         <Rule />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
           {plan.buttons.slice(0, 3).map((b) => (
             <Pressable
               key={b.id}
               onPress={() => drink(b.oz)}
               accessibilityRole="button"
               accessibilityLabel={`Log ${b.label}, ${fmt(b.oz, u)}`}
-              style={{ flex: 1, height: 76, borderRadius: 16, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, alignItems: 'center', justifyContent: 'center', gap: 4 }}
+              style={{ flex: 1, height: 76, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, alignItems: 'center', justifyContent: 'center', gap: SPACE.xs }}
             >
               <Vessel kind={b.kind} size={26} />
-              <Text style={{ fontSize: 12, ...BOLD, color: k.white }} numberOfLines={1}>{b.label}</Text>
-              <Text style={{ fontSize: 10.5, ...MONO, color: A.water }}>{fmt(b.oz, u)}</Text>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }} numberOfLines={1}>{b.label}</Text>
+              <Text style={{ fontSize: SIZE.xs, ...MONO, color: A.water }}>{fmt(b.oz, u)}</Text>
             </Pressable>
           ))}
           <Pressable
@@ -99,16 +100,16 @@ export function WaterLite({ onClose, above }: { onClose: () => void; above?: Rea
             }}
             accessibilityRole="button"
             accessibilityLabel="Another amount, coffee or an earlier drink: open Water"
-            style={{ flex: 1, height: 76, borderRadius: 16, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, alignItems: 'center', justifyContent: 'center', gap: 4 }}
+            style={{ flex: 1, height: 76, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, alignItems: 'center', justifyContent: 'center', gap: SPACE.xs }}
           >
-            <Text style={{ fontSize: 22, ...BOLD, color: k.white, lineHeight: 24 }}>+</Text>
-            <Text style={{ fontSize: 12, ...BOLD, color: k.white }}>Other</Text>
-            <Text style={{ fontSize: 10.5, ...MONO, color: A.muted }}>Water ›</Text>
+            <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, lineHeight: 24 }}>+</Text>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>Other</Text>
+            <Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>Water ›</Text>
           </Pressable>
         </View>
       </View>
       {added.length > 0 && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
           {added.map((e) => (
             <Pressable
               key={e.t}
@@ -119,10 +120,10 @@ export function WaterLite({ onClose, above }: { onClose: () => void; above?: Rea
               }}
               accessibilityRole="button"
               accessibilityLabel={`Undo ${fmt(e.oz, u)} at ${timeOf(e.t)}`}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 30, paddingHorizontal: 10, borderRadius: 9, backgroundColor: k.tile }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, height: 30, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: k.tile }}
             >
-              <Text style={{ fontSize: 11.5, ...MONO, color: A.water }}>{fmt(e.oz, u)}</Text>
-              <Text style={{ fontSize: 11, ...BOLD, color: A.muted }}>{timeOf(e.t)}</Text>
+              <Text style={{ fontSize: SIZE.xs, ...MONO, color: A.water }}>{fmt(e.oz, u)}</Text>
+              <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>{timeOf(e.t)}</Text>
               <Icon name="x" size={11} color={A.dim} strokeWidth={2.6} />
             </Pressable>
           ))}

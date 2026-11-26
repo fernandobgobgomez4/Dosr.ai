@@ -10,7 +10,7 @@ import { BarbellLoader, type LoadedPlate } from '../../lifts/BarbellLoader';
 import { LiteSheet } from '../LiteSheet';
 import { useWinFeedback } from '../../winFeedback';
 import { useTheme } from '../../../lib/ThemeContext';
-import { RADIUS, fonts, TEXT_SCALE_CAP } from '../../../lib/theme';
+import { RADIUS, SIZE, SPACE, fonts, TEXT_SCALE_CAP } from '../../../lib/theme';
 import { haptic } from '../../../lib/haptics';
 import { startRest } from '../../../lib/restTimer';
 import { RestPill } from '../../lifts/RestPill';
@@ -121,13 +121,13 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
   };
 
   const prTag = prPace ? (
-    <View style={{ backgroundColor: colors.em, borderRadius: 7, paddingVertical: 4, paddingHorizontal: 8 }}>
-      <Text style={{ fontSize: 10, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000' }}>PR pace</Text>
+    <View style={{ backgroundColor: colors.em, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
+      <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: '#000' }}>PR pace</Text>
     </View>
   ) : undefined;
-  const stepBtn = { width: 46, height: 46, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center' as const, justifyContent: 'center' as const };
-  const stepTxt = { fontSize: 20, fontWeight: '800' as const, fontFamily: fonts.extrabold, color: colors.white };
-  const LS = { fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' as const, letterSpacing: 1, textTransform: 'uppercase' as const };
+  const stepBtn = { width: 46, height: 46, borderRadius: RADIUS.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center' as const, justifyContent: 'center' as const };
+  const stepTxt = { fontSize: SIZE.xl, fontFamily: fonts.extrabold, color: colors.white };
+  const LS = { fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, letterSpacing: 1, textTransform: 'uppercase' as const };
 
   return (
     <LiteSheet
@@ -139,9 +139,9 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
         <Pressable
           onPress={save}
           accessibilityRole="button"
-          style={{ height: 52, borderRadius: 14, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center' }}
+          style={{ height: 52, borderRadius: RADIUS.lg, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 16, fontWeight: '900', fontFamily: fonts.black, color: onAccent }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.black, color: onAccent }}>
             {sets.length ? `Save lift · ${sets.length} set${sets.length === 1 ? '' : 's'}` : `Save lift · ${shown(toKg(weight))} × ${reps}`}
           </Text>
         </Pressable>
@@ -151,14 +151,14 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
         onPress={onFull}
         accessibilityRole="button"
         accessibilityLabel="Pick another lift"
-        style={{ backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+        style={{ backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}
       >
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontWeight: '800', color: colors.white, fontSize: 14, fontFamily: fonts.extrabold, letterSpacing: -0.2 }}>{ex?.l ?? 'Lift'}</Text>
-          {ex && <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 1 }}>{ex.muscle} · {LIFT_EQUIP_LABEL[ex.equip] || ex.equip}</Text>}
+          <Text style={{ color: colors.white, fontSize: SIZE.md, fontFamily: fonts.extrabold, letterSpacing: -0.2 }}>{ex?.l ?? 'Lift'}</Text>
+          {ex && <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 1 }}>{ex.muscle} · {LIFT_EQUIP_LABEL[ex.equip] || ex.equip}</Text>}
         </View>
-        <View style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: 8, minHeight: 34, paddingHorizontal: 12, justifyContent: 'center' }}>
-          <Text style={{ fontSize: 11.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Change</Text>
+        <View style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.sm, minHeight: 34, paddingHorizontal: SPACE.md, justifyContent: 'center' }}>
+          <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.em }}>Change</Text>
         </View>
       </Pressable>
 
@@ -177,18 +177,18 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
           onBar={setBar}
         />
       ) : (
-        <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12, gap: 10 }}>
+        <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, padding: SPACE.md, gap: SPACE.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={LS}>Weight</Text>
             {prTag}
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.lg }}>
             <Pressable onPress={() => { haptic('tick'); setPlain((w) => Math.max(0, w - goStep)); }} accessibilityLabel={`${goStep} ${unit} lighter`} style={stepBtn}>
               <Text style={stepTxt}>−</Text>
             </Pressable>
-            <Text style={{ minWidth: 90, textAlign: 'center', fontSize: 34, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ minWidth: 90, textAlign: 'center', fontSize: SIZE.display, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>
               {plain || 'bw'}
-              <Text style={{ fontSize: 13, color: colors.mutedHi }}> {unit}</Text>
+              <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi }}> {unit}</Text>
             </Text>
             <Pressable onPress={() => { haptic('tick'); setPlain((w) => w + goStep); }} accessibilityLabel={`${goStep} ${unit} heavier`} style={stepBtn}>
               <Text style={stepTxt}>+</Text>
@@ -198,29 +198,29 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
       )}
 
       {lastTime && lastTop && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', borderRadius: 12, paddingVertical: 8, paddingLeft: 12, paddingRight: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingLeft: SPACE.md, paddingRight: SPACE.sm }}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[LS, { marginBottom: 1 }]}>Last time</Text>
-            <Text numberOfLines={1} style={{ fontSize: 11.5, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>{lastTime.sets.map((s) => `${shown(s.weight)}×${s.reps}`).join(' · ')}</Text>
+            <Text numberOfLines={1} style={{ fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>{lastTime.sets.map((s) => `${shown(s.weight)}×${s.reps}`).join(' · ')}</Text>
           </View>
-          <Pressable onPress={() => load(shown(lastTop.weight), lastTop.reps)} style={{ minHeight: 44, paddingHorizontal: 10, borderRadius: RADIUS.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' }}>
-            <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Load {shown(lastTop.weight)}</Text>
+          <Pressable onPress={() => load(shown(lastTop.weight), lastTop.reps)} style={{ minHeight: 44, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' }}>
+            <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.text }}>Load {shown(lastTop.weight)}</Text>
           </Pressable>
           {lastTop.weight > 0 && (
-            <Pressable onPress={() => load(Math.round((shown(lastTop.weight) + goStep) * 100) / 100, lastTop.reps)} style={{ minHeight: 44, paddingHorizontal: 10, borderRadius: RADIUS.md, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, justifyContent: 'center' }}>
-              <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>Go {Math.round((shown(lastTop.weight) + goStep) * 100) / 100} ↑</Text>
+            <Pressable onPress={() => load(Math.round((shown(lastTop.weight) + goStep) * 100) / 100, lastTop.reps)} style={{ minHeight: 44, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, justifyContent: 'center' }}>
+              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: colors.em }}>Go {Math.round((shown(lastTop.weight) + goStep) * 100) / 100} ↑</Text>
             </Pressable>
           )}
         </View>
       )}
 
-      <View style={{ alignItems: 'center', gap: 6 }}>
+      <View style={{ alignItems: 'center', gap: SPACE.sm }}>
         <Text style={LS}>Reps</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.lg }}>
           <Pressable onPress={() => { haptic('tick'); setReps((r) => Math.max(1, r - 1)); }} accessibilityLabel="One rep fewer" style={stepBtn}>
             <Text style={stepTxt}>−</Text>
           </Pressable>
-          <Text style={{ fontSize: 34, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, minWidth: 50, textAlign: 'center' }}>{reps}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.display, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, minWidth: 50, textAlign: 'center' }}>{reps}</Text>
           <Pressable onPress={() => { haptic('tick'); setReps((r) => Math.min(100, r + 1)); }} accessibilityLabel="One rep more" style={stepBtn}>
             <Text style={stepTxt}>+</Text>
           </Pressable>
@@ -244,13 +244,13 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
           setNewest(null);
         }}
         accessibilityRole="button"
-        style={{ height: 48, borderRadius: 12, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, alignItems: 'center', justifyContent: 'center' }}
+        style={{ height: 48, borderRadius: RADIUS.md, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, alignItems: 'center', justifyContent: 'center' }}
       >
-        <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>{editing != null ? `Update set ${editing + 1}` : 'Add set'} · {weight || 'bw'} × {reps}</Text>
+        <Text style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.em }}>{editing != null ? `Update set ${editing + 1}` : 'Add set'} · {weight || 'bw'} × {reps}</Text>
       </Pressable>
 
       {sets.length > 0 && (
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: SPACE.sm }}>
           {sets.map((s, i) => {
             const e = estimate1RM(toKg(s.weight), s.reps);
             const on = editing === i;
@@ -269,14 +269,14 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
                 accessibilityRole="button"
                 accessibilityHint={on ? 'Stops editing this set' : 'Edit this set'}
                 accessibilityState={{ selected: on }}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: on ? colors.emDim : colors.card, borderWidth: 1, borderColor: on ? colors.em : colors.border, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10 }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, backgroundColor: on ? colors.emDim : colors.card, borderWidth: 1, borderColor: on ? colors.em : colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}
               >
-                <Text style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.muted, width: 14 }}>{i + 1}</Text>
-                <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>{fmtSet({ weight: toKg(s.weight), reps: s.reps })}</Text>
-                <Text style={{ flex: 1, fontSize: 11.5, fontFamily: fonts.mono, color: colors.mutedHi }}>est. 1RM {Math.round(shown(e))}</Text>
+                <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.muted, width: 14 }}>{i + 1}</Text>
+                <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>{fmtSet({ weight: toKg(s.weight), reps: s.reps })}</Text>
+                <Text style={{ flex: 1, fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>est. 1RM {Math.round(shown(e))}</Text>
                 {best > 0 && e > best && (
-                  <View style={{ backgroundColor: colors.em, borderRadius: 6, paddingVertical: 3, paddingHorizontal: 7 }}>
-                    <Text style={{ fontSize: 10, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000' }}>PR</Text>
+                  <View style={{ backgroundColor: colors.em, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
+                    <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: '#000' }}>PR</Text>
                   </View>
                 )}
                 <Pressable
@@ -287,7 +287,7 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
                   hitSlop={12}
                   accessibilityLabel="Remove set"
                 >
-                  <Text style={{ fontSize: 13, color: colors.muted }}>✕</Text>
+                  <Text style={{ fontSize: SIZE.sm, color: colors.muted }}>✕</Text>
                 </Pressable>
               </Pressable>
             );

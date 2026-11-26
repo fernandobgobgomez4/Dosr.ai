@@ -9,7 +9,7 @@ import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useProfile } from '../../lib/profile';
@@ -69,7 +69,7 @@ export function GoalReachedCard() {
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sub, { color: colors.mutedHi }]}>
         Latest weigh-in {show(reached.latest.kg)}. That took real consistency. What&apos;s next?
       </Text>
-      <View style={{ marginTop: 10, gap: 6 }}>
+      <View style={{ marginTop: SPACE.md, gap: SPACE.sm }}>
         {options.map((o) => (
           <Pressable key={o.l} onPress={() => go(o.route)} accessibilityRole="button" style={[styles.row, { backgroundColor: colors.cardHi, borderColor: colors.borderHi }]}>
             <Icon name={o.icon} size={15} color={colors.em} />
@@ -86,11 +86,11 @@ export function GoalReachedCard() {
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 16, padding: 14 },
+  card: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.lg },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  big: { fontSize: 22, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.6, marginTop: 6 },
-  sub: { fontSize: 12.5, fontFamily: fonts.regular, marginTop: 4, lineHeight: 18 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
-  rowT: { fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold },
-  rowS: { fontSize: 11, fontFamily: fonts.mono, marginTop: 2 },
+  big: { fontSize: SIZE.xl, fontFamily: fonts.extrabold, letterSpacing: -0.6, marginTop: SPACE.sm },
+  sub: { fontSize: SIZE.sm, fontFamily: fonts.regular, marginTop: SPACE.xs, lineHeight: 18 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md },
+  rowT: { fontSize: SIZE.sm, fontFamily: fonts.bold },
+  rowS: { fontSize: SIZE.xs, fontFamily: fonts.mono, marginTop: 2 },
 });

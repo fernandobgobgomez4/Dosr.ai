@@ -7,7 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, MACRO, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, MACRO, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useNutrition } from '../../lib/nutritionPlan';
@@ -64,7 +64,7 @@ export function FocusCard({ onShowLift, onLogBP }: { onShowLift: () => void; onL
   );
 
   return (
-    <View style={{ gap: 18 }}>
+    <View style={{ gap: SPACE.lg }}>
       {modes.glp1 && (
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.em }]}>Focus · {modes.glp1}</Text>
@@ -132,13 +132,13 @@ export function FocusCard({ onShowLift, onLogBP }: { onShowLift: () => void; onL
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 16, padding: 14 },
-  title: { fontSize: 19, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.5, marginTop: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  t: { fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold },
-  s: { fontSize: 11, fontFamily: fonts.mono, marginTop: 2 },
-  bar: { height: 5, borderRadius: 3, marginTop: 6, overflow: 'hidden' },
-  btn: { borderWidth: 1, borderRadius: 9, paddingVertical: 7, paddingHorizontal: 11 },
-  btnText: { fontSize: 12, fontWeight: '800', fontFamily: fonts.extrabold },
-  why: { fontSize: 12, lineHeight: 17, fontFamily: fonts.regular, marginTop: 4 },
+  card: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.lg },
+  title: { fontSize: SIZE.lg, fontFamily: fonts.extrabold, letterSpacing: -0.5, marginTop: SPACE.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md },
+  t: { fontSize: SIZE.sm, fontFamily: fonts.bold },
+  s: { fontSize: SIZE.xs, fontFamily: fonts.mono, marginTop: 2 },
+  bar: { height: 5, borderRadius: 3, marginTop: SPACE.sm, overflow: 'hidden' },
+  btn: { borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
+  btnText: { fontSize: SIZE.sm, fontFamily: fonts.extrabold },
+  why: { fontSize: SIZE.sm, lineHeight: 17, fontFamily: fonts.regular, marginTop: SPACE.xs },
 });

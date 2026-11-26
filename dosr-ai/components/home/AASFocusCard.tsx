@@ -9,7 +9,7 @@ import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native
 import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { C, fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { BP_TONE, bpCategory, useBloodPressure, type BPEntry } from '../../lib/bloodPressure';
@@ -88,7 +88,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
       {suggestion && (
         <View style={[styles.suggest, { borderColor: `${PHASE_COLOR[suggestion.to]}55`, backgroundColor: `${PHASE_COLOR[suggestion.to]}10` }]}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sugText, { color: colors.text }]}>{suggestion.text}</Text>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.sm }}>
             <Pressable
               onPress={() => {
                 haptic('light');
@@ -108,7 +108,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
       {cur.phase === 'on' && (
         <>
           {labsLine}
-          <Pressable onPress={() => setSheet('labs')} feel="none" style={[styles.row, { marginTop: 4 }]}>
+          <Pressable onPress={() => setSheet('labs')} feel="none" style={[styles.row, { marginTop: SPACE.xs }]}>
             <View style={{ flex: 1 }}>
               {hctVal ? (
                 <>
@@ -158,7 +158,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
           <View style={[styles.support, { borderColor: 'rgba(167,139,250,0.3)', backgroundColor: 'rgba(167,139,250,0.07)' }]}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.why, { color: '#ddd6fe', marginTop: 0 }]}>
               Coming off is hard for a lot of people, and it&apos;s temporary for most. If you&apos;re struggling, talk to someone. If you have thoughts of harming yourself, call or text{' '}
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.extrabold, fontWeight: '800' }}>988</Text> (US) now.
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.extrabold }}>988</Text> (US) now.
             </Text>
           </View>
         </>
@@ -170,7 +170,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
           <Pressable onPress={() => setSheet('labs')} feel="none" style={styles.row}>
             <View style={{ flex: 1 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>{tt ? `Testosterone ${tt.v} ${TT.unit}${ttOk ? ' ✓' : ''}` : 'Testosterone'}</Text>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: tt ? (ttOk ? '#10b981' : colors.amber) : colors.mutedHi }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: tt ? (ttOk ? C.em : colors.amber) : colors.mutedHi }]}>
                 {tt ? (ttOk ? 'Back in range' : 'Still below range') : 'Not logged yet'} · most men recover within about 3 months
               </Text>
             </View>
@@ -192,11 +192,11 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
           haptic('light');
           setSheet('red');
         }}
-        style={{ marginTop: 10, alignSelf: 'flex-start' }}
+        style={{ marginTop: SPACE.md, alignSelf: 'flex-start' }}
       >
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={styles.red}>⚠ Something feels wrong?</Text>
       </Pressable>
-      <Pressable onPress={() => router.push('/learn/path/anabolics' as never)} style={{ marginTop: 8, alignSelf: 'flex-start' }}>
+      <Pressable onPress={() => router.push('/learn/path/anabolics' as never)} style={{ marginTop: SPACE.sm, alignSelf: 'flex-start' }}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.red, { color: colors.em }]}>Learn: Health on anabolics ›</Text>
       </Pressable>
 
@@ -211,7 +211,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
 }
 
 const HCT_IDS = ['hct'] as const;
-const TONE = { ok: '#10b981', warn: '#f59e0b', high: '#ef4444' } as const;
+const TONE = { ok: C.em, warn: C.amber, high: C.red } as const;
 
 /** Green to 52, amber to 60, red past it; the white tick is their last value. */
 function HctGauge({ v }: { v: number }) {
@@ -219,14 +219,14 @@ function HctGauge({ v }: { v: number }) {
   const span = HCT.max - HCT.low;
   const at = (x: number) => `${((Math.max(HCT.low, Math.min(HCT.max, x)) - HCT.low) / span) * 100}%` as const;
   return (
-    <View style={{ marginTop: 8 }}>
+    <View style={{ marginTop: SPACE.sm }}>
       <View style={styles.gauge}>
-        <View style={{ flex: HCT.ask - HCT.low, backgroundColor: '#10b981', borderTopLeftRadius: 4, borderBottomLeftRadius: 4 }} />
-        <View style={{ flex: HCT.urgent - HCT.ask, backgroundColor: '#f59e0b' }} />
-        <View style={{ flex: HCT.max - HCT.urgent, backgroundColor: '#ef4444', borderTopRightRadius: 4, borderBottomRightRadius: 4 }} />
+        <View style={{ flex: HCT.ask - HCT.low, backgroundColor: C.em, borderTopLeftRadius: 4, borderBottomLeftRadius: 4 }} />
+        <View style={{ flex: HCT.urgent - HCT.ask, backgroundColor: C.amber }} />
+        <View style={{ flex: HCT.max - HCT.urgent, backgroundColor: C.red, borderTopRightRadius: 4, borderBottomRightRadius: 4 }} />
         <View style={[styles.tick, { left: at(v) }]} />
       </View>
-      <View style={{ height: 14, marginTop: 3 }}>
+      <View style={{ height: 14, marginTop: SPACE.xs }}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.gl, { color: colors.mutedHi, left: 0 }]}>{HCT.low}%</Text>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.gl, { color: colors.mutedHi, left: at(HCT.ask), transform: [{ translateX: -10 }] }]}>52 ask</Text>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.gl, { color: colors.mutedHi, left: at(HCT.urgent), transform: [{ translateX: -10 }] }]}>60 urgent</Text>
@@ -253,8 +253,8 @@ function BPPhaseChart({ entries, history, cur }: { entries: BPEntry[]; history: 
   const hi = Math.max(145, ...pts.map((p) => p.sys)) + 4;
   const y = (v: number) => H - 8 - ((v - lo) / (hi - lo)) * (H - 20);
   return (
-    <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{ marginTop: 6 }}>
-      <Rect x={0} y={0} width={W} height={H} rx={8} fill="#0b0b0f" />
+    <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{ marginTop: SPACE.sm }}>
+      <Rect x={0} y={0} width={W} height={H} rx={8} fill={C.surface} />
       {bands.map((b, i) => (
         <React.Fragment key={i}>
           <Rect x={x(b.from)} y={0} width={Math.max(1, x(b.to) - x(b.from))} height={H} fill={PHASE_COLOR[b.phase]} opacity={0.1} />
@@ -263,35 +263,35 @@ function BPPhaseChart({ entries, history, cur }: { entries: BPEntry[]; history: 
           </SvgText>
         </React.Fragment>
       ))}
-      <Line x1={8} x2={W - 8} y1={y(130)} y2={y(130)} stroke="#f59e0b" strokeDasharray="3 3" strokeWidth={1} />
-      <SvgText x={W - 10} y={y(130) - 3} fontSize={8} textAnchor="end" fill="#f59e0b">
+      <Line x1={8} x2={W - 8} y1={y(130)} y2={y(130)} stroke={C.amber} strokeDasharray="3 3" strokeWidth={1} />
+      <SvgText x={W - 10} y={y(130) - 3} fontSize={8} textAnchor="end" fill={C.amber}>
         130
       </SvgText>
-      <Polyline fill="none" stroke="#fff" strokeWidth={2} points={pts.map((p) => `${x(p.date)},${y(p.sys)}`).join(' ')} />
+      <Polyline fill="none" stroke={C.white} strokeWidth={2} points={pts.map((p) => `${x(p.date)},${y(p.sys)}`).join(' ')} />
       {pts.map((p) => (
-        <Circle key={p.id} cx={x(p.date)} cy={y(p.sys)} r={2.2} fill="#fff" />
+        <Circle key={p.id} cx={x(p.date)} cy={y(p.sys)} r={2.2} fill={C.white} />
       ))}
     </Svg>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 16, padding: 14 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  phase: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
-  phaseText: { fontSize: 9.5, fontWeight: '700', fontFamily: fonts.mono, letterSpacing: 0.8, textTransform: 'uppercase' },
-  title: { fontSize: 19, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.5, marginTop: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  t: { fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold },
-  s: { fontSize: 11, fontFamily: fonts.mono, marginTop: 2 },
-  btn: { borderWidth: 1, borderRadius: 9, paddingVertical: 7, paddingHorizontal: 11 },
-  btnText: { fontSize: 12, fontWeight: '800', fontFamily: fonts.extrabold },
-  why: { fontSize: 12, lineHeight: 17, fontFamily: fonts.regular, marginTop: 4 },
-  support: { borderWidth: 1, borderRadius: 12, padding: 10, marginTop: 4 },
-  suggest: { borderWidth: 1, borderRadius: 12, padding: 10, marginTop: 10 },
-  sugText: { fontSize: 13, fontFamily: fonts.regular, lineHeight: 18 },
-  red: { fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: '#f87171' },
+  card: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.lg },
+  head: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  phase: { borderWidth: 1, borderRadius: RADIUS.sm, paddingHorizontal: SPACE.sm, paddingVertical: SPACE.xs },
+  phaseText: { fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.mono, letterSpacing: 0.8, textTransform: 'uppercase' },
+  title: { fontSize: SIZE.lg, fontFamily: fonts.extrabold, letterSpacing: -0.5, marginTop: SPACE.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md },
+  t: { fontSize: SIZE.sm, fontFamily: fonts.bold },
+  s: { fontSize: SIZE.xs, fontFamily: fonts.mono, marginTop: 2 },
+  btn: { borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
+  btnText: { fontSize: SIZE.sm, fontFamily: fonts.extrabold },
+  why: { fontSize: SIZE.sm, lineHeight: 17, fontFamily: fonts.regular, marginTop: SPACE.xs },
+  support: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.md, marginTop: SPACE.xs },
+  suggest: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.md, marginTop: SPACE.md },
+  sugText: { fontSize: SIZE.sm, fontFamily: fonts.regular, lineHeight: 18 },
+  red: { fontSize: SIZE.sm, fontFamily: fonts.bold, color: '#f87171' },
   gauge: { height: 8, borderRadius: 4, flexDirection: 'row', overflow: 'visible' },
-  tick: { position: 'absolute', top: -4, width: 3, height: 16, borderRadius: 2, backgroundColor: '#fff', borderWidth: 1, borderColor: '#000', marginLeft: -1.5 },
-  gl: { position: 'absolute', fontSize: 9.5, fontFamily: fonts.mono },
+  tick: { position: 'absolute', top: -4, width: 3, height: 16, borderRadius: 2, backgroundColor: C.white, borderWidth: 1, borderColor: '#000', marginLeft: -1.5 },
+  gl: { position: 'absolute', fontSize: SIZE.xs, fontFamily: fonts.mono },
 });
