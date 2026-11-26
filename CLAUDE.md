@@ -1,6 +1,6 @@
 # DOSR-AI — agent instructions and current state
 
-_Last updated **2026-11-17** (1.0.6 prep). The detail lives in `docs/`; nothing was deleted. Paths
+_Last updated **2026-11-26** (1.0.6 live, 1.0.7 in progress). The detail lives in `docs/`; nothing was deleted. Paths
 are relative to the RN app root `dosr-ai/` unless noted. The working checkout is
 `C:\Users\Fernando\Desktop\dosr-ai-integration` (branch `integration`); `Desktop\dosr-ai\dosr-ai`
 is a separate worktree parked on `feat/nutrition-v2`, so don't build there._
@@ -16,19 +16,24 @@ Fernando instead of quietly picking one.
 > Any `claude/…` path mentioned in `docs/` is a **chat-lane document** (Claude.ai project files),
 > never a repo file. None has ever been tracked here.
 
-## Current state (2026-11-17)
+## Current state (2026-11-26)
 
-**Live on both stores, post-launch, pre-revenue.** Alex owns marketing and is about to run ads.
+**Live on both stores, post-launch, pre-revenue.** Alex owns marketing. Goal now: ready for
+large-scale users, and a **1.0.7 store build** (Fernando 11-25: new installs must get the good first
+run from the store, not wait for an OTA).
 
 | Surface | State |
 |---|---|
-| iOS | **1.0.5 live on the App Store** (production build 29, `6a8242d`, 11-10). Last production OTA: group `85fafb22` from `26213cc` (11-15) = Alex's 1.0.5 fixes + lag/sync work. |
-| Android | 1.0.5 production vc 14 (`.aab` uploaded by hand). Check Play Console for the live state before you claim it. |
-| `integration` | `5617049` and later, **version 1.0.6 = a new fingerprint.** A production OTA from it reaches **nobody** until 1.0.6 is in the stores. Merged and waiting for the 1.0.6 build: rest timer pill + time-sensitive alert, Live Activity rest pill (`modules/rest-activity`, `@bacons/apple-targets`, Team ID `FZM9L888AM`, `com.dosrai.app.restpill`), shared text boxes (`components/Input.tsx`), pull on foreground, weights/stacks swap sync, PostHog (`lib/analytics.ts`). |
-| 1.0.6 builds | Android production vc 15 from `5617049` finished 11-16, **not submitted**. iOS production **not built yet**. More work is landing first, so build both from the final commit. Before submitting: one phone walkthrough of every tracker item in `testing`, the App Store privacy label gets Usage Data → Product Interaction (PostHog), and a policy line goes in `Dosr-ai-legal`. After approval: `app_release.latest_version` → 1.0.6 (nudge). |
-| Migrations | Run through **0032** (`sync_upsert`, 11-15). Fernando runs SQL by hand in the editor. |
-| Edge functions | **Never ship by OTA.** Each needs `supabase functions deploy <name> --project-ref jkyqoatqlfdmfvhnebfj` (Fernando's step). `nutrition-ai` was last deployed 11-14 (recipe task). |
-| Native test builds | The `preview` profile is the native test lane now (iOS builds 31/32 tested the Live Activity on TestFlight). Apple credentials are saved on EAS. |
+| iOS | **1.0.6 live** (production build 34 from `6875435`, released 11-19). Update nudge row = 1.0.6. Last production OTA: `5930902` era (photo fix group `0bf996a3`, 11-19; first-run + logger polish published after, check `eas update:list`). |
+| Android | **1.0.6 live** (Play production vc 16, managed publishing OFF = goes live on approval). Uploads land in *internal testing* unless you pick production: check the track every release. Android nudge row = Fernando's paste. |
+| `integration` | **`860dd29` (11-25), pushed, on the 1.0.6 fingerprint, so OTA-able.** Unshipped since the last OTA: dose / home / lift / Learn audits, Gym reorder, Plan stages, standard picks, food-search client, Learn claims, sync health. Fernando batches **one OTA at session end**. |
+| 1.0.7 | Store build wanted. Walkthrough = vault `WIKI/Dosr-AI/1.0.7-Walkthrough.md`. Open picks: "Couldn't sync" chip lab `Sxjbs9fACU3kP1DEmdjNcr` (A/B/C). Learn audit items 4, 5, 7, 8, 10 open. `fix/two-device-deletes` pushed, **held unmerged** until his two-phone test. |
+| Migrations | Run through **0033** (`gym_plan`, 11-18). Fernando runs SQL by hand. |
+| Edge functions | **Never ship by OTA.** `supabase functions deploy <name> --project-ref jkyqoatqlfdmfvhnebfj` (his step). **Pending: `food-search`** + `supabase secrets set USDA_API_KEY` (no USDA key was ever set; the client falls back until then). |
+| Analytics | PostHog key set in EAS production env (11-25 checked). Sentry live. |
+| Native test lane | `preview` profile (TestFlight). Apple credentials saved on EAS. |
+
+**How work moves** (task flow, agent roles, release train): [`docs/workflow.md`](docs/workflow.md).
 
 ## Every change, every time (design gate)
 
@@ -86,18 +91,12 @@ plain `eas update --branch production` from a clean `integration`.** The legacy 
 runtimes were retired 9/14 (Fernando's call); the old multi-step dance is preserved in
 `docs/fingerprint-and-runtimes.md` and is not standing practice. Anything touching `app.json`
 native config, splash/icon assets, or the `version` string is a fingerprint input — it needs a
-real build and **cannot** be OTA'd, ever. **No dev build matches `integration` any more** (since
-1.0.3): iOS dev build 16 (`09da5f78`, 9/14) is on the 1.0.2 fingerprint `0b28936f…`. Fernando also
-reports the dev-client tunnel has never worked reliably for him, and Expo Go can't run the app
-(RevenueCat + custom native code). **Ways to check a JS change today:** the Expo web build
-(`npx expo start --web`, then `/more/<screen>`) for layout and logic — it is how the 10/07
-calculator work was checked; a new `eas build --profile development` on the 1.0.3 fingerprint
-for on-device testing (his call, it's a build). There is no matching Android dev build either.
+real build and **cannot** be OTA'd, ever. Fernando never runs `expo start --web` to check work (design gate 3): visual changes are shown as labs, logic is
+checked by `scripts/gate.mjs` + the verifier, native changes on a `preview` (TestFlight) build.
 
 **Verify the fingerprint before every production OTA**, rather than trusting this file: compare
 `npx expo-updates fingerprint:generate --platform <ios|android>` against the runtime on the live
-build from `eas build:list`. Checked 9/21 on 1.0.2 (`0b28936f…` iOS, `4f22459f…` Android); the 1.0.3
-builds are `610cae38…` / `ad2dffeb…`.
+build from `eas build:list`. Compare against the 1.0.6 store builds (iOS build 34, Android vc 16) from `eas build:list`.
 Note the working tree must be clean first — icon and splash assets are `expoConfigExternalFile`
 fingerprint inputs, so an uncommitted icon silently changes the fingerprint and an OTA published
 from that tree reaches nobody.
@@ -159,7 +158,7 @@ PITR) · EAS `007a299c-fe14-45d3-b196-33939a994744` · trunk `integration`
 
 | Document | What it holds |
 |---|---|
-| [`docs/roadmap.md`](docs/roadmap.md) | Activation evidence, the pricing hold and its revisit trigger, store and money state. **The ranked what-to-do-next list lives in the vault's `WIKI/Queue.md`.** |
+| [`docs/roadmap.md`](docs/roadmap.md) | Activation evidence, the pricing hold and its revisit trigger, store and money state. What to do next = the improvement tracker; cross-project handoffs = vault `WIKI/Queue.md`. |
 | [`docs/open-bugs.md`](docs/open-bugs.md) | Every open bug with what was verified and how — the adaptive icon, the untested namespacing migration, the never-run `delete-account`. |
 | [`docs/fingerprint-and-runtimes.md`](docs/fingerprint-and-runtimes.md) | The six-runtime table and the retired legacy dance, kept in case it is ever needed. |
 | [`docs/engineering-conventions.md`](docs/engineering-conventions.md) | Mobile-first, styling, architecture, Supabase/backend detail, and the parked list. |
