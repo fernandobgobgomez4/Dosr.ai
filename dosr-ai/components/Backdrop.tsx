@@ -1,0 +1,101 @@
+// The app background (Fernando 11-26, A1 lab XfPPuxoZf4WSTKEk7QCDVA): Obsidian.
+//   <Backdrop />             every screen: three cut-glass facets off the top-right, one accent edge
+//   <Backdrop kind="iris" /> the full DOSR-AI mark as dark glass, for the big moments only
+// Sits absolutely behind the screen's content (put it first, inside a screen whose own
+// backgroundColor is transparent). Static: one SVG, no animation, so it never repaints on scroll.
+// Dark Premium only: Midnight keeps its true OLED black, Light its flat background.
+import React, { memo } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Svg, { Circle, Defs, G, LinearGradient, Path, Polygon, Polyline, Rect, Stop } from 'react-native-svg';
+import { BACKDROP, C, type BackdropKind } from '../lib/theme';
+import { useTheme } from '../lib/ThemeContext';
+
+// Same blade as the logo (components/Brand.tsx); the charged one sits at 300 degrees.
+const BLADE = 'M 0 -36 L 22 -14 L 12 -2 Z';
+const BLADE_EDGE = 'M 0 -36 L 22 -14';
+const ANGLES = [0, 60, 120, 180, 240, 300];
+// The phone-shaped canvas both designs were drawn on; xMaxYMin slice pins the top-right on any screen.
+const VIEW = '0 0 440 956';
+
+function Obsidian({ accent }: { accent: string }) {
+  const { facets, edgeOpacity } = BACKDROP.obsidian;
+  return (
+    <>
+      <Defs>
+        <LinearGradient id="obF1" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor={facets[0][0]} />
+          <Stop offset="1" stopColor={facets[0][1]} />
+        </LinearGradient>
+        <LinearGradient id="obF2" x1="1" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={facets[1][0]} />
+          <Stop offset="1" stopColor={facets[1][1]} />
+        </LinearGradient>
+        <LinearGradient id="obF3" x1="0" y1="1" x2="1" y2="0">
+          <Stop offset="0" stopColor={facets[2][0]} />
+          <Stop offset="1" stopColor={facets[2][1]} />
+        </LinearGradient>
+      </Defs>
+      <Rect width="440" height="956" fill={BACKDROP.base} />
+      <Polygon points="520,-120 120,330 470,200" fill="url(#obF1)" />
+      <Polygon points="520,-120 470,200 560,520" fill="url(#obF2)" />
+      <Polygon points="520,-120 -80,60 120,330" fill="url(#obF3)" />
+      <Polyline points="120,330 470,200" fill="none" stroke={accent} strokeOpacity={edgeOpacity} strokeWidth={1.4} />
+      <Polyline points="-80,60 520,-120" fill="none" stroke={C.white} strokeOpacity={0.05} strokeWidth={1} />
+    </>
+  );
+}
+
+function Iris({ accent }: { accent: string }) {
+  const { tones, cx, cy, scale } = BACKDROP.iris;
+  return (
+    <>
+      <Defs>
+        <LinearGradient id="irSheen" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor={C.white} stopOpacity={0.07} />
+          <Stop offset="0.5" stopColor={C.white} stopOpacity={0} />
+        </LinearGradient>
+        <LinearGradient id="irCharged" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor={accent} stopOpacity={0.16} />
+          <Stop offset="1" stopColor={C.bg} />
+        </LinearGradient>
+      </Defs>
+      <Rect width="440" height="956" fill={BACKDROP.base} />
+      <G transform={`translate(${cx} ${cy}) scale(${scale})`}>
+        {ANGLES.map((deg, i) => {
+          const charged = deg === 300;
+          return (
+            <G key={deg} rotation={deg}>
+              <Path d={BLADE} fill={charged ? 'url(#irCharged)' : tones[i % tones.length]} />
+              <Path d={BLADE} fill="url(#irSheen)" />
+              <Path
+                d={BLADE_EDGE}
+                fill="none"
+                stroke={charged ? accent : C.white}
+                strokeOpacity={charged ? 0.5 : 0.06}
+                strokeWidth={1.2}
+                vectorEffect="non-scaling-stroke"
+              />
+            </G>
+          );
+        })}
+        <Circle r={9} fill={BACKDROP.base} />
+        <Circle r={9} fill="none" stroke={C.white} strokeOpacity={0.05} vectorEffect="non-scaling-stroke" />
+        <Circle r={2.5} fill={accent} fillOpacity={0.35} />
+      </G>
+    </>
+  );
+}
+
+function BackdropImpl({ kind = 'obsidian' }: { kind?: BackdropKind }) {
+  const { accent, themeKey } = useTheme();
+  if (themeKey !== 'dark') return null;
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Svg width="100%" height="100%" viewBox={VIEW} preserveAspectRatio="xMaxYMin slice">
+        {kind === 'iris' ? <Iris accent={accent.base} /> : <Obsidian accent={accent.base} />}
+      </Svg>
+    </View>
+  );
+}
+
+export const Backdrop = memo(BackdropImpl);

@@ -57,6 +57,13 @@ export function geist(weight?: string | number): string {
   }
 }
 
+// Type ladder B (Fernando 11-26, A1 lab XfPPuxoZf4WSTKEk7QCDVA: "cleaner"). Every font size in the
+// app is one of these seven steps, about 1.2x apart (a "minor third" modular scale), whole numbers
+// only. Feature pieces with their own geometry (the Hand's card ranks, the habit dial number) keep
+// their own size. scripts/gate.mjs flags any new fontSize that is not on the ladder.
+export const SIZE = { xs: 11, sm: 13, md: 15, lg: 18, xl: 22, xxl: 28, display: 40 } as const;
+export const SIZE_STEPS: readonly number[] = Object.values(SIZE);
+
 // Type scale — one definition per text ROLE, so the same kind of label never
 // drifts between screens (kickers were 9.5/10/11 with three letter-spacings
 // before this existed). Spread into an inline style and add `color`:
@@ -64,7 +71,7 @@ export function geist(weight?: string | number): string {
 export const TYPE = {
   // Small uppercase section/kicker label ("TODAY", "MECHANISM", "ADD TO STACK").
   kicker: {
-    fontSize: 10.5,
+    fontSize: SIZE.xs,
     fontWeight: '700',
     fontFamily: 'Geist-Bold',
     letterSpacing: 1.2,
@@ -72,32 +79,32 @@ export const TYPE = {
   },
   // Primary name on a list row / card item (stack rows, posts, compounds).
   rowTitle: {
-    fontSize: 14,
+    fontSize: SIZE.md,
     fontWeight: '700',
     fontFamily: 'Geist-Bold',
     letterSpacing: -0.2,
   },
   // Supporting line under a row title (counts, timestamps, meta).
   rowSub: {
-    fontSize: 11,
+    fontSize: SIZE.xs,
     fontWeight: '500',
     fontFamily: 'GeistMono-Regular',
   },
   // Body copy / prose.
   body: {
-    fontSize: 12.5,
-    lineHeight: 19.5,
+    fontSize: SIZE.sm,
+    lineHeight: 20,
     fontFamily: 'Geist-Regular',
   },
   // Caption / fine print under controls.
   caption: {
-    fontSize: 10.5,
+    fontSize: SIZE.xs,
     lineHeight: 16,
     fontFamily: 'Geist-Regular',
   },
   // Bottom-sheet header title.
   sheetTitle: {
-    fontSize: 20,
+    fontSize: SIZE.xl,
     fontWeight: '800',
     fontFamily: 'Geist-Bold',
     letterSpacing: -0.5,
@@ -111,6 +118,42 @@ export const SPACE = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const;
 // keep their own geometry. The existing ~1,500 radii move onto these in the 1.0.7 sweep;
 // scripts/gate.mjs blocks any NEW radius that isn't one of them.
 export const RADIUS = { sm: 6, md: 11, lg: 16, sheet: 22, pill: 999 } as const;
+
+// Surface roles (A1, 11-26): depth on black comes from lightness steps, not shadows. Four layers
+// is the most the eye separates; anything new picks one of these instead of a new grey.
+// Role -> palette key, so it follows the theme: read it as colors[SURFACE.raised] (useTheme), never C.
+export const SURFACE = {
+  bg: 'bg',             // the screen
+  surface: 'surface',   // a section or a sheet body
+  card: 'card',         // a card on the screen
+  raised: 'cardHi',     // a card on a card, a pressed row
+  border: 'border',     // the one hairline
+  borderHi: 'borderHi', // a focused / selected edge
+} as const satisfies Record<string, keyof typeof C>;
+
+// The scrim behind every sheet and modal (Fernando 11-26: Medium 0.7). Replaces the 8 overlays
+// (0.85, 0.55, ...) the 1.0.7 sweep moves onto this.
+export const SCRIM_ALPHA = 0.7;
+export const SCRIM = `rgba(0,0,0,${SCRIM_ALPHA})`;
+
+// The background (Fernando 11-26, A1 lab round 3). components/Backdrop.tsx draws it.
+//   obsidian: every screen. Three cut-glass facets off the top-right corner, one accent edge.
+//   iris:     the full DOSR-AI mark as dark glass, kept for the big moments (onboarding welcome,
+//             paywall) so the logo means something when it fills the screen.
+// Dark Premium only: Midnight keeps true OLED black and Light its flat bg. Tones step up from the surface ladder.
+export type BackdropKind = 'obsidian' | 'iris';
+export const BACKDROP = {
+  base: '#050507',
+  obsidian: {
+    // [from, to] per facet gradient, then the accent edge's opacity.
+    facets: [['#22222b', '#070709'], ['#191920', '#050507'], ['#050507', '#15151b']],
+    edgeOpacity: 0.4,
+  },
+  iris: {
+    tones: ['#1b1b22', '#101015', '#212129', '#0c0c10', '#17171d'],
+    cx: 220, cy: 250, scale: 9,
+  },
+} as const;
 
 // Category color tags — used by the compound library and protocol cards.
 export const CAT_COLOR: Record<string, string> = {

@@ -91,7 +91,11 @@ const RULES = [
   { id: 'radius', block: true, re: /[bB]order(?:Top|Bottom)?(?:Left|Right|Start|End)?Radius:\s*(\d+(?:\.\d+)?)\s*(?=[,}\n]|$)/, test: (m) => { const v = +m[1]; return v > 5 && v !== 999 && ![6, 11, 16, 22].includes(v); }, why: 'corners are RADIUS.sm 6 · md 11 · lg 16 · sheet 22 · pill 999 (lib/theme.ts); under 6 is bar/dot geometry' },
   { id: 'fade-ms', block: true, re: /\.duration\((\d+)\)/, test: (m) => !/Keyframe/.test(m.input) && ![160, 230, 320, 380, 520, 600].includes(+m[1]), why: 'enter/exit animations use MOTION.duration (fast 160 · nav 230 · base 320 · page 380 · slow 520)' },
   { id: 'spacing', block: false, re: /\b(?:padding|margin)(?:Horizontal|Vertical|Top|Bottom|Left|Right)?:\s*(\d+(?:\.\d+)?)\b|\b[gG]ap:\s*(\d+(?:\.\d+)?)\b/, test: (m) => ![0, 4, 8, 12, 16, 24].includes(+(m[1] ?? m[2])), why: 'spacing is SPACE 4/8/12/16/24 (the 1.0.7 sweep moves the rest)' },
-  { id: 'font-size', block: false, re: /\bfontSize:\s*(\d+(?:\.\d+)?)\b/, why: 'text uses a TYPE role (lib/theme.ts) where one fits' },
+  // Type ladder B (Fernando 11-26): 11 · 13 · 15 · 18 · 22 · 28 · 40. Off-ladder sizes are the sweep's to fix.
+  { id: 'font-size-off-ladder', block: false, re: /\bfontSize:\s*(\d+(?:\.\d+)?)\b/, test: (m) => ![11, 13, 15, 18, 22, 28, 40].includes(+m[1]), why: 'not on ladder B (SIZE xs 11 · sm 13 · md 15 · lg 18 · xl 22 · xxl 28 · display 40); own-geometry pieces (card ranks, dial) may keep theirs' },
+  { id: 'font-size', block: false, re: /\bfontSize:\s*(\d+(?:\.\d+)?)\b/, test: (m) => [11, 13, 15, 18, 22, 28, 40].includes(+m[1]), why: 'on the ladder: write SIZE.* or a TYPE role (lib/theme.ts), not the number' },
+  // One scrim (Fernando 11-26: Medium 0.7). Any other dark black overlay is one of the 8 old ones.
+  { id: 'scrim', block: false, re: /rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*(0?\.\d+)\s*\)/, test: (m) => +m[1] >= 0.3 && +m[1] !== 0.7 && !/shadow/i.test(m.input), why: 'sheet/modal overlays use SCRIM (0,0,0,0.7) from lib/theme.ts', skip: /lib\/theme\.ts$/ },
 ];
 const hits = [];
 const scanLine = (f, n, text) => {
