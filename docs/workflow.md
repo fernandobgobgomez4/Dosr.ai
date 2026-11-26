@@ -34,12 +34,14 @@ running while the build lane pushes.
 
 ## 2. Agent flow: who does what
 
+**Agent cap (Fernando, 11-26): at most 2–3 agents running at once, across every tab, verifier included.** All agents run on his Claude subscription, never the API. Never fan out many agents on one task: 17 at once (10 + 7 in two tabs) locked him out for the day after 30 minutes. Queue the next agent when one finishes. He may tune the number.
+
 | Role | What it is | Use it for | Don't |
 |---|---|---|---|
 | **Lead session** | the Claude Code chat Fernando talks to (start it from `Desktop\faro` so memory loads) | plan, labs, builds, merges, telling him the shipping step | run several heavy jobs at once (usage limits lock him out) |
-| **Builder** | a subagent in its own worktree | a second item while the lead does another, **only when he OKs parallel work that day** | share a worktree with the lead |
+| **Builder** | a subagent in its own worktree | a second item while the lead does another | share a worktree with the lead |
 | **`dosr-verifier`** | `~/.claude/agents/dosr-verifier.md`, read-only | step 5 on every merge; folder audits | edit code |
-| **Faro crew** | `npm run dispatch -- <repo> <brief-file>` from the Faro repo | small, fully specified, non-visual tasks (copy, data, refactors) | anything needing a lab or his eye; merge without `npm run verify` |
+| **Faro crew** | `npm run dispatch -- <repo> <brief-file>` from the Faro repo | **not for build work (11-26):** crews spend the Anthropic API key, and that money is for the app's coach and nutrition features | anything, unless he asks for a crew by name |
 | **Researcher** | a one-off subagent | only when a decision needs evidence. **Read `docs/research/` on branch `research/premium-app` first** (11-05 playbook, gap matrix) | re-research what's already there |
 | **`dosr-content`** | `~/.claude/agents/dosr-content.md` | Growth lane: turns what shipped + Learn lessons into post ideas and scripts | marketing claims the app can't back up, dose amounts |
 | **`dosr-inspector`** | `~/.claude/agents/dosr-inspector.md`, read-only | one section at a time (`docs/inspection-plan.md`): designer's eye + lag + bugs; writes `docs/inspections/<section>.md` | fix anything itself; findings become tracker rows |
