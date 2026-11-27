@@ -1,6 +1,6 @@
 // The onboarding page frame (canvas Ob1–Ob8): back button, the eight progress
 // bars and "n/8", the 28 px title and its line, the page, and the big button.
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -16,6 +16,10 @@ export type StepProps = {
 };
 
 export const TOTAL = 8;
+
+/** The screen's X handler (app/more/nutrition-onboarding.tsx): confirms past step 2 and drops
+ *  the saved draft (C4 #17). Without a provider, X just goes back. */
+export const LeaveSetup = createContext<((step: number) => void) | null>(null);
 
 export function Frame({
   step,
@@ -42,6 +46,7 @@ export function Frame({
   const k = useKit();
   // Leaving drops the unsaved answers, the same as Back from the first step.
   const router = useRouter();
+  const leave = useContext(LeaveSetup);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -53,7 +58,7 @@ export function Frame({
             <Text style={{ width: 34, textAlign: 'right', fontSize: 12, ...BOLD, color: A.muted }}>
               {step}/{TOTAL}
             </Text>
-            <IconBtn name="x" label="Leave setup" onPress={() => router.back()} iconSize={14} />
+            <IconBtn name="x" label="Leave setup" onPress={() => (leave ? leave(step) : router.back())} iconSize={14} />
           </View>
           <View style={{ gap: SPACE.sm }}>
             <Text style={{ fontSize: SIZE.xxl, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 32 }}>{title}</Text>

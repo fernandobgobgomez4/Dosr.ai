@@ -1,7 +1,7 @@
 // The three pillar drawings on onboarding's "What are you here for?" cards.
 // Each rests idle and plays once when its card is picked: plates slide onto
 // the bar (BarbellLoader's look), the plate's macro rings draw in with a water
-// drop (protein accent, carbs amber, fat violet, as on Today), and the syringe
+// drop (protein Crimson, carbs amber, fat violet, water's colour, as on Today), and the syringe
 // fills to the mark (SyringeBody's look).
 import React, { useEffect } from 'react';
 import { MOTION } from '../../lib/motion';
@@ -17,6 +17,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
+import { MACRO, waterColor } from '../../lib/theme';
 import type { Pillar } from '../../lib/profile';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -78,8 +79,9 @@ function Ring({ r, color, width, p }: { r: number; color: string; width: number;
   );
 }
 
+// The app's macro colours (protein Crimson, carbs Amber, fat Violet) and water's part colour,
+// so the plate reads like Today's (C4 #41).
 function Plate({ on }: { on: boolean }) {
-  const { colors } = useTheme();
   const a = usePick(on, 0);
   const b = usePick(on, 150);
   const c = usePick(on, 300);
@@ -88,10 +90,10 @@ function Plate({ on }: { on: boolean }) {
   return (
     <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
       <Circle cx={26} cy={22} r={17} fill="none" stroke={PLATE} strokeWidth={5} />
-      <Ring r={17} width={5} color={colors.em} p={a} />
-      <Ring r={11} width={4} color={colors.amber} p={b} />
-      <Ring r={6} width={3.5} color={colors.violet} p={c} />
-      <AnimatedPath d="M54 12c4 6 6 9 6 12a6 6 0 0 1-12 0c0-3 2-6 6-12z" fill={colors.cyan} animatedProps={dropProps} />
+      <Ring r={17} width={5} color={MACRO.p} p={a} />
+      <Ring r={11} width={4} color={MACRO.c} p={b} />
+      <Ring r={6} width={3.5} color={MACRO.f} p={c} />
+      <AnimatedPath d="M54 12c4 6 6 9 6 12a6 6 0 0 1-12 0c0-3 2-6 6-12z" fill={waterColor()} animatedProps={dropProps} />
     </Svg>
   );
 }
@@ -99,12 +101,13 @@ function Plate({ on }: { on: boolean }) {
 function Syringe({ on }: { on: boolean }) {
   const { colors } = useTheme();
   const p = usePick(on);
-  const fill = useAnimatedStyle(() => ({ width: `${8 + 92 * p.value}%` }));
+  // A transform, not width: no layout pass on every frame (C4 #40). Grows from the needle end.
+  const fill = useAnimatedStyle(() => ({ transform: [{ scaleX: 0.08 + 0.92 * p.value }] }));
   return (
     <View style={{ width: W, height: H, flexDirection: 'row', alignItems: 'center' }}>
       <View style={{ width: 9, height: 4, borderRadius: 1, backgroundColor: STEEL }} />
       <View style={{ width: 34, height: 14, borderRadius: 3, borderWidth: 1.6, borderColor: STEEL, padding: 1.5 }}>
-        <Animated.View style={[{ height: '100%', borderRadius: 2, backgroundColor: colors.em, opacity: 0.85 }, fill]} />
+        <Animated.View style={[{ width: '100%', height: '100%', borderRadius: 2, backgroundColor: colors.em, opacity: 0.85, transformOrigin: 'left' }, fill]} />
       </View>
       <View style={{ width: 5, height: 4, backgroundColor: STEEL }} />
       <View style={{ width: 12, height: 1.2, backgroundColor: '#c4c4cc' }} />

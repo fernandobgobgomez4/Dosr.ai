@@ -1,6 +1,6 @@
 // Root layout — error boundary, launch splash, providers, the top-level
 // stack, and a first-launch gate (disclaimer → onboarding).
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Stack, useNavigationContainerRef, useRouter, usePathname } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
@@ -126,7 +126,9 @@ const PUBLIC_AUTH_ROUTES = new Set([
 // sign-up still pending email confirmation, which has no session yet but has
 // already chosen its handle. We still wait for the profile pull before routing
 // a signed-in user so `username` is populated first. Renders nothing.
-function StartupGate() {
+// `onDecided` (C4 #25): the launch splash stays up until the gate has put a fresh install where
+// it belongs, so nobody sees an empty Home flash before sign-up.
+function StartupGate({ onDecided }: { onDecided: () => void }) {
   const router = useRouter();
   const pathname = usePathname();
   const { session, loaded, profileReady, recoveryPending } = useSession();
@@ -157,12 +159,19 @@ function StartupGate() {
     if (!disclaimerHydrated || !pendingSignupHydrated || !onboardedHydrated) return;
     if (!loaded) return;
     // If signed in, hold until the profile pull finishes so `username` is
-    // populated before we judge whether sign-up is needed.
-    if (session && !profileReady) return;
+    // populated before we judge whether sign-up is needed. The splash doesn't wait on that
+    // network pull: a signed-in launch lands on Home, as it always has.
+    if (session && !profileReady) {
+      onDecided();
+      return;
+    }
     // /auth-callback owns its own forwarding (session or recoveryPending
     // arriving async). Don't let the gate bounce a signed-out visit to
     // sign-in while the deep-link URL is still being processed.
-    if (pathname === '/auth-callback') return;
+    if (pathname === '/auth-callback') {
+      onDecided();
+      return;
+    }
 
     // The in-flight redirect landed — release it, so the same target can be
     // issued again later if it's legitimately needed (e.g. /sign-in after a
@@ -206,6 +215,8 @@ function StartupGate() {
       go('/onboarding');
     }
     // else: authenticated (session or stored handle) + onboarded → stay.
+    // Nothing in flight = this screen is where they belong: the splash can go.
+    if (!lastTarget.current) onDecided();
   }, [
     disclaimerHydrated,
     pendingSignupHydrated,
@@ -220,6 +231,7 @@ function StartupGate() {
     deviceOnboarded,
     pathname,
     router,
+    onDecided,
   ]);
 
   return null;
@@ -285,23 +297,10 @@ function ReminderRearm() {
 // Two sheets, one visible at a time: the shipped one for every lock, and the
 // first-dose one (presentPaywall('first-dose'), from lib/useFirstDosePaywall.ts)
 // that is built around the entry just logged.
-// A purchase (or restore) that lands while a paywall is open flips isPaid;
-// that is the cue for the Pro welcome, so neither sheet's purchase code has
-// to know about it.
+// The Pro welcome: a purchase or restore arms it (lib/usePaywallPurchase.ts) and the
+// provider opens it once the entitlement is active, in whatever order those land (C4 #22).
 function RootPaywall() {
-  const {
-    paywallVisible,
-    dismissPaywall,
-    isPaid,
-    welcomeVisible,
-    presentWelcome,
-    dismissWelcome,
-  } = useRevenueCat();
-  const wasPaid = useRef(isPaid);
-  useEffect(() => {
-    if (isPaid && !wasPaid.current && paywallVisible) presentWelcome();
-    wasPaid.current = isPaid;
-  }, [isPaid, paywallVisible, presentWelcome]);
+  const { paywallVisible, dismissPaywall, welcomeVisible, dismissWelcome } = useRevenueCat();
   return (
     <>
       {/* One paywall for every entry point since 10-28: the personal sheet. */}
@@ -355,8 +354,21 @@ function OnboardingVerifyOffer() {
   return null;
 }
 
+// Never hold the splash longer than this, even if a token refresh is slow (verifier 11-27).
+const SPLASH_MAX_MS = 2000;
+
 function RootLayout() {
-  const [splashDone, setSplashDone] = useState(false);
+  // The splash leaves once its mark has settled AND StartupGate has routed (C4 #25), never
+  // later than SPLASH_MAX_MS, so a stuck gate can't trap anyone behind it.
+  const [splashMin, setSplashMin] = useState(false);
+  const [gateDecided, setGateDecided] = useState(false);
+  const splashDone = splashMin && gateDecided;
+  const endSplash = useCallback(() => setSplashMin(true), []);
+  const decide = useCallback(() => setGateDecided(true), []);
+  useEffect(() => {
+    const t = setTimeout(decide, SPLASH_MAX_MS);
+    return () => clearTimeout(t);
+  }, [decide]);
   // Hand Sentry the navigator, so every screen change and the app launch become timed
   // traces (slow and frozen frames per screen). Without it Sentry only ever saw errors.
   const navRef = useNavigationContainerRef();
@@ -420,7 +432,7 @@ function RootLayout() {
                           <StreakGuard />
                           <ProgressCloudSync />
                           <UpdateNudge ready={splashDone} />
-                          <StartupGate />
+                          <StartupGate onDecided={decide} />
                           <LegacyDataMigration />
                           <ReminderRearm />
                         </TourProvider>
@@ -435,7 +447,7 @@ function RootLayout() {
           </ThemeProvider>
         </SafeAreaProvider>
       </GestureHandlerRootView>
-      {!splashDone && <Splash onDone={() => setSplashDone(true)} />}
+      {!splashDone && <Splash onDone={endSplash} />}
     </ErrorBoundary>
   );
 }

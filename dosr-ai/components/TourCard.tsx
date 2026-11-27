@@ -30,6 +30,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Mascot, type MascotPose } from './Mascot';
 import { RADIUS, SIZE, SPACE, fonts, TYPE } from '../lib/theme';
 import { useTheme } from '../lib/ThemeContext';
+import { useOnAccent } from './nutrition/kit';
 import { MOTION } from '../lib/motion';
 
 // ── Fine-tune knobs (pt) ─────────────────────────────────────────────────────
@@ -122,6 +123,7 @@ export default function TourCard({
   onSkipTour,
 }: TourCardProps) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on an accent fill: white on Crimson (C4 #21)
   const insets = useSafeAreaInsets();
 
   // Dock changes CROSS-FADE: fade out on the current edge, swap, pop in
@@ -336,7 +338,7 @@ export default function TourCard({
                   fontFamily: fonts.bold,
                   fontWeight: '700',
                   fontSize: 14, // own geometry: label in a fixed-height (46) button
-                  color: '#000',
+                  color: onAccent,
                   letterSpacing: -0.2,
                 }}
               >
@@ -371,7 +373,7 @@ export default function TourCard({
                     fontFamily: fonts.bold,
                     fontWeight: '700',
                     fontSize: 14, // own geometry: label in a fixed-height (46) button
-                    color: '#000',
+                    color: onAccent,
                     letterSpacing: -0.2,
                   }}
                 >

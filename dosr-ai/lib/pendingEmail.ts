@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { usePersistentState } from './storage';
 import { supabase } from './supabase';
 import { haptic } from './haptics';
+import { authMessage } from './authErrors';
 
 // Supabase enforces a minimum interval between confirmation sends per user
 // (60s by default). A faster call comes back as a rate-limit error, so the UI
@@ -100,7 +101,7 @@ export function useResendConfirmation() {
         // away, and Supabase's own interval error is self-limiting.
         haptic('error');
         setState('error');
-        setError(err.message);
+        setError(authMessage(err));
         return;
       }
       haptic('success');

@@ -1,8 +1,6 @@
-// The purchase side of a paywall, lifted from components/Paywall.tsx so a
-// second sheet (components/FirstDosePaywall.tsx) buys, restores and reports
-// errors exactly the way the shipped one does. Paywall.tsx keeps its own
-// inline copy of this logic on purpose: it is the Apple-reviewed screen and
-// this refactor must not touch it.
+// The purchase side of a paywall, lifted from the old components/Paywall.tsx sheet (deleted
+// 11-26, C4 #34: never rendered since 10-28) so components/FirstDosePaywall.tsx buys, restores
+// and reports errors exactly the way the Apple-reviewed sheet did.
 //
 // Three render states (Guideline 3.1.2): a plan is offerable only once it has
 // a REAL localized price string, so `showLoading` / `showError` / `priceReady`
@@ -12,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import Purchases from 'react-native-purchases';
 import { useRevenueCat } from './RevenueCatContext';
+import { track } from './analytics';
 
 export type Plan = 'annual' | 'monthly';
 
@@ -27,6 +26,7 @@ export function usePaywallPurchase({ visible, onClose }: { visible: boolean; onC
     purchasePackage,
     restorePurchases,
     isPaid,
+    armWelcome,
   } = useRevenueCat();
 
   const [plan, setPlan] = useState<Plan>('annual');
@@ -99,10 +99,23 @@ export function usePaywallPurchase({ visible, onClose }: { visible: boolean; onC
   const sid = selectedPkg?.product.identifier;
   const trialLikely = !!introDays && (Platform.OS !== 'ios' || !sid || iosEligible[sid] !== false);
 
-  // Success is the entitlement going active — close and let the app react.
+  // Success is the entitlement going active — close and let the app react. Going active while
+  // the sheet is up (a restore, or the store's listener beating purchase()) arms the Pro
+  // welcome; already Pro when it opened (a Settings preview) just closes (C4 #22).
+  const paidBefore = useRef(isPaid);
+  // Set when this sheet has already armed the welcome for the purchase in flight (the store's
+  // listener landed first), so purchase()'s own res.ok doesn't arm a second one.
+  const welcomedRef = useRef(false);
   useEffect(() => {
-    if (visible && isPaid) onClose();
-  }, [visible, isPaid, onClose]);
+    const became = isPaid && !paidBefore.current;
+    paidBefore.current = isPaid;
+    if (!visible || !isPaid) return;
+    if (became) {
+      welcomedRef.current = true;
+      armWelcome();
+    }
+    onClose();
+  }, [visible, isPaid, onClose, armWelcome]);
 
   useEffect(() => {
     if (visible) {
@@ -136,15 +149,24 @@ export function usePaywallPurchase({ visible, onClose }: { visible: boolean; onC
       return;
     }
     setBusy(true);
+    welcomedRef.current = false;
+    const wasPaid = isPaidRef.current;
     const res = await purchasePackage(selectedPkg);
     if (mountedRef.current) setBusy(false);
     if (res.ok) {
+      // The welcome opens once the entitlement is active, in whatever order that lands (C4 #22):
+      // once per purchase, and never for an account that was already Pro.
+      // Already welcomed = the listener's path also closed the sheet; a second close would log
+      // a stray paywall_closed.
+      if (welcomedRef.current) return;
+      welcomedRef.current = true;
+      if (!wasPaid) armWelcome();
       onClose();
       return;
     }
     if (res.reason === 'cancelled') return;
     if (mountedRef.current) setError(res.message);
-  }, [selectedPkg, purchasePackage, onClose]);
+  }, [selectedPkg, purchasePackage, onClose, armWelcome]);
 
   const restore = useCallback(async () => {
     setError(null);
@@ -152,10 +174,12 @@ export function usePaywallPurchase({ visible, onClose }: { visible: boolean; onC
     const res = await restorePurchases();
     if (mountedRef.current) setRestoring(false);
     if (!res.ok) {
+      track('restore', { result: res.reason === 'cancelled' ? 'cancelled' : 'failed' });
       if (res.reason !== 'cancelled' && mountedRef.current) setError(res.message);
       return;
     }
     setTimeout(() => {
+      track('restore', { result: isPaidRef.current ? 'ok' : 'none' });
       if (!mountedRef.current || isPaidRef.current) return;
       setError('No previous purchase found.');
     }, 300);

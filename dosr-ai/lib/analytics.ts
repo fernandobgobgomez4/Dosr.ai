@@ -33,6 +33,13 @@ type Events = {
   paywall_shown: { variant: string };
   paywall_closed: undefined;
   purchase: { result: 'ok' | 'cancelled' | 'failed'; plan: string };
+  // How onboarding ended: the first-step card, Go to Home, or the food builder; skipped = header Skip used.
+  onboarding_exit: { to: 'first_step' | 'home' | 'food_builder'; skipped: boolean };
+  // The trial flow's steps (0 safety, 1 reminder, 2 plans) as they're reached.
+  paywall_step: { step: number };
+  restore: { result: 'ok' | 'none' | 'cancelled' | 'failed' };
+  // Account created / signed in (C4 #23): which screen, which way in, how it ended. No address, ever.
+  auth: { screen: 'sign_up' | 'sign_in'; method: 'email' | 'apple' | 'google'; result: 'ok' | 'cancelled' | 'failed' };
   log_added: { kind: 'dose' | 'lift' | 'meal' };
   gym_mode: { action: 'start' | 'finish' | 'end_early' | 'end_empty' | 'swap' | 'split_saved' | 'undo_set' | 'reorder_today' | 'reorder_plan' };
 };

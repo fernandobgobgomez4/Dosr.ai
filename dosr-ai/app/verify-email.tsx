@@ -28,10 +28,12 @@ import { Pressable } from '../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeContext';
+import { useOnAccent } from '../components/nutrition/kit';
 import { useSession } from '../lib/SessionContext';
-import { usePendingEmail, useResendConfirmation } from '../lib/pendingEmail';
+import { usePendingEmail, usePendingFirstStep, useResendConfirmation } from '../lib/pendingEmail';
 import { usePendingSignupUserId } from '../lib/onboardingFlag';
-import { fonts } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
+import { Backdrop } from '../components/Backdrop';
 import { haptic } from '../lib/haptics';
 
 import { AppTextInput, fieldStyle } from '../components/Input';
@@ -41,10 +43,13 @@ export default function VerifyEmail() {
   const [pendingSignupUserId] = usePendingSignupUserId();
   const signedUpHere = !!pendingSignupUserId;
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on an accent fill: white on Crimson (C4 #21)
   const router = useRouter();
   const { session } = useSession();
   const [pendingEmail, setPendingEmail] = usePendingEmail();
   const resender = useResendConfirmation();
+  // The first step they tapped at the end of onboarding (C4 #3).
+  const [firstStep, setFirstStep] = usePendingFirstStep();
 
   const known = session?.user?.email || pendingEmail || '';
   const [typed, setTyped] = useState('');
@@ -63,9 +68,19 @@ export default function VerifyEmail() {
     resender.resend(address);
   };
 
+  // "Later" still opens the first step they tapped (C4 #3), but only with no session: with one,
+  // OnboardingVerifyOffer (app/_layout.tsx) opens it on Home and keeps the Pro sheet's locked timing.
   const later = () => {
     haptic('tick');
     router.replace('/');
+    if (session || !firstStep) return;
+    setFirstStep('');
+    try {
+      const to = JSON.parse(firstStep) as Parameters<typeof router.push>[0];
+      setTimeout(() => router.push(to), 60);
+    } catch {
+      // a bad value is dropped, never retried
+    }
   };
 
   // Confirming on another device (the link opened on a laptop) leaves this
@@ -82,7 +97,10 @@ export default function VerifyEmail() {
   const IS = { ...fieldStyle(colors), width: '100%' as const };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -92,12 +110,11 @@ export default function VerifyEmail() {
           contentContainerStyle={{ flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={{ flex: 1, paddingHorizontal: 22, paddingTop: 34, paddingBottom: 28 }}>
+          <View style={{ flex: 1, paddingHorizontal: SPACE.xl, paddingTop: 34, paddingBottom: 28 }}>
             <Text
               style={{
-                fontSize: 11,
+                fontSize: SIZE.xs,
                 color: colors.mutedHi,
-                fontWeight: '600',
                 fontFamily: fonts.semibold,
                 letterSpacing: 1.1,
                 textTransform: 'uppercase',
@@ -107,12 +124,11 @@ export default function VerifyEmail() {
             </Text>
             <Text
               style={{
-                fontSize: 24,
-                fontWeight: '800',
+                fontSize: SIZE.xl,
                 fontFamily: fonts.extrabold,
                 color: colors.white,
                 letterSpacing: -0.6,
-                marginTop: 4,
+                marginTop: SPACE.xs,
               }}
             >
               Confirm your email
@@ -120,10 +136,10 @@ export default function VerifyEmail() {
 
             <Text
               style={{
-                fontSize: 12.5,
+                fontSize: SIZE.sm,
                 color: colors.mutedHi,
                 fontFamily: fonts.regular,
-                marginTop: 6,
+                marginTop: SPACE.sm,
                 lineHeight: 18.75,
               }}
             >
@@ -140,13 +156,12 @@ export default function VerifyEmail() {
               <View style={{ marginTop: 20 }}>
                 <Text
                   style={{
-                    fontSize: 10,
+                    fontSize: SIZE.xs,
                     color: colors.mutedHi,
-                    fontWeight: '700',
                     fontFamily: fonts.bold,
                     letterSpacing: 1,
                     textTransform: 'uppercase',
-                    marginBottom: 6,
+                    marginBottom: SPACE.sm,
                   }}
                 >
                   Email
@@ -168,27 +183,27 @@ export default function VerifyEmail() {
               </View>
             )}
 
-            <View style={{ marginTop: 22 }}>
+            <View style={{ marginTop: SPACE.xl }}>
               <Pressable
                 onPress={send}
                 disabled={!canSend}
                 style={{
                   width: '100%',
                   backgroundColor: canSend ? colors.em : colors.sub,
-                  paddingVertical: 16,
+                  paddingVertical: SPACE.lg,
                   minHeight: 52,
-                  borderRadius: 13,
+                  borderRadius: RADIUS.md,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
                 <Text
+                  maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
-                    fontSize: 15,
-                    fontWeight: '800',
+                    fontSize: SIZE.md,
                     fontFamily: fonts.extrabold,
                     letterSpacing: -0.14,
-                    color: canSend ? '#000' : colors.muted,
+                    color: canSend ? onAccent : colors.muted,
                   }}
                 >
                   {known || resender.state !== 'idle'
@@ -201,10 +216,10 @@ export default function VerifyEmail() {
             {resender.state === 'sent' && (
               <Text
                 style={{
-                  fontSize: 12,
+                  fontSize: SIZE.sm,
                   color: colors.mutedHi,
                   fontFamily: fonts.regular,
-                  marginTop: 12,
+                  marginTop: SPACE.md,
                   lineHeight: 17.5,
                 }}
               >
@@ -217,10 +232,9 @@ export default function VerifyEmail() {
             {!!resender.error && (
               <Text
                 style={{
-                  color: '#ef4444',
-                  fontSize: 12,
-                  fontWeight: '600',
-                  marginTop: 12,
+                  color: colors.red,
+                  fontSize: SIZE.sm,
+                  marginTop: SPACE.md,
                   lineHeight: 17,
                   fontFamily: fonts.semibold,
                 }}
@@ -233,8 +247,8 @@ export default function VerifyEmail() {
               onPress={alreadyConfirmed}
               hitSlop={6}
               style={{
-                marginTop: 18,
-                paddingVertical: 12,
+                marginTop: SPACE.lg,
+                paddingVertical: SPACE.md,
                 minHeight: 44,
                 justifyContent: 'center',
               }}
@@ -243,8 +257,7 @@ export default function VerifyEmail() {
                 style={{
                   textAlign: 'center',
                   color: colors.mutedHi,
-                  fontSize: 13,
-                  fontWeight: '600',
+                  fontSize: SIZE.sm,
                   fontFamily: fonts.semibold,
                 }}
               >
@@ -257,7 +270,7 @@ export default function VerifyEmail() {
               hitSlop={6}
               style={{
                 marginTop: 2,
-                paddingVertical: 12,
+                paddingVertical: SPACE.md,
                 minHeight: 44,
                 justifyContent: 'center',
               }}
@@ -266,8 +279,7 @@ export default function VerifyEmail() {
                 style={{
                   textAlign: 'center',
                   color: colors.mutedHi,
-                  fontSize: 13,
-                  fontWeight: '600',
+                  fontSize: SIZE.sm,
                   fontFamily: fonts.semibold,
                 }}
               >
@@ -278,5 +290,6 @@ export default function VerifyEmail() {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+    </View>
   );
 }

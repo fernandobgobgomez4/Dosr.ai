@@ -8,11 +8,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeContext';
 import { usePersistentState } from '../lib/storage';
+import { useOnboarded } from '../lib/onboardingFlag';
 import { haptic } from '../lib/haptics';
 import { DosrLogo } from '../components/Brand';
 import { PrimaryButton } from '../components/ui';
 import { Icon } from '../components/Icon';
-import { fonts } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../lib/theme';
+import { Backdrop } from '../components/Backdrop';
 
 const POINTS = [
   'DOSR-AI is an informational and tracking tool only. It does not provide medical advice, diagnosis, or treatment.',
@@ -27,15 +29,21 @@ export default function DisclaimerScreen() {
   const router = useRouter();
   const [, setAccepted] = usePersistentState<boolean>('disclaimerAccepted', false);
   const viewOnly = useLocalSearchParams<{ view?: string }>().view === '1';
+  const { onboarded, hydrated: onboardedHydrated } = useOnboarded();
 
+  // Route by the account's real state (C4 #12): an account that already finished onboarding (an
+  // email link on a new phone) goes to the app. Unknown yet: '/' lets StartupGate decide.
   const agree = () => {
     haptic('success');
     setAccepted(true);
-    router.replace('/onboarding');
+    router.replace(onboardedHydrated && !onboarded ? '/onboarding' : '/');
   };
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]}>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={styles.root}>
       <View style={styles.head}>
         <DosrLogo size={52} accent={colors.em} />
         <Text style={[styles.title, { color: colors.white }]}>Before you start</Text>
@@ -65,17 +73,18 @@ export default function DisclaimerScreen() {
         )}
       </View>
     </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, paddingHorizontal: 24 },
-  head: { alignItems: 'center', gap: 6, paddingTop: 12, paddingBottom: 14 },
-  title: { fontSize: 23, fontWeight: '800', letterSpacing: -0.5, marginTop: 6, fontFamily: fonts.extrabold },
-  subtitle: { fontSize: 13, textAlign: 'center', fontFamily: fonts.regular },
-  scroll: { gap: 10, paddingBottom: 16 },
-  point: { flexDirection: 'row', gap: 10, borderWidth: 1, borderRadius: 12, padding: 13, alignItems: 'flex-start' },
-  pointText: { flex: 1, fontSize: 12.5, lineHeight: 19, fontFamily: fonts.regular },
-  fine: { fontSize: 11.5, lineHeight: 17, marginTop: 6, fontFamily: fonts.regular },
-  footer: { paddingVertical: 14 },
+  root: { flex: 1, paddingHorizontal: SPACE.xl },
+  head: { alignItems: 'center', gap: SPACE.sm, paddingTop: SPACE.md, paddingBottom: SPACE.md },
+  title: { fontSize: SIZE.xl, letterSpacing: -0.5, marginTop: SPACE.sm, fontFamily: fonts.extrabold },
+  subtitle: { fontSize: SIZE.sm, textAlign: 'center', fontFamily: fonts.regular },
+  scroll: { gap: SPACE.md, paddingBottom: SPACE.lg },
+  point: { flexDirection: 'row', gap: SPACE.md, borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.md, alignItems: 'flex-start' },
+  pointText: { flex: 1, fontSize: SIZE.sm, lineHeight: 19, fontFamily: fonts.regular },
+  fine: { fontSize: SIZE.xs, lineHeight: 17, marginTop: SPACE.sm, fontFamily: fonts.regular },
+  footer: { paddingVertical: SPACE.md },
 });

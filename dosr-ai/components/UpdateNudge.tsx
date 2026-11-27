@@ -22,6 +22,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
+import { useOnAccent } from './nutrition/kit';
 import { CARD_DEPTH } from '../lib/depth';
 import { RADIUS, SCRIM, SIZE, SPACE, fonts, TYPE } from '../lib/theme';
 import { MOTION } from '../lib/motion';
@@ -113,6 +114,7 @@ export function UpdateCard({
   onLater: (() => void) | null;
 }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on an accent fill: white on Crimson (C4 #21)
   const insets = useSafeAreaInsets();
   const block = release.mode === 'block';
 
@@ -243,10 +245,10 @@ export function UpdateCard({
               transform: [{ scale: pressed ? 0.98 : 1 }],
             })}
           >
-            <Text style={{ fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.2 }}>
+            <Text style={{ fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold, color: onAccent, letterSpacing: -0.2 }}>
               Update now
             </Text>
-            <Icon name="arrowR" size={16} color="#000" strokeWidth={2.6} />
+            <Icon name="arrowR" size={16} color={onAccent} strokeWidth={2.6} />
           </Pressable>
 
           {onLater ? (

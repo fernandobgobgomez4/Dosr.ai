@@ -9,12 +9,15 @@ import { Pressable } from '../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeContext';
+import { track } from '../lib/analytics';
+import { authMessage } from '../lib/authErrors';
 import { haptic } from '../lib/haptics';
 import { supabase } from '../lib/supabase';
 import { DosrLogo } from '../components/Brand';
 import { PrimaryButton, TextField } from '../components/ui';
 import { SocialSignIn } from '../components/SocialSignIn';
-import { fonts } from '../lib/theme';
+import { fonts, SIZE, SPACE } from '../lib/theme';
+import { Backdrop } from '../components/Backdrop';
 import { usePersistentState } from '../lib/storage';
 import { usePendingEmail } from '../lib/pendingEmail';
 
@@ -42,17 +45,19 @@ export default function SignIn() {
     setLoading(false);
     if (authError) {
       haptic('error');
+      track('auth', { screen: 'sign_in', method: 'email', result: 'failed' });
       if (/not confirmed/i.test(authError.message)) {
         setUnconfirmed(true);
         setPendingEmail(email.trim());
         setError('Confirm your email first: tap the link we sent you.');
       } else {
-        setError(authError.message);
+        setError(authMessage(authError));
       }
       return;
     }
     // Signing in under the agree line below is the disclaimer acceptance.
     setDisclaimerAccepted(true);
+    track('auth', { screen: 'sign_in', method: 'email', result: 'ok' });
     haptic('success');
     router.replace('/');
   };
@@ -60,7 +65,10 @@ export default function SignIn() {
   const canSubmit = !loading && email.trim().length > 3 && password.length >= 6;
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]}>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={styles.root}>
       {/* The keyboard never covers Sign in (audit 11-18 #6): same wrapper as sign-up. */}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -71,7 +79,7 @@ export default function SignIn() {
           <Text style={[styles.sub, { color: colors.mutedHi }]}>Sign in to your DOSR-AI account.</Text>
         </View>
 
-        <View style={{ gap: 12 }}>
+        <View style={{ gap: SPACE.md }}>
           <SocialSignIn mode="sign-in" />
           <TextField
             label="EMAIL"
@@ -100,9 +108,8 @@ export default function SignIn() {
           {!!error && (
             <Text
               style={{
-                color: '#ef4444',
-                fontSize: 12.5,
-                fontWeight: '600',
+                color: colors.red,
+                fontSize: SIZE.sm,
                 textAlign: 'center',
                 lineHeight: 17,
                 fontFamily: fonts.semibold,
@@ -122,11 +129,11 @@ export default function SignIn() {
             onPress={submit}
             disabled={!canSubmit}
           />
-          <Text style={{ fontSize: 12, lineHeight: 17, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center' }}>
+          <Text style={{ fontSize: SIZE.sm, lineHeight: 17, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center' }}>
             By signing in you agree to the{' '}
             <Text
               onPress={() => router.push('/disclaimer?view=1' as never)}
-              style={{ color: colors.em, fontFamily: fonts.semibold, fontWeight: '600' }}
+              style={{ color: colors.em, fontFamily: fonts.semibold }}
             >
               disclaimer
             </Text>
@@ -147,14 +154,15 @@ export default function SignIn() {
       </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, padding: 24 },
-  body: { flex: 1, justifyContent: 'center', gap: 24 },
-  head: { alignItems: 'center', gap: 8 },
-  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.6, fontFamily: fonts.extrabold },
-  sub: { fontSize: 14, textAlign: 'center', fontFamily: fonts.regular },
-  link: { fontSize: 13, textAlign: 'center', fontWeight: '600', fontFamily: fonts.semibold },
+  root: { flex: 1, padding: SPACE.xl },
+  body: { flex: 1, justifyContent: 'center', gap: SPACE.xl },
+  head: { alignItems: 'center', gap: SPACE.sm },
+  title: { fontSize: SIZE.xl, letterSpacing: -0.6, fontFamily: fonts.extrabold },
+  sub: { fontSize: SIZE.md, textAlign: 'center', fontFamily: fonts.regular },
+  link: { fontSize: SIZE.sm, textAlign: 'center', fontFamily: fonts.semibold },
 });

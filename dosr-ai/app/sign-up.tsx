@@ -31,13 +31,17 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
+import { track } from '../lib/analytics';
+import { authMessage } from '../lib/authErrors';
+import { useOnAccent } from '../components/nutrition/kit';
 import { usePersistentState } from '../lib/storage';
 import { supabase } from '../lib/supabase';
 import { usePendingSignupUserId } from '../lib/onboardingFlag';
 import { useLastAuthLink, usePendingEmail, useConfirmationSentAt } from '../lib/pendingEmail';
 import { getAuthRedirectUri } from '../lib/authDeepLink';
 import { haptic } from '../lib/haptics';
-import { fonts } from '../lib/theme';
+import { ACCENTS, fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
+import { Backdrop } from '../components/Backdrop';
 import { DosrLogo } from '../components/Brand';
 import { clearPendingInviteCode, getPendingInviteCode, normalizeInviteCode, redeemInviteCode } from '../lib/referrals';
 import { SocialSignIn } from '../components/SocialSignIn';
@@ -69,6 +73,7 @@ function Spinner({ size, color }: { size: number; color: string }) {
 
 export default function SignUp() {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on an accent fill: white on Crimson (C4 #21)
   const router = useRouter();
   const [, setDisclaimerAccepted] = usePersistentState<boolean>('disclaimerAccepted', false);
   const [, setPendingSignupUserId] = usePendingSignupUserId();
@@ -122,7 +127,8 @@ export default function SignUp() {
     setBusy(false);
     if (authError) {
       haptic('error');
-      setError(authError.message);
+      track('auth', { screen: 'sign_up', method: 'email', result: 'failed' });
+      setError(authMessage(authError));
       return;
     }
     // An email that already has an account: Supabase answers with a stand-in user that has no
@@ -130,6 +136,7 @@ export default function SignUp() {
     // run onboarding under a fake id and promise an email that never comes (audit 11-18 #1).
     if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
       haptic('error');
+      track('auth', { screen: 'sign_up', method: 'email', result: 'failed' });
       setError('That email already has an account. Sign in instead.');
       return;
     }
@@ -149,6 +156,7 @@ export default function SignUp() {
     setConfirmSentAt(Date.now());
     // Tapping "Agree and create account" is the disclaimer acceptance.
     setDisclaimerAccepted(true);
+    track('auth', { screen: 'sign_up', method: 'email', result: 'ok' });
     haptic('success');
     router.replace('/onboarding');
   };
@@ -166,9 +174,8 @@ export default function SignUp() {
   const IS = { ...fieldStyle(colors), width: '100%' as const };
   const LS = fieldLabel(colors);
   const kicker = {
-    fontSize: 11,
+    fontSize: SIZE.xs,
     color: colors.mutedHi,
-    fontWeight: '600' as const,
     fontFamily: fonts.semibold,
     letterSpacing: 1.1,
     textTransform: 'uppercase' as const,
@@ -183,23 +190,23 @@ export default function SignUp() {
         style={{
           width: '100%',
           backgroundColor: off ? colors.sub : colors.em,
-          paddingVertical: 16,
+          paddingVertical: SPACE.lg,
           minHeight: 52,
-          borderRadius: 13,
+          borderRadius: RADIUS.md,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 8,
+          gap: SPACE.sm,
         }}
       >
         {busy && <Spinner size={14} color={colors.muted} />}
         <Text
+          maxFontSizeMultiplier={TEXT_SCALE_CAP}
           style={{
-            fontSize: 15,
-            fontWeight: '800',
+            fontSize: SIZE.md,
             fontFamily: fonts.extrabold,
             letterSpacing: -0.14,
-            color: off ? colors.muted : '#000',
+            color: off ? colors.muted : onAccent,
           }}
         >
           {busy ? 'One sec…' : label}
@@ -209,12 +216,15 @@ export default function SignUp() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <View style={{ height: 22 }} />
+        <View style={{ height: SPACE.xl }} />
 
         <ScrollView
           style={{ flex: 1 }}
@@ -222,23 +232,22 @@ export default function SignUp() {
           keyboardShouldPersistTaps="handled"
         >
           <View
-            style={{ flex: 1, paddingHorizontal: 22, paddingTop: 22, paddingBottom: 28 }}
+            style={{ flex: 1, paddingHorizontal: SPACE.xl, paddingTop: SPACE.xl, paddingBottom: 28 }}
           >
             {/* Email + password */}
             <>
-                <View style={{ marginBottom: 24, alignItems: 'center' }}>
-                  <View style={{ marginBottom: 14 }}>
+                <View style={{ marginBottom: SPACE.xl, alignItems: 'center' }}>
+                  <View style={{ marginBottom: SPACE.lg }}>
                     <DosrLogo size={56} />
                   </View>
                   <Text style={[kicker, { textAlign: 'center' }]}>Welcome</Text>
                   <Text
                     style={{
-                      fontSize: 28,
-                      fontWeight: '800',
+                      fontSize: SIZE.xxl,
                       fontFamily: fonts.extrabold,
                       color: colors.white,
                       letterSpacing: -0.84,
-                      marginTop: 4,
+                      marginTop: SPACE.xs,
                       textAlign: 'center',
                     }}
                   >
@@ -246,10 +255,10 @@ export default function SignUp() {
                   </Text>
                   <Text
                     style={{
-                      fontSize: 13,
+                      fontSize: SIZE.sm,
                       color: colors.mutedHi,
                       fontFamily: fonts.regular,
-                      marginTop: 8,
+                      marginTop: SPACE.sm,
                       lineHeight: 19.5,
                       maxWidth: 300,
                       textAlign: 'center',
@@ -259,7 +268,7 @@ export default function SignUp() {
                   </Text>
                 </View>
 
-                <View style={{ marginBottom: 18 }}>
+                <View style={{ marginBottom: SPACE.lg }}>
                   <SocialSignIn mode="sign-up" onSignedIn={redeemAfterSocial} />
                 </View>
 
@@ -278,7 +287,7 @@ export default function SignUp() {
                   style={IS}
                 />
 
-                <View style={{ marginTop: 16 }}>
+                <View style={{ marginTop: SPACE.lg }}>
                   <Text style={LS}>Password</Text>
                   <AppTextInput
                     maxLength={128}
@@ -295,10 +304,10 @@ export default function SignUp() {
                   />
                   <Text
                     style={{
-                      fontSize: 10.5,
-                      color: password.length > 0 && !passwordOk ? '#fbbf24' : colors.mutedHi,
+                      fontSize: SIZE.xs,
+                      color: password.length > 0 && !passwordOk ? ACCENTS.amber.hi : colors.mutedHi,
                       fontFamily: fonts.regular,
-                      marginTop: 6,
+                      marginTop: SPACE.sm,
                     }}
                   >
                     At least 6 characters.
@@ -307,7 +316,7 @@ export default function SignUp() {
 
                 {/* Friend's invite code — optional, hidden behind a link so the screen stays one step. */}
                 {inviteOpen ? (
-                  <View style={{ marginTop: 16 }}>
+                  <View style={{ marginTop: SPACE.lg }}>
                     <Text style={LS}>Invite code (optional)</Text>
                     <AppTextInput
                       maxLength={8}
@@ -325,10 +334,10 @@ export default function SignUp() {
                     />
                     <Text
                       style={{
-                        fontSize: 10.5,
-                        color: inviteBad ? '#fbbf24' : colors.mutedHi,
+                        fontSize: SIZE.xs,
+                        color: inviteBad ? ACCENTS.amber.hi : colors.mutedHi,
                         fontFamily: fonts.regular,
-                        marginTop: 6,
+                        marginTop: SPACE.sm,
                       }}
                     >
                       {inviteBad
@@ -339,18 +348,17 @@ export default function SignUp() {
                     </Text>
                   </View>
                 ) : (
-                  <Pressable onPress={() => setInviteOpen(true)} feel="dim" hitSlop={8} accessibilityRole="button" style={{ marginTop: 14, alignSelf: 'flex-start' }}>
-                    <Text style={{ fontSize: 12.5, fontFamily: fonts.semibold, fontWeight: '600', color: colors.em }}>Have an invite code?</Text>
+                  <Pressable onPress={() => setInviteOpen(true)} feel="dim" hitSlop={8} accessibilityRole="button" style={{ marginTop: SPACE.lg, alignSelf: 'flex-start' }}>
+                    <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.em }}>Have an invite code?</Text>
                   </Pressable>
                 )}
 
                 {!!error && (
                   <Text
                     style={{
-                      color: '#ef4444',
-                      fontSize: 12.5,
-                      fontWeight: '600',
-                      marginTop: 14,
+                      color: colors.red,
+                      fontSize: SIZE.sm,
+                      marginTop: SPACE.lg,
                       lineHeight: 17,
                       fontFamily: fonts.semibold,
                     }}
@@ -359,14 +367,14 @@ export default function SignUp() {
                   </Text>
                 )}
 
-                <View style={{ marginTop: 22 }}>
+                <View style={{ marginTop: SPACE.xl }}>
                   {primary('Agree and create account', createAccount, !accountReady)}
                 </View>
 
                 <Text
                   style={{
-                    marginTop: 14,
-                    fontSize: 12,
+                    marginTop: SPACE.lg,
+                    fontSize: SIZE.sm,
                     lineHeight: 17,
                     color: colors.mutedHi,
                     fontFamily: fonts.regular,
@@ -377,7 +385,7 @@ export default function SignUp() {
                   professional before changing anything you take.{' '}
                   <Text
                     onPress={() => router.push('/disclaimer?view=1' as never)}
-                    style={{ color: colors.em, fontFamily: fonts.semibold, fontWeight: '600' }}
+                    style={{ color: colors.em, fontFamily: fonts.semibold }}
                   >
                     Read the full disclaimer
                   </Text>
@@ -386,14 +394,13 @@ export default function SignUp() {
                 <Pressable
                   onPress={() => router.replace('/sign-in')}
                   hitSlop={6}
-                  style={{ marginTop: 16, paddingVertical: 12, minHeight: 44, justifyContent: 'center' }}
+                  style={{ marginTop: SPACE.lg, paddingVertical: SPACE.md, minHeight: 44, justifyContent: 'center' }}
                 >
                   <Text
                     style={{
                       textAlign: 'center',
                       color: colors.mutedHi,
-                      fontSize: 13,
-                      fontWeight: '600',
+                      fontSize: SIZE.sm,
                       fontFamily: fonts.semibold,
                     }}
                   >
@@ -405,5 +412,6 @@ export default function SignUp() {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+    </View>
   );
 }

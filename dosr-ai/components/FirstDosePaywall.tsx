@@ -1,8 +1,8 @@
 // FirstDosePaywall — the Pro sheet a user sees once, right after their first
 // logged dose (lib/useFirstDosePaywall.ts). Designed in docs/labs/pro-lab
-// (phone A, "Personal"); the shipped components/Paywall.tsx stays the sheet
-// every lock opens, and this one shares its purchase logic
-// (lib/usePaywallPurchase.ts), plan cards and legal links, so the 3.1.2
+// (phone A, "Personal"). Since 10-28 it is the one sheet every lock opens; it uses the
+// shared purchase logic (lib/usePaywallPurchase.ts) and components/Paywall.tsx's plan cards
+// and legal links, so the 3.1.2
 // surface — subscription titles, billing period, price per period, Terms and
 // Privacy pinned on screen — is the same on both.
 //
@@ -34,6 +34,9 @@ import { Bounce } from './Bounce';
 import { Icon, type IconName } from './Icon';
 import { PlanOption, PlanSkeleton, PRIVACY_URL, TERMS_URL } from './Paywall';
 import { useTheme } from '../lib/ThemeContext';
+import { useOnAccent } from './nutrition/kit';
+import { useOpenMount } from '../lib/useOpenMount';
+import { track } from '../lib/analytics';
 import { CARD_DEPTH } from '../lib/depth';
 import { ACCENTS, fonts, MACRO, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { Backdrop } from './Backdrop';
@@ -102,7 +105,12 @@ const siteLabel = (siteId: string | undefined) => {
   return s ? s.name.replace(/\s*\(.*\)$/, '').toUpperCase() : '';
 };
 
-export default function FirstDosePaywall({
+// Mounted only while open (lib/useOpenMount, C4 #24): closed, none of the sheet's data work runs.
+export default function FirstDosePaywall(props: { visible: boolean; onClose: () => void }) {
+  return useOpenMount(props.visible) ? <FirstDosePaywallSheet {...props} /> : null;
+}
+
+function FirstDosePaywallSheet({
   visible,
   onClose,
 }: {
@@ -110,6 +118,7 @@ export default function FirstDosePaywall({
   onClose: () => void;
 }) {
   const { colors, accentKey, themeKey } = useTheme();
+  const onAccent = useOnAccent(); // ink on an accent fill: white on Crimson (C4 #21)
   const light = themeKey === 'light';
   const tone = useTone(colors, light);
   const { doses } = useAppData();
@@ -160,8 +169,9 @@ export default function FirstDosePaywall({
   // ("no payment due now"), the reminder promise, then this sheet. Only for an
   // account that can still get the free trial; everyone else lands on step 3.
   const hasTrial = pw.trialLikely;
-  const [step, setStep] = useState(2);
-  const [stepped, setStepped] = useState(false);
+  // Mounted per open (C4 #24), so it starts where the effect below would settle: no first-frame flash.
+  const [step, setStep] = useState(hasTrial ? 0 : 2);
+  const [stepped, setStepped] = useState(hasTrial);
   const moved = useRef(false);
   useEffect(() => {
     if (!visible) {
@@ -193,6 +203,7 @@ export default function FirstDosePaywall({
         setNotifOk(ok);
       })();
     }
+    track('paywall_step', { step: Math.min(2, step + 1) });
     setStep((n) => Math.min(2, n + 1));
   };
   const days = pw.introDays ?? 7;
@@ -656,7 +667,7 @@ export default function FirstDosePaywall({
                     fontSize: SIZE.md,
                     fontFamily: fonts.extrabold,
                     letterSpacing: -0.2,
-                    color: pw.purchaseDisabled ? colors.muted : '#04110b',
+                    color: pw.purchaseDisabled ? colors.muted : onAccent,
                     textAlign: 'center',
                   }}
                 >
@@ -745,7 +756,7 @@ function useTone(colors: Colors, light: boolean): Tone {
   };
 }
 
-// Header for the trial flow: back (steps 2-3), "DOSR Pro", close; thin progress.
+// Header for the trial flow: back (steps 2-3), "DOSR-AI Pro", close; thin progress.
 function TrialHeader({ colors, tone, step, onBack, onClose }: { colors: Colors; tone: Tone; step: number; onBack: () => void; onClose: () => void }) {
   const circle = { width: 34, height: 34, borderRadius: RADIUS.pill, backgroundColor: tone.chip, alignItems: 'center' as const, justifyContent: 'center' as const };
   return (
@@ -758,7 +769,7 @@ function TrialHeader({ colors, tone, step, onBack, onClose }: { colors: Colors; 
             </Pressable>
           )}
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: tone.title, letterSpacing: -0.1 }}>
-            DOSR <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em }}>Pro</Text>
+            DOSR-AI <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em }}>Pro</Text>
           </Text>
         </View>
         <Pressable onPress={onClose} hitSlop={16} accessibilityLabel="Close" style={circle}>
@@ -785,6 +796,7 @@ function StepTitle({ tone, colors, eyebrow, title, lead, enter }: { tone: Tone; 
 }
 
 function CtaFoot({ colors, tone, label, note, onPress, disabled, busy, children }: { colors: Colors; tone: Tone; label: string; note?: string; onPress: () => void; disabled?: boolean; busy?: boolean; children?: React.ReactNode }) {
+  const onAccent = useOnAccent(); // ink on an accent fill: white on Crimson (C4 #21)
   return (
     <View style={{ paddingHorizontal: SPACE.xl, paddingTop: SPACE.md, paddingBottom: SPACE.sm, gap: SPACE.md }}>
       <Bounce
@@ -805,7 +817,7 @@ function CtaFoot({ colors, tone, label, note, onPress, disabled, busy, children 
       >
         {busy && <ShutterLoader size={16} />}
         {/* own geometry: one line in a fixed 56pt button, and the label can carry the price, so it never shrinks */}
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 16, fontFamily: fonts.bold, letterSpacing: -0.2, color: disabled ? tone.quiet : '#04110b' }}>{label}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 16, fontFamily: fonts.bold, letterSpacing: -0.2, color: disabled ? tone.quiet : onAccent }}>{label}</Text>
       </Bounce>
       {!!note && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, color: tone.quiet, textAlign: 'center' }}>{note}</Text>}
       {children}
@@ -1163,6 +1175,7 @@ function TrialReminderStep({ colors, tone, light, enter, days, onNext }: { color
 
 // One plan: radio, name, price line, and annual's savings as its only accent.
 function PlanCard({ colors, tone, title, line, save, selected, onPress }: { colors: Colors; tone: Tone; title: string; line: string; save?: string; selected: boolean; onPress: () => void }) {
+  const onAccent = useOnAccent(); // ink on an accent fill: white on Crimson (C4 #21)
   return (
     <Bounce
       onPress={onPress}
@@ -1192,7 +1205,7 @@ function PlanCard({ colors, tone, title, line, save, selected, onPress }: { colo
           justifyContent: 'center',
         }}
       >
-        {selected && <Icon name="check" size={12} color="#04110b" strokeWidth={3} />}
+        {selected && <Icon name="check" size={12} color={onAccent} strokeWidth={3} />}
       </View>
       <View style={{ flex: 1 }}>
         {/* Plan name: up the ladder (16 to 18), never down. */}

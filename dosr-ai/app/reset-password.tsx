@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
-import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { supabase } from '../lib/supabase';
+import { authMessage } from '../lib/authErrors';
 import { useSession } from '../lib/SessionContext';
 import { DosrLogo } from '../components/Brand';
 import { PrimaryButton, TextField } from '../components/ui';
-import { fonts } from '../lib/theme';
+import { ACCENTS, fonts, SIZE, SPACE } from '../lib/theme';
+import { Backdrop } from '../components/Backdrop';
 
 export default function ResetPassword() {
   const { colors } = useTheme();
@@ -32,7 +34,7 @@ export default function ResetPassword() {
     setLoading(false);
     if (authError) {
       haptic('error');
-      setError(authError.message);
+      setError(authMessage(authError, 'reset'));
       return;
     }
     haptic('success');
@@ -41,7 +43,13 @@ export default function ResetPassword() {
   };
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]}>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={styles.root}>
+      {/* The keyboard never covers the button (C4 #4): the same wrapper as sign-in. */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <Pressable style={styles.body} onPress={() => Keyboard.dismiss()}>
         <View style={styles.head}>
           <DosrLogo size={56} accent={colors.em} />
@@ -51,7 +59,7 @@ export default function ResetPassword() {
           </Text>
         </View>
 
-        <View style={{ gap: 12 }}>
+        <View style={{ gap: SPACE.md }}>
           <TextField
             label="NEW PASSWORD"
             value={password}
@@ -74,12 +82,14 @@ export default function ResetPassword() {
             autoComplete="new-password"
             autoCapitalize="none"
             autoCorrect={false}
+            returnKeyType="go"
+            onSubmitEditing={() => canSubmit && void submit()}
           />
           {confirm.length > 0 && !confirmOk && (
-            <Text style={styles.warnText}>Passwords don't match.</Text>
+            <Text style={styles.warnText}>Passwords don&apos;t match.</Text>
           )}
           {!!error && (
-            <Text style={styles.errorText}>{error}</Text>
+            <Text style={[styles.errorText, { color: colors.red }]}>{error}</Text>
           )}
           <PrimaryButton
             label={loading ? 'Saving…' : 'Set password'}
@@ -89,31 +99,31 @@ export default function ResetPassword() {
           />
         </View>
       </Pressable>
+      </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, padding: 24 },
-  body: { flex: 1, justifyContent: 'center', gap: 24 },
-  head: { alignItems: 'center', gap: 8 },
-  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.6, fontFamily: fonts.extrabold },
-  sub: { fontSize: 14, textAlign: 'center', fontFamily: fonts.regular },
+  root: { flex: 1, padding: SPACE.xl },
+  body: { flex: 1, justifyContent: 'center', gap: SPACE.xl },
+  head: { alignItems: 'center', gap: SPACE.sm },
+  title: { fontSize: SIZE.xl, letterSpacing: -0.6, fontFamily: fonts.extrabold },
+  sub: { fontSize: SIZE.md, textAlign: 'center', fontFamily: fonts.regular },
   warnText: {
-    color: '#fbbf24',
-    fontSize: 12.5,
-    fontWeight: '600',
+    color: ACCENTS.amber.hi,
+    fontSize: SIZE.sm,
     textAlign: 'center',
     lineHeight: 17,
     fontFamily: fonts.semibold,
   },
   errorText: {
-    color: '#ef4444',
-    fontSize: 12.5,
-    fontWeight: '600',
+    fontSize: SIZE.sm,
     textAlign: 'center',
     lineHeight: 17,
     fontFamily: fonts.semibold,
   },
-  link: { fontSize: 13, textAlign: 'center', fontWeight: '600', fontFamily: fonts.semibold },
+  link: { fontSize: SIZE.sm, textAlign: 'center', fontFamily: fonts.semibold },
 });

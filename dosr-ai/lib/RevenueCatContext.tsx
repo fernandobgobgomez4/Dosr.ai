@@ -98,8 +98,8 @@ function mapPurchaseError(e: unknown): {
   return { reason: 'unknown', message: msg || 'Something went wrong. Please try again.' };
 }
 
-// Which paywall the root renders. 'default' is components/Paywall.tsx, the
-// shipped sheet every lock opens. 'first-dose' is components/FirstDosePaywall.tsx,
+// Which variant the root's one sheet (components/FirstDosePaywall.tsx, since 10-28) opens in.
+// 'default' is every lock. 'first-dose' is components/FirstDosePaywall.tsx,
 // shown once, right after a user's first logged dose (lib/useFirstDosePaywall.ts);
 // it is built around that entry, so it only makes sense from that moment.
 // 'onboarding' is the same sheet with the user's own plan as step 1, shown once
@@ -137,14 +137,19 @@ type RevenueCatValue = {
   /** Never opens for a Pro user; `preview` (Settings' dev buttons) opens it anyway. */
   presentPaywall: (variant?: PaywallVariant, opts?: { preview?: boolean }) => void;
   dismissPaywall: () => void;
-  // The post-purchase screens (components/ProWelcome.tsx), presented by the
-  // root when the entitlement flips to Pro while a paywall is open.
+  // The post-purchase screens (components/ProWelcome.tsx). A paywall's purchase or restore
+  // calls armWelcome(); it opens the moment the entitlement is active, whichever of the two
+  // lands first (C4 #22). presentWelcome opens it now (Settings' preview).
   welcomeVisible: boolean;
   presentWelcome: () => void;
+  armWelcome: () => void;
   dismissWelcome: () => void;
 };
 
 const RevenueCatContext = createContext<RevenueCatValue | null>(null);
+
+// How long a purchase's arm waits for the entitlement to land (C4 #22).
+const WELCOME_ARM_MS = 2 * 60 * 1000;
 
 function computeIsPaid(info: CustomerInfo | null): boolean {
   return !!info?.entitlements.active[ENTITLEMENT_ID];
@@ -164,6 +169,16 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   const [welcomeVisible, setWelcomeVisible] = useState(false);
   const presentWelcome = useCallback(() => setWelcomeVisible(true), []);
   const dismissWelcome = useCallback(() => setWelcomeVisible(false), []);
+  // Armed by a paywall that just bought or restored (C4 #22). The arm is the time it was set
+  // (0 = none) and lapses after WELCOME_ARM_MS, on sign-out or an account switch, so a later Pro
+  // arrival can't open "You're set". An account already Pro when it's armed is never armed.
+  // silenceClose is one-shot: only the close that comes with this purchase skips paywall_closed.
+  const [welcomeArmedAt, setWelcomeArmedAt] = useState(0);
+  const silenceCloseRef = useRef(false);
+  const disarmWelcome = useCallback(() => {
+    silenceCloseRef.current = false;
+    setWelcomeArmedAt(0);
+  }, []);
   // State, not a ref: the identify effect below has to WAIT for configure(),
   // and a ref mutation triggers no re-render, so a ref would let that effect
   // skip once and never retry.
@@ -176,6 +191,20 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     isPaidRef.current = computeIsPaid(customerInfo);
   }, [customerInfo]);
+  // Callers arm in the same tick the purchase's customer info is set, before this provider's
+  // isPaidRef effect has run, so isPaidRef still says whether they were Pro BEFORE it.
+  const armWelcome = useCallback(() => {
+    if (isPaidRef.current) return;
+    silenceCloseRef.current = true;
+    setWelcomeArmedAt(Date.now());
+  }, []);
+  useEffect(() => {
+    if (!welcomeArmedAt) return;
+    const t = setTimeout(disarmWelcome, WELCOME_ARM_MS - (Date.now() - welcomeArmedAt));
+    return () => clearTimeout(t);
+  }, [welcomeArmedAt, disarmWelcome]);
+  // Sign-out or another account: whatever was armed belonged to the last one.
+  useEffect(() => disarmWelcome(), [userId, disarmWelcome]);
   const presentPaywall = useCallback((variant: PaywallVariant = 'default', opts?: { preview?: boolean }) => {
     if (isPaidRef.current && !opts?.preview) return;
     setPaywallVariant(variant);
@@ -184,8 +213,17 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   }, []);
   const dismissPaywall = useCallback(() => {
     setPaywallVisible(false);
-    track('paywall_closed');
+    if (silenceCloseRef.current) silenceCloseRef.current = false;
+    else track('paywall_closed');
   }, []);
+  // Order-proof (C4 #22): the purchase's customer info and the sheet's close can land in either
+  // order or in one batched render; the welcome only needs a fresh arm and "Pro".
+  useEffect(() => {
+    if (!welcomeArmedAt || !computeIsPaid(customerInfo)) return;
+    const fresh = Date.now() - welcomeArmedAt < WELCOME_ARM_MS;
+    disarmWelcome();
+    if (fresh) setWelcomeVisible(true);
+  }, [welcomeArmedAt, customerInfo, disarmWelcome]);
 
   // ── Configure the SDK once, then fetch offerings + subscribe to updates.
   // Customer info is NOT fetched here — the identify effect below owns it, so
@@ -420,6 +458,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
       dismissPaywall,
       welcomeVisible,
       presentWelcome,
+      armWelcome,
       dismissWelcome,
     }),
     [
@@ -437,6 +476,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
       dismissPaywall,
       welcomeVisible,
       presentWelcome,
+      armWelcome,
       dismissWelcome,
     ],
   );

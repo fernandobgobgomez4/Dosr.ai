@@ -17,6 +17,10 @@ import { useWinFeedback } from '../../components/winFeedback';
 import { useProfile } from '../../lib/profile';
 import { useOnboardingPaywall } from '../../lib/useOnboardingPaywall';
 import { SHUTTER_LIFETIME } from '../../components/ShutterToast';
+import { usePersistentState } from '../../lib/storage';
+import { scopedKey, useLocalUserId } from '../../lib/localUserId';
+import { confirm } from '../../lib/dialogs';
+import { LeaveSetup } from '../../components/nutrition/onboarding/Frame';
 import { initialAnswers, demographicsOf, planOf, redoAnswers, useNutritionOnboarded, useSavedAnswers, type Answers } from '../../components/nutrition/onboarding/state';
 import { BodyStep, GoalStep, Start, Voice } from '../../components/nutrition/onboarding/StepsAbout';
 import { AnythingStep, MealsStep, PantryStep, TrainingStep, WaterStep, YourPlan } from '../../components/nutrition/onboarding/StepsLife';
@@ -52,6 +56,50 @@ export default function NutritionOnboarding() {
   }, [saved, demographics, unitSystem, n.plan, water.plan, profile]);
   const [history, setHistory] = useState<Step[]>(['start']);
   const step = history[history.length - 1];
+
+  // ── Draft (C4 #17), the way onboarding keeps one ────────────────────────────
+  // The answers and the steps walked live on disk per local user, so an app kill or a call
+  // doesn't throw 8 steps away. Restored once, on the first hydrated render; written once
+  // they've moved past Start or touched an answer; cleared on "Looks right. Start" and on a confirmed X.
+  // A draft older than a day is dropped: weeks-old answers would override the current profile.
+  type Draft = { a: Answers; history: Step[]; at?: number };
+  const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
+  const { userId: localId, hydrated: localIdHydrated } = useLocalUserId();
+  const [draft, setDraft, draftHydrated0] = usePersistentState<Draft | null>(scopedKey('nutritionOnboardingDraft', localId), null);
+  const draftHydrated = draftHydrated0 && localIdHydrated;
+  const restored = useRef(false);
+  const finished = useRef(false);
+  useEffect(() => {
+    if (!draftHydrated || restored.current) return;
+    restored.current = true;
+    if (!draft?.a || !draft.history?.length) return;
+    if (!draft.at || Date.now() - draft.at > DRAFT_TTL_MS) {
+      setDraft(null);
+      return;
+    }
+    touched.current = true;
+    setA(draft.a);
+    setHistory(draft.history);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on hydrate
+  }, [draftHydrated]);
+  useEffect(() => {
+    if (!restored.current || finished.current || (!touched.current && history.length <= 1)) return;
+    setDraft({ a, history, at: Date.now() });
+  }, [a, history, setDraft]);
+
+  // X: past step 2 it asks first, since it throws the answers away (draft included).
+  const leaveSetup = React.useCallback(
+    (frameStep: number) => {
+      const leave = () => {
+        finished.current = true;
+        setDraft(null);
+        router.back();
+      };
+      if (frameStep <= 2) return leave();
+      confirm({ title: 'Leave setup?', icon: 'x', lose: ['Your answers so far'], action: 'Leave setup', onConfirm: leave });
+    },
+    [router, setDraft],
+  );
 
   const go = (s: Step) => setHistory((h) => [...h, s]);
   const back = () => {
@@ -105,6 +153,8 @@ export default function NutritionOnboarding() {
       if (food && !kitchen.pantry.some((i) => i.foodId === food.id)) kitchen.addToPantry(food);
     }
     setSaved(a);
+    finished.current = true;
+    setDraft(null);
     setDone(true);
     win.small({ title: 'Your plan is set', icon: 'check' });
     // Back to Today, closing anything stacked on it (Goals, when the walkthrough was opened from there).
@@ -115,6 +165,9 @@ export default function NutritionOnboarding() {
   };
 
   const props = { a, set, next, back };
+  return <LeaveSetup.Provider value={leaveSetup}>{screen()}</LeaveSetup.Provider>;
+
+  function screen() {
   switch (step) {
     case 'start':
       return <Start onTalk={() => go('voice')} onQuestions={() => go('goal')} onClose={() => router.back()} />;
@@ -136,5 +189,6 @@ export default function NutritionOnboarding() {
       return <AnythingStep {...props} />;
     case 'plan':
       return <YourPlan {...props} onStart={start} onAdjust={() => setHistory(['start', 'goal'])} />;
+  }
   }
 }

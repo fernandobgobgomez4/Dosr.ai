@@ -11,7 +11,7 @@ import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Pressable } from '../../Pressable';
 import { DatePickerField } from '../../DatePickerField';
-import { A, BOLD, Btn, Chip, Chips, CornerBtn, IconBtn, MONO, NoteBox, OptionCard, Seg, Tag, useKit } from '../kit';
+import { A, BOLD, Btn, Chip, Chips, CornerBtn, IconBtn, MONO, NoteBox, OptionCard, Seg, useKit } from '../kit';
 import { RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../../lib/theme';
 import { STICKERS } from '../plate';
 import { haptic } from '../../../lib/haptics';
@@ -79,7 +79,6 @@ export function Start({ onTalk, onQuestions, onClose }: { onTalk: () => void; on
                 <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Just talk it through</Text>
                 <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Say it in your own words. It stays with your plan.</Text>
               </View>
-              <Tag text="Pro" />
             </Pressable>
           )}
           <Btn label="Answer a few questions" onPress={onQuestions} size="xl" style={{ height: 52 }} />
@@ -215,6 +214,8 @@ const GOALS: { id: Goal; l: string; sub: string }[] = [
 export function GoalStep({ a, set, next, back }: StepProps) {
   const k = useKit();
   const [picking, setPicking] = useState(false);
+  // "Say it" dictates into the goal note, after anything typed, like Anything else (C4 #16).
+  const voice = useDictation((t) => set((x) => ({ ...x, goalText: t.slice(0, 1000) })));
   const unit = a.units === 'metric' ? 'kg' : 'lb';
   const weightBox = (label: string, value: string, onChange: (v: string) => void) => (
     <View style={{ flex: 1, gap: SPACE.sm }}>
@@ -232,7 +233,7 @@ export function GoalStep({ a, set, next, back }: StepProps) {
         {GOALS.map((g) => (
           <OptionCard key={g.id} title={g.l} sub={g.sub} on={a.goal === g.id} onPress={() => set((x) => ({ ...x, goal: g.id }))}>
             {g.id === 'other' && a.goal === 'other' && (
-              <NoteBox minHeight={84} corner={<CornerBtn label="Say it" onPress={() => undefined}><MicIcon color={k.white} size={16} /></CornerBtn>}>
+              <NoteBox minHeight={84} corner={voiceReady() ? <CornerBtn label={voice.listening ? 'Stop listening' : 'Say it'} onPress={() => (voice.listening ? voice.stop() : void voice.start(a.goalText))}><MicIcon color={voice.listening ? k.accent : k.white} size={16} /></CornerBtn> : undefined}>
                 <AppTextInput
                   maxLength={1000}
                   value={a.goalText}
@@ -244,6 +245,7 @@ export function GoalStep({ a, set, next, back }: StepProps) {
                 />
               </NoteBox>
             )}
+            {g.id === 'other' && a.goal === 'other' && <VoiceStatus listening={voice.listening} error={voice.error} />}
           </OptionCard>
         ))}
         <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.xs }}>

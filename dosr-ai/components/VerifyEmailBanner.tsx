@@ -92,7 +92,7 @@ export function VerifyEmailBanner() {
             letterSpacing: -0.13,
           }}
         >
-          {session ? 'Verify your email' : 'Confirm your email'}
+          Confirm your email
         </Text>
         <Text
           style={{
@@ -178,6 +178,8 @@ export function VerifyEmailBanner() {
           setDismissed(true);
         }}
         hitSlop={6}
+        accessibilityRole="button"
+        accessibilityLabel="Dismiss"
         style={{
           width: 36,
           height: 36,
@@ -193,9 +195,9 @@ export function VerifyEmailBanner() {
   );
 
   const shell = {
-    backgroundColor: 'rgba(251,191,36,0.10)',
+    backgroundColor: ACCENTS.amber.dim,
     borderWidth: 1,
-    borderColor: 'rgba(251,191,36,0.32)',
+    borderColor: ACCENTS.amber.line,
     borderRadius: RADIUS.md,
     paddingVertical: SPACE.md,
     paddingHorizontal: SPACE.md,

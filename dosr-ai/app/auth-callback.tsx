@@ -14,7 +14,8 @@ import { useTheme } from '../lib/ThemeContext';
 import { useSession } from '../lib/SessionContext';
 import { useLastAuthLink, usePendingEmail } from '../lib/pendingEmail';
 import { DosrLogo } from '../components/Brand';
-import { fonts } from '../lib/theme';
+import { fonts, SIZE, SPACE } from '../lib/theme';
+import { Backdrop } from '../components/Backdrop';
 
 // Give createSessionFromUrl plenty of room to finish. If nothing arrives
 // by then the link is almost certainly expired/invalid.
@@ -91,7 +92,10 @@ export default function AuthCallback() {
   }, [linkFailed]);
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]}>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={styles.root}>
       <View style={styles.center}>
         <DosrLogo size={56} accent={colors.em} />
         {/* `!session` guards the timeout: this branch outranks showConfirmed,
@@ -122,7 +126,7 @@ export default function AuthCallback() {
           <>
             <Text style={[styles.title, { color: colors.white }]}>You&apos;re confirmed</Text>
             <Text style={[styles.sub, { color: colors.mutedHi }]}>
-              Your data is synced to your account now.
+              Backing up your logs now.
             </Text>
           </>
         ) : (
@@ -130,13 +134,14 @@ export default function AuthCallback() {
         )}
       </View>
     </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, padding: 24 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  title: { fontSize: 22, fontWeight: '800', letterSpacing: -0.6, fontFamily: fonts.extrabold },
-  sub: { fontSize: 14, textAlign: 'center', maxWidth: 320, fontFamily: fonts.regular },
-  link: { fontSize: 13, textAlign: 'center', fontWeight: '600', marginTop: 8, fontFamily: fonts.semibold },
+  root: { flex: 1, padding: SPACE.xl },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACE.md },
+  title: { fontSize: SIZE.xl, letterSpacing: -0.6, fontFamily: fonts.extrabold },
+  sub: { fontSize: SIZE.md, textAlign: 'center', maxWidth: 320, fontFamily: fonts.regular },
+  link: { fontSize: SIZE.sm, textAlign: 'center', marginTop: SPACE.sm, fontFamily: fonts.semibold },
 });

@@ -45,6 +45,8 @@ import ShareCard from './ShareCard';
 import { SyringeStrip, useLastDraw } from './SyringeBody';
 import { AccentDot } from './AccentDot';
 import { useTheme } from '../lib/ThemeContext';
+import { A, useOnAccent } from './nutrition/kit';
+import { useOpenMount } from '../lib/useOpenMount';
 import { CARD_DEPTH, heroGlow } from '../lib/depth';
 import { ACCENTS, SIZE, THEMES, fonts, type AccentKey, type ThemeKey } from '../lib/theme';
 import { Backdrop } from './Backdrop';
@@ -79,7 +81,8 @@ function useLabScale() {
 
 // What just opened, with where it lives. Every line is a shipped gate.
 const UNLOCKED: [string, string, IconName][] = [
-  ['Coach · unlimited', 'MORE › COACH · DAILY LIMIT REMOVED', 'comment'],
+  // Pro's real cap: 100 a day (coach-reply PRO_COACH_DAILY_LIMIT, the paywall's own line) (C4 #19).
+  ['Coach · 100 a day', 'MORE › COACH · UP FROM 3 A DAY', 'comment'],
   ['History · all of it', 'EVERY ENTRY, FROM #1 ON', 'clock'],
   ['Stacks & bloodwork · unlimited', 'STACKS · LIBRARY · LABS', 'flask'],
   ['Export', 'PROFILE › EXPORT · CSV & JSON', 'upload'],
@@ -101,9 +104,15 @@ function time12(hhmm: string | undefined): string {
 }
 const stripRoute = (name: string) => name.replace(/\s*\(.*\)$/, '');
 
-export default function ProWelcome({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+// Mounted only while open (lib/useOpenMount, C4 #24): closed, none of the welcome's data work runs.
+export default function ProWelcome(props: { visible: boolean; onClose: () => void }) {
+  return useOpenMount(props.visible) ? <ProWelcomeScreens {...props} /> : null;
+}
+
+function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const { colors, accentKey, setAccentKey, themeKey, setThemeKey } = useTheme();
+  const onAccent = useOnAccent(); // ink on an accent fill: white on Crimson (C4 #21)
   const { doses, nickname, siteLogs, restPeriods, demographics, unitSystem } = useAppData();
   const { customerInfo, offerings } = useRevenueCat();
   const reduced = useReducedMotion();
@@ -136,11 +145,19 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
-  // Entry #1: the newest dose.
+  // Entry #1: their first dose ever, the oldest (the same reducer as FirstDosePaywall), so
+  // someone who upgrades months in never sees their latest dose called #1 (C4 #20).
   const entry = useMemo(
+    () => (doses.length ? doses.reduce((a, b) => (((b.date || '').localeCompare(a.date || '') || b.id - a.id) < 0 ? b : a)) : null),
+    [doses],
+  );
+  // Tomorrow and the rotation follow what they dose NOW: the newest entry (unchanged).
+  const latest = useMemo(
     () => (doses.length ? doses.reduce((a, b) => (b.id > a.id ? b : a)) : null),
     [doses],
   );
+  const latestSite = latest?.site ? INJECTION_SITES.find((s) => s.id === latest.site) : null;
+  const latestLine = latest ? `${latest.amount ?? ''} ${latest.unit ?? ''}`.trim() : '';
   const doseLine = entry ? `${entry.amount ?? ''} ${entry.unit ?? ''}`.trim() : '';
   const previewEntry = useMemo(() => (entry ? { peptide: entry.peptide, dose: doseLine } : null), [entry, doseLine]);
   const pick = useCallback((key: AccentKey) => {
@@ -175,11 +192,11 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
   const statuses = useMemo(() => allSiteStatuses(siteLogs, restPeriods), [siteLogs, restPeriods]);
   // The rotation on offer: the entry's route, six sites in turn. Once saved,
   // Log Dose suggests from it and "next" below follows it.
-  const proposed = useMemo(() => defaultRotation(entry?.route ?? entrySite?.route), [entry?.route, entrySite?.route]);
+  const proposed = useMemo(() => defaultRotation(latest?.route ?? latestSite?.route), [latest?.route, latestSite?.route]);
   const rotationList = useMemo(() => (rotation ? rotationSites(rotation) : null), [rotation]);
   const next = useMemo(
-    () => (rotationList ? rotationNext(rotationList, siteLogs) : nextSite(INJECTION_SITES, statuses, entry?.peptide)),
-    [rotationList, siteLogs, statuses, entry?.peptide],
+    () => (rotationList ? rotationNext(rotationList, siteLogs) : nextSite(INJECTION_SITES, statuses, latest?.peptide)),
+    [rotationList, siteLogs, statuses, latest?.peptide],
   );
   const plan = useMemo(() => rotationPlan(proposed, siteLogs, 6), [proposed, siteLogs]);
   const restDays = (() => {
@@ -362,7 +379,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                             }}
                             style={{ paddingVertical: 6 * k, paddingHorizontal: 10 * k, borderRadius: 7 * k, backgroundColor: on ? colors.em : 'transparent' }}
                           >
-                            <Text style={{ fontSize: 11.5 * k, fontWeight: '700', fontFamily: fonts.bold, color: on ? '#04110b' : colors.mutedHi }}>
+                            <Text style={{ fontSize: 11.5 * k, fontWeight: '700', fontFamily: fonts.bold, color: on ? onAccent : colors.mutedHi }}>
                               {key === 'dark' ? 'Dark' : THEMES[key].name}
                             </Text>
                           </Pressable>
@@ -400,19 +417,17 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                     {name ? `You’re set, ${name}.` : 'You’re set.'}
                   </Animated.Text>
                   <Animated.Text entering={enter(185)} style={[lede, { marginTop: -6 * k }]}>
-                    Entry #1 is in. Pro tracks more than doses.
+                    Entry #1 is in. DOSR-AI tracks more than doses.
                   </Animated.Text>
 
-                  {/* Lifts — the one hero */}
+                  {/* Lifts — the one hero (free for everyone) */}
                   <Animated.View
                     entering={enter(230)}
                     style={[card, heroGlow(colors.em), { borderColor: colors.emLine, backgroundColor: colors.cardHi, paddingHorizontal: 14 * k, paddingTop: 13 * k, paddingBottom: 12 * k, gap: 6 * k }]}
                   >
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Dash text="Pro · Lifts" colors={colors} k={k} />
-                      <View style={[chip, { borderRadius: 6 * k, paddingVertical: 3 * k, paddingHorizontal: 6 * k }]}>
-                        <Text style={[chipText, { fontSize: 9 * k, letterSpacing: 1.2 * k, fontFamily: fonts.regular }]}>NEW IN PRO</Text>
-                      </View>
+                      {/* Lifting is free (no Pro gate), so the card never says Pro (C4 #5). */}
+                      <Dash text="Lifts" colors={colors} k={k} />
                     </View>
                     <Text style={{ fontSize: SIZE.xl * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.7 * k, lineHeight: 25 * k, color: colors.white, marginTop: 4 * k }}>Track your lift day.</Text>
                     <Text style={{ fontSize: 11.5 * k, lineHeight: 16 * k, fontFamily: fonts.regular, color: colors.mutedHi }}>Top set, est. 1RM and the plates to load, every session.</Text>
@@ -442,7 +457,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                         {next && <Text style={{ fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>{stripRoute(next.name)}</Text>}
                       </Text>
                       <Text style={[kicker, { color: colors.em, letterSpacing: 0.8 * k }]} numberOfLines={1}>
-                        {[entry?.peptide, doseLine].filter(Boolean).join(' · ').toUpperCase() || 'NEXT IN ROTATION'}
+                        {[latest?.peptide, latestLine].filter(Boolean).join(' · ').toUpperCase() || 'NEXT IN ROTATION'}
                       </Text>
                     </View>
                     <Pressable onPress={() => go('rotation')} hitSlop={8} style={{ alignItems: 'center', gap: 4 * k }}>
@@ -467,7 +482,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                       </View>
                     ) : (
                       <Bounce onPress={() => go('rotation')} style={{ backgroundColor: colors.em, borderRadius: 9 * k, paddingVertical: 8 * k, paddingHorizontal: 11 * k }}>
-                        <Text style={{ fontSize: 11.5 * k, fontWeight: '700', fontFamily: fonts.bold, color: '#04110b' }}>Set it up</Text>
+                        <Text style={{ fontSize: 11.5 * k, fontWeight: '700', fontFamily: fonts.bold, color: onAccent }}>Set it up</Text>
                       </Bounce>
                     )}
                   </Animated.View>
@@ -624,13 +639,14 @@ function Brand({ colors, k = 1 }: { colors: Colors; k?: number }) {
 
 // The lab's CTA carries the accent's glow under it.
 function Cta({ label, colors, k = 1, onPress }: { label: string; colors: Colors; k?: number; onPress: () => void }) {
+  const onAccent = useOnAccent(); // ink on an accent fill: white on Crimson (C4 #21)
   return (
     <Bounce
       onPress={onPress}
       haptic="medium"
       style={{ width: '100%', backgroundColor: colors.em, minHeight: 50 * k, borderRadius: 13 * k, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px ${24 * k}px ${colors.emGlow}` }}
     >
-      <Text style={{ fontSize: SIZE.md * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2 * k, color: '#04110b' }}>{label}</Text>
+      <Text style={{ fontSize: SIZE.md * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2 * k, color: onAccent }}>{label}</Text>
     </Bounce>
   );
 }
@@ -679,6 +695,8 @@ const Preview = React.memo(function Preview({
 }) {
   const a = ACCENTS[accentKey];
   const { themeKey } = useTheme();
+  // The accent being tried, not the applied one: the kit's rule on it, white on Crimson (C4 #21).
+  const onA = accentKey === 'rose' ? '#ffffff' : A.ink;
   // No dip on a pick (Fernando 10-13): the card just takes the new colours.
   return (
     <Animated.View
@@ -717,7 +735,7 @@ const Preview = React.memo(function Preview({
         <SyringeStrip spec={draw.spec} frac={draw.frac} fill={a.base} />
       </View>
       <View style={{ height: 40 * k, borderRadius: 12 * k, backgroundColor: a.base, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${10 * k}px ${24 * k}px ${a.glow}` }}>
-        <Text style={{ fontSize: SIZE.sm * k, fontWeight: '800', fontFamily: fonts.extrabold, color: '#04110b' }}>+ Log dose</Text>
+        <Text style={{ fontSize: SIZE.sm * k, fontWeight: '800', fontFamily: fonts.extrabold, color: onA }}>+ Log dose</Text>
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingTop: 8 * k, borderTopWidth: 1, borderTopColor: colors.sub }}>
         {[0, 1, 2, 3, 4].map((i) =>

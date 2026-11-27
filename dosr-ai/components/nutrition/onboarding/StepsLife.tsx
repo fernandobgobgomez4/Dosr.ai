@@ -316,12 +316,13 @@ export function PantryStep({ a, set, next, back }: StepProps) {
       <View style={{ gap: SPACE.lg }}>
         <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.sm }}>
           {[
-            { l: snap === 'busy' ? 'Looking…' : 'Snap kitchen', icon: snap === 'busy' ? <ShutterLoader size={16} /> : <Icon name="camera" size={16} color={k.white} strokeWidth={2.4} />, on: snapKitchen },
-            ...(voiceReady() ? [{ l: voice.listening ? 'Stop' : 'Say it', icon: <MicIcon color={k.white} />, on: () => (voice.listening ? voice.stop() : void voice.start('')) }] : []),
+            // Only Snap kitchen is Pro (the server gates the photo read); dictation is free (C4 #16).
+            { l: snap === 'busy' ? 'Looking…' : 'Snap kitchen', icon: snap === 'busy' ? <ShutterLoader size={16} /> : <Icon name="camera" size={16} color={k.white} strokeWidth={2.4} />, on: snapKitchen, pro: true },
+            ...(voiceReady() ? [{ l: voice.listening ? 'Stop' : 'Say it', icon: <MicIcon color={k.white} />, on: () => (voice.listening ? voice.stop() : void voice.start('')), pro: false }] : []),
           ].map((b) => (
             <View key={b.l} style={{ flex: 1 }}>
               <Btn label={b.l} onPress={b.on} size="xl" left={b.icon} style={{ height: 52 }} />
-              <Tag text="Pro" style={{ position: 'absolute', top: -9, right: 10, paddingVertical: 3, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }} />
+              {b.pro && <Tag text="Pro" style={{ position: 'absolute', top: -9, right: 10, paddingVertical: 3, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }} />}
             </View>
           ))}
         </View>

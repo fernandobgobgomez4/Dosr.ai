@@ -17,6 +17,7 @@ import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { MOTION } from '../lib/motion';
 import {
+  BackHandler,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -26,7 +27,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import Animated, {
   Easing,
   FadeIn,
@@ -44,6 +45,7 @@ import { Icon } from '../components/Icon';
 import { PillarArt } from '../components/onboarding/PillarArt';
 import { ShutterFinale, ShutterMark, ShutterOpen, ShutterWatermark } from '../components/onboarding/Shutter';
 import { useTheme } from '../lib/ThemeContext';
+import { useOnAccent } from '../components/nutrition/kit';
 import { useAppData } from '../lib/AppDataContext';
 import { useOnboarded } from '../lib/onboardingFlag';
 import { useSession } from '../lib/SessionContext';
@@ -51,8 +53,10 @@ import { usePendingEmail, usePendingFirstStep } from '../lib/pendingEmail';
 import { useProfile, type GoalDirection, type Pillar } from '../lib/profile';
 import { TEXT_RULES, applyRule, type TextRule } from '../lib/textRules';
 import { LIBRARY } from '../lib/compounds';
+import { LIFT_EXERCISES } from '../lib/lifts';
+import { liftAnim } from '../lib/liftAnim';
 import type { ActivityId, GoalId } from '../lib/demographics';
-import { fonts, RADIUS, SIZE, SPACE } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { providerFirstName } from '../lib/socialAuth';
 import { track } from '../lib/analytics';
@@ -72,8 +76,11 @@ const STEP_NAME: Record<Step, string> = {
   goal: 'goal', stack: 'stack', plan: 'food plan', done: 'done',
 };
 
+// Counted from the catalog and the 3D export, so they never drift (C4 #36).
+const LIFT_COUNT = LIFT_EXERCISES.length;
+const LIFT_3D_COUNT = LIFT_EXERCISES.filter((e) => liftAnim(e.id)).length;
 const PILLARS: { id: Pillar; l: string; sub: string }[] = [
-  { id: 'lift', l: 'Lifting', sub: '235 lifts, 162 in 3D. Plates, PRs, form.' },
+  { id: 'lift', l: 'Lifting', sub: `${LIFT_COUNT} lifts, ${LIFT_3D_COUNT} in 3D. Plates, PRs, form.` },
   { id: 'food', l: 'Nutrition', sub: 'A plate that keeps pace. Macros, water.' },
   { id: 'cmpd', l: 'Compounds', sub: 'Anything you dose. Doses, sites, the math.' },
 ];
@@ -132,7 +139,7 @@ function imperialToCm(v: string): number | null {
 type Route = Parameters<ReturnType<typeof useRouter>['push']>[0];
 
 export default function Onboarding() {
-  const { colors, accent } = useTheme();
+  const { colors } = useTheme();
   const router = useRouter();
   const reduced = useReducedMotion();
   const {
@@ -147,9 +154,8 @@ export default function Onboarding() {
   const [, setProfile] = useProfile();
   const metric = unitSystem === 'metric';
 
-  // Text on an accent fill: dark on the light accents, white on Crimson.
-  const [ar, ag, ab] = accent.rgb.split(',').map(Number);
-  const onAccent = 0.2126 * ar + 0.7152 * ag + 0.0722 * ab > 110 ? '#000' : '#fff';
+  // Text on an accent fill: the kit's one rule, dark on every accent, white on Crimson (C4 #21).
+  const onAccent = useOnAccent();
 
   // ── Answers ────────────────────────────────────────────────────────────────
   // An Apple / Google account arrives with the provider's first name (when it
@@ -188,7 +194,7 @@ export default function Onboarding() {
   // ── Draft (audit 11-18 #9) ───────────────────────────────────────────────
   // The answers so far live on disk, so a killed app, a phone call or a trip to Mail to
   // confirm doesn't send them back to question one. Restored once, on the first hydrated
-  // render; cleared when onboarding saves. The finale ('done') is never restored into.
+  // render; cleared when they leave the last screen. The finale ('done') is never restored into.
   type Draft = {
     name: string; focus: Pillar[]; level: Partial<Record<Pillar, 0 | 1 | 2>>; days: number[];
     trainsAt: typeof trainsAt; avoid: string[]; mixes: typeof mixes; sex: typeof sex; age: string;
@@ -257,6 +263,17 @@ export default function Onboarding() {
     if (metric ? out(weight, 30, 300) : out(weight, 67, 661)) return metric ? 'Weight should be between 30 and 300 kg.' : 'Weight should be between 67 and 661 lb.';
     return '';
   })();
+  // The last screen's buttons wake once the file has revealed (C4 #11): a double tap on the last
+  // Continue can't land on "Go to Home" before they've seen it. 1150 + 850 = the doneScreen reveal.
+  const [doneReady, setDoneReady] = useState(false);
+  useEffect(() => {
+    if (step !== 'done') {
+      setDoneReady(false);
+      return;
+    }
+    const t = setTimeout(() => setDoneReady(true), reduced ? 0 : 1150 + 850);
+    return () => clearTimeout(t);
+  }, [step, reduced]);
   const ready = (() => {
     switch (step) {
       case 'welcome': return name.trim().length > 0;
@@ -265,6 +282,7 @@ export default function Onboarding() {
       case 'body': return !!sex && +age >= 13 && +age <= 100 && heightCm !== null && weightKg !== null && !!dayType;
       case 'goal': return !!direction;
       case 'plan': return plan !== null;
+      case 'done': return doneReady;
       default: return true;
     }
   })();
@@ -326,7 +344,8 @@ export default function Onboarding() {
     if (saved.current) return;
     saved.current = true;
     finished.current = true;
-    setDraft(null);
+    // The draft stays until they tap out (leave): `onboarded` is only set there, so a kill on
+    // this screen brings them back to their last question, not question one (C4 #9).
     if (name.trim()) {
       setUserName(name.trim());
       // Sign-up no longer asks a nickname (11-05); the name they give here is it.
@@ -366,9 +385,13 @@ export default function Onboarding() {
       });
     }
   }, [name, sex, heightCm, weightKg, age, dayType, days, direction, goalWeight, metric, focus, level, trainsAt, avoid,
-    mixes, extras, stack, protocols, customCompounds, nickname, setNickname, setUserName, setDemographics, setProfile, addCustomCompound, addProtocol, setDraft]);
+    mixes, extras, stack, protocols, customCompounds, nickname, setNickname, setUserName, setDemographics, setProfile, addCustomCompound, addProtocol]);
 
+  // A tap in the first moment after a step change is the second half of a double tap (C4 #11).
+  const movedAt = useRef(0);
+  const tooSoon = () => Date.now() - movedAt.current < 350;
   const go = (i: number) => {
+    movedAt.current = Date.now();
     setQuip('');
     setHint('');
     setIndex(Math.max(0, Math.min(i, steps.length - 1)));
@@ -377,10 +400,28 @@ export default function Onboarding() {
     if (step === 'done') save();
   }, [step, save]);
 
+  // Android back walks to the previous question instead of leaving the app (C4 #10), like the
+  // food builder. Welcome falls through to the system (nothing before it); the last screen stays put.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (index === 0) return false;
+        if (step !== 'done') go(index - 1);
+        return true;
+      });
+      return () => sub.remove();
+      // go only reads `steps`, which moves with index/step
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [index, step]),
+  );
+
   // A signup still waiting on its email confirmation goes to /verify-email first (see the gate in _layout).
-  const leave = (to?: Route) => {
+  const skipped = useRef(false); // header Skip used (analytics only)
+  const leave = (to: Route | undefined, exit: 'first_step' | 'home' | 'food_builder') => {
+    track('onboarding_exit', { to: exit, skipped: skipped.current });
     haptic('light');
     setOnboarded(true);
+    setDraft(null);
     if (!session && pendingEmail) {
       // Keep where they were headed: it opens on their first Home after confirming (audit #5).
       setPendingFirstStep(to ? JSON.stringify(to) : '');
@@ -446,7 +487,7 @@ export default function Onboarding() {
               }}
               style={[s.segBtn, on && { backgroundColor: colors.cardHi, borderColor: colors.emLine }]}
             >
-              <Text style={[s.segText, { color: on ? colors.em : colors.mutedHi }]} numberOfLines={1}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.segText, { color: on ? colors.em : colors.mutedHi }]} numberOfLines={1}>
                 {o.l}
               </Text>
             </Pressable>
@@ -493,7 +534,7 @@ export default function Onboarding() {
             </View>
             {title(<>One app for your {em('training')}, your {em('food')} and your {em('stack')}.</>)}
             <View style={s.ticker}>
-              {[['235', 'lifts'], ['162', 'in 3D'], [String(LIBRARY.length), 'compounds']].map(([n, l]) => (
+              {[[String(LIFT_COUNT), 'lifts'], [String(LIFT_3D_COUNT), 'in 3D'], [String(LIBRARY.length), 'compounds']].map(([n, l]) => (
                 <View key={l} style={[s.tick, { borderColor: colors.border }]}>
                   <Text style={[s.tickText, { color: colors.mutedHi }]}>
                     <Text style={{ color: colors.white, fontFamily: fonts.bold }}>{n}</Text> {l}
@@ -846,14 +887,14 @@ export default function Onboarding() {
         <Rise delay={base}>
           <View style={[s.file, { backgroundColor: colors.cardHi, borderColor: colors.borderHi }]}>
             <View style={s.rowBetween}>
-              <Text style={[s.fileKicker, { color: colors.mutedHi }]}>DOSR-AI · FILE · OPENED {date}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.fileKicker, { color: colors.mutedHi }]}>DOSR-AI · FILE · OPENED {date}</Text>
               <ShutterMark size={22} lit={6} />
             </View>
             <Text style={[s.fileName, { color: colors.white }]}>{name.trim() || 'You'}</Text>
             {rows.map(([k, v]) => (
               <View key={k} style={s.fileRow}>
-                <Text style={[s.fileKey, { color: colors.muted }]}>{k}</Text>
-                <Text style={[s.fileVal, { color: colors.text }]}>{v}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.fileKey, { color: colors.muted }]}>{k}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.fileVal, { color: colors.text }]}>{v}</Text>
               </View>
             ))}
             <Text style={[s.fileId, { color: colors.muted }]}>
@@ -864,7 +905,7 @@ export default function Onboarding() {
           </View>
         </Rise>
         <Reveal delay={base && base + 850}>
-          <Pressable onPress={() => (plan === 'now' ? onCta() : leave(first.to))} style={[s.next, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}>
+          <Pressable onPress={() => (plan === 'now' ? onCta() : !tooSoon() && doneReady && leave(first.to, 'first_step'))} style={[s.next, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}>
             <Text style={[s.label, { color: colors.em, marginBottom: 2 }]}>Your first step · day 1 of 7</Text>
             <Text style={[s.optTitle, { color: colors.white }]}>{first.title} ›</Text>
             <Text style={[s.optSub, { color: colors.mutedHi }]}>{first.sub}</Text>
@@ -904,7 +945,7 @@ export default function Onboarding() {
           ? plan === 'now' ? 'Build my food plan' : 'Go to Home'
           : 'Continue';
   const onCta = () => {
-    if (!ready) return;
+    if (!ready || tooSoon()) return;
     if (step === 'done') {
       // The Pro sheet (lab MpyvJWsaJoL6eQsUyrgNC2): straight after this tap on the
       // Home path; after the food builder saves on the food path. Email sign-ups have
@@ -913,9 +954,9 @@ export default function Onboarding() {
       if (verifying) proOffer.deferUntilVerified();
       if (plan === 'now') {
         if (!verifying) proOffer.defer();
-        leave('/more/nutrition-onboarding');
+        leave('/more/nutrition-onboarding', 'food_builder');
       } else {
-        leave(undefined);
+        leave(undefined, 'home');
         // A beat after the route change, so the sheet never opens mid-transition.
         if (!verifying) proOffer.offer(400);
       }
@@ -942,29 +983,30 @@ export default function Onboarding() {
             hitSlop={10}
             style={{ width: 56, opacity: index === 0 || step === 'done' ? 0 : 1 }}
           >
-            <Text style={[s.headText, { color: colors.mutedHi }]}>Back</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.headText, { color: colors.mutedHi }]}>Back</Text>
           </Pressable>
           <View style={s.prog}>
             {step !== 'welcome' && <ShutterMark size={30} lit={lit} />}
-            <Text style={[s.progText, { color: colors.mutedHi }]}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.progText, { color: colors.mutedHi }]}>
               {step === 'welcome' ? '' : step === 'done' ? 'done' : `${index} of ${questions} · ${STEP_NAME[step]}`}
             </Text>
           </View>
           <Pressable
             onPress={() => {
               haptic('soft');
+              skipped.current = true;
               go(steps.length - 1);
             }}
             disabled={!chrome}
             hitSlop={10}
             style={{ width: 56, alignItems: 'flex-end', opacity: chrome ? 1 : 0 }}
           >
-            <Text style={[s.headText, { color: colors.muted }]}>Skip</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.headText, { color: colors.muted }]}>Skip</Text>
           </Pressable>
         </View>
         {chrome && (
           <View style={[s.strip, { borderColor: colors.borderHi }]}>
-            <Text style={[s.stripText, { color: colors.mutedHi }]} numberOfLines={1}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.stripText, { color: colors.mutedHi }]} numberOfLines={1}>
               FILE · <Text style={{ color: colors.em, fontFamily: fonts.bold }}>{strip[0]}</Text>
               {strip
                 .slice(1)
@@ -992,7 +1034,7 @@ export default function Onboarding() {
               ready && { shadowColor: colors.em, shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 0 } },
             ]}
           >
-            <Text style={[s.ctaText, { color: ready ? onAccent : colors.muted }]}>{ctaLabel}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.ctaText, { color: ready ? onAccent : colors.muted }]}>{ctaLabel}</Text>
           </Pressable>
         </View>
       </KeyboardAvoidingView>

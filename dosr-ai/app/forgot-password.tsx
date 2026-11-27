@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
-import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { supabase } from '../lib/supabase';
+import { authMessage } from '../lib/authErrors';
 import { getAuthRedirectUri } from '../lib/authDeepLink';
 import { useLastAuthLink } from '../lib/pendingEmail';
 import { DosrLogo } from '../components/Brand';
 import { PrimaryButton, TextField } from '../components/ui';
-import { fonts } from '../lib/theme';
+import { fonts, SIZE, SPACE } from '../lib/theme';
+import { Backdrop } from '../components/Backdrop';
 
 export default function ForgotPassword() {
   const { colors } = useTheme();
@@ -31,7 +33,7 @@ export default function ForgotPassword() {
     setLoading(false);
     if (authError) {
       haptic('error');
-      setError(authError.message);
+      setError(authMessage(authError));
       return;
     }
     setLastLink('recovery'); // an expired reset link then offers a new RESET link, not a sign-up resend
@@ -42,7 +44,13 @@ export default function ForgotPassword() {
   const canSubmit = !loading && /\S+@\S+\.\S+/.test(email.trim());
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]}>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={styles.root}>
+      {/* The keyboard never covers the button (C4 #4): the same wrapper as sign-in. */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <Pressable style={styles.body} onPress={() => Keyboard.dismiss()}>
         {!sent ? (
           <>
@@ -54,7 +62,7 @@ export default function ForgotPassword() {
               </Text>
             </View>
 
-            <View style={{ gap: 12 }}>
+            <View style={{ gap: SPACE.md }}>
               <TextField
                 label="EMAIL"
                 value={email}
@@ -66,9 +74,11 @@ export default function ForgotPassword() {
                 autoComplete="username"
                 autoCorrect={false}
                 autoFocus
+                returnKeyType="go"
+                onSubmitEditing={() => canSubmit && void submit()}
               />
               {!!error && (
-                <Text style={styles.errorText}>{error}</Text>
+                <Text style={[styles.errorText, { color: colors.red }]}>{error}</Text>
               )}
               <PrimaryButton
                 label={loading ? 'Sending…' : 'Send reset link'}
@@ -97,23 +107,24 @@ export default function ForgotPassword() {
           </Text>
         </Pressable>
       </Pressable>
+      </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, padding: 24 },
-  body: { flex: 1, justifyContent: 'center', gap: 24 },
-  head: { alignItems: 'center', gap: 8 },
-  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.6, fontFamily: fonts.extrabold },
-  sub: { fontSize: 14, textAlign: 'center', fontFamily: fonts.regular },
+  root: { flex: 1, padding: SPACE.xl },
+  body: { flex: 1, justifyContent: 'center', gap: SPACE.xl },
+  head: { alignItems: 'center', gap: SPACE.sm },
+  title: { fontSize: SIZE.xl, letterSpacing: -0.6, fontFamily: fonts.extrabold },
+  sub: { fontSize: SIZE.md, textAlign: 'center', fontFamily: fonts.regular },
   errorText: {
-    color: '#ef4444',
-    fontSize: 12.5,
-    fontWeight: '600',
+    fontSize: SIZE.sm,
     textAlign: 'center',
     lineHeight: 17,
     fontFamily: fonts.semibold,
   },
-  link: { fontSize: 13, textAlign: 'center', fontWeight: '600', fontFamily: fonts.semibold },
+  link: { fontSize: SIZE.sm, textAlign: 'center', fontFamily: fonts.semibold },
 });

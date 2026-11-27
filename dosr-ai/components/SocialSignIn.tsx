@@ -19,6 +19,7 @@ import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
 import { usePersistentState } from '../lib/storage';
 import { haptic } from '../lib/haptics';
+import { track } from '../lib/analytics';
 import { RADIUS, SIZE, SPACE, fonts } from '../lib/theme';
 import { appleModule, signInWithApple, signInWithGoogle, socialAvailable, type SocialResult } from '../lib/socialAuth';
 
@@ -37,6 +38,14 @@ function GoogleG({ size = 18 }: { size?: number }) {
   );
 }
 
+// Asked once, when this module loads at launch, and cached (C4 #30): the buttons are there on the
+// first frame instead of popping in a beat later and pushing the form down under a thumb.
+type Avail = { apple: boolean; google: boolean };
+let availCache: Avail | null = null;
+const availOnce: Promise<Avail> = socialAvailable()
+  .catch(() => ({ apple: false, google: false }))
+  .then((a) => (availCache = a));
+
 export function SocialSignIn({
   mode,
   onBusyChange,
@@ -50,13 +59,14 @@ export function SocialSignIn({
   const { colors } = useTheme();
   const router = useRouter();
   const [disclaimerAccepted, setDisclaimerAccepted] = usePersistentState<boolean>('disclaimerAccepted', false);
-  const [avail, setAvail] = useState<{ apple: boolean; google: boolean }>({ apple: false, google: false });
+  const [avail, setAvail] = useState<Avail>(() => availCache ?? { apple: false, google: false });
   const [busy, setBusy] = useState<'' | 'apple' | 'google'>('');
   const [error, setError] = useState('');
 
   useEffect(() => {
     let live = true;
-    socialAvailable().then((a) => {
+    if (availCache) return;
+    availOnce.then((a) => {
       if (live) setAvail(a);
     });
     return () => {
@@ -81,6 +91,11 @@ export function SocialSignIn({
     } catch (e: unknown) {
       res = { status: 'error', message: e instanceof Error ? e.message : 'Sign-in did not finish. Try again.' };
     }
+    track('auth', {
+      screen: mode === 'sign-up' ? 'sign_up' : 'sign_in',
+      method: which,
+      result: res.status === 'ok' ? 'ok' : res.status === 'error' ? 'failed' : 'cancelled',
+    });
     if (res.status === 'ok') {
       try {
         await onSignedIn?.();
