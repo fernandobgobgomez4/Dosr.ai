@@ -31,7 +31,8 @@ import type { CustomCompound , Protocol } from '../../lib/AppDataContext';
 import { getCompoundDetail } from '../../lib/compoundDetails';
 import { haptic } from '../../lib/haptics';
 import { confirm } from '../../lib/dialogs';
-import { fonts, TYPE } from '../../lib/theme';
+import { C, fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 import { emitTourEvent, isTourEventsActive } from '../../lib/tourEvents';
 import {
   getTourTarget,
@@ -136,19 +137,19 @@ function StackPickerSheet({
   const { colors } = useTheme();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View
           style={{
             backgroundColor: colors.surface,
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
+            borderTopLeftRadius: RADIUS.sheet,
+            borderTopRightRadius: RADIUS.sheet,
             borderWidth: 1,
             borderColor: colors.border,
             maxHeight: '92%',
           }}
         >
-          <ScrollView contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}>
+          <ScrollView contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}>
             <View
               style={{
                 width: 40,
@@ -156,7 +157,7 @@ function StackPickerSheet({
                 borderRadius: 2,
                 backgroundColor: colors.border,
                 alignSelf: 'center',
-                marginBottom: 16,
+                marginBottom: SPACE.lg,
               }}
             />
             <View
@@ -164,25 +165,24 @@ function StackPickerSheet({
                 flexDirection: 'row',
                 justifyContent: 'space-between',
                 alignItems: 'flex-start',
-                marginBottom: 14,
+                marginBottom: SPACE.lg,
               }}
             >
               <View style={{ flex: 1 }}>
                 <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>Add to stack</Text>
                 <Text
                   style={{
-                    fontSize: 22,
-                    fontWeight: '800',
+                    fontSize: SIZE.xl,
                     color: colors.white,
                     fontFamily: fonts.extrabold,
                     letterSpacing: -0.66,
-                    marginTop: 3,
+                    marginTop: SPACE.xs,
                   }}
                 >
                   {compoundName}
                 </Text>
                 <Text
-                  style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 2 }}
+                  style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 2 }}
                 >
                   Pick a stack to add this compound to
                 </Text>
@@ -194,7 +194,7 @@ function StackPickerSheet({
                   backgroundColor: colors.sub,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 9,
+                  borderRadius: RADIUS.md,
                   width: 36,
                   height: 36,
                   alignItems: 'center',
@@ -205,7 +205,7 @@ function StackPickerSheet({
               </Pressable>
             </View>
 
-            <View style={{ gap: 8, marginBottom: 12 }}>
+            <View style={{ gap: SPACE.sm, marginBottom: SPACE.md }}>
               {protocols.map((s) => {
                 const items = Array.isArray(s.items) ? s.items : [];
                 const has = items.some((it) => it.compound === compoundName);
@@ -218,19 +218,19 @@ function StackPickerSheet({
                       backgroundColor: has ? colors.emDim : colors.card,
                       borderWidth: 1,
                       borderColor: has ? colors.emLine : colors.border,
-                      borderRadius: 12,
-                      paddingVertical: 14,
-                      paddingHorizontal: 13,
+                      borderRadius: RADIUS.md,
+                      paddingVertical: SPACE.lg,
+                      paddingHorizontal: SPACE.md,
                       flexDirection: 'row',
                       alignItems: 'center',
-                      gap: 11,
+                      gap: SPACE.md,
                     }}
                   >
                     <View
                       style={{
                         width: 32,
                         height: 32,
-                        borderRadius: 9,
+                        borderRadius: RADIUS.md,
                         backgroundColor: colors.emDim,
                         borderWidth: 1,
                         borderColor: colors.emLine,
@@ -246,7 +246,7 @@ function StackPickerSheet({
                       </Text>
                       <Text
                         style={{
-                          fontSize: 11,
+                          fontSize: SIZE.xs,
                           color: colors.mutedHi,
                           fontFamily: fonts.mono,
                           fontWeight: '500',
@@ -262,16 +262,15 @@ function StackPickerSheet({
                           backgroundColor: colors.emDim,
                           borderWidth: 1,
                           borderColor: colors.emLine,
-                          borderRadius: 6,
+                          borderRadius: RADIUS.sm,
                           paddingVertical: 3,
                           paddingHorizontal: 8,
                         }}
                       >
                         <Text
                           style={{
-                            fontSize: 9.5,
+                            fontSize: 9.5, // own geometry: pill badge
                             color: colors.em,
-                            fontWeight: '800',
                             fontFamily: fonts.extrabold,
                             letterSpacing: 0.6,
                             textTransform: 'uppercase',
@@ -295,14 +294,14 @@ function StackPickerSheet({
                 borderWidth: protocols.length === 0 ? 0 : 1,
                 borderColor: colors.emLine,
                 borderStyle: 'dashed',
-                borderRadius: 11,
-                paddingVertical: 16,
-                paddingHorizontal: 14,
+                borderRadius: RADIUS.md,
+                paddingVertical: SPACE.lg,
+                paddingHorizontal: SPACE.lg,
                 minHeight: 52,
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 7,
+                gap: SPACE.sm,
               }}
             >
               <Icon
@@ -313,8 +312,7 @@ function StackPickerSheet({
               />
               <Text
                 style={{
-                  fontSize: 15,
-                  fontWeight: '800',
+                  fontSize: SIZE.md,
                   fontFamily: fonts.extrabold,
                   color: protocols.length === 0 ? '#000' : colors.em,
                   letterSpacing: -0.125,
@@ -459,16 +457,20 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
 
   // Uppercase section header with an optional leading icon.
   const sectionHeader = (label: string, color: string, icon: IconName) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14, marginBottom: 7 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.lg, marginBottom: SPACE.sm }}>
       <Icon name={icon} size={11} color={color} strokeWidth={2.2} />
       <Text style={{ ...TYPE.kicker, color, marginTop: 1 }}>{label}</Text>
     </View>
   );
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // Obsidian backdrop sits over it, outside the scroller, so it never scrolls or re-renders with it.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 11, paddingBottom: 120 }}
+        contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md, paddingBottom: 120 }}
         onScroll={() => {
           if (tutorialActive) measureAddToStack();
         }}
@@ -484,21 +486,20 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
             ...CARD_DEPTH,
             borderWidth: 1,
             borderColor: colors.border,
-            borderRadius: 10,
-            paddingVertical: 12,
-            paddingLeft: 10,
-            paddingRight: 14,
+            borderRadius: RADIUS.md,
+            paddingVertical: SPACE.md,
+            paddingLeft: SPACE.md,
+            paddingRight: SPACE.lg,
             minHeight: 44,
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 5,
+            gap: SPACE.xs,
           }}
         >
           <Icon name="chevL" size={14} color={colors.em} strokeWidth={2.4} />
           <Text
             style={{
-              fontSize: 13,
-              fontWeight: '700',
+              fontSize: SIZE.sm,
               fontFamily: fonts.bold,
               color: colors.text,
               letterSpacing: -0.065,
@@ -514,10 +515,10 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
             backgroundColor: colors.cardHi,
             borderWidth: 1,
             borderColor: `${cmcol}66`,
-            borderRadius: 14,
-            paddingTop: 16,
-            paddingHorizontal: 16,
-            paddingBottom: 14,
+            borderRadius: RADIUS.lg,
+            paddingTop: SPACE.lg,
+            paddingHorizontal: SPACE.lg,
+            paddingBottom: SPACE.lg,
             overflow: 'hidden',
           }}
         >
@@ -534,25 +535,23 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
               opacity: 0.9,
             }}
           />
-          <View style={{ paddingLeft: 9 }}>
+          <View style={{ paddingLeft: SPACE.sm }}>
             <Text
               style={{
-                fontSize: 10,
+                fontSize: SIZE.xs,
                 color: cmcol,
-                fontWeight: '700',
                 fontFamily: fonts.bold,
                 letterSpacing: 1.2,
                 textTransform: 'uppercase',
-                marginBottom: 4,
+                marginBottom: SPACE.xs,
               }}
             >
               {cmeta.l}
             </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flexWrap: 'wrap' }}>
               <Text
                 style={{
-                  fontSize: 22,
-                  fontWeight: '800',
+                  fontSize: SIZE.xl,
                   color: colors.white,
                   fontFamily: fonts.extrabold,
                   letterSpacing: -0.55,
@@ -572,9 +571,8 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
               >
                 <Text
                   style={{
-                    fontSize: 9,
+                    fontSize: 9, // own geometry: pill badge
                     color: risk.fg,
-                    fontWeight: '700',
                     fontFamily: fonts.bold,
                     letterSpacing: 0.45,
                     textTransform: 'uppercase',
@@ -596,9 +594,8 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                 >
                   <Text
                     style={{
-                      fontSize: 9,
+                      fontSize: 9, // own geometry: pill badge
                       color: colors.violet,
-                      fontWeight: '700',
                       fontFamily: fonts.bold,
                       letterSpacing: 0.54,
                       textTransform: 'uppercase',
@@ -611,11 +608,11 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
             </View>
             <Text
               style={{
-                fontSize: 11,
+                fontSize: SIZE.xs,
                 color: colors.mutedHi,
                 fontFamily: fonts.mono,
                 fontWeight: '500',
-                marginTop: 4,
+                marginTop: SPACE.xs,
               }}
             >
               {compound.cls} · t½ {compound.hl} · {compound.unit}
@@ -625,7 +622,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
 
         {/* Description */}
         <Text
-          style={{ fontSize: 12.5, color: colors.text, lineHeight: 20.6, fontFamily: fonts.regular }}
+          style={{ fontSize: SIZE.sm, color: colors.text, lineHeight: 20.6, fontFamily: fonts.regular }}
         >
           {compound.desc || 'Description not yet catalogued for this compound.'}
         </Text>
@@ -644,16 +641,15 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                 backgroundColor: colors.surface,
                 borderWidth: 1,
                 borderColor: colors.border,
-                borderRadius: 9,
-                paddingVertical: 9,
-                paddingHorizontal: 8,
+                borderRadius: RADIUS.md,
+                paddingVertical: SPACE.sm,
+                paddingHorizontal: SPACE.sm,
               }}
             >
               <Text
                 style={{
-                  fontSize: 9,
+                  fontSize: 9, // own geometry: three-up tile label
                   color: colors.mutedHi,
-                  fontWeight: '700',
                   fontFamily: fonts.bold,
                   letterSpacing: 0.72,
                   textTransform: 'uppercase',
@@ -663,10 +659,10 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
               </Text>
               <Text
                 style={{
-                  fontSize: 11,
+                  fontSize: SIZE.xs,
                   fontWeight: '700',
                   color: colors.white,
-                  marginTop: 3,
+                  marginTop: SPACE.xs,
                   fontFamily: m.l === 'Half-life' ? fonts.mono : fonts.bold,
                   letterSpacing: -0.055,
                 }}
@@ -692,20 +688,19 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
             }}
             style={{
               backgroundColor: colors.em,
-              borderRadius: 11,
-              paddingVertical: 16,
+              borderRadius: RADIUS.md,
+              paddingVertical: SPACE.lg,
               minHeight: 52,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 6,
+              gap: SPACE.sm,
             }}
           >
             <Icon name="plus" size={15} color="#000" strokeWidth={2.6} />
             <Text
               style={{
-                fontSize: 15,
-                fontWeight: '800',
+                fontSize: SIZE.md,
                 fontFamily: fonts.extrabold,
                 color: '#000',
                 letterSpacing: -0.13,
@@ -724,7 +719,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
             {mechType && <MechanismAnim type={mechType} accent={cmcol} seed={compound.name} />}
             {detail.mechanism.trim().length > 0 && (
               <Text
-                style={{ fontSize: 12, color: colors.text, lineHeight: 19.2, fontFamily: fonts.regular }}
+                style={{ fontSize: SIZE.sm, color: colors.text, lineHeight: 19.2, fontFamily: fonts.regular }}
               >
                 <GlossaryText>{detail.mechanism}</GlossaryText>
               </Text>
@@ -741,18 +736,17 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
               backgroundColor: colors.surface,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 9,
-              paddingVertical: 10,
-              paddingHorizontal: 11,
+              borderRadius: RADIUS.md,
+              paddingVertical: SPACE.md,
+              paddingHorizontal: SPACE.md,
             }}
           >
             <Text
               style={{
-                fontSize: 11.5,
+                fontSize: SIZE.xs,
                 color: colors.text,
                 lineHeight: 17.25,
                 fontFamily: fonts.medium,
-                fontWeight: '500',
               }}
             >
               <GlossaryText>{detail.dosing}</GlossaryText>
@@ -760,27 +754,26 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
           </View>
           <View
             style={{
-              marginTop: 7,
-              paddingVertical: 7,
-              paddingHorizontal: 10,
+              marginTop: SPACE.sm,
+              paddingVertical: SPACE.sm,
+              paddingHorizontal: SPACE.md,
               backgroundColor: 'rgba(251,191,36,0.06)',
               borderWidth: 1,
               borderColor: 'rgba(251,191,36,0.22)',
-              borderRadius: 8,
+              borderRadius: RADIUS.sm,
               flexDirection: 'row',
               alignItems: 'flex-start',
-              gap: 7,
+              gap: SPACE.sm,
             }}
           >
             <Icon name="warn" size={11} color="#fbbf24" strokeWidth={2} />
             <Text
               style={{
                 flex: 1,
-                fontSize: 10,
+                fontSize: SIZE.xs,
                 color: '#fbbf24',
                 fontFamily: fonts.semibold,
-                fontWeight: '600',
-                lineHeight: 14,
+                lineHeight: 16,
                 letterSpacing: -0.05,
               }}
             >
@@ -794,28 +787,28 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         {/* Benefits — hidden when a custom compound supplies none. */}
         {showBenefits && (
           <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(200)}>
-          {sectionHeader('Benefits', '#10b981', 'check')}
-          <View style={{ gap: 5 }}>
+          {sectionHeader('Benefits', C.em, 'check')}
+          <View style={{ gap: SPACE.xs }}>
             {detail.benefits.map((b, i) => (
               <View
                 key={i}
                 style={{
                   flexDirection: 'row',
-                  gap: 8,
-                  paddingVertical: 7,
-                  paddingHorizontal: 10,
+                  gap: SPACE.sm,
+                  paddingVertical: SPACE.sm,
+                  paddingHorizontal: SPACE.md,
                   backgroundColor: 'rgba(16,185,129,0.06)',
                   borderWidth: 1,
                   borderColor: 'rgba(16,185,129,0.18)',
-                  borderRadius: 8,
+                  borderRadius: RADIUS.sm,
                 }}
               >
                 <Text
                   style={{
-                    color: '#10b981',
+                    color: C.em,
                     fontWeight: '800',
                     fontFamily: fonts.mono,
-                    fontSize: 11,
+                    fontSize: SIZE.xs,
                     lineHeight: 16.675,
                   }}
                 >
@@ -824,7 +817,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                 <Text
                   style={{
                     flex: 1,
-                    fontSize: 11.5,
+                    fontSize: SIZE.xs,
                     color: colors.text,
                     lineHeight: 16.675,
                     fontFamily: fonts.regular,
@@ -841,28 +834,28 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         {/* Side Effects — hidden when a custom compound supplies none. */}
         {showSideEffects && (
           <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(270)}>
-          {sectionHeader('Side Effects', '#ef4444', 'warn')}
-          <View style={{ gap: 5 }}>
+          {sectionHeader('Side Effects', C.red, 'warn')}
+          <View style={{ gap: SPACE.xs }}>
             {detail.sideEffects.map((s, i) => (
               <View
                 key={i}
                 style={{
                   flexDirection: 'row',
-                  gap: 8,
-                  paddingVertical: 7,
-                  paddingHorizontal: 10,
+                  gap: SPACE.sm,
+                  paddingVertical: SPACE.sm,
+                  paddingHorizontal: SPACE.md,
                   backgroundColor: 'rgba(239,68,68,0.06)',
                   borderWidth: 1,
                   borderColor: 'rgba(239,68,68,0.18)',
-                  borderRadius: 8,
+                  borderRadius: RADIUS.sm,
                 }}
               >
                 <Text
                   style={{
-                    color: '#ef4444',
+                    color: C.red,
                     fontWeight: '800',
                     fontFamily: fonts.mono,
-                    fontSize: 11,
+                    fontSize: SIZE.xs,
                     lineHeight: 16.675,
                   }}
                 >
@@ -871,7 +864,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                 <Text
                   style={{
                     flex: 1,
-                    fontSize: 11.5,
+                    fontSize: SIZE.xs,
                     color: colors.text,
                     lineHeight: 16.675,
                     fontFamily: fonts.regular,
@@ -889,7 +882,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         {detail.studies.length > 0 && (
           <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(340)}>
             {sectionHeader('Research', cmcol, 'book')}
-            <View style={{ gap: 6 }}>
+            <View style={{ gap: SPACE.sm }}>
               {detail.studies.map((s, i) => (
                 <View
                   key={i}
@@ -897,9 +890,9 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                     backgroundColor: colors.surface,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 9,
-                    paddingVertical: 9,
-                    paddingHorizontal: 11,
+                    borderRadius: RADIUS.md,
+                    paddingVertical: SPACE.sm,
+                    paddingHorizontal: SPACE.md,
                   }}
                 >
                   <View
@@ -907,12 +900,12 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      marginBottom: 4,
+                      marginBottom: SPACE.xs,
                     }}
                   >
                     <Text
                       style={{
-                        fontSize: 9.5,
+                        fontSize: SIZE.xs,
                         color: cmcol,
                         fontWeight: '800',
                         fontFamily: fonts.mono,
@@ -924,11 +917,12 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                     {!!s.journal && (
                       <Text
                         style={{
-                          fontSize: 9,
+                          fontSize: SIZE.xs,
                           color: colors.mutedHi,
                           fontWeight: '600',
                           fontFamily: fonts.mono,
                           fontStyle: 'italic',
+                          flexShrink: 1,
                         }}
                       >
                         {s.journal}
@@ -936,7 +930,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                     )}
                   </View>
                   <Text
-                    style={{ fontSize: 11.5, color: colors.text, lineHeight: 17.25, fontFamily: fonts.regular }}
+                    style={{ fontSize: SIZE.xs, color: colors.text, lineHeight: 17.25, fontFamily: fonts.regular }}
                   >
                     {s.finding}
                   </Text>
@@ -951,29 +945,29 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         {personalHistory && (
           <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(410)}>
             {sectionHeader('Your side-effect history', '#fbbf24', 'activity')}
-            <View style={{ gap: 5 }}>
+            <View style={{ gap: SPACE.xs }}>
               {personalHistory.map((r) => {
-                const sevC = r.avg >= 7 ? '#ef4444' : r.avg >= 4 ? '#fbbf24' : colors.cyan;
+                const sevC = r.avg >= 7 ? C.red : r.avg >= 4 ? '#fbbf24' : colors.cyan;
                 return (
                   <View
                     key={r.sym.id}
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
-                      gap: 9,
-                      paddingVertical: 8,
-                      paddingHorizontal: 11,
+                      gap: SPACE.sm,
+                      paddingVertical: SPACE.sm,
+                      paddingHorizontal: SPACE.md,
                       backgroundColor: colors.surface,
                       borderWidth: 1,
                       borderColor: colors.border,
-                      borderRadius: 9,
+                      borderRadius: RADIUS.md,
                     }}
                   >
                     <View
                       style={{
                         width: 26,
                         height: 26,
-                        borderRadius: 7,
+                        borderRadius: RADIUS.sm,
                         backgroundColor: `${sevC}1a`,
                         borderWidth: 1,
                         borderColor: `${sevC}33`,
@@ -986,9 +980,8 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text
                         style={{
-                          fontSize: 11.5,
+                          fontSize: SIZE.xs,
                           color: colors.white,
-                          fontWeight: '700',
                           fontFamily: fonts.bold,
                           letterSpacing: -0.055,
                         }}
@@ -997,7 +990,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                       </Text>
                       <Text
                         style={{
-                          fontSize: 9.5,
+                          fontSize: SIZE.xs,
                           color: colors.mutedHi,
                           fontFamily: fonts.mono,
                           marginTop: 1,
@@ -1023,7 +1016,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                     >
                       <Text
                         style={{
-                          fontSize: 11,
+                          fontSize: SIZE.xs,
                           color: sevC,
                           fontWeight: '800',
                           fontFamily: fonts.mono,
@@ -1038,10 +1031,10 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
             </View>
             <Text
               style={{
-                fontSize: 10,
+                fontSize: SIZE.xs,
                 color: colors.mutedHi,
                 fontFamily: fonts.regular,
-                marginTop: 6,
+                marginTop: SPACE.sm,
                 lineHeight: 15,
               }}
             >
@@ -1053,25 +1046,25 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         {/* Custom compound footer — gentle "this is yours" note + delete. Only
             renders for user-created compounds. */}
         {compound.custom && (
-          <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(120)} style={{ gap: 11, marginTop: 4 }}>
+          <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(120)} style={{ gap: SPACE.md, marginTop: SPACE.xs }}>
             <View
               style={{
                 flexDirection: 'row',
                 alignItems: 'flex-start',
-                gap: 8,
-                paddingVertical: 10,
-                paddingHorizontal: 11,
+                gap: SPACE.sm,
+                paddingVertical: SPACE.md,
+                paddingHorizontal: SPACE.md,
                 backgroundColor: 'rgba(167,139,250,0.07)',
                 borderWidth: 1,
                 borderColor: 'rgba(167,139,250,0.22)',
-                borderRadius: 10,
+                borderRadius: RADIUS.md,
               }}
             >
               <Icon name="info" size={13} color={colors.violet} strokeWidth={2} />
               <Text
                 style={{
                   flex: 1,
-                  fontSize: 11,
+                  fontSize: SIZE.xs,
                   color: colors.text,
                   fontFamily: fonts.regular,
                   lineHeight: 16,
@@ -1089,20 +1082,19 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                 backgroundColor: colors.redDim,
                 borderWidth: 1,
                 borderColor: colors.redLine,
-                borderRadius: 11,
-                paddingVertical: 16,
+                borderRadius: RADIUS.md,
+                paddingVertical: SPACE.lg,
                 minHeight: 52,
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 7,
+                gap: SPACE.sm,
               }}
             >
               <Icon name="x" size={15} color={colors.red} strokeWidth={2.6} />
               <Text
                 style={{
-                  fontSize: 15,
-                  fontWeight: '800',
+                  fontSize: SIZE.md,
                   fontFamily: fonts.extrabold,
                   color: colors.red,
                   letterSpacing: -0.13,
@@ -1127,19 +1119,18 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
             backgroundColor: colors.emDim,
             borderWidth: 1,
             borderColor: colors.emLine,
-            borderRadius: 11,
-            paddingVertical: 10,
-            paddingHorizontal: 14,
+            borderRadius: RADIUS.md,
+            paddingVertical: SPACE.md,
+            paddingHorizontal: SPACE.lg,
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 8,
+            gap: SPACE.sm,
           }}
         >
           <Icon name="check" size={14} color={colors.em} strokeWidth={2.5} />
           <Text
             style={{
-              fontSize: 12,
-              fontWeight: '700',
+              fontSize: SIZE.sm,
               fontFamily: fonts.bold,
               color: colors.em,
               letterSpacing: -0.12,
@@ -1158,6 +1149,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         onPick={handlePick}
       />
     </SafeAreaView>
+    </View>
   );
 }
 
@@ -1231,16 +1223,15 @@ function CustomCompoundSheet({
           backgroundColor: active ? `${tint}26` : colors.card,
           borderWidth: 1,
           borderColor: active ? tint : colors.border,
-          borderRadius: 8,
-          paddingVertical: 9,
-          paddingHorizontal: 12,
+          borderRadius: RADIUS.sm,
+          paddingVertical: SPACE.sm,
+          paddingHorizontal: SPACE.md,
         }}
       >
         <Animated.View style={popStyle}>
           <Text
             style={{
-              fontSize: 12.5,
-              fontWeight: '700',
+              fontSize: SIZE.sm,
               fontFamily: fonts.bold,
               color: active ? tint : colors.text,
               letterSpacing: -0.06,
@@ -1259,20 +1250,20 @@ function CustomCompoundSheet({
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <View
             style={{
               backgroundColor: colors.surface,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
+              borderTopLeftRadius: RADIUS.sheet,
+              borderTopRightRadius: RADIUS.sheet,
               borderWidth: 1,
               borderColor: colors.border,
               maxHeight: '92%',
             }}
           >
             <ScrollView
-              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}
               keyboardShouldPersistTaps="handled"
             >
               <View
@@ -1282,7 +1273,7 @@ function CustomCompoundSheet({
                   borderRadius: 2,
                   backgroundColor: colors.border,
                   alignSelf: 'center',
-                  marginBottom: 16,
+                  marginBottom: SPACE.lg,
                 }}
               />
               <View
@@ -1290,15 +1281,14 @@ function CustomCompoundSheet({
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'flex-start',
-                  marginBottom: 16,
-                  gap: 10,
+                  marginBottom: SPACE.lg,
+                  gap: SPACE.md,
                 }}
               >
                 <View style={{ flex: 1 }}>
                   <Text
                     style={{
-                      fontSize: 19,
-                      fontWeight: '800',
+                      fontSize: SIZE.lg,
                       color: colors.white,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -0.475,
@@ -1308,7 +1298,7 @@ function CustomCompoundSheet({
                   </Text>
                   <Text
                     style={{
-                      fontSize: 11.5,
+                      fontSize: SIZE.xs,
                       color: colors.mutedHi,
                       marginTop: 2,
                       fontFamily: fonts.regular,
@@ -1324,7 +1314,7 @@ function CustomCompoundSheet({
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 9,
+                    borderRadius: RADIUS.md,
                     width: 36,
                     height: 36,
                     alignItems: 'center',
@@ -1335,7 +1325,7 @@ function CustomCompoundSheet({
                 </Pressable>
               </View>
 
-              <View style={{ gap: 11 }}>
+              <View style={{ gap: SPACE.md }}>
                 {/* Name */}
                 <View>
                   <Text style={LS}>Compound name *</Text>
@@ -1400,7 +1390,7 @@ function CustomCompoundSheet({
                 </View>
 
                 {/* Half-life + unit row */}
-                <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flexDirection: 'row', gap: SPACE.md }}>
                   <View style={{ flex: 1 }}>
                     <Text style={LS}>Half-life</Text>
                     <AppTextInput
@@ -1459,18 +1449,17 @@ function CustomCompoundSheet({
                     backgroundColor: valid ? colors.em : colors.card,
                     borderWidth: valid ? 0 : 1,
                     borderColor: colors.border,
-                    paddingVertical: 16,
+                    paddingVertical: SPACE.lg,
                     minHeight: 52,
-                    borderRadius: 11,
+                    borderRadius: RADIUS.md,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginTop: 3,
+                    marginTop: SPACE.xs,
                   }}
                 >
                   <Text
                     style={{
-                      fontSize: 15,
-                      fontWeight: '800',
+                      fontSize: SIZE.md,
                       fontFamily: fonts.extrabold,
                       color: valid ? '#000' : colors.mutedHi,
                       letterSpacing: -0.13,
@@ -1570,20 +1559,20 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <View
             style={{
               backgroundColor: colors.surface,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
+              borderTopLeftRadius: RADIUS.sheet,
+              borderTopRightRadius: RADIUS.sheet,
               borderWidth: 1,
               borderColor: colors.border,
               maxHeight: '86%',
             }}
           >
             <ScrollView
-              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}
               keyboardShouldPersistTaps="handled"
             >
               <View
@@ -1593,7 +1582,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   borderRadius: 2,
                   backgroundColor: colors.border,
                   alignSelf: 'center',
-                  marginBottom: 16,
+                  marginBottom: SPACE.lg,
                 }}
               />
               <View
@@ -1601,16 +1590,15 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'flex-start',
-                  marginBottom: 14,
-                  gap: 10,
+                  marginBottom: SPACE.lg,
+                  gap: SPACE.md,
                 }}
               >
                 <View style={{ flex: 1 }}>
                   <Text
                     style={{
-                      fontSize: 11,
+                      fontSize: SIZE.xs,
                       color: colors.mutedHi,
-                      fontWeight: '600',
                       fontFamily: fonts.semibold,
                       letterSpacing: 1.1,
                       textTransform: 'uppercase',
@@ -1620,8 +1608,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   </Text>
                   <Text
                     style={{
-                      fontSize: 22,
-                      fontWeight: '800',
+                      fontSize: SIZE.xl,
                       color: colors.white,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -0.55,
@@ -1632,9 +1619,9 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   </Text>
                   <Text
                     style={{
-                      fontSize: 11.5,
+                      fontSize: SIZE.xs,
                       color: colors.mutedHi,
-                      marginTop: 4,
+                      marginTop: SPACE.xs,
                       fontFamily: fonts.regular,
                       lineHeight: 16.7,
                     }}
@@ -1650,7 +1637,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 9,
+                    borderRadius: RADIUS.md,
                     width: 36,
                     height: 36,
                     alignItems: 'center',
@@ -1669,9 +1656,9 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                     ...CARD_DEPTH,
                     borderWidth: 1,
                     borderColor: colors.emLine,
-                    borderRadius: 13,
-                    paddingVertical: 22,
-                    paddingHorizontal: 18,
+                    borderRadius: RADIUS.lg,
+                    paddingVertical: SPACE.xl,
+                    paddingHorizontal: SPACE.lg,
                     alignItems: 'center',
                   }}
                 >
@@ -1679,21 +1666,20 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                     style={{
                       width: 48,
                       height: 48,
-                      borderRadius: 24,
+                      borderRadius: RADIUS.pill,
                       backgroundColor: colors.emDim,
                       borderWidth: 1,
                       borderColor: colors.emLine,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      marginBottom: 10,
+                      marginBottom: SPACE.md,
                     }}
                   >
                     <Icon name="check" size={26} color={colors.em} strokeWidth={3} />
                   </View>
                   <Text
                     style={{
-                      fontSize: 15,
-                      fontWeight: '800',
+                      fontSize: SIZE.md,
                       color: colors.white,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -0.225,
@@ -1703,10 +1689,10 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   </Text>
                   <Text
                     style={{
-                      fontSize: 12,
+                      fontSize: SIZE.sm,
                       color: colors.mutedHi,
                       fontFamily: fonts.regular,
-                      marginTop: 4,
+                      marginTop: SPACE.xs,
                       lineHeight: 18,
                       textAlign: 'center',
                     }}
@@ -1716,7 +1702,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   </Text>
                 </Animated.View>
               ) : (
-                <View style={{ gap: 13 }}>
+                <View style={{ gap: SPACE.md }}>
                   {/* Name */}
                   <View>
                     <Text style={LS}>Compound name *</Text>
@@ -1753,15 +1739,14 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                               backgroundColor: sel ? `${tint}26` : colors.card,
                               borderWidth: 1,
                               borderColor: sel ? tint : colors.border,
-                              borderRadius: 8,
-                              paddingVertical: 9,
-                              paddingHorizontal: 12,
+                              borderRadius: RADIUS.sm,
+                              paddingVertical: SPACE.sm,
+                              paddingHorizontal: SPACE.md,
                             }}
                           >
                             <Text
                               style={{
-                                fontSize: 12.5,
-                                fontWeight: '700',
+                                fontSize: SIZE.sm,
                                 fontFamily: fonts.bold,
                                 color: sel ? tint : colors.text,
                                 letterSpacing: -0.06,
@@ -1782,7 +1767,6 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                       <Text
                         style={{
                           color: colors.muted,
-                          fontWeight: '500',
                           letterSpacing: 0,
                           textTransform: 'none',
                           fontFamily: fonts.medium,
@@ -1799,7 +1783,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                       placeholderTextColor={colors.muted}
                       multiline
                       editable={status !== 'sending'}
-                      style={[IS, { fontSize: 12.5, minHeight: 90, textAlignVertical: 'top', fontFamily: fonts.regular }]}
+                      style={[IS, { fontSize: SIZE.sm, minHeight: 90, textAlignVertical: 'top', fontFamily: fonts.regular }]}
                     />
                   </View>
 
@@ -1809,12 +1793,12 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                       backgroundColor: colors.card,
                       borderWidth: 1,
                       borderColor: colors.border,
-                      borderRadius: 10,
-                      paddingVertical: 10,
-                      paddingHorizontal: 12,
+                      borderRadius: RADIUS.md,
+                      paddingVertical: SPACE.md,
+                      paddingHorizontal: SPACE.md,
                       flexDirection: 'row',
                       alignItems: 'flex-start',
-                      gap: 9,
+                      gap: SPACE.sm,
                     }}
                   >
                     <View style={{ marginTop: 1 }}>
@@ -1823,7 +1807,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                     <Text
                       style={{
                         flex: 1,
-                        fontSize: 11,
+                        fontSize: SIZE.xs,
                         color: colors.mutedHi,
                         fontFamily: fonts.regular,
                         lineHeight: 16.5,
@@ -1840,23 +1824,22 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                         backgroundColor: 'rgba(239,68,68,0.08)',
                         borderWidth: 1,
                         borderColor: 'rgba(239,68,68,0.3)',
-                        borderRadius: 10,
-                        paddingVertical: 9,
-                        paddingHorizontal: 12,
+                        borderRadius: RADIUS.md,
+                        paddingVertical: SPACE.sm,
+                        paddingHorizontal: SPACE.md,
                         flexDirection: 'row',
                         alignItems: 'flex-start',
-                        gap: 8,
+                        gap: SPACE.sm,
                       }}
                     >
-                      <Icon name="warn" size={13} color="#ef4444" />
+                      <Icon name="warn" size={13} color={C.red} />
                       <Text
                         style={{
                           flex: 1,
-                          fontSize: 11,
-                          color: '#ef4444',
+                          fontSize: SIZE.xs,
+                          color: C.red,
                           fontFamily: fonts.semibold,
                           lineHeight: 16.5,
-                          fontWeight: '600',
                         }}
                       >
                         {errMsg}
@@ -1871,13 +1854,13 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                       backgroundColor: valid ? colors.em : colors.card,
                       borderWidth: valid ? 0 : 1,
                       borderColor: colors.border,
-                      paddingVertical: 16,
+                      paddingVertical: SPACE.lg,
                       minHeight: 52,
-                      borderRadius: 11,
+                      borderRadius: RADIUS.md,
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 7,
+                      gap: SPACE.sm,
                       opacity: status === 'sending' ? 0.7 : 1,
                     }}
                   >
@@ -1886,8 +1869,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                         <Icon name="spark" size={15} color={colors.mutedHi} strokeWidth={2.4} />
                         <Text
                           style={{
-                            fontSize: 15,
-                            fontWeight: '800',
+                            fontSize: SIZE.md,
                             fontFamily: fonts.extrabold,
                             color: colors.mutedHi,
                             letterSpacing: -0.135,
@@ -1906,8 +1888,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                         />
                         <Text
                           style={{
-                            fontSize: 15,
-                            fontWeight: '800',
+                            fontSize: SIZE.md,
                             fontFamily: fonts.extrabold,
                             color: valid ? '#000' : colors.mutedHi,
                             letterSpacing: -0.135,
@@ -1925,21 +1906,20 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   <Pressable
                     onPress={emailFallback}
                     style={{
-                      marginTop: 10,
-                      paddingVertical: 12,
+                      marginTop: SPACE.md,
+                      paddingVertical: SPACE.md,
                       minHeight: 44,
-                      borderRadius: 11,
+                      borderRadius: RADIUS.md,
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 7,
+                      gap: SPACE.sm,
                     }}
                   >
                     <Icon name="send" size={13} color={colors.mutedHi} strokeWidth={2} />
                     <Text
                       style={{
-                        fontSize: 13,
-                        fontWeight: '700',
+                        fontSize: SIZE.sm,
                         fontFamily: fonts.bold,
                         color: colors.mutedHi,
                         letterSpacing: -0.1,
@@ -2072,8 +2052,8 @@ export default function LibraryScreen() {
   // Request, moved from the top-right (11-08). Deliberately NOT a box: the
   // search above is a filled field, and this must never read as a second one.
   const requestLine = (
-    <View style={{ alignItems: 'center', gap: 4, paddingTop: 22, paddingBottom: 8 }}>
-      <Text style={{ fontSize: 12.5, color: colors.mutedHi, fontFamily: fonts.regular }}>Can&apos;t find a compound?</Text>
+    <View style={{ alignItems: 'center', gap: SPACE.xs, paddingTop: SPACE.xl, paddingBottom: SPACE.sm }}>
+      <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.regular }}>Can&apos;t find a compound?</Text>
       <Pressable
         onPress={() => {
           haptic('light');
@@ -2082,10 +2062,10 @@ export default function LibraryScreen() {
         hitSlop={10}
         accessibilityRole="button"
         accessibilityLabel="Request a compound"
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 32 }}
       >
         <Icon name="send" size={14} color={colors.em} strokeWidth={2.2} />
-        <Text style={{ fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Request it</Text>
+        <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.em }}>Request it</Text>
       </Pressable>
     </View>
   );
@@ -2093,11 +2073,11 @@ export default function LibraryScreen() {
   // Header element (not a component) so the search field keeps focus across
   // keystrokes — FlatList reconciles an element but remounts a component.
   const header = (
-    <View style={{ gap: 11 }}>
+    <View style={{ gap: SPACE.md }}>
       {switcher}
 
       {/* Search, with + Custom at its end (it used to sit top-right) */}
-      <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(55)} style={{ flexDirection: 'row', gap: 8 }}>
+      <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(55)} style={{ flexDirection: 'row', gap: SPACE.sm }}>
         <View style={{ flex: 1, position: 'relative' }}>
         <View
           style={{
@@ -2121,14 +2101,13 @@ export default function LibraryScreen() {
             backgroundColor: colors.card,
             borderWidth: 1,
             borderColor: colors.border,
-            borderRadius: 11,
-            paddingVertical: 11,
+            borderRadius: RADIUS.md,
+            paddingVertical: SPACE.md,
             paddingLeft: 36,
-            paddingRight: 12,
+            paddingRight: SPACE.md,
             color: colors.white,
-            fontSize: 13,
+            fontSize: SIZE.sm,
             fontFamily: fonts.medium,
-            fontWeight: '500',
           }}
         />
         </View>
@@ -2145,7 +2124,7 @@ export default function LibraryScreen() {
           accessibilityRole="button"
           accessibilityLabel="Add a custom compound"
           hitSlop={4}
-          style={{ width: 44, alignSelf: 'stretch', borderRadius: 11, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center' }}
+          style={{ width: 44, alignSelf: 'stretch', borderRadius: RADIUS.md, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center' }}
         >
           <Icon name="plus" size={16} color={onAccent} strokeWidth={2.6} />
         </Pressable>
@@ -2165,13 +2144,13 @@ export default function LibraryScreen() {
               }}
               accessibilityRole="button"
               accessibilityLabel={`Category: ${t.id === 'all' ? 'All compounds' : t.l}, ${catCount(t.id)}. Change category`}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 16, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: cat === 'all' ? colors.border : colors.emLine }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 40, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: cat === 'all' ? colors.border : colors.emLine }}
             >
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.id === 'all' ? colors.mutedHi : t.c || colors.em }} />
-              <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.white }}>
+              <Text maxFontSizeMultiplier={1.3} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.white }}>
                 {t.id === 'all' ? 'All compounds' : t.l}
               </Text>
-              <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.mutedHi }}>{catCount(t.id)}</Text>
+              <Text maxFontSizeMultiplier={1.3} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{catCount(t.id)}</Text>
               <Icon name="chevD" size={13} color={colors.mutedHi} strokeWidth={2.4} />
             </Pressable>
           );
@@ -2182,9 +2161,8 @@ export default function LibraryScreen() {
       <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(165)}>
         <Text
           style={{
-            fontSize: 10,
+            fontSize: SIZE.xs,
             color: colors.mutedHi,
-            fontWeight: '600',
             fontFamily: fonts.semibold,
             letterSpacing: 0.5,
             paddingHorizontal: 2,
@@ -2193,9 +2171,8 @@ export default function LibraryScreen() {
           <AnimatedNumber
             value={list.length}
             style={{
-              fontSize: 10,
+              fontSize: SIZE.xs,
               color: colors.mutedHi,
-              fontWeight: '600',
               fontFamily: fonts.semibold,
               letterSpacing: 0.5,
             }}
@@ -2207,13 +2184,17 @@ export default function LibraryScreen() {
   );
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // Obsidian backdrop sits over it, outside the scroller, so it never scrolls or re-renders with it.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <Animated.FlatList
         ref={listRef}
         data={list}
         keyExtractor={(item) => String(item.id)}
         ListHeaderComponent={header}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 11 }}
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 120, gap: SPACE.md }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         onScroll={(e: { nativeEvent: { contentOffset: { y: number } } }) => {
@@ -2251,9 +2232,9 @@ export default function LibraryScreen() {
                 ...CARD_DEPTH,
                 borderWidth: 1,
                 borderColor: colors.border,
-                borderRadius: 13,
-                paddingVertical: 12,
-                paddingHorizontal: 14,
+                borderRadius: RADIUS.lg,
+                paddingVertical: SPACE.md,
+                paddingHorizontal: SPACE.lg,
                 overflow: 'hidden',
               }}
             >
@@ -2276,17 +2257,16 @@ export default function LibraryScreen() {
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'flex-start',
-                  paddingLeft: 7,
+                  paddingLeft: SPACE.sm,
                 }}
               >
                 <View style={{ flex: 1 }}>
                   <View
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flexWrap: 'wrap' }}
                   >
                     <Text
                       style={{
-                        fontSize: 14.5,
-                        fontWeight: '700',
+                        fontSize: SIZE.md,
                         color: colors.white,
                         fontFamily: fonts.bold,
                         letterSpacing: -0.22,
@@ -2307,9 +2287,8 @@ export default function LibraryScreen() {
                       >
                         <Text
                           style={{
-                            fontSize: 8.5,
+                            fontSize: 8.5, // own geometry: pill badge
                             color: colors.violet,
-                            fontWeight: '700',
                             fontFamily: fonts.bold,
                             letterSpacing: 0.51,
                             textTransform: 'uppercase',
@@ -2322,7 +2301,7 @@ export default function LibraryScreen() {
                   </View>
                   <Text
                     style={{
-                      fontSize: 11,
+                      fontSize: SIZE.xs,
                       color: colors.mutedHi,
                       fontFamily: fonts.mono,
                       fontWeight: '500',
@@ -2333,7 +2312,7 @@ export default function LibraryScreen() {
                   </Text>
                 </View>
                 <View
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 8 }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginLeft: SPACE.sm }}
                 >
                   <View
                     style={{
@@ -2347,9 +2326,8 @@ export default function LibraryScreen() {
                   >
                     <Text
                       style={{
-                        fontSize: 8.5,
+                        fontSize: 8.5, // own geometry: pill badge
                         color: risk.fg,
-                        fontWeight: '700',
                         fontFamily: fonts.bold,
                         letterSpacing: 0.43,
                         textTransform: 'uppercase',
@@ -2367,7 +2345,7 @@ export default function LibraryScreen() {
         ListEmptyComponent={
           <Text
             style={{
-              fontSize: 13,
+              fontSize: SIZE.sm,
               color: colors.muted,
               textAlign: 'center',
               paddingTop: 32,
@@ -2404,6 +2382,7 @@ export default function LibraryScreen() {
         onClose={() => setCatSheet(false)}
       />
     </SafeAreaView>
+    </View>
   );
 }
 
@@ -2427,12 +2406,12 @@ function CategorySheet({
   const { colors } = useTheme();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} feel="none" accessibilityLabel="Close" />
-        <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderColor: colors.border, paddingTop: 12, paddingHorizontal: 16, paddingBottom: 34, gap: 14 }}>
+        <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderColor: colors.border, paddingTop: SPACE.md, paddingHorizontal: SPACE.lg, paddingBottom: 34, gap: SPACE.lg }}>
           <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center' }} />
-          <Text style={{ fontSize: 16, fontWeight: '700', fontFamily: fonts.bold, color: colors.white, textAlign: 'center' }}>Show me</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Text style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.white, textAlign: 'center' }}>Show me</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
             {tabs.map((t) => {
               const on = t.id === value;
               return (
@@ -2441,13 +2420,13 @@ function CategorySheet({
                   onPress={() => onPick(t.id)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
-                  style={{ flexBasis: '47%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: on ? colors.em : colors.border, backgroundColor: on ? colors.emDim : colors.card }}
+                  style={{ flexBasis: '47%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 46, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, borderWidth: 1, borderColor: on ? colors.em : colors.border, backgroundColor: on ? colors.emDim : colors.card }}
                 >
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.id === 'all' ? colors.mutedHi : t.c || colors.em }} />
-                  <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={{ flex: 1, fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold, color: on ? colors.white : colors.text }}>
+                  <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.bold, color: on ? colors.white : colors.text }}>
                     {t.l}
                   </Text>
-                  <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.mutedHi }}>{count(t.id)}</Text>
+                  <Text maxFontSizeMultiplier={1.3} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{count(t.id)}</Text>
                 </Pressable>
               );
             })}

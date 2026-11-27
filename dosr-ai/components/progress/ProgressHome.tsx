@@ -51,7 +51,7 @@ export function ProgressHome() {
   ];
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 172, gap: 12 }} showsVerticalScrollIndicator={false}>
         <View style={st.head}>
           <View>
