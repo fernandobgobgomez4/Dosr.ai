@@ -68,7 +68,7 @@ function Seg({
         backgroundColor: colors.bg,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 9, // own geometry: inner pill 6 + padding 3, nested evenly
+        borderRadius: RADIUS.md,
         padding: 3,
         flex,
       }}
