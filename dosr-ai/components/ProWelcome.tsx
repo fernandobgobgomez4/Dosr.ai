@@ -46,7 +46,8 @@ import { SyringeStrip, useLastDraw } from './SyringeBody';
 import { AccentDot } from './AccentDot';
 import { useTheme } from '../lib/ThemeContext';
 import { CARD_DEPTH, heroGlow } from '../lib/depth';
-import { ACCENTS, THEMES, fonts, type AccentKey, type ThemeKey } from '../lib/theme';
+import { ACCENTS, SIZE, THEMES, fonts, type AccentKey, type ThemeKey } from '../lib/theme';
+import { Backdrop } from './Backdrop';
 import { haptic } from '../lib/haptics';
 import { useAppData } from '../lib/AppDataContext';
 import { usePersistentState } from '../lib/storage';
@@ -68,6 +69,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 // Fernando saw at the bottom and sides (10-13). `k` scales the whole layout
 // with the screen so it fills it the way the lab frame did, capped so a
 // tablet doesn't balloon. Every size below is the lab's number × k.
+// Own geometry (A3 sweep): the whole layout scales together, so sizes stay the lab's numbers × k
+// instead of snapping to ladder B; the ones already on the ladder are written as SIZE.* × k.
 const LAB = { w: 340, h: 737 };
 function useLabScale() {
   const { width, height } = useWindowDimensions();
@@ -213,7 +216,11 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
 
   return (
     <Modal visible={visible} animationType="none" onRequestClose={close}>
+      {/* colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the
+          Obsidian backdrop sits over it, outside the ScrollView. ProUnlock's shade still covers
+          everything until its iris opens onto this. */}
       <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: Math.max(insets.top, 20) + 6, paddingBottom: insets.bottom }}>
+        <Backdrop />
         {/* The screen underneath mounts as the iris starts to open */}
         {(revealed || !unlocking) && (
           <Animated.View key={screen} entering={slideIn} exiting={slideOut} style={{ flex: 1 }}>
@@ -231,7 +238,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                       <Dash text={`Unlocked · ${dateLabel(new Date())}`} colors={colors} k={k} />
                     </Animated.View>
                     <ProWord color={colors.em} glow={colors.emGlow} reduced={reduced} k={k} />
-                    <Animated.Text entering={enter(190)} style={{ fontSize: 22 * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.7 * k, color: colors.white }}>
+                    <Animated.Text entering={enter(190)} style={{ fontSize: SIZE.xl * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.7 * k, color: colors.white }}>
                       {name ? `Welcome in, ${name}.` : 'Welcome in.'}
                     </Animated.Text>
                     <Animated.Text entering={enter(245)} style={lede}>
@@ -266,7 +273,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                         <Text style={{ fontSize: 17 * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.3 * k, color: colors.white, flexShrink: 1 }} numberOfLines={1}>
                           {entry.peptide}
                         </Text>
-                        {!!doseLine && <Text style={{ fontSize: 13 * k, fontWeight: '700', fontFamily: fonts.mono, color: colors.em }}>{doseLine}</Text>}
+                        {!!doseLine && <Text style={{ fontSize: SIZE.sm * k, fontWeight: '700', fontFamily: fonts.mono, color: colors.em }}>{doseLine}</Text>}
                       </View>
                       {!!entryHow && <Text style={[kicker, { fontSize: 10.5 * k, letterSpacing: 0.4 * k, fontFamily: fonts.regular }]}>{entryHow}</Text>}
                       <View style={{ marginTop: 4 * k }}>
@@ -407,12 +414,12 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                         <Text style={[chipText, { fontSize: 9 * k, letterSpacing: 1.2 * k, fontFamily: fonts.regular }]}>NEW IN PRO</Text>
                       </View>
                     </View>
-                    <Text style={{ fontSize: 22 * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.7 * k, lineHeight: 25 * k, color: colors.white, marginTop: 4 * k }}>Track your lift day.</Text>
+                    <Text style={{ fontSize: SIZE.xl * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.7 * k, lineHeight: 25 * k, color: colors.white, marginTop: 4 * k }}>Track your lift day.</Text>
                     <Text style={{ fontSize: 11.5 * k, lineHeight: 16 * k, fontFamily: fonts.regular, color: colors.mutedHi }}>Top set, est. 1RM and the plates to load, every session.</Text>
                     <Barbell unit={unit} bar={LIFT[unit].bar} plates={LIFT[unit].plates} colors={colors} reduced={reduced} />
                     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 * k, marginTop: 2 * k }}>
                       <Text style={{ fontSize: 14.5 * k, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>Bench press</Text>
-                      <Text style={{ fontSize: 13 * k, fontWeight: '700', fontFamily: fonts.mono, color: colors.em }}>{LIFT[unit].top}</Text>
+                      <Text style={{ fontSize: SIZE.sm * k, fontWeight: '700', fontFamily: fonts.mono, color: colors.em }}>{LIFT[unit].top}</Text>
                       <Text style={[kicker, { marginLeft: 'auto', letterSpacing: 0.8 * k }]}>{LIFT[unit].e1rm}</Text>
                     </View>
                     <Text style={[kicker, { color: colors.muted, letterSpacing: 0.8 * k }]}>
@@ -429,7 +436,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                     </View>
                     <View style={{ flex: 1, minWidth: 0, gap: 3 * k }}>
                       <Dash text="Entry #2 · tomorrow" colors={colors} k={k} />
-                      <Text style={{ fontSize: 13 * k, fontFamily: fonts.regular, color: colors.mutedHi }} numberOfLines={1}>
+                      <Text style={{ fontSize: SIZE.sm * k, fontFamily: fonts.regular, color: colors.mutedHi }} numberOfLines={1}>
                         <Text style={{ fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>{time12(reminderTime)}</Text>
                         {next ? ' · ' : ''}
                         {next && <Text style={{ fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>{stripRoute(next.name)}</Text>}
@@ -440,7 +447,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                     </View>
                     <Pressable onPress={() => go('rotation')} hitSlop={8} style={{ alignItems: 'center', gap: 4 * k }}>
                       <Icon name="rotate" size={13 * k} color={colors.em} strokeWidth={2.2} />
-                      <Text style={{ fontSize: 11 * k, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Change</Text>
+                      <Text style={{ fontSize: SIZE.xs * k, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Change</Text>
                     </Pressable>
                   </Animated.View>
 
@@ -511,7 +518,7 @@ export default function ProWelcome({ visible, onClose }: { visible: boolean; onC
                       const day = n === 0 ? 'TOMORROW' : `${DAYS[when.getDay()]} ${when.getDate()}`.toUpperCase();
                       return (
                         <View key={`${site.id}-${n}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 * k, paddingVertical: 8 * k, paddingHorizontal: 12 * k, borderTopWidth: n ? 1 : 0, borderTopColor: colors.sub }}>
-                          <Text style={{ width: 34 * k, fontSize: 11 * k, fontWeight: '700', fontFamily: fonts.mono, color: n === 0 ? colors.em : colors.muted }}>{`#${n + 2}`}</Text>
+                          <Text style={{ width: 34 * k, fontSize: SIZE.xs * k, fontWeight: '700', fontFamily: fonts.mono, color: n === 0 ? colors.em : colors.muted }}>{`#${n + 2}`}</Text>
                           <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 7 * k }}>
                             <Text style={rowText} numberOfLines={1}>{stripRoute(site.name)}</Text>
                             {n === 0 && (
@@ -623,7 +630,7 @@ function Cta({ label, colors, k = 1, onPress }: { label: string; colors: Colors;
       haptic="medium"
       style={{ width: '100%', backgroundColor: colors.em, minHeight: 50 * k, borderRadius: 13 * k, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px ${24 * k}px ${colors.emGlow}` }}
     >
-      <Text style={{ fontSize: 15 * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2 * k, color: '#04110b' }}>{label}</Text>
+      <Text style={{ fontSize: SIZE.md * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2 * k, color: '#04110b' }}>{label}</Text>
     </Bounce>
   );
 }
@@ -685,7 +692,7 @@ const Preview = React.memo(function Preview({
             DOSR<Text style={{ color: a.base }}>-AI</Text>
           </Text>
         </View>
-        <View style={{ width: 24 * k, height: 24 * k, borderRadius: 12 * k, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(245,158,11,.12)', borderWidth: 1, borderColor: 'rgba(245,158,11,.4)' }}>
+        <View style={{ width: 24 * k, height: 24 * k, borderRadius: 12 * k, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.amberDim, borderWidth: 1, borderColor: 'rgba(245,158,11,.4)' }}>
           <Text style={{ fontSize: 10 * k, fontWeight: '700', fontFamily: fonts.mono, color: '#fbbf24' }}>1</Text>
         </View>
       </View>
@@ -710,7 +717,7 @@ const Preview = React.memo(function Preview({
         <SyringeStrip spec={draw.spec} frac={draw.frac} fill={a.base} />
       </View>
       <View style={{ height: 40 * k, borderRadius: 12 * k, backgroundColor: a.base, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${10 * k}px ${24 * k}px ${a.glow}` }}>
-        <Text style={{ fontSize: 13 * k, fontWeight: '800', fontFamily: fonts.extrabold, color: '#04110b' }}>+ Log dose</Text>
+        <Text style={{ fontSize: SIZE.sm * k, fontWeight: '800', fontFamily: fonts.extrabold, color: '#04110b' }}>+ Log dose</Text>
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingTop: 8 * k, borderTopWidth: 1, borderTopColor: colors.sub }}>
         {[0, 1, 2, 3, 4].map((i) =>

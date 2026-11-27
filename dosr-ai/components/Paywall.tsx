@@ -23,7 +23,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
 import { CARD_DEPTH } from '../lib/depth';
-import { fonts, TEXT_SCALE_CAP } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
+import { Backdrop } from './Backdrop';
 import { haptic } from '../lib/haptics';
 import { Icon } from './Icon';
 import { Bounce } from './Bounce';
@@ -225,14 +226,19 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
+      {/* colors.bg paints Midnight / Light (Backdrop draws nothing there). On Dark Premium the
+          paywall is one of the big moments, so it gets Iris, the full DOSR-AI mark as dark glass,
+          centred high: there is no logo up top for it to clash with. Outside the ScrollView. */}
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Backdrop kind="iris" />
+      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
         {/* Header — close button */}
         <View
           style={{
             flexDirection: 'row',
             justifyContent: 'flex-end',
-            paddingHorizontal: 16,
-            paddingTop: 8,
+            paddingHorizontal: SPACE.lg,
+            paddingTop: SPACE.sm,
           }}
         >
           <Pressable
@@ -241,7 +247,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
             style={{
               width: 36,
               height: 36,
-              borderRadius: 18,
+              borderRadius: RADIUS.pill,
               backgroundColor: colors.card,
               ...CARD_DEPTH,
               borderWidth: 1,
@@ -255,14 +261,13 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
         </View>
 
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 8, paddingBottom: 28 }}
+          contentContainerStyle={{ paddingHorizontal: SPACE.xl, paddingTop: SPACE.sm, paddingBottom: 28 }}
           showsVerticalScrollIndicator={false}
         >
           {/* Headline */}
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{
-              fontSize: 27,
-              fontWeight: '800',
+              fontSize: SIZE.xxl,
               fontFamily: fonts.extrabold,
               color: colors.white,
               letterSpacing: -0.7,
@@ -272,25 +277,25 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
           </Text>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{
-              fontSize: 13.5,
+              fontSize: SIZE.sm,
               fontFamily: fonts.regular,
               color: colors.mutedHi,
               lineHeight: 20,
-              marginTop: 8,
+              marginTop: SPACE.sm,
             }}
           >
             {SUBHEADLINE}
           </Text>
 
           {/* Feature list */}
-          <View style={{ marginTop: 22, gap: 13 }}>
+          <View style={{ marginTop: SPACE.xl, gap: SPACE.md }}>
             {FEATURES.map((f) => (
-              <View key={f} style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
+              <View key={f} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
                 <View
                   style={{
                     width: 22,
                     height: 22,
-                    borderRadius: 11,
+                    borderRadius: RADIUS.pill,
                     backgroundColor: colors.emDim,
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -301,9 +306,8 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     flex: 1,
-                    fontSize: 14,
+                    fontSize: SIZE.md,
                     fontFamily: fonts.medium,
-                    fontWeight: '500',
                     color: colors.text,
                     letterSpacing: -0.15,
                   }}
@@ -316,7 +320,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
 
           {/* Plan toggle — one of three states. A price is NEVER rendered as a
               placeholder next to a live Subscribe button (Guideline 3.1.2). */}
-          <View style={{ marginTop: 26, gap: 10 }}>
+          <View style={{ marginTop: SPACE.xl, gap: SPACE.sm }}>
             {showLoading && (
               <>
                 <PlanSkeleton colors={colors} />
@@ -326,12 +330,12 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: 8,
-                    paddingTop: 6,
+                    gap: SPACE.sm,
+                    paddingTop: SPACE.sm,
                   }}
                 >
                   <ShutterLoader size={16} />
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.mutedHi }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.mutedHi }}>
                     Loading plans…
                   </Text>
                 </View>
@@ -345,17 +349,16 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                   ...CARD_DEPTH,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 14,
-                  paddingVertical: 18,
-                  paddingHorizontal: 16,
+                  borderRadius: RADIUS.lg,
+                  paddingVertical: SPACE.lg,
+                  paddingHorizontal: SPACE.lg,
                   alignItems: 'center',
-                  gap: 10,
+                  gap: SPACE.md,
                 }}
               >
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
-                    fontSize: 13.5,
-                    fontWeight: '700',
+                    fontSize: SIZE.sm,
                     fontFamily: fonts.bold,
                     color: colors.white,
                     textAlign: 'center',
@@ -365,7 +368,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                 </Text>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
-                    fontSize: 12.5,
+                    fontSize: SIZE.sm,
                     fontFamily: fonts.regular,
                     color: colors.mutedHi,
                     textAlign: 'center',
@@ -385,12 +388,12 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: 8,
+                    gap: SPACE.sm,
                     borderWidth: 1.5,
                     borderColor: colors.em,
-                    borderRadius: 11,
-                    paddingVertical: 11,
-                    paddingHorizontal: 22,
+                    borderRadius: RADIUS.md,
+                    paddingVertical: SPACE.md,
+                    paddingHorizontal: SPACE.xl,
                     minHeight: 44,
                     opacity: retrying ? 0.6 : 1,
                   }}
@@ -398,8 +401,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
                   {retrying && <ShutterLoader size={16} />}
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
-                      fontSize: 13,
-                      fontWeight: '800',
+                      fontSize: SIZE.sm,
                       fontFamily: fonts.extrabold,
                       color: colors.em,
                     }}
@@ -442,11 +444,10 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
           {!!error && (
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
-                marginTop: 16,
-                fontSize: 12.5,
-                fontWeight: '600',
+                marginTop: SPACE.lg,
+                fontSize: SIZE.sm,
                 fontFamily: fonts.semibold,
-                color: '#ef4444',
+                color: colors.red,
                 textAlign: 'center',
                 lineHeight: 17,
               }}
@@ -468,23 +469,22 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
               disabled={purchaseDisabled}
               haptic={null}
               style={{
-                marginTop: error ? 12 : 24,
+                marginTop: error ? SPACE.md : SPACE.xl,
                 width: '100%',
                 backgroundColor: purchaseDisabled ? colors.sub : colors.em,
-                paddingVertical: 16,
+                paddingVertical: SPACE.lg,
                 minHeight: 52,
-                borderRadius: 13,
+                borderRadius: RADIUS.md,
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 9,
+                gap: SPACE.sm,
               }}
             >
               {(busy || showLoading) && <ShutterLoader size={16} />}
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
-                  fontSize: 15,
-                  fontWeight: '800',
+                  fontSize: SIZE.md,
                   fontFamily: fonts.extrabold,
                   letterSpacing: -0.2,
                   color: purchaseDisabled ? colors.muted : '#04110b',
@@ -504,8 +504,8 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
           {/* Small print */}
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{
-              marginTop: 12,
-              fontSize: 11,
+              marginTop: SPACE.md,
+              fontSize: SIZE.xs,
               fontFamily: fonts.regular,
               color: colors.muted,
               textAlign: 'center',
@@ -521,8 +521,8 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
             disabled={disabled}
             hitSlop={6}
             style={{
-              marginTop: 18,
-              paddingVertical: 12,
+              marginTop: SPACE.lg,
+              paddingVertical: SPACE.md,
               minHeight: 44,
               alignItems: 'center',
               justifyContent: 'center',
@@ -530,8 +530,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
           >
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
-                fontSize: 14,
-                fontWeight: '700',
+                fontSize: SIZE.md,
                 fontFamily: fonts.bold,
                 color: colors.mutedHi,
               }}
@@ -549,17 +548,16 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: 8,
-            paddingHorizontal: 22,
-            paddingTop: 8,
-            paddingBottom: 4,
+            gap: SPACE.sm,
+            paddingHorizontal: SPACE.xl,
+            paddingTop: SPACE.sm,
+            paddingBottom: SPACE.xs,
           }}
         >
           <Pressable onPress={() => openLegal(TERMS_URL)} hitSlop={10} style={{ paddingVertical: 6 }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
-                fontSize: 11.5,
-                fontWeight: '700',
+                fontSize: SIZE.xs,
                 fontFamily: fonts.bold,
                 color: colors.em,
                 textDecorationLine: 'underline',
@@ -568,12 +566,11 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
               Terms of Use
             </Text>
           </Pressable>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.muted }}>·</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.muted }}>·</Text>
           <Pressable onPress={() => openLegal(PRIVACY_URL)} hitSlop={10} style={{ paddingVertical: 6 }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
-                fontSize: 11.5,
-                fontWeight: '700',
+                fontSize: SIZE.xs,
                 fontFamily: fonts.bold,
                 color: colors.em,
                 textDecorationLine: 'underline',
@@ -584,6 +581,7 @@ export default function Paywall({ visible, onClose }: PaywallProps) {
           </Pressable>
         </View>
       </SafeAreaView>
+      </View>
     </Modal>
   );
 }
@@ -600,12 +598,12 @@ export function PlanSkeleton({ colors }: { colors: ReturnType<typeof useTheme>['
         ...CARD_DEPTH,
         borderWidth: 1.5,
         borderColor: colors.border,
-        borderRadius: 14,
-        paddingVertical: 14,
-        paddingHorizontal: 15,
+        borderRadius: RADIUS.lg,
+        paddingVertical: SPACE.lg,
+        paddingHorizontal: SPACE.lg,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
+        gap: SPACE.md,
         opacity: 0.55,
       }}
     >
@@ -613,13 +611,13 @@ export function PlanSkeleton({ colors }: { colors: ReturnType<typeof useTheme>['
         style={{
           width: 22,
           height: 22,
-          borderRadius: 11,
+          borderRadius: RADIUS.pill,
           borderWidth: 2,
           borderColor: colors.muted,
         }}
       />
-      <View style={{ flex: 1, gap: 7 }}>
-        <View style={{ height: 12, width: '38%', borderRadius: 6, backgroundColor: colors.sub }} />
+      <View style={{ flex: 1, gap: SPACE.sm }}>
+        <View style={{ height: 12, width: '38%', borderRadius: RADIUS.sm, backgroundColor: colors.sub }} />
         <View style={{ height: 10, width: '58%', borderRadius: 5, backgroundColor: colors.sub }} />
       </View>
     </View>
@@ -654,12 +652,12 @@ export function PlanOption({
         backgroundColor: selected ? colors.cardHi : colors.card,
         borderWidth: 1.5,
         borderColor: selected ? colors.em : colors.border,
-        borderRadius: 14,
-        paddingVertical: 14,
-        paddingHorizontal: 15,
+        borderRadius: RADIUS.lg,
+        paddingVertical: SPACE.lg,
+        paddingHorizontal: SPACE.lg,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
+        gap: SPACE.md,
       }}
     >
       {/* Radio */}
@@ -668,7 +666,7 @@ export function PlanOption({
           {
             width: 22,
             height: 22,
-            borderRadius: 11,
+            borderRadius: RADIUS.pill,
             borderWidth: 2,
             borderColor: selected ? colors.em : colors.muted,
             backgroundColor: selected ? colors.em : 'transparent',
@@ -682,11 +680,10 @@ export function PlanOption({
       </Animated.View>
 
       <View style={{ flex: 1 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{
-              fontSize: 15,
-              fontWeight: '800',
+              fontSize: SIZE.md,
               fontFamily: fonts.extrabold,
               color: colors.white,
               letterSpacing: -0.2,
@@ -700,15 +697,15 @@ export function PlanOption({
                 backgroundColor: colors.emDim,
                 borderWidth: 1,
                 borderColor: colors.emLine,
-                borderRadius: 6,
+                borderRadius: RADIUS.sm,
+                // own geometry: the BEST VALUE / SAVE x% pill keeps its size
                 paddingVertical: 2,
                 paddingHorizontal: 7,
               }}
             >
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
-                  fontSize: 9.5,
-                  fontWeight: '800',
+                  fontSize: 9.5, // own geometry: pill label
                   fontFamily: fonts.extrabold,
                   color: colors.em,
                   letterSpacing: 0.1,
@@ -721,10 +718,11 @@ export function PlanOption({
         </View>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
           style={{
-            fontSize: 12,
+            // The price line: up the ladder (12 to 13), never down.
+            fontSize: SIZE.sm,
             fontFamily: fonts.mono,
             color: colors.mutedHi,
-            marginTop: 3,
+            marginTop: SPACE.xs,
           }}
         >
           {price}
