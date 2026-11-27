@@ -56,7 +56,9 @@ export function doseWindow(freq: ProtocolItemFreq): number | null {
     }
     return null;
   }
-  const f = String(freq || 'Daily').toLowerCase().trim();
+  // '' = the user hasn't picked one yet (a new stack row): no due date. A note in brackets
+  // ("Weekly (titrated)", a template) doesn't change the schedule.
+  const f = freqKey(freq);
   if (['daily', '1x daily', 'am daily', 'pm daily', '2x daily', '3x daily'].includes(f)) return 1;
   if (f === 'every other day' || f === 'eod') return 3;
   if (f === '3x weekly') return 4;
@@ -68,6 +70,11 @@ export function doseWindow(freq: ProtocolItemFreq): number | null {
 }
 type ProtocolItemFreq = Protocol['items'][number]['freq'];
 
+/** A string frequency as the schedulers read it: lower case, a trailing "(note)" dropped.
+ *  Missing (an old item) reads as Daily; '' (not picked yet) stays ''. */
+const freqKey = (freq: unknown): string =>
+  String(freq ?? 'Daily').toLowerCase().trim().replace(/\s*\(.*\)$/, '');
+
 const dayKey = (s: string | null | undefined): string | null => {
   if (!s) return null;
   const d = parseLocalDate(s);
@@ -78,6 +85,26 @@ const addDays = (key: string, n: number): string => {
   d.setDate(d.getDate() + n);
   return localDateStr(d);
 };
+
+/**
+ * A stack's on/off cycle (audit C8 #19: "8 on / 4 off" was drawn but never stopped doses being
+ * due). Weeks count from the stack's start: weeks 0..on-1 are on, the next `off` weeks rest, and
+ * so on. `rest` = the day falls in an off block; `blockStart` = the first day of the current on
+ * block. null when the stack doesn't cycle (no start, or on / off not both set).
+ */
+export function cycleDay(
+  stack: { startDate?: string; cycleOnWeeks?: number; cycleOffWeeks?: number },
+  day: string,
+): { rest: boolean; blockStart: string } | null {
+  const on = stack.cycleOnWeeks ?? 0;
+  const off = stack.cycleOffWeeks ?? 0;
+  const start = dayKey(stack.startDate);
+  if (!(on > 0) || !(off > 0) || !start || day < start) return null;
+  const days = daysBetween(start, day);
+  const period = (on + off) * 7;
+  const into = days % period;
+  return { rest: into >= on * 7, blockStart: addDays(start, days - into) };
+}
 
 export type StreakExtras = {
   // Active stacks; each scheduled compound must not go overdue.
@@ -133,14 +160,17 @@ function computeStreakInternal(doses: Dose[], extras: StreakExtras = {}): Streak
       const end =
         // A cycle of N weeks is days 0..N*7-1 (matches stackStats' 'Cycle complete'); an item's own endDate is inclusive.
         dayKey(it.endDate) ?? (p.weeks && dayKey(p.startDate) ? addDays(dayKey(p.startDate)!, p.weeks * 7 - 1) : null);
-      return [{ compound, window, start, end }];
+      return [{ compound, window, start, end, stack: p }];
     }),
   );
   const overdue = (day: string) =>
-    due.some(({ compound, window, start, end }) => {
+    due.some(({ compound, window, start, end, stack }) => {
       if (end && day > end) return false;
       // still inside the first window after starting: nothing is due yet
       if (addDays(start, window - 1) > day) return false;
+      // an off week, or the first window of an on block after one: nothing is due either
+      const cyc = cycleDay(stack, day);
+      if (cyc && (cyc.rest || addDays(cyc.blockStart, window - 1) > day)) return false;
       const days = dosedOn.get(compound);
       for (let i = 0; i < window; i++) if (days?.has(addDays(day, -i))) return false;
       return true;
@@ -223,7 +253,14 @@ const WEEKLY_GAP: Record<string, { gap: number; offsets: number[] }> = {
   weekly: { gap: 7, offsets: [0] },
   '2x weekly': { gap: 3, offsets: [0, 3] },
   '3x weekly': { gap: 2, offsets: [0, 2, 4] },
+  // The same gaps lib/pk.ts uses (1/14 and 1/30 a day); doseWindow adds its day of grace on top.
+  'bi-weekly': { gap: 14, offsets: [0] },
+  biweekly: { gap: 14, offsets: [0] },
+  monthly: { gap: 30, offsets: [0] },
 };
+// Before the first dose, the offsets repeat every week, or every gap when that's longer.
+const cycleOf = (rule: { gap: number }) => Math.max(7, rule.gap);
+const warnedFreqs = new Set<string>();
 
 // Derive the compounds scheduled today from active stacks, deduped.
 // "Weekly" strings carry no weekday, so they are due counting from the last
@@ -233,9 +270,28 @@ export function getScheduledToday(protocols: Protocol[], doses: Dose[] = []): Sc
   return getScheduledOn(protocols, new Date(), doses);
 }
 
+// Memo (audit C8 #23 / #25): runway, the week grid, adherence and reminders ask the same
+// (stacks, doses, day) many times per render, and each answer walks every dose. The app replaces
+// these arrays on every change (never mutates them), so the arrays themselves are the cache key;
+// a new array = a fresh cache, and the WeakMaps let old ones go. Keyed by the real today too,
+// since "due" depends on it. Callers must not mutate the returned list.
+const scheduleMemo = new WeakMap<Protocol[], WeakMap<Dose[], Map<string, ScheduledItem[]>>>();
+
 // The same, for any day (Home's week organizer reads the whole week).
 export function getScheduledOn(protocols: Protocol[], day: Date, doses: Dose[] = []): ScheduledItem[] {
   if (!protocols || protocols.length === 0) return [];
+  if (!Array.isArray(doses)) return computeScheduledOn(protocols, day, []);
+  let byDoses = scheduleMemo.get(protocols);
+  if (!byDoses) scheduleMemo.set(protocols, (byDoses = new WeakMap()));
+  let byDay = byDoses.get(doses);
+  if (!byDay) byDoses.set(doses, (byDay = new Map()));
+  const key = `${localDateStr(new Date())}|${localDateStr(day)}`;
+  let hit = byDay.get(key);
+  if (!hit) byDay.set(key, (hit = computeScheduledOn(protocols, day, doses)));
+  return hit;
+}
+
+function computeScheduledOn(protocols: Protocol[], day: Date, doses: Dose[]): ScheduledItem[] {
   const today = day;
   const todayDow = today.getDay();
   const todayKey = localDateStr(today);
@@ -260,7 +316,7 @@ export function getScheduledOn(protocols: Protocol[], day: Date, doses: Dose[] =
     const c = (compound || '').toLowerCase().trim();
     if (dosedToday.has(c)) return true; // stays on the list, ticked off
     const last = lastBefore.get(c);
-    if (!last) return rule.offsets.includes(daysSinceStart % 7);
+    if (!last) return rule.offsets.includes(daysSinceStart % cycleOf(rule));
     const due = addDays(last, rule.gap);
     if (todayKey === nowKey) return due <= todayKey;
     if (todayKey < nowKey) return due === todayKey;
@@ -277,6 +333,8 @@ export function getScheduledOn(protocols: Protocol[], day: Date, doses: Dose[] =
     const rawDays = stack.startDate ? daysBetween(stack.startDate, todayKey) : 0;
     const preStart = rawDays < 0; // the stack hasn't started on this day
     const daysSinceStart = Math.max(0, rawDays);
+    // An off week of an on/off cycle: nothing in this stack is due (C8 #19).
+    if (cycleDay(stack, todayKey)?.rest) return;
 
     (stack.items || []).forEach((item: any) => {
       // Active range (audit 11-21 #2): the same start/end the streak uses. An item before its own
@@ -325,14 +383,15 @@ export function getScheduledOn(protocols: Protocol[], day: Date, doses: Dose[] =
       }
 
       // Legacy string-based frequencies.
-      const f = (item.freq || 'Daily').toLowerCase();
+      const f = freqKey(item.freq);
       let scheduled = false;
       let slot = 'anytime';
-      if (f === 'daily' || f === '1x daily') scheduled = true;
-      else if (f === 'am daily') {
+      // 'cycled' = the Epithalon template's "Cycled (10 days)": daily while it runs, as before.
+      if (f === 'daily' || f === '1x daily' || f === 'cycled') scheduled = true;
+      else if (f === 'am daily' || f === 'am') {
         scheduled = true;
         slot = 'AM';
-      } else if (f === 'pm daily') {
+      } else if (f === 'pm daily' || f === 'pm') {
         scheduled = true;
         slot = 'PM';
       } else if (f === '2x daily') {
@@ -348,10 +407,15 @@ export function getScheduledOn(protocols: Protocol[], day: Date, doses: Dose[] =
         scheduled = !preStart && (lastBefore.has(c) || dosedToday.has(c) ? weeklyDue(item.compound, { gap: 2, offsets: [] }, daysSinceStart) : daysSinceStart % 2 === 0);
       } else if (WEEKLY_GAP[f]) {
         scheduled = !preStart && weeklyDue(item.compound, WEEKLY_GAP[f], daysSinceStart);
-      } else if (f === 'as needed') {
+      } else if (f === 'as needed' || f === '') {
         scheduled = false;
       } else {
-        scheduled = true;
+        // A frequency we can't read is not due (audit C8 #3: it used to be due every day).
+        scheduled = false;
+        if (typeof __DEV__ !== 'undefined' && __DEV__ && !warnedFreqs.has(f)) {
+          warnedFreqs.add(f);
+          console.warn(`[streak] unknown frequency "${f}": not scheduled`);
+        }
       }
 
       if (scheduled && !out.has(item.compound)) {

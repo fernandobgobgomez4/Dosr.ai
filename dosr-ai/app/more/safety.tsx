@@ -1,7 +1,7 @@
 // Symptoms — symptom logger, quick-log grid, sparklines and pattern insights.
 // Ported fresh from the web build's SymptomsScreen (App.jsx.txt:7865) plus its
 // LogSymptomModal and SymptomDetailSheet.
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { listLayout } from '../../lib/motionAnims';
 import {
   KeyboardAvoidingView,
@@ -25,9 +25,10 @@ import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { useAppData } from '../../lib/AppDataContext';
-import { localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
+import { daysBetween, localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import type { Dose } from '../../lib/streak';
 import { haptic } from '../../lib/haptics';
+import { undoable } from '../../lib/dialogs';
 import { RADIUS, SCRIM, SIZE, SPACE, TEXT_SCALE_CAP, TYPE, fonts } from '../../lib/theme';
 import {
   SYMPTOMS,
@@ -49,6 +50,8 @@ import { MOTION } from '../../lib/motion';
 import { Backdrop } from '../../components/Backdrop';
 
 import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
+const avg = (list: SymptomEntry[]) =>
+  list.length === 0 ? 0 : list.reduce((s, e) => s + e.severity, 0) / list.length;
 const sevC = (s: number) => (s >= 7 ? '#ef4444' : s >= 4 ? '#fbbf24' : '#10b981');
 const QUICK_LOG_IDS = ['sleep', 'energy', 'mood', 'joint_pain', 'headache', 'libido'];
 const CUSTOM_IC_CHOICES = [
@@ -282,7 +285,7 @@ function LogSymptomSheet({
     ? allSymptoms.filter((s) => s.name.toLowerCase().includes(search.toLowerCase()))
     : allSymptoms;
   const recentDoses = (doses || [])
-    .filter((d) => Date.now() - new Date(d.date || 0).getTime() < 7 * 86400000)
+    .filter((d) => !!d.date && daysBetween(d.date, localDateStr()) < 7)
     .slice(-12)
     .reverse();
 
@@ -783,16 +786,16 @@ function SymptomDetailSheet({
     .filter((e) => e.symptomId === symptomId)
     .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
 
-  if (!sym || myEntries.length === 0) {
-    return (
-      <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} />
-      </Modal>
-    );
-  }
+  // Nothing to show (C8 #54): close at once instead of a transparent full-screen modal that
+  // did nothing but swallow the next tap.
+  const empty = !sym || myEntries.length === 0;
+  useEffect(() => {
+    if (empty) onClose();
+  }, [empty, onClose]);
+  if (!sym || empty) return null;
 
   const sysMeta = SYMPTOM_SYSTEMS.find((s) => s.id === sym.system) || { c: colors.muted, l: '' };
-  const last30 = myEntries.filter((e) => Date.now() - new Date(e.date).getTime() < 30 * 86400000);
+  const last30 = myEntries.filter((e) => daysBetween(e.date, localDateStr()) < 30);
   const data = last30.map((e) => ({ date: e.date, sev: e.severity })).reverse();
   const W = 290;
   const H = 100;
@@ -1022,7 +1025,7 @@ function SymptomDetailSheet({
                 >
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: SIZE.sm, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: -0.115 }}>
-                      {parseLocalDate(e.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · {e.time}
+                      {parseLocalDate(e.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · {e.time}
                     </Text>
                     {!!e.notes && (
                       <Text
@@ -1169,9 +1172,42 @@ function ClearConfirmSheet({
 export default function SymptomsScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { symptomEntries, addSymptomEntry, clearSymptomEntries, customSymptoms, doses } =
+  const { symptomEntries, setSymptomEntries, addSymptomEntry, clearSymptomEntries, customSymptoms, doses } =
     useAppData();
   const entries = symptomEntries;
+  // The latest list, for Undo: it restores into whatever was logged since, not a stale copy.
+  const entriesRef = useRef(entries);
+  useEffect(() => {
+    entriesRef.current = entries;
+  }, [entries]);
+  // One entry, or all of them, with a 5 s Undo like every other log (audit C8 #9).
+  const deleteEntry = (id: SymptomEntry['id']) => {
+    const gone = entriesRef.current.find((x) => x.id === id);
+    if (!gone) return;
+    haptic('light');
+    // Functional (C8 verifier): two quick deletes each filter the latest list, so the second
+    // never writes back a stale copy holding the first.
+    setSymptomEntries((prev) => prev.filter((x) => x.id !== id));
+    undoable({
+      label: 'Entry deleted',
+      restore: () => {
+        setSymptomEntries((prev) => (prev.some((x) => x.id === gone.id) ? prev : [...prev, gone]));
+      },
+    });
+  };
+  const clearAll = () => {
+    const all = entriesRef.current;
+    clearSymptomEntries();
+    undoable({
+      label: `${all.length} entr${all.length === 1 ? 'y' : 'ies'} cleared`,
+      restore: () => {
+        setSymptomEntries((prev) => {
+          const ids = new Set(prev.map((x) => x.id));
+          return [...prev, ...all.filter((x) => !ids.has(x.id))];
+        });
+      },
+    });
+  };
 
   const [showLog, setShowLog] = useState(false);
   const [prefillSym, setPrefillSym] = useState<Symptom | null>(null);
@@ -1181,54 +1217,54 @@ export default function SymptomsScreen() {
 
   const allSymptoms = useMemo(() => [...SYMPTOMS, ...customSymptoms], [customSymptoms]);
 
-  const inWin = (date: string, days: number) =>
-    Date.now() - new Date(date).getTime() < days * 86400000;
-  const last7 = entries.filter((e) => inWin(e.date, 7));
-  const last14 = entries.filter((e) => inWin(e.date, 14));
-  const prev7 = entries.filter((e) => {
-    const t = Date.now() - new Date(e.date).getTime();
-    return t >= 7 * 86400000 && t < 14 * 86400000;
-  });
-  const recent = [...last14].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  // Memoised (audit C8 #26): the windows, tally, patterns and averages re-ran on every render
+  // (each tab tap, each sheet open). Days are LOCAL calendar days (C8 #50): new Date('YYYY-MM-DD')
+  // is UTC midnight, which shifted every window by the UTC offset.
+  const todayKey = localDateStr();
+  const { last7, last14, prev7, recent, topSyms, patterns, thisAvg, trendDir } = useMemo(() => {
+    const age = (date: string) => daysBetween(date, todayKey);
+    const last7 = entries.filter((e) => age(e.date) < 7);
+    const last14 = entries.filter((e) => age(e.date) < 14);
+    const prev7 = entries.filter((e) => age(e.date) >= 7 && age(e.date) < 14);
+    const recent = [...last14].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
 
-  // Top 3 most-logged symptoms in the last 14 days.
-  const tally: Record<string, number> = {};
-  last14.forEach((e) => {
-    tally[e.symptomId] = (tally[e.symptomId] || 0) + 1;
-  });
-  const topSyms = Object.entries(tally)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([id]) => allSymptoms.find((s) => s.id === id))
-    .filter((s): s is Symptom => !!s);
+    // Top 3 most-logged symptoms in the last 14 days.
+    const tally: Record<string, number> = {};
+    last14.forEach((e) => {
+      tally[e.symptomId] = (tally[e.symptomId] || 0) + 1;
+    });
+    const topSyms = Object.entries(tally)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([id]) => allSymptoms.find((s) => s.id === id))
+      .filter((s): s is Symptom => !!s);
 
-  // Pattern detection — strongest compound correlation 1–3 days after dosing.
-  const patterns = topSyms
-    .map((sym) => {
-      const symEntries = last14.filter((e) => e.symptomId === sym.id);
-      if (symEntries.length < 3) return null;
-      const scores: Record<string, number> = {};
-      (doses || []).forEach((dose) => {
-        symEntries.forEach((se) => {
-          const dayDiff = Math.round(
-            (new Date(se.date).getTime() - new Date(dose.date || 0).getTime()) / 86400000,
-          );
-          if (dayDiff >= 1 && dayDiff <= 3) {
-            scores[dose.peptide] = (scores[dose.peptide] || 0) + se.severity;
-          }
+    // Pattern detection — strongest compound correlation 1–3 days after dosing.
+    const patterns = topSyms
+      .map((sym) => {
+        const symEntries = last14.filter((e) => e.symptomId === sym.id);
+        if (symEntries.length < 3) return null;
+        const scores: Record<string, number> = {};
+        (doses || []).forEach((dose) => {
+          if (!dose.date) return;
+          symEntries.forEach((se) => {
+            const dayDiff = daysBetween(dose.date, se.date);
+            if (dayDiff >= 1 && dayDiff <= 3) {
+              scores[dose.peptide] = (scores[dose.peptide] || 0) + se.severity;
+            }
+          });
         });
-      });
-      const best = Object.entries(scores).sort((a, b) => b[1] - a[1])[0];
-      if (!best || best[1] < 9) return null;
-      return { symptom: sym, compound: best[0] };
-    })
-    .filter((p): p is { symptom: Symptom; compound: string } => !!p);
+        const best = Object.entries(scores).sort((a, b) => b[1] - a[1])[0];
+        if (!best || best[1] < 9) return null;
+        return { symptom: sym, compound: best[0] };
+      })
+      .filter((p): p is { symptom: Symptom; compound: string } => !!p);
 
-  const avg = (list: SymptomEntry[]) =>
-    list.length === 0 ? 0 : list.reduce((s, e) => s + e.severity, 0) / list.length;
-  const thisAvg = avg(last7);
-  const lastAvg = avg(prev7);
-  const trendDir = prev7.length === 0 ? 0 : Math.sign(thisAvg - lastAvg);
+    const thisAvg = avg(last7);
+    const lastAvg = avg(prev7);
+    const trendDir = prev7.length === 0 ? 0 : Math.sign(thisAvg - lastAvg);
+    return { last7, last14, prev7, recent, topSyms, patterns, thisAvg, trendDir };
+  }, [entries, doses, allSymptoms, todayKey]);
 
   const symSparkline = (symId: string) => {
     const out: number[] = [];
@@ -1763,7 +1799,7 @@ export default function SymptomsScreen() {
                               </Text>
                             </View>
                             <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 2, fontWeight: '500' }}>
-                              {parseLocalDate(e.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · {e.time}
+                              {parseLocalDate(e.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · {e.time}
                             </Text>
                             {!!e.notes && (
                               <Text
@@ -1791,6 +1827,14 @@ export default function SymptomsScreen() {
                               / 10
                             </Text>
                           </View>
+                          <Pressable
+                            onPress={() => deleteEntry(e.id)}
+                            hitSlop={12}
+                            accessibilityLabel={`Delete ${sym.name} entry`}
+                            style={{ padding: SPACE.xs, alignSelf: 'center' }}
+                          >
+                            <Icon name="x" size={12} color={colors.muted} />
+                          </Pressable>
                         </View>
                       </Pressable>
                       </Animated.View>
@@ -1823,7 +1867,7 @@ export default function SymptomsScreen() {
           count={entries.length}
           onClose={() => setConfirmClear(false)}
           onConfirm={() => {
-            clearSymptomEntries();
+            clearAll();
             setConfirmClear(false);
             haptic('medium');
           }}

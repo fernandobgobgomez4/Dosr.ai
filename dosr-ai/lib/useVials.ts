@@ -96,11 +96,11 @@ export function useVials() {
   const take = useCallback((compound: string, key?: string) => commit((p) => takeDose(p, compound, localDateStr(), key)), [commit]);
   /** take() for a save that can land after Log Dose has closed: writes the live list (like restore). */
   const takeLive = useCallback(
-    (compound: string, key?: string) =>
+    (compound: string, key?: string, n = 1) =>
       updatePersistentValue<Vial[]>(
         scopedKey('vials', userId),
         (p) => {
-          const next = takeDose(p, compound, localDateStr(), key);
+          const next = takeDose(p, compound, localDateStr(), key, n);
           planRestockReminders(next, protocols || [], doses || [], discreet);
           return next;
         },
@@ -118,12 +118,15 @@ export function useVials() {
    * restore(), because Undo can land after the screen has closed. A no-op if that draw is already there.
    */
   const retakeDraw = useCallback(
-    (vialId: string, key: string, emptied?: Vial['emptied']) =>
+    (vialId: string, key: string, emptied?: Vial['emptied'], count = 1) =>
       updatePersistentValue<Vial[]>(
         scopedKey('vials', userId),
         (p) => {
+          const n = Math.max(1, count);
           const next = p.map((x) =>
-            x.id === vialId && !x.drew?.includes(key) ? { ...x, taken: x.taken + 1, drew: [...(x.drew ?? []), key], emptied: emptied ?? x.emptied } : x,
+            x.id === vialId && !x.drew?.includes(key)
+              ? { ...x, taken: x.taken + n, drew: [...(x.drew ?? []), ...Array(n).fill(key)], emptied: emptied ?? x.emptied }
+              : x,
           );
           planRestockReminders(next, protocols || [], doses || [], discreet);
           return next;

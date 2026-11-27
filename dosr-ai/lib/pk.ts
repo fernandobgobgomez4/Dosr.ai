@@ -1,7 +1,7 @@
 // Pharmacokinetics math — first-order single-compartment decay used by the
 // Serum Levels chart. Ported verbatim from App.jsx:9171-9279.
 
-import type { Dose } from './streak';
+import { cycleDay, type Dose } from './streak';
 import type { Protocol, ProtocolItem } from './AppDataContext';
 import { LIBRARY } from './compounds';
 import { localDateStr, parseLocalDate } from './dates';
@@ -52,6 +52,26 @@ export const FREQ_TO_PER_DAY: Record<string, number> = {
   Monthly: 1 / 30,
   'As needed': 0,
 };
+
+/**
+ * Doses a day for a stack item, read the way the scheduler reads it (lib/streak freqKey):
+ * missing (an old item) = Daily; '' (not picked yet) or a frequency we can't read = 0, so it
+ * isn't projected (it used to count as daily). Case and a trailing "(note)" don't matter.
+ */
+export function perDayOf(freq: ProtocolItem['freq'] | undefined | null): number {
+  if (freq == null) return 1;
+  if (typeof freq === 'object') {
+    if (freq.type === 'interval' && freq.hoursBetween > 0) return 24 / freq.hoursBetween;
+    if (freq.type === 'weekday' && Array.isArray(freq.days)) return freq.days.length / 7;
+    return 0;
+  }
+  const k = String(freq).toLowerCase().trim().replace(/\s*\(.*\)$/, '');
+  if (!k) return 0;
+  // The templates' "PM" / "AM" / "Cycled (10 days)" are daily, as Home schedules them.
+  if (k === 'pm' || k === 'am' || k === 'cycled') return 1;
+  const hit = Object.keys(FREQ_TO_PER_DAY).find((key) => key.toLowerCase() === k || (k === 'biweekly' && key === 'Bi-weekly'));
+  return hit ? FREQ_TO_PER_DAY[hit] : 0;
+}
 
 // ── Dose schedule + concentration math ───────────────────────────────────────
 export type PKEvent = {
@@ -122,8 +142,7 @@ export function buildDoseSchedule(
           : null;
       if (!m) return;
       const doseMg = parseDoseToMg(m[1], m[2]);
-      const freqKey = typeof item.freq === 'string' ? item.freq : '';
-      const perDay = FREQ_TO_PER_DAY[freqKey] ?? 1;
+      const perDay = perDayOf(item.freq);
       if (perDay === 0 || !doseMg) return;
       const intervalH = 24 / perDay;
       // Active range, the same one the streak and Home use: item start, else the
@@ -150,6 +169,8 @@ export function buildDoseSchedule(
             e.compound === item.compound && e.logged && Math.abs(e.timeOffset - h) < 12,
         );
         if (sameDayLogged) continue;
+        // An off week of an on/off cycle projects nothing (C8 #19).
+        if (cycleDay(p, localDateStr(new Date(now.getTime() + h * 3600000)))?.rest) continue;
         events.push({
           compound: item.compound,
           timeOffset: h,

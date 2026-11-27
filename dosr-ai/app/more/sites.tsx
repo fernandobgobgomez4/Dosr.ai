@@ -18,6 +18,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
+import { searchCompounds } from '../../lib/compoundSearch';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
 import { useSelectPop } from '../../components/SelectPop';
@@ -437,7 +438,6 @@ function SiteLogModal({
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   });
   const [sitesOpen, setSitesOpen] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [source, setSource] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -480,15 +480,7 @@ function SiteLogModal({
     [protocols],
   );
   const allLibrary = useMemo(() => [...LIBRARY, ...(customCompounds || [])], [customCompounds]);
-  const libraryMatches = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return allLibrary.slice(0, 60);
-    return allLibrary
-      .filter(
-        (c) => c.name.toLowerCase().includes(q) || ((c as any).cls || '').toLowerCase().includes(q),
-      )
-      .slice(0, 60);
-  }, [search, allLibrary]);
+  const libraryMatches = useMemo(() => searchCompounds(allLibrary as (typeof allLibrary[number] & { cls?: string })[], search), [search, allLibrary]);
 
   const pickCompound = (name: string, d?: string, stackName?: string) => {
     haptic('light');
@@ -771,26 +763,14 @@ function SiteLogModal({
                     Updates this dose in your log and on the site map.
                   </Text>
                   {onDelete && (
-                    // Two taps, not an Alert: Alert is a no-op on web and this
-                    // reads the same everywhere.
-                    <Pressable
-                      onPress={() => {
-                        if (confirmDelete) onDelete();
-                        else {
-                          haptic('medium');
-                          setConfirmDelete(true);
-                        }
-                      }}
-                      style={{ paddingVertical: 14, alignItems: 'center' }}
-                    >
+                    // One tap + 5 s Undo, like every other delete in the app (C8 #47).
+                    <Pressable onPress={onDelete} style={{ paddingVertical: 14, alignItems: 'center' }}>
                       <Text style={{ fontSize: SIZE.sm, color: colors.red, fontFamily: fonts.bold, fontWeight: '700' }}>
-                        {confirmDelete ? 'Tap again to remove it' : 'Remove from this spot\'s history'}
+                        Remove from this spot&apos;s history
                       </Text>
-                      {confirmDelete && (
-                        <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular }}>
-                          The dose stays in your log, just without a site.
-                        </Text>
-                      )}
+                      <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular }}>
+                        The dose stays in your log, just without a site.
+                      </Text>
                     </Pressable>
                   )}
                 </>
@@ -875,6 +855,11 @@ function SiteLogModal({
                         No compounds match &quot;{search}&quot;
                       </Text>
                     )}
+                    {!search.trim() && libraryMatches.length < allLibrary.length ? (
+                      <Text style={{ fontSize: SIZE.xs, color: colors.muted, textAlign: 'center', paddingVertical: SPACE.md, fontFamily: fonts.regular }}>
+                        Search to see all {allLibrary.length} compounds
+                      </Text>
+                    ) : null}
                   </View>
                 </>
               )}
@@ -1323,11 +1308,19 @@ export default function SiteTrackerScreen() {
             setEditingLog(null);
           }}
           onDelete={() => {
-            const dose = linkedDose(editingLog, doses || []);
-            setSiteLogs((prev) => prev.filter((l) => l.id !== editingLog.id));
+            const gone = editingLog;
+            const dose = linkedDose(gone, doses || []);
+            setSiteLogs((prev) => prev.filter((l) => l.id !== gone.id));
             if (dose) editDose(dose.id, { site: undefined });
             haptic('light');
             setEditingLog(null);
+            undoable({
+              label: 'Site entry removed',
+              restore: () => {
+                setSiteLogs((prev) => (prev.some((l) => l.id === gone.id) ? prev : [...prev, gone]));
+                if (dose) editDose(dose.id, { site: dose.site });
+              },
+            });
           }}
         />
       )}

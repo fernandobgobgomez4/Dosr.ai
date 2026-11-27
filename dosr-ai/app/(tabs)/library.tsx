@@ -446,7 +446,9 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
     // No dose filled in: the app never picks an amount for someone (repo rule +
     // Apple 1.4.2). The Stacks editor shows the compound's unit, and the first
     // logged dose fills the blank (handleDoseSaved in (tabs)/index.tsx).
-    const item = { compound: compound.name, dose: '', freq: 'Daily' };
+    // No frequency either (C8 verifier): the user picks it in Stacks, where the row says
+    // "No schedule set" until they do.
+    const item = { compound: compound.name, dose: '', freq: '' };
     let stackName: string;
     if (stackId === '__new__') {
       // Free-tier cap: creating a new stack from the compound sheet counts the same
@@ -469,7 +471,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
       stackName = target?.name ?? 'stack';
     }
     // One confirmation (C7 #20): the win toast carries the stack name; the page's own pill is gone.
-    win.small({ title: `Added to ${stackName}`, body: compound.name, icon: 'plus' });
+    win.small({ title: `Added to ${stackName}`, body: `${compound.name} · set your dose and how often in Stacks`, icon: 'plus' });
     setPickerOpen(false);
   };
 

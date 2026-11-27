@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Pressable } from './Pressable';
 import { Icon } from './Icon';
+import { Toggle } from './Toggle';
 import { useTheme } from '../lib/ThemeContext';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
@@ -21,7 +22,7 @@ import { LIBRARY, categoryMeta, compoundAliases } from '../lib/compounds';
 import { parseLocalDate } from '../lib/dates';
 
 import { AppTextInput } from './Input';
-export type VialDraft = Pick<Vial, 'form' | 'label' | 'dose' | 'doseUnit' | 'ml' | 'per' | 'bac'> & { compound?: string };
+export type VialDraft = Pick<Vial, 'form' | 'label' | 'dose' | 'doseUnit' | 'ml' | 'per' | 'bac' | 'syringeId'> & { compound?: string };
 
 export function SaveVialSheet({
   draft,
@@ -211,9 +212,7 @@ export function SaveVialSheet({
               <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.md, color: colors.white }}>Lock this dose</Text>
               <Text style={{ ...TYPE.rowSub, color: colors.mutedHi }}>Log Dose fills it in for you.</Text>
             </View>
-            <View style={{ width: 40, height: 24, borderRadius: RADIUS.pill, padding: 3, backgroundColor: locked ? colors.em : colors.sub, alignItems: locked ? 'flex-end' : 'flex-start' }}>
-              <View style={{ width: 18, height: 18, borderRadius: RADIUS.pill, backgroundColor: locked ? '#000' : colors.mutedHi }} />
-            </View>
+            <Toggle on={locked} onToggle={() => setLocked((l) => !l)} />
           </Pressable>
 
           <Pressable

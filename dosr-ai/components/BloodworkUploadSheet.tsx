@@ -144,23 +144,35 @@ export function BloodworkUploadSheet({
   onClose,
   onSave,
   initialStage = 'pick',
+  editing,
 }: {
   onClose: () => void;
   onSave: (draw: Omit<BloodworkDraw, 'id'>) => void;
   initialStage?: Stage;
+  /** A saved draw to fix (audit C8 #8): opens on manual entry with its date, label and values. */
+  editing?: BloodworkDraw;
 }) {
   const { colors } = useTheme();
-  const [stage, setStage] = useState<Stage>(initialStage);
-  const [filename, setFilename] = useState('');
-  const [extracted, setExtracted] = useState<Record<string, number | string>>({});
+  const [stage, setStage] = useState<Stage>(editing ? 'manual' : initialStage);
+  const [filename, setFilename] = useState(() => (editing?.source && editing.source !== 'Manual entry' ? editing.source : ''));
+  const [extracted, setExtracted] = useState<Record<string, number | string>>(() => ({ ...(editing?.values ?? {}) }));
   // Local (not UTC) today, so the default never shows the wrong day near midnight.
-  const [drawDate, setDrawDate] = useState(localDateStr);
-  const [drawLabel, setDrawLabel] = useState('');
+  const [drawDate, setDrawDate] = useState(() => editing?.date ?? localDateStr());
+  const [drawLabel, setDrawLabel] = useState(editing?.label ?? '');
   const [scanError, setScanError] = useState('');
   const [panelTab, setPanelTab] = useState<string>('hormones');
   // Captured lab photo (shown during review/manual so you can read off it). Used
   // by the photo-scan flow; the photo itself isn't persisted to the draw.
   const [photoUri, setPhotoUri] = useState<string | null>(null);
+  // The lab photo's working copy lives in the cache and is deleted when the sheet closes (C8 #36:
+  // copies piled up in documentDirectory forever, health documents outside any draw).
+  const photoCopy = React.useRef<string | null>(null);
+  const dropPhotoCopy = () => {
+    const old = photoCopy.current;
+    photoCopy.current = null;
+    if (old) FileSystem.deleteAsync(old, { idempotent: true }).catch(() => {});
+  };
+  React.useEffect(() => () => dropPhotoCopy(), []);
 
   // ── AI scan consent ────────────────────────────────────────────────────────
   // A lab image must NOT be sent to the scan-bloodwork Edge Function (which
@@ -261,8 +273,10 @@ export function BloodworkUploadSheet({
       let uri = asset.uri;
       try {
         const ext = (asset.uri.split('.').pop() || 'jpg').split('?')[0];
-        const dest = `${FileSystem.documentDirectory}lab_${Date.now()}.${ext}`;
+        const dest = `${FileSystem.cacheDirectory}lab_${Date.now()}.${ext}`;
         await FileSystem.copyAsync({ from: asset.uri, to: dest });
+        dropPhotoCopy();
+        photoCopy.current = dest;
         uri = dest;
       } catch {
         // keep the picker URI
@@ -388,7 +402,7 @@ export function BloodworkUploadSheet({
       : stage === 'scanning'
         ? 'Reading…'
         : stage === 'manual'
-          ? 'Manual Entry'
+          ? editing ? 'Edit draw' : 'Manual Entry'
           : 'Review Extracted';
   const headerSub = showConsent
     ? 'Before we scan your photo'
@@ -996,8 +1010,8 @@ export function BloodworkUploadSheet({
                       >
                         <Icon name="info" size={13} color={colors.mutedHi} />
                         <Text style={{ flex: 1, fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 16 }}>
-                          Auto-scan reads photos once it&apos;s enabled on the server. For now, type the
-                          values off your photo below — only filled-in markers are saved.
+                          Couldn&apos;t read this photo. Type the values off it below, or try a sharper
+                          shot. Only filled-in markers are saved.
                         </Text>
                       </View>
                     </View>

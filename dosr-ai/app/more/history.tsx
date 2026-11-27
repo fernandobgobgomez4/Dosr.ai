@@ -31,7 +31,7 @@ import { haptic } from '../../lib/haptics';
 import { MOTION } from '../../lib/motion';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE } from '../../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES } from '../../lib/compounds';
-import { INJECTION_SITES, siteLogIdForDose } from '../../lib/sites';
+import { INJECTION_SITES, siteLogForDose, siteLogIdForDose } from '../../lib/sites';
 import { doseKey, legacyDoseKey, sameCompound } from '../../lib/vials';
 import { undoable } from '../../lib/dialogs';
 import { localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
@@ -1043,6 +1043,15 @@ export default function DoseLogScreen() {
       const vials = vialsRef.current;
       const fromVial = vials.find((v) => v.drew?.includes(doseKey(d))) ?? vials.find((v) => sameCompound(v.compound, d.peptide) && v.drew?.includes(legacyDoseKey(d)));
       const drawKey = fromVial?.drew?.includes(doseKey(d)) ? doseKey(d) : legacyDoseKey(d);
+      // One log can take several doses, across vials (C8 #12): Undo puts each one back where it was.
+      // A pre-11-19 log (legacy key) always took one dose, from one vial.
+      const drawnFrom = !fromVial
+        ? []
+        : drawKey === doseKey(d)
+          ? vials
+              .filter((v) => v.drew?.includes(drawKey))
+              .map((v) => ({ id: v.id, emptied: v.emptied, count: v.drew!.filter((k) => k === drawKey).length }))
+          : [{ id: fromVial.id, emptied: fromVial.emptied, count: 1 }];
       removeDose(d.id);
       // A dose drawn from a vial goes back into it.
       giveBackDose(d);
@@ -1053,7 +1062,7 @@ export default function DoseLogScreen() {
         label: 'Dose deleted',
         restore: () => {
           addDose(d);
-          if (fromVial) retakeDraw(fromVial.id, drawKey, fromVial.emptied);
+          drawnFrom.forEach((v) => retakeDraw(v.id, drawKey, v.emptied, v.count));
           if (site) setSiteLogs((prev) => (prev.some((l) => l.id === site.id) ? prev : [...prev, site]));
         },
       });
@@ -1335,6 +1344,19 @@ export default function DoseLogScreen() {
           onClose={() => setEditing(null)}
           onSave={(patch) => {
             editDose(editing.id, patch);
+            // Its site entry follows the edit (audit C8 #17), as the Sites page does: re-dated and
+            // re-routed with the dose, or dropped when the new route doesn't take that site.
+            const after = { ...editing, ...patch };
+            const linkId = siteLogIdForDose(editing.id);
+            const spot = after.site ? INJECTION_SITES.find((x) => x.id === after.site) : undefined;
+            const fits = !!spot && spot.route === after.route;
+            setSiteLogs((prev) => {
+              if (!prev.some((l) => l.id === linkId)) return prev;
+              return fits
+                ? prev.map((l) => (l.id === linkId ? siteLogForDose({ ...after, site: spot!.id }) : l))
+                : prev.filter((l) => l.id !== linkId);
+            });
+            if (after.site && !fits) editDose(editing.id, { site: undefined });
             setEditing(null);
           }}
         />

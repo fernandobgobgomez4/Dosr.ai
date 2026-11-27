@@ -8,7 +8,7 @@
 // keeps the last score ("stale" = Out of date), never a diagnosis.
 import { localDateStr, parseLocalDate } from '../dates';
 import { sessionBest1RM, type LiftSession } from '../lifts';
-import { doseWindow, type Dose } from '../streak';
+import { cycleDay, doseWindow, type Dose } from '../streak';
 import { ALL_MARKERS, markerStatus } from '../bloodworkPanels';
 import type { Protocol } from '../AppDataContext';
 
@@ -239,7 +239,15 @@ export function dosesOnSchedule(doses: Dose[], protocols: Protocol[], today: str
     if (!first) return;
     const active = Math.min(28, diff(first, today) + 1);
     if (active <= 0) return; // started after `today`: nothing was due yet
-    const exp = Math.ceil(active / w);
+    // Off weeks of an on/off cycle expect nothing (C8 #19): only on-days count toward `exp`.
+    let onDays = 0;
+    for (let k = 0; k < active; k++) {
+      const d = parseLocalDate(today);
+      d.setDate(d.getDate() - k);
+      if (!cycleDay(p, localDateStr(d))?.rest) onDays++;
+    }
+    if (onDays <= 0) return;
+    const exp = Math.ceil(onDays / w);
     expected += exp; taken += Math.min(exp, days.size);
   }));
   return expected ? taken / expected : null;

@@ -145,7 +145,7 @@ type AppDataValue = {
   toggleReplyLike: (postId: string, commentId: string, replyId: string) => void;
 
   symptomEntries: SymptomEntry[];
-  setSymptomEntries: (e: SymptomEntry[]) => void; // whole-array replace, for cloud hydration
+  setSymptomEntries: React.Dispatch<React.SetStateAction<SymptomEntry[]>>; // whole-array replace (cloud hydration) or a functional update
   addSymptomEntry: (e: SymptomEntry) => void;
   clearSymptomEntries: () => void;
   customSymptoms: CustomSymptom[];

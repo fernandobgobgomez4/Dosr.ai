@@ -25,8 +25,10 @@ import { useRouter } from 'expo-router';
 import { useVials } from '../lib/useVials';
 import { flushPersistentWrites, usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
-import { doseKey, left, nextVial, sameCompound, shelfCompounds } from '../lib/vials';
+import { amountRatio, doseKey, dosesUsed, left, nextVial, sameCompound, shelfCompounds } from '../lib/vials';
 import { VialGlyph } from './VialGlyph';
+import { vialDrawText } from './SyringeBody';
+import { searchCompounds } from '../lib/compoundSearch';
 import { useAppData, type CustomCompound, type Protocol } from '../lib/AppDataContext';
 import { daysBetween, localDateStr, parseLocalDate } from '../lib/dates';
 import {
@@ -45,8 +47,8 @@ import { Sparkles } from './Sparkles';
 import { DatePickerField } from './DatePickerField';
 import { TimePickerField, nowHHMM } from './TimePickerField';
 import { BodyMap, useSitePositions } from './BodyMap';
-import { rotationNext, rotationSites, useSiteRotation } from '../lib/siteRotation';
-import { commaToDot } from '../lib/numericField';
+import { rotationPlan, rotationSites, useSiteRotation } from '../lib/siteRotation';
+import { commaToDot, parseNum } from '../lib/numericField';
 
 import { AppTextInput, FocusBox } from './Input';
 const UNITS = ['mcg', 'mg', 'g', 'IU', 'mL'];
@@ -191,6 +193,13 @@ export function LogModal({
   const [mapPick, setMapPick] = useState<string | null>(null);
 
   const set = (k: keyof LogForm) => (v: string) => setF((p) => ({ ...p, [k]: v }));
+  // Audit C8 #18: the date and time are read when the sheet opens; opened at 23:58 and saved at
+  // 00:01, the dose landed on yesterday. Unless the user set When, Save stamps the moment it runs.
+  const [whenTouched, setWhenTouched] = useState(false);
+  const setWhen = (k: 'date' | 'time') => (v: string) => {
+    setWhenTouched(true);
+    set(k)(v);
+  };
 
   // ── Presets: your vials, then calculator presets (vial lab round 8) ─────────
   // Tap one and the form fills: compound, dose, unit, route, next site. A vial
@@ -225,17 +234,27 @@ export function LogModal({
   // A saved rotation (set up from the Pro welcome) wins over the ranked pick,
   // when its next site takes this route and isn't the one used today.
   const { rotation } = useSiteRotation();
-  const next = useMemo(() => {
+  // Audit C8 #15: the rotation's next site is skipped while it's still resting (the next ready
+  // one in turn is used), and when every site is resting the longest-rested is preselected and
+  // says so, instead of saving the dose with no site and no word.
+  const { next, allResting } = useMemo(() => {
+    const usable = (id: string) => statuses[id] && statuses[id].state !== 'today' && statuses[id].state !== 'resting';
     if (rotation) {
-      const r = rotationNext(rotationSites(rotation), siteLogs);
-      if (r && r.route === f.route && statuses[r.id]?.state !== 'today') return r;
+      const turn = rotationSites(rotation);
+      const r = rotationPlan(turn, siteLogs, turn.length).find((x) => x.route === f.route && usable(x.id));
+      if (r) return { next: r, allResting: false };
     }
-    return nextSite(routeSites, statuses, f.peptide);
-  }, [rotation, siteLogs, routeSites, statuses, f.peptide, f.route]);
+    const n = nextSite(routeSites, statuses, f.peptide);
+    if (n) return { next: n, allResting: false };
+    const longest = ranked.find((x) => statuses[x.id]?.state === 'resting');
+    return { next: longest ?? null, allResting: !!longest };
+  }, [rotation, siteLogs, routeSites, statuses, f.peptide, f.route, ranked]);
   const siteId = !takesSite ? undefined : siteTouched ? f.siteId : next?.id;
   const site = siteId ? INJECTION_SITES.find((s) => s.id === siteId) : undefined;
   // Only an injection draws from a vial.
   const fromVial = takesSite && f.peptide ? nextVial(vials, f.peptide) : undefined;
+  // How many of the vial's doses this amount is (C8 #12): 500 mcg from a 250 mcg vial takes 2.
+  const drawCount = fromVial ? dosesUsed(fromVial, f.amount, f.unit) : 1;
   // Frozen at save, so the done screen shows the count before → after.
   const [vialCount, setVialCount] = useState<number | null>(null);
   // The short list: the top four, always including the chosen site.
@@ -262,14 +281,7 @@ export function LogModal({
 
   // ── Compounds ──────────────────────────────────────────────────────────────
   const filtered = useMemo(() => {
-    if (!search) return allCompounds.slice(0, 40);
-    const q = search.toLowerCase();
-    return allCompounds
-      .filter(
-        (c: any) =>
-          c.name.toLowerCase().includes(q) || (c.cls || '').toLowerCase().includes(q),
-      )
-      .slice(0, 30);
+    return searchCompounds(allCompounds as (Compound & { cls?: string })[], search);
   }, [search, allCompounds]);
 
   // Compounds from the user's saved stacks (each carries the dose they set when
@@ -321,11 +333,13 @@ export function LogModal({
     const m = stack?.dose ? parseDose(stack.dose) : null;
     const c = allCompounds.find((x) => x.name === name) as any;
     const route = last?.route || c?.route;
+    // Never carry the previous compound's amount over (audit C8 #2): last dose, else the
+    // stack's dose, else blank. The unit follows the same order, then the library unit.
     setF((p) => ({
       ...p,
       peptide: name,
-      amount: last?.amount ?? (m ? m[1] : p.amount),
-      unit: last?.unit ?? (m ? m[2] : c?.unit || p.unit),
+      amount: last?.amount ?? m?.[1] ?? '',
+      unit: last?.unit ?? m?.[2] ?? (c?.unit || p.unit),
       route: route || p.route,
     }));
     setDoseHint(last?.amount ? 'same as last time' : m ? 'from your stack' : '');
@@ -390,17 +404,18 @@ export function LogModal({
   };
 
   const save = () => {
-    if (!f.peptide || !f.amount || pendingSave.current) return;
+    if (!canSave || pendingSave.current) return;
     haptic('double');
     setDone(true);
-    const dose = { id: Date.now(), ...f, siteId };
+    const dose = { id: Date.now(), ...f, ...(whenTouched ? {} : { date: localDateStr(), time: nowHHMM() }), siteId };
     if (fromVial) setVialCount(left(fromVial));
     // The vial gives its dose in the same step the dose is saved (audit 11-18): before, it was
     // taken at once and the dose saved 2 s later, so a kill in between emptied the vial for a
     // dose that was never logged. Keyed by the dose's id (lib/vials.ts doseKey).
     const fromV = fromVial;
+    const n = drawCount;
     pendingSave.current = () => {
-      if (fromV) takeLive(f.peptide, doseKey(dose));
+      if (fromV) takeLive(f.peptide, doseKey(dose), n);
       onSave(dose);
     };
     // Let the celebration land — confetti runs 1.8s; close just after it
@@ -411,7 +426,9 @@ export function LogModal({
     }, 2000);
   };
 
-  const canSave = !!f.peptide && !!f.amount;
+  // A real amount only (C8 #52): "0", "." and "00" used to save.
+  const amountOk = parseNum(f.amount) > 0;
+  const canSave = !!f.peptide && amountOk;
 
   // Closing just closes: a dose log is a few taps, so no "Discard?" prompt
   // (11-08, his call). A sub-screen (site picker) steps back to the form first.
@@ -537,6 +554,11 @@ export function LogModal({
                     No compounds match &quot;{search}&quot;
                   </Text>
                 )}
+                {!search.trim() && filtered.length < allCompounds.length ? (
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.empty, { color: colors.muted }]}>
+                    Search to see all {allCompounds.length} compounds
+                  </Text>
+                ) : null}
               </ScrollView>
             </View>
           ) : screen === 'map' ? (
@@ -635,8 +657,8 @@ export function LogModal({
               </Text>
               {vialCount !== null && (
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.doneSub, { color: colors.mutedHi, marginTop: SPACE.xs }]}>
-                  {f.peptide} vial · {vialCount} → {vialCount - 1}
-                  {vialCount - 1 === 0 ? ' · moved to Used' : ''}
+                  {f.peptide} vial · {vialCount} → {Math.max(0, vialCount - drawCount)}
+                  {vialCount - drawCount <= 0 ? ' · moved to Used' : ''}
                 </Text>
               )}
             </View>
@@ -796,14 +818,14 @@ export function LogModal({
                 <View style={[styles.fromVial, { backgroundColor: colors.card, borderColor: colors.border }]}>
                   <VialGlyph vial={fromVial} height={44} />
                   <View style={{ flex: 1 }}>
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipName, { color: colors.white }]}>Takes 1 dose from your {f.peptide} vial</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipName, { color: colors.white }]}>Takes {drawCount === 1 ? '1 dose' : `${drawCount} doses`} from your {f.peptide} vial</Text>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipSub, { color: colors.mutedHi }]}>
-                      draw to {+(fromVial.ml * 100).toFixed(1)} units ·{' '}
+                      draw to {vialDrawText(fromVial.ml * amountRatio(fromVial, f.amount, f.unit), fromVial.syringeId)} ·{' '}
                       {fromVial.opened ? 'in use' : 'opens a sealed spare'}
                     </Text>
                   </View>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.vialCount, { color: colors.white }]}>
-                    {left(fromVial)} <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi }}>→</Text> {left(fromVial) - 1}
+                    {left(fromVial)} <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi }}>→</Text> {Math.max(0, left(fromVial) - drawCount)}
                   </Text>
                 </View>
               )}
@@ -875,7 +897,11 @@ export function LogModal({
                                 {shortName(s)}
                               </Text>
                               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.rowSub, { color: colors.mutedHi, marginTop: 1 }]}>
-                                {s.id === next?.id && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.nextTag, { color: colors.em }]}>NEXT · </Text>}
+                                {s.id === next?.id && (
+                                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.nextTag, { color: allResting ? colors.amber : colors.em }]}>
+                                    {allResting ? 'ALL RESTING · LONGEST RESTED · ' : 'NEXT · '}
+                                  </Text>
+                                )}
                                 {siteLine(stat)}
                               </Text>
                             </View>
@@ -925,11 +951,11 @@ export function LogModal({
                 <View style={styles.dtRow}>
                   <View style={{ flex: 1 }}>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { color: colors.mutedHi }]}>DATE</Text>
-                    <DatePickerField value={f.date} onChange={set('date')} />
+                    <DatePickerField value={f.date} onChange={setWhen('date')} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { color: colors.mutedHi }]}>TIME</Text>
-                    <TimePickerField value={f.time} onChange={set('time')} />
+                    <TimePickerField value={f.time} onChange={setWhen('time')} />
                   </View>
                 </View>
               )}
@@ -957,7 +983,7 @@ export function LogModal({
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                   {canSave && <Icon name="check" size={15} color="#000" strokeWidth={3} />}
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.saveText, { color: canSave ? '#000' : colors.muted }]}>
-                    {!f.peptide ? 'Pick a compound first' : !f.amount ? 'Enter a dose' : 'Save dose'}
+                    {!f.peptide ? 'Pick a compound first' : !amountOk ? 'Enter a dose' : 'Save dose'}
                   </Text>
                 </View>
                 {canSave && site && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={styles.saveSub}>{shortName(site)}</Text>}

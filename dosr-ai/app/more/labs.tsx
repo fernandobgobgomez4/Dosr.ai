@@ -17,6 +17,7 @@ import { CARD_DEPTH } from '../../lib/depth';
 import { useAppData } from '../../lib/AppDataContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { haptic } from '../../lib/haptics';
+import { undoable } from '../../lib/dialogs';
 import { C, fonts, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 import {
@@ -27,6 +28,7 @@ import {
   statusColor,
   statusLabel,
   statusNote,
+  markerAlert,
   type EnrichedMarker,
 } from '../../lib/bloodworkPanels';
 import { Icon, type IconName } from '../../components/Icon';
@@ -433,7 +435,7 @@ function MarkerRow({
               </Text>
             </View>
           )}
-          {!!marker.alert && (
+          {!!markerAlert(marker, status) && (
             <View
               style={{
                 backgroundColor: `${color}14`,
@@ -452,7 +454,7 @@ function MarkerRow({
                 <Icon name="info" size={13} color={color} />
               </View>
               <Text style={{ flex: 1, fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.regular, lineHeight: 16 }}>
-                {marker.alert}
+                {markerAlert(marker, status)}
               </Text>
             </View>
           )}
@@ -830,7 +832,7 @@ function InsightCard({ marker, value }: { marker: EnrichedMarker; value: number 
   const color = statusColor(status);
   const flagged = isFlaggedStatus(status);
   const recommendation =
-    marker.alert ||
+    markerAlert(marker, status) ||
     statusNote(marker.id, status) ||
     "This one's outside range. Worth a conversation with your provider if it sticks.";
 
@@ -950,6 +952,16 @@ function BloodworkView() {
   const [openMarker, setOpenMarker] = useState<string | null>(null);
   const [showUpload, setShowUploadRaw] = useState(false);
   const [showManual, setShowManualRaw] = useState(false);
+  // A saved draw being fixed (audit C8 #8: an OCR misread used to stay forever).
+  const [editingDraw, setEditingDraw] = useState<BloodworkDraw | null>(null);
+  const deleteDraw = (d: BloodworkDraw) => {
+    haptic('light');
+    setDraws((prev) => prev.filter((x) => x.id !== d.id));
+    undoable({
+      label: 'Draw deleted',
+      restore: () => setDraws((prev) => (prev.some((x) => x.id === d.id) ? prev : [...prev, d])),
+    });
+  };
   // Opening either add sheet is Pro; free accounts get the paywall instead.
   const proOnly = (open: (v: boolean) => void) => (v: boolean) => {
     if (v && entitlementsKnown && !isPaid) {
@@ -1310,6 +1322,23 @@ function BloodworkView() {
                     >
                       {sortedDraws[drawIdx]?.date}
                     </Text>
+                    {sortedDraws[drawIdx] ? (
+                      <View style={{ flexDirection: 'row', gap: SPACE.lg, marginTop: SPACE.xs }}>
+                        <Pressable
+                          onPress={() => {
+                            haptic('light');
+                            setEditingDraw(sortedDraws[drawIdx]);
+                          }}
+                          hitSlop={10}
+                          style={{ minHeight: 32, justifyContent: 'center' }}
+                        >
+                          <Text style={{ fontSize: SIZE.xs, color: colors.em, fontFamily: fonts.bold, fontWeight: '700' }}>Edit</Text>
+                        </Pressable>
+                        <Pressable onPress={() => deleteDraw(sortedDraws[drawIdx])} hitSlop={10} style={{ minHeight: 32, justifyContent: 'center' }}>
+                          <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>Delete</Text>
+                        </Pressable>
+                      </View>
+                    ) : null}
                   </View>
                   <AnimatedNumber
                     value={flagged.length}
@@ -1366,7 +1395,7 @@ function BloodworkView() {
                 </Animated.View>
               )}
 
-              {/* AI insights teaser */}
+              {/* Insights link: the flagged markers of this draw, nothing more */}
               <Animated.View
                 entering={FadeInDown.duration(MOTION.duration.base).delay(220)}
                 style={{
@@ -1413,7 +1442,7 @@ function BloodworkView() {
                         fontFamily: fonts.regular,
                       }}
                     >
-                      Personalized recommendations from your bloodwork
+                      Markers outside or near the edge of their range
                     </Text>
                   </View>
                 </View>
@@ -1626,95 +1655,14 @@ function BloodworkView() {
               {[...flagged, ...borderline].slice(0, 6).map(({ marker, value }) => (
                 <InsightCard key={marker.id} marker={marker} value={value} />
               ))}
-              {/* Suggested-next-markers card */}
-              <View
-                style={{
-                  backgroundColor: colors.card,
-                  ...CARD_DEPTH,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: RADIUS.lg,
-                  paddingVertical: 14,
-                  paddingHorizontal: 14,
-                  marginTop: 6,
-                }}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: 10 }}>
-                  <Icon name="dna" size={16} color={colors.em} />
-                  <Text
-                    style={{
-                      fontSize: SIZE.sm,
-                      fontWeight: '800',
-                      color: colors.white,
-                      fontFamily: fonts.extrabold,
-                      letterSpacing: -0.195,
-                    }}
-                  >
-                    Suggested next markers
-                  </Text>
-                </View>
-                <Text
-                  style={{
-                    fontSize: SIZE.xs,
-                    color: colors.mutedHi,
-                    fontFamily: fonts.regular,
-                    lineHeight: 17,
-                    marginBottom: 10,
-                  }}
-                >
-                  Based on your active stack and recent results, consider testing these on your next draw:
+              {/* No "Suggested next markers" card (audit C8 #7): it was the same hard-coded list
+                  for everyone ("ApoB elevated" with no ApoB result), and suggesting tests from
+                  results is interpretation, which the app doesn't do. */}
+              {flagged.length + borderline.length === 0 ? (
+                <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 18, textAlign: 'center', paddingVertical: SPACE.lg }}>
+                  Every marker in this draw is in its typical range.
                 </Text>
-                <View style={{ gap: 6 }}>
-                  {[
-                    { name: 'IGF-1', reason: 'Track GH stack response' },
-                    { name: 'Lp(a)', reason: 'ApoB elevated — assess CV risk and genetic component' },
-                    { name: 'Cortisol AM', reason: 'Useful baseline for HPA axis' },
-                  ].map((s) => (
-                    <View
-                      key={s.name}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: SPACE.sm,
-                        paddingVertical: SPACE.sm,
-                        paddingHorizontal: SPACE.md,
-                        backgroundColor: colors.surface,
-                        borderWidth: 1,
-                        borderColor: colors.border,
-                        borderRadius: RADIUS.md,
-                      }}
-                    >
-                      <View
-                        style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.em }}
-                      />
-                      <View style={{ flex: 1 }}>
-                        <Text
-                          style={{
-                            fontSize: SIZE.sm,
-                            fontWeight: '700',
-                            color: colors.white,
-                            fontFamily: fonts.bold,
-                            letterSpacing: -0.12,
-                          }}
-                        >
-                          {s.name}
-                        </Text>
-                        <Text
-                          style={{
-                            fontSize: SIZE.xs,
-                            color: colors.mutedHi,
-                            marginTop: 1,
-                            fontFamily: fonts.regular,
-                            lineHeight: 13.5,
-                          }}
-                        >
-                          {s.reason}
-                        </Text>
-                      </View>
-                    </View>
-                  ))}
-                </View>
-              </View>
+              ) : null}
             </View>
           )}
         </Animated.View>
@@ -1727,6 +1675,18 @@ function BloodworkView() {
             setDraws((prev) => [...prev, { ...draw, id: Date.now() }]);
             setShowUpload(false);
             win.small({ title: 'Draw logged', icon: 'droplet' });
+          }}
+        />
+      )}
+      {editingDraw && (
+        <BloodworkUploadSheet
+          editing={editingDraw}
+          onClose={() => setEditingDraw(null)}
+          onSave={(draw) => {
+            const id = editingDraw.id;
+            setDraws((prev) => prev.map((x) => (x.id === id ? { ...draw, id } : x)));
+            setEditingDraw(null);
+            win.small({ title: 'Draw updated', icon: 'droplet' });
           }}
         />
       )}

@@ -41,6 +41,26 @@ export const SYRINGES: SyringeSpec[] = [
 // What the barrel reads for a draw of `ml`: units on an insulin syringe, mL otherwise.
 export const readingOf = (s: SyringeSpec, ml: number) => (s.perMl ? ml * s.perMl : ml);
 
+// How a reading prints: units to 0.1 (whole when it's within 0.05 of a mark), mL to 0.01.
+export function fmtReading(s: SyringeSpec, v: number) {
+  if (!s.perMl) return v.toFixed(2);
+  const whole = Math.round(v);
+  return Math.abs(v - whole) < 0.05 ? String(whole) : v.toFixed(1);
+}
+
+/**
+ * A saved vial's per-dose draw, read on the syringe it was worked out on (audit C8 #5): units
+ * with the syringe's scale on an insulin syringe ("10 units · U-40"), mL on a mL syringe. A vial
+ * saved before the syringe was stored has no syringeId: it reads in mL, never a guessed U-100
+ * unit count (on a U-40, "25 units" of a 0.25 mL draw is 2.5x the dose).
+ */
+export function vialDrawText(ml: number, syringeId?: string): string {
+  const s = syringeId ? SYRINGES.find((x) => x.id === syringeId) : undefined;
+  if (!s) return `${+ml.toFixed(3)} mL`;
+  if (!s.perMl) return `${fmtReading(s, readingOf(s, ml))} mL`;
+  return `${fmtReading(s, readingOf(s, ml))} units · ${s.perMl === 40 ? 'U-40' : 'U-100'}`;
+}
+
 // 0.5 mL syringes one unit is about 6 px on a phone. Cap colour follows the
 // real code: orange for U-100 insulin syringes, red for U-40.
 export const SY = { L: 66, R: 292, top: 40, bot: 76 }; // scale ends and barrel edges

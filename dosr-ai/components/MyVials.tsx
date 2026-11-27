@@ -12,6 +12,10 @@ import { useRouter } from 'expo-router';
 import { Pressable } from './Pressable';
 import { Icon } from './Icon';
 import { VialGlyph } from './VialGlyph';
+import { vialDrawText } from './SyringeBody';
+import { Toggle } from './Toggle';
+import { useWinFeedback } from './winFeedback';
+import { useFirstDosePaywall } from '../lib/useFirstDosePaywall';
 import { LogModal } from './LogModal';
 import { useTheme } from '../lib/ThemeContext';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
@@ -51,6 +55,9 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
   const { colors } = useTheme();
   const { protocols, doses, customCompounds } = useAppData();
   const recordDose = useRecordDose();
+  // The same ending as Sites' Log Dose (C8 #51): the "Dose logged" toast and the first-dose paywall.
+  const win = useWinFeedback();
+  const showFirstDosePaywall = useFirstDosePaywall();
   const { vials, used, remove, restore, update, clearUsed } = useVials();
   const [openId, setOpenId] = useState<string | null>(null);
   const [showUsed, setShowUsed] = useState(false);
@@ -281,6 +288,8 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
           onClose={() => setLogFor(null)}
           onSave={(d) => {
             recordDose({ id: d.id, peptide: d.peptide, amount: d.amount, unit: d.unit, date: d.date, time: d.time, route: d.route, notes: d.notes, siteId: d.siteId });
+            win.small({ title: 'Dose logged', icon: 'body' });
+            showFirstDosePaywall();
           }}
         />
       )}
@@ -451,7 +460,7 @@ function VialSheet({
                         <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.md, color: colors.white }}>
                           {vial.dose} {vial.doseUnit}
                         </Text>
-                        <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>each dose · {+(vial.ml * 100).toFixed(1)} units</Text>
+                        <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>each dose · {vialDrawText(vial.ml, vial.syringeId)}</Text>
                       </View>
                     </View>
                     {/* Already used some? (Alex 1.0.5) A new vial starts full; this sets what's really left. */}
@@ -505,9 +514,7 @@ function VialSheet({
                 <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.md, color: colors.white }}>Lock this dose</Text>
                 <Text style={{ ...TYPE.rowSub, color: colors.mutedHi }}>Log Dose fills it in for you. Tap it there to change it once.</Text>
               </View>
-              <View style={{ width: 40, height: 24, borderRadius: RADIUS.pill, padding: 3, backgroundColor: vial.locked ? colors.em : colors.sub, alignItems: vial.locked ? 'flex-end' : 'flex-start' }}>
-                <View style={{ width: 18, height: 18, borderRadius: RADIUS.pill, backgroundColor: vial.locked ? '#000' : colors.mutedHi }} />
-              </View>
+              <Toggle on={vial.locked} onToggle={onToggleLock} />
             </Pressable>
 
             {r.left > 0 && (

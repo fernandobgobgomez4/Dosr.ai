@@ -40,18 +40,39 @@ export function freqLabel(freq: ProtocolItem['freq']): string {
     if (freq.type === 'interval' && freq.hoursBetween) return `Every ${freq.hoursBetween}h`;
     return 'Custom';
   }
-  const f = String(freq || 'Daily').trim();
+  if (freq === '') return 'No schedule set'; // a new row the user hasn't finished (C8 #1)
+  const f = String(freq ?? 'Daily').trim();
   return f.replace(/^(\d)x /i, '$1× ');
 }
 
 export type DayState = 'logged' | 'due' | 'missed' | 'upcoming' | 'off';
 
+// Shared indexes (audit C8 #25): every card, the summary and the grid used to re-walk all doses
+// per day per compound. `day|compound` keys are built once per doses array, and a stack is
+// always passed to getScheduledOn as the same one-item array, so its memo hits across cards.
+const loggedIndex = new WeakMap<Dose[], Set<string>>();
+function loggedKeys(doses: Dose[]): Set<string> {
+  let set = loggedIndex.get(doses);
+  if (!set) {
+    set = new Set(doses.map((d) => `${dayOf(d.date)}|${(d.peptide || '').toLowerCase().trim()}`));
+    loggedIndex.set(doses, set);
+  }
+  return set;
+}
+const loneStack = new WeakMap<Protocol, Protocol[]>();
+function alone(stack: Protocol): Protocol[] {
+  let one = loneStack.get(stack);
+  if (!one) loneStack.set(stack, (one = [stack]));
+  return one;
+}
+const lc = (s: string) => (s || '').toLowerCase().trim();
+
 /** One compound's state on each day of the week. */
 export function weekStates(stack: Protocol, compound: string, doses: Dose[], today = localDateStr()): DayState[] {
+  const logged = loggedKeys(doses);
   return weekKeys(today).map((key) => {
-    const logged = doses.some((d) => sameCompound(d.peptide || '', compound) && dayOf(d.date) === key);
-    if (logged) return 'logged';
-    const due = getScheduledOn([stack], parseLocalDate(key), doses).some((s) => sameCompound(s.compound, compound));
+    if (logged.has(`${key}|${lc(compound)}`)) return 'logged';
+    const due = getScheduledOn(alone(stack), parseLocalDate(key), doses).some((s) => sameCompound(s.compound, compound));
     if (!due) return 'off';
     if (key < today) return 'missed';
     if (key === today) return 'due';
@@ -63,9 +84,10 @@ export function weekStates(stack: Protocol, compound: string, doses: Dose[], tod
 export function weekCount(stack: Protocol, doses: Dose[], today = localDateStr()) {
   let logged = 0;
   let due = 0;
+  const keys = weekKeys(today);
   (stack.items || []).forEach((it) =>
     weekStates(stack, it.compound, doses, today).forEach((s, i) => {
-      if (weekKeys(today)[i] > today) return;
+      if (keys[i] > today) return;
       if (s === 'logged') {
         logged++;
         due++;
@@ -82,7 +104,7 @@ export function weekCount(stack: Protocol, doses: Dose[], today = localDateStr()
  * before the stack started don't count. null = nothing was due yet.
  */
 export function adherence(stacks: Protocol[], doses: Dose[], today = localDateStr()): number | null {
-  const logged = new Set(doses.map((d) => `${dayOf(d.date)}|${(d.peptide || '').toLowerCase().trim()}`));
+  const logged = loggedKeys(doses);
   let due = 0;
   let kept = 0;
   for (const stack of stacks) {
@@ -90,7 +112,7 @@ export function adherence(stacks: Protocol[], doses: Dose[], today = localDateSt
     for (let i = 27; i >= 0; i--) {
       const key = addDays(today, -i);
       if (key < start) continue;
-      for (const s of getScheduledOn([stack], parseLocalDate(key), doses)) {
+      for (const s of getScheduledOn(alone(stack), parseLocalDate(key), doses)) {
         const hit = logged.has(`${key}|${s.compound.toLowerCase().trim()}`);
         if (key === today && !hit) continue;
         due++;
@@ -163,9 +185,8 @@ export function dateLabel(key: string): string {
 export function nextDue(stacks: Protocol[], doses: Dose[], today = localDateStr()): { day: string; compound: string } | null {
   for (let i = 0; i < 8; i++) {
     const key = addDays(today, i);
-    const due = getScheduledOn(stacks, parseLocalDate(key), doses).find(
-      (s) => !doses.some((d) => sameCompound(d.peptide || '', s.compound) && dayOf(d.date) === key),
-    );
+    const logged = loggedKeys(doses);
+    const due = getScheduledOn(stacks, parseLocalDate(key), doses).find((s) => !logged.has(`${key}|${lc(s.compound)}`));
     if (due) return { day: key, compound: due.compound };
   }
   return null;

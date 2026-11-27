@@ -32,6 +32,9 @@ export type Vial = {
   doseUnit: string;
   /** mL drawn per dose. */
   ml: number;
+  /** The calculator syringe the draw was worked out on (components/SyringeBody SYRINGES id).
+   *  Missing on vials saved before 11-26: their draw reads in mL, never guessed units. */
+  syringeId?: string;
   /** Doses a full vial holds. */
   per: number;
   /** Doses already drawn. */
@@ -86,8 +89,32 @@ export function dosesLeft(vials: Vial[], compound: string): number {
   return drawOrder(vials, compound).reduce((n, v) => n + left(v), 0);
 }
 
-/** Take one dose: from the oldest open vial, opening a sealed spare if needed. Empties move to Used. */
-export function takeDose(vials: Vial[], compound: string, today = localDateStr(), key?: string): Vial[] {
+/**
+ * How many of a vial's doses one logged amount uses (audit C8 #12): 500 mcg from a 250 mcg vial
+ * is 2. Only when the units convert (mcg / mg / g with each other, IU with IU); otherwise 1, as
+ * before. Never less than 1 (any draw counts as one).
+ */
+export function dosesUsed(v: Pick<Vial, 'dose' | 'doseUnit'>, amount: string | undefined, unit: string | undefined): number {
+  return Math.max(1, Math.round(amountRatio(v, amount, unit) + 1e-9));
+}
+
+/** The logged amount as a multiple of the vial's dose (exact, for the draw in mL); 1 when the units don't convert. */
+export function amountRatio(v: Pick<Vial, 'dose' | 'doseUnit'>, amount: string | undefined, unit: string | undefined): number {
+  const fam = (u: string) => (u === 'IU' ? 'iu' : u in FACTOR ? 'mass' : null);
+  const a = parseFloat(String(amount ?? '').replace(',', '.'));
+  const each = parseFloat(String(v.dose ?? '').replace(',', '.'));
+  if (!unit || !(a > 0) || !(each > 0) || !fam(unit) || fam(unit) !== fam(v.doseUnit)) return 1;
+  return toBase(a, unit) / toBase(each, v.doseUnit);
+}
+
+/** Take `n` doses (default one): from the oldest open vial, opening a sealed spare if needed. Empties move to Used. */
+export function takeDose(vials: Vial[], compound: string, today = localDateStr(), key?: string, n = 1): Vial[] {
+  let out = vials;
+  for (let i = 0; i < Math.max(1, Math.floor(n)); i++) out = takeOne(out, compound, today, key);
+  return out;
+}
+
+function takeOne(vials: Vial[], compound: string, today: string, key?: string): Vial[] {
   const v = nextVial(vials, compound);
   if (!v) return vials;
   return vials.map((x) => {
@@ -103,11 +130,11 @@ export function takeDose(vials: Vial[], compound: string, today = localDateStr()
   });
 }
 
-/** A deleted log: give its dose back to the vial it came from. No-op if it didn't come from one. */
+/** A deleted log: give its doses back to the vial(s) it came from. No-op if it didn't come from one. */
 export function returnDoseByKey(vials: Vial[], key: string): Vial[] {
-  const v = vials.find((x) => x.drew?.includes(key));
-  if (!v) return vials;
-  return giveBackTo(vials, v, key);
+  let out = vials;
+  for (const v of vials) if (v.drew?.includes(key)) out = giveBackTo(out, v, key);
+  return out;
 }
 
 /** A deleted dose: its id key first; a dose logged before 11-19 falls back to its old key, on
@@ -117,12 +144,15 @@ export function returnLoggedDose(vials: Vial[], dose: { id: number; peptide: str
   if (vials.some((x) => x.drew?.includes(key))) return returnDoseByKey(vials, key);
   const old = legacyDoseKey(dose);
   const v = vials.find((x) => sameCompound(x.compound, dose.peptide) && x.drew?.includes(old));
-  return v ? giveBackTo(vials, v, old) : vials;
+  // A pre-11-19 log always took exactly one dose.
+  return v ? giveBackTo(vials, v, old, 1) : vials;
 }
 
-function giveBackTo(vials: Vial[], v: Vial, key: string): Vial[] {
+// Every dose that key took from this vial (one log can take several, C8 #12) goes back.
+function giveBackTo(vials: Vial[], v: Vial, key: string, only?: number): Vial[] {
+  const n = only ?? ((v.drew ?? []).filter((k) => k === key).length || 1);
   return vials.map((x) =>
-    x.id === v.id ? { ...x, taken: Math.max(0, x.taken - 1), emptied: undefined, drew: x.drew!.filter((k) => k !== key) } : x,
+    x.id === v.id ? { ...x, taken: Math.max(0, x.taken - n), emptied: undefined, drew: x.drew!.filter((k) => k !== key) } : x,
   );
 }
 
@@ -142,7 +172,11 @@ function addDays(day: string, n: number) {
   return localDateStr(new Date(y, m - 1, d + n));
 }
 
-/** Upcoming dose days for a compound, from today on (today counts if not yet logged). */
+/**
+ * Upcoming doses of a compound, from today on, one entry per DOSE (not per day): a 2x daily
+ * item lists each day twice (audit C8 #4), so `days[n]` is the day of the (n+1)th dose. Today
+ * counts for the doses not yet logged today.
+ */
 export function upcomingDoseDays(
   compound: string,
   protocols: Protocol[],
@@ -151,16 +185,19 @@ export function upcomingDoseDays(
   count: number,
   today = localDateStr(),
 ): string[] {
-  const loggedToday = doses.some((d) => d.date === today && sameCompound(d.peptide, compound));
+  const loggedTodayCount = doses.filter((d) => d.date === today && sameCompound(d.peptide, compound)).length;
+  const loggedToday = loggedTodayCount > 0;
   const inStack = protocols.some((p) => (p.items || []).some((it) => sameCompound(it.compound, compound)));
   const out: string[] = [];
   if (inStack) {
     for (let i = 0; i < HORIZON_DAYS && out.length < count; i++) {
       const day = addDays(today, i);
-      if (i === 0 && loggedToday) continue;
       const [y, m, d] = day.split('-').map(Number);
-      const due = getScheduledOn(protocols, new Date(y, m - 1, d), doses).some((s) => sameCompound(s.compound, compound));
-      if (due) out.push(day);
+      const due = getScheduledOn(protocols, new Date(y, m - 1, d), doses).find((s) => sameCompound(s.compound, compound));
+      if (!due) continue;
+      const perDay = Math.max(1, due.perDay ?? 1);
+      const n = i === 0 ? perDay - loggedTodayCount : perDay;
+      for (let k = 0; k < n && out.length < count; k++) out.push(day);
     }
     if (out.length) return out;
   }
@@ -196,12 +233,28 @@ export function runway(
   today = localDateStr(),
 ): Runway {
   const n = dosesLeft(vials, compound);
-  const every = drawOrder(vials, compound)[0]?.everyDays ?? 1;
-  const days = upcomingDoseDays(compound, protocols, doses, every, n + 1, today);
-  const out = days[n] ?? null;
+  const first = drawOrder(vials, compound)[0];
+  const every = first?.everyDays ?? 1;
+  // A stack dose bigger than the vial's uses several vial doses each time (C8 verifier: 500 mcg
+  // from a 250 mcg vial is 2), so the vial covers fewer scheduled doses.
+  const each = first ? dosesUsedByStack(first, compound, protocols) : 1;
+  const covered = Math.floor(n / each);
+  const days = upcomingDoseDays(compound, protocols, doses, every, covered + 1, today);
+  const out = days[covered] ?? null;
   const diff = out ? Math.round((parseDay(out) - parseDay(today)) / 86_400_000) : null;
   const status = n === 0 ? 'red' : diff !== null && diff <= RESTOCK_DAYS ? 'amber' : 'ok';
   return { left: n, out, days: diff, status };
+}
+
+/** Vial doses one scheduled dose uses: the stack's dose for this compound against the vial's (1 if none or no match). */
+function dosesUsedByStack(v: Vial, compound: string, protocols: Protocol[]): number {
+  for (const p of protocols || [])
+    for (const it of p.items || []) {
+      if (!sameCompound(it.compound, compound) || typeof it.dose !== 'string') continue;
+      const m = it.dose.match(/(\d+(?:\.\d+)?)\s*(mcg|mg|g|iu)/i);
+      if (m) return dosesUsed(v, m[1], m[2].toLowerCase() === 'iu' ? 'IU' : m[2].toLowerCase());
+    }
+  return 1;
 }
 
 function parseDay(day: string) {

@@ -132,7 +132,8 @@ export function markerStatus(value: number, range: MarkerRange): MarkerStatus {
   const span = max - min;
   if (value < min) return value < min - span * 0.1 ? 'low-far' : 'low';
   if (value > max) return value > max + span * 0.1 ? 'high-far' : 'high';
-  if (value < min + span * 0.1) return 'borderline-low';
+  // No borderline-low on a range that starts at 0 (C8 #33): LDL 8 or CRP 0.2 is in range, not "low".
+  if (min > 0 && value < min + span * 0.1) return 'borderline-low';
   if (value > max - span * 0.1) return 'borderline-high';
   return 'ok';
 }
@@ -154,6 +155,12 @@ export function statusLabel(s: MarkerStatus): string {
 
 export function isFlaggedStatus(s: MarkerStatus): boolean {
   return s !== 'ok';
+}
+
+/** A marker's `alert` copy is written for the high side only ("… is above the typical range"),
+ *  so it shows only on a high value (audit C8 #6). Low and in-range values get statusNote. */
+export function markerAlert(marker: { alert?: string }, s: MarkerStatus): string {
+  return marker.alert && (s === 'high' || s === 'high-far') ? marker.alert : '';
 }
 
 // Plain-language per-marker copy for out-of-range values. One-sentence,
@@ -213,8 +220,11 @@ const NOTES: Record<string, { high?: string; low?: string }> = {
 
 export function statusNote(markerId: string, status: MarkerStatus): string {
   if (!isFlaggedStatus(status)) return '';
-  const isHigh = status === 'high' || status === 'high-far' || status === 'borderline-high';
-  const isLow = status === 'low' || status === 'low-far' || status === 'borderline-low';
+  // Borderline is still inside the range (C8 #33): never the "below / above range" copy.
+  if (status === 'borderline-low' || status === 'borderline-high')
+    return "Heads up — this one's in range, near the edge. Worth a conversation with your provider if it sticks.";
+  const isHigh = status === 'high' || status === 'high-far';
+  const isLow = status === 'low' || status === 'low-far';
   const n = NOTES[markerId];
   if (n) {
     if (isHigh && n.high) return n.high;

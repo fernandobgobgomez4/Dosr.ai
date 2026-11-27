@@ -16,7 +16,7 @@ export type FirstWeekStep = { key: StepKey; title: string; sub: string; say: str
 const STEP_OF: Record<Pillar, StepKey> = { cmpd: 'dose', food: 'food', lift: 'lift' };
 const ORDER: StepKey[] = ['dose', 'food', 'lift', 'water'];
 const COPY: Record<StepKey, { title: string; sub: string; say: string }> = {
-  dose: { title: 'Log your first dose', sub: 'Next up card', say: 'Your dose is filled in from your stack. Tap Log a dose.' },
+  dose: { title: 'Log your first dose', sub: 'Next up card', say: 'Tap Log a dose and enter what you took.' },
   food: { title: 'Log something you ate', sub: 'Plate card · Quick log', say: "Type it like a text, or snap a photo. I'll do the math." },
   lift: { title: 'Log a lift', sub: 'Lift card', say: "Pick any lift you did today. Next time it's filled in for you." },
   water: { title: 'Drink some water', sub: 'Water card · one tap', say: 'One tap per glass. That counts.' },

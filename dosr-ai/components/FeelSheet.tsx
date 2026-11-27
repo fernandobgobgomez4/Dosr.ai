@@ -33,11 +33,14 @@ const MILD = 3;
 
 export function FeelSheet({
   compound,
+  doseId,
   variant = 'dose',
   onClose,
   onSaved,
 }: {
   compound: string;
+  /** The dose this check-in follows (C8 #49): saved as linkedDoseId so patterns can use it. */
+  doseId?: number;
   variant?: 'dose' | 'mood';
   onClose: () => void;
   onSaved?: (names: string[]) => void;
@@ -58,7 +61,7 @@ export function FeelSheet({
         symptomId: c.id!,
         severity: MILD,
         notes: variant === 'mood' ? `Mood check · ${c.note ?? c.l}` : `After ${compound}`,
-        linkedDoseId: null,
+        linkedDoseId: variant === 'dose' && doseId != null ? doseId : null,
       }),
     );
     if (chosen.length) haptic('success');

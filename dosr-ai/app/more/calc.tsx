@@ -21,12 +21,13 @@ import { CARD_DEPTH, heroGlow } from '../../lib/depth';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 import { haptic } from '../../lib/haptics';
+import { undoable } from '../../lib/dialogs';
 import { MOTION } from '../../lib/motion';
 import { usePersistentState } from '../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 import { Icon } from '../../components/Icon';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
-import { INK, OUTLINE, SY, SYRINGES, SyringeBody, readingOf, type SyringeSpec } from '../../components/SyringeBody';
+import { INK, OUTLINE, SY, SYRINGES, SyringeBody, fmtReading, readingOf, type SyringeSpec } from '../../components/SyringeBody';
 import { MyVials } from '../../components/MyVials';
 import { SaveVialSheet, type VialDraft } from '../../components/SaveVialSheet';
 import { useVials } from '../../lib/useVials';
@@ -115,11 +116,6 @@ function Seg({
 // The syringe itself (specs, geometry, SyringeBody) lives in
 // components/SyringeBody.tsx so the Pro welcome draws the same one.
 
-function fmtReading(s: SyringeSpec, v: number) {
-  if (!s.perMl) return v.toFixed(2);
-  const whole = Math.round(v);
-  return Math.abs(v - whole) < 0.05 ? String(whole) : v.toFixed(1);
-}
 
 // Whether a reading lands on a printed mark, and if not, which two it falls between.
 function markFit(s: SyringeSpec, v: number): { on: true } | { on: false; lo: string; hi: string } {
@@ -135,7 +131,9 @@ function markFit(s: SyringeSpec, v: number): { on: true } | { on: false; lo: str
 // lens above it shows the nearby marks at reading size, because on the 0.3 and
 const SY_SHIFT = 66; // the syringe sits under the lens
 const LENS = { w: 168, h: 82, cy: 46, zoom: 2.6 };
-function SyringeSVG({ spec, mlDraw }: { spec: SyringeSpec; mlDraw: number }) {
+// Memoised (audit C8 #24): ~250 SVG nodes, twice (body + lens). It redraws only when the
+// syringe or the draw changes, not on every keystroke that leaves the reading where it is.
+const SyringeSVG = React.memo(function SyringeSVG({ spec, mlDraw }: { spec: SyringeSpec; mlDraw: number }) {
   const { colors } = useTheme();
   const reading = readingOf(spec, mlDraw);
   const over = reading > spec.cap + 1e-9;
@@ -185,7 +183,7 @@ function SyringeSVG({ spec, mlDraw }: { spec: SyringeSpec; mlDraw: number }) {
       </Svg>
     </View>
   );
-}
+});
 
 // ── Layout A pieces (10/12) ────────────────────────────────────────────────
 // Picked from the layout canvas: the inputs share one compact card (label ·
@@ -267,7 +265,9 @@ function InputCard({ header, children }: { header?: React.ReactNode; children: R
 
 // Every syringe in one swipeable row, each showing what it would read.
 // Ones too small for the dose fade, but can still be picked.
-function SyringeRow({
+// Memoised (audit C8 #24): it reads only mlDraw / valid / value, so a keystroke elsewhere
+// (cost, label) no longer redraws all seven chips.
+const SyringeRow = React.memo(function SyringeRow({
   mlDraw,
   valid,
   value,
@@ -327,7 +327,7 @@ function SyringeRow({
       })}
     </ScrollView>
   );
-}
+});
 
 // What the pinned answer shows. `frac` fills its little barrel; leave it out
 // where there is no syringe drawing (Liquid vial).
@@ -421,8 +421,8 @@ function CostCard({
 
   const stats = [
     { l: 'Per dose', v: `$${costPerDose.toFixed(2)}`, c: colors.white },
-    { l: 'Per month', v: `$${costPerMonth.toFixed(0)}`, c: colors.em },
-    { l: 'Per week', v: `$${costPerWeek.toFixed(2)}`, c: colors.cyan },
+    { l: 'Per month', v: dosesPerWeek > 0 ? `$${costPerMonth.toFixed(0)}` : '—', c: colors.em },
+    { l: 'Per week', v: dosesPerWeek > 0 ? `$${costPerWeek.toFixed(2)}` : '—', c: colors.cyan },
     { l: 'Per cycle', v: costPerCycle > 0 ? `$${costPerCycle.toFixed(0)}` : '—', c: colors.violet },
   ];
 
@@ -460,8 +460,15 @@ function CostCard({
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.white, fontFamily: fonts.mono, fontWeight: '700' }}>
             ${costPerDose.toFixed(2)}
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}> /dose  </Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em }}>${costPerMonth.toFixed(0)}</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}> /mo</Text>
+            {/* No "$0 /mo" before doses/week is typed (C8 #31): it read like a result. */}
+            {dosesPerWeek > 0 ? (
+              <>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em }}>${costPerMonth.toFixed(0)}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}> /mo</Text>
+              </>
+            ) : (
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em, fontFamily: fonts.bold, fontWeight: '700' }}>Add doses/week</Text>
+            )}
           </Text>
         ) : (
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.em, fontFamily: fonts.bold, fontWeight: '700' }}>Add vial price</Text>
@@ -818,7 +825,7 @@ function ReconCalc({
       {valid && fits && (
         <SaveVialButton
           onPress={() =>
-            onSaveVial({ form: 'powder', label: `${r.vialSize} ${r.vialUnit}`, dose: r.dose, doseUnit: r.doseUnit, ml: mlDraw, per: dosesPerVial, bac: bacMl })
+            onSaveVial({ form: 'powder', label: `${r.vialSize} ${r.vialUnit}`, dose: r.dose, doseUnit: r.doseUnit, ml: mlDraw, per: dosesPerVial, bac: bacMl, syringeId: spec.id })
           }
         />
       )}
@@ -847,18 +854,37 @@ const BLEND_PRESETS: Record<string, { n: string; mg: number }[]> = {
   ],
 };
 
+type BlendComp = { n: string; mg: string };
+const BLEND_DEFAULT: { bac: string; draw: string; comps: BlendComp[] } = {
+  bac: '',
+  draw: '',
+  comps: [
+    { n: '', mg: '' },
+    { n: '', mg: '' },
+    { n: '', mg: '' },
+    { n: '', mg: '' },
+  ],
+};
+const blendOf = (v: Partial<typeof BLEND_DEFAULT> | null) => {
+  const b = { ...BLEND_DEFAULT, ...(v ?? {}) };
+  return Array.isArray(b.comps) && b.comps.length === 4 ? b : { ...b, comps: BLEND_DEFAULT.comps };
+};
+
 function BlendCalc() {
   const { colors } = useTheme();
   const { IS, LS } = useCalcStyles();
+  const { userId } = useLocalUserId();
   // Opens empty. A preset chip fills the compounds; water and draw are always theirs to type.
-  const [bac, setBac] = useState('');
-  const [draw, setDraw] = useState('');
-  const [comps, setComps] = useState([
-    { n: '', mg: '' },
-    { n: '', mg: '' },
-    { n: '', mg: '' },
-    { n: '', mg: '' },
-  ]);
+  // Remembered per user like Powder's reconLast (C8 #30).
+  const [stored, setStored] = usePersistentState<typeof BLEND_DEFAULT | null>(scopedKey('blendLast', userId), BLEND_DEFAULT);
+  const { bac, draw, comps } = blendOf(stored);
+  const setBac = (v: string) => setStored((prev) => ({ ...blendOf(prev), bac: v }));
+  const setDraw = (v: string) => setStored((prev) => ({ ...blendOf(prev), draw: v }));
+  const setComps = (next: BlendComp[] | ((c: BlendComp[]) => BlendComp[])) =>
+    setStored((prev) => {
+      const cur = blendOf(prev);
+      return { ...cur, comps: typeof next === 'function' ? next(cur.comps) : next };
+    });
 
   const bacN = parseNum(bac);
   const drawN = parseNum(draw);
@@ -1225,7 +1251,8 @@ function ConvertCalc() {
           <>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={heroLabel}>HGH Equivalent</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={bigNum(38) /* own geometry: hero result, never shrinks */}>
-              {isFinite(hghMg) ? (
+              {/* "—" until a value is typed (C8 #48): parseNum('') is 0, so this read "0.00 mg". */}
+              {hgh.val.trim() && isFinite(hghMg) ? (
                 <AnimatedNumber value={hghMg} format={(n) => n.toFixed(2)} />
               ) : (
                 '—'
@@ -1252,7 +1279,8 @@ function ConvertCalc() {
             {isFinite(hcgMl) && (
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.em, marginTop: SPACE.sm, fontWeight: '600', fontFamily: fonts.semibold }}>
                 <AnimatedNumber value={hcgConcPerMl} /> IU/mL ·{' '}
-                <AnimatedNumber value={hcgMl * 100} /> units on U-100
+                {/* The calculator's own reading format (C8 #27): 7.5 units, not a rounded 8 (+6.7%). */}
+                <AnimatedNumber value={readingOf(SYRINGES[0], hcgMl)} format={(n) => fmtReading(SYRINGES[0], n)} /> units on U-100
               </Text>
             )}
           </>
@@ -1260,7 +1288,7 @@ function ConvertCalc() {
         {mode === 'insulin' && (
           <>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={heroLabel}>Syringe Reading</Text>
-            {isFinite(insUnits) ? (
+            {ins.ml.trim() && isFinite(insUnits) ? (
               <AnimatedNumber
                 value={insUnits}
                 format={(n) => n.toFixed(insUnits < 10 ? 2 : 1)}
@@ -1441,12 +1469,15 @@ function ConvertCalc() {
 // ── Premixed ───────────────────────────────────────────────────────────────
 // A chip fills what's printed on the vial (strength and size). The dose is always the user's own:
 // the app never suggests one (CLAUDE.md never-violate; Fernando 11-18, nothing pre-filled).
+const PREMIX_DEFAULT = { conc: '', concUnit: 'mg', dose: '', doseUnit: 'mg', vialSize: '' };
 const PREMIX_QUICK = [
   { l: 'Lipo-C', conc: '250', concUnit: 'mg', vialSize: '30' },
   { l: 'Lipo-B12', conc: '5', concUnit: 'mg', vialSize: '30' },
   { l: 'Test Cyp 200', conc: '200', concUnit: 'mg', vialSize: '10' },
   { l: 'Test E 250', conc: '250', concUnit: 'mg', vialSize: '10' },
-  { l: 'Mounjaro 5mg', conc: '5', concUnit: 'mg', vialSize: '3' },
+  // No "Mounjaro 5mg" (audit C8 #11): it filled 5 mg/mL x 3 mL, but Mounjaro is a single-dose
+  // pen / vial (FDA label: 5 mg per 0.5 mL = 10 mg/mL), so its units came out 2x. A branded
+  // single-dose product has no doses-per-vial to work out; type what's on your vial instead.
 ];
 
 function PremixCalc({
@@ -1465,14 +1496,16 @@ function PremixCalc({
   const { userId } = useLocalUserId();
   // Liquid vials get the same drawn syringe as powder ones (Alex 1.0.5), with their own remembered pick.
   const [syrId, setSyrId] = usePersistentState<string>(scopedKey('premixSyringe', userId), 'u100');
-  // Opens empty: no example concentration or dose.
-  const [p, setP] = useState({
-    conc: '',
-    concUnit: 'mg',
-    dose: '',
-    doseUnit: 'mg',
-    vialSize: '',
-  });
+  // Opens empty: no example concentration or dose. Remembers the user's own last numbers, like
+  // Powder's reconLast (C8 #30: switching mode or leaving the screen wiped them).
+  const [storedP, setStoredP] = usePersistentState<typeof PREMIX_DEFAULT | null>(scopedKey('premixLast', userId), PREMIX_DEFAULT);
+  const p = { ...PREMIX_DEFAULT, ...(storedP ?? {}) };
+  // Functional updates read the stored value, so two quick edits never drop one.
+  const setP = (next: typeof PREMIX_DEFAULT | ((cur: typeof PREMIX_DEFAULT) => typeof PREMIX_DEFAULT)) =>
+    setStoredP((prev) => {
+      const cur = { ...PREMIX_DEFAULT, ...(prev ?? {}) };
+      return typeof next === 'function' ? next(cur) : next;
+    });
 
   const factor = (u: string) => (u === 'mg' ? 1000 : u === 'g' ? 1000000 : 1);
   const concMcgMl = parseNum(p.conc) * factor(p.concUnit);
@@ -1639,7 +1672,7 @@ function PremixCalc({
       {valid && dosesPerVial > 0 && (
         <SaveVialButton
           onPress={() =>
-            onSaveVial({ form: 'liquid', label: `${p.conc} ${p.concUnit}/mL · ${p.vialSize} mL`, dose: p.dose, doseUnit: p.doseUnit, ml: mlDraw, per: dosesPerVial })
+            onSaveVial({ form: 'liquid', label: `${p.conc} ${p.concUnit}/mL · ${p.vialSize} mL`, dose: p.dose, doseUnit: p.doseUnit, ml: mlDraw, per: dosesPerVial, syringeId: spec.id })
           }
         />
       )}
@@ -1803,7 +1836,18 @@ export default function CalcScreen() {
                   userId={userId}
                   presets={presets}
                   savePreset={(p) => setPresets((s) => [...s, p])}
-                  deletePreset={(i) => setPresets((s) => s.filter((_, j) => j !== i))}
+                  deletePreset={(i) => {
+                    // 5 s Undo (C8 #32): the x sits inside the chip, so a near-miss deleted a
+                    // recipe Log Dose also shows as a preset tile.
+                    const gone = presets[i];
+                    if (!gone) return;
+                    haptic('light');
+                    setPresets((s) => s.filter((_, j) => j !== i));
+                    undoable({
+                      label: 'Preset deleted',
+                      restore: () => setPresets((s) => (s.some((x) => JSON.stringify(x) === JSON.stringify(gone)) ? s : [...s.slice(0, i), gone, ...s.slice(i)])),
+                    });
+                  }}
                   cost={cost}
                   setCost={setCost}
                   setPin={setPin}

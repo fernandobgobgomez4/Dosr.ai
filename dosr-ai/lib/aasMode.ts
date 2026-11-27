@@ -137,6 +137,8 @@ export function hctNote(v: number): { text: string; tone: 'ok' | 'warn' | 'high'
   if (v >= HCT.urgent) return { text: 'Past the urgent line: see a doctor now', tone: 'high' };
   if (v > HCT.ask) return { text: 'Past 52%: talk to a doctor soon', tone: 'warn' };
   if (v > 48.6) return { text: 'Above the typical range', tone: 'warn' };
+  // The same typical range as the bloodwork panel (38.3-48.6): Hct 30 read "In the typical range" (C8 #34).
+  if (v < 38.3) return { text: 'Below the typical range', tone: 'warn' };
   return { text: 'In the typical range', tone: 'ok' };
 }
 

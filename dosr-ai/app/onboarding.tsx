@@ -376,11 +376,12 @@ export default function Onboarding() {
           unit: 'mg', route: 'SubQ', desc: '', custom: true,
         }),
       );
-    // Stack 1 with no doses: we never invent one. Home's next-dose card asks for it.
+    // Stack 1 with no doses and no frequency: we never invent either (C8 verifier). Each row reads
+    // "No schedule set" on the Stacks page until the user sets it there.
     if (stack.length && !protocols.some((p) => p.name === 'Stack 1')) {
       addProtocol({
         name: 'Stack 1',
-        items: stack.map((compound) => ({ compound, dose: '', freq: 'Daily' })),
+        items: stack.map((compound) => ({ compound, dose: '', freq: '' })),
         startDate: new Date().toISOString(),
       });
     }

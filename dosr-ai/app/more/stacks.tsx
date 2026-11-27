@@ -2,9 +2,10 @@
 // compounds inside them; plus 6 pre-built templates. Rebuilt fresh from the
 // web build's ProtocolsScreen + CreateProtocolModal + EditStackModal +
 // TemplatePreviewModal (App.jsx.txt:13841, 14042, 14003, 4680).
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { listLayout } from '../../lib/motionAnims';
 import {
+  AppState,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -36,12 +37,13 @@ import { PROTOCOL_TEMPLATES, type ProtocolTemplate } from '../../lib/protocolTem
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { useVials } from '../../lib/useVials';
 import type { Dose } from '../../lib/streak';
-import { lowVials, nextDue } from '../../lib/stackStats';
+import { freqLabel, lowVials, nextDue } from '../../lib/stackStats';
 import { occurrenceKey } from '../../lib/listKeys';
 import { RestockLine, SectionRow, StackCard, StacksSummary, TemplateList, stackColor } from '../../components/stacks/StackViews';
 import { RouteNote } from '../../components/stacks/RouteNote';
 import { CycleSheet, NewStackSheet, StackMenuSheet } from '../../components/stacks/StackSheets';
 import { commaToDot } from '../../lib/numericField';
+import { searchCompounds } from '../../lib/compoundSearch';
 
 import { AppTextInput, FocusBox, fieldStyle, fieldLabel } from '../../components/Input';
 // Free-tier cap: max stacks (= Protocols) a free user can create; paid = unlimited.
@@ -97,6 +99,19 @@ function parseDose(s: string, fallback?: string): { num: string; unit: Unit } {
   const m = trimmed.match(/^([0-9]*\.?[0-9]*)\s*([a-zA-Z]+)?$/);
   if (!m) return { num: trimmed, unit: base };
   return { num: m[1] || '', unit: toUnit(m[2] || '') ?? base };
+}
+
+/** A stack item is ready when the user has given both a dose (number + unit) and a frequency. */
+const DOSE_RE = /^\s*\d*[.,]?\d+\s*(mcg|mg|g|iu|ml)\s*$/i;
+const itemReady = (it: { dose: string; freq: ProtocolItem['freq'] }) =>
+  DOSE_RE.test(it.dose || '') && !!it.freq && (typeof it.freq !== 'string' || !!it.freq.trim());
+
+/** "250 MCG" -> "250mcg", "2 iu" -> "2IU", "0,5 Mg" -> "0.5mg": one spelling for every reader (C8 verifier). */
+const UNIT_SPELLING: Record<string, string> = { mcg: 'mcg', mg: 'mg', g: 'g', iu: 'IU', ml: 'mL' };
+function normDose(raw: string): string {
+  const s = commaToDot(raw).replace(/\s+/g, '');
+  const m = s.match(/^(\d*\.?\d+)([a-zA-Z]+)$/);
+  return m && UNIT_SPELLING[m[2].toLowerCase()] ? `${m[1]}${UNIT_SPELLING[m[2].toLowerCase()]}` : s;
 }
 
 function combineDose(num: string, unit: Unit): string {
@@ -292,16 +307,7 @@ function CompoundPicker({
   const { colors } = useTheme();
   const [search, setSearch] = useState('');
   const all = useMemo(() => [...LIBRARY, ...customCompounds], [customCompounds]);
-  const q = search.toLowerCase().trim();
-  const filtered = q
-    ? all
-        .filter(
-          (c) =>
-            c.name.toLowerCase().includes(q) ||
-            (c.cls || '').toLowerCase().includes(q),
-        )
-        .slice(0, 25)
-    : all.slice(0, 30);
+  const filtered = searchCompounds(all, search);
 
   return (
     <View>
@@ -402,6 +408,11 @@ function CompoundPicker({
             No compounds match &quot;{search}&quot;
           </Text>
         )}
+        {!search.trim() && filtered.length < all.length ? (
+          <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, textAlign: 'center', paddingVertical: SPACE.md, fontFamily: fonts.regular }}>
+            Search to see all {all.length} compounds
+          </Text>
+        ) : null}
       </View>
     </View>
   );
@@ -606,23 +617,24 @@ function CreateProtocolSheet({
   const [away, setAway] = useState(false);
   useFocusEffect(useCallback(() => setAway(false), []));
 
+  // Never a made-up dose or schedule (audit C8 #1): a new compound starts blank and the
+  // user enters both before Save, like Library "Add to stack" and the templates.
   const addItem = (cmp: Compound | CustomCompound) => {
-    const unit = (cmp as any).unit || 'mcg';
-    const dose = unit === 'mcg' ? '250mcg' : unit === 'mg' ? '10mg' : unit === 'IU' ? '2IU' : '100mg';
-    setItems((arr) => [...arr, { compound: cmp.name, dose, freq: 'Daily' }]);
+    setItems((arr) => [...arr, { compound: cmp.name, dose: '', freq: '' }]);
     setPicker(false);
   };
   const removeItem = (i: number) => setItems((arr) => arr.filter((_, j) => j !== i));
   const updateItem = (i: number, k: 'dose' | 'freq', v: string) =>
     setItems((arr) => arr.map((it, j) => (j === i ? { ...it, [k]: v } : it)));
 
-  const valid = !!name.trim() && items.length > 0;
+  const itemsReady = items.every(itemReady);
+  const valid = !!name.trim() && items.length > 0 && itemsReady;
   const finish = () => {
     if (!valid) return;
     // Haptic is owned by win.milestone in the parent onSave — don't double-buzz.
     onSave({
       name: name.trim(),
-      items,
+      items: items.map((it) => ({ ...it, dose: normDose(it.dose) })),
       weeks: weeks ? parseInt(weeks, 10) : undefined,
       cycleOnWeeks: cycleOn ? parseInt(cycleOn, 10) : undefined,
       cycleOffWeeks: cycleOff ? parseInt(cycleOff, 10) : undefined,
@@ -810,7 +822,7 @@ function CreateProtocolSheet({
                           maxLength={80}
                           value={it.dose}
                           onChangeText={(v) => updateItem(i, 'dose', v)}
-                          placeholder="250mcg"
+                          placeholder="Your dose + unit (mcg, mg, IU)"
                           placeholderTextColor={colors.muted}
                           style={[IS, { paddingVertical: 7, fontSize: SIZE.sm, fontFamily: fonts.mono }]}
                         />
@@ -819,6 +831,11 @@ function CreateProtocolSheet({
                     ))
                   )}
 
+                  {items.length > 0 && !itemsReady ? (
+                    <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, lineHeight: 16, fontFamily: fonts.regular }}>
+                      Each compound needs your dose with its unit, and how often you take it.
+                    </Text>
+                  ) : null}
                   <Bounce
                     onPress={finish}
                     disabled={!valid}
@@ -913,6 +930,11 @@ function CompoundEditRow({
         </Pressable>
       </View>
       <RouteNote compound={item.compound} onLeave={onLeave} />
+      {!itemReady(item) ? (
+        <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, lineHeight: 16, fontFamily: fonts.regular }}>
+          Add your dose and how often you take it.
+        </Text>
+      ) : null}
 
       <View>
         <Text style={subLabel}>Dose</Text>
@@ -942,8 +964,15 @@ function CompoundEditRow({
 
       <View>
         <Text style={subLabel}>Frequency</Text>
+        {/* A structured schedule (set days, every N hours) shows as what it is, not 'Daily' (C8 verifier). */}
+        {item.freq && typeof item.freq === 'object' ? (
+          <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginBottom: SPACE.xs, fontFamily: fonts.regular }}>
+            Now: {freqLabel(item.freq)}. Pick one below to change it.
+          </Text>
+        ) : null}
         <FreqChips
-          value={typeof item.freq === 'string' ? item.freq : 'Daily'}
+          // Missing (an older or cloud item) runs as Daily, so show Daily; only an explicit '' is unpicked.
+          value={item.freq === undefined ? 'Daily' : typeof item.freq === 'string' ? item.freq : ''}
           onChange={(v) => onUpdate('freq', v)}
         />
       </View>
@@ -1016,7 +1045,7 @@ function CompoundEditRow({
 
 // ── Edit-stack sheet ─────────────────────────────────────────────────────────
 function EditStackSheet({
-  stack,
+  stack: saved,
   onClose,
 }: {
   stack: Protocol;
@@ -1026,16 +1055,47 @@ function EditStackSheet({
   const { customCompounds, updateProtocol } = useAppData();
   const [picker, setPicker] = useState(false);
 
-  const setItems = (items: ProtocolItem[]) => updateProtocol(stack.id, { items });
-  const setCycleOn = (v: string) =>
-    updateProtocol(stack.id, { cycleOnWeeks: v === '' ? undefined : parseInt(v, 10) });
-  const setCycleOff = (v: string) =>
-    updateProtocol(stack.id, { cycleOffWeeks: v === '' ? undefined : parseInt(v, 10) });
+  // A local draft (audit C8 #22): each keystroke used to write the whole app context (every
+  // reader re-rendered, every card's schedule maths re-ran, sync diffed). Edits land here and are
+  // written 400 ms after the last one, and at once when the sheet closes or the app leaves the
+  // foreground, so nothing is lost. An empty name is never written: the stack keeps its old one.
+  const [stack, setDraft] = useState<Protocol>(saved);
+  const pending = useRef<Partial<Protocol>>({});
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const write = useRef<() => void>(() => {});
+  useEffect(() => {
+    write.current = () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      const p = { ...pending.current };
+      pending.current = {};
+      if (p.name !== undefined && !p.name.trim()) delete p.name;
+      if (Object.keys(p).length) updateProtocol(saved.id, p);
+    };
+  }, [updateProtocol, saved.id]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st !== 'active') write.current();
+    });
+    return () => {
+      sub.remove();
+      write.current();
+    };
+  }, []);
+  const patch = (p: Partial<Protocol>) => {
+    pending.current = { ...pending.current, ...p };
+    setDraft((d) => ({ ...d, ...p }));
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => write.current(), 400);
+  };
 
+  const setItems = (items: ProtocolItem[]) => patch({ items });
+  const setCycleOn = (v: string) => patch({ cycleOnWeeks: v === '' ? undefined : parseInt(v, 10) });
+  const setCycleOff = (v: string) => patch({ cycleOffWeeks: v === '' ? undefined : parseInt(v, 10) });
+
+  // Blank dose and schedule (audit C8 #1): the row asks for both until they're set.
   const addItem = (cmp: Compound | CustomCompound) => {
-    const unit = (cmp as any).unit || 'mcg';
-    const dose = unit === 'mcg' ? '250mcg' : unit === 'mg' ? '10mg' : unit === 'IU' ? '2IU' : '100mg';
-    setItems([...stack.items, { compound: cmp.name, dose, freq: 'Daily' }]);
+    setItems([...stack.items, { compound: cmp.name, dose: '', freq: '' }]);
     setPicker(false);
   };
   const removeItem = (i: number) => setItems(stack.items.filter((_, j) => j !== i));
@@ -1119,7 +1179,7 @@ function EditStackSheet({
                     <AppTextInput
                       maxLength={80}
                       value={stack.name}
-                      onChangeText={(v) => updateProtocol(stack.id, { name: v })}
+                      onChangeText={(v) => patch({ name: v })}
                       placeholder="e.g. Wolverine"
                       placeholderTextColor={colors.muted}
                       style={[
@@ -1152,7 +1212,7 @@ function EditStackSheet({
                     </Text>
                     <WeeksChips
                       value={stack.weeks}
-                      onChange={(w) => updateProtocol(stack.id, { weeks: w })}
+                      onChange={(w) => patch({ weeks: w })}
                     />
                   </View>
 

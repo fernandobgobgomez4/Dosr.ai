@@ -39,11 +39,15 @@ function compoundMeta(name: string): { id: string | null; cat: string | null } {
 
 // freq is `string | { type, ... }` locally. Object freqs are JSON-encoded into
 // the text column and parsed back on read.
-function freqToText(freq: ProtocolItem['freq']): string | null {
+export function freqToText(freq: ProtocolItem['freq']): string | null {
   if (freq == null) return null;
   return typeof freq === 'string' ? freq : JSON.stringify(freq);
 }
-function freqFromText(v: unknown): ProtocolItem['freq'] {
+// A null / missing cloud frequency comes back as undefined, which every reader treats as Daily
+// (the old behaviour), so stacks synced before C8 never silently stop being due. Only an
+// explicit '' (a row the user hasn't picked yet) stays '' = not scheduled.
+export function freqFromText(v: unknown): ProtocolItem['freq'] {
+  if (v == null) return undefined as unknown as ProtocolItem['freq'];
   const s = typeof v === 'string' ? v : '';
   if (s.startsWith('{')) {
     try {

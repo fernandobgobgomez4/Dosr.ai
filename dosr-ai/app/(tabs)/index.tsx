@@ -248,7 +248,7 @@ export default function HomeScreen() {
     // the first-dose paywall (the next dose asks) and never over a live workout (audit 11-18).
     const custom = (customCompounds || []) as { name: string; cat?: string }[];
     if (!paywallComing && isGlp1Name(dose.peptide, custom) && inGlp1CheckinWindow(doses || [], custom)) {
-      setTimeout(() => !gymState().workout && setFeelFor(dose.peptide), 2400);
+      setTimeout(() => !gymState().workout && setFeelFor({ compound: dose.peptide, doseId: dose.id }), 2400);
     }
 
     // No mascot here: the panda is never attached to dose logging (mascot spec).
@@ -300,6 +300,8 @@ export default function HomeScreen() {
   }, [protocols, doses, todayStr]);
 
   const noStack = !protocols || protocols.length === 0;
+  // A compound added without a schedule (Library, onboarding) is never due, so the day isn't a rest day.
+  const unscheduled = (protocols || []).some((p) => (p.items || []).some((it: { freq?: unknown }) => it.freq === ''));
   // Onboarding asked what they came for. Someone who didn't pick Compounds and has no stack
   // isn't greeted with "Add your first stack"; Home leads with their plate and water instead.
   const [profile] = useProfile();
@@ -312,7 +314,7 @@ export default function HomeScreen() {
   const [pulse, setPulse] = useState<{ key: StepKey; n: number } | null>(null);
   // Compound modes: the BP sheet and the GLP-1 "How's today?" check-in.
   const [bpOpen, setBpOpen] = useState(false);
-  const [feelFor, setFeelFor] = useState<string | null>(null);
+  const [feelFor, setFeelFor] = useState<{ compound: string; doseId: number } | null>(null);
   // First week "Show": the matching card in the Hand hops.
   const showCard = (key: StepKey) => {
     scrollRef.current?.scrollTo({ y: 0, animated: true });
@@ -334,7 +336,9 @@ export default function HomeScreen() {
       ? `${next.compound} is next.`
       : scheduled.length > 0
         ? 'All doses done. Nice.'
-        : 'Rest day. Eat and drink to plan.';
+        : unscheduled
+          ? 'Set how often in Stacks.'
+          : 'Rest day. Eat and drink to plan.';
   const kicker = { ...TYPE.kicker, color: colors.mutedHi };
 
   const goStacks = () => {
@@ -750,7 +754,8 @@ export default function HomeScreen() {
       )}
       {feelFor && (
         <FeelSheet
-          compound={feelFor}
+          compound={feelFor.compound}
+          doseId={feelFor.doseId}
           onClose={() => setFeelFor(null)}
           onSaved={(names) => names.length && celebrate({ level: 'shutter', title: 'Saved to Symptoms', body: names.join(' · ') })}
         />
