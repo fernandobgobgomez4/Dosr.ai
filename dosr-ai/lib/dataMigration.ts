@@ -57,6 +57,9 @@ function buildMigrations(data: ReturnType<typeof useAppData>) {
     { flatKey: 'doses', set: data.setDoses },
     { flatKey: 'protocols', set: data.setProtocols },
     { flatKey: 'customCompounds', set: data.setCustomCompounds },
+    // The 4 Social keys below: while SOCIAL_ENABLED is false their setters are memory-only (lib/storage
+    // enabled:false), so on an install that first runs this claim now, the old flat dosr_posts_v2 etc.
+    // stay on disk unclaimed. Whoever turns Social back on: re-run this claim for those 4 keys.
     { flatKey: 'posts_v2', set: data.setPosts },
     { flatKey: 'comments_v2', set: data.setPostComments },
     { flatKey: 'socialFriends', set: data.setSocialFriends },

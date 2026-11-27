@@ -126,11 +126,21 @@ export function updatePersistentValue<T>(key: string, fn: (prev: T) => T, initia
   queueWrite(storageKey, next);
 }
 
-export function usePersistentState<T>(key: string, initial: T) {
+/**
+ * `enabled: false` turns this into plain in-memory state for a feature that is switched off
+ * (Social while SOCIAL_ENABLED is false): no AsyncStorage read at launch, no write, and it
+ * reports hydrated right away so no gate waits on it. Whatever is on disk stays untouched for
+ * the day the feature comes back. Pass a constant, never a value that can flip at runtime.
+ */
+export function usePersistentState<T>(
+  key: string,
+  initial: T,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
   const storageKey = PREFIX + key;
 
   const [value, setValue] = useState<T>(() =>
-    valueCache.has(storageKey) ? (valueCache.get(storageKey) as T) : initial,
+    enabled && valueCache.has(storageKey) ? (valueCache.get(storageKey) as T) : initial,
   );
   // If a peer already loaded this key, its cached value IS the current truth —
   // this instance is hydrated the moment it mounts.
@@ -182,6 +192,13 @@ export function usePersistentState<T>(key: string, initial: T) {
 
   // ── Hydrate (and re-hydrate whenever the key itself changes) ───────────────
   useEffect(() => {
+    // Switched-off feature: never touch storage (see the note above the hook). On a key change
+    // (another account signed in) drop back to the initial value so nothing carries across accounts.
+    if (!enabled) {
+      valueRef.current = initialRef.current;
+      setValue(initialRef.current);
+      return;
+    }
     let active = true;
 
     if (valueCache.has(storageKey)) {
@@ -237,7 +254,7 @@ export function usePersistentState<T>(key: string, initial: T) {
     return () => {
       active = false;
     };
-  }, [storageKey]);
+  }, [storageKey, enabled]);
 
   // ── Write: local state + every peer + storage ──────────────────────────────
   const setPersistentValue = useCallback<Dispatch<SetStateAction<T>>>(
@@ -249,7 +266,7 @@ export function usePersistentState<T>(key: string, initial: T) {
 
       valueRef.current = resolved;
       dirtyRef.current = true;
-      valueCache.set(storageKey, resolved);
+      if (enabled) valueCache.set(storageKey, resolved);
       setValue(resolved);
 
       const peers = subscribers.get(storageKey);
@@ -261,11 +278,12 @@ export function usePersistentState<T>(key: string, initial: T) {
         });
       }
 
-      // Persist unconditionally: an explicit write is intentional even before
-      // hydration finishes, and dirtyRef stops the in-flight read undoing it.
-      queueWrite(storageKey, resolved);
+      // Persist every explicit write (even before hydration finishes; dirtyRef stops the
+      // in-flight read undoing it) — except for a switched-off key: it was never read, so
+      // writing it would clobber the data on disk.
+      if (enabled) queueWrite(storageKey, resolved);
     },
-    [storageKey],
+    [storageKey, enabled],
   );
 
   // Report hydration for the key being asked about RIGHT NOW. On the render
@@ -273,5 +291,10 @@ export function usePersistentState<T>(key: string, initial: T) {
   // and so does `value` — so the pair is only trustworthy when they agree.
   // Static keys never trip this: the ref is set to the one and only storageKey
   // on hydration and matches from then on.
-  return [value, setPersistentValue, hydrated && hydratedKeyRef.current === storageKey] as const;
+  return [
+    value,
+    setPersistentValue,
+    // Switched off: nothing to load, so it is hydrated from the first render.
+    !enabled || (hydrated && hydratedKeyRef.current === storageKey),
+  ] as const;
 }

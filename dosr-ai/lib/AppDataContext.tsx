@@ -4,6 +4,7 @@
 // usePersistentState. New fields are added here as screens are ported.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { usePersistentState } from './storage';
+import { SOCIAL_ENABLED } from './featureFlags';
 import { useLocalUserId, scopedKey } from './localUserId';
 import { localDateStr } from './dates';
 import type { Dose } from './streak';
@@ -15,6 +16,10 @@ import type { BloodworkDraw } from '../components/BloodworkUploadSheet';
 import type { SiteLog } from './sites';
 import { GOALS_DEFAULT, type FoodLog, type Goals, type Food } from './foods';
 import type { Demographics } from './demographics';
+
+// B2 #5: Social ships switched off, so its 4 lists stay in memory only — no
+// AsyncStorage read + JSON.parse at launch. The data on disk is left alone.
+const SOCIAL_STORAGE = { enabled: SOCIAL_ENABLED };
 
 export type ProtocolItem = {
   compound: string;
@@ -251,17 +256,22 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [customCompounds, setCustomCompounds, customCompoundsHydrated] = usePersistentState<
     CustomCompound[]
   >(k('customCompounds'), []);
-  const [posts, setPosts, postsHydrated] = usePersistentState<SocialPost[]>(k('posts_v2'), []);
+  const [posts, setPosts, postsHydrated] = usePersistentState<SocialPost[]>(
+    k('posts_v2'),
+    [],
+    SOCIAL_STORAGE,
+  );
   const [postComments, setPostComments, postCommentsHydrated] = usePersistentState<
     Record<string, PostComment[]>
-  >(k('comments_v2'), {});
+  >(k('comments_v2'), {}, SOCIAL_STORAGE);
   const [socialFriends, setSocialFriends, socialFriendsHydrated] = usePersistentState<Set<string>>(
     k('socialFriends'),
     new Set(),
+    SOCIAL_STORAGE,
   );
   const [socialThreads, setSocialThreads, socialThreadsHydrated] = usePersistentState<
     Record<string, ChatMessage[]>
-  >(k('socialThreads'), {});
+  >(k('socialThreads'), {}, SOCIAL_STORAGE);
   const [symptomEntries, setSymptomEntries, symptomEntriesHydrated] = usePersistentState<
     SymptomEntry[]
   >(k('symptomEntries'), []);

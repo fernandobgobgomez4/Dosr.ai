@@ -94,6 +94,7 @@ import { revivePlan } from './gymPlan';
 import { useTheme } from './ThemeContext';
 import { createSessionFromUrl, urlHasAuthError } from './authDeepLink';
 import { usePendingEmail } from './pendingEmail';
+import { SOCIAL_ENABLED } from './featureFlags';
 
 type SessionValue = {
   session: Session | null;
@@ -601,6 +602,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setCustomSymptomsSyncReady(true);
     })();
     (async () => {
+      // Social is off: its lists were never loaded from disk (AppDataContext), so no pull, which
+      // also keeps *SyncReady false and blocks the push below from replacing the cloud copy.
+      if (!SOCIAL_ENABLED) return;
       if (refresh) return; // launch-only: its snapshot is another shape, can't prove it's settled
       const cloud = await pullPosts(userId);
       if (!active || !cloud) return;
@@ -611,6 +615,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setPostsSyncReady(true);
     })();
     (async () => {
+      // Social is off: its lists were never loaded from disk (AppDataContext), so no pull, which
+      // also keeps *SyncReady false and blocks the push below from replacing the cloud copy.
+      if (!SOCIAL_ENABLED) return;
       if (refresh) return; // launch-only: its snapshot is another shape, can't prove it's settled
       const cloud = await pullPostComments(userId);
       if (!active || !cloud) return;
@@ -814,6 +821,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setGymPlanSyncReady(true);
     })();
     (async () => {
+      // Social is off: its lists were never loaded from disk (AppDataContext), so no pull, which
+      // also keeps *SyncReady false and blocks the push below from replacing the cloud copy.
+      if (!SOCIAL_ENABLED) return;
       if (refresh) return; // launch-only: its snapshot is another shape, can't prove it's settled
       const res = await pullSocialFriends(userId);
       if (!active || !res) return;
@@ -824,6 +834,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setSocialFriendsSyncReady(true);
     })();
     (async () => {
+      // Social is off: its lists were never loaded from disk (AppDataContext), so no pull, which
+      // also keeps *SyncReady false and blocks the push below from replacing the cloud copy.
+      if (!SOCIAL_ENABLED) return;
       if (refresh) return; // launch-only: its snapshot is another shape, can't prove it's settled
       const cloud = await pullThreads(userId);
       if (!active || !cloud) return;
