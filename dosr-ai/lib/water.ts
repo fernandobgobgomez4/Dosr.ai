@@ -19,6 +19,8 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
 import { localDateStr } from './dates';
+import { useToday } from './useToday';
+import { DEFAULT_PLAN as NUTRITION_DEFAULT_PLAN, NUTRITION_PLAN_KEY, isTrainingDay, type NutritionPlan } from './nutritionPlan';
 import { useAppData } from './AppDataContext';
 import { rescheduleWaterNudges } from './waterNudges';
 
@@ -271,8 +273,12 @@ export function useWater() {
   const [day, setDay] = usePersistentState<WaterDay>(k(WATER_KEYS.day), EMPTY_WATER_DAY);
   const [history, setHistory] = usePersistentState<WaterHistory>(k(WATER_KEYS.history), {});
   const plan = useMemo(() => withDefaults(storedPlan), [storedPlan]);
+  // The food plan's training schedule, so water and food agree on what today is (C3 #18).
+  const [nutritionPlan] = usePersistentState<NutritionPlan>(k(NUTRITION_PLAN_KEY), NUTRITION_DEFAULT_PLAN);
+  const schedule = nutritionPlan.training;
 
-  const today = localDateStr();
+  // Changes at midnight and on coming back to the app, so a screen left open never shows yesterday (C3 #19).
+  const today = useToday();
   const entries = useMemo(() => (day.date === today ? day.entries : []), [day, today]);
   const totalOz = sumOz(entries, plan);
 
@@ -280,7 +286,18 @@ export function useWater() {
   const auto = autoGoal(demographics?.weightKg, liftedToday);
   const goalTraining = plan.goalMode === 'manual' ? plan.manualOz : auto.base + TRAINING_BONUS_OZ;
   const goalRest = plan.goalMode === 'manual' ? (plan.restOz ?? plan.manualOz) : auto.base;
-  const goalOz = liftedToday ? goalTraining : goalRest;
+  // A training day = on the food plan's schedule (as nutrition counts it), or a lift was logged.
+  // No schedule set = a logged lift only, as before: nutrition's "no schedule = every day" would
+  // add 24 oz to every rest day for anyone without a food plan.
+  const liftDates = useMemo(() => new Set(liftSessions.map((s) => s.date)), [liftSessions]);
+  const trainingOn = useCallback(
+    (date: string) => (schedule ? isTrainingDay(schedule, date, liftDates.has(date)) : liftDates.has(date)),
+    [schedule, liftDates],
+  );
+  const trainingToday = trainingOn(today);
+  const goalOz = trainingToday ? goalTraining : goalRest;
+  /** The goal a given day had: its own rest or training goal, not today's (C3 #17). */
+  const goalFor = useCallback((date: string) => (trainingOn(date) ? goalTraining : goalRest), [trainingOn, goalTraining, goalRest]);
 
   // A new day: fold yesterday's total into history before today starts empty.
   useEffect(() => {
@@ -314,16 +331,24 @@ export function useWater() {
     [setDay, setWater, setHistory, plan, day],
   );
 
-  /** Log a drink, now or at an earlier time today (`at` = ms); coffee/tea by `kind`. */
+  /**
+   * Log a drink, now or at an earlier time today (`at` = ms); coffee/tea by `kind`. Returns the
+   * time it was stored under (bumped on a collision), so an Undo can find it (C3 #43). The storage
+   * setter runs the updater synchronously, so `stored` is set when writeEntries returns.
+   */
   const log = useCallback(
-    (oz: number, at?: number, kind?: WaterEntryKind) =>
+    (oz: number, at?: number, kind?: WaterEntryKind) => {
+      let stored = at ?? Date.now();
       writeEntries((p) => {
         // Every entry has its own time: two "earlier" drinks at the same minute would share one,
         // and Undo / sync key on it (audit 11-18 #4).
         let t = at ?? Date.now();
         while (p.some((e) => e.t === t)) t += 1;
+        stored = t;
         return [...p, { t, oz, ...(kind && kind !== 'water' ? { kind } : {}) }].sort((a, b) => a.t - b.t);
-      }),
+      });
+      return stored;
+    },
     [writeEntries],
   );
   const remove = useCallback((t: number) => writeEntries((p) => p.filter((e) => e.t !== t)), [writeEntries]);
@@ -338,5 +363,5 @@ export function useWater() {
   const behindOz = Math.max(0, expected - totalOz);
   const lastDrink = entries.length ? entries[entries.length - 1] : null;
 
-  return { plan, setPlan, entries, totalOz, goalOz, goalTraining, goalRest, liftedToday, auto, expected, behindOz, lastDrink, history, log, remove, today };
+  return { plan, setPlan, entries, totalOz, goalOz, goalTraining, goalRest, liftedToday, trainingToday, goalFor, auto, expected, behindOz, lastDrink, history, log, remove, today };
 }

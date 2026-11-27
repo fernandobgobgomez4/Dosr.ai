@@ -96,7 +96,9 @@ export default function NutritionToday() {
   const pastOz = w.history[viewDate];
   const waterOz = past ? (pastOz ?? 0) : w.totalOz;
   const waterPace = past ? null : dayFraction(new Date(), w.plan);
-  const goalHit = waterOz >= w.goalOz && w.goalOz > 0;
+  // A past day is judged by the goal it had (rest or training), not today's (C3 #17).
+  const waterGoal = past ? w.goalFor(viewDate) : w.goalOz;
+  const goalHit = waterOz >= waterGoal && waterGoal > 0;
   const quick = [...w.plan.buttons].sort((a, b) => a.oz - b.oz).slice(0, 2);
   const logWater = (oz: number) => {
     w.log(oz);
@@ -313,7 +315,7 @@ export default function NutritionToday() {
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
                 <Text style={{ fontSize: 24 /* own geometry: water amount, never shrinks */, ...BOLD, color: A.water, letterSpacing: -0.8 }}>{past && pastOz === undefined ? '—' : toUnit(waterOz, units).toLocaleString()}</Text>
                 <Text style={{ fontSize: SIZE.md, ...BOLD, color: A.muted }}>
-                  / {toUnit(w.goalOz, units).toLocaleString()} {units}
+                  / {toUnit(waterGoal, units).toLocaleString()} {units}
                 </Text>
               </View>
             </View>
@@ -332,10 +334,10 @@ export default function NutritionToday() {
               <Btn label="Open" size="md" right={<Chev />} onPress={() => router.push('/more/water')} style={{ paddingLeft: SPACE.lg, paddingRight: SPACE.md, gap: 6 /* own geometry: button chevron */ }} />
             </View>
           </View>
-          <Bar pct={w.goalOz > 0 ? waterOz / w.goalOz : 0} color={A.water} height={26} pace={waterPace} />
+          <Bar pct={waterGoal > 0 ? waterOz / waterGoal : 0} color={A.water} height={26} pace={waterPace} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.md }}>
             <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, flexShrink: 1 }} numberOfLines={1}>
-              {past ? (pastOz === undefined ? 'Not tracked' : goalHit ? 'Goal hit' : `${toUnit(w.goalOz - waterOz, units)} ${units} short`) : goalHit ? 'Goal hit · keep sipping' : 'Stay ahead of the line'}
+              {past ? (pastOz === undefined ? 'Not tracked' : goalHit ? 'Goal hit' : `${toUnit(waterGoal - waterOz, units)} ${units} short`) : goalHit ? 'Goal hit · keep sipping' : 'Stay ahead of the line'}
             </Text>
             {!past && (
               <View style={{ flexDirection: 'row', gap: SPACE.sm }}>

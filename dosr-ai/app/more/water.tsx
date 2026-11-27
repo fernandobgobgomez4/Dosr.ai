@@ -15,7 +15,8 @@ import { Vessel } from '../../components/water/parts';
 import { WaterSettingsBody } from '../../components/water/WaterSettings';
 import { A, Bar, BOLD, Btn, Card, IconBtn, MONO, Rule, Seg, Sheet, SheetTitle, Tag, useKit } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
-import { shiftDays } from '../../lib/dates';
+import { undoable } from '../../lib/dialogs';
+import { localDateStr, shiftDays } from '../../lib/dates';
 import { requestNotificationPermission } from '../../lib/notifications';
 import {
   DEFAULT_BED,
@@ -46,7 +47,7 @@ export default function WaterScreen() {
   const router = useRouter();
   const k = useKit();
   const w = useWater();
-  const { plan, setPlan, totalOz, goalOz, behindOz, entries } = w;
+  const { plan, setPlan, totalOz, goalOz, behindOz, entries, goalFor } = w;
   const [sheet, setSheet] = useState<'custom' | 'settings' | null>(null);
   const u = plan.units;
 
@@ -75,7 +76,7 @@ export default function WaterScreen() {
     return { d, letter: new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'narrow' }), oz, isToday: d === w.today };
   });
   const logged = week.filter((x) => x.oz !== undefined && x.oz > 0);
-  const hits = logged.filter((x) => (x.oz ?? 0) >= goalOz).length;
+  const hits = logged.filter((x) => (x.oz ?? 0) >= goalFor(x.d)).length; // each day by its own goal (C3 #17)
 
   // Full history (queue #11): every earlier week that has a drink in it, newest first,
   // as the same 7 bars in a compact row. Up to 12 weeks on screen; "Show more" for the rest.
@@ -89,11 +90,11 @@ export default function WaterScreen() {
       if (start < days[0] && shiftDays(-back * 7) < days[0]) break;
       const ds = Array.from({ length: 7 }, (_, i) => { const d = shiftDays(-6 - back * 7 + i); return { d, oz: w.history[d] }; });
       const lg = ds.filter((x) => (x.oz ?? 0) > 0);
-      if (lg.length) out.push({ start, days: ds, hit: lg.filter((x) => (x.oz ?? 0) >= goalOz).length, logged: lg.length, avg: lg.reduce((a, x) => a + (x.oz ?? 0), 0) / lg.length });
+      if (lg.length) out.push({ start, days: ds, hit: lg.filter((x) => (x.oz ?? 0) >= goalFor(x.d)).length, logged: lg.length, avg: lg.reduce((a, x) => a + (x.oz ?? 0), 0) / lg.length });
       if (back > 104) break;
     }
     return out;
-  }, [w.history, goalOz]);
+  }, [w.history, goalFor]);
 
   const food = foodWaterOz(w.auto.base);
   const manual = plan.goalMode === 'manual';
@@ -199,6 +200,9 @@ export default function WaterScreen() {
                   onPress={() => {
                     haptic('light');
                     w.remove(e.t);
+                    // One tap removes it, so it gets the app's Undo (C3 #16): same time, size and kind back.
+                    // Past midnight the drink belongs to a day already closed: don't put it in today's total.
+                    undoable({ label: `${fmt(e.oz, u)} removed`, restore: () => { if (localDateStr(new Date(e.t)) === localDateStr()) w.log(e.oz, e.t, e.kind); } });
                   }}
                   accessibilityRole="button"
                   accessibilityLabel={`Undo ${fmt(e.oz, u)} at ${timeOf(e.t)}`}
@@ -229,7 +233,7 @@ export default function WaterScreen() {
                 ]
               : [
                   [toUnit(w.auto.base, u), w.auto.weightLb ? `${w.auto.weightLb} lb × ½ oz` : 'starting point', k.white],
-                  [`+${toUnit(TRAINING_BONUS_OZ, u)}`, 'workout day', w.liftedToday ? k.accent : A.muted],
+                  [`+${toUnit(TRAINING_BONUS_OZ, u)}`, 'workout day', w.trainingToday ? k.accent : A.muted],
                   [`≈${toUnit(food, u)}`, 'from food · est.', A.muted],
                 ]
             ).map(([v, l, c]) => (
@@ -264,7 +268,7 @@ export default function WaterScreen() {
           </View>
           <View style={{ flexDirection: 'row', gap: SPACE.sm, alignItems: 'flex-end', height: 86 }}>
             {week.map((x) => {
-              const frac = x.oz ? Math.min(1, x.oz / goalOz) : 0;
+              const frac = x.oz ? Math.min(1, x.oz / goalFor(x.d)) : 0;
               const hit = frac >= 1;
               return (
                 <View key={x.d} style={{ flex: 1, alignItems: 'center', gap: 6, height: '100%', justifyContent: 'flex-end' }}>
@@ -295,7 +299,7 @@ export default function WaterScreen() {
                 </View>
                 <View style={{ flex: 1, flexDirection: 'row', gap: SPACE.xs, alignItems: 'flex-end', height: 30 }}>
                   {wk.days.map((x) => {
-                    const frac = x.oz ? Math.min(1, x.oz / goalOz) : 0;
+                    const frac = x.oz ? Math.min(1, x.oz / goalFor(x.d)) : 0;
                     return (
                       <View key={x.d} style={{ flex: 1, height: '100%', borderRadius: 5, backgroundColor: k.tile, overflow: 'hidden' }}>
                         {frac > 0 && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${frac * 100}%`, backgroundColor: frac >= 1 ? A.water : A.amber }} />}
@@ -436,11 +440,13 @@ function CustomSheet({ onClose }: { onClose: () => void }) {
       d.setHours(h || 0, m || 0, 0, 0);
       t = Math.min(Date.now(), d.getTime());
     }
-    w.log(Math.round(oz * 10) / 10, t, kind);
+    // One decimal, like the log itself: whole ounces turned a 250 ml custom into 240 ml next time (C3 #32).
+    const oz1 = Math.round(oz * 10) / 10;
+    w.log(oz1, t, kind);
     setPlan((p) => ({
       ...p,
-      lastCustomOz: Math.round(oz),
-      buttons: save && p.buttons.length < MAX_BUTTONS && !p.buttons.some((b) => Math.round(b.oz) === Math.round(oz)) ? [...p.buttons, { id: `c${Date.now()}`, label: 'Custom', kind: 'custom', oz: Math.round(oz) }] : p.buttons,
+      lastCustomOz: oz1,
+      buttons: save && p.buttons.length < MAX_BUTTONS && !p.buttons.some((b) => Math.round(b.oz) === Math.round(oz)) ? [...p.buttons, { id: `c${Date.now()}`, label: 'Custom', kind: 'custom', oz: oz1 }] : p.buttons,
     }));
     onClose();
   };

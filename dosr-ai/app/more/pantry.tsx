@@ -24,6 +24,7 @@ import { FoodSheet } from '../../components/nutrition/FoodSheet';
 import { A, BOLD, Btn, CartIcon, Chev, Chip, Footer, IconBtn, Sheet, SheetTitle, SparkIcon, Tag, useKit } from '../../components/nutrition/kit';
 import { Sticker, stickerFor } from '../../components/nutrition/plate';
 import { haptic } from '../../lib/haptics';
+import { undoable } from '../../lib/dialogs';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { useAppData } from '../../lib/AppDataContext';
 import { MACROS, ZERO, useNutrition, type Macro } from '../../lib/nutritionPlan';
@@ -37,6 +38,13 @@ import { Backdrop } from '../../components/Backdrop';
 type Filter = 'all' | 'low' | 'out' | Shelf;
 type Sort = 'az' | 'low' | 'used' | 'recent';
 const SHELF_MACRO: Partial<Record<Shelf, Macro>> = { protein: 'p', carbs: 'c', fats: 'f' };
+
+/** Remove a pantry item with the app's Undo (C3 #16): a hold is easy to do by accident. */
+function removeWithUndo(kitchen: ReturnType<typeof useKitchen>, i: PantryItem) {
+  const inBasket = kitchen.basket.includes(`pantry:${i.id}`);
+  kitchen.removeFromPantry(i.id);
+  undoable({ label: `${i.name} removed`, restore: () => kitchen.restorePantry(i, inBasket) });
+}
 
 export default function PantryScreen() {
   const router = useRouter();
@@ -55,14 +63,15 @@ export default function PantryScreen() {
 
   const shelfColor = (s: Shelf) => (SHELF_MACRO[s] ? MACROS.find((m) => m.k === SHELF_MACRO[s])!.color : A.lime);
   const count = (s: Stock) => kitchen.pantry.filter((i) => i.status === s).length;
-  const makeable = kitchen.recipes.filter((r) => r.ingredients.length && kitchen.missingFor(r).length === 0);
+  const { recipes, missingFor } = kitchen;
+  const makeable = useMemo(() => recipes.filter((r) => r.ingredients.length && missingFor(r).length === 0), [recipes, missingFor]);
   const cycle = (i: PantryItem) => {
     haptic('light');
     kitchen.cycleStock(i.id);
   };
   const remove = (i: PantryItem) => {
     haptic('medium');
-    kitchen.removeFromPantry(i.id);
+    removeWithUndo(kitchen, i);
   };
 
   // Snap kitchen: the photo AI names the foods, the food list matches them, they go on the shelves.
@@ -366,7 +375,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
                   }}
                   onLongPress={() => {
                     haptic('medium');
-                    kitchen.removeFromPantry(i.id);
+                    removeWithUndo(kitchen, i);
                   }}
                   delayLongPress={450}
                   accessibilityRole="button"
@@ -450,7 +459,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
             <Btn
               label="Remove"
               onPress={() => {
-                kitchen.removeFromPantry(editing.id);
+                removeWithUndo(kitchen, editing);
                 setEditing(null);
               }}
               size="lg"

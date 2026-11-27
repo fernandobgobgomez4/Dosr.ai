@@ -49,13 +49,21 @@ export function RecipeDrop({ onClose, onSave }: { onClose: () => void; onSave: (
   const screenshot = async () => {
     haptic('light');
     const lib = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!lib.granted) return;
+    // Said out loud instead of a silent nothing (C3 #40).
+    if (!lib.granted) return setErr({ text: 'Photo access is off. Turn it on for DOSR-AI in your phone Settings, or paste the recipe.', paywall: false });
     const res = await ImagePicker.launchImageLibraryAsync({ quality: 0.8, mediaTypes: ['images'] });
     if (res.canceled || !res.assets?.[0]) return;
     setBusy(true);
-    // Recipe screenshots are text: keep them sharper than a meal photo.
-    const small = await ImageManipulator.manipulateAsync(res.assets[0].uri, [{ resize: { width: 1400 } }], { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG, base64: true });
-    void run({ image: small.base64 ?? '', mime: 'image/jpeg' });
+    setErr(null);
+    try {
+      // Recipe screenshots are text: keep them sharper than a meal photo.
+      const small = await ImageManipulator.manipulateAsync(res.assets[0].uri, [{ resize: { width: 1400 } }], { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG, base64: true });
+      void run({ image: small.base64 ?? '', mime: 'image/jpeg' });
+    } catch {
+      // A HEIC or huge image the resize can't open: stop spinning and say so (C3 #40).
+      setBusy(false);
+      setErr({ text: "Couldn't open that image. Try another screenshot, or paste the recipe.", paywall: false });
+    }
   };
 
   const matched = got?.lines.filter((l) => l.food) ?? [];

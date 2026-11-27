@@ -140,13 +140,24 @@ const NOT_FOOD = new Set(['eat', 'eating', 'have', 'having', 'got', 'drank', 'dr
 const USDA_BONUS = 0.15;
 const THRESHOLD = 0.9;
 
+// A food's name tokens, split once per food object instead of twice per food for every chunk of
+// every keystroke (C3 #14). Food rows are never mutated, so the object is a safe key.
+const TOKENS = new WeakMap<Food, { name: string[]; full: string[] }>();
+function tokensOf(f: Food) {
+  let t = TOKENS.get(f);
+  if (!t) {
+    t = { name: words(f.name.replace(/\(.*?\)/g, ' ')).filter((w) => !PLAIN.has(w)).map(stem), full: words(f.name).map(stem) };
+    TOKENS.set(f, t);
+  }
+  return t;
+}
+
 function scoreAll(phrase: string[], foods: Food[]): { f: Food; score: number } | null {
   if (!phrase.length) return null;
   const want = phrase.map(stem);
   let best: { f: Food; score: number } | null = null;
   for (const f of foods) {
-    const name = words(f.name.replace(/\(.*?\)/g, ' ')).filter((w) => !PLAIN.has(w)).map(stem);
-    const full = words(f.name).map(stem);
+    const { name, full } = tokensOf(f);
     const hits = want.filter((w) => full.includes(w)).length;
     if (!hits) continue;
     // How much of the food's core name (no brackets, no "plain" words) was actually said:

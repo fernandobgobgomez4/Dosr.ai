@@ -17,6 +17,8 @@ export type Food = {
   /** USDA FoodData Central id, when this row's numbers come from USDA. */
   fdcId?: number;
   source?: 'usda' | 'off' | 'custom';
+  /** A packaged product's own serving (Open Food Facts serving_quantity), on a per-100 g row. Local only: the custom-food table has no column for it yet. */
+  portion?: Portion;
 };
 
 export type FoodLog = {
@@ -885,7 +887,7 @@ export function servGrams(f: Food): number | null {
 // The food's natural portion — curated override for per-100g rows, null when
 // the base serving already reads naturally ("1 cup", "2 sli", "1 lg"…).
 export function portionOf(f: Food): Portion | null {
-  return PORTIONS[f.id] ?? null;
+  return PORTIONS[f.id] ?? f.portion ?? null;
 }
 
 // Multiplier converting base-serv macros to ONE natural portion.

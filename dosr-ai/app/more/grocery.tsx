@@ -18,7 +18,7 @@ import { FoodSheet } from '../../components/nutrition/FoodSheet';
 import { A, Bar, BOLD, Btn, Card, Chip, Footer, IconBtn, MONO, Sheet, SheetTitle, useKit } from '../../components/nutrition/kit';
 import { STICKERS, Sticker, stickerFor } from '../../components/nutrition/plate';
 import { haptic } from '../../lib/haptics';
-import { useWinFeedback } from '../../components/winFeedback';
+import { undoable } from '../../lib/dialogs';
 import { MACROS, ZERO, useNutrition } from '../../lib/nutritionPlan';
 import { AISLES, useKitchen, type GroceryRow } from '../../lib/kitchen';
 
@@ -31,7 +31,6 @@ const SHOW = 4;
 export default function GroceryScreen() {
   const router = useRouter();
   const k = useKit();
-  const win = useWinFeedback();
   const kitchen = useKitchen();
   const n = useNutrition();
   const [view, setView] = useState<View_>('aisle');
@@ -229,9 +228,11 @@ export default function GroceryScreen() {
         <Btn
           label={basket.length ? `Done · ${basket.length} into pantry` : 'Tap items as you grab them'}
           onPress={() => {
+            // Done moves the whole basket in one tap, so it gets the app's Undo (C3 #16).
+            const before = kitchen.shopSnapshot();
             const moved = kitchen.finishShop();
             haptic('success');
-            win.small({ title: `${moved || basket.length} into your pantry`, icon: 'check' });
+            undoable({ label: `${moved || basket.length} into your pantry`, restore: () => kitchen.restoreShop(before) });
           }}
           kind="primary"
           size="xl"

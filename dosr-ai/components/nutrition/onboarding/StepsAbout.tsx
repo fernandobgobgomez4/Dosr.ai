@@ -296,8 +296,10 @@ export function BodyStep({ a, set, next, back }: StepProps) {
   const k = useKit();
   const metric = a.units === 'metric';
   const [typingBf, setTypingBf] = useState(false);
-  const ft = a.heightCm ? Math.floor(a.heightCm / 2.54 / 12) : null;
-  const inch = a.heightCm ? Math.round((a.heightCm / 2.54) % 12) : null;
+  // Round the total inches first, then split: 182 cm is 6′0″, not 5′12″ (C3 #38).
+  const totalIn = a.heightCm ? Math.round(a.heightCm / 2.54) : null;
+  const ft = totalIn !== null ? Math.floor(totalIn / 12) : null;
+  const inch = totalIn !== null ? totalIn % 12 : null;
   const setFtIn = (f: number | null, i: number | null) => set((x) => ({ ...x, heightCm: f ? Math.round(((f * 12 + (i ?? 0)) * 2.54) * 10) / 10 : null }));
 
   const field = (label: string, color: string, icon: React.ReactNode, input: React.ReactNode, unit?: string) => (

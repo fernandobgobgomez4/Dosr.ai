@@ -3,7 +3,7 @@
 // anything to keep in mind; the AI picks foods, lib/nutritionAi.ts sizes every
 // portion to what each meal has left. Review each plate, swap one, then add
 // them. Pro.
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ScrollView,
   Text,
@@ -105,8 +105,11 @@ export default function FillScreen() {
     if (thenOpen) router.push({ pathname: '/more/plate', params: { meal: mealId } });
     else win.small({ title: `Added to ${n.meals.find((m) => m.id === mealId)?.label.toLowerCase() ?? 'your meal'}`, icon: 'flame' });
   };
+  // A quick double tap must not log every plate twice (C3 #28), as Quick log's logAll guards.
+  const addedAll = useRef(false);
   const addAll = () => {
-    if (!proposal) return;
+    if (!proposal || addedAll.current) return;
+    addedAll.current = true;
     for (const id of Object.keys(proposal)) logSized(proposal[id], id, n.addFood, kitchen.find);
     win.small({ title: 'Today is planned', icon: 'check' });
     router.back();

@@ -359,7 +359,11 @@ export default function PlanWeekScreen() {
                         {busy === d.date ? <ShutterLoader size={16} /> : <Refresh size={14} color={k.white} />}
                       </IconBtn>
                     )}
-                    <IconBtn size={36} name="edit" iconSize={14} label={`Edit ${dayLong(d.date)} on the plate`} onPress={() => router.push({ pathname: '/more/plate', params: { date: d.date } })} />
+                    {/* The Plate LOGS what's added, so it only opens for today: on a later day it
+                        would record food as eaten before the day exists (C3 #26). Redo changes those. */}
+                    {d.date <= today && (
+                      <IconBtn size={36} name="edit" iconSize={14} label={`Edit ${dayLong(d.date)} on the plate`} onPress={() => router.push({ pathname: '/more/plate', params: { date: d.date } })} />
+                    )}
                   </View>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 6 }}>

@@ -19,6 +19,7 @@ import { amountLabel, stepOf } from '../../components/nutrition/amount';
 import { A, BOLD, Btn, Card, CartIcon, Chip, Chips, IconBtn, Label, MONO, Stepper, Tag, useKit } from '../../components/nutrition/kit';
 import { Sticker, stickerFor } from '../../components/nutrition/plate';
 import { haptic } from '../../lib/haptics';
+import { confirm } from '../../lib/dialogs';
 import { useWinFeedback } from '../../components/winFeedback';
 import { servGrams, type Food } from '../../lib/foods';
 import { foodSourceLabel } from '../../lib/foodSearch';
@@ -159,10 +160,21 @@ export default function RecipeScreen() {
           />
           {saved && (
             <Pressable
-              onPress={() => {
-                kitchen.deleteRecipe(saved.id);
-                router.back();
-              }}
+              onPress={() =>
+                // One tap took the recipe and its grocery items, so it asks first (C3 #16), as other permanent deletes do.
+                confirm({
+                  title: 'Delete this recipe?',
+                  icon: 'x',
+                  object: { title: saved.name || 'Untitled recipe', meta: 'RECIPE' },
+                  keep: ['Meals you already logged stay in your history.'],
+                  lose: ["Its grocery items go too. This can't be undone."],
+                  action: 'Delete recipe',
+                  onConfirm: () => {
+                    kitchen.deleteRecipe(saved.id);
+                    router.back();
+                  },
+                })
+              }
               accessibilityRole="button"
               style={{ alignSelf: 'center', padding: SPACE.md }}
             >

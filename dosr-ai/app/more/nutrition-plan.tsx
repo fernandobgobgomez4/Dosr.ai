@@ -91,12 +91,15 @@ export default function NutritionPlanScreen() {
 
   // ── This week: one entry per day, Mon–Sun ──
   const days = useMemo(() => weekOf(today), [today]);
+  // Keyed on findFood, not `n` (a new object every render), so the 7 passes over every food log
+  // don't rerun on every render (C3 #42).
+  const { findFood } = n;
   const week = useMemo(
     () =>
       days.map((date) => {
         const logs = nutritionLogs.filter((l) => l.date === date);
         const eaten = logs.reduce((s, l) => {
-          const f = n.findFood(l.foodId);
+          const f = findFood(l.foodId);
           return f ? addTotals(s, totalsOf(f, l.servings)) : s;
         }, { ...ZERO } as Totals);
         const entries = Object.values(kitchen.planned[date] ?? {}).flat();
@@ -107,7 +110,7 @@ export default function NutritionPlanScreen() {
         const split = hasLogs ? eaten : planned;
         return { date, hasLogs, hasPlanned, split, cal: split.cal, isToday: date === today };
       }),
-    [days, nutritionLogs, kitchen.planned, kitchen.find, kitchen.recipes, n, today],
+    [days, nutritionLogs, kitchen.planned, kitchen.find, kitchen.recipes, findFood, today],
   );
   // ── Stages (11-21): Plan shows a feature only once it can do something with what they have.
   // 0 nothing yet → one first step · 1 targets or a first log → targets + this week

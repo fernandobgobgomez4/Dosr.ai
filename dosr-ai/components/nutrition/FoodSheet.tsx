@@ -22,7 +22,8 @@ import { FOOD_DB, portionMult, portionOf, servGrams, type Food } from '../../lib
 import { isBarcode, lookupBarcodeFood, searchFoodDatabase, searchUsda } from '../../lib/foodSearch';
 import { MACROS, dominantMacro, macroOf, type Macro, type Totals } from '../../lib/nutritionPlan';
 import { recipeTotals, useKitchen, type Recipe } from '../../lib/kitchen';
-import { amountLabel, fillSuggestions, niceNumber } from './amount';
+import { useAppData } from '../../lib/AppDataContext';
+import { amountLabel, countLabel, fillSuggestions } from './amount';
 import { A, BOLD, Btn, IconBtn, Label, MacroDot, MONO, Sheet, Tag, shade, useKit } from './kit';
 import { C, RADIUS, SCRIM, SIZE, SPACE } from '../../lib/theme';
 import { parseNum } from '../../lib/numericField';
@@ -54,6 +55,7 @@ type Tab = 'pantry' | 'recent' | 'favs' | 'recipes' | 'all';
 type Open = { food: Food; servings: number; key: string };
 
 const r0 = (n: number) => Math.round(n);
+const FOOD_IDS = new Set(FOOD_DB.map((f) => f.id));
 
 export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recent, favorites, onClose, onAdd, startOnScan, addLabel, pickOnly, onAddRecipe, oneShot }: Props) {
   const k = useKit();
@@ -89,7 +91,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
       setUsda(u.status === 'fulfilled' ? u.value.slice(0, 10) : []);
       setOff(o.status === 'fulfilled' ? o.value.slice(0, 15) : []);
       setOnline(u.status === 'rejected' && o.status === 'rejected' ? 'error' : 'idle');
-    }, 400);
+    }, 700); // a typing pause, not every letter: Open Food Facts rate-limits name search (C3 #12)
     return () => {
       cancelled = true;
       clearTimeout(timer);
@@ -97,10 +99,17 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
   }, [q]);
 
   const inMacro = (f: Food) => dominantMacro(f) === macro && f[macro] > 0;
-  const favFoods = useMemo(() => FOOD_DB.filter((f) => favorites.includes(f.id)), [favorites]);
+  // The user's own foods (scans, USDA and Open Food Facts picks) count everywhere FOOD_DB does,
+  // so last week's scanned bar comes back offline (C3 #8).
+  const { nutritionCustomFoods } = useAppData();
+  const allFoods = useMemo(() => [...FOOD_DB, ...nutritionCustomFoods.filter((f) => !FOOD_IDS.has(f.id))], [nutritionCustomFoods]);
+  const favFoods = useMemo(() => allFoods.filter((f) => favorites.includes(f.id)), [allFoods, favorites]);
+  // Keyed on the pantry and the finder, not `kitchen` (a new object every render), so the ~700-food
+  // fills scoring and the browse list don't rerun on every gram-slider step (C3 #13).
+  const { pantry, find } = kitchen;
   const pantryFoods = useMemo(
-    () => kitchen.pantry.filter((i) => i.status !== 'out' && i.foodId).map((i) => kitchen.find(i.foodId!)).filter((f): f is Food => !!f),
-    [kitchen],
+    () => pantry.filter((i) => i.status !== 'out' && i.foodId).map((i) => find(i.foodId!)).filter((f): f is Food => !!f),
+    [pantry, find],
   );
   const fills = useMemo(
     () => fillSuggestions([...pantryFoods, ...recent, ...favFoods, ...FOOD_DB].filter(inMacro), macro, gap, pantryFoods.length + recent.length),
@@ -109,15 +118,18 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
   );
   const browse = useMemo(() => {
     const base =
-      tab === 'pantry' ? pantryFoods.filter(inMacro) : tab === 'recent' ? recent.filter(inMacro) : tab === 'favs' ? favFoods.filter(inMacro) : tab === 'all' ? FOOD_DB.filter(inMacro) : [];
+      tab === 'pantry' ? pantryFoods.filter(inMacro) : tab === 'recent' ? recent.filter(inMacro) : tab === 'favs' ? favFoods.filter(inMacro) : tab === 'all' ? allFoods.filter(inMacro) : [];
     return base.filter((f) => !fills.some((x) => x.f.id === f.id)).slice(0, 40);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, macro, recent, favFoods, pantryFoods, fills]);
+  }, [tab, macro, recent, favFoods, pantryFoods, fills, allFoods]);
   const matches = useMemo(() => {
     const text = q.trim().toLowerCase();
     if (!text) return [];
-    return FOOD_DB.filter((f) => f.name.toLowerCase().includes(text) || f.brand.toLowerCase().includes(text)).slice(0, 30);
-  }, [q]);
+    const hit = (f: Food) => f.name.toLowerCase().includes(text) || (f.brand ?? '').toLowerCase().includes(text);
+    // What they've eaten first, then everything else; one row per food.
+    const seen = new Set<string>();
+    return [...recent, ...allFoods].filter((f) => hit(f) && !seen.has(f.id) && (seen.add(f.id), true)).slice(0, 30);
+  }, [q, recent, allFoods]);
   const pantryInMacro = pantryFoods.filter(inMacro).length;
 
   const tap = (food: Food, servings: number, key: string) => {
@@ -363,7 +375,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
               {usda.map((f) => row(f, `generic (USDA) · ${r0(f.cal)} cal per 100 g`, `u-${f.id}`, 1))}
               <Label text="Packaged foods" right={<Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>{online === 'loading' ? 'searching…' : online === 'error' ? 'offline' : `${off.length}`}</Text>} />
               {online === 'error' && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Couldn&apos;t reach the food databases. Check your connection.</Text>}
-              {off.map((f) => row(f, `${f.brand} · ${r0(f.cal)} cal per 100 g`, `o-${f.id}`, 1))}
+              {off.map((f) => row(f, `${f.brand} · ${r0(f.cal)} cal per 100 g`, `o-${f.id}`, portionMult(f)))}
             </>
           )}
         </View>
@@ -378,9 +390,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
 function sizeWords(f: Food, servings: number) {
   const p = portionOf(f);
   if (p) {
-    const n = servings / portionMult(f);
-    const unit = p.label.replace(/^1\s+/, '').replace(/^1\/2\s+/, '');
-    return n === 1 && /^1\s/.test(p.label) ? p.label : `${niceNumber(n)} ${unit}`;
+    return countLabel(p.label, servings / portionMult(f));
   }
   return amountLabel(f, servings);
 }
@@ -498,7 +508,9 @@ function SizeCard({
   const over = after - target[macro];
   const others = MACROS.filter((x) => x.k !== macro).sort((a, b) => food[b.k] - food[a.k])[0];
 
-  const quick = [0.5, 1, 2].map((n) => ({ n, s: n * pm, l: `${niceNumber(n)} ${n === 1 ? unit : plural(unit)}` }));
+  // Per-100 g rows (USDA, Open Food Facts, lab rows) read as grams; the rest as count × serving.
+  const gramsOnly = !portion && !!g1 && /^\d+(?:\.\d+)?\s*g$/i.test(food.serv);
+  const quick = [0.5, 1, 2].map((n) => ({ n, s: n * pm, l: gramsOnly ? `${r0(n * (g1 ?? 0))} g` : countLabel(portion?.label ?? food.serv, n) }));
 
   return (
     <View style={{ gap: SPACE.md, padding: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: m.color }}>
@@ -628,7 +640,6 @@ function SizeCard({
   );
 }
 
-const plural = (u: string) => (/(s|oz|g)$/.test(u) || /\s/.test(u) ? u : `${u}s`);
 
 /** The gram slider: macro-coloured fill, white knob, a muted tick where the food fills the macro exactly. */
 function GramSlider({ grams, max, fill, color, onChange }: { grams: number; max: number; fill: number | null; color: string; onChange: (g: number) => void }) {
@@ -712,12 +723,15 @@ function Scanner({ onBack, onFound }: { onBack: () => void; onFound: (food: Food
   const [error, setError] = useState('');
   // onBarcodeScanned fires on every frame; one read at a time.
   const lock = useRef(false);
+  // A code the database didn't have: the camera ignores it while it stays in view, instead of
+  // buzzing and erroring again every 1.2 s (C3 #34). A different code, or typing, still works.
+  const missed = useRef('');
 
   useEffect(() => {
     if (permission && !permission.granted && permission.canAskAgain) void requestPermission();
   }, [permission, requestPermission]);
 
-  const look = async (raw: string) => {
+  const look = async (raw: string, fromCamera = false) => {
     const digits = raw.replace(/\D/g, '');
     if (!isBarcode(digits)) {
       setError('Barcodes are 8 to 14 digits. That one looks off.');
@@ -728,8 +742,13 @@ function Scanner({ onBack, onFound }: { onBack: () => void; onFound: (food: Food
     setError('');
     try {
       const food = await lookupBarcodeFood(digits);
-      if (food) onFound(food);
-      else setError(`${digits} isn't in the food database. Search it by name instead.`);
+      if (food) {
+        if (fromCamera) haptic('success'); // the buzz means "found", not just "read"
+        onFound(food);
+      } else {
+        missed.current = digits;
+        setError(`${digits} isn't in the food database. Search it by name instead.`);
+      }
     } catch {
       setError("Couldn't reach the food database. Check your connection.");
     } finally {
@@ -750,11 +769,10 @@ function Scanner({ onBack, onFound }: { onBack: () => void; onFound: (food: Food
             style={{ flex: 1 }}
             barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39'] }}
             onBarcodeScanned={(r) => {
-              if (lock.current) return;
+              if (lock.current || r.data.replace(/\D/g, '') === missed.current) return;
               lock.current = true;
-              haptic('success');
               setCode(r.data);
-              void look(r.data);
+              void look(r.data, true);
             }}
           />
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
@@ -779,7 +797,7 @@ function Scanner({ onBack, onFound }: { onBack: () => void; onFound: (food: Food
       <Label text="Or type the number" />
       <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
         <AppTextInput
-          maxLength={8}
+          maxLength={14}
           value={code}
           onChangeText={(v) => {
             setCode(v);

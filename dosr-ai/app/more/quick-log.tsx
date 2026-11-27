@@ -116,9 +116,18 @@ export default function QuickLogScreen() {
   // the chunk's own words (first unused copy, in order), instead of wiping every swap and serving on
   // each keystroke. A chunk whose words changed starts fresh; scanner extras are kept as is.
   const textNow = useRef(text);
+  // The last parse, reused: a keystroke parses the new text once, not three times (C3 #14).
+  const lastParse = useRef<{ text: string; foods: typeof nutritionCustomFoods; out: Parsed[] } | null>(null);
+  const parseOnce = (t: string) => {
+    const c = lastParse.current;
+    if (c && c.text === t && c.foods === nutritionCustomFoods) return c.out;
+    const out = parseQuickLog(t, nutritionCustomFoods);
+    lastParse.current = { text: t, foods: nutritionCustomFoods, out };
+    return out;
+  };
   const setTextKeep = (next: string) => {
-    const before = parseQuickLog(textNow.current, nutritionCustomFoods).map((p) => p.text.toLowerCase());
-    const after = parseQuickLog(next, nutritionCustomFoods).map((p) => p.text.toLowerCase());
+    const before = parseOnce(textNow.current).map((p) => p.text.toLowerCase());
+    const after = parseOnce(next).map((p) => p.text.toLowerCase());
     textNow.current = next;
     setText(next);
     setEdits((prev) => {
@@ -195,7 +204,8 @@ export default function QuickLogScreen() {
     snapIt();
   }, [params.snap]);
 
-  const parsed = useMemo(() => parseQuickLog(text, nutritionCustomFoods), [text, nutritionCustomFoods]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- parseOnce reads the same two inputs
+  const parsed = useMemo(() => parseOnce(text), [text, nutritionCustomFoods]);
   const items: Item[] = [
     ...parsed.map((p, i) => ({ p, i })),
     ...extras.map((e, j) => ({ p: { text: e.food.name, food: e.food, servings: e.servings, guessedSize: false } as Parsed, i: EXTRA_BASE + j })),

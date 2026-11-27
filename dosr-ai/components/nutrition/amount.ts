@@ -14,6 +14,26 @@ export function niceNumber(n: number) {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
 
+// Units that read the same for one or many ("2 tbsp", "2 medium", not "2 tbsps").
+const NO_PLURAL = /^(tbsp|tsp|med|medium|lg|large|sm|small|sli|pc|stk|cr|oz|g|ml)$/i;
+
+/**
+ * `n` of a serving label, never changing what one serving is: "1 breast" → "½ breast",
+ * "2 breasts"; "1/2 cup" → "½ × 1/2 cup"; "4 oz" → "2 × 4 oz"; "6 oysters" → "2 × 6 oysters".
+ * Only a label that starts with exactly "1 <word>" folds the count in.
+ */
+export function countLabel(label: string, n: number) {
+  if (Math.abs(n - 1) < 1e-6) return label;
+  if (/^\d+(\.\d+)?$/.test(label.trim())) return niceNumber(n * parseFloat(label)); // "1" (a bagel) → "2"
+  const one = label.match(/^1\s+([a-z][^(]*?)(\s*\(.*\))?$/i);
+  if (one) {
+    const [w, ...rest] = one[1].split(' ');
+    const word = n > 1 && !NO_PLURAL.test(w) && !/s$/i.test(w) ? `${w}s` : w;
+    return [`${niceNumber(n)} ${word}`, ...rest].join(' ') + (one[2] ?? '');
+  }
+  return `${niceNumber(n)} × ${label}`;
+}
+
 /** `short` drops the grams, for chips. */
 export function amountLabel(food: Food, servings: number, short = false) {
   const portion = portionOf(food);

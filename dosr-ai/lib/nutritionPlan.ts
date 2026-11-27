@@ -20,6 +20,7 @@ import { useAppData } from './AppDataContext';
 import { FOOD_DB, GOALS_DEFAULT, type Food, type FoodLog, type Goals } from './foods';
 import { ACTIVITY_FACTORS, type Demographics } from './demographics';
 import { localDateStr } from './dates';
+import { useToday } from './useToday';
 import { MACRO } from './theme';
 
 // ── Macros ───────────────────────────────────────────────────────────────────
@@ -203,7 +204,13 @@ export function mealTargets(meals: PlanMeal[], day: Totals): Record<string, Tota
       out[m.id][k] = Math.round((day[k] * weights[i]) / sum);
     });
   }
-  for (const { m } of raw) out[m.id].cal = out[m.id].p * 4 + out[m.id].c * 4 + out[m.id].f * 9;
+  // Calories follow each meal's macro calories, scaled so the meals add up to the day's calorie
+  // target: custom goals whose macros don't sum to the calorie goal no longer leave the plates
+  // adding up to a different number than the day (C3 #36).
+  const macroCal = (t: Totals) => t.p * 4 + t.c * 4 + t.f * 9;
+  const macroSum = raw.reduce((s, { m }) => s + macroCal(out[m.id]), 0);
+  const scale = day.cal > 0 && macroSum > 0 ? day.cal / macroSum : 1;
+  for (const { m } of raw) out[m.id].cal = Math.round(macroCal(out[m.id]) * scale);
   return out;
 }
 
@@ -265,7 +272,11 @@ export function useHasTargets() {
   return built || ownGoals(nutritionGoals);
 }
 
-export function useNutrition(date = localDateStr()) {
+export function useNutrition(dateArg?: string) {
+  // Today changes at midnight and on coming back to the app, so Meals and the Plate left open
+  // overnight move to the new day instead of showing yesterday's plate (C3 #19).
+  const today = useToday();
+  const date = dateArg ?? today;
   const { userId } = useLocalUserId();
   const {
     nutritionLogs,
@@ -308,7 +319,7 @@ export function useNutrition(date = localDateStr()) {
   // Fiber rides alongside the macros (not a plate section): the shipped goal, the logged foods' fib.
   const fiber = { eaten: items.reduce((s, i) => s + (i.food.fib || 0) * i.log.servings, 0), goal: nutritionGoals.fib };
 
-  const isToday = date === localDateStr();
+  const isToday = date === today;
   const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
   const meals: MealState[] = useMemo(() => {
     const on = dayMeals.filter((m) => m.on).sort((a, b) => toMinutes(a.time) - toMinutes(b.time));
@@ -390,11 +401,10 @@ export function useNutrition(date = localDateStr()) {
   const removeLog = useCallback((logId: string) => setNutritionLogs((prev) => prev.filter((l) => l.id !== logId)), [setNutritionLogs]);
   /** Put a removed log back as it was (Undo). No-op if it is still there. */
   const restoreLog = useCallback(
-    // Also a no-op if they already put the same food back in that meal (no double log).
+    // Keyed on the log id only: a second log of the same food in that meal is a sibling,
+    // not this one, so it must not block the Undo (C3 #4).
     (log: (typeof nutritionLogs)[number]) =>
-      setNutritionLogs((prev) =>
-        prev.some((l) => l.id === log.id || (l.foodId === log.foodId && l.meal === log.meal && l.date === log.date)) ? prev : [...prev, log],
-      ),
+      setNutritionLogs((prev) => (prev.some((l) => l.id === log.id) ? prev : [...prev, log])),
     [setNutritionLogs],
   );
   const toggleFav = useCallback(

@@ -35,8 +35,7 @@ export function WaterLite({ onClose, above }: { onClose: () => void; above?: Rea
 
   const drink = (oz: number) => {
     haptic('medium');
-    const t = Date.now();
-    w.log(oz, t);
+    const t = w.log(oz, Date.now()); // the stored time, bumped if it collided (C3 #43)
     setMine((m) => [...m, t]);
   };
 

@@ -84,9 +84,10 @@ function overLimit(userId: string): boolean {
 }
 
 // Only what lib/foodSearch.ts toUsdaFood() reads: kcal 208, protein 203, carbs 205, fat 204,
-// fiber 291. A raw SR Legacy row carries 50-140 nutrients; keeping them all would make each
+// fiber 291, and the energy fallbacks 957/958 (Atwater kcal, how Foundation Foods report it) and
+// 268 (kJ). A raw SR Legacy row carries 50-140 nutrients; keeping them all would make each
 // cached query ~100 KB and let the cache outgrow the function's memory (verifier 11-25).
-const KEEP = new Set(['208', '203', '205', '204', '291']);
+const KEEP = new Set(['208', '957', '958', '268', '203', '205', '204', '291']);
 function slim(r: any) {
   return {
     fdcId: r?.fdcId,

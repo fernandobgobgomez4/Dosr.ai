@@ -106,7 +106,18 @@ export function shortName(name: string) {
 
 // Words that don't tell two foods apart: "rice" in the pantry covers "White Rice (cooked)".
 const NOISE = new Set(['white', 'cooked', 'raw', 'plain', 'whole', 'large', 'rolled', 'dry', 'fresh', 'lean', 'boneless', 'skinless', 'grilled', 'baked', 'generic', 'and', 'with', 'of']);
-const tokens = (s: string) =>
+// Cached per name: sameThing runs for every pantry item against every food on each Pantry render
+// and each have → low → out tap (C3 #15). Names are short and few, so the cache stays small.
+const TOKEN_CACHE = new Map<string, string[]>();
+const tokens = (s: string) => {
+  let t = TOKEN_CACHE.get(s);
+  if (!t) {
+    t = tokenize(s);
+    TOKEN_CACHE.set(s, t);
+  }
+  return t;
+};
+const tokenize = (s: string) =>
   s.toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z\s]/g, ' ').split(/\s+/).filter((w) => w.length > 1 && !NOISE.has(w)).map((w) => w.replace(/(es|s)$/, ''));
 
 /** Is this pantry item the same thing as this food? Same food id, or one name's words contain the other's. */
@@ -133,7 +144,17 @@ const STARTERS: Record<Shelf, RegExp[]> = {
   fats: [/^olive oil/i, /^peanut butter/i, /^avocado/i, /^almonds?/i, /^cheddar/i, /^butter\b/i, /^walnuts?/i, /^cashews?/i, /^chia/i, /^almond butter/i],
   veg: [/^broccoli/i, /^spinach/i, /salsa/i, /^bell pepper/i, /^onion/i, /^carrots?/i, /^green beans/i, /^cucumber/i, /^asparagus/i, /^zucchini/i, /^mixed greens|^lettuce/i, /^tomato/i],
 };
+// FOOD_DB is static, so each shelf's starters are found once, not ~12 regex scans of it per render.
+const STARTER_CACHE = new Map<Shelf, Food[]>();
 export function starterFoods(shelf: Shelf): Food[] {
+  let hit = STARTER_CACHE.get(shelf);
+  if (!hit) {
+    hit = findStarters(shelf);
+    STARTER_CACHE.set(shelf, hit);
+  }
+  return [...hit];
+}
+function findStarters(shelf: Shelf): Food[] {
   const out: Food[] = [];
   for (const re of STARTERS[shelf]) {
     const f = FOOD_DB.find((x) => x.brand === 'Generic' && re.test(x.name)) ?? FOOD_DB.find((x) => re.test(x.name));
@@ -191,6 +212,16 @@ export function useKitchen() {
   const addOwnToPantry = useCallback(
     (name: string, shelf: Shelf) =>
       setK((s) => ({ ...s, pantry: [...s.pantry, { id: uid('p'), name: name.trim(), shelf, status: 'have', addedAt: Date.now() }] })),
+    [setK],
+  );
+  /** Undo for a removed pantry item: back as it was, in the basket again if it was (C3 #16). */
+  const restorePantry = useCallback(
+    (item: PantryItem, inBasket: boolean) =>
+      setK((s) =>
+        s.pantry.some((i) => i.id === item.id)
+          ? s
+          : { ...s, pantry: [...s.pantry, item], basket: inBasket && !s.basket.includes(`pantry:${item.id}`) ? [...s.basket, `pantry:${item.id}`] : s.basket },
+      ),
     [setK],
   );
   const cycleStock = useCallback(
@@ -309,6 +340,10 @@ export function useKitchen() {
     return moved;
   }, [setK, byId]);
 
+  /** What Done changes, taken before it, so the shop can be undone (C3 #16). */
+  const shopSnapshot = useCallback(() => ({ pantry: k.pantry, grocery: k.grocery, basket: k.basket }), [k.pantry, k.grocery, k.basket]);
+  const restoreShop = useCallback((snap: Pick<Kitchen, 'pantry' | 'grocery' | 'basket'>) => setK((s) => ({ ...s, ...snap })), [setK]);
+
   // ── Planned days (Part 5) ──
   const planned: Planned = useMemo(() => k.planned ?? {}, [k.planned]);
   const savePlanned = useCallback(
@@ -379,6 +414,7 @@ export function useKitchen() {
     cycleStock,
     updatePantry,
     removeFromPantry,
+    restorePantry,
     missingFor,
     saveRecipe,
     deleteRecipe,
@@ -390,5 +426,7 @@ export function useKitchen() {
     toggleBasket,
     removeFromGrocery,
     finishShop,
+    shopSnapshot,
+    restoreShop,
   };
 }

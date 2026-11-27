@@ -328,7 +328,17 @@ export default function PlateScreen() {
               { l: 'Scan a barcode', icon: 'camera' as const, on: () => setSheet('scan') },
               { l: 'Edit meals', icon: 'cal' as const, on: () => router.push('/more/nutrition-goals') },
               ...(meal.items.length
-                ? [{ l: 'Clear this plate', icon: 'x' as const, on: () => meal.items.forEach((i) => n.removeLog(i.log.id)), danger: true }]
+                ? [{
+                    l: 'Clear this plate',
+                    icon: 'x' as const,
+                    on: () => {
+                      // Same Undo as the stepper's remove (C3 #3).
+                      const logs = meal.items.map((i) => i.log);
+                      logs.forEach((l) => n.removeLog(l.id));
+                      undoable({ label: `${meal.label} cleared`, restore: () => logs.forEach((l) => n.restoreLog(l)) });
+                    },
+                    danger: true,
+                  }]
                 : []),
             ].map((o) => (
               <Pressable

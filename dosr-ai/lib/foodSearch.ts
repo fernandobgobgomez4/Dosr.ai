@@ -8,7 +8,7 @@
 //     that isn't deployed yet, fall back to USDA's public DEMO_KEY (~30/hour per IP).
 // Used by the Plate's food panel (components/nutrition/FoodSheet.tsx). A picked result isn't in FOOD_DB, so
 // the caller persists it as a custom food on save (useNutrition → addFood does).
-import { FOOD_DB, type Food } from './foods';
+import { FOOD_DB, type Food, type Portion } from './foods';
 import { supabase } from './supabase';
 
 const OFF = 'https://world.openfoodfacts.org';
@@ -26,8 +26,21 @@ export function foodSourceLabel(f: Food): string {
 // Open Food Facts gives nutrients per 100 g, so `serv` is always 100g. The
 // old search used the package's serving_size here ("30 g") with per-100 g
 // numbers, which made one serving 30 g carrying 100 g of calories.
+// The package's own serving ("1 bar (40 g)", serving_quantity 40) becomes the food's natural
+// portion, so a scan defaults to one bar, not 100 g (C3 #10). The numbers stay per 100 g.
+function servingLabel(size: unknown): string {
+  const base = String(size || '').replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!base || base.length > 24 || /^\d+(?:[.,]\d+)?\s*(g|gr|ml|oz|fl oz)?$/i.test(base)) return '1 serving';
+  return /^\d/.test(base) ? base : `1 ${base}`;
+}
+function toPortion(p: any): Portion | undefined {
+  const grams = Number(p.serving_quantity);
+  return grams > 0 && grams <= 1000 ? { label: servingLabel(p.serving_size), grams } : undefined;
+}
+
 function toFood(p: any, code: string, cat: string): Food {
   const n = p.nutriments || {};
+  const portion = toPortion(p);
   const cal = n['energy-kcal_100g'] ?? n['energy-kcal'] ?? (n['energy_100g'] ? n['energy_100g'] / 4.184 : 0);
   return {
     id: `off_${code}`,
@@ -41,25 +54,46 @@ function toFood(p: any, code: string, cat: string): Food {
     fib: r1(n['fiber_100g']),
     cat,
     source: 'off',
+    ...(portion ? { portion } : {}),
   };
 }
 
 /** Name search. Drops products with no name or calories, and ones the bundled list already has. */
 export async function searchFoodDatabase(q: string): Promise<Food[]> {
-  const res = await fetch(
-    `${OFF}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=25&fields=code,product_name,brands,nutriments`,
+  // Cached per query for the session: OFF allows about 10 name searches a minute per IP (C3 #12).
+  const key = q.trim().toLowerCase();
+  const hit = offCache.get(key);
+  if (hit) return hit;
+  const data = await offJson(
+    `${OFF}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=25&fields=code,product_name,brands,nutriments,serving_quantity,serving_size`,
   );
-  const data = await res.json();
-  return (data.products || [])
+  const out = (data.products || [])
     .map((p: any) => toFood(p, p.code, 'search'))
     .filter((f: Food) => f.name && f.cal > 0)
     .filter((f: Food) => !FOOD_DB.some((b) => b.name.toLowerCase() === f.name.toLowerCase()));
+  if (offCache.size >= 50) offCache.delete(offCache.keys().next().value!);
+  offCache.set(key, out);
+  return out;
+}
+const offCache = new Map<string, Food[]>();
+
+/** An Open Food Facts call that can't hang: 8 s timeout, and an error page throws as an error, not a JSON parse failure. */
+async function offJson(url: string, notFoundOk = false): Promise<any> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8_000);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (notFoundOk && res.status === 404) return {}; // an unknown barcode, not a failure
+    if (!res.ok) throw new Error(`Open Food Facts failed (${res.status})`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Barcode lookup. null = not in the database; throws when the network fails. */
 export async function lookupBarcodeFood(code: string): Promise<Food | null> {
-  const res = await fetch(`${OFF}/api/v0/product/${encodeURIComponent(code)}.json`);
-  const data = await res.json();
+  const data = await offJson(`${OFF}/api/v0/product/${encodeURIComponent(code)}.json`, true);
   if (data.status !== 1 || !data.product) return null;
   return toFood(data.product, code, 'scanned');
 }
@@ -73,6 +107,7 @@ export const isBarcode = (code: string) => code.length >= 8 && code.length <= 14
 const NUTRIENT: Record<string, keyof Pick<Food, 'cal' | 'p' | 'c' | 'f' | 'fib'>> = {
   '208': 'cal', '203': 'p', '205': 'c', '204': 'f', '291': 'fib',
 };
+const ENERGY_FALLBACK = ['957', '958', '268'];
 
 // FDC food categories → FOOD_DB cat. Anything unlisted lands on 'produce' for
 // plant foods and 'protein' otherwise, by the words in the category name.
@@ -110,17 +145,24 @@ function toUsdaFood(r: any): Food | null {
   const fdcId = Number(r.fdcId);
   if (!fdcId) return null;
   const n: Record<string, number> = {};
+  const energy: Record<string, number> = {};
   for (const fn of r.foodNutrients || []) {
-    const k = NUTRIENT[String(fn.nutrientNumber)];
-    if (k && n[k] === undefined && typeof fn.value === 'number') n[k] = fn.value;
+    const num = String(fn.nutrientNumber);
+    if (typeof fn.value !== 'number') continue;
+    if (ENERGY_FALLBACK.includes(num) && energy[num] === undefined) energy[num] = fn.value;
+    const k = NUTRIENT[num];
+    if (k && n[k] === undefined) n[k] = fn.value;
   }
-  if (n.cal === undefined) return null;
+  // Foundation Foods mostly report energy as Atwater kcal (957 general, 958 specific), not 208,
+  // so without these most Foundation rows were dropped (C3 #11). 268 is kJ.
+  const cal = n.cal ?? energy['957'] ?? energy['958'] ?? (energy['268'] !== undefined ? energy['268'] / 4.184 : undefined);
+  if (cal === undefined) return null;
   return {
     id: `usda_${fdcId}`,
     name: cleanUsdaName(String(r.description || '')),
     brand: 'Generic',
     serv: '100g',
-    cal: Math.round(n.cal),
+    cal: Math.round(cal),
     p: r1(n.p),
     c: r1(n.c),
     f: r1(n.f),
