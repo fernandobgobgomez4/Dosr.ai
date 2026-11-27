@@ -8,7 +8,7 @@ import { Btn, Chip, useKit } from '../nutrition/kit';
 import { LiteSheet } from '../home/LiteSheet';
 import { InSheet } from './InSheet';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { track } from '../../lib/analytics';
 import { useAppData } from '../../lib/AppDataContext';
@@ -52,7 +52,7 @@ export function SplitSetupSheet({ inline, onClose }: { inline?: boolean; onClose
 
   const body = (
     <>
-      <View style={{ flexDirection: 'row', gap: 4 }}>
+      <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
         {[0, 1, 2].map((k) => (
           <View key={k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: k <= step ? colors.em : colors.border }} />
         ))}
@@ -63,7 +63,7 @@ export function SplitSetupSheet({ inline, onClose }: { inline?: boolean; onClose
     </>
   );
   const footer = (
-    <View style={{ flexDirection: 'row', gap: 8 }}>
+    <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
       {step > 0 && <Btn label="Back" size="xl" flex={1} onPress={() => setStep((s) => s - 1)} />}
       <Btn
         kind="primary"
@@ -87,8 +87,8 @@ function StepCount({ count, split, onCount, onSplit }: { count: number; split: F
   const order = [best, ...(Object.keys(SPLITS) as Fixed[]).filter((s) => s !== best)];
   return (
     <>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 17, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.4 }}>How many days a week can you lift?</Text>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.4 }}>How many days a week can you lift?</Text>
+      <View style={{ flexDirection: 'row', gap: 6 /* own geometry: tight chip row */ }}>
         {[2, 3, 4, 5, 6].map((n) => (
           <Chip key={n} label={String(n)} on={count === n} color="white" onPress={() => onCount(n)} style={{ flex: 1, justifyContent: 'center' }} />
         ))}
@@ -101,21 +101,21 @@ function StepCount({ count, split, onCount, onSplit }: { count: number; split: F
             onPress={() => { haptic('tick'); onSplit(s); }}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
-            style={{ gap: 4, borderRadius: 18, borderWidth: 2, borderBottomWidth: 4, borderColor: on ? colors.em : k.line, borderBottomColor: on ? k.accentEdge : k.line, backgroundColor: colors.card, paddingVertical: 12, paddingHorizontal: 14 }}
+            style={{ gap: SPACE.xs, borderRadius: RADIUS.lg, borderWidth: 2, borderBottomWidth: 4, borderColor: on ? colors.em : k.line, borderBottomColor: on ? k.accentEdge : k.line, backgroundColor: colors.card, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg }}
           >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <Text style={{ fontSize: 15.5, fontFamily: fonts.extrabold, color: colors.white }}>{SPLITS[s].name}</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACE.sm }}>
+              <Text style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{SPLITS[s].name}</Text>
               {s === best && (
-                <View style={{ backgroundColor: colors.em, borderRadius: 7, paddingVertical: 3, paddingHorizontal: 8 }}>
-                  <Text style={{ fontSize: 10, fontFamily: fonts.extrabold, color: '#000', letterSpacing: 0.6 }}>BEST FIT</Text>
+                <View style={{ backgroundColor: colors.em, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
+                  <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: '#000', letterSpacing: 0.6 }}>BEST FIT</Text>
                 </View>
               )}
             </View>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, lineHeight: 18, color: colors.text }}>{SPLITS[s].why}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, color: colors.text }}>{SPLITS[s].why}</Text>
           </Pressable>
         );
       })}
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10.5, lineHeight: 16, fontFamily: fonts.mono, color: colors.muted }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, lineHeight: 16, fontFamily: fonts.mono, color: colors.muted }}>
         Any of these builds muscle when the weekly sets add up. With the same total sets, how often you train a muscle matters less (Schoenfeld, Grgic &amp; Krieger, J Sports Sci 2019). Pick the one you&apos;ll stick to.
       </Text>
     </>
@@ -126,13 +126,13 @@ function StepDays({ count, days, onToggle }: { count: number; days: boolean[]; o
   const { colors } = useTheme();
   return (
     <>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 17, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.4 }}>Which days?</Text>
-      <View style={{ flexDirection: 'row', gap: 4 }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.4 }}>Which days?</Text>
+      <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
         {DN.map((d, k) => (
           <Chip key={d} label={d} on={days[k]} color="white" height={46} onPress={() => onToggle(k)} style={{ flex: 1, paddingHorizontal: 0, justifyContent: 'center' }} />
         ))}
       </View>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, lineHeight: 18, color: colors.mutedHi }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, color: colors.mutedHi }}>
         Pick {count} ({days.filter(Boolean).length} picked). Missed one? Gym Mode just serves the next workout in order, so nothing gets skipped.
       </Text>
     </>
@@ -146,22 +146,22 @@ function StepReview({ split, days, live }: { split: Fixed; days: boolean[]; live
   const name = (id: string) => LIFT_EXERCISES.find((e) => e.id === id)?.l ?? id;
   return (
     <>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 17, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.4 }}>Your week</Text>
-      <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.card }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.4 }}>Your week</Text>
+      <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: colors.card }}>
         {week.map((d, k) =>
           !d ? null : (
-            <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderTopWidth: k === week.findIndex(Boolean) ? 0 : 1, borderTopColor: colors.border }}>
-              <Text style={{ width: 32, fontSize: 11, fontFamily: fonts.mono, color: colors.muted }}>{DN[k]}</Text>
+            <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderTopWidth: k === week.findIndex(Boolean) ? 0 : 1, borderTopColor: colors.border }}>
+              <Text style={{ width: 32, fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.muted }}>{DN[k]}</Text>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ fontSize: 14, fontFamily: fonts.extrabold, color: colors.white }}>{DAY_NAME[d]} day</Text>
-                <Text numberOfLines={1} style={{ fontSize: 10.5, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{liftsFor(gymPlan, d).map((p) => name(p.exerciseId)).join(' · ')}</Text>
+                <Text style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{DAY_NAME[d]} day</Text>
+                <Text numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{liftsFor(gymPlan, d).map((p) => name(p.exerciseId)).join(' · ')}</Text>
               </View>
-              <Text style={{ fontSize: 12, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>{liftsFor(gymPlan, d).length} lifts</Text>
+              <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>{liftsFor(gymPlan, d).length} lifts</Text>
             </View>
           ),
         )}
       </View>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, lineHeight: 18, color: colors.mutedHi }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, color: colors.mutedHi }}>
         {live ? "You're mid-workout: today's sets stay, and this split starts with your next one. " : ''}Weights start from your history; new lifts start light and fill in after your first set. Edit any day later.
       </Text>
     </>

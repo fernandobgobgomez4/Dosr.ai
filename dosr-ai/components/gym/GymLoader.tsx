@@ -9,7 +9,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES } from '../../lib/lifts';
@@ -127,7 +127,7 @@ export function GymLoader({
         <View style={{ height: 12 }} />
         <PanelDivider />
         <View style={panelPad}>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             {[-stepOf, stepOf].map((d) => (
               <Btn key={d} flex={1} size="md" label={`${d > 0 ? '+' : '−'}${Math.abs(d)} ${unit}`} onPress={() => { haptic('tick'); onWeight(r2(Math.max(0, weight + d))); }} />
             ))}
@@ -277,12 +277,12 @@ export function LoaderNote({ pr, est, unit }: { pr: boolean; est: number; unit: 
   const { colors } = useTheme();
   if (pr) {
     return (
-      <View style={{ backgroundColor: colors.em, borderRadius: 999, paddingVertical: 3, paddingHorizontal: 8 }}>
-        <Text style={{ fontSize: 10, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000' }}>PR pace ↑</Text>
+      <View style={{ backgroundColor: colors.em, borderRadius: RADIUS.pill, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
+        <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: '#000' }}>PR pace ↑</Text>
       </View>
     );
   }
   if (!est) return null;
-  return <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>est. 1RM {Math.round(est)} {unit}</Text>;
+  return <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>est. 1RM {Math.round(est)} {unit}</Text>;
 }
 

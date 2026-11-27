@@ -7,7 +7,7 @@ import { Btn } from '../nutrition/kit';
 import { Icon } from '../Icon';
 import { LiteSheet } from '../home/LiteSheet';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, SIZE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
 import { dayName, liftsFor, nextDay, splitName } from '../../lib/gymPlan';
 import { LiftPickerList, PlanEditor } from './GymMode';
@@ -47,7 +47,7 @@ export function GymStartSheet({ above, onClose, onLogOne }: { above?: React.Reac
       ) : (
         <>
           <PlanEditor day={day} onAdd={() => setAdding(true)} onSplit={() => setSplit(true)} />
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.mutedHi, textAlign: 'center' }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, textAlign: 'center' }}>
             Weights start from your last time · saved to your account
           </Text>
         </>
