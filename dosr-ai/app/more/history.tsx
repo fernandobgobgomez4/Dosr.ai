@@ -29,13 +29,14 @@ import { useAppData } from '../../lib/AppDataContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { haptic } from '../../lib/haptics';
 import { MOTION } from '../../lib/motion';
-import { fonts, RADIUS } from '../../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE } from '../../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES } from '../../lib/compounds';
 import { INJECTION_SITES, siteLogIdForDose } from '../../lib/sites';
 import { doseKey, legacyDoseKey, sameCompound } from '../../lib/vials';
 import { undoable } from '../../lib/dialogs';
 import { localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import type { Dose } from '../../lib/streak';
+import { Backdrop } from '../../components/Backdrop';
 import { HistorySwitch } from '../../components/HistorySwitch';
 import { Icon } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
@@ -172,14 +173,14 @@ function EditDoseSheet({
         backgroundColor: selected ? colors.emDim : colors.bg,
         borderWidth: 1,
         borderColor: selected ? colors.em : colors.border,
-        borderRadius: 8,
-        paddingVertical: 9,
-        paddingHorizontal: 12,
+        borderRadius: RADIUS.sm,
+        paddingVertical: SPACE.sm,
+        paddingHorizontal: SPACE.md,
       }}
     >
       <Text
         style={{
-          fontSize: 12.5,
+          fontSize: SIZE.sm,
           fontWeight: '700',
           fontFamily: fonts.bold,
           color: selected ? colors.em : colors.text,
@@ -196,20 +197,20 @@ function EditDoseSheet({
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <View
             style={{
               backgroundColor: colors.surface,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
+              borderTopLeftRadius: RADIUS.sheet,
+              borderTopRightRadius: RADIUS.sheet,
               borderWidth: 1,
               borderColor: colors.border,
               maxHeight: '85%',
             }}
           >
             <ScrollView
-              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}
               keyboardShouldPersistTaps="handled"
             >
               <View
@@ -219,7 +220,7 @@ function EditDoseSheet({
                   borderRadius: 2,
                   backgroundColor: colors.border,
                   alignSelf: 'center',
-                  marginBottom: 16,
+                  marginBottom: SPACE.lg,
                 }}
               />
               <View
@@ -227,13 +228,13 @@ function EditDoseSheet({
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'flex-start',
-                  marginBottom: 16,
+                  marginBottom: SPACE.lg,
                 }}
               >
                 <View>
                   <Text
                     style={{
-                      fontSize: 19,
+                      fontSize: SIZE.lg,
                       fontWeight: '800',
                       color: colors.white,
                       fontFamily: fonts.extrabold,
@@ -243,7 +244,7 @@ function EditDoseSheet({
                     Edit Dose
                   </Text>
                   <Text
-                    style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular }}
+                    style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular }}
                   >
                     {dose.peptide}
                   </Text>
@@ -255,7 +256,7 @@ function EditDoseSheet({
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 9,
+                    borderRadius: RADIUS.md,
                     width: 36,
                     height: 36,
                     alignItems: 'center',
@@ -266,7 +267,7 @@ function EditDoseSheet({
                 </Pressable>
               </View>
 
-              <View style={{ gap: 11 }}>
+              <View style={{ gap: SPACE.md }}>
                 <View>
                   <Text style={LS}>Amount</Text>
                   <AppTextInput
@@ -319,16 +320,16 @@ function EditDoseSheet({
                   }}
                   style={{
                     backgroundColor: colors.em,
-                    paddingVertical: 16,
+                    paddingVertical: SPACE.lg,
                     minHeight: 52,
-                    borderRadius: 11,
+                    borderRadius: RADIUS.md,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
                   <Text
                     style={{
-                      fontSize: 15,
+                      fontSize: SIZE.md,
                       fontWeight: '800',
                       fontFamily: fonts.extrabold,
                       color: '#000',
@@ -388,20 +389,20 @@ function CSVImportSheet({
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View
           style={{
             backgroundColor: colors.surface,
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
+            borderTopLeftRadius: RADIUS.sheet,
+            borderTopRightRadius: RADIUS.sheet,
             borderWidth: 1,
             borderColor: colors.border,
             maxHeight: '88%',
           }}
         >
           <ScrollView
-            contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+            contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}
             keyboardShouldPersistTaps="handled"
           >
             <View
@@ -411,7 +412,7 @@ function CSVImportSheet({
                 borderRadius: 2,
                 backgroundColor: colors.border,
                 alignSelf: 'center',
-                marginBottom: 16,
+                marginBottom: SPACE.lg,
               }}
             />
             <View
@@ -425,7 +426,7 @@ function CSVImportSheet({
               <View>
                 <Text
                   style={{
-                    fontSize: 11,
+                    fontSize: SIZE.xs,
                     color: colors.mutedHi,
                     fontWeight: '600',
                     fontFamily: fonts.semibold,
@@ -437,7 +438,7 @@ function CSVImportSheet({
                 </Text>
                 <Text
                   style={{
-                    fontSize: 19,
+                    fontSize: SIZE.lg,
                     fontWeight: '800',
                     color: colors.white,
                     fontFamily: fonts.extrabold,
@@ -455,7 +456,7 @@ function CSVImportSheet({
                   backgroundColor: colors.sub,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 9,
+                  borderRadius: RADIUS.md,
                   width: 36,
                   height: 36,
                   alignItems: 'center',
@@ -474,15 +475,15 @@ function CSVImportSheet({
                     ...CARD_DEPTH,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 11,
-                    paddingVertical: 12,
-                    paddingHorizontal: 13,
-                    marginBottom: 11,
+                    borderRadius: RADIUS.md,
+                    paddingVertical: SPACE.md,
+                    paddingHorizontal: SPACE.md,
+                    marginBottom: SPACE.md,
                   }}
                 >
                   <Text
                     style={{
-                      fontSize: 11,
+                      fontSize: SIZE.xs,
                       color: colors.mutedHi,
                       fontWeight: '700',
                       fontFamily: fonts.bold,
@@ -493,13 +494,13 @@ function CSVImportSheet({
                   >
                     Required columns
                   </Text>
-                  <Text style={{ fontSize: 11, color: colors.text, fontFamily: fonts.mono, lineHeight: 17.6 }}>
+                  <Text style={{ fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.mono, lineHeight: 17.6 }}>
                     <Text style={{ color: colors.em, fontWeight: '700', fontFamily: fonts.bold }}>date</Text> ·{' '}
                     <Text style={{ color: colors.em, fontWeight: '700', fontFamily: fonts.bold }}>compound</Text> · time ·
                     amount · unit · route · notes
                   </Text>
                   <Text
-                    style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 5, lineHeight: 15 }}
+                    style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 5, lineHeight: 15 }}
                   >
                     Header row required. <Text style={{ color: colors.em }}>date</Text> and{' '}
                     <Text style={{ color: colors.em }}>compound</Text> are required; others are
@@ -509,11 +510,11 @@ function CSVImportSheet({
 
                 <Pressable
                   onPress={pickFile}
-                  style={{ backgroundColor: colors.em, borderRadius: 11, paddingVertical: 16, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
+                  style={{ backgroundColor: colors.em, borderRadius: RADIUS.md, paddingVertical: SPACE.lg, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Text
                     style={{
-                      fontSize: 15,
+                      fontSize: SIZE.md,
                       fontWeight: '800',
                       fontFamily: fonts.extrabold,
                       color: '#000',
@@ -527,21 +528,21 @@ function CSVImportSheet({
                 {!!error && (
                   <View
                     style={{
-                      marginTop: 11,
+                      marginTop: SPACE.md,
                       backgroundColor: 'rgba(239,68,68,0.1)',
                       borderWidth: 1,
                       borderColor: 'rgba(239,68,68,0.3)',
-                      borderRadius: 9,
-                      paddingVertical: 9,
-                      paddingHorizontal: 11,
+                      borderRadius: RADIUS.md,
+                      paddingVertical: SPACE.sm,
+                      paddingHorizontal: SPACE.md,
                       flexDirection: 'row',
                       alignItems: 'flex-start',
-                      gap: 7,
+                      gap: SPACE.sm,
                     }}
                   >
-                    <Icon name="warn" size={12} color="#ef4444" />
+                    <Icon name="warn" size={12} color={colors.red} />
                     <Text
-                      style={{ flex: 1, fontSize: 11, color: '#ef4444', fontFamily: fonts.semibold, fontWeight: '600', lineHeight: 15.4 }}
+                      style={{ flex: 1, fontSize: SIZE.xs, color: colors.red, fontFamily: fonts.semibold, fontWeight: '600', lineHeight: 15.4 }}
                     >
                       {error}
                     </Text>
@@ -558,23 +559,23 @@ function CSVImportSheet({
                     backgroundColor: colors.card,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 9,
-                    paddingVertical: 12,
-                    paddingHorizontal: 16,
+                    borderRadius: RADIUS.md,
+                    paddingVertical: SPACE.md,
+                    paddingHorizontal: SPACE.lg,
                     minHeight: 44,
                     justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ fontSize: 14, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
+                  <Text style={{ fontSize: SIZE.md, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
                     {showTemplate ? 'Hide example template' : 'Show example template'}
                   </Text>
                   {showTemplate && (
                     <Text
                       style={{
-                        fontSize: 10,
+                        fontSize: SIZE.xs,
                         color: colors.text,
                         fontFamily: fonts.mono,
-                        marginTop: 8,
+                        marginTop: SPACE.sm,
                         lineHeight: 15.5,
                         fontWeight: '500',
                       }}
@@ -592,23 +593,23 @@ function CSVImportSheet({
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    gap: 9,
+                    gap: SPACE.sm,
                     paddingVertical: 10,
-                    paddingHorizontal: 12,
+                    paddingHorizontal: SPACE.md,
                     backgroundColor: colors.emDim,
                     borderWidth: 1,
                     borderColor: colors.emLine,
-                    borderRadius: 11,
+                    borderRadius: RADIUS.md,
                     marginBottom: 14,
                   }}
                 >
                   <Icon name="check" size={14} color={colors.em} strokeWidth={2.5} />
-                  <Text style={{ flex: 1, fontSize: 11.5, color: colors.em, fontFamily: fonts.bold, fontWeight: '700' }}>
+                  <Text style={{ flex: 1, fontSize: SIZE.xs, color: colors.em, fontFamily: fonts.bold, fontWeight: '700' }}>
                     {filename} · {rows.length} valid {rows.length === 1 ? 'row' : 'rows'}
                   </Text>
                 </View>
 
-                <View style={{ gap: 5, marginBottom: 14 }}>
+                <View style={{ gap: SPACE.xs, marginBottom: 14 }}>
                   {rows.slice(0, 50).map((r, i) => (
                     <View
                       key={i}
@@ -616,24 +617,24 @@ function CSVImportSheet({
                         backgroundColor: colors.card,
                         borderWidth: 1,
                         borderColor: colors.border,
-                        borderRadius: 9,
-                        paddingVertical: 9,
-                        paddingHorizontal: 11,
+                        borderRadius: RADIUS.md,
+                        paddingVertical: SPACE.sm,
+                        paddingHorizontal: SPACE.md,
                       }}
                     >
                       <View
                         style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
                       >
-                        <Text style={{ fontSize: 12, color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>
+                        <Text style={{ fontSize: SIZE.sm, color: colors.white, flexShrink: 1, fontWeight: '700', fontFamily: fonts.bold }}>
                           {r.peptide}
                         </Text>
-                        <Text style={{ fontSize: 10.5, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>
+                        <Text style={{ fontSize: SIZE.xs, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>
                           {r.amount}
                           {r.unit}
                         </Text>
                       </View>
                       <Text
-                        style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 2, fontWeight: '500' }}
+                        style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 2, fontWeight: '500' }}
                       >
                         {r.date} · {r.time} · {r.route}
                       </Text>
@@ -642,10 +643,10 @@ function CSVImportSheet({
                   {rows.length > 50 && (
                     <Text
                       style={{
-                        fontSize: 10.5,
+                        fontSize: SIZE.xs,
                         color: colors.mutedHi,
                         textAlign: 'center',
-                        paddingVertical: 8,
+                        paddingVertical: SPACE.sm,
                         fontFamily: fonts.mono,
                       }}
                     >
@@ -654,7 +655,7 @@ function CSVImportSheet({
                   )}
                 </View>
 
-                <View style={{ flexDirection: 'row', gap: 7 }}>
+                <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                   <Pressable
                     onPress={() => {
                       haptic('tick');
@@ -666,14 +667,14 @@ function CSVImportSheet({
                       ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
-                      borderRadius: 11,
-                      paddingVertical: 16,
+                      borderRadius: RADIUS.md,
+                      paddingVertical: SPACE.lg,
                       minHeight: 52,
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
                   >
-                    <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
+                    <Text style={{ fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
                       Back
                     </Text>
                   </Pressable>
@@ -682,11 +683,11 @@ function CSVImportSheet({
                       haptic('success');
                       onImport(rows);
                     }}
-                    style={{ flex: 2, backgroundColor: colors.em, borderRadius: 11, paddingVertical: 16, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
+                    style={{ flex: 2, backgroundColor: colors.em, borderRadius: RADIUS.md, paddingVertical: SPACE.lg, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
                   >
                     <Text
                       style={{
-                        fontSize: 15,
+                        fontSize: SIZE.md,
                         fontWeight: '800',
                         fontFamily: fonts.extrabold,
                         color: '#000',
@@ -753,7 +754,7 @@ const DayHeader = React.memo(function DayHeader({
   const label = (
     <Text
       style={{
-        fontSize: 10,
+        fontSize: SIZE.xs,
         color: locked ? colors.muted : colors.mutedHi,
         fontWeight: '700',
         fontFamily: fonts.bold,
@@ -789,16 +790,16 @@ const LockedDoseRow = React.memo(function LockedDoseRow({
           ...CARD_DEPTH,
           borderWidth: 1,
           borderColor: colors.border,
-          borderRadius: 11,
+          borderRadius: RADIUS.md,
           paddingVertical: 11,
-          paddingHorizontal: 12,
+          paddingHorizontal: SPACE.md,
           flexDirection: 'row',
           alignItems: 'center',
           gap: 10,
           opacity: 0.5,
         }}
       >
-        <Text style={{ fontSize: 13, fontFamily: fonts.regular }}>🔒</Text>
+        <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.regular }}>🔒</Text>
         <View style={{ flex: 1, gap: 6 }}>
           <View style={{ height: 9, width: '55%', borderRadius: 4, backgroundColor: colors.sub }} />
           <View style={{ height: 8, width: '35%', borderRadius: 4, backgroundColor: colors.sub }} />
@@ -833,13 +834,13 @@ const DayFooter = React.memo(function DayFooter({
             borderWidth: 1,
             borderColor: colors.emLine,
             borderRadius: RADIUS.md,
-            paddingVertical: 8,
+            paddingVertical: SPACE.sm,
           }}
         >
-          <Text style={{ fontSize: 11, fontFamily: fonts.regular }}>🔒</Text>
+          <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular }}>🔒</Text>
           <Text
             style={{
-              fontSize: 11.5,
+              fontSize: SIZE.xs,
               color: colors.em,
               fontWeight: '700',
               fontFamily: fonts.bold,
@@ -882,9 +883,9 @@ const DoseRow = React.memo(function DoseRow({
         ...(hero ? heroGlow(colors.em) : CARD_DEPTH),
         borderWidth: 1,
         borderColor: hero ? colors.emLine : colors.border,
-        borderRadius: 11,
+        borderRadius: RADIUS.md,
         paddingVertical: 11,
-        paddingHorizontal: 12,
+        paddingHorizontal: SPACE.md,
         overflow: 'hidden',
       }}
     >
@@ -912,7 +913,7 @@ const DoseRow = React.memo(function DoseRow({
         <View style={{ flex: 1 }}>
           <Text
             style={{
-              fontSize: 13,
+              fontSize: SIZE.sm,
               fontWeight: '700',
               color: colors.white,
               fontFamily: fonts.bold,
@@ -923,7 +924,7 @@ const DoseRow = React.memo(function DoseRow({
           </Text>
           <Text
             style={{
-              fontSize: 11.5,
+              fontSize: 11.5, // own geometry: the dose line never shrinks (ladder 11 would), and 13 crowds the row
               color: colors.mutedHi,
               marginTop: 2,
               fontFamily: fonts.mono,
@@ -937,9 +938,9 @@ const DoseRow = React.memo(function DoseRow({
           {!!d.notes && (
             <Text
               style={{
-                fontSize: 11.5,
+                fontSize: SIZE.xs,
                 color: colors.text,
-                marginTop: 5,
+                marginTop: SPACE.xs,
                 fontFamily: fonts.regular,
                 fontStyle: 'italic',
                 opacity: 0.8,
@@ -1097,9 +1098,9 @@ export default function DoseLogScreen() {
 
   const header = (
     <View style={{ marginBottom: 13 }}>
-      <View style={{ gap: 13 }}>
+      <View style={{ gap: SPACE.md }}>
         {/* Header: back + action on one row, the title centred under them (11-10, like Lifts) */}
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: SPACE.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
               <Pressable
@@ -1110,7 +1111,7 @@ export default function DoseLogScreen() {
                 style={{
                   width: 36,
                   height: 36,
-                  borderRadius: 10,
+                  borderRadius: RADIUS.md,
                   backgroundColor: colors.sub,
                   borderWidth: 1,
                   borderColor: colors.border,
@@ -1130,9 +1131,9 @@ export default function DoseLogScreen() {
                 backgroundColor: colors.card,
                 borderWidth: 1,
                 borderColor: colors.border,
-                borderRadius: 9,
-                paddingVertical: 12,
-                paddingHorizontal: 16,
+                borderRadius: RADIUS.md,
+                paddingVertical: SPACE.md,
+                paddingHorizontal: SPACE.lg,
                 minHeight: 44,
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -1140,7 +1141,7 @@ export default function DoseLogScreen() {
               }}
             >
               <Icon name="plus" size={13} color={colors.text} strokeWidth={2.2} />
-              <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.text, letterSpacing: -0.06 }}>
+              <Text style={{ fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold, color: colors.text, letterSpacing: -0.06 }}>
                 Import CSV
               </Text>
             </Pressable>
@@ -1148,7 +1149,7 @@ export default function DoseLogScreen() {
           <View style={{ alignItems: 'center', marginTop: 2 }}>
             <Text
               style={{
-                fontSize: 11,
+                fontSize: SIZE.xs,
                 color: colors.mutedHi,
                 fontWeight: '600',
                 fontFamily: fonts.semibold,
@@ -1160,7 +1161,7 @@ export default function DoseLogScreen() {
             </Text>
             <Text
               style={{
-                fontSize: 28,
+                fontSize: SIZE.xxl,
                 fontWeight: '800',
                 color: colors.white,
                 fontFamily: fonts.extrabold,
@@ -1180,11 +1181,11 @@ export default function DoseLogScreen() {
         <View
           style={{
             flexDirection: 'row',
-            gap: 4,
+            gap: SPACE.xs,
             backgroundColor: colors.card,
             ...CARD_DEPTH,
-            padding: 4,
-            borderRadius: 11,
+            padding: SPACE.xs,
+            borderRadius: RADIUS.md,
             borderWidth: 1,
             borderColor: colors.border,
           }}
@@ -1201,8 +1202,8 @@ export default function DoseLogScreen() {
                 style={{
                   flex: 1,
                   backgroundColor: active ? colors.em : 'transparent',
-                  borderRadius: 8,
-                  paddingVertical: 12,
+                  borderRadius: RADIUS.sm,
+                  paddingVertical: SPACE.md,
                   minHeight: 44,
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1210,7 +1211,7 @@ export default function DoseLogScreen() {
               >
                 <Text
                   style={{
-                    fontSize: 14,
+                    fontSize: SIZE.md,
                     fontWeight: '700',
                     fontFamily: fonts.bold,
                     color: active ? '#000' : colors.mutedHi,
@@ -1235,15 +1236,15 @@ export default function DoseLogScreen() {
                   ...CARD_DEPTH,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 11,
+                  borderRadius: RADIUS.md,
                   paddingVertical: 10,
-                  paddingHorizontal: 8,
+                  paddingHorizontal: SPACE.sm,
                   alignItems: 'center',
                 }}
               >
                 <Text
                   style={{
-                    fontSize: 9,
+                    fontSize: 9, // own geometry: the label in a three-up stat tile
                     color: colors.mutedHi,
                     fontWeight: '700',
                     fontFamily: fonts.bold,
@@ -1255,7 +1256,7 @@ export default function DoseLogScreen() {
                 </Text>
                 <AnimatedNumber
                   value={s.v}
-                  style={{ fontSize: 18, fontWeight: '800', color: colors.em, marginTop: 4, fontFamily: fonts.extrabold, letterSpacing: -0.45 }}
+                  style={{ fontSize: SIZE.lg, fontWeight: '800', color: colors.em, marginTop: SPACE.xs, fontFamily: fonts.extrabold, letterSpacing: -0.45 }}
                 />
               </View>
             ))}
@@ -1277,7 +1278,7 @@ export default function DoseLogScreen() {
           borderStyle: 'dashed',
           borderRadius: RADIUS.lg,
           paddingTop: 22,
-          paddingHorizontal: 16,
+          paddingHorizontal: SPACE.lg,
           paddingBottom: 26,
           alignItems: 'center',
         }}
@@ -1286,12 +1287,12 @@ export default function DoseLogScreen() {
           <Mascot pose="idle" size={84} />
         </View>
         <Text
-          style={{ fontSize: 13, color: colors.text, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13, textAlign: 'center' }}
+          style={{ fontSize: SIZE.sm, color: colors.text, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13, textAlign: 'center' }}
         >
           Log your first dose and I&apos;ll start from there.
         </Text>
         <Text
-          style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular, lineHeight: 17.25, textAlign: 'center' }}
+          style={{ fontSize: SIZE.sm, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular, lineHeight: 17.25, textAlign: 'center' }}
         >
           Use the Log button on Home — everything you record shows up in this history.
         </Text>
@@ -1306,7 +1307,10 @@ export default function DoseLogScreen() {
     ) : null;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the SectionList.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <SectionList<Dose, DaySection>
         sections={tab === 'history' ? sections : NO_SECTIONS}
         keyExtractor={(d) => String(d.id)}
@@ -1347,5 +1351,6 @@ export default function DoseLogScreen() {
         />
       )}
     </SafeAreaView>
+    </View>
   );
 }

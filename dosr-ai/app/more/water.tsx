@@ -10,6 +10,7 @@ import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
 import { Toggle } from '../../components/Toggle';
 import { TimePickerField, nowHHMM } from '../../components/TimePickerField';
+import { Backdrop } from '../../components/Backdrop';
 import { Vessel } from '../../components/water/parts';
 import { WaterSettingsBody } from '../../components/water/WaterSettings';
 import { A, Bar, BOLD, Btn, Card, IconBtn, MONO, Rule, Seg, Sheet, SheetTitle, Tag, useKit } from '../../components/nutrition/kit';
@@ -36,7 +37,7 @@ import {
   wakingDay,
   type WaterEntryKind,
 } from '../../lib/water';
-import { fonts } from '../../lib/theme';
+import { RADIUS, SIZE, SPACE, fonts } from '../../lib/theme';
 import { parseNum } from '../../lib/numericField';
 
 const timeOf = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -98,12 +99,15 @@ export default function WaterScreen() {
   const manual = plan.goalMode === 'manual';
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 60, gap: 16 }}>
+    // k.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
+    <View style={{ flex: 1, backgroundColor: k.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.sm, paddingBottom: 60, gap: SPACE.lg }}>
         {/* Header */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
-          <Text style={{ fontSize: 22, ...BOLD, color: k.white, letterSpacing: -0.6 }}>Water</Text>
+          <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.6 }}>Water</Text>
           <IconBtn label="Water settings" onPress={() => setSheet('settings')}>
             <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={k.white} strokeWidth={2.4} strokeLinecap="round">
               <Path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
@@ -114,23 +118,26 @@ export default function WaterScreen() {
         </View>
 
         {/* HERO */}
-        <Card style={{ gap: 16 }}>
+        <Card style={{ gap: SPACE.lg }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ gap: 2 }}>
-              <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>Today</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Today</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
+                {/* own geometry: the hero numeral, tuned with its 46 lineHeight */}
                 <Text style={{ fontSize: 44, ...BOLD, color: A.water, letterSpacing: -2, lineHeight: 46 }}>{toUnit(totalOz, u).toLocaleString()}</Text>
-                <Text style={{ fontSize: 15, ...BOLD, color: A.muted }}>/ {fmt(goalOz, u)}</Text>
+                <Text style={{ fontSize: SIZE.md, ...BOLD, color: A.muted }}>/ {fmt(goalOz, u)}</Text>
               </View>
             </View>
-            <View style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: behind ? A.red : k.accent }}>
+            <View style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: RADIUS.lg, backgroundColor: behind ? A.red : k.accent }}>
+              {/* own geometry: the status word in its badge */}
               <Text style={{ fontSize: 14, ...BOLD, color: behind ? '#ffffff' : k.onAccent }}>{done ? 'Goal hit' : behind ? `${fmt(behindOz, u)} behind` : 'On pace'}</Text>
             </View>
           </View>
-          <View style={{ gap: 8 }}>
+          <View style={{ gap: SPACE.sm }}>
             <Bar pct={goalOz > 0 ? totalOz / goalOz : 0} color={A.water} height={26} pace={done ? null : pace} />
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 12, ...BOLD, color: k.accent }}>
+              {/* own geometry: two small labels share this row */}
+              <Text style={{ fontSize: 12, ...BOLD, color: k.accent, flexShrink: 1 }}>
                 {done ? 'Goal hit · nice' : behind ? (cover ? `One ${cover.label.toLowerCase()} puts you back on pace` : `${fmt(behindOz, u)} to catch up`) : 'On pace'}
               </Text>
               <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
@@ -139,18 +146,19 @@ export default function WaterScreen() {
             </View>
           </View>
           <Rule />
-          <View style={{ gap: 10 }}>
-            <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>Log a drink</Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ gap: SPACE.md }}>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>Log a drink</Text>
+            <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
               {plan.buttons.slice(0, 3).map((b) => (
                 <Pressable
                   key={b.id}
                   onPress={() => logDrink(b.oz)}
                   accessibilityRole="button"
                   accessibilityLabel={`Log ${b.label}, ${fmt(b.oz, u)}`}
-                  style={{ flex: 1, height: 72, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, alignItems: 'center', justifyContent: 'center', gap: 4 }}
+                  style={{ flex: 1, height: 72, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, alignItems: 'center', justifyContent: 'center', gap: SPACE.xs }}
                 >
                   <Vessel kind={b.kind} size={26} />
+                  {/* own geometry: labels inside the fixed 72 px four-up buttons */}
                   <Text style={{ fontSize: 12, ...BOLD, color: k.white }}>{b.label}</Text>
                   <Text style={{ fontSize: 10.5, ...MONO, color: A.water }}>{fmt(b.oz, u)}</Text>
                 </Pressable>
@@ -159,9 +167,10 @@ export default function WaterScreen() {
                 onPress={() => setSheet('custom')}
                 accessibilityRole="button"
                 accessibilityLabel="Log a custom amount"
-                style={{ flex: 1, height: 72, borderRadius: 16, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, alignItems: 'center', justifyContent: 'center', gap: 4 }}
+                style={{ flex: 1, height: 72, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, alignItems: 'center', justifyContent: 'center', gap: SPACE.xs }}
               >
-                <Text style={{ fontSize: 22, ...BOLD, color: k.white, lineHeight: 24 }}>+</Text>
+                <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, lineHeight: 24 }}>+</Text>
+                {/* own geometry: labels inside the fixed 72 px four-up buttons */}
                 <Text style={{ fontSize: 12, ...BOLD, color: k.white }}>Custom</Text>
                 <Text style={{ fontSize: 10.5, ...MONO, color: A.muted }}>oz · ml</Text>
               </Pressable>
@@ -170,13 +179,14 @@ export default function WaterScreen() {
         </Card>
 
         {/* TODAY'S PACE */}
-        <Card style={{ paddingTop: 18, paddingBottom: 16, gap: 12 }}>
+        <Card style={{ paddingTop: 18, paddingBottom: SPACE.lg, gap: SPACE.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>Today&apos;s pace</Text>
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>~{toUnit(goalOz / hoursAwake, u)} {u} an hour while awake</Text>
+            <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Today&apos;s pace</Text>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, flexShrink: 1, textAlign: 'right' }}>~{toUnit(goalOz / hoursAwake, u)} {u} an hour while awake</Text>
           </View>
           <PaceChart entries={entries.map((e) => ({ t: e.t, oz: entryOz(e, plan) }))} goalOz={goalOz} start={day.start} end={day.end} now={now} units={u} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            {/* own geometry: three labels share this row */}
             <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Wake {shortClock(shape.wake, DEFAULT_WAKE)}</Text>
             <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{w.lastDrink ? `Last drink ${timeOf(w.lastDrink.t)} · ${fmt(w.lastDrink.oz, u)}` : 'No drinks yet'}</Text>
             <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Bed {shortClock(shape.bed, DEFAULT_BED)}</Text>
@@ -192,10 +202,11 @@ export default function WaterScreen() {
                   }}
                   accessibilityRole="button"
                   accessibilityLabel={`Undo ${fmt(e.oz, u)} at ${timeOf(e.t)}`}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 30, paddingHorizontal: 10, borderRadius: 9, backgroundColor: k.tile }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 30, paddingHorizontal: 10, borderRadius: RADIUS.md, backgroundColor: k.tile }}
                 >
+                  {/* own geometry: the fixed 30 px undo chip */}
                   <Text style={{ fontSize: 11.5, ...MONO, color: e.kind === 'coffee' ? A.amber : A.water }}>{fmt(e.oz, u)}</Text>
-                  <Text style={{ fontSize: 11, ...BOLD, color: A.muted }}>{timeOf(e.t)}</Text>
+                  <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>{timeOf(e.t)}</Text>
                   <Icon name="x" size={11} color={A.dim} strokeWidth={2.6} />
                 </Pressable>
               ))}
@@ -204,12 +215,12 @@ export default function WaterScreen() {
         </Card>
 
         {/* GOAL */}
-        <Card onPress={() => setSheet('settings')} accessibilityLabel="Your goal. Open water settings" style={{ paddingVertical: 18, gap: 12 }}>
+        <Card onPress={() => setSheet('settings')} accessibilityLabel="Your goal. Open water settings" style={{ paddingVertical: 18, gap: SPACE.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>Your goal · {fmt(goalOz, u)}</Text>
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{manual ? 'set by you' : 'recalculates daily'}</Text>
+            <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Your goal · {fmt(goalOz, u)}</Text>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, flexShrink: 1, textAlign: 'right' }}>{manual ? 'set by you' : 'recalculates daily'}</Text>
           </View>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             {(manual
               ? [
                   [toUnit(w.goalTraining, u), 'training days', k.white],
@@ -222,8 +233,9 @@ export default function WaterScreen() {
                   [`≈${toUnit(food, u)}`, 'from food · est.', A.muted],
                 ]
             ).map(([v, l, c]) => (
-              <View key={String(l)} style={{ flex: 1, gap: 2, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: k.tile }}>
-                <Text style={{ fontSize: 15, ...MONO, color: c as string }}>{v}</Text>
+              <View key={String(l)} style={{ flex: 1, gap: 2, paddingVertical: 10, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
+                <Text style={{ fontSize: SIZE.md, ...MONO, color: c as string }}>{v}</Text>
+                {/* own geometry: the label in a three-up tile */}
                 <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>{l}</Text>
               </View>
             ))}
@@ -231,13 +243,13 @@ export default function WaterScreen() {
         </Card>
 
         {/* REMINDERS */}
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 }}>
-          <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: A.water, alignItems: 'center', justifyContent: 'center' }}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.lg }}>
+          <View style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: A.water, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="bell" size={18} color={A.ink} strokeWidth={2.6} />
           </View>
           <View style={{ flex: 1, gap: 1 }}>
-            <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>Nudge me only when I&apos;m behind</Text>
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
+            <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Nudge me only when I&apos;m behind</Text>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
               At most every {everyLabel(plan.nudgeEveryMin)} · quiet after {quietAfterLabel(plan)}
             </Text>
           </View>
@@ -245,21 +257,21 @@ export default function WaterScreen() {
         </Card>
 
         {/* WEEK */}
-        <Card style={{ paddingVertical: 18, gap: 12 }}>
+        <Card style={{ paddingVertical: 18, gap: SPACE.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>This week</Text>
-            {logged.length > 0 && <Tag text={`${hits} of ${logged.length} days hit`} style={{ paddingVertical: 7, paddingHorizontal: 10, borderRadius: 10 }} />}
+            <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>This week</Text>
+            {logged.length > 0 && <Tag text={`${hits} of ${logged.length} days hit`} style={{ paddingVertical: 7, paddingHorizontal: 10, borderRadius: RADIUS.md }} />}
           </View>
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', height: 86 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm, alignItems: 'flex-end', height: 86 }}>
             {week.map((x) => {
               const frac = x.oz ? Math.min(1, x.oz / goalOz) : 0;
               const hit = frac >= 1;
               return (
                 <View key={x.d} style={{ flex: 1, alignItems: 'center', gap: 6, height: '100%', justifyContent: 'flex-end' }}>
-                  <View style={{ width: '100%', flex: 1, borderRadius: 10, backgroundColor: k.tile, overflow: 'hidden', borderWidth: x.isToday ? 2 : 0, borderColor: k.white }}>
-                    {frac > 0 && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${frac * 100}%`, borderRadius: x.isToday ? 8 : 10, backgroundColor: hit || x.isToday ? A.water : A.amber }} />}
+                  <View style={{ width: '100%', flex: 1, borderRadius: RADIUS.md, backgroundColor: k.tile, overflow: 'hidden', borderWidth: x.isToday ? 2 : 0, borderColor: k.white }}>
+                    {frac > 0 && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${frac * 100}%`, borderRadius: x.isToday ? RADIUS.md - 2 : RADIUS.md, backgroundColor: hit || x.isToday ? A.water : A.amber }} />}
                   </View>
-                  <Text style={{ fontSize: 11, ...BOLD, color: x.isToday ? k.white : A.muted }}>{x.letter}</Text>
+                  <Text style={{ fontSize: SIZE.xs, ...BOLD, color: x.isToday ? k.white : A.muted }}>{x.letter}</Text>
                 </View>
               );
             })}
@@ -269,10 +281,11 @@ export default function WaterScreen() {
         {/* PAST WEEKS — full history */}
         {pastWeeks.length > 0 && (
           <Card style={{ paddingVertical: 18, gap: 14 }}>
-            <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>Past weeks</Text>
+            <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Past weeks</Text>
             {pastWeeks.slice(0, weeksShown).map((wk) => (
-              <View key={wk.start} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View key={wk.start} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
                 <View style={{ width: 92 }}>
+                  {/* own geometry: the fixed 92 px week column */}
                   <Text style={{ fontSize: 12, ...BOLD, color: k.white }}>
                     {new Date(wk.start + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                   </Text>
@@ -280,7 +293,7 @@ export default function WaterScreen() {
                     {wk.hit}/{wk.logged} hit · avg {toUnit(wk.avg, u)}
                   </Text>
                 </View>
-                <View style={{ flex: 1, flexDirection: 'row', gap: 4, alignItems: 'flex-end', height: 30 }}>
+                <View style={{ flex: 1, flexDirection: 'row', gap: SPACE.xs, alignItems: 'flex-end', height: 30 }}>
                   {wk.days.map((x) => {
                     const frac = x.oz ? Math.min(1, x.oz / goalOz) : 0;
                     return (
@@ -294,7 +307,7 @@ export default function WaterScreen() {
             ))}
             {pastWeeks.length > weeksShown && (
               <Pressable onPress={() => setWeeksShown((n) => n + 8)} hitSlop={8} style={{ alignSelf: 'center' }}>
-                <Text style={{ fontSize: 12.5, ...BOLD, color: A.water }}>Show more</Text>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.water }}>Show more</Text>
               </Pressable>
             )}
           </Card>
@@ -309,6 +322,7 @@ export default function WaterScreen() {
         </Sheet>
       )}
     </SafeAreaView>
+    </View>
   );
 }
 
@@ -365,6 +379,7 @@ function PaceChart({ entries, goalOz, start, end, now, units }: { entries: { t: 
         <>
           <Line x1={nx} y1={14} x2={nx} y2={104} stroke={A.white} strokeWidth={2} strokeDasharray="3 4" opacity={0.6} />
           <Rect x={nx - 16} y={0} width={32} height={14} rx={7} fill={A.white} />
+          {/* own geometry: SVG viewBox text */}
           <SvgText x={nx} y={10.5} textAnchor="middle" fontSize={9.5} fontWeight="800" fill={A.ink}>
             now
           </SvgText>
@@ -438,29 +453,30 @@ function CustomSheet({ onClose }: { onClose: () => void }) {
     >
       <SheetTitle title="Custom amount" sub={`logs to today · last custom: ${fmt(last, plan.units)}`} onClose={onClose} />
 
-      <View style={{ alignItems: 'center', gap: 12, paddingTop: 22, paddingBottom: 18, paddingHorizontal: 16, borderRadius: 20, backgroundColor: k.tile }}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+      <View style={{ alignItems: 'center', gap: SPACE.md, paddingTop: SPACE.xl, paddingBottom: 18, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
+          {/* own geometry: the hero numeral, tuned with its 66 lineHeight */}
           <Text style={{ fontSize: 64, ...MONO, color: A.water, letterSpacing: -3, lineHeight: 66 }}>{text || '0'}</Text>
-          <Text style={{ fontSize: 20, ...BOLD, color: A.muted }}>{units}</Text>
+          <Text style={{ fontSize: SIZE.lg, ...BOLD, color: A.muted }}>{units}</Text>
         </View>
-        <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
+        <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
           = {other}
           {cupsLabel(oz) ? ` · ${cupsLabel(oz)}` : ''}
         </Text>
         <View style={{ width: '100%', height: 36, justifyContent: 'center' }}>
-          <View style={{ height: 24, borderRadius: 12, backgroundColor: k.card, overflow: 'hidden' }}>
-            <View style={{ width: `${Math.min(1, after / Math.max(1, goalOz)) * 100}%`, height: '100%', borderRadius: 12, backgroundColor: A.water }}>
+          <View style={{ height: 24, borderRadius: RADIUS.pill, backgroundColor: k.card, overflow: 'hidden' }}>
+            <View style={{ width: `${Math.min(1, after / Math.max(1, goalOz)) * 100}%`, height: '100%', borderRadius: RADIUS.pill, backgroundColor: A.water }}>
               <View style={{ position: 'absolute', left: 7, right: 7, top: 6, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.22)' }} />
             </View>
           </View>
           {pace > 0 && pace < 1 && <View style={{ position: 'absolute', left: `${pace * 100}%`, top: 0, bottom: 0, width: 3, marginLeft: -1.5, borderRadius: 2, backgroundColor: A.white }} />}
         </View>
-        <Text style={{ fontSize: 12, ...BOLD, color: ahead >= 0 ? k.accent : A.muted }}>
+        <Text style={{ fontSize: SIZE.sm, ...BOLD, color: ahead >= 0 ? k.accent : A.muted }}>
           {after >= goalOz ? 'This hits today’s goal' : ahead >= 0 ? `This puts you ${fmt(ahead, plan.units)} ahead of pace` : `Still ${fmt(-ahead, plan.units)} behind pace after this`}
         </Text>
       </View>
 
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
         {PICKS[units].map((p) => {
           const on = value === p;
           return (
@@ -472,8 +488,9 @@ function CustomSheet({ onClose }: { onClose: () => void }) {
               }}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
-              style={{ flex: 1, height: 54, borderRadius: 14, backgroundColor: on ? A.white : k.card, borderWidth: on ? 0 : 2, borderColor: k.line, borderBottomWidth: 4, borderBottomColor: on ? A.whiteEdge : k.line, alignItems: 'center', justifyContent: 'center', gap: 1 }}
+              style={{ flex: 1, height: 54, borderRadius: RADIUS.lg, backgroundColor: on ? A.white : k.card, borderWidth: on ? 0 : 2, borderColor: k.line, borderBottomWidth: 4, borderBottomColor: on ? A.whiteEdge : k.line, alignItems: 'center', justifyContent: 'center', gap: 1 }}
             >
+              {/* own geometry: labels inside the fixed 54 px five-up picks */}
               <Text style={{ fontSize: 16, ...MONO, color: on ? A.ink : k.white }}>{p}</Text>
               <Text style={{ fontSize: 10, ...BOLD, color: on ? A.ink : A.muted }}>{units}</Text>
             </Pressable>
@@ -493,32 +510,34 @@ function CustomSheet({ onClose }: { onClose: () => void }) {
         />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <IconBtn label={`Less, ${step} ${units}`} onPress={() => setText(String(Math.max(0, value - step)))} size={46}>
+            {/* own geometry: the glyph inside the 46 px button */}
             <Text style={{ fontSize: 20, ...BOLD, color: k.white }}>−</Text>
           </IconBtn>
-          <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>±{step}</Text>
+          <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>±{step}</Text>
           <IconBtn label={`More, ${step} ${units}`} onPress={() => setText(String(value + step))} size={46}>
             <Text style={{ fontSize: 20, ...BOLD, color: k.white }}>+</Text>
           </IconBtn>
         </View>
       </View>
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
         {KEYS.map((key) => (
           <Pressable
             key={key}
             onPress={() => press(key)}
             accessibilityRole="button"
             accessibilityLabel={key === '⌫' ? 'Delete' : key}
-            style={{ width: '31.5%', flexGrow: 1, height: 52, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, alignItems: 'center', justifyContent: 'center' }}
+            style={{ width: '31.5%', flexGrow: 1, height: 52, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, alignItems: 'center', justifyContent: 'center' }}
           >
+            {/* own geometry: the key inside the fixed 52 px keypad cell */}
             <Text style={{ fontSize: 20, ...MONO, color: k.white }}>{key}</Text>
           </Pressable>
         ))}
       </View>
 
-      <View style={{ gap: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile }}>
+      <View style={{ gap: SPACE.sm, paddingVertical: 10, paddingHorizontal: 14, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>When</Text>
+          <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>When</Text>
           <View style={{ flexDirection: 'row', gap: 6 }}>
             {(['now', 'earlier'] as const).map((x) => (
               <Pressable
@@ -526,8 +545,9 @@ function CustomSheet({ onClose }: { onClose: () => void }) {
                 onPress={() => setWhen(x)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: when === x }}
-                style={{ height: 38, paddingHorizontal: 14, borderRadius: 12, backgroundColor: when === x ? A.white : k.card, borderWidth: when === x ? 0 : 2, borderColor: k.line, borderBottomWidth: 4, borderBottomColor: when === x ? 'rgba(0,0,0,0.35)' : k.line, justifyContent: 'center' }}
+                style={{ height: 38, paddingHorizontal: 14, borderRadius: RADIUS.md, backgroundColor: when === x ? A.white : k.card, borderWidth: when === x ? 0 : 2, borderColor: k.line, borderBottomWidth: 4, borderBottomColor: when === x ? 'rgba(0,0,0,0.35)' : k.line, justifyContent: 'center' }}
               >
+                {/* own geometry: the label inside the fixed 38 px two-up buttons */}
                 <Text style={{ fontSize: 12.5, ...BOLD, color: when === x ? A.ink : k.white }}>{x === 'now' ? 'Now' : 'Earlier…'}</Text>
               </Pressable>
             ))}
@@ -537,19 +557,19 @@ function CustomSheet({ onClose }: { onClose: () => void }) {
       </View>
 
       {plan.coffee !== 'no' && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 14, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
           <View style={{ gap: 1 }}>
-            <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>What</Text>
-            <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>coffee & tea count as {plan.coffee === 'full' ? 'full' : 'half'}</Text>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>What</Text>
+            <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>coffee & tea count as {plan.coffee === 'full' ? 'full' : 'half'}</Text>
           </View>
           <Seg options={[{ id: 'water', label: 'Water' }, { id: 'coffee', label: 'Coffee / tea' }]} value={kind} onChange={setKind} color="white" />
         </View>
       )}
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 14, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
         <View style={{ flex: 1, gap: 1 }}>
-          <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>Save as a button</Text>
-          <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>
+          <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>Save as a button</Text>
+          <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>
             adds a {value || 0} {units} quick-log next to {plan.buttons.map((b) => b.label).join(' / ')}
           </Text>
         </View>
