@@ -23,7 +23,7 @@ import { Image } from 'expo-image';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, type LiftExercise } from '../../lib/lifts';
@@ -90,7 +90,7 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
   }, [all, cat, q, logged]);
 
   const header = (
-    <View style={{ gap: 11, marginBottom: 2 }}>
+    <View style={{ gap: SPACE.md, marginBottom: 2 }}>
       {switcher}
       <View style={{ position: 'relative' }}>
         <View style={{ position: 'absolute', left: 12, top: 0, bottom: 0, justifyContent: 'center', zIndex: 1 }}>
@@ -106,19 +106,19 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
             backgroundColor: colors.card,
             borderWidth: 1,
             borderColor: colors.border,
-            borderRadius: 11,
-            paddingVertical: 11,
+            borderRadius: RADIUS.md,
+            paddingVertical: SPACE.md,
             paddingLeft: 36,
-            paddingRight: 12,
+            paddingRight: SPACE.md,
             color: colors.white,
-            fontSize: 13,
+            fontSize: SIZE.sm,
             fontFamily: fonts.medium,
             fontWeight: '500',
           }}
         />
       </View>
       {/* Wraps instead of scrolling sideways, like the Compounds filters (11-08) */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 /* own geometry: tight chip row */ }}>
         {CATS.map((c) => {
           const active = cat === c.id;
           return (
@@ -133,17 +133,17 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
                 backgroundColor: active ? colors.em : colors.card,
                 borderWidth: 1,
                 borderColor: active ? 'transparent' : colors.border,
-                borderRadius: 9,
-                paddingVertical: 9,
-                paddingHorizontal: 14,
+                borderRadius: RADIUS.md,
+                paddingVertical: SPACE.sm,
+                paddingHorizontal: SPACE.md,
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: active ? '#000' : colors.text }}>{c.l}</Text>
+              <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: active ? '#000' : colors.text }}>{c.l}</Text>
             </Pressable>
           );
         })}
       </View>
-      <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 0.5, paddingHorizontal: 2 }}>
+      <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 0.5, paddingHorizontal: 2 }}>
         {list.length} {list.length === 1 ? 'lift' : 'lifts'}
       </Text>
     </View>
@@ -156,13 +156,13 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
         data={list}
         keyExtractor={(e) => e.id}
         ListHeaderComponent={header}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 8 }}
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 120, gap: SPACE.sm }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         initialNumToRender={14}
         renderItem={({ item }) => <LiftRow lift={item} logged={logged.get(item.id) ?? 0} onPress={() => openLift(item.id)} />}
         ListEmptyComponent={
-          <Text style={{ fontSize: 13, color: colors.muted, textAlign: 'center', paddingVertical: 32, fontFamily: fonts.regular }}>No lifts match that</Text>
+          <Text style={{ fontSize: SIZE.sm, color: colors.muted, textAlign: 'center', paddingVertical: 32, fontFamily: fonts.regular }}>No lifts match that</Text>
         }
       />
     </SafeAreaView>
@@ -194,16 +194,16 @@ function LiftRow({ lift, logged, onPress }: { lift: LiftExercise; logged: number
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
+        gap: SPACE.md,
         backgroundColor: colors.card,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 14,
-        padding: 8,
-        paddingRight: 14,
+        borderRadius: RADIUS.lg,
+        padding: SPACE.sm,
+        paddingRight: SPACE.lg,
       }}
     >
-      <View style={{ width: 52, height: 52, borderRadius: 10, overflow: 'hidden', backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 52, height: 52, borderRadius: RADIUS.md, overflow: 'hidden', backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
         {poster ? (
           <Image source={{ uri: poster }} style={{ width: 52, height: 52 }} contentFit="cover" transition={150} />
         ) : (
@@ -213,16 +213,16 @@ function LiftRow({ lift, logged, onPress }: { lift: LiftExercise; logged: number
         )}
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.2 }} numberOfLines={1}>
+        <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.2 }} numberOfLines={1}>
           {lift.l}
         </Text>
-        <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.regular }} numberOfLines={1}>
+        <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular }} numberOfLines={1}>
           {lift.muscle} · {LIFT_EQUIP_LABEL[lift.equip] ?? lift.equip}
         </Text>
       </View>
       {logged > 0 && (
-        <View style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: 6, paddingVertical: 3, paddingHorizontal: 7 }}>
-          <Text style={{ fontSize: 9.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+        <View style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.sm, paddingVertical: 3, paddingHorizontal: SPACE.sm }}>
+          <Text style={{ fontSize: 9.5 /* own geometry: small badge */, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
             {logged}× logged
           </Text>
         </View>

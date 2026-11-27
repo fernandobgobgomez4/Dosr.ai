@@ -9,7 +9,7 @@ import { Pressable } from '../Pressable';
 import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 
 export function LoaderPanel({ children }: { children: React.ReactNode }) {
@@ -20,7 +20,7 @@ export function LoaderPanel({ children }: { children: React.ReactNode }) {
         backgroundColor: colors.surface,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 14,
+        borderRadius: RADIUS.lg,
         overflow: 'hidden',
       }}
     >
@@ -44,28 +44,28 @@ export function LoaderHeader({
 }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingHorizontal: 14, paddingTop: 12, gap: 10 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingHorizontal: SPACE.md, paddingTop: SPACE.md, gap: SPACE.md }}>
       <View style={{ flexShrink: 1 }}>
-        <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>
+        <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>
           {label}
         </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs }}>
           {typeof value === 'string' || typeof value === 'number' ? (
-            <Text style={{ fontSize: 36, lineHeight: 42, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, letterSpacing: -1.2 }}>
+            <Text style={{ fontSize: 36 /* own geometry: the Dumbbell field sizes itself 23 per char at 36 */, lineHeight: 42, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, letterSpacing: -1.2 }}>
               {value}
             </Text>
           ) : (
             value
           )}
-          <Text style={{ fontSize: 13, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit}</Text>
+          <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit}</Text>
         </View>
         {typeof detail === 'string' ? (
-          <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono }}>{detail}</Text>
+          <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono }}>{detail}</Text>
         ) : (
           detail ?? null
         )}
       </View>
-      {right ? <View style={{ alignItems: 'flex-end', gap: 6 }}>{right}</View> : null}
+      {right ? <View style={{ alignItems: 'flex-end', gap: SPACE.sm }}>{right}</View> : null}
     </View>
   );
 }
@@ -80,8 +80,8 @@ export function PanelDivider() {
 export function PlateChips({ label, weights, newest }: { label: string; weights: string[]; newest?: number }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 4, flexWrap: 'wrap' }}>
-      <Text style={{ fontSize: 9.5, color: colors.muted, fontFamily: fonts.mono, fontWeight: '700', marginRight: 3 }}>{label}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: SPACE.xs, flexWrap: 'wrap' }}>
+      <Text style={{ fontSize: 9.5 /* own geometry: matches the plate chips */, color: colors.muted, fontFamily: fonts.mono, fontWeight: '700', marginRight: 3 }}>{label}</Text>
       {weights.map((w, i) => (
         <View
           key={`${w}-${i}`}
@@ -90,10 +90,10 @@ export function PlateChips({ label, weights, newest }: { label: string; weights:
             borderWidth: 1,
             borderColor: i === newest ? colors.emLine : colors.border,
             borderRadius: 4,
-            paddingHorizontal: 4,
+            paddingHorizontal: SPACE.xs,
           }}
         >
-          <Text style={{ fontSize: 9.5, fontFamily: fonts.mono, fontWeight: '800', color: i === newest ? colors.em : colors.text }}>{w}</Text>
+          <Text style={{ fontSize: 9.5 /* own geometry: tiny plate chip */, fontFamily: fonts.mono, fontWeight: '800', color: i === newest ? colors.em : colors.text }}>{w}</Text>
         </View>
       ))}
     </View>
@@ -127,14 +127,14 @@ export function PlateTiles({
             style={({ pressed }) => ({
               flex: 1,
               height: 72,
-              borderRadius: 10,
+              borderRadius: RADIUS.md,
               backgroundColor: colors.card,
               ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 4,
+              gap: SPACE.xs,
               transform: [{ scale: pressed ? 0.95 : 1 }],
             })}
           >
@@ -147,7 +147,7 @@ export function PlateTiles({
                 <Circle cx={20} cy={20} r={2.6} fill="#0e0e11" />
               </Svg>
             </View>
-            <Text style={{ fontSize: 12, fontFamily: fonts.mono, fontWeight: '800', color: colors.white }}>{fmt(p.weight)}</Text>
+            <Text style={{ fontSize: 12 /* own geometry: fixed 72 tall tile, several across */, fontFamily: fonts.mono, fontWeight: '800', color: colors.white }}>{fmt(p.weight)}</Text>
           </Pressable>
         );
       })}
@@ -159,7 +159,7 @@ export function PlateTiles({
 export function PanelActions({ actions }: { actions: { label: string; onPress: () => void; disabled?: boolean }[] }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'center', gap: SPACE.sm }}>
       {actions.map((a) => (
         <Pressable
           key={a.label}
@@ -170,9 +170,9 @@ export function PanelActions({ actions }: { actions: { label: string; onPress: (
           }}
           accessibilityRole="button"
           accessibilityState={{ disabled: !!a.disabled }}
-          style={{ minHeight: 36, paddingHorizontal: 14, borderRadius: 8, borderWidth: 1, borderColor: colors.border, justifyContent: 'center', opacity: a.disabled ? 0.45 : 1 }}
+          style={{ minHeight: 36, paddingHorizontal: SPACE.md, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: colors.border, justifyContent: 'center', opacity: a.disabled ? 0.45 : 1 }}
         >
-          <Text style={{ fontSize: 11.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.mutedHi }}>{a.label}</Text>
+          <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, fontWeight: '700', color: colors.mutedHi }}>{a.label}</Text>
         </Pressable>
       ))}
     </View>
@@ -191,7 +191,7 @@ export function MiniSegment<T extends string | number>({
 }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', gap: 3, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 2 }}>
+    <View style={{ flexDirection: 'row', gap: 3, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.sm, padding: 2 }}>
       {options.map((o) => {
         const sel = o.value === value;
         return (
@@ -203,9 +203,9 @@ export function MiniSegment<T extends string | number>({
             }}
             accessibilityRole="button"
             accessibilityState={{ selected: sel }}
-            style={{ minHeight: 28, paddingHorizontal: 8, borderRadius: 6, justifyContent: 'center', backgroundColor: sel ? colors.border : 'transparent' }}
+            style={{ minHeight: 28, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, justifyContent: 'center', backgroundColor: sel ? colors.border : 'transparent' }}
           >
-            <Text style={{ fontSize: 10, fontFamily: fonts.bold, fontWeight: '700', color: sel ? colors.white : colors.mutedHi }}>{o.label}</Text>
+            <Text style={{ fontSize: 10 /* own geometry: segment pill in the header */, fontFamily: fonts.bold, fontWeight: '700', color: sel ? colors.white : colors.mutedHi }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -213,4 +213,4 @@ export function MiniSegment<T extends string | number>({
   );
 }
 
-export const panelPad: StyleProp<ViewStyle> = { paddingHorizontal: 10, paddingTop: 10, paddingBottom: 12, gap: 10 };
+export const panelPad: StyleProp<ViewStyle> = { paddingHorizontal: SPACE.md, paddingTop: SPACE.md, paddingBottom: SPACE.md, gap: SPACE.md };

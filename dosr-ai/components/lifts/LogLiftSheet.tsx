@@ -17,7 +17,7 @@ import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE } from '../../lib/theme';
 import { Icon } from '../Icon';
 import { DatePickerField } from '../DatePickerField';
 import { Bounce } from '../Bounce';
@@ -107,20 +107,20 @@ function CustomExerciseSheet({
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 20 }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <View
             style={{
               backgroundColor: colors.surface,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
+              borderTopLeftRadius: RADIUS.sheet,
+              borderTopRightRadius: RADIUS.sheet,
               borderWidth: 1,
               borderColor: colors.border,
               maxHeight: '85%',
             }}
           >
             <ScrollView
-              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}
               keyboardShouldPersistTaps="handled"
             >
               <View
@@ -130,7 +130,7 @@ function CustomExerciseSheet({
                   borderRadius: 2,
                   backgroundColor: colors.border,
                   alignSelf: 'center',
-                  marginBottom: 16,
+                  marginBottom: SPACE.lg,
                 }}
               />
               <View
@@ -138,13 +138,13 @@ function CustomExerciseSheet({
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'flex-start',
-                  marginBottom: 18,
+                  marginBottom: SPACE.lg,
                 }}
               >
                 <View>
                   <Text
                     style={{
-                      fontSize: 11,
+                      fontSize: SIZE.xs,
                       color: colors.mutedHi,
                       fontWeight: '600',
                       fontFamily: fonts.semibold,
@@ -156,7 +156,7 @@ function CustomExerciseSheet({
                   </Text>
                   <Text
                     style={{
-                      fontSize: 22,
+                      fontSize: SIZE.xl,
                       fontWeight: '800',
                       color: colors.white,
                       fontFamily: fonts.extrabold,
@@ -174,7 +174,7 @@ function CustomExerciseSheet({
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 9,
+                    borderRadius: RADIUS.md,
                     width: 36,
                     height: 36,
                     alignItems: 'center',
@@ -185,7 +185,7 @@ function CustomExerciseSheet({
                 </Pressable>
               </View>
 
-              <View style={{ marginBottom: 14 }}>
+              <View style={{ marginBottom: SPACE.lg }}>
                 <Text style={labelStyle}>Exercise name</Text>
                 <AppTextInput
                   maxLength={80}
@@ -198,20 +198,20 @@ function CustomExerciseSheet({
                     backgroundColor: colors.bg,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 10,
-                    paddingVertical: 11,
-                    paddingHorizontal: 13,
+                    borderRadius: RADIUS.md,
+                    paddingVertical: SPACE.md,
+                    paddingHorizontal: SPACE.md,
                     color: colors.white,
-                    fontSize: 13.5,
+                    fontSize: SIZE.sm,
                     fontFamily: fonts.medium,
                     fontWeight: '500',
                   }}
                 />
               </View>
 
-              <View style={{ marginBottom: 14 }}>
+              <View style={{ marginBottom: SPACE.lg }}>
                 <Text style={labelStyle}>Muscle group</Text>
-                <View style={{ flexDirection: 'row', gap: 5, flexWrap: 'wrap' }}>
+                <View style={{ flexDirection: 'row', gap: 5 /* own geometry: tight chip row */, flexWrap: 'wrap' }}>
                   {MUSCLES.map((m) => {
                     const sel = muscle === m;
                     return (
@@ -223,14 +223,14 @@ function CustomExerciseSheet({
                           backgroundColor: sel ? colors.emDim : colors.card,
                           borderWidth: 1,
                           borderColor: sel ? colors.emLine : colors.border,
-                          borderRadius: 8,
-                          paddingVertical: 9,
-                          paddingHorizontal: 12,
+                          borderRadius: RADIUS.sm,
+                          paddingVertical: SPACE.sm,
+                          paddingHorizontal: SPACE.md,
                         }}
                       >
                         <Text
                           style={{
-                            fontSize: 11.5,
+                            fontSize: SIZE.xs,
                             fontWeight: '700',
                             fontFamily: fonts.bold,
                             color: sel ? colors.em : colors.text,
@@ -244,9 +244,9 @@ function CustomExerciseSheet({
                 </View>
               </View>
 
-              <View style={{ marginBottom: 18 }}>
+              <View style={{ marginBottom: SPACE.lg }}>
                 <Text style={labelStyle}>Equipment</Text>
-                <View style={{ flexDirection: 'row', gap: 5 }}>
+                <View style={{ flexDirection: 'row', gap: 5 /* own geometry: five equal buttons across */ }}>
                   {EQUIPS.map((eq) => {
                     const sel = equip === eq.id;
                     return (
@@ -259,15 +259,15 @@ function CustomExerciseSheet({
                           backgroundColor: sel ? colors.emDim : colors.card,
                           borderWidth: 1,
                           borderColor: sel ? colors.emLine : colors.border,
-                          borderRadius: 8,
-                          paddingVertical: 10,
+                          borderRadius: RADIUS.sm,
+                          paddingVertical: SPACE.md,
                           paddingHorizontal: 2,
                           alignItems: 'center',
                         }}
                       >
                         <Text
                           style={{
-                            fontSize: 10.5,
+                            fontSize: 10.5, // own geometry: five equal buttons across ("Bodyweight")
                             fontWeight: '700',
                             fontFamily: fonts.bold,
                             color: sel ? colors.em : colors.text,
@@ -287,19 +287,19 @@ function CustomExerciseSheet({
                 haptic={null}
                 style={{
                   backgroundColor: valid ? colors.em : colors.sub,
-                  paddingVertical: 16,
+                  paddingVertical: SPACE.lg,
                   minHeight: 52,
-                  borderRadius: 11,
+                  borderRadius: RADIUS.md,
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 7,
+                  gap: SPACE.sm,
                 }}
               >
                 {valid && <Icon name="check" size={15} color="#000" strokeWidth={3} />}
                 <Text
                   style={{
-                    fontSize: 15,
+                    fontSize: SIZE.md,
                     fontWeight: '800',
                     fontFamily: fonts.extrabold,
                     color: valid ? '#000' : colors.muted,
@@ -755,18 +755,18 @@ export function LogLiftSheet({
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 4,
+        gap: SPACE.xs,
         backgroundColor: colors.em,
-        borderRadius: 999,
+        borderRadius: RADIUS.pill,
         paddingVertical: 3,
-        paddingHorizontal: 8,
+        paddingHorizontal: SPACE.sm,
       }}
     >
       <Icon name="star" size={10} color="#000" strokeWidth={2.6} />
-      <Text style={{ fontSize: 10, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000' }}>PR pace</Text>
+      <Text style={{ fontSize: 10 /* own geometry: small pill in the loader header */, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000' }}>PR pace</Text>
     </View>
   ) : builderEst > 0 ? (
-    <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>
+    <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>
       est. 1RM {Math.round(toDisplay(builderEst))} {weightUnit}
     </Text>
   ) : null;
@@ -778,7 +778,7 @@ export function LogLiftSheet({
   const stepBtn = {
     width: 52,
     height: 48,
-    borderRadius: 12,
+    borderRadius: RADIUS.md,
     backgroundColor: colors.card,
     ...CARD_DEPTH,
     borderWidth: 1,
@@ -786,19 +786,19 @@ export function LogLiftSheet({
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   };
-  const stepTxt = { fontSize: 22, color: colors.white, fontFamily: fonts.bold, fontWeight: '700' as const };
+  const stepTxt = { fontSize: SIZE.xl, color: colors.white, fontFamily: fonts.bold, fontWeight: '700' as const };
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={showCustom ? () => setShowCustom(false) : dismiss}>
       <SheetRoot>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={dismiss} />
           <Animated.View
             style={[{
               backgroundColor: colors.surface,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
+              borderTopLeftRadius: RADIUS.sheet,
+              borderTopRightRadius: RADIUS.sheet,
               borderWidth: 1,
               borderColor: colors.border,
               maxHeight: '92%',
@@ -807,7 +807,7 @@ export function LogLiftSheet({
             <SheetGrip drag={drag} color={colors.border} />
             <SheetScroll
               drag={drag}
-              contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 20, paddingBottom: 28 }}
+              contentContainerStyle={{ paddingTop: SPACE.sm, paddingHorizontal: 20, paddingBottom: 28 }}
               keyboardShouldPersistTaps="handled"
             >
               <View
@@ -815,13 +815,13 @@ export function LogLiftSheet({
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'flex-start',
-                  marginBottom: 14,
+                  marginBottom: SPACE.md,
                 }}
               >
                 <View style={{ flex: 1 }}>
                   <Text
                     style={{
-                      fontSize: 11,
+                      fontSize: SIZE.xs,
                       color: colors.mutedHi,
                       fontWeight: '600',
                       fontFamily: fonts.semibold,
@@ -833,7 +833,7 @@ export function LogLiftSheet({
                   </Text>
                   <Text
                     style={{
-                      fontSize: 19,
+                      fontSize: SIZE.lg,
                       fontWeight: '800',
                       color: colors.white,
                       fontFamily: fonts.extrabold,
@@ -852,7 +852,7 @@ export function LogLiftSheet({
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 9,
+                    borderRadius: RADIUS.md,
                     width: 36,
                     height: 36,
                     alignItems: 'center',
@@ -865,7 +865,7 @@ export function LogLiftSheet({
 
               {pickerOpen ? (
                 <>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 9 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.sm }}>
                     <Pressable
                       onPress={() => {
                         setPickerOpen(false);
@@ -876,17 +876,17 @@ export function LogLiftSheet({
                         backgroundColor: colors.card,
                         borderWidth: 1,
                         borderColor: colors.border,
-                        borderRadius: 8,
-                        paddingVertical: 12,
-                        paddingHorizontal: 16,
+                        borderRadius: RADIUS.sm,
+                        paddingVertical: SPACE.md,
+                        paddingHorizontal: SPACE.lg,
                         minHeight: 44,
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 6,
+                        gap: SPACE.sm,
                       }}
                     >
                       <Icon name="chevL" size={11} color={colors.mutedHi} />
-                      <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.mutedHi }}>
+                      <Text style={{ fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold, color: colors.mutedHi }}>
                         Back
                       </Text>
                     </Pressable>
@@ -896,12 +896,12 @@ export function LogLiftSheet({
                       onChangeText={setSearch}
                       placeholder="Search exercises, muscle, equipment…"
                       placeholderTextColor={colors.muted}
-                      style={[IS, { flex: 1, paddingVertical: 9 }]}
+                      style={[IS, { flex: 1, paddingVertical: SPACE.sm }]}
                     />
                   </View>
 
                   {/* Equipment filters: an even 3 × 2 grid */}
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 /* own geometry: 3 x 2 grid */, marginBottom: SPACE.md }}>
                     {EQUIP_FILTERS.map((f) => {
                       const sel = equipFilter === f.id;
                       return (
@@ -915,14 +915,14 @@ export function LogLiftSheet({
                             backgroundColor: sel ? colors.em : colors.card,
                             borderWidth: 1,
                             borderColor: sel ? colors.em : colors.border,
-                            borderRadius: 8,
+                            borderRadius: RADIUS.sm,
                             alignItems: 'center',
                             justifyContent: 'center',
                           }}
                         >
                           <Text
                             style={{
-                              fontSize: 12.5,
+                              fontSize: SIZE.sm,
                               fontWeight: '700',
                               fontFamily: fonts.bold,
                               color: sel ? '#000' : colors.mutedHi,
@@ -937,12 +937,12 @@ export function LogLiftSheet({
 
                   {/* Recent: the lifts you actually do, first */}
                   {recent.length > 0 && (
-                    <View style={{ marginBottom: 12 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 7 }}>
+                    <View style={{ marginBottom: SPACE.md }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, marginBottom: SPACE.sm }}>
                         <Icon name="clock" size={11} color={colors.em} strokeWidth={2.4} />
                         <Text style={[LS, { color: colors.em, marginBottom: 0 }]}>Recent</Text>
                       </View>
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 /* own geometry: 2-column grid */ }}>
                         {recent.map(({ ex, last }, i) => {
                           const t = topSet(last);
                           return (
@@ -957,16 +957,16 @@ export function LogLiftSheet({
                                 ...CARD_DEPTH,
                                 borderWidth: 1,
                                 borderColor: i === 0 && !search && equipFilter === 'all' ? colors.emLine : colors.border,
-                                borderRadius: 12,
-                                paddingVertical: 10,
-                                paddingHorizontal: 11,
+                                borderRadius: RADIUS.md,
+                                paddingVertical: SPACE.md,
+                                paddingHorizontal: SPACE.md,
                                 justifyContent: 'space-between',
-                                gap: 6,
+                                gap: SPACE.sm,
                               }}
                             >
                               <Text
                                 numberOfLines={2}
-                                style={{ fontSize: 12.5, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}
+                                style={{ fontSize: SIZE.sm, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}
                               >
                                 {ex.l}
                               </Text>
@@ -982,14 +982,14 @@ export function LogLiftSheet({
                                       paddingHorizontal: 6,
                                     }}
                                   >
-                                    <Text style={{ fontSize: 11, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>
+                                    <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>
                                       {fmtSet(t)}
                                     </Text>
                                   </View>
                                 ) : (
                                   <View />
                                 )}
-                                <Text style={{ fontSize: 9.5, fontFamily: fonts.mono, color: colors.mutedHi }}>
+                                <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>
                                   {ago(last.date)}
                                 </Text>
                               </View>
@@ -1003,7 +1003,7 @@ export function LogLiftSheet({
                   <Text style={LS}>
                     {equipFilter === 'all' ? 'All exercises' : EQUIP_FILTERS.find((f) => f.id === equipFilter)?.l}
                   </Text>
-                  <View style={{ gap: 5 }}>
+                  <View style={{ gap: SPACE.xs }}>
                     <Pressable
                       onPress={() => setShowCustom(true)}
                       style={{
@@ -1011,18 +1011,18 @@ export function LogLiftSheet({
                         borderWidth: 1,
                         borderColor: colors.emLine,
                         borderStyle: 'dashed',
-                        borderRadius: 9,
-                        paddingVertical: 12,
-                        paddingHorizontal: 16,
+                        borderRadius: RADIUS.md,
+                        paddingVertical: SPACE.md,
+                        paddingHorizontal: SPACE.lg,
                         minHeight: 44,
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 6,
+                        gap: SPACE.sm,
                       }}
                     >
                       <Icon name="plus" size={13} color={colors.em} strokeWidth={2.5} />
-                      <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                      <Text style={{ fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
                         Add custom exercise
                       </Text>
                     </Pressable>
@@ -1037,21 +1037,21 @@ export function LogLiftSheet({
                             backgroundColor: colors.card,
                             borderWidth: 1,
                             borderColor: isSel ? colors.emLine : colors.border,
-                            borderRadius: 9,
-                            paddingVertical: 9,
-                            paddingHorizontal: 11,
+                            borderRadius: RADIUS.md,
+                            paddingVertical: SPACE.sm,
+                            paddingHorizontal: SPACE.md,
                             minHeight: 44,
                             flexDirection: 'row',
                             justifyContent: 'space-between',
                             alignItems: 'center',
-                            gap: 8,
+                            gap: SPACE.sm,
                           }}
                         >
                           <View style={{ flex: 1 }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                               <Text
                                 style={{
-                                  fontSize: 12,
+                                  fontSize: SIZE.sm,
                                   color: colors.white,
                                   fontWeight: '700',
                                   fontFamily: fonts.bold,
@@ -1073,7 +1073,7 @@ export function LogLiftSheet({
                                 >
                                   <Text
                                     style={{
-                                      fontSize: 8,
+                                      fontSize: 8, // own geometry: tiny CUSTOM badge
                                       color: colors.violet,
                                       fontWeight: '700',
                                       fontFamily: fonts.bold,
@@ -1087,7 +1087,7 @@ export function LogLiftSheet({
                             </View>
                             <Text
                               style={{
-                                fontSize: 10,
+                                fontSize: SIZE.xs,
                                 color: colors.mutedHi,
                                 fontFamily: fonts.mono,
                                 marginTop: 1,
@@ -1098,7 +1098,7 @@ export function LogLiftSheet({
                             </Text>
                           </View>
                           {n > 0 && (
-                            <Text style={{ fontSize: 9.5, color: colors.em, fontFamily: fonts.mono, fontWeight: '700' }}>
+                            <Text style={{ fontSize: SIZE.xs, color: colors.em, fontFamily: fonts.mono, fontWeight: '700' }}>
                               {n}× logged
                             </Text>
                           )}
@@ -1109,10 +1109,10 @@ export function LogLiftSheet({
                     {filteredExercises.length === 0 && (
                       <Text
                         style={{
-                          fontSize: 11,
+                          fontSize: SIZE.xs,
                           color: colors.mutedHi,
                           textAlign: 'center',
-                          paddingVertical: 24,
+                          paddingVertical: SPACE.xl,
                           fontFamily: fonts.regular,
                         }}
                       >
@@ -1122,19 +1122,19 @@ export function LogLiftSheet({
                   </View>
                 </>
               ) : (
-                <View style={{ gap: 12 }}>
+                <View style={{ gap: SPACE.md }}>
                   <Pressable
                     onPress={() => setPickerOpen(true)}
                     style={{
                       backgroundColor: colors.cardHi,
                       borderWidth: 1,
                       borderColor: colors.border,
-                      borderRadius: 12,
-                      paddingVertical: 11,
-                      paddingHorizontal: 12,
+                      borderRadius: RADIUS.md,
+                      paddingVertical: SPACE.md,
+                      paddingHorizontal: SPACE.md,
                       flexDirection: 'row',
                       alignItems: 'center',
-                      gap: 10,
+                      gap: SPACE.md,
                     }}
                   >
                     <View style={{ flex: 1, minWidth: 0 }}>
@@ -1142,7 +1142,7 @@ export function LogLiftSheet({
                         style={{
                           fontWeight: '800',
                           color: colors.white,
-                          fontSize: 14,
+                          fontSize: SIZE.md,
                           fontFamily: fonts.extrabold,
                           letterSpacing: -0.2,
                         }}
@@ -1150,7 +1150,7 @@ export function LogLiftSheet({
                         {exercise?.l || 'Pick exercise'}
                       </Text>
                       {exercise && (
-                        <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 1 }}>
+                        <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 1 }}>
                           {exercise.muscle} · {LIFT_EQUIP_LABEL[exercise.equip] || exercise.equip}
                         </Text>
                       )}
@@ -1160,13 +1160,13 @@ export function LogLiftSheet({
                         backgroundColor: colors.emDim,
                         borderWidth: 1,
                         borderColor: colors.emLine,
-                        borderRadius: 8,
+                        borderRadius: RADIUS.sm,
                         minHeight: 34,
-                        paddingHorizontal: 12,
+                        paddingHorizontal: SPACE.md,
                         justifyContent: 'center',
                       }}
                     >
-                      <Text style={{ fontSize: 11.5, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                      <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
                         Change
                       </Text>
                     </View>
@@ -1181,7 +1181,7 @@ export function LogLiftSheet({
                       plate-loaded lifts get their loader's own panel (boards
                       6-9); anything else keeps the plain weight card. */}
                   {inPanel ? (
-                    <View style={{ gap: 6 }}>
+                    <View style={{ gap: SPACE.sm }}>
                       {onBar ? (
                         <BarbellLoader
                           unit={unitP}
@@ -1255,7 +1255,7 @@ export function LogLiftSheet({
                           accessibilityRole="button"
                           style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center' }}
                         >
-                          <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>
+                          <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>
                             {onBar || onStack || onHorn
                               ? 'Type the weight instead'
                               : builderWeight > 0 && !canMake(exerciseId, builderWeight)
@@ -1276,10 +1276,10 @@ export function LogLiftSheet({
                         ...CARD_DEPTH,
                         borderWidth: 1,
                         borderColor: colors.border,
-                        borderRadius: 14,
-                        paddingVertical: 12,
-                        paddingHorizontal: 12,
-                        gap: 10,
+                        borderRadius: RADIUS.lg,
+                        paddingVertical: SPACE.md,
+                        paddingHorizontal: SPACE.md,
+                        gap: SPACE.md,
                       }}
                     >
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -1287,11 +1287,11 @@ export function LogLiftSheet({
                         {noteEl}
                       </View>
                       {family && <MachineDrawing family={family} name={exercise?.l ?? ''} />}
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.md }}>
                         <Pressable onPress={() => nudgeWeight(-1)} accessibilityLabel={`${step} ${weightUnit} lighter`} style={stepBtn}>
                           <Text style={stepTxt}>−</Text>
                         </Pressable>
-                        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs }}>
                           <AppTextInput
                             maxLength={8}
                             value={weightText}
@@ -1303,14 +1303,14 @@ export function LogLiftSheet({
                             style={{
                               minWidth: 90,
                               textAlign: 'center',
-                              fontSize: 34,
+                              fontSize: 34, // own geometry: the weight stepper's number
                               fontWeight: '800',
                               fontFamily: fonts.mono,
                               color: colors.white,
                               paddingVertical: 0,
                             }}
                           />
-                          <Text style={{ fontSize: 13, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                          <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
                             {weightUnit}
                           </Text>
                         </View>
@@ -1333,7 +1333,7 @@ export function LogLiftSheet({
                           accessibilityRole="button"
                           style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center' }}
                         >
-                          <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>
+                          <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>
                             {onBar || onStack || onHorn
                               ? 'Type the weight instead'
                               : builderWeight > 0 && !canMake(exerciseId, builderWeight)
@@ -1368,19 +1368,19 @@ export function LogLiftSheet({
                       style={{
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 8,
+                        gap: SPACE.sm,
                         borderWidth: 1,
                         borderColor: colors.border,
                         borderStyle: 'dashed',
-                        borderRadius: 12,
-                        paddingVertical: 8,
-                        paddingLeft: 12,
-                        paddingRight: 8,
+                        borderRadius: RADIUS.md,
+                        paddingVertical: SPACE.sm,
+                        paddingLeft: SPACE.md,
+                        paddingRight: SPACE.sm,
                       }}
                     >
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text style={[LS, { marginBottom: 1 }]}>Last time · {ago(lastTime.date)}</Text>
-                        <Text numberOfLines={1} style={{ fontSize: 11.5, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>
+                        <Text numberOfLines={1} style={{ fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>
                           {lastTime.sets.map(fmtSet).join(' · ')}
                         </Text>
                       </View>
@@ -1388,15 +1388,15 @@ export function LogLiftSheet({
                         onPress={() => load(shown(lastTop.weight), lastTop.reps, lastTop.assist != null ? shown(lastTop.assist) : undefined)}
                         style={{
                           minHeight: 36,
-                          paddingHorizontal: 10,
-                          borderRadius: 8,
+                          paddingHorizontal: 10, // own geometry: buttons share the Last time row
+                          borderRadius: RADIUS.sm,
                           backgroundColor: colors.card,
                           borderWidth: 1,
                           borderColor: colors.border,
                           justifyContent: 'center',
                         }}
                       >
-                        <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
+                        <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
                           {lastTop.assist != null ? `Load −${shown(lastTop.assist)}` : lastTop.weight > 0 ? `Load ${shown(lastTop.weight)}` : `Load ×${lastTop.reps}`}
                         </Text>
                       </Pressable>
@@ -1406,15 +1406,15 @@ export function LogLiftSheet({
                           onPress={() => load(0, lastTop.reps, Math.max(0, shown(lastTop.assist!) - goStep))}
                           style={{
                             minHeight: 36,
-                            paddingHorizontal: 10,
-                            borderRadius: 8,
+                            paddingHorizontal: 10, // own geometry: buttons share the Last time row
+                            borderRadius: RADIUS.sm,
                             backgroundColor: colors.emDim,
                             borderWidth: 1,
                             borderColor: colors.emLine,
                             justifyContent: 'center',
                           }}
                         >
-                          <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>
+                          <Text style={{ fontSize: SIZE.xs, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>
                             Go −{Math.max(0, shown(lastTop.assist!) - goStep)} ↑
                           </Text>
                         </Pressable>
@@ -1423,15 +1423,15 @@ export function LogLiftSheet({
                           onPress={() => load(Math.round((shown(lastTop.weight) + goStep) * 100) / 100, lastTop.reps)}
                           style={{
                             minHeight: 36,
-                            paddingHorizontal: 10,
-                            borderRadius: 8,
+                            paddingHorizontal: 10, // own geometry: buttons share the Last time row
+                            borderRadius: RADIUS.sm,
                             backgroundColor: colors.emDim,
                             borderWidth: 1,
                             borderColor: colors.emLine,
                             justifyContent: 'center',
                           }}
                         >
-                          <Text style={{ fontSize: 11, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>
+                          <Text style={{ fontSize: SIZE.xs, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>
                             Go {Math.round((shown(lastTop.weight) + goStep) * 100) / 100} ↑
                           </Text>
                         </Pressable>
@@ -1440,9 +1440,9 @@ export function LogLiftSheet({
                   )}
 
                   {/* Reps: label centred above a centred stepper */}
-                  <View style={{ alignItems: 'center', gap: 6 }}>
+                  <View style={{ alignItems: 'center', gap: SPACE.sm }}>
                     <Text style={[LS, { marginBottom: 0 }]}>Reps</Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
                       <Pressable
                         onPress={() => {
                           haptic('tick');
@@ -1457,7 +1457,7 @@ export function LogLiftSheet({
                         style={{
                           width: 84,
                           textAlign: 'center',
-                          fontSize: 34,
+                          fontSize: 34, // own geometry: fixed 84 wide reps number
                           fontWeight: '800',
                           fontFamily: fonts.mono,
                           color: colors.white,
@@ -1485,19 +1485,19 @@ export function LogLiftSheet({
                     disabled={!builderOk}
                     style={{
                       minHeight: 48,
-                      borderRadius: 11,
+                      borderRadius: RADIUS.md,
                       borderWidth: 1.5,
                       borderColor: builderOk ? colors.em : colors.border,
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 6,
+                      gap: SPACE.sm,
                     }}
                   >
                     <Icon name="plus" size={13} color={builderOk ? colors.em : colors.muted} strokeWidth={2.6} />
                     <Text
                       style={{
-                        fontSize: 14,
+                        fontSize: SIZE.md,
                         fontWeight: '800',
                         fontFamily: fonts.extrabold,
                         color: builderOk ? colors.em : colors.muted,
@@ -1514,7 +1514,7 @@ export function LogLiftSheet({
                   </Pressable>
 
                   {setRows.length > 0 && (
-                    <View style={{ gap: 5 }}>
+                    <View style={{ gap: SPACE.xs }}>
                       {setRows.map((x, i) => (
                         <Pressable
                           key={i}
@@ -1524,22 +1524,22 @@ export function LogLiftSheet({
                           style={{
                             flexDirection: 'row',
                             alignItems: 'center',
-                            gap: 9,
+                            gap: SPACE.sm,
                             minHeight: 42,
                             backgroundColor: editing === i ? colors.emDim : colors.card,
                             ...CARD_DEPTH,
                             borderWidth: 1,
                             borderColor: editing === i ? colors.em : colors.border,
-                            borderRadius: 10,
-                            paddingLeft: 10,
-                            paddingRight: 4,
+                            borderRadius: RADIUS.md,
+                            paddingLeft: SPACE.md,
+                            paddingRight: SPACE.xs,
                           }}
                         >
                           <View
                             style={{
                               width: 22,
                               height: 22,
-                              borderRadius: 11,
+                              borderRadius: RADIUS.pill,
                               backgroundColor: colors.emDim,
                               borderWidth: 1,
                               borderColor: colors.emLine,
@@ -1547,14 +1547,14 @@ export function LogLiftSheet({
                               justifyContent: 'center',
                             }}
                           >
-                            <Text style={{ fontSize: 10, color: colors.em, fontFamily: fonts.mono, fontWeight: '800' }}>
+                            <Text style={{ fontSize: 10 /* own geometry: fixed 22 circle */, color: colors.em, fontFamily: fonts.mono, fontWeight: '800' }}>
                               {i + 1}
                             </Text>
                           </View>
-                          <Text style={{ flex: 1, fontSize: 13, color: colors.white, fontFamily: fonts.mono, fontWeight: '800' }}>
+                          <Text style={{ flex: 1, fontSize: SIZE.sm, color: colors.white, fontFamily: fonts.mono, fontWeight: '800' }}>
                             {x.assist != null ? `−${x.assist} assist` : x.weight > 0 ? x.weight : 'bw'} × {x.reps}
                             {x.assist != null && (
-                              <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>  lifts {x.weight}</Text>
+                              <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>  lifts {x.weight}</Text>
                             )}
                           </Text>
                           {x.pr && (
@@ -1568,7 +1568,7 @@ export function LogLiftSheet({
                                 paddingHorizontal: 5,
                               }}
                             >
-                              <Text style={{ fontSize: 8.5, color: colors.em, fontFamily: fonts.extrabold, fontWeight: '800' }}>PR</Text>
+                              <Text style={{ fontSize: 8.5 /* own geometry: tiny PR badge */, color: colors.em, fontFamily: fonts.extrabold, fontWeight: '800' }}>PR</Text>
                             </View>
                           )}
                           <Pressable
@@ -1585,7 +1585,7 @@ export function LogLiftSheet({
                   )}
 
                   {validSets.length > 0 && (
-                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                    <View style={{ flexDirection: 'row', gap: 6 /* own geometry: three tiles across */ }}>
                       {[
                         { l: '1RM est.', v: `${Math.round(toDisplay(previewBest))} ${weightUnit}`, c: colors.em },
                         { l: 'Volume', v: `${Math.round(toDisplay(previewVol))} ${weightUnit}`, c: colors.white },
@@ -1598,15 +1598,15 @@ export function LogLiftSheet({
                             backgroundColor: colors.card,
                             borderWidth: 1,
                             borderColor: colors.border,
-                            borderRadius: 9,
-                            paddingVertical: 9,
-                            paddingHorizontal: 10,
+                            borderRadius: RADIUS.md,
+                            paddingVertical: SPACE.sm,
+                            paddingHorizontal: SPACE.sm,
                             alignItems: 'center',
                           }}
                         >
                           <Text
                             style={{
-                              fontSize: 9,
+                              fontSize: SIZE.xs,
                               color: colors.mutedHi,
                               fontWeight: '700',
                               fontFamily: fonts.bold,
@@ -1616,7 +1616,7 @@ export function LogLiftSheet({
                           >
                             {t.l}
                           </Text>
-                          <Text style={{ fontSize: 14, color: t.c, fontWeight: '800', fontFamily: fonts.mono, marginTop: 3 }}>
+                          <Text style={{ fontSize: 14 /* own geometry: three tiles across, "12,345 lb" has to fit */, color: t.c, fontWeight: '800', fontFamily: fonts.mono, marginTop: 3 }}>
                             {t.v}
                           </Text>
                         </View>
@@ -1645,16 +1645,16 @@ export function LogLiftSheet({
                       backgroundColor: canSave ? colors.em : colors.card,
                       borderWidth: canSave ? 0 : 1,
                       borderColor: colors.border,
-                      paddingVertical: 16,
+                      paddingVertical: SPACE.lg,
                       minHeight: 52,
-                      borderRadius: 11,
+                      borderRadius: RADIUS.md,
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
                   >
                     <Text
                       style={{
-                        fontSize: 15,
+                        fontSize: SIZE.md,
                         fontWeight: '800',
                         fontFamily: fonts.extrabold,
                         color: canSave ? '#000' : colors.mutedHi,
@@ -1671,9 +1671,9 @@ export function LogLiftSheet({
                       onPress={onDelete}
                       hitSlop={8}
                       accessibilityRole="button"
-                      style={{ alignSelf: 'center', minHeight: 36, paddingHorizontal: 14, justifyContent: 'center' }}
+                      style={{ alignSelf: 'center', minHeight: 36, paddingHorizontal: SPACE.md, justifyContent: 'center' }}
                     >
-                      <Text style={{ fontSize: 12, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>Delete session</Text>
+                      <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>Delete session</Text>
                     </Pressable>
                   )}
                 </View>

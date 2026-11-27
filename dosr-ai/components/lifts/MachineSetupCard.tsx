@@ -9,7 +9,7 @@ import { Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import type { LoaderKind, MachineSetup, SetupField } from '../../lib/liftLoaders';
 import { MiniSegment } from './LoaderPanel';
@@ -46,7 +46,7 @@ export function MachineSetupCard({
   const { colors } = useTheme();
   const settings = setup?.settings ?? {};
   const [editing, setEditing] = useState(false);
-  const kicker = { fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' as const, letterSpacing: 1, textTransform: 'uppercase' as const };
+  const kicker = { fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' as const, letterSpacing: 1, textTransform: 'uppercase' as const };
   const set = (key: string, v: number | string) => {
     haptic('tick');
     onSettings({ ...settings, [key]: v });
@@ -59,17 +59,17 @@ export function MachineSetupCard({
         ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 12,
-        paddingVertical: 10,
-        paddingHorizontal: 12,
-        gap: 8,
+        borderRadius: RADIUS.lg,
+        paddingVertical: SPACE.md,
+        paddingHorizontal: SPACE.md,
+        gap: SPACE.sm,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <Text style={kicker}>{title}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.md }}>
+        <Text style={[kicker, { flexShrink: 1 }]}>{title}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
           {!editing && savedLabel(setup?.updatedAt) ? (
-            <Text style={{ fontSize: 9.5, color: colors.emHi, fontFamily: fonts.mono, fontWeight: '700' }}>{savedLabel(setup?.updatedAt)}</Text>
+            <Text style={{ fontSize: SIZE.xs, color: colors.emHi, fontFamily: fonts.mono, fontWeight: '700' }}>{savedLabel(setup?.updatedAt)}</Text>
           ) : null}
           <Pressable
             onPress={() => {
@@ -77,18 +77,18 @@ export function MachineSetupCard({
               setEditing((e) => !e);
             }}
             accessibilityRole="button"
-            style={{ minHeight: 28, paddingHorizontal: 8, borderRadius: 7, borderWidth: 1, borderColor: editing ? colors.emLine : colors.border, backgroundColor: editing ? colors.emDim : 'transparent', justifyContent: 'center' }}
+            style={{ minHeight: 28, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: editing ? colors.emLine : colors.border, backgroundColor: editing ? colors.emDim : 'transparent', justifyContent: 'center' }}
           >
-            <Text style={{ fontSize: 10, fontFamily: fonts.bold, fontWeight: '700', color: editing ? colors.em : colors.mutedHi }}>{editing ? 'Done' : 'Edit'}</Text>
+            <Text style={{ fontSize: 10 /* own geometry: 28 tall pill */, fontFamily: fonts.bold, fontWeight: '700', color: editing ? colors.em : colors.mutedHi }}>{editing ? 'Done' : 'Edit'}</Text>
           </Pressable>
         </View>
       </View>
 
       {editing ? (
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: SPACE.sm }}>
           {fields.map((f) => (
-            <View key={f.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={{ ...kicker, fontSize: 9, width: 64 }} numberOfLines={1}>
+            <View key={f.key} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+              <Text style={{ ...kicker, fontSize: 9 /* own geometry: fixed 64 wide label */, width: 64 }} numberOfLines={1}>
                 {f.label}
               </Text>
               {f.kind === 'choice' ? (
@@ -100,11 +100,11 @@ export function MachineSetupCard({
                   />
                 </View>
               ) : (
-                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                   {[-1, 1].map((d, i) => (
                     <React.Fragment key={d}>
                       {i === 1 && (
-                        <Text style={{ minWidth: 28, textAlign: 'center', fontSize: 15, fontFamily: fonts.mono, fontWeight: '800', color: settings[f.key] != null ? colors.white : colors.muted }}>
+                        <Text style={{ minWidth: 28, textAlign: 'center', fontSize: SIZE.md, fontFamily: fonts.mono, fontWeight: '800', color: settings[f.key] != null ? colors.white : colors.muted }}>
                           {settings[f.key] ?? '–'}
                         </Text>
                       )}
@@ -115,9 +115,9 @@ export function MachineSetupCard({
                           set(f.key, next);
                         }}
                         accessibilityLabel={`${f.label} ${d > 0 ? 'up' : 'down'}`}
-                        style={{ width: 36, height: 32, borderRadius: 8, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+                        style={{ width: 36, height: 32, borderRadius: RADIUS.sm, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
                       >
-                        <Text style={{ fontSize: 16, color: colors.white, fontFamily: fonts.bold, fontWeight: '700' }}>{d > 0 ? '+' : '−'}</Text>
+                        <Text style={{ fontSize: 16 /* own geometry: fixed 36x32 stepper */, color: colors.white, fontFamily: fonts.bold, fontWeight: '700' }}>{d > 0 ? '+' : '−'}</Text>
                       </Pressable>
                     </React.Fragment>
                   ))}
@@ -127,13 +127,13 @@ export function MachineSetupCard({
           ))}
         </View>
       ) : (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 /* own geometry: tight chip row */ }}>
           {fields.map((f) => {
             const v = settings[f.key];
             return (
-              <View key={f.key} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 6, paddingVertical: 3, paddingHorizontal: 7 }}>
-                <Text style={{ fontSize: 9, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase' }}>{f.label}</Text>
-                <Text style={{ fontSize: 11, fontFamily: fonts.mono, fontWeight: '800', color: v != null ? colors.white : colors.muted }}>{v != null ? String(v) : '–'}</Text>
+              <View key={f.key} style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.sm, paddingVertical: 3, paddingHorizontal: SPACE.sm }}>
+                <Text style={{ fontSize: 9 /* own geometry: tiny chip */, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase' }}>{f.label}</Text>
+                <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, fontWeight: '800', color: v != null ? colors.white : colors.muted }}>{v != null ? String(v) : '–'}</Text>
               </View>
             );
           })}
@@ -141,8 +141,8 @@ export function MachineSetupCard({
       )}
 
       {showType && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8 }}>
-          <Text style={{ ...kicker, fontSize: 9, flexShrink: 1 }}>At your gym it&apos;s</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: SPACE.sm }}>
+          <Text style={{ ...kicker, fontSize: 9 /* own geometry: shares a row with the type segment */, flexShrink: 1 }}>At your gym it&apos;s</Text>
           <MiniSegment options={TYPES} value={loader} onChange={onLoader} />
         </View>
       )}

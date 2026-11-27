@@ -11,7 +11,7 @@ import { Text, View } from 'react-native';
 import Animated, { Keyframe, Easing } from 'react-native-reanimated';
 import Svg, { Rect } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { fonts, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { HORN_ROOM, PLATES, plateFits, plateSpec, type PlateUnit } from '../../lib/plates';
 import type { LoadedPlate } from './BarbellLoader';
@@ -106,8 +106,8 @@ export function HornLoader({
       {drawing}
 
       <PanelDivider />
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingTop: 10 }}>
-        <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.md, paddingTop: SPACE.md }}>
+        <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>
           Each horn
         </Text>
         {sorted.length > 0 && <PlateChips label="" weights={sorted.map((p) => fmt(p.w))} newest={newestIdx >= 0 ? newestIdx : undefined} />}
@@ -167,12 +167,12 @@ export function HornLoader({
           );
         })}
         {plates.length === 0 && (
-          <Text style={{ position: 'absolute', bottom: 2, alignSelf: 'center', fontSize: 10, fontFamily: fonts.mono, fontWeight: '700', color: colors.muted }}>
+          <Text style={{ position: 'absolute', bottom: 2, alignSelf: 'center', fontSize: 10 /* own geometry: sits inside the drawing */, fontFamily: fonts.mono, fontWeight: '700', color: colors.muted }}>
             tap a plate: one goes on each horn
           </Text>
         )}
         {full && (
-          <Text style={{ position: 'absolute', bottom: 0, alignSelf: 'center', fontSize: 10, fontFamily: fonts.mono, fontWeight: '700', color: colors.mutedHi }}>
+          <Text style={{ position: 'absolute', bottom: 0, alignSelf: 'center', fontSize: 10 /* own geometry: sits inside the drawing */, fontFamily: fonts.mono, fontWeight: '700', color: colors.mutedHi }}>
             horn full
           </Text>
         )}

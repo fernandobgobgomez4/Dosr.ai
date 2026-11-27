@@ -10,7 +10,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { endRest, fmtClock, nudgeRest, secondsLeft, useRest } from '../../lib/restTimer';
 import { useGym } from '../../lib/gymSession';
@@ -44,14 +44,14 @@ export function RestPill({ floating = false }: { floating?: boolean }) {
   const small = {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: RADIUS.pill,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.bg,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   };
-  const smallTxt = { fontFamily: fonts.mono, fontSize: 11, fontWeight: '700' as const, color: colors.text };
+  const smallTxt = { fontFamily: fonts.mono, fontSize: SIZE.xs, fontWeight: '700' as const, color: colors.text };
 
   const pill = (
     <View
@@ -60,11 +60,11 @@ export function RestPill({ floating = false }: { floating?: boolean }) {
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 6,
+        gap: 6, // own geometry: fixed-height pill, three 44 buttons share the row
         height: floating ? 60 : 56,
-        paddingLeft: 10,
+        paddingLeft: 10, // own geometry: fixed-height pill
         paddingRight: 8,
-        borderRadius: 30,
+        borderRadius: RADIUS.pill,
         backgroundColor: over ? colors.redDim : colors.card,
         borderWidth: 1,
         borderColor: line,
@@ -87,11 +87,11 @@ export function RestPill({ floating = false }: { floating?: boolean }) {
           strokeDashoffset={CIRC * (1 - done)}
         />
       </Svg>
-      <View style={{ flex: 1, paddingLeft: 4, gap: 1 }}>
+      <View style={{ flex: 1, paddingLeft: SPACE.xs, gap: 1 }}>
         <Text
           style={{
             fontFamily: fonts.mono,
-            fontSize: 20,
+            fontSize: 20, // own geometry: fixed-height pill
             fontWeight: '800',
             lineHeight: 22,
             color: over ? colors.red : colors.text,
@@ -100,7 +100,7 @@ export function RestPill({ floating = false }: { floating?: boolean }) {
         >
           {fmtClock(left)}
         </Text>
-        <Text numberOfLines={1} style={{ fontFamily: over ? fonts.bold : fonts.regular, fontSize: 10.5, color: over ? colors.red : colors.mutedHi }}>
+        <Text numberOfLines={1} style={{ fontFamily: over ? fonts.bold : fonts.regular, fontSize: 10.5 /* own geometry: fixed-height pill */, color: over ? colors.red : colors.mutedHi }}>
           {over ? `Go · ${rest.liftName} set ${rest.nextSet}` : `${rest.liftName} · set ${rest.nextSet} next`}
         </Text>
       </View>

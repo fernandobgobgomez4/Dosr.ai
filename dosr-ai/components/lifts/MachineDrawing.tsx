@@ -6,7 +6,7 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { fonts, SIZE, SPACE } from '../../lib/theme';
 import { MACHINE_DRAWINGS } from '../../lib/machineDrawings';
 import type { MachineFamily } from '../../lib/liftLoaders';
 
@@ -19,7 +19,7 @@ export function MachineDrawing({ family, name, caption = true }: { family: Machi
     d.svg.replace(/__ACCENT__/g, colors.em).replace(/__LIT__/g, `${colors.em}8c`) +
     '</svg>';
   return (
-    <View style={{ gap: 4 }}>
+    <View style={{ gap: SPACE.xs }}>
       <View
         accessible
         accessibilityRole="image"
@@ -29,7 +29,7 @@ export function MachineDrawing({ family, name, caption = true }: { family: Machi
         <SvgXml xml={xml} width="100%" height="100%" />
       </View>
       {caption && (
-        <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center' }}>
+        <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center' }}>
           {d.how}
         </Text>
       )}

@@ -12,7 +12,7 @@ import { Pressable } from '../Pressable';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import type { PlateUnit } from '../../lib/plates';
 import { LoaderPanel, PanelDivider } from './LoaderPanel';
@@ -109,7 +109,7 @@ function StackPlate({ index, on, isPin, label, accent, accentHi, h, pitch }: {
         <View style={{ position: 'absolute', left: 54, right: -26, top: h / 2 - 2, height: 4, borderRadius: 2, backgroundColor: '#d4d4d8' }} />
       )}
       {isPin && (
-        <View style={{ position: 'absolute', right: -34, top: h / 2 - 8, width: 16, height: 16, borderRadius: 8, backgroundColor: accent, borderWidth: 2, borderColor: '#ffffff' }} />
+        <View style={{ position: 'absolute', right: -34, top: h / 2 - 8, width: 16, height: 16, borderRadius: RADIUS.pill, backgroundColor: accent, borderWidth: 2, borderColor: '#ffffff' }} />
       )}
     </Animated.View>
   );
@@ -164,7 +164,7 @@ export function StackLoader({
       style={{
         flex: 1,
         minHeight: 34,
-        borderRadius: 8,
+        borderRadius: RADIUS.sm,
         borderWidth: 1,
         borderColor: sel ? colors.emLine : colors.border,
         backgroundColor: sel ? colors.emDim : colors.card,
@@ -172,10 +172,10 @@ export function StackLoader({
         justifyContent: 'center',
       }}
     >
-      <Text style={{ fontSize: 11, fontFamily: fonts.mono, fontWeight: '800', color: sel ? colors.em : colors.mutedHi }}>{label}</Text>
+      <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, fontWeight: '800', color: sel ? colors.em : colors.mutedHi }}>{label}</Text>
     </Pressable>
   );
-  const kicker = { fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' as const, letterSpacing: 1, textTransform: 'uppercase' as const };
+  const kicker = { fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' as const, letterSpacing: 1, textTransform: 'uppercase' as const };
 
   return (
     <LoaderPanel>
@@ -185,7 +185,7 @@ export function StackLoader({
         <PanelDivider />
       </>
     ) : null}
-    <View style={{ flexDirection: 'row', gap: 12, padding: 12 }}>
+    <View style={{ flexDirection: 'row', gap: SPACE.md, padding: SPACE.md }}>
       {/* The stack: drag the pin, or tap a plate */}
       <GestureDetector gesture={drag}>
         <View
@@ -216,33 +216,33 @@ export function StackLoader({
         </View>
       </GestureDetector>
 
-      <View style={{ flex: 1, gap: 10 }}>
+      <View style={{ flex: 1, gap: SPACE.sm }}>
         <View>
           <Text style={kicker}>Pinned at</Text>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 3 }}>
             {/* 307.5 has to fit a 360-wide phone: step down for five characters */}
-            <Text numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1, fontSize: fmt(total).length > 4 ? 26 : 34, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1, fontSize: fmt(total).length > 4 ? 26 : 34 /* own geometry: has to fit beside the 170 wide stack */, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>
               {fmt(total)}
             </Text>
-            <Text style={{ fontSize: 12, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit}</Text>
+            <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit}</Text>
           </View>
-          <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono }}>
+          <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono }}>
             plate {pin} of {count}
           </Text>
-          {note ? <View style={{ marginTop: 6, alignItems: 'flex-start' }}>{note}</View> : null}
+          {note ? <View style={{ marginTop: SPACE.sm, alignItems: 'flex-start' }}>{note}</View> : null}
         </View>
-        <View style={{ gap: 5 }}>
+        <View style={{ gap: SPACE.xs }}>
           <Text style={kicker}>Add-ons</Text>
-          <View style={{ flexDirection: 'row', gap: 4 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
             {STACK_ADDONS[unit].map((a) => {
               const on = addonHas(unit, addon, a);
               return chip(`+${fmt(a)}`, on, () => onChange({ pin, step, addon: r2(addon + (on ? -a : a)) }));
             })}
           </View>
         </View>
-        <View style={{ gap: 5 }}>
+        <View style={{ gap: SPACE.xs }}>
           <Text style={kicker}>Stack</Text>
-          <View style={{ flexDirection: 'row', gap: 4 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
             {STACK_STEPS[unit].map((s) =>
               chip(`${fmt(s.step)} ${unit}`, s.step === step, () =>
                 onChange({ pin: Math.min(pin, s.count), step: s.step, addon }),
@@ -250,7 +250,7 @@ export function StackLoader({
             )}
           </View>
         </View>
-        <View style={{ flexDirection: 'row', gap: 6, marginTop: 'auto' }}>
+        <View style={{ flexDirection: 'row', gap: 6 /* own geometry: two-up buttons in a ~137 wide column */, marginTop: 'auto' }}>
           {[
             { l: '▲ lighter', d: -1 },
             { l: '▼ heavier', d: 1 },
@@ -259,9 +259,9 @@ export function StackLoader({
               key={b.l}
               onPress={() => setPin(pin + b.d)}
               accessibilityRole="button"
-              style={{ flex: 1, minHeight: 44, borderRadius: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+              style={{ flex: 1, minHeight: 44, borderRadius: RADIUS.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={{ fontSize: 12.5, fontFamily: fonts.extrabold, fontWeight: '800', color: colors.white }}>{b.l}</Text>
+              <Text style={{ fontSize: 12.5 /* own geometry: two-up buttons in a ~137 wide column */, fontFamily: fonts.extrabold, fontWeight: '800', color: colors.white }}>{b.l}</Text>
             </Pressable>
           ))}
         </View>

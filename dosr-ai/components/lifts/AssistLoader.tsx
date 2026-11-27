@@ -17,7 +17,7 @@ import { Pressable } from '../Pressable';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import type { PlateUnit } from '../../lib/plates';
 import { LoaderHeader, LoaderPanel, PanelDivider } from './LoaderPanel';
@@ -77,7 +77,7 @@ export function AssistLoader({
     .onBegin((e) => runOnJS(fromX)(e.x))
     .onUpdate((e) => runOnJS(fromX)(e.x));
 
-  const kicker = { fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' as const, letterSpacing: 1, textTransform: 'uppercase' as const };
+  const kicker = { fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' as const, letterSpacing: 1, textTransform: 'uppercase' as const };
 
   return (
     <LoaderPanel>
@@ -92,8 +92,8 @@ export function AssistLoader({
         }
         right={
           <>
-            <View style={{ backgroundColor: '#1f1f25', borderWidth: 1, borderColor: '#2e2e36', borderRadius: 7, paddingVertical: 4, paddingHorizontal: 8 }}>
-              <Text style={{ fontSize: 11, fontFamily: fonts.mono, fontWeight: '800', color: '#e4e4e7' }}>
+            <View style={{ backgroundColor: '#1f1f25', borderWidth: 1, borderColor: '#2e2e36', borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
+              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, fontWeight: '800', color: '#e4e4e7' }}>
                 assist −{fmt(assist)} {unit}
               </Text>
             </View>
@@ -105,10 +105,10 @@ export function AssistLoader({
       {drawing ? drawing : <View style={{ height: 10 }} />}
 
       <PanelDivider />
-      <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, gap: 8 }}>
+      <View style={{ paddingHorizontal: SPACE.md, paddingTop: SPACE.sm, paddingBottom: SPACE.md, gap: SPACE.sm }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Text style={kicker}>Counterweight</Text>
-          <Text style={{ fontSize: 9.5, color: colors.emHi, fontFamily: fonts.mono, fontWeight: '700' }}>← less assist = stronger</Text>
+          <Text style={{ fontSize: SIZE.xs, color: colors.emHi, fontFamily: fonts.mono, fontWeight: '700' }}>← less assist = stronger</Text>
         </View>
 
         {/* The stack, laid flat: plate i is lit while it's in play. */}
@@ -120,7 +120,7 @@ export function AssistLoader({
             accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
             onAccessibilityAction={(e) => setN(n + (e.nativeEvent.actionName === 'increment' ? 1 : -1))}
             onLayout={(e: LayoutChangeEvent) => setTrackW(e.nativeEvent.layout.width)}
-            style={{ gap: 4 }}
+            style={{ gap: SPACE.xs }}
           >
             <View style={{ flexDirection: 'row', gap: 2, height: 32 }}>
               {Array.from({ length: count }, (_, i) => {
@@ -143,7 +143,7 @@ export function AssistLoader({
               {Array.from({ length: count }, (_, i) => (
                 <Text
                   key={i}
-                  style={{ flex: 1, textAlign: 'center', fontSize: 8.5, fontFamily: fonts.mono, fontWeight: '700', color: i === n - 1 ? colors.emHi : colors.muted }}
+                  style={{ flex: 1, textAlign: 'center', fontSize: 8.5 /* own geometry: one cell per stack plate */, fontFamily: fonts.mono, fontWeight: '700', color: i === n - 1 ? colors.emHi : colors.muted }}
                 >
                   {i === n - 1 || (i + 1) % 3 === 0 ? fmt((i + 1) * step) : ''}
                 </Text>
@@ -152,29 +152,29 @@ export function AssistLoader({
           </View>
         </GestureDetector>
 
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: SPACE.sm }}>
           <Pressable
             onPress={() => setN(n + 1)}
             accessibilityRole="button"
-            style={{ minHeight: 38, paddingHorizontal: 14, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' }}
+            style={{ minHeight: 38, paddingHorizontal: SPACE.md, borderRadius: RADIUS.sm, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' }}
           >
-            <Text style={{ fontSize: 11.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.mutedHi }}>More assist</Text>
+            <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, fontWeight: '700', color: colors.mutedHi }}>More assist</Text>
           </Pressable>
           <Pressable
             onPress={() => setN(n - 1)}
             accessibilityRole="button"
-            style={{ minHeight: 38, paddingHorizontal: 14, borderRadius: 8, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, justifyContent: 'center' }}
+            style={{ minHeight: 38, paddingHorizontal: SPACE.md, borderRadius: RADIUS.sm, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, justifyContent: 'center' }}
           >
-            <Text style={{ fontSize: 11.5, fontFamily: fonts.extrabold, fontWeight: '800', color: colors.emHi }}>Less assist</Text>
+            <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, fontWeight: '800', color: colors.emHi }}>Less assist</Text>
           </Pressable>
         </View>
 
         {/* No body weight on record: ask once, here. */}
         {bodyWeight == null && onBodyWeight && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: SPACE.md }}>
             <View style={{ flex: 1 }}>
               <Text style={kicker}>Your body weight</Text>
-              <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 2 }}>Needed to work out the load. It goes in your Body log too.</Text>
+              <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 2 }}>Needed to work out the load. It goes in your Body log too.</Text>
             </View>
             <AppTextInput
               maxLength={8}
@@ -188,9 +188,9 @@ export function AssistLoader({
               placeholder={unit === 'lb' ? '180' : '82'}
               placeholderTextColor={colors.muted}
               accessibilityLabel={`Body weight in ${unit}`}
-              style={{ width: 76, minHeight: 38, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 9, paddingHorizontal: 10, color: colors.white, fontSize: 14, fontFamily: fonts.mono, fontWeight: '700', textAlign: 'center' }}
+              style={{ width: 76, minHeight: 38, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingHorizontal: 10 /* own geometry: fixed 76 wide field */, color: colors.white, fontSize: 14 /* own geometry: fixed 76 wide field */, fontFamily: fonts.mono, fontWeight: '700', textAlign: 'center' }}
             />
-            <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit}</Text>
+            <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit}</Text>
           </View>
         )}
       </View>

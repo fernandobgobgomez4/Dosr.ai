@@ -26,7 +26,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Line, Rect } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { LoaderHeader, LoaderPanel, MiniSegment, PanelActions, PanelDivider, PlateChips, PlateTiles, panelPad } from './LoaderPanel';
 import {
@@ -235,12 +235,12 @@ export function BarbellLoader({
           {laid.map((p) => plateView(p, 'R'))}
         </Animated.View>
         {plates.length === 0 && (
-          <Text style={{ position: 'absolute', bottom: 4, alignSelf: 'center', fontSize: 10, fontFamily: fonts.mono, fontWeight: '700', color: colors.muted }}>
+          <Text style={{ position: 'absolute', bottom: 4, alignSelf: 'center', fontSize: 10 /* own geometry: sits inside the drawing */, fontFamily: fonts.mono, fontWeight: '700', color: colors.muted }}>
             tap a plate to load it
           </Text>
         )}
         {full && (
-          <Text style={{ position: 'absolute', bottom: 0, alignSelf: 'center', fontSize: 10, fontFamily: fonts.mono, fontWeight: '700', color: colors.mutedHi }}>
+          <Text style={{ position: 'absolute', bottom: 0, alignSelf: 'center', fontSize: 10 /* own geometry: sits inside the drawing */, fontFamily: fonts.mono, fontWeight: '700', color: colors.mutedHi }}>
             sleeve full
           </Text>
         )}
@@ -251,9 +251,9 @@ export function BarbellLoader({
         {/* The bar: the unit's bars, then Custom for whatever your gym has.
             Down here with the controls, so the Custom field opening never
             moves the drawing. */}
-        <View style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>
+        <View style={{ gap: SPACE.sm }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flexWrap: 'wrap' }}>
+            <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>
               Bar
             </Text>
             <MiniSegment
@@ -274,7 +274,7 @@ export function BarbellLoader({
             />
           </View>
           {isCustom && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
               <AppTextInput
                 maxLength={8}
                 value={customText ?? (barOptions.includes(bar) ? '' : fmt(bar))}
@@ -291,17 +291,17 @@ export function BarbellLoader({
                   backgroundColor: colors.bg,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 9,
-                  paddingVertical: 6,
-                  paddingHorizontal: 10,
+                  borderRadius: RADIUS.md,
+                  paddingVertical: SPACE.sm,
+                  paddingHorizontal: 10, // own geometry: fixed 76 wide field
                   color: colors.white,
-                  fontSize: 14,
+                  fontSize: 14, // own geometry: fixed 76 wide field
                   fontFamily: fonts.mono,
                   fontWeight: '700',
                   textAlign: 'center',
                 }}
               />
-              <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit} bar</Text>
+              <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit} bar</Text>
             </View>
           )}
         </View>

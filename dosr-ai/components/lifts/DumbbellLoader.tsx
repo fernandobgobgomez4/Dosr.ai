@@ -18,7 +18,7 @@ import { Pressable } from '../Pressable';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import Svg, { Rect } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import type { PlateUnit } from '../../lib/plates';
 import { LoaderHeader, LoaderPanel, PanelDivider } from './LoaderPanel';
@@ -101,7 +101,7 @@ export function DumbbellLoader({
         {!back && (
           <>
             <View style={{ position: 'absolute', [side === 'L' ? 'right' : 'left']: 2, top: 4, bottom: 4, width: 3, borderRadius: 1.5, backgroundColor: colors.em }} />
-            <Text style={{ fontSize: 10, fontFamily: fonts.mono, fontWeight: '800', color: '#a1a1aa' }}>{weight ? fmt(weight) : ''}</Text>
+            <Text style={{ fontSize: 10 /* own geometry: fixed 26 wide dumbbell head */, fontFamily: fonts.mono, fontWeight: '800', color: '#a1a1aa' }}>{weight ? fmt(weight) : ''}</Text>
           </>
         )}
       </View>
@@ -124,7 +124,7 @@ export function DumbbellLoader({
             placeholder="0"
             placeholderTextColor={colors.muted}
             accessibilityLabel={`Dumbbell weight in ${unit}, each hand`}
-            style={{ width: Math.max(1, (weight ? fmt(weight) : '0').length) * 23 + 4, fontSize: 36, lineHeight: 42, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, paddingVertical: 0, letterSpacing: -1.2 }}
+            style={{ width: Math.max(1, (weight ? fmt(weight) : '0').length) * 23 + 4, fontSize: 36 /* own geometry: width is 23 per char at this size */, lineHeight: 42, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, paddingVertical: 0, letterSpacing: -1.2 }}
           />
         }
         unit={unit}
@@ -156,7 +156,7 @@ export function DumbbellLoader({
         horizontal
         showsHorizontalScrollIndicator={false}
         onLayout={(e) => setRackW(e.nativeEvent.layout.width)}
-        contentContainerStyle={{ gap: SLOT_GAP, padding: 10 }}
+        contentContainerStyle={{ gap: SLOT_GAP, padding: SPACE.md }}
         snapToInterval={SLOT_W + SLOT_GAP}
         decelerationRate="fast"
       >
@@ -175,13 +175,13 @@ export function DumbbellLoader({
               style={{
                 width: SLOT_W,
                 height: 66,
-                borderRadius: 9,
+                borderRadius: RADIUS.md,
                 backgroundColor: sel ? colors.emDim : colors.card,
                 borderWidth: 1,
                 borderColor: sel ? colors.em : colors.border,
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 4,
+                gap: SPACE.xs,
               }}
             >
               <View style={{ height: 36, justifyContent: 'center' }}>
@@ -191,7 +191,7 @@ export function DumbbellLoader({
                   <Rect x={24} y={0} width={hw} height={hh} rx={2} fill={sel ? colors.em : '#3a3a44'} />
                 </Svg>
               </View>
-              <Text style={{ fontSize: 10.5, fontFamily: fonts.mono, fontWeight: '800', color: sel ? colors.emHi : colors.mutedHi }}>{fmt(w)}</Text>
+              <Text style={{ fontSize: 10.5 /* own geometry: fixed 46 wide rack slot */, fontFamily: fonts.mono, fontWeight: '800', color: sel ? colors.emHi : colors.mutedHi }}>{fmt(w)}</Text>
             </Pressable>
           );
         })}
