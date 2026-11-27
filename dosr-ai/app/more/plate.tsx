@@ -23,7 +23,8 @@ import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
 import { useWinFeedback } from '../../components/winFeedback';
 import { MACROS, ZERO, dominantMacro, macroOf, timeLabel, useNutrition, type Macro } from '../../lib/nutritionPlan';
-import { fonts } from '../../lib/theme';
+import { fonts, SPACE, SIZE, RADIUS } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 
 const r0 = (n: number) => Math.round(n);
 
@@ -85,12 +86,15 @@ export default function PlateScreen() {
 
   if (!meal) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-        <View style={{ paddingHorizontal: 20, paddingTop: 10 }}>
+      <View style={{ flex: 1, backgroundColor: k.bg }}>
+      <Backdrop />
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+        <View style={{ paddingHorizontal: 20, paddingTop: SPACE.md }}>
           <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
         </View>
         <Text style={{ color: A.muted, ...BOLD, padding: 20 }}>No meals in your plan. Add one in Goals.</Text>
       </SafeAreaView>
+      </View>
     );
   }
 
@@ -103,16 +107,20 @@ export default function PlateScreen() {
   const mealIdx = n.meals.findIndex((x) => x.id === meal.id);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
+    // k.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // Obsidian backdrop sits over it, outside the ScrollView, so it never scrolls with it.
+    <View style={{ flex: 1, backgroundColor: k.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <Animated.View ref={drop.rootRef} style={{ flex: 1 }}>
-        <GestureScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 150, gap: 16 }} showsVerticalScrollIndicator={false} scrollEnabled={!drop.dragging}>
+        <GestureScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 150, gap: SPACE.lg }} showsVerticalScrollIndicator={false} scrollEnabled={!drop.dragging}>
           {/* Header: back · time over the meal name (tap to switch meal) · options */}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
             <Pressable onPress={() => setSheet('meals')} accessibilityRole="button" accessibilityLabel={`${meal.label}. Switch meal`} feel="dim" style={{ alignItems: 'center', gap: 2 }}>
-              <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{subLine}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={{ fontSize: 22, ...BOLD, color: k.white, letterSpacing: -0.6, lineHeight: 24 }}>{meal.label}</Text>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{subLine}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+                <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.6, lineHeight: 24 }}>{meal.label}</Text>
                 <Icon name="chevD" size={16} color={A.muted} strokeWidth={3} />
               </View>
             </Pressable>
@@ -120,17 +128,17 @@ export default function PlateScreen() {
           </View>
 
           {/* The plate */}
-          <Card style={{ paddingTop: 14, paddingHorizontal: 16, paddingBottom: 18, gap: 10 }}>
+          <Card style={{ paddingTop: SPACE.lg, paddingHorizontal: SPACE.lg, paddingBottom: SPACE.lg, gap: SPACE.md }}>
             <View style={{ alignItems: 'center' }}>
               <Animated.View ref={drop.plateRef} style={drop.plateStyle}>
                 <PlateArt target={n.hasTargets ? meal.target : meal.eaten} eaten={meal.eaten} selected={sel} width={326} stickers={stickersOf(meal.items)} />
                 {/* Drop glow: faint while dragging, bright when you're over the plate */}
-                <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 14, right: 14, top: 8, bottom: 26, borderRadius: 999, borderWidth: 2, borderColor: m.color }, drop.ringStyle]} />
+                <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 14, right: 14, top: 8, bottom: 26, borderRadius: RADIUS.pill, borderWidth: 2, borderColor: m.color }, drop.ringStyle]} />
               </Animated.View>
             </View>
 
             {/* One dot per meal: done ones in the accent, this one long and white */}
-            <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 14, marginTop: -4 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: SPACE.md, marginTop: -4 }}>
               {n.meals.map((x, i) => (
                 <Pressable key={x.id} onPress={() => setMealId(x.id)} hitSlop={{ top: 19, bottom: 19, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel={x.label} feel="none">
                   <View style={{ width: i === mealIdx ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === mealIdx ? A.white : x.status === 'done' ? k.accent : k.line }} />
@@ -139,13 +147,13 @@ export default function PlateScreen() {
             </View>
 
             {/* Calories + the three macro tiles; the selected one is outlined in its colour */}
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1.3, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 10, borderRadius: 16, backgroundColor: k.tile }}>
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontSize: 22, ...BOLD, color: k.white, letterSpacing: -0.8, lineHeight: 24 }}>
+            <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
+              <View style={{ flex: 1.3, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 10 /* own geometry: four-up tile row */, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.8, lineHeight: 24 }}>
                   {r0(meal.eaten.cal)}
-                  {n.hasTargets && <Text style={{ fontSize: 12, color: A.muted, letterSpacing: 0, fontFamily: fonts.regular }}> / {r0(meal.target.cal)}</Text>}
+                  {n.hasTargets && <Text style={{ fontSize: 12 /* own geometry: four-up tile */, color: A.muted, letterSpacing: 0, fontFamily: fonts.regular }}> / {r0(meal.target.cal)}</Text>}
                 </Text>
-                <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>calories</Text>
+                <Text style={{ fontSize: 10.5 /* own geometry: four-up tile */, ...BOLD, color: A.muted }}>calories</Text>
               </View>
               {MACROS.map((x) => {
                 const on = x.k === sel;
@@ -159,13 +167,13 @@ export default function PlateScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}
                     accessibilityLabel={n.hasTargets ? `${x.l}, ${r0(meal.eaten[x.k])} of ${r0(meal.target[x.k])} grams` : `${x.l}, ${r0(meal.eaten[x.k])} grams`}
-                    style={{ flex: 1, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 10, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: on ? x.color : 'transparent', opacity: on ? 1 : 0.55 }}
+                    style={{ flex: 1, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 10 /* own geometry: four-up tile row */, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: on ? x.color : 'transparent', opacity: on ? 1 : 0.55 }}
                   >
-                    <Text style={{ fontSize: 16, ...MONO, color: x.color, lineHeight: 20 }}>
+                    <Text style={{ fontSize: 16 /* own geometry: four-up tile, macro grams never shrink */, ...MONO, color: x.color, lineHeight: 20 }}>
                       {r0(meal.eaten[x.k])}
-                      {n.hasTargets && <Text style={{ fontSize: 10.5, color: A.muted, fontFamily: fonts.regular }}>/{r0(meal.target[x.k])}</Text>}
+                      {n.hasTargets && <Text style={{ fontSize: 10.5 /* own geometry: four-up tile */, color: A.muted, fontFamily: fonts.regular }}>/{r0(meal.target[x.k])}</Text>}
                     </Text>
-                    <Text style={{ fontSize: 10.5, ...BOLD, color: on ? A.white : A.muted }}>{x.l}</Text>
+                    <Text style={{ fontSize: 10.5 /* own geometry: four-up tile */, ...BOLD, color: on ? A.white : A.muted }}>{x.l}</Text>
                   </Pressable>
                 );
               })}
@@ -175,13 +183,13 @@ export default function PlateScreen() {
           </Card>
 
           {/* The selected macro's foods */}
-          <Card style={{ paddingVertical: 16, paddingHorizontal: 20, gap: 12 }}>
+          <Card style={{ paddingVertical: SPACE.lg, paddingHorizontal: 20, gap: SPACE.md }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
                 <MacroDot k={sel} size={34} />
                 <View style={{ gap: 1 }}>
-                  <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>{m.l}</Text>
-                  <Text style={{ fontSize: 12, ...MONO, color: m.color }}>
+                  <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>{m.l}</Text>
+                  <Text style={{ fontSize: SIZE.sm, ...MONO, color: m.color }}>
                     {r0(meal.eaten[sel])}
                     {n.hasTargets ? <Text style={{ color: A.muted }}> / {r0(meal.target[sel])} g</Text> : <Text style={{ color: A.muted }}> g</Text>}
                   </Text>
@@ -190,15 +198,15 @@ export default function PlateScreen() {
               {n.hasTargets && <Pill text={gap > 2 ? `${r0(gap)} g to go` : gap < -2 ? `${r0(-gap)} g over` : 'Filled'} color={gap < -2 ? A.red : k.white} />}
             </View>
             {items.length === 0 ? (
-              <Text style={{ fontSize: 12.5, ...BOLD, color: A.muted }}>Nothing here yet. Drag a food onto the plate, or swipe up below.</Text>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Nothing here yet. Drag a food onto the plate, or swipe up below.</Text>
             ) : (
               items.map((i) => (
-                <View key={i.log.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: i.log.id === newest ? m.color : k.line }}>
+                <View key={i.log.id} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: i.log.id === newest ? m.color : k.line }}>
                   <View style={{ flex: 1, gap: 1 }}>
-                    <Text style={{ fontSize: 14, ...BOLD, color: k.white }} numberOfLines={1}>
+                    <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
                       {i.food.name.replace(/\s*\(.*?\)/g, '')}
                     </Text>
-                    <Text style={{ fontSize: 11.5, ...MONO, color: A.muted }} numberOfLines={1}>
+                    <Text style={{ fontSize: 11.5 /* own geometry: one-line amount beside steppers, the cal number must not truncate */, ...MONO, color: A.muted }} numberOfLines={1}>
                       {amountLabel(i.food, i.log.servings)} · {r0(i.t.cal)} cal
                     </Text>
                   </View>
@@ -218,16 +226,16 @@ export default function PlateScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={s === '+' ? `More ${i.food.name}` : `Less ${i.food.name}`}
                       hitSlop={4}
-                      style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}
+                      style={{ width: 34, height: 34, borderRadius: RADIUS.md, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}
                     >
-                      <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>{s}</Text>
+                      <Text style={{ fontSize: 16 /* own geometry: glyph in the 34 px stepper */, ...BOLD, color: k.white }}>{s}</Text>
                     </Pressable>
                   ))}
                 </View>
               ))
             )}
             {meal.items.length > items.length && (
-              <Text style={{ fontSize: 11.5, ...BOLD, color: A.dim }}>
+              <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.dim }}>
                 Also on this plate:{' '}
                 {MACROS.filter((x) => x.k !== sel)
                   .map((x) => ({ x, c: meal.items.filter((i) => i.macro === x.k).length }))
@@ -243,13 +251,13 @@ export default function PlateScreen() {
             clear of the tab bar (11-10, his 11-08 note): it used to sit flush on the bar with no bottom
             edge, so the two read as one shape running into the Home button. */}
         <GestureDetector gesture={swipeUp}>
-          <View style={{ position: 'absolute', left: 12, right: 12, bottom: 10, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: 26, paddingTop: 12, paddingBottom: 14, paddingHorizontal: 16, gap: 12 }}>
+          <View style={{ position: 'absolute', left: 12, right: 12, bottom: 10, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: RADIUS.lg, paddingTop: SPACE.md, paddingBottom: SPACE.lg, paddingHorizontal: SPACE.lg, gap: SPACE.md }}>
             <Pressable onPress={() => setSheet('food')} accessibilityRole="button" accessibilityLabel="Open the food panel" hitSlop={10} feel="none" style={{ alignSelf: 'center' }}>
               <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: k.line }} />
             </Pressable>
             <MacroButtons value={sel} onChange={setSel} />
             <Pressable onPress={() => setSheet('food')} accessibilityRole="button" feel="none">
-              <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>Swipe up · drag a food onto the plate</Text>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>Swipe up · drag a food onto the plate</Text>
             </Pressable>
           </View>
         </GestureDetector>
@@ -296,16 +304,16 @@ export default function PlateScreen() {
                   }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: on ? k.accent : k.line }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: on ? k.accent : k.line }}
                 >
                   <PlateMini target={n.hasTargets ? x.target : x.eaten} dashed={!n.hasTargets && !x.items.length} width={40} />
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>{x.label}</Text>
-                    <Text style={{ fontSize: 11.5, ...MONO, color: A.muted }}>
+                    <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>{x.label}</Text>
+                    <Text style={{ fontSize: SIZE.sm, ...MONO, color: A.muted }}>
                       {timeLabel(x.time)} · {r0(x.eaten.cal)}{n.hasTargets ? ` / ${r0(x.target.cal)}` : ''} cal
                     </Text>
                   </View>
-                  {x.status === 'done' ? <Icon name="check" size={16} color={k.accent} strokeWidth={3} /> : x.status === 'now' ? <Text style={{ fontSize: 11.5, ...BOLD, color: k.accent }}>now</Text> : null}
+                  {x.status === 'done' ? <Icon name="check" size={16} color={k.accent} strokeWidth={3} /> : x.status === 'now' ? <Text style={{ fontSize: 11.5 /* own geometry: status word */, ...BOLD, color: k.accent }}>now</Text> : null}
                 </Pressable>
               );
             })}
@@ -331,10 +339,10 @@ export default function PlateScreen() {
                   o.on();
                 }}
                 accessibilityRole="button"
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 54, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile }}
               >
                 <Icon name={o.icon} size={16} color={'danger' in o ? A.red : k.white} strokeWidth={2.4} />
-                <Text style={{ fontSize: 14, ...BOLD, color: 'danger' in o ? A.red : k.white }}>{o.l}</Text>
+                <Text style={{ fontSize: SIZE.md, ...BOLD, color: 'danger' in o ? A.red : k.white }}>{o.l}</Text>
               </Pressable>
             ))}
           </Sheet>
@@ -343,5 +351,6 @@ export default function PlateScreen() {
         {drop.ghost}
       </Animated.View>
     </SafeAreaView>
+    </View>
   );
 }

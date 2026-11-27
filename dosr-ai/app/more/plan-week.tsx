@@ -32,7 +32,8 @@ import { mealTargets, mealsForDay, timeLabel, useNutrition, type PlanMeal, type 
 import { useKitchen, type Planned, type PlannedEntry, type Recipe } from '../../lib/kitchen';
 import { portionMult, type Food } from '../../lib/foods';
 import { aiFail, fromPlanned, planDays, sizedLabel, sumSized, toPlanned, type Sized, type WeekDay } from '../../lib/nutritionAi';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS, SPACE, SIZE } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 
 import { AppTextInput } from '../../components/Input';
 // ── Small bits the kit doesn't have (the canvas's own glyphs) ────────────────
@@ -62,8 +63,8 @@ const Mic = ({ color }: { color: string }) => (
 function ProTag() {
   const k = useKit();
   return (
-    <View style={{ height: 30, paddingHorizontal: 10, borderRadius: 10, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontSize: 11.5, ...BOLD, color: k.onAccent }}>Pro</Text>
+    <View style={{ height: 30, paddingHorizontal: 10 /* own geometry: Pro pill */, borderRadius: RADIUS.md, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontSize: 11.5 /* own geometry: Pro pill */, ...BOLD, color: k.onAccent }}>Pro</Text>
     </View>
   );
 }
@@ -304,11 +305,13 @@ export default function PlanWeekScreen() {
     const first = days[0];
 
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: 8, paddingBottom: 230, gap: 12 }}>
+      <View style={{ flex: 1, backgroundColor: k.bg }}>
+      <Backdrop />
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: SPACE.sm, paddingBottom: 230, gap: SPACE.md }}>
           <HeaderRow title="Your week" sub={`${range} · ${sub}`} onBack={() => setProposal(null)} />
 
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             <StatTile value={fmtCal(avg)} unit="avg" label={highIdx >= 0 ? `${dayShort(days[highIdx].date)} runs higher on purpose` : 'same every day'} />
             <StatTile value={`+${grocery}`} label="grocery items" color={k.accent} />
             <StatTile value={prepMin ? String(prepMin) : '—'} unit={prepMin ? 'min' : undefined} label={`${prepName} prep`} />
@@ -335,19 +338,19 @@ export default function PlanWeekScreen() {
             const regular = d.meals.filter((m) => m.kind === 'regular');
             const last = regular[regular.length - 1]?.id;
             return (
-              <View key={d.date} style={{ backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: 22, paddingTop: 14, paddingHorizontal: 14, paddingBottom: 12, gap: 10 }}>
+              <View key={d.date} style={{ backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: RADIUS.lg, paddingTop: SPACE.lg, paddingHorizontal: 14 /* own geometry: room for the meal tiles row */, paddingBottom: SPACE.md, gap: SPACE.md }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-                    <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: k.tile, alignItems: 'center', justifyContent: 'center' }}>
-                      <Text style={{ fontSize: 9.5, ...BOLD, color: A.muted }}>{dayShort(d.date).toUpperCase()}</Text>
-                      <Text style={{ fontSize: 15, ...BOLD, color: k.white, lineHeight: 16 }}>{dayNum(d.date)}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, flex: 1 }}>
+                    <View style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: k.tile, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ fontSize: 9.5 /* own geometry: 40 px day badge */, ...BOLD, color: A.muted }}>{dayShort(d.date).toUpperCase()}</Text>
+                      <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white, lineHeight: 16 }}>{dayNum(d.date)}</Text>
                     </View>
                     <View style={{ gap: 1, flex: 1 }}>
-                      <Text style={{ fontSize: 15, ...BOLD, color: k.white }}>
+                      <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>
                         {fmtCal(dayCal(d))}
-                        <Text style={{ fontSize: 12, color: A.muted, fontFamily: fonts.regular }}> cal</Text>
+                        <Text style={{ fontSize: SIZE.sm, color: A.muted, fontFamily: fonts.regular }}> cal</Text>
                       </Text>
-                      <Text style={{ fontSize: 11.5, ...BOLD, color: line.color }} numberOfLines={1}>{line.text}</Text>
+                      <Text style={{ fontSize: SIZE.xs, ...BOLD, color: line.color }} numberOfLines={1}>{line.text}</Text>
                     </View>
                   </View>
                   <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -368,17 +371,17 @@ export default function PlanWeekScreen() {
                     const bordered = isOut || m.kind === 'pre' || m.kind === 'post' || recipe || (m.id === last && m.id !== d.eatOut && !isOut && false);
                     const names = isOut ? `Eating out · aim ~${fmtCal(m.target.cal)}` : xs.length ? xs.map(sizedLabel).join(', ') : 'Nothing picked';
                     return (
-                      <View key={m.id} style={{ flex: 1, minWidth: 0, paddingVertical: 8, paddingHorizontal: 9, borderRadius: 11, backgroundColor: k.tile, borderWidth: 2, borderColor: bordered ? color : k.line2, gap: 1 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                      <View key={m.id} style={{ flex: 1, minWidth: 0, paddingVertical: SPACE.sm, paddingHorizontal: 9 /* own geometry: multi-up meal tile */, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: bordered ? color : k.line2, gap: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 /* own geometry: multi-up meal tile */ }}>
                           <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }} />
-                          <Text style={{ fontSize: 11.5, ...BOLD, color: k.white, flex: 1 }} numberOfLines={1}>{shortMeal(m.label)}</Text>
+                          <Text style={{ fontSize: 11.5 /* own geometry: multi-up meal tile */, ...BOLD, color: k.white, flex: 1 }} numberOfLines={1}>{shortMeal(m.label)}</Text>
                         </View>
-                        <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted, lineHeight: 13 }} numberOfLines={3}>{names}</Text>
+                        <Text style={{ fontSize: 10.5 /* own geometry: multi-up meal tile */, ...BOLD, color: A.muted, lineHeight: 13 }} numberOfLines={3}>{names}</Text>
                       </View>
                     );
                   })}
                 </View>
-                <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>{notes.join(' ')}</Text>
+                <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>{notes.join(' ')}</Text>
               </View>
             );
           })}
@@ -389,16 +392,16 @@ export default function PlanWeekScreen() {
               accessibilityRole="button"
               accessibilityLabel="Open recipes"
               feel="dim"
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 20, backgroundColor: k.card, borderWidth: 2, borderColor: k.accent }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.accent }}
             >
-              <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name="clock" size={18} color={k.onAccent} strokeWidth={2.6} />
               </View>
               <View style={{ flex: 1, gap: 1 }}>
-                <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>
+                <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>
                   {prepName} prep{prepMin ? ` · ${prepMin} min` : ''}
                 </Text>
-                <Text style={{ fontSize: 12, ...BOLD, color: A.muted }} numberOfLines={2}>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }} numberOfLines={2}>
                   {recipes.map((r) => `${Math.round(r.servings)} ${r.recipe.name}`).join(' · ')}
                 </Text>
               </View>
@@ -407,7 +410,7 @@ export default function PlanWeekScreen() {
           )}
 
           {error && (
-            <View style={{ gap: 8 }}>
+            <View style={{ gap: SPACE.sm }}>
               <Hint text={error.text} />
               {error.paywall && <Btn kind="primary" label="See Pro" onPress={() => presentPaywall()} />}
             </View>
@@ -420,12 +423,13 @@ export default function PlanWeekScreen() {
           ) : (
             <Btn kind="primary" size="xl" label={grocery ? `Approve week · add ${grocery} to grocery` : 'Approve week'} onPress={() => approve()} />
           )}
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             <Btn size="lg" label="Try another" onPress={() => setProposal(null)} flex={1} />
             <Btn size="lg" label={`Approve only ${first ? dayShort(first.date) : 'one'}`} onPress={() => first && approve(first.date)} flex={1} disabled={!first} />
           </View>
         </Footer>
       </SafeAreaView>
+      </View>
     );
   }
 
@@ -459,11 +463,13 @@ export default function PlanWeekScreen() {
   ];
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: 8, paddingBottom: 190, gap: 14 }} keyboardShouldPersistTaps="handled">
+    <View style={{ flex: 1, backgroundColor: k.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: SPACE.sm, paddingBottom: 190, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
         <HeaderRow title="Plan the week" sub={`${range} · ${count} day${count === 1 ? '' : 's'} open`} onBack={() => router.back()} />
 
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: SPACE.sm }}>
           <Label text="Which days" />
           <View style={{ flexDirection: 'row', gap: 6 }}>
             {dates.map((d) => {
@@ -480,17 +486,17 @@ export default function PlanWeekScreen() {
                   accessibilityRole="button"
                   accessibilityState={{ selected: on, disabled: past }}
                   accessibilityLabel={`${dayLong(d)} ${dayNum(d)}`}
-                  style={{ flex: 1, height: 58, borderRadius: 14, backgroundColor: on ? k.accent : k.tile, borderBottomWidth: on ? 4 : 0, borderBottomColor: k.accentEdge, alignItems: 'center', justifyContent: 'center', gap: 2, opacity: past ? 0.45 : 1 }}
+                  style={{ flex: 1, height: 58, borderRadius: RADIUS.lg, backgroundColor: on ? k.accent : k.tile, borderBottomWidth: on ? 4 : 0, borderBottomColor: k.accentEdge, alignItems: 'center', justifyContent: 'center', gap: 2, opacity: past ? 0.45 : 1 }}
                 >
-                  <Text style={{ fontSize: 10.5, ...BOLD, color: on ? k.onAccent : A.muted }}>{dayShort(d).toUpperCase()}</Text>
-                  <Text style={{ fontSize: 15, ...BOLD, color: on ? k.onAccent : A.gray }}>{dayNum(d)}</Text>
+                  <Text style={{ fontSize: 10.5 /* own geometry: seven-up day tile */, ...BOLD, color: on ? k.onAccent : A.muted }}>{dayShort(d).toUpperCase()}</Text>
+                  <Text style={{ fontSize: SIZE.md, ...BOLD, color: on ? k.onAccent : A.gray }}>{dayNum(d)}</Text>
                 </Pressable>
               );
             })}
           </View>
         </View>
 
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: SPACE.sm }}>
           <Label text="How" />
           <OptionCard
             title="Build it for me"
@@ -519,32 +525,32 @@ export default function PlanWeekScreen() {
           </OptionCard>
         </View>
 
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: SPACE.sm }}>
           <Label text="Cooking style" />
-          <Chips style={{ gap: 8 }}>
+          <Chips style={{ gap: SPACE.sm }}>
             <Chip label="Prep Sunday, eat all week" on={cooking === 'prep'} onPress={() => setCooking('prep')} />
             <Chip label="Cook each day" on={cooking === 'daily'} onPress={() => setCooking('daily')} />
             <Chip label="Mix" on={cooking === 'mix'} onPress={() => setCooking('mix')} />
           </Chips>
         </View>
 
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: SPACE.sm }}>
           <Label text="Variety" />
-          <Chips style={{ gap: 8 }}>
+          <Chips style={{ gap: SPACE.sm }}>
             <Chip label="Same meals, less thinking" color="white" on={variety === 'same'} onPress={() => setVariety('same')} />
             <Chip label="Mix it up" color="white" on={variety === 'mix'} onPress={() => setVariety('mix')} />
             <Chip label="New recipe once" color="white" on={variety === 'new'} onPress={() => setVariety('new')} />
           </Chips>
         </View>
 
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: SPACE.sm }}>
           <Label text="Days that are different" />
           {diffRows.map((r) => (
-            <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
+            <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
               <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: r.dot }} />
               <View style={{ flex: 1, gap: 1 }}>
-                <Text style={{ fontSize: 13.5, ...BOLD, color: k.white }}>{r.title}</Text>
-                <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>{r.sub}</Text>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>{r.title}</Text>
+                <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>{r.sub}</Text>
               </View>
               <Toggle on={r.on} onToggle={r.onToggle} />
             </View>
@@ -579,7 +585,7 @@ export default function PlanWeekScreen() {
                 maxLength={80}
                 placeholder='"Thursday · late shift"'
                 placeholderTextColor={A.dim}
-                style={{ fontSize: 14, ...BOLD, color: k.white, padding: 0, lineHeight: 20 }}
+                style={{ fontSize: SIZE.md, ...BOLD, color: k.white, padding: 0, lineHeight: 20 }}
               />
             </NoteBox>
           ) : (
@@ -597,13 +603,13 @@ export default function PlanWeekScreen() {
             maxLength={300}
             placeholder={'Anything for these days? "Family dinner Sunday" · "No fish"'}
             placeholderTextColor={A.dim}
-            style={{ fontSize: 14, ...BOLD, color: k.white, lineHeight: 20, padding: 0, minHeight: 48, textAlignVertical: 'top' }}
+            style={{ fontSize: SIZE.md, ...BOLD, color: k.white, lineHeight: 20, padding: 0, minHeight: 48, textAlignVertical: 'top' }}
           />
         </NoteBox>
         {voiceHint && <Hint text="Voice is coming" />}
 
         {error && (
-          <View style={{ gap: 8 }}>
+          <View style={{ gap: SPACE.sm }}>
             <Hint text={error.text} />
             {error.paywall && <Btn kind="primary" label="See Pro" onPress={() => presentPaywall()} />}
           </View>
@@ -619,6 +625,7 @@ export default function PlanWeekScreen() {
         <Hint text="Nothing is saved until you approve the week" />
       </Footer>
     </SafeAreaView>
+    </View>
   );
 }
 
@@ -628,9 +635,9 @@ function HeaderRow({ title, sub, onBack }: { title: string; sub: string; onBack:
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
       <IconBtn name="chevL" label="Back" onPress={onBack} iconSize={16} />
-      <View style={{ alignItems: 'center', gap: 2, flex: 1, paddingHorizontal: 8 }}>
-        <Text style={{ fontSize: 22, ...BOLD, color: k.white, letterSpacing: -0.6, lineHeight: 24 }} numberOfLines={1}>{title}</Text>
-        <Text style={{ fontSize: 12, ...BOLD, color: A.muted }} numberOfLines={1}>{sub}</Text>
+      <View style={{ alignItems: 'center', gap: 2, flex: 1, paddingHorizontal: SPACE.sm }}>
+        <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.6, lineHeight: 24 }} numberOfLines={1}>{title}</Text>
+        <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }} numberOfLines={1}>{sub}</Text>
       </View>
       <ProTag />
     </View>
@@ -641,12 +648,12 @@ function HeaderRow({ title, sub, onBack }: { title: string; sub: string; onBack:
 function StatTile({ value, unit, label, color }: { value: string; unit?: string; label: string; color?: string }) {
   const k = useKit();
   return (
-    <View style={{ flex: 1, gap: 2, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
-      <Text style={{ fontSize: 17, ...MONO, color: color ?? k.white }} numberOfLines={1}>
+    <View style={{ flex: 1, gap: 2, paddingVertical: SPACE.md, paddingHorizontal: 14 /* own geometry: three-up stat tile */, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
+      <Text style={{ fontSize: 17 /* own geometry: three-up stat tile, calories never shrink */, ...MONO, color: color ?? k.white }} numberOfLines={1}>
         {value}
-        {unit ? <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}> {unit}</Text> : null}
+        {unit ? <Text style={{ fontSize: 10.5 /* own geometry: three-up stat tile */, ...BOLD, color: A.muted }}> {unit}</Text> : null}
       </Text>
-      <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }} numberOfLines={2}>{label}</Text>
+      <Text style={{ fontSize: 10.5 /* own geometry: three-up stat tile */, ...BOLD, color: A.muted }} numberOfLines={2}>{label}</Text>
     </View>
   );
 }

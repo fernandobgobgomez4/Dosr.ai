@@ -18,7 +18,8 @@ import { PHASES, ZERO, addTotals, totalsOf, useNutrition, type Totals } from '..
 import { recipeTotals, useKitchen, type Planned } from '../../lib/kitchen';
 import { fromPlanned } from '../../lib/nutritionAi';
 import { daysBetween, localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
-import { RADIUS } from '../../lib/theme';
+import { RADIUS, SPACE, SIZE } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 
 const LB = 2.20462;
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -159,14 +160,18 @@ export default function NutritionPlanScreen() {
 
   const kicker = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
   const goalsBtn = (label: string, onPress: () => void) => (
-    <Btn label={label} onPress={onPress} kind="secondary" size="md" right={<Chev size={14} />} style={{ paddingLeft: 16, paddingRight: 12, gap: 6 }} />
+    <Btn label={label} onPress={onPress} kind="secondary" size="md" right={<Chev size={14} />} style={{ paddingLeft: SPACE.lg, paddingRight: SPACE.md, gap: 6 /* own geometry: button chevron */ }} />
   );
 
   return (
     // Insets from context, not <SafeAreaView>: that one measures after its first frame, so a
     // freshly pushed screen drew without the notch gap and jumped (Today -> Plan, Alex 1.0.5).
-    <View style={{ flex: 1, backgroundColor: k.bg, paddingTop: insets.top }}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: 10, paddingBottom: 138, gap: 16 }} showsVerticalScrollIndicator={false}>
+    // k.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // Obsidian backdrop sits over it, outside the ScrollView, so it never scrolls with it.
+    <View style={{ flex: 1, backgroundColor: k.bg }}>
+    <Backdrop />
+    <View style={{ flex: 1, paddingTop: insets.top }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: SPACE.md, paddingBottom: 138, gap: SPACE.lg }} showsVerticalScrollIndicator={false}>
         <SplitHeader
           kicker={kicker}
           title="Nutrition"
@@ -182,27 +187,27 @@ export default function NutritionPlanScreen() {
 
         {/* STAGE 0: one first step, and a look at what fills in as they go */}
         {stage === 0 && (
-          <Card style={{ paddingTop: 20, gap: 16 }}>
-            <View style={{ gap: 6 }}>
-              <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>Your plan</Text>
-              <Text style={{ fontSize: 24, ...BOLD, color: k.white, letterSpacing: -0.6, lineHeight: 29 }}>Start with one step</Text>
-              <Text style={{ fontSize: 14, lineHeight: 20, ...BOLD, color: A.muted }}>Set your targets in about 2 minutes, or just log food. Plan fills in as you go.</Text>
+          <Card style={{ paddingTop: 20, gap: SPACE.lg }}>
+            <View style={{ gap: SPACE.sm }}>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Your plan</Text>
+              <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.6, lineHeight: 29 }}>Start with one step</Text>
+              <Text style={{ fontSize: SIZE.md, lineHeight: 20, ...BOLD, color: A.muted }}>Set your targets in about 2 minutes, or just log food. Plan fills in as you go.</Text>
             </View>
-            <View style={{ gap: 8 }}>
+            <View style={{ gap: SPACE.sm }}>
               <Btn label="Set my targets" kind="primary" size="lg" onPress={() => router.push('/more/nutrition-onboarding')} />
               <Btn label="Just log food" kind="secondary" size="lg" onPress={goToday} />
             </View>
             <Rule />
-            <View style={{ gap: 10 }}>
+            <View style={{ gap: SPACE.md }}>
               {[
                 ['Your week', 'after a few days of logging'],
                 ['Repeat a good week', 'once you have one'],
                 ['Pantry and recipes', 'for meals planned for you'],
               ].map(([t, sub]) => (
-                <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: A.muted }} />
-                  <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>{t}</Text>
-                  <Text style={{ flex: 1, fontSize: 12.5, ...BOLD, color: A.muted }} numberOfLines={1}>{sub}</Text>
+                  <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>{t}</Text>
+                  <Text style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: A.muted }} numberOfLines={1}>{sub}</Text>
                 </View>
               ))}
             </View>
@@ -211,10 +216,10 @@ export default function NutritionPlanScreen() {
 
         {/* STAGE 1+ without targets: logging already, targets are one tap away */}
         {stage >= 1 && !n.hasTargets && (
-          <Card onPress={() => router.push('/more/nutrition-onboarding')} accessibilityLabel="Set my targets" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Card onPress={() => router.push('/more/nutrition-onboarding')} accessibilityLabel="Set my targets" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontSize: 15, ...BOLD, color: k.white }}>Set your targets</Text>
-              <Text style={{ fontSize: 12.5, ...BOLD, color: A.muted }}>About 2 minutes. Calories, macros, meals, water.</Text>
+              <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Set your targets</Text>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>About 2 minutes. Calories, macros, meals, water.</Text>
             </View>
             <Chev size={14} />
           </Card>
@@ -222,22 +227,22 @@ export default function NutritionPlanScreen() {
 
         {/* PHASE card (once they have targets) */}
         {stage >= 1 && n.hasTargets && (
-        <Card onPress={() => router.push('/more/nutrition-goals')} accessibilityLabel="Current phase and goals" style={{ paddingTop: 18 }}>
+        <Card onPress={() => router.push('/more/nutrition-goals')} accessibilityLabel="Current phase and goals" style={{ paddingTop: SPACE.lg }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             {/* The week sits on the small line above, not beside the title: on a
                 phone the title, the week and Goals ran into each other (11-09). */}
-            <View style={{ gap: 2, flex: 1, paddingRight: 10 }}>
-              <Text style={{ fontSize: 13, ...BOLD, color: A.muted }} numberOfLines={1}>
+            <View style={{ gap: 2, flex: 1, paddingRight: SPACE.md }}>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }} numberOfLines={1}>
                 {n.hasTargets ? `Current phase · ${weekTotal ? `week ${weekNo} of ${weekTotal}` : `week ${weekNo}`}` : 'Your plan'}
               </Text>
-              <Text style={{ fontSize: 26, ...BOLD, color: k.white, letterSpacing: -0.8, lineHeight: 30 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+              <Text style={{ fontSize: SIZE.xxl, ...BOLD, color: k.white, letterSpacing: -0.8, lineHeight: 30 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                 {!n.hasTargets ? 'No plan yet' : plan.mode === 'own' ? 'Your own numbers' : phase?.l}
               </Text>
             </View>
             {goalsBtn('Goals', () => router.push('/more/nutrition-goals'))}
           </View>
           {n.hasTargets && weekPct !== null && <Bar pct={weekPct} color={k.accent} height={18} />}
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             <Tile style={{ flex: 1 }}>
               <Stat value={weight(demographics?.weightKg)} unit={unit} label="now" />
             </Tile>
@@ -253,10 +258,10 @@ export default function NutritionPlanScreen() {
 
         {/* STAGE 1-2: pantry + recipes wait as one quiet row until they're wanted */}
         {(stage === 1 || stage === 2) && (
-          <Card pad={14} onPress={() => router.push('/more/pantry')} accessibilityLabel="Pantry and recipes" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Card pad={14} onPress={() => router.push('/more/pantry')} accessibilityLabel="Pantry and recipes" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>Pantry and recipes</Text>
-              <Text style={{ fontSize: 12.5, ...BOLD, color: A.muted }}>Add what you cook with, and Plan can build meals from it</Text>
+              <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Pantry and recipes</Text>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Add what you cook with, and Plan can build meals from it</Text>
             </View>
             <Chev size={14} />
           </Card>
@@ -264,12 +269,12 @@ export default function NutritionPlanScreen() {
 
         {/* PANTRY + RECIPES — row 2 (11-18): they earn the higher spot */}
         {stage === 3 && (
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          <Card pad={16} style={{ flex: 1, gap: 12, overflow: 'hidden' }} onPress={() => router.push('/more/pantry')} accessibilityLabel="Pantry">
+        <View style={{ flexDirection: 'row', gap: SPACE.md }}>
+          <Card pad={16} style={{ flex: 1, gap: SPACE.md, overflow: 'hidden' }} onPress={() => router.push('/more/pantry')} accessibilityLabel="Pantry">
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>Pantry</Text>
+              <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white, flexShrink: 1 }}>Pantry</Text>
               {kitchen.pantry.length ? (
-                low ? <Tag text={`${low} low`} color={A.amber} style={{ paddingHorizontal: 8 }} /> : <Tag text="all stocked" style={{ paddingHorizontal: 8 }} />
+                low ? <Tag text={`${low} low`} color={A.amber} style={{ paddingHorizontal: SPACE.sm }} /> : <Tag text="all stocked" style={{ paddingHorizontal: SPACE.sm }} />
               ) : null}
             </View>
             <Svg width="100%" height={78} viewBox="0 0 150 78">
@@ -291,31 +296,31 @@ export default function NutritionPlanScreen() {
               })}
             </Svg>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
+              <Text style={{ fontSize: 12 /* own geometry: two-up card footer */, ...BOLD, color: A.muted }}>
                 {kitchen.pantry.length} item{kitchen.pantry.length === 1 ? '' : 's'}
               </Text>
-              <Btn label="Open" onPress={() => router.push('/more/pantry')} kind="secondary" size="sm" right={<Chev size={13} />} style={{ paddingLeft: 12, paddingRight: 10, gap: 4 }} />
+              <Btn label="Open" onPress={() => router.push('/more/pantry')} kind="secondary" size="sm" right={<Chev size={13} />} style={{ paddingLeft: SPACE.md, paddingRight: 10 /* own geometry: two-up card button */, gap: SPACE.xs }} />
             </View>
           </Card>
 
-          <Card pad={16} style={{ flex: 1, gap: 12, overflow: 'hidden' }} onPress={() => router.push('/more/recipes')} accessibilityLabel="Recipes">
+          <Card pad={16} style={{ flex: 1, gap: SPACE.md, overflow: 'hidden' }} onPress={() => router.push('/more/recipes')} accessibilityLabel="Recipes">
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>Recipes</Text>
-              <Tag text={String(kitchen.recipes.length)} style={{ paddingHorizontal: 8 }} />
+              <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white, flexShrink: 1 }}>Recipes</Text>
+              <Tag text={String(kitchen.recipes.length)} style={{ paddingHorizontal: SPACE.sm }} />
             </View>
             <View style={{ height: 78 }}>
-              <View style={{ position: 'absolute', left: 14, right: 14, top: 0, height: 56, borderRadius: 12, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line2 }} />
-              <View style={{ position: 'absolute', left: 7, right: 7, top: 8, height: 56, borderRadius: 12, backgroundColor: '#111115', borderWidth: 2, borderColor: k.line }} />
-              <View style={{ position: 'absolute', left: 0, right: 0, top: 16, height: 62, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 }}>
+              <View style={{ position: 'absolute', left: 14, right: 14, top: 0, height: 56, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line2 }} />
+              <View style={{ position: 'absolute', left: 7, right: 7, top: 8, height: 56, borderRadius: RADIUS.md, backgroundColor: '#111115', borderWidth: 2, borderColor: k.line }} />
+              <View style={{ position: 'absolute', left: 0, right: 0, top: 16, height: 62, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 /* own geometry: 62 px card in a two-up tile */ }}>
                 <Svg width={34} height={30} viewBox="0 0 40 34">
                   <G transform="translate(20 18)">{STICKERS.bowl()}</G>
                 </Svg>
                 <View style={{ flex: 1, gap: 1 }}>
-                  <Text style={{ fontSize: 12, ...BOLD, color: k.white }} numberOfLines={1}>
+                  <Text style={{ fontSize: 12 /* own geometry: two-up tile */, ...BOLD, color: k.white }} numberOfLines={1}>
                     {topRecipe ? topRecipe.name : 'Save a meal you make'}
                   </Text>
                   {topRecipe ? (
-                    <Text style={{ fontSize: 12, ...MONO, color: A.muted }} numberOfLines={1}>
+                    <Text style={{ fontSize: 12 /* own geometry: two-up tile */, ...MONO, color: A.muted }} numberOfLines={1}>
                       {topRecipe.servings} serving{topRecipe.servings === 1 ? '' : 's'} · {topCal}
                     </Text>
                   ) : null}
@@ -323,11 +328,11 @@ export default function NutritionPlanScreen() {
               </View>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
                 <CartIcon size={13} color={A.muted} />
-                <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{kitchen.grocery.length}</Text>
+                <Text style={{ fontSize: 12 /* own geometry: two-up card footer */, ...BOLD, color: A.muted }}>{kitchen.grocery.length}</Text>
               </View>
-              <Btn label="Open" onPress={() => router.push('/more/recipes')} kind="secondary" size="sm" right={<Chev size={13} />} style={{ paddingLeft: 12, paddingRight: 10, gap: 4 }} />
+              <Btn label="Open" onPress={() => router.push('/more/recipes')} kind="secondary" size="sm" right={<Chev size={13} />} style={{ paddingLeft: SPACE.md, paddingRight: 10 /* own geometry: two-up card button */, gap: SPACE.xs }} />
             </View>
           </Card>
         </View>
@@ -335,11 +340,11 @@ export default function NutritionPlanScreen() {
 
         {/* THIS WEEK card — an observation of the week */}
         {stage >= 1 && (
-        <Card style={{ paddingTop: 18 }}>
+        <Card style={{ paddingTop: SPACE.lg }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ gap: 2 }}>
-              <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>This week</Text>
-              <Text style={{ fontSize: 20, ...BOLD, color: k.white, letterSpacing: -0.5 }}>{plannedCount} of 7 days filled in</Text>
+            <View style={{ gap: 2, flexShrink: 1 }}>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>This week</Text>
+              <Text style={{ fontSize: SIZE.lg, ...BOLD, color: k.white, letterSpacing: -0.5, flexShrink: 1 }}>{plannedCount} of 7 days filled in</Text>
             </View>
             {goalsBtn('Week', () => router.push('/more/week'))}
           </View>
@@ -350,28 +355,28 @@ export default function NutritionPlanScreen() {
               return (
                 <View
                   key={d.date}
-                  style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 8, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: d.isToday ? k.white : 'transparent' }}
+                  style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: SPACE.sm, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: d.isToday ? k.white : 'transparent' }}
                 >
-                  <Text style={{ fontSize: 12, ...BOLD, color: text }}>{DAY_LETTERS[i]}</Text>
+                  <Text style={{ fontSize: 12 /* own geometry: seven-up day tile */, ...BOLD, color: text }}>{DAY_LETTERS[i]}</Text>
                   {has ? (
                     <PlateMini target={d.split} width={26} />
                   ) : (
-                    <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
-                      <Text style={{ fontSize: 13, ...BOLD, color: A.dim, lineHeight: 15 }}>+</Text>
+                    <View style={{ width: 22, height: 22, borderRadius: RADIUS.pill, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.dim, lineHeight: 15 }}>+</Text>
                     </View>
                   )}
-                  <Text style={{ fontSize: 11, ...MONO, color: has ? text : A.dim }}>{has ? fmtK(d.cal) : '—'}</Text>
+                  <Text style={{ fontSize: SIZE.xs, ...MONO, color: has ? text : A.dim }}>{has ? fmtK(d.cal) : '—'}</Text>
                 </View>
               );
             })}
           </View>
           {stage === 1 ? (
             // Nothing to repeat yet: say what unlocks it instead of showing buttons that can't help.
-            <Text style={{ fontSize: 13, lineHeight: 19, ...BOLD, color: A.muted }}>
+            <Text style={{ fontSize: SIZE.sm, lineHeight: 19, ...BOLD, color: A.muted }}>
               Log food on {Math.max(1, 2 - loggedDays)} more day{2 - loggedDays === 1 ? '' : 's'} and you can repeat your week or plan the next one.
             </Text>
           ) : (
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
               {todayLogs.length > 0 && (
                 <Btn label={`Copy today → ${copyLabel}`} onPress={copyToday} kind="secondary" size="lg" flex={1} accessibilityLabel={`Copy today's foods to ${copyLabel}`} />
               )}
@@ -388,14 +393,14 @@ export default function NutritionPlanScreen() {
           accessibilityRole="button"
           accessibilityLabel="Fill the rest of today from my pantry"
           feel="dim"
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 20, backgroundColor: k.card, borderWidth: 2, borderColor: k.accent, borderBottomWidth: 4, borderBottomColor: k.accentEdge }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.accent, borderBottomWidth: 4, borderBottomColor: k.accentEdge }}
         >
-          <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
             <SparkFill size={18} color={k.onAccent} />
           </View>
           <View style={{ flex: 1, gap: 1 }}>
-            <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>Fill the rest of today from my pantry</Text>
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
+            <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Fill the rest of today from my pantry</Text>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
               {n.hasTargets ? `${leftCal.toLocaleString()} cal left · ${mealsLeft} meal${mealsLeft === 1 ? '' : 's'}` : 'Build your plan first'}
             </Text>
           </View>
@@ -403,6 +408,7 @@ export default function NutritionPlanScreen() {
         </Pressable>
         )}
       </ScrollView>
+    </View>
     </View>
   );
 }

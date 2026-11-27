@@ -32,6 +32,8 @@ import { parseQuickLog } from '../../lib/quickParse';
 import { SHELVES, starterFoods, useKitchen, type PantryItem, type Shelf, type Stock } from '../../lib/kitchen';
 
 import { AppTextInput } from '../../components/Input';
+import { RADIUS, SIZE, SPACE } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 type Filter = 'all' | 'low' | 'out' | Shelf;
 type Sort = 'az' | 'low' | 'used' | 'recent';
 const SHELF_MACRO: Partial<Record<Shelf, Macro>> = { protein: 'p', carbs: 'c', fats: 'f' };
@@ -116,20 +118,22 @@ export default function PantryScreen() {
   const itemsOf = (s: Shelf) => kitchen.pantry.filter((i) => i.shelf === s && (filter === 'low' ? i.status === 'low' : filter === 'out' ? i.status === 'out' : true)).sort((a, b) => a.name.localeCompare(b.name));
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 130, gap: 12 }} keyboardShouldPersistTaps="handled">
+    <View style={{ flex: 1, backgroundColor: k.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 130, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
           <View style={{ alignItems: 'center', gap: 2 }}>
-            <Text style={{ fontSize: 22, ...BOLD, color: k.white, letterSpacing: -0.6, lineHeight: 24 }}>Pantry</Text>
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
+            <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.6, lineHeight: 24 }}>Pantry</Text>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
               {count('have')} in stock · <Text style={{ color: A.amber }}>{count('low')} low</Text> · {count('out')} out
             </Text>
           </View>
           <IconBtn name="search" label="Add to pantry" onPress={() => setAdding({})} />
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 20 }} style={{ marginRight: -20 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SPACE.sm, paddingRight: 20 }} style={{ marginRight: -20 }}>
           <Chip label={`All · ${kitchen.pantry.length}`} on={filter === 'all'} color="white" height={38} onPress={() => setFilter('all')} />
           <Chip label={`Low · ${count('low')}`} dot={A.amber} on={filter === 'low'} color="white" height={38} onPress={() => setFilter('low')} />
           <Chip label={`Out · ${count('out')}`} on={filter === 'out'} color="white" height={38} onPress={() => setFilter('out')} />
@@ -139,7 +143,7 @@ export default function PantryScreen() {
         </ScrollView>
 
         {/* The shelves */}
-        <View style={{ backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: 24, paddingTop: 14, paddingBottom: 12, gap: 18 }}>
+        <View style={{ backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: RADIUS.lg, paddingTop: SPACE.lg, paddingBottom: SPACE.md, gap: SPACE.lg }}>
           {shelvesShown.map((shelf) => {
             const items = itemsOf(shelf.id);
             const color = shelfColor(shelf.id);
@@ -148,22 +152,22 @@ export default function PantryScreen() {
             const total = kitchen.pantry.filter((i) => i.shelf === shelf.id).length;
             return (
               <View key={shelf.id} style={{ gap: 6 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.lg }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                     <View style={{ width: 6, height: 16, borderRadius: 3, backgroundColor: color }} />
-                    <Text style={{ fontSize: 11, ...BOLD, color, letterSpacing: 0.4 }}>
+                    <Text style={{ fontSize: SIZE.xs, ...BOLD, color, letterSpacing: 0.4 }}>
                       {shelf.id === 'veg' ? 'VEG & EXTRAS' : shelf.l.toUpperCase()} · {total}
                     </Text>
                   </View>
                   <Pressable onPress={() => setList(shelf.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`See all ${shelf.l}`}>
-                    <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>see all ›</Text>
+                    <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>see all ›</Text>
                   </Pressable>
                 </View>
                 <View>
                   {/* the shelf board the stickers stand on */}
-                  <View style={{ position: 'absolute', left: 0, right: 0, top: 54, height: 12, borderRadius: 6, backgroundColor: k.line }} />
+                  <View style={{ position: 'absolute', left: 0, right: 0, top: 54, height: 12, borderRadius: RADIUS.sm, backgroundColor: k.line }} />
                   <View style={{ position: 'absolute', left: 0, right: 0, top: 54, height: 4, borderRadius: 2, backgroundColor: A.hair }} />
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 14, gap: 10, paddingTop: 6 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: SPACE.lg, gap: 10, paddingTop: 6 /* own geometry: stickers sit on the shelf line at top 54 */ }}>
                     {items.map((i) => (
                       <Pressable
                         key={i.id}
@@ -178,12 +182,12 @@ export default function PantryScreen() {
                         <View>
                           <Sticker id={stickerFor(i.name)} size={56} opacity={i.status === 'out' ? 0.28 : 1} />
                           {i.status !== 'have' && (
-                            <View style={{ position: 'absolute', right: -2, top: -2, width: 18, height: 18, borderRadius: 9, backgroundColor: i.status === 'low' ? A.amber : k.tile, borderWidth: 2, borderColor: i.status === 'low' ? A.ink : A.dim, alignItems: 'center', justifyContent: 'center' }}>
-                              {i.status === 'low' ? <Text style={{ fontSize: 10, ...BOLD, color: A.ink }}>!</Text> : <Icon name="x" size={9} color={A.muted} strokeWidth={3} />}
+                            <View style={{ position: 'absolute', right: -2, top: -2, width: 18, height: 18, borderRadius: RADIUS.pill, backgroundColor: i.status === 'low' ? A.amber : k.tile, borderWidth: 2, borderColor: i.status === 'low' ? A.ink : A.dim, alignItems: 'center', justifyContent: 'center' }}>
+                              {i.status === 'low' ? <Text style={{ fontSize: 10 /* own geometry: 18 px badge */, ...BOLD, color: A.ink }}>!</Text> : <Icon name="x" size={9} color={A.muted} strokeWidth={3} />}
                             </View>
                           )}
                         </View>
-                        <Text style={{ fontSize: 10, ...BOLD, color: i.status === 'low' ? A.amber : i.status === 'out' ? A.dim : k.text, textAlign: 'center' }} numberOfLines={1}>
+                        <Text style={{ fontSize: 10 /* own geometry: 72 px sticker column */, ...BOLD, color: i.status === 'low' ? A.amber : i.status === 'out' ? A.dim : k.text, textAlign: 'center' }} numberOfLines={1}>
                           {i.name}
                         </Text>
                       </Pressable>
@@ -191,22 +195,22 @@ export default function PantryScreen() {
                     {starters.map((f) => (
                       <Pressable key={f.id} onPress={() => { haptic('light'); kitchen.addToPantry(f); }} accessibilityRole="button" accessibilityLabel={`Add ${f.name}`} style={{ width: 72, alignItems: 'center', gap: 6 }}>
                         <Sticker id={stickerFor(f)} size={56} opacity={0.3} />
-                        <Text style={{ fontSize: 10, ...BOLD, color: A.dim, textAlign: 'center' }} numberOfLines={1}>
+                        <Text style={{ fontSize: 10 /* own geometry: 72 px sticker column */, ...BOLD, color: A.dim, textAlign: 'center' }} numberOfLines={1}>
                           + {f.name.replace(/\s*\(.*?\)/g, '')}
                         </Text>
                       </Pressable>
                     ))}
                     {(filter === 'all' || filter === shelf.id) && (
                       <Pressable onPress={() => setAdding({ shelf: shelf.id })} onLongPress={() => setOwn(shelf.id)} accessibilityRole="button" accessibilityLabel={`Add to ${shelf.l}. Hold to type your own`} style={{ width: 56, height: 56, alignItems: 'center', justifyContent: 'center' }}>
-                        <View style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 2.5, borderStyle: 'dashed', borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
-                          <Text style={{ fontSize: 18, ...BOLD, color: A.dim }}>+</Text>
+                        <View style={{ width: 36, height: 36, borderRadius: RADIUS.pill, borderWidth: 2.5, borderStyle: 'dashed', borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
+                          <Text style={{ fontSize: SIZE.lg, ...BOLD, color: A.dim }}>+</Text>
                         </View>
                       </Pressable>
                     )}
                   </ScrollView>
                 </View>
                 {own === shelf.id && (
-                  <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 14 }}>
+                  <View style={{ flexDirection: 'row', gap: SPACE.sm, paddingHorizontal: SPACE.lg }}>
                     <AppTextInput
                       maxLength={80}
                       value={ownText}
@@ -220,7 +224,7 @@ export default function PantryScreen() {
                         setOwn(null);
                         setOwnText('');
                       }}
-                      style={{ flex: 1, height: 42, borderRadius: 12, backgroundColor: k.tile, borderWidth: 2, borderColor: k.accent, color: k.white, fontSize: 14, paddingHorizontal: 12, ...BOLD }}
+                      style={{ flex: 1, height: 42, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: k.accent, color: k.white, fontSize: SIZE.md, paddingHorizontal: SPACE.md, ...BOLD }}
                     />
                     <Btn label="Add" onPress={() => { if (ownText.trim()) kitchen.addOwnToPantry(ownText, shelf.id); setOwn(null); setOwnText(''); }} size="md" />
                   </View>
@@ -229,17 +233,17 @@ export default function PantryScreen() {
             );
           })}
         </View>
-        <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center', marginTop: -2 }}>
+        <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center', marginTop: -2 }}>
           Swipe a shelf for more · tap: have → <Text style={{ color: A.amber }}>low</Text> → out · hold to remove · &quot;see all&quot; opens the list
         </Text>
 
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.sm }}>
           {[
             { l: snap === 'busy' ? 'Looking…' : 'Snap kitchen', icon: snap === 'busy' ? <ShutterLoader size={16} /> : <FrameIcon color={k.white} />, on: snapKitchen },
           ].map((b) => (
             <View key={b.l} style={{ flex: 1 }}>
               <Btn label={b.l} onPress={b.on} size="xl" left={b.icon} style={{ height: 52 }} disabled={snap === 'busy'} />
-              <Tag text="Pro" style={{ position: 'absolute', top: -9, right: 10, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 7 }} />
+              <Tag text="Pro" style={{ position: 'absolute', top: -9, right: 10, paddingVertical: 3, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }} />
             </View>
           ))}
           <IconBtn label="Scan a barcode" onPress={() => setAdding({ scan: true })} size={52}>
@@ -249,19 +253,19 @@ export default function PantryScreen() {
           </IconBtn>
         </View>
         {typeof snap === 'object' && (
-          <View style={{ gap: 8 }}>
-            <Text style={{ fontSize: 12.5, ...BOLD, color: k.text, textAlign: 'center' }}>{snap.msg}</Text>
+          <View style={{ gap: SPACE.sm }}>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.text, textAlign: 'center' }}>{snap.msg}</Text>
             {snap.paywall && <Btn label="See Pro" onPress={() => presentPaywall()} kind="primary" size="lg" />}
           </View>
         )}
 
-        <Pressable onPress={() => router.push('/more/recipes')} accessibilityRole="button" feel="dim" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 20, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
+        <Pressable onPress={() => router.push('/more/recipes')} accessibilityRole="button" feel="dim" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
           <Sticker id="bowl" size={42} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>
+            <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>
               {makeable.length ? `${makeable.length} of your recipes ${makeable.length === 1 ? 'is' : 'are'} makeable now` : 'Recipes'}
             </Text>
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }} numberOfLines={1}>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }} numberOfLines={1}>
               {makeable.length ? `${makeable.slice(0, 2).map((r) => r.name).join(' · ')}${makeable.length > 2 ? ` · +${makeable.length - 2}` : ''}` : 'Save the meals you make and log them in one tap'}
             </Text>
           </View>
@@ -275,6 +279,7 @@ export default function PantryScreen() {
       </Footer>
       {foodSheet}
     </SafeAreaView>
+    </View>
   );
 }
 
@@ -307,32 +312,34 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 60, gap: 12 }} keyboardShouldPersistTaps="handled">
+    <View style={{ flex: 1, backgroundColor: k.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 60, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconBtn name="chevL" label="Back to shelves" onPress={onBack} iconSize={16} />
           <View style={{ alignItems: 'center', gap: 2 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 11, ...BOLD, color: A.ink }}>{macro ? MACROS.find((m) => m.k === macro)!.letter : 'V'}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+              <View style={{ width: 24, height: 24, borderRadius: RADIUS.pill, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.ink }}>{macro ? MACROS.find((m) => m.k === macro)!.letter : 'V'}</Text>
               </View>
-              <Text style={{ fontSize: 22, ...BOLD, color: k.white, letterSpacing: -0.6, lineHeight: 24 }}>{shelf === 'veg' ? 'Veg & extras' : meta.l}</Text>
+              <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.6, lineHeight: 24 }}>{shelf === 'veg' ? 'Veg & extras' : meta.l}</Text>
             </View>
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
               {all.length} items · {all.filter((i) => i.status !== 'out').length} in stock
             </Text>
           </View>
           <IconBtn label="Add" onPress={onAdd} primary>
-            <Text style={{ fontSize: 20, ...BOLD, color: k.onAccent }}>+</Text>
+            <Text style={{ fontSize: 20 /* own geometry: glyph in the 42 px IconBtn */, ...BOLD, color: k.onAccent }}>+</Text>
           </IconBtn>
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 52, paddingHorizontal: 16, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: q ? k.accent : k.line, borderBottomWidth: 4 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, height: 52, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: q ? k.accent : k.line, borderBottomWidth: 4 }}>
           <Icon name="search" size={18} color={k.white} strokeWidth={2.8} />
-          <AppTextInput maxLength={80} value={q} onChangeText={setQ} placeholder={`Search ${shelf === 'veg' ? 'veg & extras' : meta.l.toLowerCase()}`} placeholderTextColor={A.muted} style={{ flex: 1, fontSize: 14, ...BOLD, color: k.white }} />
+          <AppTextInput maxLength={80} value={q} onChangeText={setQ} placeholder={`Search ${shelf === 'veg' ? 'veg & extras' : meta.l.toLowerCase()}`} placeholderTextColor={A.muted} style={{ flex: 1, fontSize: SIZE.md, ...BOLD, color: k.white }} />
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 20 }} style={{ marginRight: -20 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SPACE.sm, paddingRight: 20 }} style={{ marginRight: -20 }}>
           {(
             [
               ['az', 'A–Z'],
@@ -345,9 +352,9 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
           ))}
         </ScrollView>
 
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
           <View style={{ flex: 1, gap: 6 }}>
-            {items.length === 0 && <Text style={{ fontSize: 12.5, ...BOLD, color: A.muted, paddingVertical: 8 }}>Nothing on this shelf yet. Tap + to add.</Text>}
+            {items.length === 0 && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, paddingVertical: SPACE.sm }}>Nothing on this shelf yet. Tap + to add.</Text>}
             {items.map((i) => {
               const food = i.foodId ? kitchen.find(i.foodId) : undefined;
               return (
@@ -365,24 +372,24 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
                   accessibilityRole="button"
                   accessibilityLabel={`${i.name}, ${i.status}. Tap for amount and notes, hold to remove.`}
                   feel="dim"
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 56, paddingHorizontal: 12, borderRadius: 16, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, opacity: i.status === 'out' ? 0.6 : 1 }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, height: 56, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, opacity: i.status === 'out' ? 0.6 : 1 }}
                 >
                   <Sticker id={stickerFor(i.name)} size={40} />
                   <View style={{ flex: 1, gap: 1 }}>
-                    <Text style={{ fontSize: 14, ...BOLD, color: k.white }} numberOfLines={1}>
+                    <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
                       {i.name}
                     </Text>
-                    <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }} numberOfLines={1}>
+                    <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }} numberOfLines={1}>
                       {i.note || (food ? (food.source === 'usda' || food.brand === 'Generic' ? 'generic (USDA)' : food.brand) : 'added by you')}
                     </Text>
                   </View>
                   <Pressable onPress={() => { haptic('light'); kitchen.cycleStock(i.id); }} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${i.status}. Change`}>
                     {i.status === 'out' ? (
-                      <View style={{ height: 30, paddingHorizontal: 10, borderRadius: 9, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, justifyContent: 'center' }}>
-                        <Text style={{ fontSize: 11, ...BOLD, color: A.muted }}>Out</Text>
+                      <View style={{ height: 30, paddingHorizontal: 10 /* own geometry: 30 px status pill */, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, justifyContent: 'center' }}>
+                        <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>Out</Text>
                       </View>
                     ) : (
-                      <Tag text={i.status === 'low' ? 'Low' : 'Have'} color={i.status === 'low' ? A.amber : undefined} style={{ height: 30, paddingHorizontal: 10, justifyContent: 'center' }} />
+                      <Tag text={i.status === 'low' ? 'Low' : 'Have'} color={i.status === 'low' ? A.amber : undefined} style={{ height: 30, paddingHorizontal: 10 /* own geometry: 30 px status pill */, justifyContent: 'center' }} />
                     )}
                   </Pressable>
                 </Pressable>
@@ -390,9 +397,9 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
             })}
           </View>
           {items.length > 6 && (
-            <View style={{ width: 14, justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
+            <View style={{ width: 14, justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 /* own geometry: A-Z rail */ }}>
               {'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((l) => (
-                <Text key={l} style={{ fontSize: 9, ...BOLD, color: letters.has(l) ? k.white : A.hair }}>
+                <Text key={l} style={{ fontSize: 9 /* own geometry: 14 px A-Z rail */, ...BOLD, color: letters.has(l) ? k.white : A.hair }}>
                   {l}
                 </Text>
               ))}
@@ -402,7 +409,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
         {/* Suggestions under the list, in any sort (Alex 1.0.5: "suggestions on A to Z") */}
         {suggestions.length > 0 && (
           <View style={{ gap: 6 }}>
-            <Text style={{ fontSize: 11, ...BOLD, color: A.muted, letterSpacing: 0.4, marginTop: 4 }}>SUGGESTIONS</Text>
+            <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted, letterSpacing: 0.4, marginTop: SPACE.xs }}>SUGGESTIONS</Text>
             {suggestions.map((f) => (
               <Pressable
                 key={f.id}
@@ -413,18 +420,18 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
                 accessibilityRole="button"
                 accessibilityLabel={`Add ${f.name}`}
                 feel="dim"
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 52, paddingHorizontal: 12, borderRadius: 16, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, height: 52, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line }}
               >
                 <Sticker id={stickerFor(f)} size={34} opacity={0.5} />
-                <Text style={{ flex: 1, fontSize: 13.5, ...BOLD, color: k.text }} numberOfLines={1}>
+                <Text style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: k.text }} numberOfLines={1}>
                   {f.name.replace(/\s*\(.*?\)/g, '')}
                 </Text>
-                <Text style={{ fontSize: 18, ...BOLD, color }}>+</Text>
+                <Text style={{ fontSize: SIZE.lg, ...BOLD, color }}>+</Text>
               </Pressable>
             ))}
           </View>
         )}
-        <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>Tap the pill to cycle · hold a row to remove · tap a row for amount and notes</Text>
+        <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>Tap the pill to cycle · hold a row to remove · tap a row for amount and notes</Text>
       </ScrollView>
 
       {editing && (
@@ -437,9 +444,9 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
             autoFocus
             placeholder="e.g. 1.2 lb · breast"
             placeholderTextColor={A.dim}
-            style={{ height: 52, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: k.accent, borderBottomWidth: 4, color: k.white, fontSize: 15, paddingHorizontal: 16, ...BOLD }}
+            style={{ height: 52, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.accent, borderBottomWidth: 4, color: k.white, fontSize: SIZE.md, paddingHorizontal: SPACE.lg, ...BOLD }}
           />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             <Btn
               label="Remove"
               onPress={() => {
@@ -465,6 +472,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
       )}
       {sheet}
     </SafeAreaView>
+    </View>
   );
 }
 

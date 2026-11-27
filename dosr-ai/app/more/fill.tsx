@@ -24,7 +24,8 @@ import { MACROS, addTotals, dominantMacro, timeLabel, useNutrition, type MealSta
 import { useKitchen } from '../../lib/kitchen';
 import { aboutMe, useSavedAnswers } from '../../components/nutrition/onboarding/state';
 import { aiFail, fillToday, logSized, sizedLabel, sumSized, type FillOptions, type Sized } from '../../lib/nutritionAi';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS, SPACE, SIZE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 
 import { AppTextInput } from '../../components/Input';
 import { useDictation } from '../../lib/voice';
@@ -126,24 +127,24 @@ export default function FillScreen() {
   };
 
   const proTag = (
-    <View style={{ height: 30, paddingHorizontal: 10, borderRadius: 10, backgroundColor: k.accent, justifyContent: 'center' }}>
-      <Text style={{ fontSize: 11.5, ...BOLD, color: k.onAccent }}>Pro</Text>
+    <View style={{ height: 30, paddingHorizontal: 10 /* own geometry: Pro pill */, borderRadius: RADIUS.md, backgroundColor: k.accent, justifyContent: 'center' }}>
+      <Text style={{ fontSize: 11.5 /* own geometry: Pro pill */, ...BOLD, color: k.onAccent }}>Pro</Text>
     </View>
   );
   const header = (title: string, sub: string, back: () => void) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
       <IconBtn name="chevL" label="Back" onPress={back} iconSize={16} />
       <View style={{ alignItems: 'center', gap: 2 }}>
-        <Text style={{ fontSize: 22, ...BOLD, color: k.white, letterSpacing: -0.6, lineHeight: 24 }}>{title}</Text>
-        <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{sub}</Text>
+        <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.6, lineHeight: 24 }}>{title}</Text>
+        <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{sub}</Text>
       </View>
       {proTag}
     </View>
   );
   const errorBlock =
     typeof state === 'object' ? (
-      <View style={{ gap: 8 }}>
-        <Text style={{ fontSize: 13, ...BOLD, color: k.text }}>{state.error}</Text>
+      <View style={{ gap: SPACE.sm }}>
+        <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.text }}>{state.error}</Text>
         {state.paywall && <Btn label="See Pro" onPress={() => presentPaywall()} kind="primary" size="lg" />}
       </View>
     ) : null;
@@ -155,14 +156,16 @@ export default function FillScreen() {
     const usedLow = kitchen.pantry.filter((i) => i.status === 'low').map((i) => i.foodId);
     const biggest = ids.slice().sort((a, b) => sumSized(proposal[b]).cal - sumSized(proposal[a]).cal)[0];
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 190, gap: 14 }}>
+      <View style={{ flex: 1, backgroundColor: k.bg }}>
+      <Backdrop />
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 190, gap: SPACE.md }}>
           {header('Your fill', `${ids.length} plate${ids.length === 1 ? '' : 's'} · ${from === 'anything' ? 'from your foods' : 'from your pantry'}`, () => setProposal(null))}
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 16, borderRadius: 18, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
-            <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white, flexShrink: 1 }}>
               Lands you at <Text style={{ color: k.accent }}>{r0(landed.cal).toLocaleString()}</Text> / {r0(n.targets.cal).toLocaleString()}
             </Text>
-            <Text style={{ fontSize: 12, ...MONO }}>
+            <Text style={{ fontSize: SIZE.sm, ...MONO }}>
               {MACROS.map((x) => (
                 <Text key={x.k} style={{ color: x.color }}>
                   {x.letter} {r0(landed[x.k])}{' '}
@@ -184,15 +187,15 @@ export default function FillScreen() {
               .filter(Boolean)
               .join(' ');
             return (
-              <Card key={id} border={colorOf(meal)} style={{ paddingVertical: 16, paddingHorizontal: 18, gap: 12 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Card key={id} border={colorOf(meal)} style={{ paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, gap: SPACE.md }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
                   <PlateCard target={meal.target} eaten={addTotals(meal.eaten, got)} width={96} stickers={xs.filter((x) => x.food).map((x, i) => ({ id: stickerFor(x.food!), macro: dominantMacro(x.food!), weight: x.t.cal / 300, key: `${id}${i}` }))} />
-                  <View style={{ flex: 1, gap: 4 }}>
+                  <View style={{ flex: 1, gap: SPACE.xs }}>
                     <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-                      <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>{meal.label}</Text>
-                      <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{timeLabel(meal.time)}</Text>
+                      <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white, flexShrink: 1 }}>{meal.label}</Text>
+                      <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{timeLabel(meal.time)}</Text>
                     </View>
-                    <Text style={{ fontSize: 12.5, ...MONO, color: k.white }}>
+                    <Text style={{ fontSize: SIZE.sm, ...MONO, color: k.white }}>
                       {r0(got.cal)}
                       <Text style={{ color: A.muted }}> cal</Text> ·{' '}
                       {MACROS.map((x) => (
@@ -201,19 +204,19 @@ export default function FillScreen() {
                         </Text>
                       ))}
                     </Text>
-                    {!!note && <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted, lineHeight: 15 }}>{note}</Text>}
+                    {!!note && <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted, lineHeight: 15 }}>{note}</Text>}
                   </View>
                 </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   {xs.map((x, i) => (
-                    <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 30, paddingHorizontal: 10, borderRadius: 9, backgroundColor: k.tile }}>
+                    <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 30, paddingHorizontal: 10 /* own geometry: 30 px food chip */, borderRadius: RADIUS.md, backgroundColor: k.tile }}>
                       <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: x.food ? MACROS.find((mm) => mm.k === dominantMacro(x.food!))!.color : k.accent }} />
-                      <Text style={{ fontSize: 12, ...BOLD, color: k.white }}>{sizedLabel(x)}</Text>
-                      <Text style={{ fontSize: 12, ...MONO, color: A.muted }}>{x.food ? amountLabel(x.food, x.servings, true) : `${x.servings} serving`}</Text>
+                      <Text style={{ fontSize: 12 /* own geometry: 30 px food chip */, ...BOLD, color: k.white }}>{sizedLabel(x)}</Text>
+                      <Text style={{ fontSize: 12 /* own geometry: 30 px food chip */, ...MONO, color: A.muted }}>{x.food ? amountLabel(x.food, x.servings, true) : `${x.servings} serving`}</Text>
                     </View>
                   ))}
                 </View>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                   <Btn
                     label={swapping === id ? 'Swapping…' : 'Swap'}
                     onPress={() => run([id])}
@@ -231,49 +234,54 @@ export default function FillScreen() {
         </ScrollView>
         <Footer>
           <Btn label={ids.length === 1 ? 'Add it to today' : ids.length === 2 ? 'Add both to today' : `Add all ${ids.length} to today`} onPress={addAll} kind="primary" size="xl" />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             <Btn label="Try another" onPress={() => run()} size="lg" flex={1} />
             <Btn label="Save as recipes" onPress={saveAsRecipes} size="lg" flex={1} />
           </View>
         </Footer>
       </SafeAreaView>
+      </View>
     );
   }
 
   // ── Ask ──
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 170, gap: 16 }} keyboardShouldPersistTaps="handled">
+    // k.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // Obsidian backdrop sits over it, outside the ScrollView, so it never scrolls with it.
+    <View style={{ flex: 1, backgroundColor: k.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 170, gap: SPACE.lg }} keyboardShouldPersistTaps="handled">
         {header('Fill the rest', `today · ${open.length} meal${open.length === 1 ? '' : 's'} left`, () => router.back())}
 
-        <Card style={{ paddingVertical: 18, gap: 14 }}>
+        <Card style={{ paddingVertical: SPACE.lg, gap: SPACE.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>Left for today</Text>
-            <Text style={{ fontSize: 26, ...BOLD, color: k.white, letterSpacing: -0.8 }}>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Left for today</Text>
+            <Text style={{ fontSize: SIZE.xxl, ...BOLD, color: k.white, letterSpacing: -0.8 }} maxFontSizeMultiplier={TEXT_SCALE_CAP}>
               {r0(left.cal).toLocaleString()}
-              <Text style={{ fontSize: 13, color: A.muted, fontFamily: fonts.regular }}> cal</Text>
+              <Text style={{ fontSize: SIZE.sm, color: A.muted, fontFamily: fonts.regular }}> cal</Text>
             </Text>
           </View>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             {MACROS.map((x) => (
-              <View key={x.k} style={{ flex: 1, gap: 2, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: k.tile }}>
-                <Text style={{ fontSize: 16, ...MONO, color: x.color }}>
+              <View key={x.k} style={{ flex: 1, gap: 2, paddingVertical: 10 /* own geometry: three-up tile */, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
+                <Text style={{ fontSize: 16 /* own geometry: three-up tile, macro grams never shrink */, ...MONO, color: x.color }}>
                   {r0(left[x.k])}
-                  <Text style={{ fontSize: 10.5, color: A.muted, fontFamily: fonts.regular }}> g</Text>
+                  <Text style={{ fontSize: 10.5 /* own geometry: three-up tile */, color: A.muted, fontFamily: fonts.regular }}> g</Text>
                 </Text>
-                <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>{x.l.toLowerCase()}</Text>
+                <Text style={{ fontSize: 10.5 /* own geometry: three-up tile */, ...BOLD, color: A.muted }}>{x.l.toLowerCase()}</Text>
               </View>
             ))}
           </View>
           <View style={{ gap: 6 }}>
-            {open.length === 0 && <Text style={{ fontSize: 12.5, ...BOLD, color: A.muted }}>Every meal is covered. Nothing left to fill today.</Text>}
+            {open.length === 0 && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Every meal is covered. Nothing left to fill today.</Text>}
             {open.map((m) => {
               const inc = isOn(m);
               return (
-                <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: inc ? colorOf(m) : k.line, opacity: inc ? 1 : 0.55 }}>
+                <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: inc ? colorOf(m) : k.line, opacity: inc ? 1 : 0.55 }}>
                   <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: m.kind === 'snack' ? A.white : colorOf(m) }} />
-                  <Text style={{ flex: 1, fontSize: 14, ...BOLD, color: k.white }}>{m.label}</Text>
-                  <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
+                  <Text style={{ flex: 1, fontSize: SIZE.md, ...BOLD, color: k.white }}>{m.label}</Text>
+                  <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
                     {m.kind === 'snack' ? 'optional' : timeLabel(m.time)} · {r0(m.target.cal - m.eaten.cal)}
                   </Text>
                   <Toggle on={inc} onToggle={() => setOn((o) => ({ ...o, [m.id]: !inc }))} />
@@ -283,15 +291,15 @@ export default function FillScreen() {
           </View>
         </Card>
 
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: SPACE.md }}>
           <Label text="Build it from" />
-          <Chips style={{ gap: 8 }}>
+          <Chips style={{ gap: SPACE.sm }}>
             {FROM.map((f) => (
               <Chip key={f.id} label={f.l} on={from === f.id} onPress={() => setFrom(f.id)} />
             ))}
           </Chips>
           <Label text="Keep in mind" />
-          <Chips style={{ gap: 8 }}>
+          <Chips style={{ gap: SPACE.sm }}>
             {KEEP.map((x) => (
               <Chip key={x.id} label={x.l} color={x.color} on={keep.includes(x.id)} onPress={() => setKeep((ks) => (ks.includes(x.id) ? ks.filter((y) => y !== x.id) : [...ks, x.id]))} />
             ))}
@@ -304,7 +312,7 @@ export default function FillScreen() {
               multiline
               placeholder={'Anything else? "I have leftover rice" · "eating out, just plan post-workout"'}
               placeholderTextColor={A.dim}
-              style={{ fontSize: 14, ...BOLD, color: k.white, lineHeight: 20, minHeight: 40, textAlignVertical: 'top', padding: 0 }}
+              style={{ fontSize: SIZE.md, ...BOLD, color: k.white, lineHeight: 20, minHeight: 40, textAlignVertical: 'top', padding: 0 }}
             />
           </NoteBox>
           <VoiceStatus listening={voice.listening} error={voice.error} />
@@ -324,11 +332,12 @@ export default function FillScreen() {
             left={<SparkIcon color={k.onAccent} />}
           />
         )}
-        <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>
+        <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>
           {from === 'pantry' ? 'Uses only what you have in stock' : 'Uses foods you eat and keep'} · estimates, you approve every plate
         </Text>
       </Footer>
     </SafeAreaView>
+    </View>
   );
 }
 

@@ -38,7 +38,8 @@ import { parseQuickLog, type Parsed } from '../../lib/quickParse';
 import { useDictation } from '../../lib/voice';
 import { VoiceButton, VoiceStatus } from '../../components/nutrition/VoiceButton';
 import { MACROS, ZERO, addTotals, dominantMacro, timeLabel, totalsOf, useNutrition, type MealState, mealLogged } from '../../lib/nutritionPlan';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS, SPACE, SIZE } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 
 import { AppTextInput } from '../../components/Input';
 /** "4:30" — the artboard's chip time, without the a/p suffix timeLabel adds. */
@@ -87,7 +88,7 @@ function ModeSquare({ label, onPress, children, dimmed }: { label: string; onPre
       }}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={{ width: 54, height: 54, borderRadius: 18, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 5, alignItems: 'center', justifyContent: 'center', opacity: dimmed ? 0.55 : 1 }}
+      style={{ width: 54, height: 54, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 5, alignItems: 'center', justifyContent: 'center', opacity: dimmed ? 0.55 : 1 }}
     >
       {children}
     </Pressable>
@@ -233,18 +234,22 @@ export default function QuickLogScreen() {
   const logLabel = matched.length ? `Log ${matched.length} item${matched.length === 1 ? '' : 's'}` : 'Type what you ate';
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
+    // k.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // Obsidian backdrop shows in the strip above the sheet.
+    <View style={{ flex: 1, backgroundColor: k.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       {/* The dim page behind the sheet */}
       <View style={{ height: 70 }} />
       {/* SHEET */}
-      <View style={{ flex: 1, backgroundColor: k.card, borderWidth: 2, borderBottomWidth: 0, borderColor: k.line, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 12, gap: 14 }}>
+      <View style={{ flex: 1, backgroundColor: k.card, borderWidth: 2, borderBottomWidth: 0, borderColor: k.line, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, paddingTop: SPACE.md, gap: SPACE.md }}>
         <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: k.line, alignSelf: 'center' }} />
         <View style={{ paddingHorizontal: 20 }}>
           <SheetTitle title="Quick log" sub="Say it, type it, snap it. We sort it out." onClose={() => router.back()} />
         </View>
-        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 170, gap: 14 }} keyboardShouldPersistTaps="handled">
+        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 170, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
           {/* which meal */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginRight: -20 }} contentContainerStyle={{ gap: 8, paddingRight: 20 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginRight: -20 }} contentContainerStyle={{ gap: SPACE.sm, paddingRight: 20 }}>
             {n.meals.map((m) => {
               const on = m.id === meal;
               const label =
@@ -260,9 +265,9 @@ export default function QuickLogScreen() {
                     }}
                     accessibilityRole="button"
                     accessibilityState={{ selected: false }}
-                    style={{ height: 38, paddingHorizontal: 14, borderRadius: 12, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line2, justifyContent: 'center' }}
+                    style={{ height: 38, paddingHorizontal: 14 /* own geometry: matches the kit Chip at 38 */, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line2, justifyContent: 'center' }}
                   >
-                    <Text style={{ fontSize: 12.5, ...BOLD, color: A.dim }}>{label}</Text>
+                    <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.dim }}>{label}</Text>
                   </Pressable>
                 );
               return (
@@ -282,7 +287,7 @@ export default function QuickLogScreen() {
           </ScrollView>
 
           {/* input */}
-          <NoteBox minHeight={92} style={{ borderRadius: 16, borderColor: focused || text ? k.white : k.line }}>
+          <NoteBox minHeight={92} style={{ borderRadius: RADIUS.lg, borderColor: focused || text ? k.white : k.line }}>
             <AppTextInput
               maxLength={1000}
               value={text}
@@ -293,12 +298,12 @@ export default function QuickLogScreen() {
               autoFocus
               placeholder="“two scoops of rice, a banana and a scoop of whey”"
               placeholderTextColor={A.muted}
-              style={{ fontSize: 15, ...BOLD, color: k.white, lineHeight: 22, padding: 0, minHeight: 66, textAlignVertical: 'top' }}
+              style={{ fontSize: SIZE.md, ...BOLD, color: k.white, lineHeight: 22, padding: 0, minHeight: 66, textAlignVertical: 'top' }}
             />
           </NoteBox>
 
           {/* input modes: snap · say · scan */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.md }}>
             <ModeSquare label="Snap it: take a photo of your food" onPress={() => void snapIt()}>
               {snap === 'busy' ? <ShutterLoader size={16} /> : <SnapIcon color={k.white} />}
             </ModeSquare>
@@ -308,11 +313,11 @@ export default function QuickLogScreen() {
             </ModeSquare>
           </View>
           <VoiceStatus listening={voice.listening} error={voice.error} />
-          {snap === 'busy' && <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>Looking…</Text>}
-          {snap === 'done' && <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>From your photo. Sizes are estimates, so check them.</Text>}
+          {snap === 'busy' && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>Looking…</Text>}
+          {snap === 'done' && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>From your photo. Sizes are estimates, so check them.</Text>}
           {typeof snap === 'object' && (
-            <View style={{ alignItems: 'center', gap: 8 }}>
-              <Text style={{ fontSize: 12, lineHeight: 16, ...BOLD, color: k.text, textAlign: 'center' }}>{snap.error}</Text>
+            <View style={{ alignItems: 'center', gap: SPACE.sm }}>
+              <Text style={{ fontSize: SIZE.sm, lineHeight: 16, ...BOLD, color: k.text, textAlign: 'center' }}>{snap.error}</Text>
               {snap.paywall && <Btn label="See Pro" kind="primary" size="md" onPress={() => void presentPaywall()} style={{ alignSelf: 'stretch' }} />}
             </View>
           )}
@@ -321,32 +326,32 @@ export default function QuickLogScreen() {
           {items.length > 0 && (
             <>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>We heard · tap anything to fix</Text>
-                <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{itemCount}</Text>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>We heard · tap anything to fix</Text>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{itemCount}</Text>
               </View>
               {items.map((x) => {
                 const food = x.food;
                 const pantry = food ? !!kitchen.inPantry(food) : false;
                 const t = food ? totalsOf(food, x.servings) : null;
                 return (
-                  <View key={x.i} style={{ marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
+                  <View key={x.i} style={{ marginTop: SPACE.xs, flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
                     {food && (pantry || x.guessedSize || x.unsure) && (
                       <Tag
                         text={x.unsure ? 'check this · tap' : x.guessedSize ? 'guessed size · tap' : 'from pantry'}
                         color={x.unsure || x.guessedSize ? A.amber : k.accent}
                         textColor={A.ink}
-                        style={{ position: 'absolute', top: -12, right: 12, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 7 }}
+                        style={{ position: 'absolute', top: -12, right: 12, paddingVertical: 3, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }}
                       />
                     )}
-                    <Pressable onPress={() => setSwap(x.i)} accessibilityRole="button" accessibilityLabel={food ? `Change ${food.name}` : `Pick a food for ${x.text}`} feel="dim" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <Pressable onPress={() => setSwap(x.i)} accessibilityRole="button" accessibilityLabel={food ? `Change ${food.name}` : `Pick a food for ${x.text}`} feel="dim" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
                       {food ? <Sticker id={stickerFor(food)} size={40} /> : <View style={{ width: 40, height: 40 }} />}
                       <View style={{ flex: 1, gap: 3 }}>
                         {food && t ? (
                           <>
-                            <Text style={{ fontSize: 14, ...BOLD, color: k.white }} numberOfLines={1}>
+                            <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
                               {food.name}
                             </Text>
-                            <Text style={{ fontSize: 11.5, ...MONO, color: A.muted }} numberOfLines={1}>
+                            <Text style={{ fontSize: 11.5 /* own geometry: one-line amount beside steppers, the cal number must not truncate */, ...MONO, color: A.muted }} numberOfLines={1}>
                               {amountLabel(food, x.servings)} · {round(t.cal)} cal ·{' '}
                               {MACROS.map((m) => (
                                 <Text key={m.k} style={{ color: m.color }}>
@@ -358,10 +363,10 @@ export default function QuickLogScreen() {
                           </>
                         ) : (
                           <>
-                            <Text style={{ fontSize: 14, ...BOLD, color: k.white }} numberOfLines={1}>
+                            <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
                               “{x.text}”
                             </Text>
-                            <Text style={{ fontSize: 11.5, ...MONO, color: k.accent }}>No match · tap to pick it</Text>
+                            <Text style={{ fontSize: SIZE.xs, ...MONO, color: k.accent }}>No match · tap to pick it</Text>
                           </>
                         )}
                       </View>
@@ -378,9 +383,9 @@ export default function QuickLogScreen() {
                             accessibilityRole="button"
                             accessibilityLabel={dir === 1 ? 'More' : 'Less'}
                             hitSlop={4}
-                            style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}
+                            style={{ width: 34, height: 34, borderRadius: RADIUS.md, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}
                           >
-                            <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>{dir === 1 ? '+' : '−'}</Text>
+                            <Text style={{ fontSize: 16 /* own geometry: glyph in the 34 px stepper */, ...BOLD, color: k.white }}>{dir === 1 ? '+' : '−'}</Text>
                           </Pressable>
                         ))}
                       </View>
@@ -396,26 +401,26 @@ export default function QuickLogScreen() {
               {/* effect on the meal */}
               {/* "after this" compares with targets: only when they're real (11-18). */}
               {target && n.hasTargets && matched.length > 0 && (
-                <View style={{ gap: 10, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 16, backgroundColor: k.tile }}>
+                <View style={{ gap: SPACE.md, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>{target.label} after this</Text>
-                    <Tag text={verdict.text} color={verdict.color} textColor={A.ink} style={{ borderRadius: 8 }} />
+                    <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>{target.label} after this</Text>
+                    <Tag text={verdict.text} color={verdict.color} textColor={A.ink} style={{ borderRadius: RADIUS.sm }} />
                   </View>
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                     <View style={{ flex: 1.1, gap: 1 }}>
-                      <Text style={{ fontSize: 16, ...MONO, color: k.white }}>
+                      <Text style={{ fontSize: 16 /* own geometry: four-up columns, calories never shrink */, ...MONO, color: k.white }}>
                         {round(after.cal)}
-                        <Text style={{ fontSize: 11, color: A.muted, fontFamily: fonts.regular }}> / {round(target.target.cal)}</Text>
+                        <Text style={{ fontSize: SIZE.xs, color: A.muted, fontFamily: fonts.regular }}> / {round(target.target.cal)}</Text>
                       </Text>
-                      <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>calories</Text>
+                      <Text style={{ fontSize: 10.5 /* own geometry: four-up columns */, ...BOLD, color: A.muted }}>calories</Text>
                     </View>
                     {MACROS.map((m) => (
                       <View key={m.k} style={{ flex: 1, gap: 1 }}>
-                        <Text style={{ fontSize: 16, ...MONO, color: m.color }}>
+                        <Text style={{ fontSize: 16 /* own geometry: four-up columns, macro grams never shrink */, ...MONO, color: m.color }}>
                           {round(after[m.k])}
-                          <Text style={{ fontSize: 11, color: A.muted, fontFamily: fonts.regular }}> / {round(target.target[m.k])}</Text>
+                          <Text style={{ fontSize: SIZE.xs, color: A.muted, fontFamily: fonts.regular }}> / {round(target.target[m.k])}</Text>
                         </Text>
-                        <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>{m.l.toLowerCase()}</Text>
+                        <Text style={{ fontSize: 10.5 /* own geometry: four-up columns */, ...BOLD, color: A.muted }}>{m.l.toLowerCase()}</Text>
                       </View>
                     ))}
                   </View>
@@ -465,5 +470,6 @@ export default function QuickLogScreen() {
         />
       )}
     </SafeAreaView>
+    </View>
   );
 }

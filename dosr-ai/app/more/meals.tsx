@@ -14,6 +14,8 @@ import { PlateCard, PlateMini, Sticker, stickersOf } from '../../components/nutr
 import { MACROS, timeLabel, toMinutes, useNutrition, type MealState } from '../../lib/nutritionPlan';
 import { useKitchen } from '../../lib/kitchen';
 import { fromPlanned, sizedLabel, sumSized } from '../../lib/nutritionAi';
+import { RADIUS, SIZE, SPACE } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 
 const RAIL_W = 26;
 
@@ -51,12 +53,16 @@ export default function MealsScreen() {
   const plannedFor = (m: MealState) => (m.items.length === 0 ? fromPlanned(kitchen.planned[n.date]?.[m.id] ?? [], kitchen.find, kitchen.recipes) : []);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-      <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 14 }}>
+    // k.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // Obsidian backdrop sits over it, outside the ScrollView, so it never scrolls with it.
+    <View style={{ flex: 1, backgroundColor: k.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <View style={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: SPACE.lg }}>
         <HeaderB
           title="Today's meals"
           sub={
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
               {n.hasTargets ? (
                 <>
                   {round(n.eaten.cal).toLocaleString()} / {round(n.targets.cal).toLocaleString()} cal · <Text style={{ color: paceColor }}>{paceWord}</Text>
@@ -80,7 +86,7 @@ export default function MealsScreen() {
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 110 }} showsVerticalScrollIndicator={false}>
         {/* DAY RAIL + MEALS */}
-        <View style={{ flexDirection: 'row', gap: 12 }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.md }}>
           {/* time rail */}
           <View style={{ width: RAIL_W, alignItems: 'center' }}>
             <View style={{ position: 'absolute', top: 22, bottom: 30, width: 4, borderRadius: 2, backgroundColor: k.card }} />
@@ -95,7 +101,7 @@ export default function MealsScreen() {
               </Svg>
             </View>
             {/* now dot */}
-            {nowMeal && nowY !== null && <View style={{ position: 'absolute', top: nowY - 7, width: 14, height: 14, borderRadius: 7, backgroundColor: k.white, borderWidth: 3, borderColor: k.bg }} />}
+            {nowMeal && nowY !== null && <View style={{ position: 'absolute', top: nowY - 7, width: 14, height: 14, borderRadius: RADIUS.pill, backgroundColor: k.white, borderWidth: 3, borderColor: k.bg }} />}
             {/* dumbbell at workout */}
             {liftY !== null && (
               <View style={{ position: 'absolute', top: liftY - 13 }}>
@@ -116,7 +122,7 @@ export default function MealsScreen() {
             </View>
           </View>
 
-          <View style={{ flex: 1, gap: 10, paddingBottom: 90 }} onLayout={(e) => setListH(e.nativeEvent.layout.height)}>
+          <View style={{ flex: 1, gap: SPACE.md, paddingBottom: 90 }} onLayout={(e) => setListH(e.nativeEvent.layout.height)}>
             {n.meals.map((m) => {
               // DONE · collapsed, with what you ate
               if (m.status === 'done') {
@@ -127,16 +133,16 @@ export default function MealsScreen() {
                       onPress={() => open(m)}
                       accessibilityRole="button"
                       accessibilityLabel={`${m.label}, logged, open plate`}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 60, paddingHorizontal: 14, borderRadius: 18, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line2 }}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, height: 60, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line2 }}
                     >
-                      <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
+                      <View style={{ width: 26, height: 26, borderRadius: RADIUS.pill, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
                         <Icon name="check" size={14} color={k.onAccent} strokeWidth={3.5} />
                       </View>
                       <View style={{ flex: 1, gap: 1, minWidth: 0 }}>
-                        <Text style={{ fontSize: 14, ...BOLD, color: A.gray }} numberOfLines={1}>
+                        <Text style={{ fontSize: SIZE.md, ...BOLD, color: A.gray }} numberOfLines={1}>
                           {m.label} <Text style={{ color: A.dim }}>· {timeLabel(m.time)}</Text>
                         </Text>
-                        <Text style={{ fontSize: 11.5, ...BOLD, color: A.dim }} numberOfLines={1}>
+                        <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.dim }} numberOfLines={1}>
                           {m.items.map((i) => i.food.name.replace(/\s*\(.*?\)/g, '')).join(', ')} · {round(m.eaten.cal)} cal
                         </Text>
                       </View>
@@ -165,35 +171,35 @@ export default function MealsScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`${m.label}, now, open plate`}
                       feel="dim"
-                      style={{ gap: 12, padding: 16, borderRadius: 22, backgroundColor: k.card, borderWidth: 2, borderColor: k.white, borderBottomWidth: 5 }}
+                      style={{ gap: SPACE.md, padding: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.white, borderBottomWidth: 5 }}
                     >
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.md }}>
                         <View style={{ gap: 2, flexShrink: 1 }}>
-                          <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Now · {timeLabel(m.time)}</Text>
-                          <Text style={{ fontSize: 20, ...BOLD, color: k.white, letterSpacing: -0.5 }} numberOfLines={1}>
+                          <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Now · {timeLabel(m.time)}</Text>
+                          <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.5 }} numberOfLines={1}>
                             {m.label}
                           </Text>
                         </View>
                         {n.hasTargets && gap.g > 2 && (
-                          <View style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, backgroundColor: gap.x.color }}>
-                            <Text style={{ fontSize: 11.5, ...BOLD, color: A.ink }}>
+                          <View style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: RADIUS.md, backgroundColor: gap.x.color }}>
+                            <Text style={{ fontSize: 11.5 /* own geometry: gap pill */, ...BOLD, color: A.ink }}>
                               {round(gap.g)} g {gap.x.l.toLowerCase()} to go
                             </Text>
                           </View>
                         )}
                       </View>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
                         <PlateCard target={n.hasTargets ? m.target : m.eaten} eaten={m.eaten} width={110} stickers={stickersOf(m.items)} />
-                        <View style={{ flex: 1, gap: 10 }}>
+                        <View style={{ flex: 1, gap: SPACE.md }}>
                           {n.hasTargets ? (
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
                               <View style={{ flex: 1 }}>
                                 <Bar pct={m.target.cal > 0 ? m.eaten.cal / m.target.cal : 0} color={k.accent} height={18} />
                               </View>
                               <Fraction value={round(m.eaten.cal)} goal={round(m.target.cal)} color={k.accent} size={14} />
                             </View>
                           ) : (
-                            <Text style={{ fontSize: 14, ...MONO, color: k.accent }}>{round(m.eaten.cal)} kcal</Text>
+                            <Text style={{ fontSize: SIZE.md, ...MONO, color: k.accent }}>{round(m.eaten.cal)} kcal</Text>
                           )}
                           <Btn label={m.items.length ? 'Continue' : 'Build this plate'} kind="primary" size="lg" onPress={() => open(m)} style={{ height: 44 }} />
                         </View>
@@ -215,29 +221,29 @@ export default function MealsScreen() {
                     onPress={() => open(m)}
                     accessibilityRole="button"
                     accessibilityLabel={`${m.label}, ${when}, open plate`}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderLeftWidth: tint ? 6 : 2, borderLeftColor: tint ?? k.line, opacity: missed ? 0.55 : 1 }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderLeftWidth: tint ? 6 : 2, borderLeftColor: tint ?? k.line, opacity: missed ? 0.55 : 1 }}
                   >
                     {recipe ? <Sticker id="bowl" size={44} /> : <PlateMini target={n.hasTargets ? m.target : m.eaten} dashed={!n.hasTargets && !m.items.length} width={48} />}
                     <View style={{ flex: 1, gap: 3 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-                        <Text style={{ fontSize: 15, ...BOLD, color: k.white, flexShrink: 1 }} numberOfLines={1}>
+                      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: SPACE.sm }}>
+                        <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white, flexShrink: 1 }} numberOfLines={1}>
                           {m.label}
                         </Text>
-                        <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
+                        <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
                           {missed ? <Text style={{ color: A.dim }}>skipped? · </Text> : null}
                           {when}
                         </Text>
                       </View>
                       {planned.length ? (
-                        <Text style={{ fontSize: 12, ...BOLD, color: A.muted }} numberOfLines={1}>
+                        <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }} numberOfLines={1}>
                           {planned.map(sizedLabel).join(', ')} · <Text style={{ color: k.accent }}>{recipe ? 'recipe' : 'planned'}</Text> · {round(sumSized(planned).cal)} cal
                         </Text>
                       ) : !n.hasTargets ? (
-                        <Text style={{ fontSize: 12, ...MONO, color: A.muted }} numberOfLines={1}>
+                        <Text style={{ fontSize: SIZE.sm, ...MONO, color: A.muted }} numberOfLines={1}>
                           {m.items.length ? `${round(m.eaten.cal)} cal logged` : 'Nothing logged yet'}
                         </Text>
                       ) : (
-                        <Text style={{ fontSize: 12, ...MONO, color: A.muted }} numberOfLines={1}>
+                        <Text style={{ fontSize: 12 /* own geometry: one-line macro row beside the mini plate, numbers must not truncate */, ...MONO, color: A.muted }} numberOfLines={1}>
                           {round(m.target.cal)} cal ·{' '}
                           {MACROS.map((x, i) => (
                             <Text key={x.k} style={{ color: x.color }}>
@@ -249,12 +255,12 @@ export default function MealsScreen() {
                       )}
                     </View>
                     {planned.length ? (
-                      <View style={{ paddingVertical: 5, paddingHorizontal: 8, borderRadius: 8, backgroundColor: k.accent }}>
-                        <Text style={{ fontSize: 10.5, ...BOLD, color: k.onAccent }}>Ready</Text>
+                      <View style={{ paddingVertical: 5, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, backgroundColor: k.accent }}>
+                        <Text style={{ fontSize: 10.5 /* own geometry: status pill */, ...BOLD, color: k.onAccent }}>Ready</Text>
                       </View>
                     ) : (
-                      <View style={{ paddingVertical: 5, paddingHorizontal: 8, borderRadius: 8, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
-                        <Text style={{ fontSize: 10.5, ...BOLD, color: k.white }}>Plan</Text>
+                      <View style={{ paddingVertical: 5, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
+                        <Text style={{ fontSize: 10.5 /* own geometry: status pill */, ...BOLD, color: k.white }}>Plan</Text>
                       </View>
                     )}
                   </Pressable>
@@ -267,10 +273,10 @@ export default function MealsScreen() {
               onPress={() => router.push('/more/nutrition-goals')}
               accessibilityRole="button"
               accessibilityLabel="Add a snack"
-              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: 14, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line }}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm, height: 44, borderRadius: RADIUS.lg, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line }}
             >
-              <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>+ Snack</Text>
-              {n.hasTargets && spare > 0 && <Text style={{ fontSize: 12, ...BOLD, color: A.dim }}>{spare.toLocaleString()} cal to spare</Text>}
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>+ Snack</Text>
+              {n.hasTargets && spare > 0 && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.dim }}>{spare.toLocaleString()} cal to spare</Text>}
             </Pressable>
           </View>
         </View>
@@ -278,7 +284,7 @@ export default function MealsScreen() {
 
       {/* bottom actions */}
       <Footer style={{ paddingBottom: 28 }}>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
           <Btn label="+ Add a meal" size="md" flex={1} onPress={() => router.push('/more/nutrition-goals')} style={{ height: 46 }} />
           <Btn
             label="Fill the rest"
@@ -286,7 +292,7 @@ export default function MealsScreen() {
             size="md"
             flex={1}
             onPress={() => router.push(n.hasTargets ? '/more/fill' : '/more/nutrition-onboarding')}
-            style={{ height: 46, gap: 6 }}
+            style={{ height: 46, gap: 6 /* own geometry: two-up button */ }}
             left={
               <Svg width={14} height={14} viewBox="0 0 24 24" fill={k.onAccent}>
                 <Path d="M12 2l2.2 6.3L21 10.5l-6.8 2.2L12 19l-2.2-6.3L3 10.5l6.8-2.2z" />
@@ -297,5 +303,6 @@ export default function MealsScreen() {
         </View>
       </Footer>
     </SafeAreaView>
+    </View>
   );
 }

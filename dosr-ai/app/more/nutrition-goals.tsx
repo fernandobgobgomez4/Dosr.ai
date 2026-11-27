@@ -24,7 +24,8 @@ import { useNutritionOnboarded } from '../../components/nutrition/onboarding/sta
 import { useAppData } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
 import { MACROS, MEAL_TEMPLATES, PHASES, dayTargets, isTrainingDay, mealTargets, toMinutes, useNutrition, type NutritionPlan, type PlanMeal } from '../../lib/nutritionPlan';
-import { RADIUS, fonts } from '../../lib/theme';
+import { RADIUS, fonts, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 import { parseNum } from '../../lib/numericField';
 
 import { AppTextInput } from '../../components/Input';
@@ -83,7 +84,7 @@ export default function NutritionGoalsScreen() {
   // Meal colours, as the canvas draws the split: regular meals white then greys, pre the accent, post protein.
   const regular = draft.meals.filter((m) => m.kind === 'regular');
   const mealColor = (m: PlanMeal) =>
-    m.kind === 'pre' ? k.accent : m.kind === 'post' ? MACROS[0].color : m.kind === 'snack' ? k.line : (['#ffffff', A.gray, '#d4d4d8', '#71717a'][regular.indexOf(m)] ?? A.gray);
+    m.kind === 'pre' ? k.accent : m.kind === 'post' ? MACROS[0].color : m.kind === 'snack' ? k.line : ([A.white, A.gray, '#d4d4d8', A.muted][regular.indexOf(m)] ?? A.gray);
   const sorted = [...draft.meals].sort((a, b) => toMinutes(a.time) - toMinutes(b.time));
   const onMeals = sorted.filter((m) => m.on && !(restToday && (m.kind === 'pre' || m.kind === 'post')));
   const offMeals = sorted.filter((m) => !m.on);
@@ -106,8 +107,8 @@ export default function NutritionGoalsScreen() {
 
   const section = (title: string, right?: React.ReactNode) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-      <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>{title}</Text>
-      {typeof right === 'string' ? <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{right}</Text> : right}
+      <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>{title}</Text>
+      {typeof right === 'string' ? <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{right}</Text> : right}
     </View>
   );
   const smallPill = (label: string, onPress?: () => void, on?: boolean) => (
@@ -118,29 +119,31 @@ export default function NutritionGoalsScreen() {
       accessibilityRole="button"
       accessibilityState={{ selected: !!on }}
       hitSlop={{ top: 10, bottom: 10, left: 2, right: 2 }}
-      style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: RADIUS.sm, backgroundColor: on ? A.white : k.tile, borderWidth: on ? 0 : 2, borderColor: k.line }}
+      style={{ paddingVertical: 6, paddingHorizontal: 10 /* own geometry: small toggle pill */, borderRadius: RADIUS.sm, backgroundColor: on ? A.white : k.tile, borderWidth: on ? 0 : 2, borderColor: k.line }}
     >
-      <Text style={{ fontSize: 12, ...BOLD, color: on ? A.ink : k.white }}>{label}</Text>
+      <Text style={{ fontSize: 12 /* own geometry: small toggle pill */, ...BOLD, color: on ? A.ink : k.white }}>{label}</Text>
     </Pressable>
   );
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
+    <View style={{ flex: 1, backgroundColor: k.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       {/* The dimmed screen behind the sheet; tap it to close */}
       <Pressable onPress={() => router.back()} accessibilityLabel="Close goals" feel="none" style={{ height: 30 }} />
       <View style={{ flex: 1, backgroundColor: k.card, borderWidth: 1, borderBottomWidth: 0, borderColor: k.line, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet }}>
-        <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: k.line, alignSelf: 'center', marginTop: 12 }} />
-        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40, gap: 16 }} keyboardShouldPersistTaps="handled">
+        <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: k.line, alignSelf: 'center', marginTop: SPACE.md }} />
+        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 40, gap: SPACE.lg }} keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ fontSize: 24, ...BOLD, color: k.white, letterSpacing: -0.7 }}>Goals</Text>
-            <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" hitSlop={6} style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.7 }}>Goals</Text>
+            <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" hitSlop={6} style={{ width: 38, height: 38, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="x" size={14} color={k.white} strokeWidth={3} />
             </Pressable>
           </View>
 
           {/* No targets yet: the numbers below are a starting point, not theirs (11-18). */}
           {!n.hasTargets && (
-            <Text style={{ fontSize: 12.5, ...BOLD, color: A.muted, lineHeight: 18 }}>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, lineHeight: 18 }}>
               Suggested starting numbers, not yours yet. Change them and save, or let the setup work them out for you.
             </Text>
           )}
@@ -150,26 +153,26 @@ export default function NutritionGoalsScreen() {
             onPress={() => router.push('/more/nutrition-onboarding')}
             accessibilityRole="button"
             accessibilityLabel={onboarded ? 'Redo the setup walkthrough' : 'Set up with the walkthrough'}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 54, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile }}
           >
             <Icon name="spark" size={16} color={k.accent} strokeWidth={2.4} />
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>{onboarded ? 'Redo setup' : 'Set it up for me'}</Text>
-              <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>A few questions, then your numbers, meals and water</Text>
+              <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>{onboarded ? 'Redo setup' : 'Set it up for me'}</Text>
+              <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>A few questions, then your numbers, meals and water</Text>
             </View>
             <Chev color={A.muted} />
           </Pressable>
 
           {/* PHASE */}
-          <View style={{ gap: 10 }}>
+          <View style={{ gap: SPACE.md }}>
             {section('Phase')}
             <Chips>
               {PHASES.map((p) => (
                 <Chip key={p.id} label={p.l} on={draft.phase === p.id} onPress={() => set((d) => ({ ...d, phase: p.id }))} />
               ))}
             </Chips>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile }}>
-              <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
                 Started {new Date(draft.startDate + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · <Text style={{ color: k.white }}>week {weeks}</Text>
               </Text>
               <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -180,15 +183,15 @@ export default function NutritionGoalsScreen() {
           </View>
 
           {/* MAINTENANCE */}
-          <View style={{ gap: 10 }}>
+          <View style={{ gap: SPACE.md }}>
             {section('Maintenance', 'estimate')}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: k.tile }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ fontSize: 26, ...MONO, color: k.white, letterSpacing: -0.8, lineHeight: 28 }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, ...MONO, color: k.white, letterSpacing: -0.8, lineHeight: 32 }}>
                   {t.maintenance ? t.maintenance.toLocaleString() : '—'}
-                  <Text style={{ fontSize: 12, color: A.muted, ...BOLD }}> cal/day</Text>
+                  <Text style={{ fontSize: SIZE.sm, color: A.muted, ...BOLD }}> cal/day</Text>
                 </Text>
-                <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{hasBody ? statLine : 'Add your height, weight, age and sex'}</Text>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{hasBody ? statLine : 'Add your height, weight, age and sex'}</Text>
               </View>
               <Btn label="My stats" onPress={() => setStats(true)} size="sm" right={<Chev size={13} />} style={{ height: 38 }} />
             </View>
@@ -196,28 +199,28 @@ export default function NutritionGoalsScreen() {
 
           {/* PACE — worked out from the goal and the date, never dialed by hand */}
           {!custom && (
-            <View style={{ gap: 10 }}>
+            <View style={{ gap: SPACE.md }}>
               {section('Your pace', 'set from your goal and date')}
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <View style={{ flex: 1, gap: 2, padding: 12, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: k.accent }}>
-                  <Text style={{ fontSize: 18, ...MONO, color: k.white }}>{t.cal.toLocaleString()}</Text>
-                  <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>cal target</Text>
+              <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
+                <View style={{ flex: 1, gap: 2, padding: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.accent }}>
+                  <Text style={{ fontSize: SIZE.lg, ...MONO, color: k.white }}>{t.cal.toLocaleString()}</Text>
+                  <Text style={{ fontSize: 10.5 /* own geometry: three-up tile */, ...BOLD, color: A.muted }}>cal target</Text>
                 </View>
-                <View style={{ flex: 1, gap: 2, padding: 12, borderRadius: 14, backgroundColor: k.tile }}>
-                  <Text style={{ fontSize: 18, ...MONO, color: k.white }}>{t.maintenance ? `${t.delta > 0 ? '+' : t.delta < 0 ? '−' : ''}${Math.abs(r0(t.delta))}` : '—'}</Text>
-                  <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>{t.delta > 0 ? 'over maintenance' : t.delta < 0 ? 'under maintenance' : 'at maintenance'}</Text>
+                <View style={{ flex: 1, gap: 2, padding: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
+                  <Text style={{ fontSize: SIZE.lg, ...MONO, color: k.white }}>{t.maintenance ? `${t.delta > 0 ? '+' : t.delta < 0 ? '−' : ''}${Math.abs(r0(t.delta))}` : '—'}</Text>
+                  <Text style={{ fontSize: 10.5 /* own geometry: three-up tile */, ...BOLD, color: A.muted }}>{t.delta > 0 ? 'over maintenance' : t.delta < 0 ? 'under maintenance' : 'at maintenance'}</Text>
                 </View>
-                <View style={{ flex: 1, gap: 2, padding: 12, borderRadius: 14, backgroundColor: k.tile }}>
-                  <Text style={{ fontSize: 18, ...MONO, color: k.white }}>
+                <View style={{ flex: 1, gap: 2, padding: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
+                  <Text style={{ fontSize: SIZE.lg, ...MONO, color: k.white }}>
                     ~{Math.abs(metric ? t.lbPerWeek / LB : t.lbPerWeek).toFixed(Math.abs(t.lbPerWeek) >= 0.95 ? 0 : 1)}
-                    <Text style={{ fontSize: 11, color: A.muted, fontFamily: fonts.regular }}> {unit}/wk</Text>
+                    <Text style={{ fontSize: SIZE.xs, color: A.muted, fontFamily: fonts.regular }}> {unit}/wk</Text>
                   </Text>
-                  <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>to start</Text>
+                  <Text style={{ fontSize: 10.5 /* own geometry: three-up tile */, ...BOLD, color: A.muted }}>to start</Text>
                 </View>
               </View>
-              <View style={{ gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <Text style={{ flex: 1, fontSize: 12, ...BOLD, color: A.muted, lineHeight: 17 }}>
+              <View style={{ gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
+                  <Text style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: A.muted, lineHeight: 17 }}>
                     {draft.goalWeightKg ? (
                       <>
                         {w(draft.goalWeightKg)} {unit} by{' '}
@@ -237,9 +240,9 @@ export default function NutritionGoalsScreen() {
                   <Btn label="Change goal" onPress={() => setEditGoal((v) => !v)} size="sm" right={<Chev size={13} dir={editGoal ? 'd' : 'r'} />} style={{ height: 38 }} />
                 </View>
                 {editGoal && (
-                  <View style={{ gap: 10 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <Text style={{ fontSize: 12.5, ...BOLD, color: A.muted }}>Goal weight</Text>
+                  <View style={{ gap: SPACE.md }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
+                      <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Goal weight</Text>
                       <AppTextInput
                         maxLength={8}
                         value={goalText}
@@ -251,9 +254,9 @@ export default function NutritionGoalsScreen() {
                         placeholder={w(demo?.weightKg) ? String(w(demo?.weightKg)) : unit}
                         placeholderTextColor={A.dim}
                         keyboardType="decimal-pad"
-                        style={{ width: 84, height: 42, borderRadius: 12, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, color: k.white, fontSize: 15, paddingHorizontal: 10, ...MONO }}
+                        style={{ width: 84, height: 42, borderRadius: RADIUS.md, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, color: k.white, fontSize: SIZE.md, paddingHorizontal: 10 /* own geometry: 84 px field */, ...MONO }}
                       />
-                      <Text style={{ fontSize: 12.5, ...MONO, color: A.muted }}>{unit}</Text>
+                      <Text style={{ fontSize: SIZE.sm, ...MONO, color: A.muted }}>{unit}</Text>
                     </View>
                     <DatePickerField
                       value={draft.targetDate ?? ''}
@@ -266,24 +269,24 @@ export default function NutritionGoalsScreen() {
                 )}
               </View>
               {!hasBody && (
-                <Text style={{ fontSize: 12, ...BOLD, color: A.amber }}>Planning needs your stats. Until then your own numbers are used.</Text>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.amber }}>Planning needs your stats. Until then your own numbers are used.</Text>
               )}
             </View>
           )}
 
           {/* MACROS */}
-          <View style={{ gap: 10 }}>
+          <View style={{ gap: SPACE.md }}>
             {section(
               'Macros',
-              <View style={{ flexDirection: 'row', gap: 4 }}>
+              <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
                 {smallPill('High protein', () => set((d) => ({ ...d, mode: 'body', preset: 'high' })), !custom && draft.preset !== 'balanced')}
                 {smallPill('Balanced', () => set((d) => ({ ...d, mode: 'body', preset: 'balanced' })), !custom && draft.preset === 'balanced')}
                 {smallPill('Custom', () => set((d) => ({ ...d, mode: 'own' })), custom)}
               </View>,
             )}
             {custom && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.tile }}>
-                <Text style={{ fontSize: 13.5, ...BOLD, color: k.white }}>Calories</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: SPACE.sm, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>Calories</Text>
                 <Stepper value={own.cal.toLocaleString()} onMinus={() => setOwn((o) => ({ ...o, cal: Math.max(1000, o.cal - 50) }))} onPlus={() => setOwn((o) => ({ ...o, cal: o.cal + 50 }))} minWidth={58} />
               </View>
             )}
@@ -291,7 +294,7 @@ export default function NutritionGoalsScreen() {
               const g = goals[m.k];
               const pct = goals.cal > 0 ? (g * m.kcal) / goals.cal : 0;
               return (
-                <View key={m.k} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <View key={m.k} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
                   <MacroDot k={m.k} size={30} />
                   <View style={{ flex: 1 }}>
                     {custom ? (
@@ -300,24 +303,24 @@ export default function NutritionGoalsScreen() {
                       <Bar pct={pct} color={m.color} height={18} />
                     )}
                   </View>
-                  <Text style={{ width: 74, textAlign: 'right', fontSize: 13, ...MONO, color: m.color }}>
+                  <Text style={{ width: 74, textAlign: 'right', fontSize: SIZE.sm, ...MONO, color: m.color }}>
                     {custom ? '' : `${r0(g)} g`}
-                    <Text style={{ fontSize: 10.5, color: A.muted, fontFamily: fonts.regular }}> {r0(pct * 100)}%</Text>
+                    <Text style={{ fontSize: 10.5 /* own geometry: 74 px value cell */, color: A.muted, fontFamily: fonts.regular }}> {r0(pct * 100)}%</Text>
                   </Text>
                 </View>
               );
             })}
             {custom && (
-              <Text style={{ fontSize: 11.5, ...BOLD, color: Math.abs(own.p * 4 + own.c * 4 + own.f * 9 - own.cal) > 60 ? A.amber : A.muted }}>
+              <Text style={{ fontSize: SIZE.xs, ...BOLD, color: Math.abs(own.p * 4 + own.c * 4 + own.f * 9 - own.cal) > 60 ? A.amber : A.muted }}>
                 Macros add up to {(own.p * 4 + own.c * 4 + own.f * 9).toLocaleString()} cal.
               </Text>
             )}
           </View>
 
           {/* MEAL SPLIT */}
-          <View style={{ gap: 10 }}>
+          <View style={{ gap: SPACE.md }}>
             {section('Meal split', 'sizes each plate')}
-            <View style={{ flexDirection: 'row', height: 22, borderRadius: 11, overflow: 'hidden', gap: 2 }}>
+            <View style={{ flexDirection: 'row', height: 22, borderRadius: RADIUS.md, overflow: 'hidden', gap: 2 }}>
               {onMeals.map((m) => (
                 <View key={m.id} style={{ flex: Math.max(1, perMeal[m.id]?.cal ?? 1), backgroundColor: mealColor(m) }} />
               ))}
@@ -328,41 +331,41 @@ export default function NutritionGoalsScreen() {
                 const optional = m.kind === 'snack';
                 const opened = openMeal === m.id;
                 return (
-                  <View key={m.id} style={{ borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: opened ? k.accent : m.kind === 'pre' ? k.line : 'transparent', opacity: optional && !opened ? 0.7 : 1 }}>
-                    <Pressable onPress={() => setOpenMeal(opened ? null : m.id)} accessibilityRole="button" accessibilityLabel={`Edit ${m.label}`} feel="dim" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12 }}>
+                  <View key={m.id} style={{ borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: opened ? k.accent : m.kind === 'pre' ? k.line : 'transparent', opacity: optional && !opened ? 0.7 : 1 }}>
+                    <Pressable onPress={() => setOpenMeal(opened ? null : m.id)} accessibilityRole="button" accessibilityLabel={`Edit ${m.label}`} feel="dim" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md }}>
                       <Grip />
                       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: mealColor(m) }} />
-                      <Text style={{ flex: 1, fontSize: 13, ...BOLD, color: optional ? A.muted : k.white }}>
+                      <Text style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: optional ? A.muted : k.white }}>
                         {m.label}
                         {optional ? <Text style={{ color: A.dim }}> · optional</Text> : null}
                       </Text>
-                      <Text style={{ fontSize: 12, ...MONO, color: optional ? A.muted : k.white }}>{r0(mt.cal)}</Text>
+                      <Text style={{ fontSize: SIZE.sm, ...MONO, color: optional ? A.muted : k.white }}>{r0(mt.cal)}</Text>
                       <View style={{ width: 70, height: 10, borderRadius: 5, overflow: 'hidden', flexDirection: 'row', gap: 1 }}>
                         {MACROS.map((x) => (mt[x.k] > 0 ? <View key={x.k} style={{ flex: mt[x.k], backgroundColor: x.color }} /> : null))}
                       </View>
                     </Pressable>
                     {opened && (
-                      <View style={{ gap: 10, paddingHorizontal: 12, paddingBottom: 12 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                          <Text style={{ width: 54, fontSize: 12.5, ...BOLD, color: A.muted }}>Time</Text>
+                      <View style={{ gap: SPACE.md, paddingHorizontal: SPACE.md, paddingBottom: SPACE.md }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
+                          <Text style={{ width: 54, fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Time</Text>
                           <View style={{ flex: 1 }}>
                             <TimePickerField value={m.time} onChange={(v) => setMeal(m.id, (x) => ({ ...x, time: v }))} />
                           </View>
                         </View>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                          <Text style={{ width: 54, fontSize: 12.5, ...BOLD, color: A.muted }}>Size</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
+                          <Text style={{ width: 54, fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Size</Text>
                           <Stepper value={'●'.repeat(m.share)} onMinus={() => setMeal(m.id, (x) => ({ ...x, share: Math.max(1, x.share - 1) }))} onPlus={() => setMeal(m.id, (x) => ({ ...x, share: Math.min(5, x.share + 1) }))} minWidth={70} />
                         </View>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                           <Btn label="Earlier" onPress={() => move(m.id, -1)} size="sm" disabled={i === 0} left={<Chev size={12} dir="l" />} />
                           <Btn label="Later" onPress={() => move(m.id, 1)} size="sm" disabled={i === onMeals.length - 1} right={<Chev size={12} />} />
                           <View style={{ flex: 1 }} />
-                          <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>On</Text>
+                          <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>On</Text>
                           <Toggle on={m.on} onToggle={() => setMeal(m.id, (x) => ({ ...x, on: !x.on }))} />
                         </View>
                         {!['breakfast', 'lunch', 'dinner', 'snack'].includes(m.id) && (
                           <Pressable onPress={() => set((d) => ({ ...d, meals: d.meals.filter((x) => x.id !== m.id) }))} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
-                            <Text style={{ fontSize: 12.5, ...BOLD, color: A.red }}>Remove {m.label.toLowerCase()}</Text>
+                            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.red }}>Remove {m.label.toLowerCase()}</Text>
                           </Pressable>
                         )}
                       </View>
@@ -372,8 +375,8 @@ export default function NutritionGoalsScreen() {
               })}
             </View>
             {offMeals.map((m) => (
-              <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line }}>
-                <Text style={{ fontSize: 12.5, ...BOLD, color: A.muted }}>{m.label} · off</Text>
+              <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line }}>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{m.label} · off</Text>
                 {smallPill('+ Add back', () => setMeal(m.id, (x) => ({ ...x, on: true })))}
               </View>
             ))}
@@ -381,9 +384,9 @@ export default function NutritionGoalsScreen() {
               sorted
                 .filter((m) => m.on && (m.kind === 'pre' || m.kind === 'post'))
                 .map((m) => (
-                  <View key={`rest-${m.id}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line }}>
-                    <Text style={{ fontSize: 12.5, ...BOLD, color: A.muted }}>{m.label} · off today</Text>
-                    <Text style={{ fontSize: 10.5, ...BOLD, color: A.dim }}>rest day</Text>
+                  <View key={`rest-${m.id}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line }}>
+                    <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{m.label} · off today</Text>
+                    <Text style={{ fontSize: 10.5 /* own geometry: status word */, ...BOLD, color: A.dim }}>rest day</Text>
                   </View>
                 ))}
             <Chips>
@@ -391,13 +394,13 @@ export default function NutritionGoalsScreen() {
                 <Chip key={tpl.label} label={`+ ${tpl.label}`} height={34} onPress={() => set((d) => ({ ...d, meals: [...d.meals, { ...tpl, id: `m${Date.now()}`, on: true }] }))} />
               ))}
             </Chips>
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>Tap a row to edit its time, size and order · a meal off moves its calories into the others</Text>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>Tap a row to edit its time, size and order · a meal off moves its calories into the others</Text>
           </View>
 
           {/* TRAINING — pre/post-workout meals follow it (lib/nutritionPlan.ts mealsForDay) */}
-          <View style={{ gap: 10 }}>
+          <View style={{ gap: SPACE.md }}>
             {section('Training', <Toggle on={!!draft.training} onToggle={() => set((d) => ({ ...d, training: d.training ? undefined : DEFAULT_TRAINING }))} />)}
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted, lineHeight: 17 }}>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, lineHeight: 17 }}>
               On set days, pre-workout moves to 1 h before and post-workout to 30 min after. Rest days skip both. A lift logged on an off day counts too.
             </Text>
             {draft.training && (
@@ -422,8 +425,8 @@ export default function NutritionGoalsScreen() {
                     );
                   })}
                 </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <Text style={{ fontSize: 12.5, ...BOLD, color: A.muted }}>Usually at</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
+                  <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Usually at</Text>
                   <View style={{ flex: 1 }}>
                     <TimePickerField value={draft.training.time} onChange={(v) => set((d) => ({ ...d, training: { ...d.training!, time: v } }))} />
                   </View>
@@ -432,7 +435,7 @@ export default function NutritionGoalsScreen() {
             )}
           </View>
 
-          <Btn label="Save goals" onPress={save} kind="primary" size="xl" style={{ height: 50, marginTop: 4 }} />
+          <Btn label="Save goals" onPress={save} kind="primary" size="xl" style={{ height: 50, marginTop: SPACE.xs }} />
         </ScrollView>
       </View>
 
@@ -447,6 +450,7 @@ export default function NutritionGoalsScreen() {
         />
       )}
     </SafeAreaView>
+    </View>
   );
 }
 

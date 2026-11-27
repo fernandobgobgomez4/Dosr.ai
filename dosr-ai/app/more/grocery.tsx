@@ -23,6 +23,8 @@ import { MACROS, ZERO, useNutrition } from '../../lib/nutritionPlan';
 import { AISLES, useKitchen, type GroceryRow } from '../../lib/kitchen';
 
 import { AppTextInput } from '../../components/Input';
+import { RADIUS, SIZE, SPACE } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 type View_ = 'aisle' | 'recipe' | 'restock';
 const SHOW = 4;
 
@@ -71,24 +73,28 @@ export default function GroceryScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 130, gap: 14 }}>
+    // k.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // Obsidian backdrop sits over it, outside the ScrollView, so it never scrolls with it.
+    <View style={{ flex: 1, backgroundColor: k.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 130, gap: SPACE.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
-          <Text style={{ fontSize: 22, ...BOLD, color: k.white, letterSpacing: -0.6 }}>Grocery run</Text>
+          <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.6 }}>Grocery run</Text>
           <IconBtn name="search" label="Find a food to add" onPress={() => setSearching(true)} />
         </View>
 
         {/* The basket */}
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 16 }}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.lg, paddingVertical: SPACE.lg }}>
           <Basket items={basket.slice(0, 2).map((g) => stickerFor(g.name))} />
-          <View style={{ flex: 1, gap: 8 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-              <Text style={{ fontSize: 30, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 32 }}>{basket.length}</Text>
-              <Text style={{ fontSize: 14, ...BOLD, color: A.muted }}>of {all.length} in the basket</Text>
+          <View style={{ flex: 1, gap: SPACE.sm }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
+              <Text style={{ fontSize: SIZE.xxl, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 32 }}>{basket.length}</Text>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>of {all.length} in the basket</Text>
             </View>
             <Bar pct={all.length ? basket.length / all.length : 0} color={k.accent} height={16} />
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
               {recipeIds.size || restocks
                 ? [recipeIds.size ? `${recipeIds.size} recipe${recipeIds.size === 1 ? '' : 's'}` : null, restocks ? `${restocks} pantry restock${restocks === 1 ? '' : 's'}` : null].filter(Boolean).join(' + ')
                 : 'Restocks and recipe ingredients'}
@@ -96,7 +102,7 @@ export default function GroceryScreen() {
           </View>
         </Card>
 
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
           {(
             [
               ['aisle', 'By aisle'],
@@ -109,9 +115,9 @@ export default function GroceryScreen() {
         </View>
 
         {all.length === 0 && (
-          <Card style={{ gap: 6 }}>
-            <Text style={{ fontSize: 15, ...BOLD, color: k.white }}>Nothing to buy</Text>
-            <Text style={{ fontSize: 12.5, lineHeight: 18, ...BOLD, color: A.muted }}>
+          <Card style={{ gap: SPACE.sm }}>
+            <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Nothing to buy</Text>
+            <Text style={{ fontSize: SIZE.sm, lineHeight: 18, ...BOLD, color: A.muted }}>
               Mark things low or out in your pantry and they land here. A recipe&apos;s &quot;Add missing&quot; and planning the week do the same. Or add your own below.
             </Text>
           </Card>
@@ -127,21 +133,21 @@ export default function GroceryScreen() {
             for (let i = 0; i < shown.length; i += 4) shelves.push(shown.slice(i, i + 4));
             const whyItem = g.items.find((x) => x.id === why);
             return (
-              <View key={g.key} style={{ backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: 22, paddingTop: 14, paddingHorizontal: 10, paddingBottom: 10, gap: 10 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+              <View key={g.key} style={{ backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: RADIUS.lg, paddingTop: SPACE.lg, paddingHorizontal: SPACE.md, paddingBottom: SPACE.md, gap: SPACE.md }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.sm }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flex: 1 }}>
                     <View style={{ width: 6, height: 22, borderRadius: 3, backgroundColor: g.color }} />
-                    <Text style={{ fontSize: 14, ...BOLD, color: k.white }} numberOfLines={1}>
+                    <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white, flexShrink: 1 }} numberOfLines={1}>
                       {g.label}
                     </Text>
-                    <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>· {g.items.length}</Text>
+                    <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>· {g.items.length}</Text>
                   </View>
-                  <Text style={{ fontSize: 11.5, ...BOLD, color: got === g.items.length ? k.accent : A.muted }}>
+                  <Text style={{ fontSize: SIZE.xs, ...BOLD, color: got === g.items.length ? k.accent : A.muted }}>
                     {got === 0 ? `${g.items.length} to grab` : got === g.items.length ? 'all in' : `${got} of ${g.items.length} in`}
                   </Text>
                 </View>
                 {shelves.map((shelf, si) => (
-                  <View key={si} style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 6 }}>
+                  <View key={si} style={{ flexDirection: 'row', gap: 6, paddingHorizontal: SPACE.sm }}>
                     <View style={{ position: 'absolute', left: 10, right: 10, top: 44, height: 8, borderRadius: 4, backgroundColor: k.line }} />
                     <View style={{ position: 'absolute', left: 10, right: 10, top: 44, height: 3, borderRadius: 2, backgroundColor: A.hair }} />
                     {shelf.map((item) => {
@@ -162,18 +168,18 @@ export default function GroceryScreen() {
                           accessibilityState={{ checked: on }}
                           accessibilityLabel={`${item.name}${item.amount ? `, ${item.amount}` : ''}. Hold for why it's here`}
                           feel="none"
-                          style={{ width: 78, alignItems: 'center', gap: 4 }}
+                          style={{ width: 78, alignItems: 'center', gap: SPACE.xs }}
                         >
                           <Sticker id={stickerFor(item.name)} size={52} opacity={on ? 0.35 : 1} />
-                          <Text style={{ fontSize: 11, ...BOLD, color: on ? A.muted : k.white, textAlign: 'center', lineHeight: 13, textDecorationLine: on ? 'line-through' : 'none' }} numberOfLines={2}>
+                          <Text style={{ fontSize: SIZE.xs, ...BOLD, color: on ? A.muted : k.white, textAlign: 'center', lineHeight: 13, textDecorationLine: on ? 'line-through' : 'none' }} numberOfLines={2}>
                             {item.name}
                           </Text>
                           {!!item.amount && (
-                            <Text style={{ fontSize: 10.5, ...MONO, color: g.color }} numberOfLines={1}>
+                            <Text style={{ fontSize: 10.5 /* own geometry: 78 px sticker column */, ...MONO, color: g.color }} numberOfLines={1}>
                               {item.amount}
                             </Text>
                           )}
-                          <View style={{ width: 26, height: 26, borderRadius: 8, marginTop: 2, backgroundColor: on ? k.accent : k.tile, borderWidth: on ? 0 : 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
+                          <View style={{ width: 26, height: 26, borderRadius: RADIUS.sm, marginTop: 2, backgroundColor: on ? k.accent : k.tile, borderWidth: on ? 0 : 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
                             {on && <Icon name="check" size={14} color={k.onAccent} strokeWidth={3.5} />}
                           </View>
                         </Pressable>
@@ -182,8 +188,8 @@ export default function GroceryScreen() {
                   </View>
                 ))}
                 {whyItem && (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 4, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: k.tile }}>
-                    <Text style={{ flex: 1, fontSize: 12, ...BOLD, color: A.muted }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginHorizontal: SPACE.xs, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: k.tile }}>
+                    <Text style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
                       <Text style={{ color: k.white }}>{whyItem.name}</Text> · {reason(whyItem)}
                     </Text>
                     {whyItem.source !== 'restock' && (
@@ -195,7 +201,7 @@ export default function GroceryScreen() {
                         accessibilityRole="button"
                         hitSlop={6}
                       >
-                        <Text style={{ fontSize: 12, ...BOLD, color: A.red }}>Remove</Text>
+                        <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.red }}>Remove</Text>
                       </Pressable>
                     )}
                   </View>
@@ -204,10 +210,10 @@ export default function GroceryScreen() {
                   <Pressable
                     onPress={() => setOpen((o) => ({ ...o, [g.key]: !expanded }))}
                     accessibilityRole="button"
-                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 40, borderRadius: 12, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, marginHorizontal: 4 }}
+                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm, height: 40, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, marginHorizontal: SPACE.xs }}
                   >
-                    <Text style={{ fontSize: 12.5, ...BOLD, color: k.white }}>{expanded ? 'Collapse' : `Show all ${g.items.length}`}</Text>
-                    {!expanded && <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>· {g.items.length - SHOW} more</Text>}
+                    <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>{expanded ? 'Collapse' : `Show all ${g.items.length}`}</Text>
+                    {!expanded && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>· {g.items.length - SHOW} more</Text>}
                     <Icon name="chevD" size={13} color={k.white} strokeWidth={2.6} />
                   </Pressable>
                 )}
@@ -215,7 +221,7 @@ export default function GroceryScreen() {
             );
           })}
 
-        <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>Tap an item to drop it in the basket · it restocks your pantry · hold for why it is here</Text>
+        <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>Tap an item to drop it in the basket · it restocks your pantry · hold for why it is here</Text>
       </ScrollView>
 
       <Footer style={{ flexDirection: 'row' }}>
@@ -247,9 +253,9 @@ export default function GroceryScreen() {
             returnKeyType="done"
             placeholder="e.g. Paper towels"
             placeholderTextColor={A.dim}
-            style={{ height: 52, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: text ? k.accent : k.line, borderBottomWidth: 4, color: k.white, fontSize: 15, paddingHorizontal: 16, ...BOLD }}
+            style={{ height: 52, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: text ? k.accent : k.line, borderBottomWidth: 4, color: k.white, fontSize: SIZE.md, paddingHorizontal: SPACE.lg, ...BOLD }}
           />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             <Btn
               label="Find a food"
               onPress={() => {
@@ -281,6 +287,7 @@ export default function GroceryScreen() {
         />
       )}
     </SafeAreaView>
+    </View>
   );
 }
 
