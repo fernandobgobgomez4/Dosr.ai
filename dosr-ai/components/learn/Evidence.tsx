@@ -5,7 +5,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TYPE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
 import type { Evidence } from '../../lib/learn/types';
 
 export function EvidenceBadge({ evidence }: { evidence: Evidence }) {
@@ -15,7 +15,8 @@ export function EvidenceBadge({ evidence }: { evidence: Evidence }) {
   return (
     <View
       style={{
-        borderRadius: 6,
+        borderRadius: RADIUS.sm,
+        // own geometry: a small badge pill beside the caption
         paddingVertical: 3,
         paddingHorizontal: 6,
         backgroundColor: strong ? colors.em : 'transparent',
@@ -34,8 +35,8 @@ export function EvidenceBadge({ evidence }: { evidence: Evidence }) {
 export function SourceLine({ source }: { source: string }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', gap: 6, alignItems: 'baseline' }}>
-      <Text style={{ fontFamily: fonts.mono, fontSize: 10.5, letterSpacing: 1, color: colors.muted }}>SOURCE</Text>
+    <View style={{ flexDirection: 'row', gap: SPACE.sm, alignItems: 'baseline' }}>
+      <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1, color: colors.muted }}>SOURCE</Text>
       <Text style={{ ...TYPE.caption, flex: 1, color: colors.mutedHi }}>{source}</Text>
     </View>
   );

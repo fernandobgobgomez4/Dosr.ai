@@ -12,7 +12,7 @@ import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
-import { fonts, TYPE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import type { ScaleCard as ScaleCardT, SliderCard as SliderCardT, TextCard as TextCardT } from '../../lib/learn/types';
 import { LearnText, plain } from './LearnText';
 import { Mascot } from '../Mascot';
@@ -20,7 +20,7 @@ import { Mascot } from '../Mascot';
 export function CardTitle({ children }: { children: string }) {
   const { colors } = useTheme();
   return (
-    <Text style={{ fontFamily: fonts.bold, fontSize: 21, lineHeight: 26, letterSpacing: -0.5, color: colors.white }}>
+    <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.xl, lineHeight: 26, letterSpacing: -0.5, color: colors.white }}>
       {plain(children)}
     </Text>
   );
@@ -37,13 +37,13 @@ function Explain({ title, body }: { title: string; body: string }) {
         ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 14,
-        padding: 14,
+        borderRadius: RADIUS.lg,
+        padding: SPACE.lg,
         gap: 6,
       }}
     >
       <Text style={{ ...TYPE.rowTitle, color: colors.white }}>{title}</Text>
-      <LearnText style={{ ...TYPE.body, fontSize: 13.5, lineHeight: 21, color: colors.text }}>{body}</LearnText>
+      <LearnText style={{ ...TYPE.body, color: colors.text }}>{body}</LearnText>
     </Animated.View>
   );
 }
@@ -52,14 +52,15 @@ function Explain({ title, body }: { title: string; body: string }) {
 export function TextCard({ card }: { card: TextCardT }) {
   const { colors } = useTheme();
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: SPACE.md }}>
       {card.title ? <CardTitle>{card.title}</CardTitle> : null}
-      <LearnText style={{ ...TYPE.body, fontSize: 15.5, lineHeight: 24, color: colors.text }}>{card.body}</LearnText>
+      {/* The lesson's main reading text: TYPE.body's face, one ladder step up so long prose stays easy to read. */}
+      <LearnText style={{ ...TYPE.body, fontSize: SIZE.md, lineHeight: 24, color: colors.text }}>{card.body}</LearnText>
       {card.panda ? (
-        <Animated.View entering={FadeIn.duration(MOTION.duration.nav).delay(200)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: 6 }}>
+        <Animated.View entering={FadeIn.duration(MOTION.duration.nav).delay(200)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.md, marginTop: 6 }}>
           <Mascot pose="happy" size={58} />
-          <View style={{ flex: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: 14, borderBottomLeftRadius: 4, padding: 12 }}>
-            <Text style={{ fontFamily: fonts.bold, fontSize: 14, lineHeight: 20, color: colors.white }}>{card.panda}</Text>
+          <View style={{ flex: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.lg, borderBottomLeftRadius: 4, padding: SPACE.md }}>
+            <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.md, lineHeight: 21, color: colors.white }}>{card.panda}</Text>
           </View>
         </Animated.View>
       ) : null}
@@ -111,12 +112,14 @@ export function SliderCard({ card }: { card: SliderCardT }) {
   const t = (value - card.min) / (card.max - card.min);
 
   return (
-    <View style={{ gap: 16 }}>
+    <View style={{ gap: SPACE.lg }}>
       <CardTitle>{card.title}</CardTitle>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
         <Text
+          maxFontSizeMultiplier={TEXT_SCALE_CAP}
           style={{
             fontFamily: fonts.bold,
+            // own geometry: the slider's hero readout, the toy's whole point; above the ladder on purpose
             fontSize: 60,
             lineHeight: 64,
             letterSpacing: -2,
@@ -126,7 +129,7 @@ export function SliderCard({ card }: { card: SliderCardT }) {
         >
           {value}
         </Text>
-        <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: colors.mutedHi }}>{card.unit}</Text>
+        <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.md, color: colors.mutedHi }}>{card.unit}</Text>
       </View>
 
       <View
@@ -175,7 +178,7 @@ export function SliderCard({ card }: { card: SliderCardT }) {
               style={{
                 flex: span,
                 height: 30,
-                borderRadius: 7,
+                borderRadius: RADIUS.sm,
                 backgroundColor: on ? colors.em : colors.sub,
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -207,9 +210,9 @@ export function ScaleCard({ card }: { card: ScaleCardT }) {
   const chosen = pick == null ? null : card.options[pick];
   const anySweet = card.options.some((o) => o.sweet);
   // One label size per card, so "Up" doesn't outsize "Down" beside it.
-  const labelSize = card.options.some((o) => o.label.length > 3) ? 13 : 18;
+  const labelSize = card.options.some((o) => o.label.length > 3) ? SIZE.sm : SIZE.lg;
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: SPACE.md }}>
       <CardTitle>{card.title}</CardTitle>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {card.options.map((o, i) => {
@@ -226,7 +229,7 @@ export function ScaleCard({ card }: { card: ScaleCardT }) {
               style={{
                 flex: 1,
                 minHeight: 56,
-                borderRadius: 12,
+                borderRadius: RADIUS.md,
                 alignItems: 'center',
                 justifyContent: 'center',
                 paddingHorizontal: 2,
@@ -258,14 +261,14 @@ export function ScaleCard({ card }: { card: ScaleCardT }) {
             borderWidth: 1,
             borderColor: colors.border,
             borderStyle: 'dashed',
-            borderRadius: 14,
-            padding: 14,
+            borderRadius: RADIUS.lg,
+            padding: SPACE.lg,
             gap: 6,
           }}
         >
           <Text style={{ ...TYPE.rowTitle, color: colors.mutedHi }}>Tap one</Text>
           {card.intro ? (
-            <LearnText style={{ ...TYPE.body, fontSize: 13.5, lineHeight: 21, color: colors.text }}>{card.intro}</LearnText>
+            <LearnText style={{ ...TYPE.body, color: colors.text }}>{card.intro}</LearnText>
           ) : null}
         </View>
       )}

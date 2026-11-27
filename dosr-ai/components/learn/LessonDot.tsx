@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { fonts, SIZE } from '../../lib/theme';
 import type { LessonState } from '../../lib/learn/progress';
 
 export function LessonDot({ state, n, next, size = 30 }: { state: LessonState; n: number; next?: boolean; size?: number }) {
@@ -39,7 +39,7 @@ export function LessonDot({ state, n, next, size = 30 }: { state: LessonState; n
           <Path d={`M${r} 0 A${r} ${r} 0 0 0 ${r} ${size} Z`} fill={colors.em} />
         </Svg>
       ) : null}
-      <Text style={{ fontFamily: fonts.mono, fontSize: 11, color: state === 'half' ? colors.white : next ? colors.em : colors.mutedHi }}>
+      <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: state === 'half' ? colors.white : next ? colors.em : colors.mutedHi }}>
         {state === 'half' ? '' : n}
       </Text>
     </View>

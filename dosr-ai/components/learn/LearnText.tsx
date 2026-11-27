@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { haptic } from '../../lib/haptics';
-import { fonts, TYPE } from '../../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../../lib/theme';
 import { BUNDLED_LESSONS, TERMS } from '../../lib/learn/content';
 import { useLearnProgress } from '../../lib/learn/progress';
 
@@ -105,7 +105,7 @@ function TermSheet({ term, onClose }: { term: string | null; onClose: () => void
 
   return (
     <Modal visible={!!t} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable feel="none" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' }} />
+      <Pressable feel="none" onPress={onClose} style={{ flex: 1, backgroundColor: SCRIM }} />
       <View
         style={{
           position: 'absolute',
@@ -115,18 +115,18 @@ function TermSheet({ term, onClose }: { term: string | null; onClose: () => void
           backgroundColor: colors.surface,
           borderTopWidth: 1,
           borderColor: colors.borderHi,
-          borderTopLeftRadius: 24,
-          borderTopRightRadius: 24,
-          paddingHorizontal: 18,
-          paddingTop: 10,
-          paddingBottom: 18 + insets.bottom,
-          gap: 12,
+          borderTopLeftRadius: RADIUS.sheet,
+          borderTopRightRadius: RADIUS.sheet,
+          paddingHorizontal: SPACE.lg,
+          paddingTop: SPACE.md,
+          paddingBottom: SPACE.lg + insets.bottom,
+          gap: SPACE.md,
         }}
       >
         <View style={{ width: 38, height: 4, borderRadius: 2, backgroundColor: colors.borderHi, alignSelf: 'center' }} />
         <Text style={{ ...TYPE.kicker, color: colors.em }}>Glossary</Text>
         <Text style={{ ...TYPE.sheetTitle, color: colors.white, marginTop: -4 }}>{term}</Text>
-        <Text style={{ ...TYPE.body, fontSize: 14, lineHeight: 21, color: colors.text }}>{t?.meaning}</Text>
+        <Text style={{ ...TYPE.body, color: colors.text }}>{t?.meaning}</Text>
         {lesson ? (
           <Pressable
             feel="dim"
@@ -137,12 +137,12 @@ function TermSheet({ term, onClose }: { term: string | null; onClose: () => void
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 8,
+              gap: SPACE.sm,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 11,
-              paddingVertical: 11,
-              paddingHorizontal: 12,
+              borderRadius: RADIUS.md,
+              paddingVertical: SPACE.md,
+              paddingHorizontal: SPACE.md,
             }}
           >
             <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>Learn more</Text>
@@ -159,13 +159,13 @@ function TermSheet({ term, onClose }: { term: string | null; onClose: () => void
           }}
           style={{
             backgroundColor: colors.em,
-            borderRadius: 12,
+            borderRadius: RADIUS.md,
             minHeight: 48,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: '#000' }}>Got it</Text>
+          <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.md, color: '#000' }}>Got it</Text>
         </Pressable>
       </View>
     </Modal>
