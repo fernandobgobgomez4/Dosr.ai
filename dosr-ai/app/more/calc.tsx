@@ -18,7 +18,8 @@ import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH, heroGlow } from '../../lib/depth';
-import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 import { haptic } from '../../lib/haptics';
 import { MOTION } from '../../lib/motion';
 import { usePersistentState } from '../../lib/storage';
@@ -67,7 +68,7 @@ function Seg({
         backgroundColor: colors.bg,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 9,
+        borderRadius: 9, // own geometry: inner pill 6 + padding 3, nested evenly
         padding: 3,
         flex,
       }}
@@ -82,15 +83,15 @@ function Seg({
             style={{
               flex: 1,
               backgroundColor: sel ? colors.em : 'transparent',
-              borderRadius: 6,
-              paddingVertical: 11,
+              borderRadius: RADIUS.sm,
+              paddingVertical: SPACE.md,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
-                fontSize: 12,
+                fontSize: 12, // own geometry: Seg labels stay 12 everywhere (unit slots 96/124pt beside inputs, and the full-width switches)
                 fontWeight: '700',
                 fontFamily: fonts.bold,
                 color: sel ? '#000' : colors.mutedHi,
@@ -211,14 +212,14 @@ function InputRow({
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
-        paddingVertical: 7,
-        paddingHorizontal: 12,
+        gap: SPACE.sm,
+        paddingVertical: SPACE.sm,
+        paddingHorizontal: SPACE.md,
         borderTopWidth: first ? 0 : 1,
         borderTopColor: colors.sub,
       }}
     >
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: 13, fontWeight: '600', color: colors.text, fontFamily: fonts.semibold }} numberOfLines={1}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.sm, fontWeight: '600', color: colors.text, fontFamily: fonts.semibold }} numberOfLines={1}>
         {label}
       </Text>
       <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
@@ -226,7 +227,7 @@ function InputRow({
         keyboardType="decimal-pad"
         placeholderTextColor={colors.muted}
         {...input}
-        style={[IS, { width: 84, textAlign: 'right', fontSize: 15, paddingVertical: 9, paddingHorizontal: 10, fontFamily: fonts.regular }]}
+        style={[IS, { width: 84, textAlign: 'right', fontSize: SIZE.md, paddingVertical: 9, paddingHorizontal: 10, fontFamily: fonts.regular }]}
       />
       <View style={{ width: trailingWidth }}>{trailing}</View>
     </View>
@@ -237,7 +238,7 @@ function InputRow({
 function UnitTag({ children }: { children: string }) {
   const { colors } = useTheme();
   return (
-    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontSize: 13, fontWeight: '600', fontFamily: fonts.semibold, paddingLeft: 10 }}>
+    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontSize: SIZE.sm, fontWeight: '600', fontFamily: fonts.semibold, paddingLeft: 10 }}>
       {children}
     </Text>
   );
@@ -253,8 +254,8 @@ function InputCard({ header, children }: { header?: React.ReactNode; children: R
         ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 14,
-        paddingVertical: 4,
+        borderRadius: RADIUS.lg,
+        paddingVertical: SPACE.xs,
       }}
     >
       {header}
@@ -282,7 +283,7 @@ function SyringeRow({
       horizontal
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
-      style={{ alignSelf: 'stretch', marginHorizontal: -14, marginTop: 10 }}
+      style={{ alignSelf: 'stretch', marginHorizontal: -14 /* own geometry: bleeds through the hero's paddingHorizontal 14; change both together */, marginTop: 10 }}
       contentContainerStyle={{ gap: 6, paddingHorizontal: 14 }}
     >
       {SYRINGES.map((s) => {
@@ -301,7 +302,7 @@ function SyringeRow({
               backgroundColor: sel ? colors.emDim : colors.bg,
               borderWidth: 1,
               borderColor: sel ? colors.em : !ok && valid ? colors.redLine : colors.border,
-              borderRadius: 8,
+              borderRadius: RADIUS.sm,
               paddingVertical: 6,
               paddingHorizontal: 10,
               opacity: !ok && valid && !sel ? 0.55 : 1,
@@ -309,7 +310,7 @@ function SyringeRow({
           >
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
-                fontSize: 10.5,
+                fontSize: SIZE.xs,
                 fontWeight: '700',
                 fontFamily: fonts.bold,
                 color: sel ? colors.em : s.dif ? colors.amber : colors.mutedHi,
@@ -317,7 +318,7 @@ function SyringeRow({
             >
               {s.name}
             </Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, color: colors.white, fontWeight: '700', fontFamily: fonts.mono, marginTop: 1 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.white, fontWeight: '700', fontFamily: fonts.mono, marginTop: 1 }}>
               {valid ? `${fmtReading(s, v)} ${s.perMl ? 'u' : 'mL'}` : '—'}
             </Text>
           </Pressable>
@@ -353,28 +354,28 @@ function PinnedAnswer({ pin }: { pin: PinInfo }) {
       pointerEvents="none"
       style={{
         position: 'absolute',
-        top: 8,
-        left: 16,
-        right: 16,
+        top: SPACE.sm,
+        left: SPACE.lg,
+        right: SPACE.lg,
         zIndex: 5,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
+        gap: SPACE.md,
         backgroundColor: colors.cardHi,
         borderWidth: 1,
         borderColor: pin.over ? colors.redLine : colors.emLine,
         ...heroGlow(pin.over ? colors.red : colors.em),
-        borderRadius: 14,
+        borderRadius: RADIUS.lg,
         paddingVertical: 10,
         paddingHorizontal: 14,
       }}
     >
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10, color: colors.em, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1.2, textTransform: 'uppercase' }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>
         Draw to
       </Text>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 28, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -1 }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -1 }}>
         {pin.text}
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, color: colors.mutedHi, letterSpacing: 0, fontFamily: fonts.regular }}> {pin.unit}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, letterSpacing: 0, fontFamily: fonts.regular }}> {pin.unit}</Text>
       </Text>
       {pin.frac !== undefined && (
         <View style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: colors.borderHi, overflow: 'hidden' }}>
@@ -432,7 +433,7 @@ function CostCard({
         ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 14,
+        borderRadius: RADIUS.lg,
       }}
     >
       <Pressable
@@ -449,28 +450,28 @@ function CostCard({
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: colors.white, flex: 1 }}>Cost</Text>
         {open ? (
           dosesPerVial > 0 && (
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
               {dosesPerVial} doses/vial
               {daysPerVial > 0 ? ` · lasts ${Math.round(daysPerVial)}d` : ''}
             </Text>
           )
         ) : valid ? (
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, color: colors.white, fontFamily: fonts.mono, fontWeight: '700' }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.white, fontFamily: fonts.mono, fontWeight: '700' }}>
             ${costPerDose.toFixed(2)}
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}> /dose  </Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em }}>${costPerMonth.toFixed(0)}</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}> /mo</Text>
           </Text>
         ) : (
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, color: colors.em, fontFamily: fonts.bold, fontWeight: '700' }}>Add vial price</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.em, fontFamily: fonts.bold, fontWeight: '700' }}>Add vial price</Text>
         )}
         <View style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }}>
           <Icon name="chevR" size={13} color={colors.muted} />
         </View>
       </Pressable>
       {open && (
-        <View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 12 }}>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: SPACE.md }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             <View style={{ flex: 1.2 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Vial price $</Text>
               <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
@@ -519,18 +520,18 @@ function CostCard({
                     backgroundColor: colors.bg,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 10,
+                    borderRadius: RADIUS.md,
                     paddingVertical: 9,
-                    paddingHorizontal: 11,
+                    paddingHorizontal: SPACE.md,
                   }}
                 >
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...LS, marginBottom: 2 }}>{s.l}</Text>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 17, fontWeight: '800', color: s.c, fontFamily: fonts.extrabold, letterSpacing: -0.3 }}>{s.v}</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontWeight: '800', color: s.c, fontFamily: fonts.extrabold, letterSpacing: -0.3 }}>{s.v}</Text>
                 </View>
               ))}
             </View>
           ) : (
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 16 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 16 }}>
               Enter what you paid for the vial to see cost per dose, per month and per cycle.
             </Text>
           )}
@@ -603,13 +604,13 @@ function ReconCalc({
   const reading = readingOf(spec, mlDraw);
   const fits = reading <= spec.cap + 1e-9;
   const fit = markFit(spec, reading);
-  const bigNum = { fontSize: 54, fontWeight: '800' as const, color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -2 };
+  const bigNum = { fontSize: 54 /* own geometry: the hero dose number, never shrinks */, fontWeight: '800' as const, color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -2 };
 
   const chip = (sel: boolean) => ({
     backgroundColor: sel ? colors.emDim : colors.card,
     borderWidth: 1,
     borderColor: sel ? colors.emLine : colors.border,
-    borderRadius: 9,
+    borderRadius: RADIUS.md,
     paddingVertical: 8,
     paddingLeft: 11,
     paddingRight: 8,
@@ -630,7 +631,7 @@ function ReconCalc({
   const focus = { onFocus: () => setTyping(true), onBlur: () => setTyping(false) };
 
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: SPACE.md }}>
       {/* The answer, first: the mark to draw to on the syringe in your hand */}
       <Animated.View
         entering={stagger(0)}
@@ -640,22 +641,15 @@ function ReconCalc({
           borderColor: valid && !fits ? colors.redLine : colors.emLine,
           // The screen's hero: the answer glows, red when it won't fit.
           ...heroGlow(valid && !fits ? colors.red : colors.em),
-          borderRadius: 16,
+          borderRadius: RADIUS.lg,
           paddingTop: 14,
-          paddingHorizontal: 14,
-          paddingBottom: 12,
+          paddingHorizontal: 14, // own geometry: pairs with SyringeRow's -14 bleed
+          paddingBottom: SPACE.md,
           alignItems: 'center',
         }}
       >
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-          style={{
-            fontSize: 10,
-            color: colors.em,
-            fontWeight: '700',
-            fontFamily: fonts.bold,
-            letterSpacing: 1.2,
-            textTransform: 'uppercase',
-          }}
+          style={{ ...TYPE.kicker, color: colors.em }}
         >
           Draw to
         </Text>
@@ -665,11 +659,11 @@ function ReconCalc({
           ) : (
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={bigNum}>—</Text>
           )}
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 18, fontWeight: '700', color: colors.mutedHi, fontFamily: fonts.bold }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontWeight: '700', color: colors.mutedHi, fontFamily: fonts.bold }}>
             {spec.perMl ? 'units' : 'mL'}
           </Text>
         </View>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 0.3, textAlign: 'center' }}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 0.3, textAlign: 'center' }}>
           {valid
             ? [spec.perMl ? `${mlDraw.toFixed(3)} mL` : null, `${(concPerMl / 1000).toFixed(2)} mg/mL`, `${dosesPerVial} doses/vial`]
                 .filter(Boolean)
@@ -677,22 +671,22 @@ function ReconCalc({
             : `on a ${spec.name} syringe`}
         </Text>
 
-        <View style={{ width: '100%', marginTop: 4 }}>
+        <View style={{ width: '100%', marginTop: SPACE.xs }}>
           <SyringeSVG spec={spec} mlDraw={mlDraw} />
         </View>
 
         {valid && !fits && (
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5, color: colors.red, fontFamily: fonts.semibold, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.red, fontFamily: fonts.semibold, fontWeight: '600', marginTop: SPACE.xs, textAlign: 'center' }}>
             More than this syringe holds. Pick a bigger one.
           </Text>
         )}
         {valid && fits && !fit.on && (
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5, color: colors.amber, fontFamily: fonts.semibold, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.amber, fontFamily: fonts.semibold, fontWeight: '600', marginTop: SPACE.xs, textAlign: 'center' }}>
             Falls between the {fit.lo} and {fit.hi} marks.
           </Text>
         )}
         {spec.dif && (
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11, color: colors.amber, fontFamily: fonts.semibold, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.amber, fontFamily: fonts.semibold, fontWeight: '600', marginTop: SPACE.xs, textAlign: 'center' }}>
             U-40 marks are a different scale from U-100. Match the syringe in your hand.
           </Text>
         )}
@@ -704,11 +698,11 @@ function ReconCalc({
       <Animated.View entering={stagger(1)}>
         <InputCard
           header={
-            <View style={{ paddingTop: 6, paddingBottom: 4 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12 }}>
+            <View style={{ paddingTop: 6, paddingBottom: SPACE.xs }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingLeft: SPACE.md }}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...LS, marginBottom: 0 }}>Your vial</Text>
                 {/* Wraps, never scrolls sideways ("annoying and buggy", Fernando 11-03) */}
-                <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingRight: 12 }}>
+                <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingRight: SPACE.md }}>
                   {presets.map((p, i) => (
                     <Pressable
                       key={i}
@@ -718,7 +712,7 @@ function ReconCalc({
                       }}
                       style={chip(false)}
                     >
-                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>{p.name}</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12 /* own geometry: preset pill */, color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>{p.name}</Text>
                       <Pressable
                         onPress={() => deletePreset(i)}
                         hitSlop={8}
@@ -731,14 +725,14 @@ function ReconCalc({
                   ))}
                   <Pressable onPress={() => setShowSave((s) => !s)} style={chip(showSave)}>
                     <Icon name="save" size={12} color={colors.em} />
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, color: colors.em, fontWeight: '700', fontFamily: fonts.bold, paddingRight: 4 }}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12 /* own geometry: preset pill */, color: colors.em, fontWeight: '700', fontFamily: fonts.bold, paddingRight: 4 }}>
                       Save
                     </Text>
                   </Pressable>
                 </View>
               </View>
               {showSave && (
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, paddingHorizontal: 12 }}>
+                <View style={{ flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.sm, paddingHorizontal: SPACE.md }}>
                   <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     maxLength={80}
                     value={name}
@@ -760,12 +754,12 @@ function ReconCalc({
                     style={{
                       backgroundColor: name && valid ? colors.em : colors.sub,
                       paddingHorizontal: 18,
-                      borderRadius: 9,
+                      borderRadius: RADIUS.md,
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
                   >
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: name && valid ? '#000' : colors.muted, fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold }}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: name && valid ? '#000' : colors.muted, fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold }}>
                       Save
                     </Text>
                   </Pressable>
@@ -883,7 +877,7 @@ function BlendCalc() {
   const filled = comps.filter((c) => c.n && parseNum(c.mg) > 0);
 
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: SPACE.md }}>
       {/* Quick load */}
       <Animated.View entering={stagger(0)}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Quick load</Text>
@@ -898,14 +892,14 @@ function BlendCalc() {
                 borderWidth: 1,
                 borderColor: 'rgba(167,139,250,0.35)',
                 paddingVertical: 9,
-                paddingHorizontal: 12,
-                borderRadius: 8,
+                paddingHorizontal: SPACE.md,
+                borderRadius: RADIUS.sm,
               }}
             >
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   color: colors.violet,
-                  fontSize: 11,
+                  fontSize: SIZE.xs,
                   fontWeight: '700',
                   fontFamily: fonts.bold,
                   letterSpacing: 0.44,
@@ -961,9 +955,9 @@ function BlendCalc() {
                   backgroundColor: isPrimary ? colors.cardHi : colors.card,
                   borderWidth: 1,
                   borderColor: isPrimary && c.n ? colors.emLine : colors.border,
-                  borderRadius: 11,
+                  borderRadius: RADIUS.md,
                   paddingVertical: 10,
-                  paddingHorizontal: 11,
+                  paddingHorizontal: SPACE.md,
                 }}
               >
                 <View style={{ flexDirection: 'row', gap: 7, alignItems: 'center' }}>
@@ -971,7 +965,7 @@ function BlendCalc() {
                     style={{
                       width: 18,
                       height: 18,
-                      borderRadius: 6,
+                      borderRadius: RADIUS.sm,
                       backgroundColor: isPrimary ? colors.em : colors.sub,
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -980,7 +974,7 @@ function BlendCalc() {
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{
                         color: isPrimary ? '#000' : colors.muted,
-                        fontSize: 10,
+                        fontSize: 10, // own geometry: number in the fixed 18pt badge
                         fontWeight: '800',
                         fontFamily: fonts.extrabold,
                       }}
@@ -994,7 +988,7 @@ function BlendCalc() {
                     onChangeText={(v) => setComp(i, 'n', v)}
                     placeholder={isPrimary ? 'Primary compound' : `Compound ${i + 1}`}
                     placeholderTextColor={colors.muted}
-                    style={[IS, { flex: 2, fontFamily: fonts.regular, paddingVertical: 8, paddingHorizontal: 10, fontSize: 12.5 }]}
+                    style={[IS, { flex: 2, fontFamily: fonts.regular, paddingVertical: SPACE.sm, paddingHorizontal: 10, fontSize: SIZE.sm }]}
                   />
                   <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     maxLength={8}
@@ -1003,7 +997,7 @@ function BlendCalc() {
                     placeholder="mg"
                     placeholderTextColor={colors.muted}
                     keyboardType="decimal-pad"
-                    style={[IS, { flex: 1, paddingVertical: 8, paddingHorizontal: 10, fontSize: 12.5, fontFamily: fonts.regular }]}
+                    style={[IS, { flex: 1, paddingVertical: SPACE.sm, paddingHorizontal: 10, fontSize: SIZE.sm, fontFamily: fonts.regular }]}
                   />
                 </View>
                 {!!c.n && mgN > 0 && valid && (
@@ -1020,7 +1014,7 @@ function BlendCalc() {
                   >
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{
-                        fontSize: 10,
+                        fontSize: SIZE.xs,
                         color: colors.mutedHi,
                         fontWeight: '600',
                         fontFamily: fonts.semibold,
@@ -1032,7 +1026,7 @@ function BlendCalc() {
                     </Text>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{
-                        fontSize: 13,
+                        fontSize: SIZE.sm,
                         color: isPrimary ? colors.em : colors.white,
                         fontWeight: '800',
                         fontFamily: fonts.mono,
@@ -1057,21 +1051,13 @@ function BlendCalc() {
             backgroundColor: colors.cardHi,
             borderWidth: 1,
             borderColor: 'rgba(167,139,250,0.35)',
-            borderRadius: 14,
+            borderRadius: RADIUS.lg,
             paddingVertical: 14,
-            paddingHorizontal: 16,
+            paddingHorizontal: SPACE.lg,
           }}
         >
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-            style={{
-              fontSize: 10,
-              color: colors.violet,
-              fontWeight: '700',
-              fontFamily: fonts.bold,
-              letterSpacing: 1.2,
-              textTransform: 'uppercase',
-              marginBottom: 8,
-            }}
+            style={{ ...TYPE.kicker, color: colors.violet, marginBottom: SPACE.sm }}
           >
             Single Injection Delivers
           </Text>
@@ -1085,10 +1071,10 @@ function BlendCalc() {
                   key={i}
                   style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
                 >
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, flexShrink: 1, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold }}>
                     {c.n}
                   </Text>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, color: colors.white, fontWeight: '700', fontFamily: fonts.mono }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.white, fontWeight: '700', fontFamily: fonts.mono }}>
                     <AnimatedNumber
                       value={inMg ? mcg / 1000 : mcg}
                       format={(n) => (inMg ? n.toFixed(2) : Math.round(n))}
@@ -1139,16 +1125,12 @@ function ConvertCalc() {
   const massUnits = Object.keys(MASS_CONV).map((k) => ({ v: k, l: k }));
 
   const heroLabel = {
-    fontSize: 10,
+    ...TYPE.kicker,
     color: colors.em,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase' as const,
     marginBottom: 6,
   };
   const heroSub = {
-    fontSize: 12,
+    fontSize: SIZE.sm,
     color: colors.mutedHi,
     marginTop: 6,
     fontWeight: '600' as const,
@@ -1165,7 +1147,7 @@ function ConvertCalc() {
   });
 
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: SPACE.md }}>
       {/* Mode tabs */}
       <Animated.View
         entering={stagger(0)}
@@ -1174,8 +1156,8 @@ function ConvertCalc() {
           gap: 5,
           backgroundColor: colors.card,
           ...CARD_DEPTH,
-          padding: 4,
-          borderRadius: 11,
+          padding: SPACE.xs,
+          borderRadius: RADIUS.md,
           borderWidth: 1,
           borderColor: colors.border,
         }}
@@ -1190,14 +1172,14 @@ function ConvertCalc() {
               style={{
                 flex: 1,
                 backgroundColor: sel ? colors.em : 'transparent',
-                borderRadius: 8,
+                borderRadius: RADIUS.sm,
                 paddingVertical: 9,
                 alignItems: 'center',
               }}
             >
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
-                  fontSize: 10.5,
+                  fontSize: SIZE.xs,
                   fontWeight: '700',
                   fontFamily: fonts.bold,
                   color: sel ? '#000' : colors.mutedHi,
@@ -1217,9 +1199,9 @@ function ConvertCalc() {
           backgroundColor: colors.cardHi,
           borderWidth: 1,
           borderColor: colors.emLine,
-          borderRadius: 16,
-          paddingVertical: 22,
-          paddingHorizontal: 16,
+          borderRadius: RADIUS.lg,
+          paddingVertical: SPACE.xl,
+          paddingHorizontal: SPACE.lg,
           alignItems: 'center',
         }}
       >
@@ -1230,7 +1212,7 @@ function ConvertCalc() {
               <AnimatedNumber
                 value={massResult}
                 format={(n) => n.toLocaleString(undefined, { maximumFractionDigits: 6 })}
-                style={bigNum(42)}
+                style={bigNum(42) /* own geometry: hero result, never shrinks */}
               />
             ) : (
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={bigNum(42)}>—</Text>
@@ -1241,18 +1223,18 @@ function ConvertCalc() {
         {mode === 'hgh' && (
           <>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={heroLabel}>HGH Equivalent</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={bigNum(38)}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={bigNum(38) /* own geometry: hero result, never shrinks */}>
               {isFinite(hghMg) ? (
                 <AnimatedNumber value={hghMg} format={(n) => n.toFixed(2)} />
               ) : (
                 '—'
               )}
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 18, color: colors.mutedHi, fontFamily: fonts.regular }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, color: colors.mutedHi, fontFamily: fonts.regular }}>
                 {' '}
                 {hgh.from === 'iu' ? 'mg' : 'IU'}
               </Text>
             </Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11, color: colors.mutedHi, marginTop: 8, fontFamily: fonts.medium, fontWeight: '500' }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: SPACE.sm, fontFamily: fonts.medium, fontWeight: '500' }}>
               Standard: 1 IU ≈ 0.333 mg somatropin
             </Text>
           </>
@@ -1267,7 +1249,7 @@ function ConvertCalc() {
             )}
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={heroSub}>mL</Text>
             {isFinite(hcgMl) && (
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11, color: colors.em, marginTop: 8, fontWeight: '600', fontFamily: fonts.semibold }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.em, marginTop: SPACE.sm, fontWeight: '600', fontFamily: fonts.semibold }}>
                 <AnimatedNumber value={hcgConcPerMl} /> IU/mL ·{' '}
                 <AnimatedNumber value={hcgMl * 100} /> units on U-100
               </Text>
@@ -1281,7 +1263,7 @@ function ConvertCalc() {
               <AnimatedNumber
                 value={insUnits}
                 format={(n) => n.toFixed(insUnits < 10 ? 2 : 1)}
-                style={bigNum(50)}
+                style={bigNum(50) /* own geometry: hero result, never shrinks */}
               />
             ) : (
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={bigNum(50)}>—</Text>
@@ -1310,13 +1292,13 @@ function ConvertCalc() {
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>From</Text>
             <Seg value={m.from} onChange={(v) => setM({ ...m, from: v })} options={massUnits} />
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
             <Pressable
               onPress={() => setM({ val: String(massResult ?? ''), from: m.to, to: m.from })}
               style={{
                 width: 40,
                 height: 40,
-                borderRadius: 9,
+                borderRadius: RADIUS.md,
                 backgroundColor: colors.card,
                 borderWidth: 1,
                 borderColor: colors.border,
@@ -1434,9 +1416,9 @@ function ConvertCalc() {
               ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.amberLine,
-              borderRadius: 10,
+              borderRadius: RADIUS.md,
               paddingVertical: 10,
-              paddingHorizontal: 12,
+              paddingHorizontal: SPACE.md,
               flexDirection: 'row',
               gap: 9,
               alignItems: 'flex-start',
@@ -1444,7 +1426,7 @@ function ConvertCalc() {
           >
             <Icon name="warn" size={14} color={colors.amber} />
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-              style={{ flex: 1, fontSize: 11, color: colors.amber, fontFamily: fonts.medium, fontWeight: '500', lineHeight: 15.4 }}
+              style={{ flex: 1, fontSize: SIZE.xs, color: colors.amber, fontFamily: fonts.medium, fontWeight: '500', lineHeight: 15.4 }}
             >
               U-40 has different calibration. Always match syringe type to your protocol.
             </Text>
@@ -1519,7 +1501,7 @@ function PremixCalc({
   const focus = { onFocus: () => setTyping(true), onBlur: () => setTyping(false) };
 
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: SPACE.md }}>
       {/* Hero */}
       <Animated.View
         entering={stagger(0)}
@@ -1528,22 +1510,15 @@ function PremixCalc({
           borderWidth: 1,
           borderColor: valid && !fits ? colors.redLine : colors.emLine,
           ...heroGlow(valid && !fits ? colors.red : colors.em),
-          borderRadius: 16,
+          borderRadius: RADIUS.lg,
           paddingTop: 14,
-          paddingHorizontal: 14,
-          paddingBottom: 12,
+          paddingHorizontal: 14, // own geometry: pairs with SyringeRow's -14 bleed
+          paddingBottom: SPACE.md,
           alignItems: 'center',
         }}
       >
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-          style={{
-            fontSize: 10,
-            color: colors.em,
-            fontWeight: '700',
-            fontFamily: fonts.bold,
-            letterSpacing: 1.2,
-            textTransform: 'uppercase',
-          }}
+          style={{ ...TYPE.kicker, color: colors.em }}
         >
           Draw to
         </Text>
@@ -1552,37 +1527,37 @@ function PremixCalc({
             <AnimatedNumber
               value={reading}
               format={(n) => fmtReading(spec, n)}
-              style={{ fontSize: 50, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -2 }}
+              style={{ fontSize: 50 /* own geometry: hero dose number, never shrinks */, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -2 }}
             />
           ) : (
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 50, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -2 }}>—</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 50 /* own geometry: hero dose number, never shrinks */, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -2 }}>—</Text>
           )}
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 18, fontWeight: '700', color: colors.mutedHi, fontFamily: fonts.bold }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontWeight: '700', color: colors.mutedHi, fontFamily: fonts.bold }}>
             {spec.perMl ? 'units' : 'mL'}
           </Text>
         </View>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 0.3, textAlign: 'center' }}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 0.3, textAlign: 'center' }}>
           {valid
             ? [spec.perMl ? `${mlDraw.toFixed(3)} mL` : null, dosesPerVial > 0 ? `${dosesPerVial} doses/vial` : null].filter(Boolean).join('  ·  ') || `on a ${spec.name} syringe`
             : `on a ${spec.name} syringe`}
         </Text>
 
-        <View style={{ width: '100%', marginTop: 4 }}>
+        <View style={{ width: '100%', marginTop: SPACE.xs }}>
           <SyringeSVG spec={spec} mlDraw={valid ? mlDraw : 0} />
         </View>
 
         {valid && !fits && (
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5, color: colors.red, fontFamily: fonts.semibold, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.red, fontFamily: fonts.semibold, fontWeight: '600', marginTop: SPACE.xs, textAlign: 'center' }}>
             More than this syringe holds. Pick a bigger one.
           </Text>
         )}
         {valid && fits && !fit.on && (
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5, color: colors.amber, fontFamily: fonts.semibold, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.amber, fontFamily: fonts.semibold, fontWeight: '600', marginTop: SPACE.xs, textAlign: 'center' }}>
             Falls between the {fit.lo} and {fit.hi} marks.
           </Text>
         )}
         {spec.dif && (
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11, color: colors.amber, fontFamily: fonts.semibold, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.amber, fontFamily: fonts.semibold, fontWeight: '600', marginTop: SPACE.xs, textAlign: 'center' }}>
             U-40 marks are a different scale from U-100. Match the syringe in your hand.
           </Text>
         )}
@@ -1594,14 +1569,14 @@ function PremixCalc({
       <Animated.View entering={stagger(1)}>
         <InputCard
           header={
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12, paddingTop: 6, paddingBottom: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingLeft: SPACE.md, paddingTop: 6, paddingBottom: SPACE.xs }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...LS, marginBottom: 0 }}>Common</Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
                 style={{ flex: 1 }}
-                contentContainerStyle={{ gap: 6, paddingRight: 12 }}
+                contentContainerStyle={{ gap: 6, paddingRight: SPACE.md }}
               >
                 {PREMIX_QUICK.map((q) => (
                   <Pressable
@@ -1617,10 +1592,10 @@ function PremixCalc({
                       borderColor: 'rgba(34,211,238,0.3)',
                       paddingVertical: 7,
                       paddingHorizontal: 11,
-                      borderRadius: 8,
+                      borderRadius: RADIUS.sm,
                     }}
                   >
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.cyan, fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.44 }}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.cyan, fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.44 }}>
                       {q.l}
                     </Text>
                   </Pressable>
@@ -1686,16 +1661,16 @@ function SaveVialButton({ onPress }: { onPress: () => void }) {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 8,
+        gap: SPACE.sm,
         borderWidth: 1,
         borderColor: colors.emLine,
         backgroundColor: colors.emDim,
-        borderRadius: 12,
-        paddingVertical: 13,
+        borderRadius: RADIUS.md,
+        paddingVertical: SPACE.md,
       }}
     >
       <Icon name="vial" size={15} color={colors.em} />
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, fontSize: 14.5, color: colors.em }}>Save as my vial</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: colors.em }}>Save as my vial</Text>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, color: colors.mutedHi }}>counts down as you log</Text>
     </Pressable>
   );
@@ -1740,7 +1715,11 @@ export default function CalcScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // Obsidian backdrop sits over it, outside the ScrollView, so it never scrolls or re-renders with it.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       {/* iOS: the ScrollView itself lifts the box being typed in above the keyboard
           (padding alone shrank the page but left low boxes covered, 11-06).
           Android keeps the height behaviour. */}
@@ -1750,13 +1729,13 @@ export default function CalcScreen() {
       >
         <ScrollView
           ref={scrollRef}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 138 }}
+          contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 138 }}
           automaticallyAdjustKeyboardInsets
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {/* Header */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: SPACE.md }}>
             <Pressable
               onPress={() => router.back()}
               hitSlop={6}
@@ -1765,7 +1744,7 @@ export default function CalcScreen() {
               style={{
                 width: 36,
                 height: 36,
-                borderRadius: 10,
+                borderRadius: RADIUS.md,
                 backgroundColor: colors.sub,
                 borderWidth: 1,
                 borderColor: colors.border,
@@ -1777,7 +1756,7 @@ export default function CalcScreen() {
             </Pressable>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
-                fontSize: 24,
+                fontSize: SIZE.xl,
                 fontWeight: '800',
                 color: colors.white,
                 fontFamily: fonts.extrabold,
@@ -1788,7 +1767,7 @@ export default function CalcScreen() {
             </Text>
           </View>
 
-          <View style={{ marginBottom: 12 }}>
+          <View style={{ marginBottom: SPACE.md }}>
             <Seg
               value={tab}
               onChange={(v) => goTab(v as Tab)}
@@ -1803,7 +1782,7 @@ export default function CalcScreen() {
             <MyVials onAddVial={() => goTab('calc')} />
           ) : (
             <>
-              <View style={{ marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ marginBottom: SPACE.md, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...LS, marginBottom: 0 }}>Vial</Text>
                 <View style={{ flex: 1 }}>
                   <Seg
@@ -1834,22 +1813,22 @@ export default function CalcScreen() {
               {mode === 'blend' && <BlendCalc />}
 
               {/* Convert, folded into a drawer instead of its own page */}
-              <View style={{ marginTop: 14, backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: 14 }}>
+              <View style={{ marginTop: 14, backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg }}>
                 <Pressable
                   onPress={() => {
                     haptic('light');
                     setConvertOpen((o) => !o);
                   }}
                   accessibilityLabel="Quick convert"
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingHorizontal: 14 }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.md, paddingHorizontal: 14 }}
                 >
                   <Icon name="calc" size={13} color={colors.em} />
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, fontSize: 13.5, color: colors.white, flex: 1 }}>Quick convert</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.white, flex: 1 }}>Quick convert</Text>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, color: colors.mutedHi }}>mg ↔ mcg · IU · units</Text>
                   <Icon name={convertOpen ? 'chevU' : 'chevD'} size={13} color={colors.mutedHi} />
                 </Pressable>
                 {convertOpen && (
-                  <View style={{ paddingHorizontal: 10, paddingBottom: 12 }}>
+                  <View style={{ paddingHorizontal: 10, paddingBottom: SPACE.md }}>
                     <ConvertCalc />
                   </View>
                 )}
@@ -1882,5 +1861,6 @@ export default function CalcScreen() {
         )}
       </KeyboardAvoidingView>
     </SafeAreaView>
+    </View>
   );
 }

@@ -46,7 +46,8 @@ import * as Sharing from 'expo-sharing';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
-import { fonts, TYPE, type Palette } from '../../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, type Palette } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 import { useAppData } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
 import { uploadImage } from '../../lib/storageUploads';
@@ -69,7 +70,7 @@ import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 // helper (App.jsx:2749).
 function SectionLabel({ text, colors }: { text: string; colors: Palette }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: 10 }}>
       <View style={{ width: 14, height: 1, backgroundColor: colors.em }} />
       <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>
         {text}
@@ -204,20 +205,20 @@ function EditProfileModal({
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <View
             style={{
               backgroundColor: colors.surface,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
+              borderTopLeftRadius: RADIUS.sheet,
+              borderTopRightRadius: RADIUS.sheet,
               borderWidth: 1,
               borderColor: colors.border,
               maxHeight: '92%',
             }}
           >
             <ScrollView
-              contentContainerStyle={{ paddingTop: 24, paddingHorizontal: 22, paddingBottom: 32 }}
+              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: SPACE.xl, paddingBottom: 32 }}
               keyboardShouldPersistTaps="handled"
             >
               <View
@@ -238,13 +239,13 @@ function EditProfileModal({
                   justifyContent: 'space-between',
                   alignItems: 'flex-start',
                   marginBottom: 20,
-                  gap: 12,
+                  gap: SPACE.md,
                 }}
               >
                 <View style={{ flex: 1 }}>
                   <Text
                     style={{
-                      fontSize: 22,
+                      fontSize: SIZE.xl,
                       fontWeight: '800',
                       color: colors.white,
                       fontFamily: fonts.extrabold,
@@ -255,7 +256,7 @@ function EditProfileModal({
                   </Text>
                   <Text
                     style={{
-                      fontSize: 12,
+                      fontSize: SIZE.sm,
                       color: colors.mutedHi,
                       marginTop: 3,
                       fontFamily: fonts.regular,
@@ -272,7 +273,7 @@ function EditProfileModal({
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 10,
+                    borderRadius: RADIUS.md,
                     width: 40,
                     height: 40,
                     alignItems: 'center',
@@ -284,7 +285,7 @@ function EditProfileModal({
               </View>
 
               {/* Avatar */}
-              <View style={{ alignItems: 'center', marginBottom: 24 }}>
+              <View style={{ alignItems: 'center', marginBottom: SPACE.xl }}>
                 <Pressable onPress={pickImage} style={{ position: 'relative' }}>
                   {pic ? (
                     <SignedImage
@@ -293,7 +294,7 @@ function EditProfileModal({
                       style={{
                         width: 104,
                         height: 104,
-                        borderRadius: 52,
+                        borderRadius: RADIUS.pill,
                         borderWidth: 2,
                         borderColor: colors.emLine,
                       }}
@@ -303,7 +304,7 @@ function EditProfileModal({
                       style={{
                         width: 104,
                         height: 104,
-                        borderRadius: 52,
+                        borderRadius: RADIUS.pill,
                         backgroundColor: colors.em,
                         borderWidth: 2,
                         borderColor: colors.emLine,
@@ -313,7 +314,7 @@ function EditProfileModal({
                     >
                       <Text
                         style={{
-                          fontSize: 32,
+                          fontSize: 32, // own geometry: initials in the fixed 104pt avatar
                           fontFamily: fonts.extrabold,
                           fontWeight: '800',
                           color: '#000',
@@ -344,7 +345,7 @@ function EditProfileModal({
                 </Pressable>
                 <Text
                   style={{
-                    fontSize: 11.5,
+                    fontSize: SIZE.xs,
                     color: colors.mutedHi,
                     marginTop: 10,
                     fontFamily: fonts.regular,
@@ -361,18 +362,18 @@ function EditProfileModal({
                   <View
                     style={{
                       backgroundColor: colors.bg,
-                      borderTopLeftRadius: 11,
-                      borderBottomLeftRadius: 11,
+                      borderTopLeftRadius: RADIUS.md,
+                      borderBottomLeftRadius: RADIUS.md,
                       borderWidth: 1,
                       borderRightWidth: 0,
                       borderColor: colors.border,
-                      paddingHorizontal: 11,
-                      paddingVertical: 12,
+                      paddingHorizontal: SPACE.md,
+                      paddingVertical: SPACE.md,
                       opacity: usernameLocked ? 0.5 : 1,
                     }}
                   >
                     <Text
-                      style={{ fontSize: 14, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}
+                      style={{ fontSize: SIZE.md, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}
                     >
                       @
                     </Text>
@@ -408,7 +409,7 @@ function EditProfileModal({
                   >
                     <Icon name="clock" size={11} color={colors.amber} strokeWidth={2} />
                     <Text
-                      style={{ fontSize: 11, color: colors.amber, fontFamily: fonts.regular, lineHeight: 15 }}
+                      style={{ fontSize: SIZE.xs, color: colors.amber, fontFamily: fonts.regular, lineHeight: 15 }}
                     >
                       Locked — changeable again in {daysRemaining} day{daysRemaining === 1 ? '' : 's'}.
                     </Text>
@@ -416,7 +417,7 @@ function EditProfileModal({
                 ) : (
                   <Text
                     style={{
-                      fontSize: 10.5,
+                      fontSize: SIZE.xs,
                       color: colors.mutedHi,
                       marginTop: 7,
                       fontFamily: fonts.regular,
@@ -442,7 +443,7 @@ function EditProfileModal({
               </View>
 
               {/* Bio */}
-              <View style={{ marginBottom: 24 }}>
+              <View style={{ marginBottom: SPACE.xl }}>
                 <Text style={labelStyle}>Bio</Text>
                 <AppTextInput
                   value={bioVal}
@@ -459,19 +460,19 @@ function EditProfileModal({
                 onPress={trySave}
                 style={{
                   backgroundColor: colors.em,
-                  paddingVertical: 16,
+                  paddingVertical: SPACE.lg,
                   minHeight: 52,
-                  borderRadius: 13,
+                  borderRadius: RADIUS.md,
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 8,
+                  gap: SPACE.sm,
                 }}
               >
                 <Icon name="check" size={15} color="#000" strokeWidth={2.5} />
                 <Text
                   style={{
-                    fontSize: 15,
+                    fontSize: SIZE.md,
                     fontWeight: '800',
                     fontFamily: fonts.extrabold,
                     color: '#000',
@@ -660,7 +661,7 @@ export default function ProfileScreen() {
     { ic: 'flame', l: '3 Days', unlocked: streak >= 3, c: colors.amber },
     { ic: 'star', l: '1 Week', unlocked: streak >= 7, c: colors.cyan },
     { ic: 'badge', l: '2 Weeks', unlocked: streak >= 14, c: colors.violet },
-    { ic: 'flame', l: '1 Month', unlocked: streak >= 30, c: '#ef4444' },
+    { ic: 'flame', l: '1 Month', unlocked: streak >= 30, c: colors.red },
     { ic: 'shield', l: '2 Months', unlocked: streak >= 60, c: colors.em },
   ];
 
@@ -792,14 +793,18 @@ export default function ProfileScreen() {
     ...CARD_DEPTH,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 14,
+    borderRadius: RADIUS.lg,
     paddingVertical: 14,
-    paddingHorizontal: 16,
+    paddingHorizontal: SPACE.lg,
   } as const;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 100, gap: 13 }}>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // Obsidian backdrop sits over it, outside the ScrollView, so it never scrolls or re-renders with it.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: 10, paddingBottom: 100, gap: SPACE.md }}>
         {/* Back + Settings. Since 11-05 Profile is the wheel's "You" wedge (Progress
             took its tab), and Settings, which lost its own wedge, opens from here. */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -811,7 +816,7 @@ export default function ProfileScreen() {
             style={{
               width: 36,
               height: 36,
-              borderRadius: 10,
+              borderRadius: RADIUS.md,
               backgroundColor: colors.sub,
               borderWidth: 1,
               borderColor: colors.border,
@@ -831,15 +836,15 @@ export default function ProfileScreen() {
               alignItems: 'center',
               gap: 6,
               height: 36,
-              paddingHorizontal: 12,
-              borderRadius: 10,
+              paddingHorizontal: SPACE.md,
+              borderRadius: RADIUS.md,
               backgroundColor: colors.sub,
               borderWidth: 1,
               borderColor: colors.border,
             }}
           >
             <Icon name="face" size={14} color={colors.mutedHi} strokeWidth={2} />
-            <Text style={{ fontSize: 13, fontFamily: fonts.semibold, fontWeight: '600', color: colors.text }}>Settings</Text>
+            <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.text }}>Settings</Text>
           </Pressable>
         </View>
 
@@ -847,7 +852,7 @@ export default function ProfileScreen() {
         <View style={{ marginBottom: 2 }}>
           <Text
             style={{
-              fontSize: 11,
+              fontSize: SIZE.xs,
               fontFamily: fonts.semibold,
               color: colors.mutedHi,
               fontWeight: '600',
@@ -859,7 +864,7 @@ export default function ProfileScreen() {
           </Text>
           <Text
             style={{
-              fontSize: 28,
+              fontSize: SIZE.xxl,
               fontFamily: fonts.extrabold,
               fontWeight: '800',
               color: colors.white,
@@ -880,9 +885,9 @@ export default function ProfileScreen() {
             ...CARD_DEPTH,
             borderWidth: 1,
             borderColor: colors.emLine,
-            borderRadius: 16,
-            padding: 16,
-            gap: 12,
+            borderRadius: RADIUS.lg,
+            padding: SPACE.lg,
+            gap: SPACE.md,
             overflow: 'hidden',
           }}
         >
@@ -894,7 +899,7 @@ export default function ProfileScreen() {
                 style={{
                   width: 64,
                   height: 64,
-                  borderRadius: 32,
+                  borderRadius: RADIUS.pill,
                   borderWidth: 2,
                   borderColor: colors.emLine,
                 }}
@@ -904,7 +909,7 @@ export default function ProfileScreen() {
                 style={{
                   width: 64,
                   height: 64,
-                  borderRadius: 32,
+                  borderRadius: RADIUS.pill,
                   backgroundColor: colors.em,
                   borderWidth: 2,
                   borderColor: colors.emLine,
@@ -914,7 +919,7 @@ export default function ProfileScreen() {
               >
                 <Text
                   style={{
-                    fontSize: 20,
+                    fontSize: 20, // own geometry: initials in the fixed 64pt avatar
                     fontFamily: fonts.extrabold,
                     fontWeight: '800',
                     color: '#000',
@@ -928,7 +933,7 @@ export default function ProfileScreen() {
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text
                 style={{
-                  fontSize: 17,
+                  fontSize: SIZE.lg,
                   fontFamily: fonts.extrabold,
                   fontWeight: '800',
                   color: colors.white,
@@ -940,7 +945,7 @@ export default function ProfileScreen() {
               {SOCIAL_ENABLED && (
               <Text
                 style={{
-                  fontSize: 12,
+                  fontSize: SIZE.xs,
                   fontFamily: fonts.mono,
                   color: colors.em,
                   marginTop: 1,
@@ -964,21 +969,21 @@ export default function ProfileScreen() {
                 backgroundColor: colors.emDim,
                 borderWidth: 1,
                 borderColor: colors.emLine,
-                borderRadius: 9,
-                paddingVertical: 12,
+                borderRadius: RADIUS.md,
+                paddingVertical: SPACE.md,
                 paddingHorizontal: 14,
                 minHeight: 44,
               }}
             >
               <Icon name="edit" size={12} color={colors.em} strokeWidth={2} />
-              <Text style={{ fontSize: 11, fontFamily: fonts.bold, fontWeight: '700', color: colors.em }}>
+              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, fontWeight: '700', color: colors.em }}>
                 Edit
               </Text>
             </Pressable>
           </View>
 
           {bio ? (
-            <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: colors.text, lineHeight: 19 }}>
+            <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.text, lineHeight: 19 }}>
               {bio}
             </Text>
           ) : null}
@@ -1002,7 +1007,7 @@ export default function ProfileScreen() {
                 <AnimatedNumber
                   value={s.v}
                   style={{
-                    fontSize: 15,
+                    fontSize: SIZE.md,
                     fontFamily: fonts.extrabold,
                     color: colors.white,
                     fontWeight: '800',
@@ -1011,7 +1016,7 @@ export default function ProfileScreen() {
                 />
                 <Text
                   style={{
-                    fontSize: 10.5,
+                    fontSize: SIZE.xs,
                     fontFamily: fonts.semibold,
                     color: colors.mutedHi,
                     fontWeight: '600',
@@ -1033,7 +1038,7 @@ export default function ProfileScreen() {
         {/* Achievements — 3x2 streak tier grid */}
         <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(55)} style={card}>
           <SectionLabel text="Achievements" colors={colors} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
             {badges.map((b) => (
               <View
                 key={b.l}
@@ -1042,9 +1047,9 @@ export default function ProfileScreen() {
                   backgroundColor: b.unlocked ? b.c + '1a' : colors.surface,
                   borderWidth: 1,
                   borderColor: b.unlocked ? b.c + '55' : colors.border,
-                  borderRadius: 12,
+                  borderRadius: RADIUS.md,
                   paddingTop: 14,
-                  paddingBottom: 12,
+                  paddingBottom: SPACE.md,
                   paddingHorizontal: 6,
                   alignItems: 'center',
                   gap: 7,
@@ -1060,7 +1065,7 @@ export default function ProfileScreen() {
                 />
                 <Text
                   style={{
-                    fontSize: 10.5,
+                    fontSize: 10.5, // own geometry: label in a fixed one-third-width badge tile
                     fontFamily: fonts.bold,
                     color: b.unlocked ? b.c : colors.muted,
                     fontWeight: '700',
@@ -1086,18 +1091,18 @@ export default function ProfileScreen() {
                 flexDirection: 'row',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                paddingBottom: i < 2 ? 12 : 0,
-                marginBottom: i < 2 ? 12 : 0,
+                paddingBottom: i < 2 ? SPACE.md : 0,
+                marginBottom: i < 2 ? SPACE.md : 0,
                 borderBottomWidth: i < 2 ? 1 : 0,
                 borderBottomColor: colors.sub,
               }}
             >
               <View>
-                <Text style={{ fontSize: 13, fontFamily: fonts.semibold, fontWeight: '600', color: colors.text }}>
+                <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.text }}>
                   {x.l}
                 </Text>
                 <Text
-                  style={{ fontSize: 11, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 1 }}
+                  style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 1 }}
                 >
                   {x.s}
                 </Text>
@@ -1115,23 +1120,23 @@ export default function ProfileScreen() {
               sensitive compounds, and rival trackers headline privacy. Every line
               here must stay true: rows are owner-only (RLS, audited 11-03), there
               are no ad/tracking SDKs, AI features go to Anthropic only to answer. */}
-          <View style={{ gap: 6, marginBottom: 12 }}>
+          <View style={{ gap: 6, marginBottom: SPACE.md }}>
             {[
               'Your logs live on your phone and in your private account, so they sync. Only you can read them.',
               "We never sell your data or share it with advertisers.",
               'AI features (coach, food photos, lab scans) send only what they need to answer you, to our AI provider.',
               'Name compounds however you like. You never have to type a real product name.',
             ].map((line) => (
-              <View key={line} style={{ flexDirection: 'row', gap: 8 }}>
+              <View key={line} style={{ flexDirection: 'row', gap: SPACE.sm }}>
                 <Icon name="shield" size={13} color={colors.em} />
-                <Text style={{ flex: 1, fontSize: 12.5, lineHeight: 18, color: colors.text, fontFamily: fonts.regular }}>{line}</Text>
+                <Text style={{ flex: 1, fontSize: SIZE.sm, lineHeight: 18, color: colors.text, fontFamily: fonts.regular }}>{line}</Text>
               </View>
             ))}
             <Pressable onPress={() => Linking.openURL(PRIVACY_URL)} hitSlop={6} style={{ alignSelf: 'flex-start', marginTop: 2 }}>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.em, fontFamily: fonts.bold }}>Read the privacy policy ›</Text>
+              <Text style={{ fontSize: SIZE.sm, fontWeight: '700', color: colors.em, fontFamily: fonts.bold }}>Read the privacy policy ›</Text>
             </Pressable>
           </View>
-          <View style={{ gap: 8 }}>
+          <View style={{ gap: SPACE.sm }}>
             {(
               [
                 { kind: 'csv', icon: 'file', label: 'Export stacks (CSV)', onPress: exportProtocolsCsv },
@@ -1147,23 +1152,23 @@ export default function ProfileScreen() {
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    gap: 8,
+                    gap: SPACE.sm,
                     backgroundColor: colors.surface,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 9,
-                    paddingVertical: 12,
-                    paddingHorizontal: 16,
+                    borderRadius: RADIUS.md,
+                    paddingVertical: SPACE.md,
+                    paddingHorizontal: SPACE.lg,
                     minHeight: 44,
                     opacity: exportBusy && !busy ? 0.5 : 1,
                   }}
                 >
                   <Icon name={b.icon} size={14} color={colors.em} />
-                  <Text style={{ flex: 1, fontSize: 12.5, fontFamily: fonts.semibold, fontWeight: '600', color: colors.em }}>
+                  <Text style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.em }}>
                     {b.label}
                   </Text>
                   {busy && (
-                    <Text style={{ fontSize: 10.5, fontFamily: fonts.mono, color: colors.mutedHi }}>
+                    <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>
                       Preparing…
                     </Text>
                   )}
@@ -1181,19 +1186,19 @@ export default function ProfileScreen() {
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 8,
+              gap: SPACE.sm,
               backgroundColor: colors.card,
               ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 11,
-              paddingVertical: 12,
-              paddingHorizontal: 16,
+              borderRadius: RADIUS.md,
+              paddingVertical: SPACE.md,
+              paddingHorizontal: SPACE.lg,
               minHeight: 44,
             }}
           >
             <Icon name="rotate" size={14} color={colors.em} strokeWidth={2} />
-            <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
+            <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
               Retake tutorial
             </Text>
           </Pressable>
@@ -1210,18 +1215,18 @@ export default function ProfileScreen() {
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 8,
+              gap: SPACE.sm,
               backgroundColor: 'transparent',
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 11,
-              paddingVertical: 12,
-              paddingHorizontal: 16,
+              borderRadius: RADIUS.md,
+              paddingVertical: SPACE.md,
+              paddingHorizontal: SPACE.lg,
               minHeight: 44,
             }}
           >
             <Icon name="arrowR" size={14} color={colors.red} strokeWidth={2} />
-            <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.red }}>
+            <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.red }}>
               Sign out
             </Text>
           </Pressable>
@@ -1238,29 +1243,29 @@ export default function ProfileScreen() {
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: 8,
+            gap: SPACE.sm,
             backgroundColor: colors.redDim,
             borderWidth: 1,
             borderColor: colors.redLine,
-            borderRadius: 11,
-            paddingVertical: 12,
+            borderRadius: RADIUS.md,
+            paddingVertical: SPACE.md,
             paddingHorizontal: 14,
           }}
         >
           <Icon name="warn" size={14} color={colors.red} strokeWidth={2} />
-          <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.red }}>
+          <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.red }}>
             Delete account
           </Text>
         </Pressable>
 
         {/* Brand footer */}
-        <View style={{ alignItems: 'center', paddingBottom: 4, gap: 6 }}>
+        <View style={{ alignItems: 'center', paddingBottom: SPACE.xs, gap: 6 }}>
           <DosrLogo size={28} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <DosrWordmark size={11} color={colors.muted} accent={colors.em} />
             <Text
               style={{
-                fontSize: 9.5,
+                fontSize: SIZE.xs,
                 fontFamily: fonts.bold,
                 color: colors.muted,
                 letterSpacing: 1.33,
@@ -1284,7 +1289,7 @@ export default function ProfileScreen() {
         }}
       >
         <Pressable
-          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}
+          style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}
           onPress={() => {
             if (!deleting) setDeleteAccountVisible(false);
           }}
@@ -1293,13 +1298,13 @@ export default function ProfileScreen() {
             onPress={() => {}}
             style={{
               backgroundColor: colors.surface,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
+              borderTopLeftRadius: RADIUS.sheet,
+              borderTopRightRadius: RADIUS.sheet,
               borderWidth: 1,
               borderColor: colors.border,
               paddingHorizontal: 20,
-              paddingTop: 22,
-              paddingBottom: 26,
+              paddingTop: SPACE.xl,
+              paddingBottom: SPACE.xl,
             }}
           >
             <View
@@ -1312,12 +1317,12 @@ export default function ProfileScreen() {
                 marginBottom: 18,
               }}
             />
-            <View style={{ alignItems: 'center', gap: 10, marginBottom: 16 }}>
+            <View style={{ alignItems: 'center', gap: 10, marginBottom: SPACE.lg }}>
               <View
                 style={{
                   width: 54,
                   height: 54,
-                  borderRadius: 27,
+                  borderRadius: RADIUS.pill,
                   backgroundColor: colors.redDim,
                   borderWidth: 1,
                   borderColor: colors.redLine,
@@ -1329,7 +1334,7 @@ export default function ProfileScreen() {
               </View>
               <Text
                 style={{
-                  fontSize: 19,
+                  fontSize: SIZE.lg,
                   fontFamily: fonts.extrabold,
                   fontWeight: '800',
                   color: colors.white,
@@ -1341,7 +1346,7 @@ export default function ProfileScreen() {
               </Text>
               <Text
                 style={{
-                  fontSize: 12.5,
+                  fontSize: SIZE.sm,
                   fontFamily: fonts.regular,
                   color: colors.mutedHi,
                   lineHeight: 19,
@@ -1357,7 +1362,7 @@ export default function ProfileScreen() {
 
             <Text
               style={{
-                fontSize: 11,
+                fontSize: SIZE.xs,
                 fontFamily: fonts.bold,
                 color: colors.mutedHi,
                 fontWeight: '700',
@@ -1381,11 +1386,11 @@ export default function ProfileScreen() {
                 backgroundColor: colors.bg,
                 borderWidth: 1,
                 borderColor: colors.border,
-                borderRadius: 11,
-                paddingVertical: 12,
+                borderRadius: RADIUS.md,
+                paddingVertical: SPACE.md,
                 paddingHorizontal: 13,
                 color: colors.white,
-                fontSize: 14,
+                fontSize: SIZE.md,
                 fontFamily: fonts.mono,
                 fontWeight: '600',
                 textAlign: 'center',
@@ -1394,21 +1399,21 @@ export default function ProfileScreen() {
               }}
             />
 
-            <View style={{ gap: 8 }}>
+            <View style={{ gap: SPACE.sm }}>
               <Pressable
                 onPress={handleDeleteAccount}
                 disabled={deleteConfirmText.trim() !== 'DELETE' || deleting}
                 style={{
                   backgroundColor:
                     deleteConfirmText.trim() === 'DELETE' && !deleting ? colors.red : colors.sub,
-                  borderRadius: 11,
-                  paddingVertical: 13,
+                  borderRadius: RADIUS.md,
+                  paddingVertical: SPACE.md,
                   alignItems: 'center',
                 }}
               >
                 <Text
                   style={{
-                    fontSize: 13,
+                    fontSize: SIZE.sm,
                     fontFamily: fonts.extrabold,
                     fontWeight: '800',
                     color:
@@ -1425,13 +1430,13 @@ export default function ProfileScreen() {
                   backgroundColor: 'transparent',
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 11,
-                  paddingVertical: 12,
+                  borderRadius: RADIUS.md,
+                  paddingVertical: SPACE.md,
                   alignItems: 'center',
                   opacity: deleting ? 0.5 : 1,
                 }}
               >
-                <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
+                <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
                   Cancel
                 </Text>
               </Pressable>
@@ -1469,20 +1474,20 @@ export default function ProfileScreen() {
         onRequestClose={() => setShowSignOutConfirm(false)}
       >
         <Pressable
-          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}
+          style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}
           onPress={() => setShowSignOutConfirm(false)}
         >
           <Pressable
             onPress={() => {}}
             style={{
               backgroundColor: colors.surface,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
+              borderTopLeftRadius: RADIUS.sheet,
+              borderTopRightRadius: RADIUS.sheet,
               borderWidth: 1,
               borderColor: colors.border,
               paddingHorizontal: 20,
-              paddingTop: 22,
-              paddingBottom: 26,
+              paddingTop: SPACE.xl,
+              paddingBottom: SPACE.xl,
             }}
           >
             <View
@@ -1500,7 +1505,7 @@ export default function ProfileScreen() {
                 style={{
                   width: 54,
                   height: 54,
-                  borderRadius: 27,
+                  borderRadius: RADIUS.pill,
                   backgroundColor: colors.redDim,
                   borderWidth: 1,
                   borderColor: colors.redLine,
@@ -1512,7 +1517,7 @@ export default function ProfileScreen() {
               </View>
               <Text
                 style={{
-                  fontSize: 19,
+                  fontSize: SIZE.lg,
                   fontFamily: fonts.extrabold,
                   fontWeight: '800',
                   color: colors.white,
@@ -1524,7 +1529,7 @@ export default function ProfileScreen() {
               </Text>
               <Text
                 style={{
-                  fontSize: 12.5,
+                  fontSize: SIZE.sm,
                   fontFamily: fonts.regular,
                   color: colors.mutedHi,
                   lineHeight: 19,
@@ -1537,19 +1542,19 @@ export default function ProfileScreen() {
                 sign back in.
               </Text>
             </View>
-            <View style={{ gap: 8 }}>
+            <View style={{ gap: SPACE.sm }}>
               <Pressable
                 onPress={doSignOut}
                 style={{
                   backgroundColor: colors.red,
-                  borderRadius: 11,
-                  paddingVertical: 16,
+                  borderRadius: RADIUS.md,
+                  paddingVertical: SPACE.lg,
                   minHeight: 52,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Text style={{ fontSize: 15, fontFamily: fonts.extrabold, fontWeight: '800', color: '#fff' }}>
+                <Text style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, fontWeight: '800', color: '#fff' }}>
                   Sign out
                 </Text>
               </Pressable>
@@ -1559,14 +1564,14 @@ export default function ProfileScreen() {
                   backgroundColor: 'transparent',
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 11,
-                  paddingVertical: 12,
+                  borderRadius: RADIUS.md,
+                  paddingVertical: SPACE.md,
                   minHeight: 44,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Text style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
+                <Text style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
                   Cancel
                 </Text>
               </Pressable>
@@ -1575,5 +1580,6 @@ export default function ProfileScreen() {
         </Pressable>
       </Modal>
     </SafeAreaView>
+    </View>
   );
 }
