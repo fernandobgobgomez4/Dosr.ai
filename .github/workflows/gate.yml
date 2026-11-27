@@ -1,0 +1,49 @@
+# The DOSR-AI gate (dosr-ai/scripts/gate.mjs) on every push to integration and every PR into it.
+# Same check the desk runs before a merge: tsc on the whole app, eslint + the design/safety
+# patterns on what changed. Exit 0 = pass, 1 = blocking findings, 2 = the gate couldn't run.
+# Workflow doc row D3 (11-26).
+name: Gate
+on:
+  push:
+    branches: [integration]
+    paths: ['dosr-ai/**', '.github/workflows/gate.yml']
+  pull_request:
+    branches: [integration]
+    paths: ['dosr-ai/**', '.github/workflows/gate.yml']
+  workflow_dispatch:
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: dosr-ai
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: dosr-ai/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      # expo-env.d.ts is gitignored (Expo writes it on start); tsc needs it.
+      - name: Expo type shim
+        run: printf '/// <reference types="expo/types" />\n' > expo-env.d.ts
+      - name: Pick the base to diff against
+        id: base
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "ref=origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
+          elif [ -n "${{ github.event.before }}" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            echo "ref=${{ github.event.before }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=HEAD~1" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Gate
+        run: node scripts/gate.mjs "${{ steps.base.outputs.ref }}"
