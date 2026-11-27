@@ -35,6 +35,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
+import { useOnAccent } from '../../components/nutrition/kit';
 import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
@@ -50,6 +51,7 @@ import { MOTION } from '../../lib/motion';
 import { useWinFeedback } from '../../components/winFeedback';
 import {
   LIFT_EXERCISES,
+  fmtLiftSet,
   sessionVolume,
   sessionBest1RM,
   sessionTopWeight,
@@ -653,6 +655,7 @@ export default function ProgressRoute() {
 
 export function ProgressScreen({ mode }: { mode: ProgressMode }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C2 #8)
   const { say } = useMascot();
   const win = useWinFeedback();
   const router = useRouter();
@@ -1344,8 +1347,8 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
                     gap: SPACE.sm,
                   }}
                 >
-                  <Icon name="plus" size={15} color="#000" strokeWidth={2.5} />
-                  <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.125 }}>
+                  <Icon name="plus" size={15} color={onAccent} strokeWidth={2.5} />
+                  <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent, letterSpacing: -0.125 }}>
                     Log a lift
                   </Text>
                 </Pressable>
@@ -1440,7 +1443,7 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
                                     }}
                                   >
                                     <Text style={{ fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>
-                                      {Math.round(toDisplay(set.weight) * 10) / 10}×{set.reps}
+                                      {fmtLiftSet(set, (kg) => Math.round(toDisplay(kg) * 10) / 10)}
                                     </Text>
                                   </View>
                                 ))}
@@ -1463,7 +1466,10 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
                                 haptic('light');
                                 undoable({ label: 'Session deleted', restore: () => setLiftSessions((prev) => (prev.some((x) => x.id === s.id) ? prev : at >= 0 && at <= prev.length ? [...prev.slice(0, at), s, ...prev.slice(at)] : [...prev, s])) });
                               }}
-                              hitSlop={8}
+                              // 20 px box + 12 each side = a 44 px target, the minimum (C2 #35).
+                              hitSlop={12}
+                              accessibilityRole="button"
+                              accessibilityLabel="Delete session"
                               style={{
                                 position: 'absolute',
                                 top: 8,

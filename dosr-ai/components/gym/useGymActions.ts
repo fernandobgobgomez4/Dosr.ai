@@ -114,7 +114,9 @@ export function useGymActions() {
   );
 
   /** Done: write the set into today's session for this lift, rest, move on. */
-  const logSet = useCallback((): { pr: boolean; liftDone: boolean; finished: boolean } => {
+  // bwKgNow: a body weight committed in this same tap (typed into the assisted box, Done pressed
+  // before it blurred), which this render's `weights` can't have yet.
+  const logSet = useCallback((bwKgNow?: number): { pr: boolean; liftDone: boolean; finished: boolean } => {
     const w = gymState().workout;
     if (!w) return { pr: false, liftDone: false, finished: false };
     const L = w.lifts[w.li];
@@ -122,11 +124,15 @@ export function useGymActions() {
     if (!L || i < 0) return { pr: false, liftDone: false, finished: false };
     const s = L.sets[i];
     // Assisted: the load is body weight minus the counterweight (the log sheet's rule), when a body weight is known.
-    const kg = s.assist != null && bwKg != null ? Math.max(0, bwKg - s.assist) : s.kg;
+    const bwK = bwKgNow ?? bwKg;
+    const kg = s.assist != null && bwK != null ? Math.max(0, bwK - s.assist) : s.kg;
     const set = { weight: Math.round(kg * 100) / 100, reps: s.reps, ...(s.assist != null ? { assist: Math.round(s.assist * 100) / 100 } : {}) };
     const sessionId = L.sessionId ?? `ls_${Date.now()}`;
     const priorBest = sessionBest1RM(liftSessions.filter((x) => x.exerciseId === L.exerciseId && x.id !== sessionId).flatMap((x) => x.sets));
     const pr = priorBest > 0 && estimate1RM(set.weight, set.reps) > priorBest && !w.prs.includes(L.exerciseId);
+    // The buzz first: it confirms the tap, so it can't wait behind the history write below, which
+    // grows with every set ever logged (C2 #7). The save itself stays immediate.
+    haptic(pr ? 'success' : 'light');
     lastDone = { workoutId: w.id, exerciseId: L.exerciseId, setIndex: i, li: w.li, prs: w.prs, lastSetAt: w.lastSetAt, sessionId, created: !L.sessionId, set, at: Date.now() };
     setLiftSessions((prev) => {
       const at = prev.findIndex((x) => x.id === sessionId);
@@ -157,7 +163,6 @@ export function useGymActions() {
       const nl = after.lifts[after.li];
       startRest(nl.exerciseId, nl.sets.findIndex((x) => !x.done) + 1, customExercises);
     }
-    haptic(pr ? 'success' : 'light');
     return { pr, liftDone, finished };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liftSessions, setLiftSessions, customExercises, bwKg]);

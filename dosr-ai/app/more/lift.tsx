@@ -10,13 +10,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Svg, { Rect } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
+import { useOnAccent } from '../../components/nutrition/kit';
 import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
+import { parseLocalDate } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
 import { Icon } from '../../components/Icon';
 import { useAppData } from '../../lib/AppDataContext';
-import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, sessionBest1RM, type LiftSession } from '../../lib/lifts';
+import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, fmtLiftSet, sessionBest1RM, type LiftSession } from '../../lib/lifts';
 import {
   agoLabel,
   milestonePlates,
@@ -40,6 +42,7 @@ type Range = '4w' | '3m' | 'all';
 export default function LiftDetailScreen() {
   const askReview = useReviewPrompt();
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C2 #8)
   const router = useRouter();
   const win = useWinFeedback();
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -69,7 +72,7 @@ export default function LiftDetailScreen() {
       style={{ alignSelf: 'flex-start', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingLeft: 10, paddingRight: 14, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}
     >
       <Icon name="chevL" size={14} color={colors.em} strokeWidth={2.4} />
-      <Text style={{ fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Tracked lifts</Text>
+      <Text style={{ fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Back</Text>
     </Pressable>
   );
 
@@ -92,7 +95,8 @@ export default function LiftDetailScreen() {
   const val = (v: number) => r1(shownValue(summary, v, toDisplay));
   const vUnit = byReps ? 'reps' : unit;
   const all = summary.points;
-  const pts = range === '4w' ? all.filter((p) => Date.now() - new Date(p.session.date).getTime() <= 28 * 86400000) : range === '3m' ? all.filter((p) => Date.now() - new Date(p.session.date).getTime() <= 92 * 86400000) : all;
+  // Local midnight, not UTC: new Date('YYYY-MM-DD') put the window edge a day off in US time zones (C2 #30).
+  const pts = range === '4w' ? all.filter((p) => Date.now() - parseLocalDate(p.session.date).getTime() <= 28 * 86400000) : range === '3m' ? all.filter((p) => Date.now() - parseLocalDate(p.session.date).getTime() <= 92 * 86400000) : all;
   const shown = pts.length ? pts : all.slice(-1);
   const active = probe != null && probe < shown.length ? probe : null;
   const cur = shown[active ?? shown.length - 1];
@@ -121,7 +125,9 @@ export default function LiftDetailScreen() {
       // A real PR (beat an earlier best, not the first log): a happy moment to ask for a rating.
       if (priorBest > 0) void askReview('pr');
     } else {
-      win.small({ title: 'Lift logged', body: `${exercise.l} · ${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}` });
+      // "Change" in the sheet can log a different lift: name the one that was logged (C2 #24).
+      const logged = [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === session.exerciseId)?.l ?? exercise.l;
+      win.small({ title: 'Lift logged', body: `${logged} · ${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}` });
     }
   };
 
@@ -241,7 +247,7 @@ export default function LiftDetailScreen() {
                     hitSlop={{ top: 7, bottom: 7 }}
                     style={{ minHeight: 30, minWidth: 42, paddingHorizontal: 10, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? colors.em : 'transparent' }}
                   >
-                    <Text style={{ fontSize: SIZE.xs, fontWeight: '800', fontFamily: fonts.extrabold, color: sel ? '#000' : colors.mutedHi }}>{label}</Text>
+                    <Text style={{ fontSize: SIZE.xs, fontWeight: '800', fontFamily: fonts.extrabold, color: sel ? onAccent : colors.mutedHi }}>{label}</Text>
                   </Pressable>
                 );
               })}
@@ -329,8 +335,8 @@ export default function LiftDetailScreen() {
           accessibilityRole="button"
           style={{ minHeight: 52, borderRadius: RADIUS.md, backgroundColor: colors.em, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
         >
-          <Icon name="plus" size={15} color="#000" strokeWidth={2.6} />
-          <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>Log {exercise.l}</Text>
+          <Icon name="plus" size={15} color={onAccent} strokeWidth={2.6} />
+          <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent, letterSpacing: -0.13 }}>Log {exercise.l}</Text>
         </Pressable>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACE.xs }}>
@@ -367,7 +373,7 @@ export default function LiftDetailScreen() {
                     <View key={i} style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 4, paddingVertical: 2, paddingHorizontal: 5 }}>
                       {/* own geometry: set chips in a tight wrap row */}
                       <Text style={{ fontSize: 10, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>
-                        {s.weight > 0 ? Math.round(toDisplay(s.weight) * 10) / 10 : 'bw'}×{s.reps}
+                        {fmtLiftSet(s, (kg) => Math.round(toDisplay(kg) * 10) / 10)}
                       </Text>
                     </View>
                   ))}

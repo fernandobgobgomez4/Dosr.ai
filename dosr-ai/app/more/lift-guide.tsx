@@ -8,5 +8,5 @@ import { LiftGuideView } from '../../components/lifts/LiftGuideView';
 export default function LiftGuideScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  return <LiftGuideView id={id} onBack={() => router.back()} />;
+  return <LiftGuideView id={id} onBack={() => router.back()} backLabel="Back" />;
 }

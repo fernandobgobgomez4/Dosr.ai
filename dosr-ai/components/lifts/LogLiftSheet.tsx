@@ -4,6 +4,7 @@
 // (weight, centred reps, Add set) with Last time, Go ↑ and live PR pace.
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -15,9 +16,10 @@ import { Pressable } from '../Pressable';
 import Animated from 'react-native-reanimated';
 import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
 import { useTheme } from '../../lib/ThemeContext';
+import { useOnAccent } from '../nutrition/kit';
 import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE } from '../../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Icon } from '../Icon';
 import { DatePickerField } from '../DatePickerField';
 import { Bounce } from '../Bounce';
@@ -25,6 +27,7 @@ import {
   LIFT_EXERCISES,
   LIFT_EQUIP_LABEL,
   estimate1RM,
+  fmtLiftSet,
   sessionVolume,
   sessionBest1RM,
   topSetOf,
@@ -73,6 +76,7 @@ function CustomExerciseSheet({
   onSave: (ex: CustomExercise) => void;
 }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C2 #8)
   const [name, setName] = useState('');
   const [muscle, setMuscle] = useState('Chest');
   const [equip, setEquip] = useState('barbell');
@@ -142,7 +146,7 @@ function CustomExerciseSheet({
                 }}
               >
                 <View>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.xs,
                       color: colors.mutedHi,
@@ -154,7 +158,7 @@ function CustomExerciseSheet({
                   >
                     Custom
                   </Text>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.xl,
                       fontWeight: '800',
@@ -186,7 +190,7 @@ function CustomExerciseSheet({
               </View>
 
               <View style={{ marginBottom: SPACE.lg }}>
-                <Text style={labelStyle}>Exercise name</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={labelStyle}>Exercise name</Text>
                 <AppTextInput
                   maxLength={80}
                   value={name}
@@ -210,7 +214,7 @@ function CustomExerciseSheet({
               </View>
 
               <View style={{ marginBottom: SPACE.lg }}>
-                <Text style={labelStyle}>Muscle group</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={labelStyle}>Muscle group</Text>
                 <View style={{ flexDirection: 'row', gap: 5 /* own geometry: tight chip row */, flexWrap: 'wrap' }}>
                   {MUSCLES.map((m) => {
                     const sel = muscle === m;
@@ -228,7 +232,7 @@ function CustomExerciseSheet({
                           paddingHorizontal: SPACE.md,
                         }}
                       >
-                        <Text
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                           style={{
                             fontSize: SIZE.xs,
                             fontWeight: '700',
@@ -245,7 +249,7 @@ function CustomExerciseSheet({
               </View>
 
               <View style={{ marginBottom: SPACE.lg }}>
-                <Text style={labelStyle}>Equipment</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={labelStyle}>Equipment</Text>
                 <View style={{ flexDirection: 'row', gap: 5 /* own geometry: five equal buttons across */ }}>
                   {EQUIPS.map((eq) => {
                     const sel = equip === eq.id;
@@ -265,7 +269,7 @@ function CustomExerciseSheet({
                           alignItems: 'center',
                         }}
                       >
-                        <Text
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                           style={{
                             fontSize: 10.5, // own geometry: five equal buttons across ("Bodyweight")
                             fontWeight: '700',
@@ -296,13 +300,13 @@ function CustomExerciseSheet({
                   gap: SPACE.sm,
                 }}
               >
-                {valid && <Icon name="check" size={15} color="#000" strokeWidth={3} />}
-                <Text
+                {valid && <Icon name="check" size={15} color={onAccent} strokeWidth={3} />}
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: SIZE.md,
                     fontWeight: '800',
                     fontFamily: fonts.extrabold,
-                    color: valid ? '#000' : colors.muted,
+                    color: valid ? onAccent : colors.muted,
                     letterSpacing: -0.13,
                   }}
                 >
@@ -354,6 +358,7 @@ export function LogLiftSheet({
   onDelete?: () => void;
 }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C2 #8)
   const { machineSetups, setMachineSetups, weights, setWeights } = useAppData();
   // Swipe down closes (Alex 1.0.5), from the log and the exercise picker alike.
   // Sets added here are never thrown away by a stray tap, a swipe or Android back: closing a new
@@ -385,8 +390,7 @@ export function LogLiftSheet({
   const topSet = (s: LiftSession | undefined) => (s ? topSetOf(s.sets) : undefined);
   // An assisted set reads by its counterweight ("−60×8"): that's the number
   // you set on the machine.
-  const fmtSet = (x: LiftSet) =>
-    x.assist != null ? `−${shown(x.assist)}×${x.reps}` : x.weight > 0 ? `${shown(x.weight)}×${x.reps}` : `bw×${x.reps}`;
+  const fmtSet = (x: LiftSet) => fmtLiftSet(x, shown);
 
   const [exerciseId, setExerciseId] = useState(initial?.exerciseId ?? startExerciseId ?? newest[0]?.exerciseId ?? 'bench');
   const [date, setDate] = useState(initial?.date ?? todayStr());
@@ -443,7 +447,8 @@ export function LogLiftSheet({
     return (startW > 0 ? asStack(startW, st) : null) ?? { pin: 1, step: st, addon: 0 };
   });
   // Plate-loaded machines: plates on one horn (the other matches), plus an
-  // optional sled weight that is logged but never counts toward a PR.
+  // optional sled weight shown in the live total. The sled never counts: the set
+  // is saved as plates only, so PRs, charts and Gym Mode all read plates (C2 #23).
   const SLED = unitP === 'lb' ? 100 : 45;
   const asHorn = (total: number): LoadedPlate[] | null => {
     if (!(total > 0)) return null;
@@ -467,6 +472,10 @@ export function LogLiftSheet({
   // Body weight for the session: the latest entry on or before the date, else
   // the latest there is, else what gets typed into the loader (and logged).
   const [bwTyped, setBwTyped] = useState<number | null>(null);
+  // The assisted box's "commit what's typed now", and whether it holds uncommitted text. Add set and
+  // Save don't blur the box, so they commit it first (C2 #1 verify).
+  const bwCommit = useRef<(() => number | null) | null>(null);
+  const [bwPending, setBwPending] = useState(false);
   const weightsByDate = useMemo(() => weights.slice().sort((a, b) => a.date.localeCompare(b.date)), [weights]);
   const bwEntry = useMemo(
     () => weightsByDate.filter((w) => w.date <= date).pop() ?? weightsByDate[weightsByDate.length - 1],
@@ -490,22 +499,35 @@ export function LogLiftSheet({
   const [equipFilter, setEquipFilter] = useState('all');
   const [showCustom, setShowCustom] = useState(false);
 
-  const allExercises = [
-    ...LIFT_EXERCISES,
-    ...customExercises.map((e) => ({ ...e, custom: true })),
-  ];
+  // Memoised so a re-render of this sheet (a rep tap, a plate) doesn't rebuild ~230 rows' data,
+  // and a keystroke in search rebuilds only the filter (C2 #6).
+  const allExercises = useMemo(
+    () => [...LIFT_EXERCISES, ...customExercises.map((e) => ({ ...e, custom: true }))],
+    [customExercises],
+  );
   const exercise = allExercises.find((e) => e.id === exerciseId);
-  const matches = (e: { l: string; muscle: string; equip: string }) => {
-    if (equipFilter !== 'all' && e.equip !== equipFilter) return false;
-    if (!search) return true;
-    const q = search.toLowerCase();
-    return (
-      e.l.toLowerCase().includes(q) ||
-      e.muscle.toLowerCase().includes(q) ||
-      (LIFT_EQUIP_LABEL[e.equip] || '').toLowerCase().includes(q)
-    );
-  };
-  const filteredExercises = allExercises.filter(matches);
+  const { filteredExercises, recent } = useMemo(() => {
+    const matches = (e: { l: string; muscle: string; equip: string }) => {
+      if (equipFilter !== 'all' && e.equip !== equipFilter) return false;
+      if (!search) return true;
+      const q = search.toLowerCase();
+      return (
+        e.l.toLowerCase().includes(q) ||
+        e.muscle.toLowerCase().includes(q) ||
+        (LIFT_EQUIP_LABEL[e.equip] || '').toLowerCase().includes(q)
+      );
+    };
+    // Recent: the latest session per exercise, newest first, top four — so a lift
+    // you do every week is one tap away without searching or scrolling.
+    const rec: { ex: (typeof allExercises)[number]; last: LiftSession }[] = [];
+    for (const s of newest) {
+      if (rec.length >= 4) break;
+      if (rec.some((r) => r.ex.id === s.exerciseId)) continue;
+      const ex = allExercises.find((e) => e.id === s.exerciseId);
+      if (ex && matches(ex)) rec.push({ ex, last: s });
+    }
+    return { filteredExercises: allExercises.filter(matches), recent: rec };
+  }, [allExercises, search, equipFilter, newest]);
   const loggedCount = useMemo(
     () =>
       history.reduce<Record<string, number>>((acc, s) => {
@@ -515,15 +537,6 @@ export function LogLiftSheet({
     [history],
   );
 
-  // Recent: the latest session per exercise, newest first, top four — so a lift
-  // you do every week is one tap away without searching or scrolling.
-  const recent: { ex: (typeof allExercises)[number]; last: LiftSession }[] = [];
-  for (const s of newest) {
-    if (recent.length >= 4) break;
-    if (recent.some((r) => r.ex.id === s.exerciseId)) continue;
-    const ex = allExercises.find((e) => e.id === s.exerciseId);
-    if (ex && matches(ex)) recent.push({ ex, last: s });
-  }
   const ago = (d: string) => {
     if (!/^\d{4}-\d{2}-\d{2}/.test(d)) return '';
     const days = Math.round(
@@ -562,7 +575,7 @@ export function LogLiftSheet({
     : onStack
       ? stack.pin * stack.step + stack.addon
       : onHorn
-        ? hornPlates + (sledOn ? SLED : 0)
+        ? hornPlates
         : onAssist
           ? bodyWeight != null
             ? Math.max(0, Math.round((bodyWeight - assist) * 100) / 100)
@@ -572,6 +585,15 @@ export function LogLiftSheet({
     reps > 0 &&
     (onBar || onStack || onHorn || onAssist ? builderWeight > 0 : isBodyweight ? weightText.trim() === '' || !isNaN(builderWeight) : builderWeight > 0);
   const builderSet = { weight: isNaN(builderWeight) ? 0 : builderWeight, reps, ...(onAssist ? { assist } : {}) };
+  // Assisted, no body weight yet, but one is typed and not committed: the buttons stay live and
+  // commit it on press. A press with an unbelievable number commits nothing and logs nothing.
+  const bwWaiting = onAssist && bodyWeight == null && bwPending && reps > 0;
+  const flushBw = (): number | null => {
+    const d = bwCommit.current?.() ?? null;
+    Keyboard.dismiss();
+    return d;
+  };
+  const assistedSet = (bwDisplay: number) => ({ weight: Math.max(0, Math.round((bwDisplay - assist) * 100) / 100), reps, assist });
 
   // PRs are judged against every other session of this exercise.
   const priorBestKg = useMemo(
@@ -580,8 +602,8 @@ export function LogLiftSheet({
   );
   const est = (x: { weight: number; reps: number }) => estimate1RM(toKg(x.weight), x.reps);
   const builderEst = builderOk ? est(builderSet) : 0;
-  // The sled is logged but never makes a PR: judge plate-loaded sets on plates.
-  const prEst = onHorn && sledOn ? est({ weight: hornPlates, reps }) : builderEst;
+  // Plate-loaded sets are already plates only (the sled never counts), so the pace reads the set.
+  const prEst = builderEst;
   const prPace = priorBestKg > 0 && prEst > priorBestKg;
 
   const lastTime = lastSessionOf(exerciseId);
@@ -630,15 +652,22 @@ export function LogLiftSheet({
   // into "Update set N", and tapping the same set again lets it go.
   const [editing, setEditing] = useState<number | null>(null);
   const addSet = () => {
-    if (!builderOk) return;
+    let set = builderSet;
+    if (!builderOk) {
+      const d = bwWaiting ? flushBw() : null;
+      if (d == null) return;
+      set = assistedSet(d);
+      // Assist at or above body weight: the weigh-in is kept, but there is no load to log.
+      if (set.weight <= 0) return;
+    }
     haptic('light');
     if (editing != null && editing < sets.length) {
       const at = editing;
-      setSets((prev) => prev.map((x, idx) => (idx === at ? builderSet : x)));
+      setSets((prev) => prev.map((x, idx) => (idx === at ? set : x)));
       setEditing(null);
       return;
     }
-    setSets((prev) => [...prev, builderSet]);
+    setSets((prev) => [...prev, set]);
     // Rest starts by itself (lib/restTimer.ts), only when logging today, not when editing an old session.
     if (!initial && date === todayStr()) startRest(exerciseId, sets.length + 2, customExercises);
   };
@@ -661,12 +690,14 @@ export function LogLiftSheet({
   // Saving with nothing added but a valid set in the builder logs that set, so
   // "Save" never silently drops what's on screen.
   const toSave = sets.length > 0 ? sets : builderOk ? [builderSet] : [];
-  const validSets: LiftSet[] = toSave.map((x) => ({
+  const toStored = (x: { weight: number; reps: number; assist?: number }): LiftSet => ({
     weight: parseNum(toKg(x.weight).toFixed(2)),
     reps: x.reps,
     ...(x.assist != null ? { assist: parseNum(toKg(x.assist).toFixed(2)) } : {}),
-  }));
+  });
+  const validSets: LiftSet[] = toSave.map(toStored);
   const canSave = validSets.length > 0;
+  const saveLive = canSave || bwWaiting; // a typed body weight makes the builder's set saveable on press
   const previewBest = sessionBest1RM(validSets);
   const previewVol = sessionVolume(validSets);
   // A PR tag on each committed set that beats everything before it.
@@ -679,7 +710,19 @@ export function LogLiftSheet({
   });
 
   const save = () => {
-    if (!canSave) return;
+    // A body weight still in the box: commit it now (the press didn't blur it). With no set on the
+    // list, it also makes the builder's assisted set loggable.
+    let out = validSets;
+    let bwSave = bwTyped;
+    if (bwWaiting) {
+      const d = flushBw();
+      if (d != null) {
+        bwSave = d;
+        // No load when the assist is at or above body weight: keep the weigh-in, log no set.
+        if (!sets.length && assistedSet(d).weight > 0) out = [toStored(assistedSet(d))];
+      }
+    }
+    if (!out.length) return;
     haptic('success');
     // Remember the bar for next time when it isn't the standard one (a lighter
     // or custom bar, or a Smith machine's).
@@ -697,11 +740,11 @@ export function LogLiftSheet({
     }
     // A body weight typed into the assisted loader is a real reading: it goes
     // into the Body log for the session's date (one entry per day).
-    if (onAssist && bwTyped != null) {
-      const kg = parseNum(toKg(bwTyped).toFixed(2));
+    if (onAssist && bwSave != null) {
+      const kg = parseNum(toKg(bwSave).toFixed(2));
       setWeights((prev) => [...prev.filter((w) => w.date !== date), { date, kg }].sort((a, b) => a.date.localeCompare(b.date)));
     }
-    onSave({ date, exerciseId, sets: validSets, notes });
+    onSave({ date, exerciseId, sets: out, notes });
   };
 
   const dismiss = () => {
@@ -762,11 +805,11 @@ export function LogLiftSheet({
         paddingHorizontal: SPACE.sm,
       }}
     >
-      <Icon name="star" size={10} color="#000" strokeWidth={2.6} />
-      <Text style={{ fontSize: 10 /* own geometry: small pill in the loader header */, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000' }}>PR pace</Text>
+      <Icon name="star" size={10} color={onAccent} strokeWidth={2.6} />
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10 /* own geometry: small pill in the loader header */, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent }}>PR pace</Text>
     </View>
   ) : builderEst > 0 ? (
-    <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>
+    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>
       est. 1RM {Math.round(toDisplay(builderEst))} {weightUnit}
     </Text>
   ) : null;
@@ -819,7 +862,7 @@ export function LogLiftSheet({
                 }}
               >
                 <View style={{ flex: 1 }}>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.xs,
                       color: colors.mutedHi,
@@ -831,7 +874,7 @@ export function LogLiftSheet({
                   >
                     {initial ? 'Edit lift' : 'Log lift'}
                   </Text>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.lg,
                       fontWeight: '800',
@@ -886,7 +929,7 @@ export function LogLiftSheet({
                       }}
                     >
                       <Icon name="chevL" size={11} color={colors.mutedHi} />
-                      <Text style={{ fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold, color: colors.mutedHi }}>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold, color: colors.mutedHi }}>
                         Back
                       </Text>
                     </Pressable>
@@ -920,12 +963,12 @@ export function LogLiftSheet({
                             justifyContent: 'center',
                           }}
                         >
-                          <Text
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                             style={{
                               fontSize: SIZE.sm,
                               fontWeight: '700',
                               fontFamily: fonts.bold,
-                              color: sel ? '#000' : colors.mutedHi,
+                              color: sel ? onAccent : colors.mutedHi,
                             }}
                           >
                             {f.l}
@@ -940,7 +983,7 @@ export function LogLiftSheet({
                     <View style={{ marginBottom: SPACE.md }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, marginBottom: SPACE.sm }}>
                         <Icon name="clock" size={11} color={colors.em} strokeWidth={2.4} />
-                        <Text style={[LS, { color: colors.em, marginBottom: 0 }]}>Recent</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[LS, { color: colors.em, marginBottom: 0 }]}>Recent</Text>
                       </View>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 /* own geometry: 2-column grid */ }}>
                         {recent.map(({ ex, last }, i) => {
@@ -964,7 +1007,7 @@ export function LogLiftSheet({
                                 gap: SPACE.sm,
                               }}
                             >
-                              <Text
+                              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                                 numberOfLines={2}
                                 style={{ fontSize: SIZE.sm, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}
                               >
@@ -982,14 +1025,14 @@ export function LogLiftSheet({
                                       paddingHorizontal: 6,
                                     }}
                                   >
-                                    <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>
+                                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>
                                       {fmtSet(t)}
                                     </Text>
                                   </View>
                                 ) : (
                                   <View />
                                 )}
-                                <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>
+                                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>
                                   {ago(last.date)}
                                 </Text>
                               </View>
@@ -1000,7 +1043,7 @@ export function LogLiftSheet({
                     </View>
                   )}
 
-                  <Text style={LS}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>
                     {equipFilter === 'all' ? 'All exercises' : EQUIP_FILTERS.find((f) => f.id === equipFilter)?.l}
                   </Text>
                   <View style={{ gap: SPACE.xs }}>
@@ -1022,7 +1065,7 @@ export function LogLiftSheet({
                       }}
                     >
                       <Icon name="plus" size={13} color={colors.em} strokeWidth={2.5} />
-                      <Text style={{ fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
                         Add custom exercise
                       </Text>
                     </Pressable>
@@ -1049,7 +1092,7 @@ export function LogLiftSheet({
                         >
                           <View style={{ flex: 1 }}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
-                              <Text
+                              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                                 style={{
                                   fontSize: SIZE.sm,
                                   color: colors.white,
@@ -1071,7 +1114,7 @@ export function LogLiftSheet({
                                     borderRadius: 3,
                                   }}
                                 >
-                                  <Text
+                                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                                     style={{
                                       fontSize: 8, // own geometry: tiny CUSTOM badge
                                       color: colors.violet,
@@ -1085,7 +1128,7 @@ export function LogLiftSheet({
                                 </View>
                               )}
                             </View>
-                            <Text
+                            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                               style={{
                                 fontSize: SIZE.xs,
                                 color: colors.mutedHi,
@@ -1098,7 +1141,7 @@ export function LogLiftSheet({
                             </Text>
                           </View>
                           {n > 0 && (
-                            <Text style={{ fontSize: SIZE.xs, color: colors.em, fontFamily: fonts.mono, fontWeight: '700' }}>
+                            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.em, fontFamily: fonts.mono, fontWeight: '700' }}>
                               {n}× logged
                             </Text>
                           )}
@@ -1107,7 +1150,7 @@ export function LogLiftSheet({
                       );
                     })}
                     {filteredExercises.length === 0 && (
-                      <Text
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                         style={{
                           fontSize: SIZE.xs,
                           color: colors.mutedHi,
@@ -1138,7 +1181,7 @@ export function LogLiftSheet({
                     }}
                   >
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                         style={{
                           fontWeight: '800',
                           color: colors.white,
@@ -1150,7 +1193,7 @@ export function LogLiftSheet({
                         {exercise?.l || 'Pick exercise'}
                       </Text>
                       {exercise && (
-                        <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 1 }}>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 1 }}>
                           {exercise.muscle} · {LIFT_EQUIP_LABEL[exercise.equip] || exercise.equip}
                         </Text>
                       )}
@@ -1166,14 +1209,14 @@ export function LogLiftSheet({
                         justifyContent: 'center',
                       }}
                     >
-                      <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
                         Change
                       </Text>
                     </View>
                   </Pressable>
 
                   <View>
-                    <Text style={LS}>Date</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Date</Text>
                     <DatePickerField value={date} onChange={setDate} />
                   </View>
 
@@ -1230,7 +1273,9 @@ export function LogLiftSheet({
                           drawing={drawingEl}
                           note={noteEl}
                           onChange={setAssist}
-                          onBodyWeight={setBwTyped}
+                          onBodyWeight={(d) => setBwTyped(d)}
+                          commitRef={bwCommit}
+                          onTyping={setBwPending}
                         />
                       ) : (
                         <DumbbellLoader
@@ -1255,7 +1300,7 @@ export function LogLiftSheet({
                           accessibilityRole="button"
                           style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center' }}
                         >
-                          <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>
                             {onBar || onStack || onHorn
                               ? 'Type the weight instead'
                               : builderWeight > 0 && !canMake(exerciseId, builderWeight)
@@ -1283,13 +1328,13 @@ export function LogLiftSheet({
                       }}
                     >
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <Text style={[LS, { marginBottom: 0 }]}>{isBodyweight ? 'Added weight' : 'Weight'}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[LS, { marginBottom: 0 }]}>{isBodyweight ? 'Added weight' : 'Weight'}</Text>
                         {noteEl}
                       </View>
                       {family && <MachineDrawing family={family} name={exercise?.l ?? ''} />}
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.md }}>
                         <Pressable onPress={() => nudgeWeight(-1)} accessibilityLabel={`${step} ${weightUnit} lighter`} style={stepBtn}>
-                          <Text style={stepTxt}>−</Text>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={stepTxt}>−</Text>
                         </Pressable>
                         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs }}>
                           <AppTextInput
@@ -1310,12 +1355,12 @@ export function LogLiftSheet({
                               paddingVertical: 0,
                             }}
                           />
-                          <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
                             {weightUnit}
                           </Text>
                         </View>
                         <Pressable onPress={() => nudgeWeight(1)} accessibilityLabel={`${step} ${weightUnit} heavier`} style={stepBtn}>
-                          <Text style={stepTxt}>+</Text>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={stepTxt}>+</Text>
                         </Pressable>
                       </View>
                       {(loader === 'barbell' || loader === 'stack' || loader === 'plates') && (
@@ -1333,7 +1378,7 @@ export function LogLiftSheet({
                           accessibilityRole="button"
                           style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center' }}
                         >
-                          <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>
                             {onBar || onStack || onHorn
                               ? 'Type the weight instead'
                               : builderWeight > 0 && !canMake(exerciseId, builderWeight)
@@ -1379,8 +1424,8 @@ export function LogLiftSheet({
                       }}
                     >
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={[LS, { marginBottom: 1 }]}>Last time · {ago(lastTime.date)}</Text>
-                        <Text numberOfLines={1} style={{ fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[LS, { marginBottom: 1 }]}>Last time · {ago(lastTime.date)}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>
                           {lastTime.sets.map(fmtSet).join(' · ')}
                         </Text>
                       </View>
@@ -1396,7 +1441,7 @@ export function LogLiftSheet({
                           justifyContent: 'center',
                         }}
                       >
-                        <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
                           {lastTop.assist != null ? `Load −${shown(lastTop.assist)}` : lastTop.weight > 0 ? `Load ${shown(lastTop.weight)}` : `Load ×${lastTop.reps}`}
                         </Text>
                       </Pressable>
@@ -1414,7 +1459,7 @@ export function LogLiftSheet({
                             justifyContent: 'center',
                           }}
                         >
-                          <Text style={{ fontSize: SIZE.xs, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>
                             Go −{Math.max(0, shown(lastTop.assist!) - goStep)} ↑
                           </Text>
                         </Pressable>
@@ -1431,7 +1476,7 @@ export function LogLiftSheet({
                             justifyContent: 'center',
                           }}
                         >
-                          <Text style={{ fontSize: SIZE.xs, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.em }}>
                             Go {Math.round((shown(lastTop.weight) + goStep) * 100) / 100} ↑
                           </Text>
                         </Pressable>
@@ -1441,7 +1486,7 @@ export function LogLiftSheet({
 
                   {/* Reps: label centred above a centred stepper */}
                   <View style={{ alignItems: 'center', gap: SPACE.sm }}>
-                    <Text style={[LS, { marginBottom: 0 }]}>Reps</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[LS, { marginBottom: 0 }]}>Reps</Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
                       <Pressable
                         onPress={() => {
@@ -1451,9 +1496,9 @@ export function LogLiftSheet({
                         accessibilityLabel="One less rep"
                         style={stepBtn}
                       >
-                        <Text style={stepTxt}>−</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={stepTxt}>−</Text>
                       </Pressable>
-                      <Text
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                         style={{
                           width: 84,
                           textAlign: 'center',
@@ -1473,7 +1518,7 @@ export function LogLiftSheet({
                         accessibilityLabel="One more rep"
                         style={stepBtn}
                       >
-                        <Text style={stepTxt}>+</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={stepTxt}>+</Text>
                       </Pressable>
                     </View>
                   </View>
@@ -1482,28 +1527,28 @@ export function LogLiftSheet({
 
                   <Pressable
                     onPress={addSet}
-                    disabled={!builderOk}
+                    disabled={!builderOk && !bwWaiting}
                     style={{
                       minHeight: 48,
                       borderRadius: RADIUS.md,
                       borderWidth: 1.5,
-                      borderColor: builderOk ? colors.em : colors.border,
+                      borderColor: builderOk || bwWaiting ? colors.em : colors.border,
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
                       gap: SPACE.sm,
                     }}
                   >
-                    <Icon name="plus" size={13} color={builderOk ? colors.em : colors.muted} strokeWidth={2.6} />
-                    <Text
+                    <Icon name="plus" size={13} color={builderOk || bwWaiting ? colors.em : colors.muted} strokeWidth={2.6} />
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{
                         fontSize: SIZE.md,
                         fontWeight: '800',
                         fontFamily: fonts.extrabold,
-                        color: builderOk ? colors.em : colors.muted,
+                        color: builderOk || bwWaiting ? colors.em : colors.muted,
                       }}
                     >
-                      {builderOk
+                      {builderOk || bwWaiting
                         ? `${editing != null ? `Update set ${editing + 1}` : 'Add set'} · ${onAssist ? `−${assist} assist` : builderSet.weight > 0 ? builderSet.weight : 'bw'} × ${reps}`
                         : isBodyweight
                           ? 'Add set'
@@ -1547,14 +1592,14 @@ export function LogLiftSheet({
                               justifyContent: 'center',
                             }}
                           >
-                            <Text style={{ fontSize: 10 /* own geometry: fixed 22 circle */, color: colors.em, fontFamily: fonts.mono, fontWeight: '800' }}>
+                            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10 /* own geometry: fixed 22 circle */, color: colors.em, fontFamily: fonts.mono, fontWeight: '800' }}>
                               {i + 1}
                             </Text>
                           </View>
-                          <Text style={{ flex: 1, fontSize: SIZE.sm, color: colors.white, fontFamily: fonts.mono, fontWeight: '800' }}>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.sm, color: colors.white, fontFamily: fonts.mono, fontWeight: '800' }}>
                             {x.assist != null ? `−${x.assist} assist` : x.weight > 0 ? x.weight : 'bw'} × {x.reps}
                             {x.assist != null && (
-                              <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>  lifts {x.weight}</Text>
+                              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>  lifts {x.weight}</Text>
                             )}
                           </Text>
                           {x.pr && (
@@ -1568,7 +1613,7 @@ export function LogLiftSheet({
                                 paddingHorizontal: 5,
                               }}
                             >
-                              <Text style={{ fontSize: 8.5 /* own geometry: tiny PR badge */, color: colors.em, fontFamily: fonts.extrabold, fontWeight: '800' }}>PR</Text>
+                              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 8.5 /* own geometry: tiny PR badge */, color: colors.em, fontFamily: fonts.extrabold, fontWeight: '800' }}>PR</Text>
                             </View>
                           )}
                           <Pressable
@@ -1604,7 +1649,7 @@ export function LogLiftSheet({
                             alignItems: 'center',
                           }}
                         >
-                          <Text
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                             style={{
                               fontSize: SIZE.xs,
                               color: colors.mutedHi,
@@ -1616,7 +1661,7 @@ export function LogLiftSheet({
                           >
                             {t.l}
                           </Text>
-                          <Text style={{ fontSize: 14 /* own geometry: three tiles across, "12,345 lb" has to fit */, color: t.c, fontWeight: '800', fontFamily: fonts.mono, marginTop: 3 }}>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 14 /* own geometry: three tiles across, "12,345 lb" has to fit */, color: t.c, fontWeight: '800', fontFamily: fonts.mono, marginTop: 3 }}>
                             {t.v}
                           </Text>
                         </View>
@@ -1625,7 +1670,7 @@ export function LogLiftSheet({
                   )}
 
                   <View>
-                    <Text style={LS}>Notes (optional)</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Notes (optional)</Text>
                     <AppTextInput
                       maxLength={1000}
                       value={notes}
@@ -1639,11 +1684,11 @@ export function LogLiftSheet({
 
                   <Bounce
                     onPress={save}
-                    disabled={!canSave}
+                    disabled={!saveLive}
                     haptic={null}
                     style={{
-                      backgroundColor: canSave ? colors.em : colors.card,
-                      borderWidth: canSave ? 0 : 1,
+                      backgroundColor: saveLive ? colors.em : colors.card,
+                      borderWidth: saveLive ? 0 : 1,
                       borderColor: colors.border,
                       paddingVertical: SPACE.lg,
                       minHeight: 52,
@@ -1652,17 +1697,17 @@ export function LogLiftSheet({
                       justifyContent: 'center',
                     }}
                   >
-                    <Text
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{
                         fontSize: SIZE.md,
                         fontWeight: '800',
                         fontFamily: fonts.extrabold,
-                        color: canSave ? '#000' : colors.mutedHi,
+                        color: saveLive ? onAccent : colors.mutedHi,
                         letterSpacing: -0.13,
                       }}
                     >
-                      {canSave
-                        ? `Save session · ${validSets.length} ${validSets.length === 1 ? 'set' : 'sets'}`
+                      {saveLive
+                        ? `Save session · ${Math.max(1, validSets.length)} ${validSets.length > 1 ? 'sets' : 'set'}`
                         : 'Add at least one set'}
                     </Text>
                   </Bounce>
@@ -1673,7 +1718,7 @@ export function LogLiftSheet({
                       accessibilityRole="button"
                       style={{ alignSelf: 'center', minHeight: 36, paddingHorizontal: SPACE.md, justifyContent: 'center' }}
                     >
-                      <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>Delete session</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>Delete session</Text>
                     </Pressable>
                   )}
                 </View>

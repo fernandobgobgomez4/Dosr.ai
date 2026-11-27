@@ -23,6 +23,7 @@ import { Image } from 'expo-image';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
+import { useOnAccent } from '../nutrition/kit';
 import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
@@ -43,6 +44,7 @@ const CATS = [
 
 export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C2 #8)
   const { liftSessions, customExercises } = useAppData();
   const { width } = useWindowDimensions();
   // openId: the page on screen now. shownId: the page kept mounted (the last one opened).
@@ -138,7 +140,7 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
                 paddingHorizontal: SPACE.md,
               }}
             >
-              <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: active ? '#000' : colors.text }}>{c.l}</Text>
+              <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: active ? onAccent : colors.text }}>{c.l}</Text>
             </Pressable>
           );
         })}

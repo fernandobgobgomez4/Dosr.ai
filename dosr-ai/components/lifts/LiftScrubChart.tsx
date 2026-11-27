@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { runOnJS } from 'react-native-reanimated';
+import { runOnJS, useSharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts } from '../../lib/theme';
@@ -75,14 +75,37 @@ export function LiftScrubChart({
       onProbe(i);
     }
   };
+  // Scrub only on a sideways drag: a touch that starts here to scroll the page fails the pan and
+  // scrolls (C2 #21: minDistance(0) claimed every touch).
+  // A tap still probes (verify 11-26): it shows that point, and a tap on the same point goes back
+  // to "now". Only a drag that really scrubbed clears on release.
+  const scrubbing = useSharedValue(false);
   const pan = Gesture.Pan()
-    .minDistance(0)
-    .onBegin((e) => runOnJS(probeAt)(e.x))
+    .activeOffsetX([-8, 8])
+    .failOffsetY([-10, 10])
+    .onStart((e) => {
+      scrubbing.value = true;
+      runOnJS(probeAt)(e.x);
+    })
     .onUpdate((e) => runOnJS(probeAt)(e.x))
-    .onFinalize(() => runOnJS(onProbe)(null));
+    .onFinalize(() => {
+      if (!scrubbing.value) return;
+      scrubbing.value = false;
+      runOnJS(onProbe)(null);
+    });
+  const tapAt = (x: number) => {
+    if (w <= 0 || n === 0) return;
+    const i = Math.max(0, Math.min(n - 1, Math.round((((x / w) * W - PL) / iw) * (n - 1))));
+    haptic('tick');
+    onProbe(i === active ? null : i);
+  };
+  const tap = Gesture.Tap().onEnd((e, ok) => {
+    if (ok) runOnJS(tapAt)(e.x);
+  });
+  const chartGesture = Gesture.Race(pan, tap);
 
   return (
-    <GestureDetector gesture={pan}>
+    <GestureDetector gesture={chartGesture}>
       <View
         onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}
         accessible

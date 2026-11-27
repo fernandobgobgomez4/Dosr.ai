@@ -12,7 +12,7 @@ import { Pressable } from '../Pressable';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import type { PlateUnit } from '../../lib/plates';
 import { LoaderPanel, PanelDivider } from './LoaderPanel';
@@ -101,7 +101,7 @@ function StackPlate({ index, on, isPin, label, accent, accentHi, h, pitch }: {
         style,
       ]}
     >
-      <Text style={{ fontSize: h < PLATE_H ? 8 : 9, lineHeight: h, fontFamily: fonts.mono, fontWeight: '700', color: isPin ? accentHi : on ? '#a1a1aa' : '#52525b' }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: h < PLATE_H ? 8 : 9, lineHeight: h, fontFamily: fonts.mono, fontWeight: '700', color: isPin ? accentHi : on ? '#a1a1aa' : '#52525b' }}>
         {label}
       </Text>
       <View style={{ position: 'absolute', left: 51, width: 6, height: 6, borderRadius: 3, backgroundColor: '#0e0e11' }} />
@@ -147,10 +147,17 @@ export function StackLoader({
     }
   };
   const fromY = (y: number) => setPin(Math.floor((y - TOP + LIFT / 2) / pitch) + 1);
+  // The stack runs the same way the page scrolls, so a plain drag can't be told from a scroll
+  // (C2 #4: a thumb scrolling over it moved the pin). A tap still sets the pin; dragging the pin
+  // needs a short hold first, so a swipe over the stack scrolls the page and leaves the weight.
   const drag = Gesture.Pan()
-    .minDistance(0)
-    .onBegin((e) => runOnJS(fromY)(e.y))
+    .activateAfterLongPress(220)
+    .onStart((e) => runOnJS(fromY)(e.y))
     .onUpdate((e) => runOnJS(fromY)(e.y));
+  const tap = Gesture.Tap().onEnd((e, ok) => {
+    if (ok) runOnJS(fromY)(e.y);
+  });
+  const stackGesture = Gesture.Race(drag, tap);
 
   const chip = (label: string, sel: boolean, onPress: () => void) => (
     <Pressable
@@ -172,7 +179,7 @@ export function StackLoader({
         justifyContent: 'center',
       }}
     >
-      <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, fontWeight: '800', color: sel ? colors.em : colors.mutedHi }}>{label}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, fontWeight: '800', color: sel ? colors.em : colors.mutedHi }}>{label}</Text>
     </Pressable>
   );
   const kicker = { fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' as const, letterSpacing: 1, textTransform: 'uppercase' as const };
@@ -187,7 +194,7 @@ export function StackLoader({
     ) : null}
     <View style={{ flexDirection: 'row', gap: SPACE.md, padding: SPACE.md }}>
       {/* The stack: drag the pin, or tap a plate */}
-      <GestureDetector gesture={drag}>
+      <GestureDetector gesture={stackGesture}>
         <View
           accessible
           accessibilityRole="adjustable"
@@ -218,21 +225,21 @@ export function StackLoader({
 
       <View style={{ flex: 1, gap: SPACE.sm }}>
         <View>
-          <Text style={kicker}>Pinned at</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>Pinned at</Text>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 3 }}>
             {/* 307.5 has to fit a 360-wide phone: step down for five characters */}
-            <Text numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1, fontSize: fmt(total).length > 4 ? 26 : 34 /* own geometry: has to fit beside the 170 wide stack */, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1, fontSize: fmt(total).length > 4 ? 26 : 34 /* own geometry: has to fit beside the 170 wide stack */, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>
               {fmt(total)}
             </Text>
-            <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit}</Text>
           </View>
-          <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono }}>
             plate {pin} of {count}
           </Text>
           {note ? <View style={{ marginTop: SPACE.sm, alignItems: 'flex-start' }}>{note}</View> : null}
         </View>
         <View style={{ gap: SPACE.xs }}>
-          <Text style={kicker}>Add-ons</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>Add-ons</Text>
           <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
             {STACK_ADDONS[unit].map((a) => {
               const on = addonHas(unit, addon, a);
@@ -241,7 +248,7 @@ export function StackLoader({
           </View>
         </View>
         <View style={{ gap: SPACE.xs }}>
-          <Text style={kicker}>Stack</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>Stack</Text>
           <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
             {STACK_STEPS[unit].map((s) =>
               chip(`${fmt(s.step)} ${unit}`, s.step === step, () =>
@@ -261,7 +268,7 @@ export function StackLoader({
               accessibilityRole="button"
               style={{ flex: 1, minHeight: 44, borderRadius: RADIUS.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={{ fontSize: 12.5 /* own geometry: two-up buttons in a ~137 wide column */, fontFamily: fonts.extrabold, fontWeight: '800', color: colors.white }}>{b.l}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5 /* own geometry: two-up buttons in a ~137 wide column */, fontFamily: fonts.extrabold, fontWeight: '800', color: colors.white }}>{b.l}</Text>
             </Pressable>
           ))}
         </View>

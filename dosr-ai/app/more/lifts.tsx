@@ -67,7 +67,7 @@ export default function TrackedLiftsScreen() {
           style={{ alignSelf: 'flex-start', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingLeft: 10, paddingRight: 14, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}
         >
           <Icon name="chevL" size={14} color={colors.em} strokeWidth={2.4} />
-          <Text style={{ fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Progress</Text>
+          <Text style={{ fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Back</Text>
         </Pressable>
 
         <View style={{ alignItems: 'center', marginTop: 2 }}>

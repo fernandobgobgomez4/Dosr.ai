@@ -2,8 +2,8 @@
 // laid out as the approved board 9: one panel with a "Loaded" header (sled
 // switch and est. 1RM on the right), the machine drawing, a divider, then
 // "Each horn" with its plate chips, one horn in side view, the plate tiles and
-// Undo / Strip horns. One tap puts a plate on each horn. The sled is logged
-// but a PR is judged on plates alone (the sheet handles that).
+// Undo / Strip horns. One tap puts a plate on each horn. The sled never counts:
+// the headline and the saved set are plates only; the sled shows in the detail line.
 //
 // Controlled, like BarbellLoader: the sheet owns the plates on one horn.
 import React from 'react';
@@ -11,7 +11,7 @@ import { Text, View } from 'react-native';
 import Animated, { Keyframe, Easing } from 'react-native-reanimated';
 import Svg, { Rect } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, SIZE, SPACE } from '../../lib/theme';
+import { fonts, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { HORN_ROOM, PLATES, plateFits, plateSpec, type PlateUnit } from '../../lib/plates';
 import type { LoadedPlate } from './BarbellLoader';
@@ -58,7 +58,7 @@ export function HornLoader({
   const weights = plates.map((p) => p.w);
   const smallest = PLATES[unit][PLATES[unit].length - 1].weight;
   const full = !plateFits(unit, weights, smallest, HORN_ROOM);
-  const total = weights.reduce((a, b) => a + b, 0) * 2 + (sledOn ? sled : 0);
+  const total = weights.reduce((a, b) => a + b, 0) * 2; // plates only: what gets logged (C2 #23)
   const newestIdx = sorted.findIndex((p) => p.id === newestId);
 
   const add = (w: number) => {
@@ -88,7 +88,7 @@ export function HornLoader({
         label="Loaded"
         value={fmt(total)}
         unit={unit}
-        detail={sledOn ? `plates ${fmt(total - sled)} + sled ${fmt(sled)}` : undefined}
+        detail={sledOn ? `+ sled ${fmt(sled)} on the machine · not counted` : undefined}
         right={
           <>
             <MiniSegment
@@ -107,7 +107,7 @@ export function HornLoader({
 
       <PanelDivider />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.md, paddingTop: SPACE.md }}>
-        <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>
           Each horn
         </Text>
         {sorted.length > 0 && <PlateChips label="" weights={sorted.map((p) => fmt(p.w))} newest={newestIdx >= 0 ? newestIdx : undefined} />}
@@ -158,7 +158,7 @@ export function HornLoader({
               )}
               {label ? (
                 <View style={{ position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' }}>
-                  <Text style={{ width: 40 * k, textAlign: 'center', fontSize: fs * k, fontFamily: fonts.mono, fontWeight: '800', color: isNew ? colors.emHi : '#e4e4e7', transform: [{ rotate: '90deg' }] }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ width: 40 * k, textAlign: 'center', fontSize: fs * k, fontFamily: fonts.mono, fontWeight: '800', color: isNew ? colors.emHi : '#e4e4e7', transform: [{ rotate: '90deg' }] }}>
                     {label}
                   </Text>
                 </View>
@@ -167,12 +167,12 @@ export function HornLoader({
           );
         })}
         {plates.length === 0 && (
-          <Text style={{ position: 'absolute', bottom: 2, alignSelf: 'center', fontSize: 10 /* own geometry: sits inside the drawing */, fontFamily: fonts.mono, fontWeight: '700', color: colors.muted }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ position: 'absolute', bottom: 2, alignSelf: 'center', fontSize: 10 /* own geometry: sits inside the drawing */, fontFamily: fonts.mono, fontWeight: '700', color: colors.muted }}>
             tap a plate: one goes on each horn
           </Text>
         )}
         {full && (
-          <Text style={{ position: 'absolute', bottom: 0, alignSelf: 'center', fontSize: 10 /* own geometry: sits inside the drawing */, fontFamily: fonts.mono, fontWeight: '700', color: colors.mutedHi }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ position: 'absolute', bottom: 0, alignSelf: 'center', fontSize: 10 /* own geometry: sits inside the drawing */, fontFamily: fonts.mono, fontWeight: '700', color: colors.mutedHi }}>
             horn full
           </Text>
         )}

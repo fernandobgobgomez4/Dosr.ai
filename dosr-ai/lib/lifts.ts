@@ -21,6 +21,12 @@ export type CustomExercise = LiftExercise;
 // estimate and PR check reads "up = stronger" without a special case.
 export type LiftSet = { weight: number; reps: number; assist?: number };
 
+/** One set as a chip reads it: "80×8", "bw×12", or an assisted set by its counterweight, "−60×8"
+ *  (the number you set on the machine). `show` turns stored kg into the display number. Shared by
+ *  the Log a lift sheet, lift detail and Progress so the three agree (C2 #31). */
+export const fmtLiftSet = (x: LiftSet, show: (kg: number) => number | string) =>
+  x.assist != null ? `−${show(x.assist)}×${x.reps}` : x.weight > 0 ? `${show(x.weight)}×${x.reps}` : `bw×${x.reps}`;
+
 export type LiftSession = {
   id: string;
   date: string;

@@ -18,11 +18,11 @@ import { Pressable } from '../Pressable';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import Svg, { Rect } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, RADIUS, SPACE } from '../../lib/theme';
+import { fonts, RADIUS, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import type { PlateUnit } from '../../lib/plates';
 import { LoaderHeader, LoaderPanel, PanelDivider } from './LoaderPanel';
-import { parseNum } from '../../lib/numericField';
+import { decimalInput, parseNum } from '../../lib/numericField';
 
 import { AppTextInput } from '../Input';
 // `tier`: the size only steps up every 10 lb / 5 kg, so neighbours look the same.
@@ -72,6 +72,14 @@ export function DumbbellLoader({
   );
   const rack = useRef<ScrollView>(null);
   const [rackW, setRackW] = useState(0);
+  // The raw text while typing, so "22." keeps its point on the way to 22.5 (C2 #9). Shown only while
+  // it still reads as the current weight: a rack tap mid-edit shows the rack's weight.
+  const [draft, setDraft] = useState<string | null>(null);
+  const readDraft = (t: string) => {
+    const v = parseNum(t);
+    return isNaN(v) ? 0 : Math.min(R.max, v);
+  };
+  const fieldText = draft != null && readDraft(draft) === weight ? draft : weight ? fmt(weight) : '';
   useEffect(() => {
     if (!rackW || !weight) return;
     const i = Math.round((clamp(weight) - R.min) / R.step);
@@ -101,7 +109,7 @@ export function DumbbellLoader({
         {!back && (
           <>
             <View style={{ position: 'absolute', [side === 'L' ? 'right' : 'left']: 2, top: 4, bottom: 4, width: 3, borderRadius: 1.5, backgroundColor: colors.em }} />
-            <Text style={{ fontSize: 10 /* own geometry: fixed 26 wide dumbbell head */, fontFamily: fonts.mono, fontWeight: '800', color: '#a1a1aa' }}>{weight ? fmt(weight) : ''}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10 /* own geometry: fixed 26 wide dumbbell head */, fontFamily: fonts.mono, fontWeight: '800', color: '#a1a1aa' }}>{weight ? fmt(weight) : ''}</Text>
           </>
         )}
       </View>
@@ -115,16 +123,19 @@ export function DumbbellLoader({
         value={
           <AppTextInput
             maxLength={8}
-            value={weight ? fmt(weight) : ''}
+            value={fieldText}
+            onFocus={() => setDraft(weight ? fmt(weight) : '')}
+            onBlur={() => setDraft(null)}
             onChangeText={(t) => {
-              const v = parseNum(t);
-              onChange(isNaN(v) ? 0 : Math.min(R.max, v));
+              const c = decimalInput(t);
+              setDraft(c);
+              onChange(readDraft(c));
             }}
             keyboardType="decimal-pad"
             placeholder="0"
             placeholderTextColor={colors.muted}
             accessibilityLabel={`Dumbbell weight in ${unit}, each hand`}
-            style={{ width: Math.max(1, (weight ? fmt(weight) : '0').length) * 23 + 4, fontSize: 36 /* own geometry: width is 23 per char at this size */, lineHeight: 42, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, paddingVertical: 0, letterSpacing: -1.2 }}
+            style={{ width: Math.max(1, (fieldText || '0').length) * 23 + 4, fontSize: 36 /* own geometry: width is 23 per char at this size */, lineHeight: 42, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, paddingVertical: 0, letterSpacing: -1.2 }}
           />
         }
         unit={unit}
@@ -191,7 +202,7 @@ export function DumbbellLoader({
                   <Rect x={24} y={0} width={hw} height={hh} rx={2} fill={sel ? colors.em : '#3a3a44'} />
                 </Svg>
               </View>
-              <Text style={{ fontSize: 10.5 /* own geometry: fixed 46 wide rack slot */, fontFamily: fonts.mono, fontWeight: '800', color: sel ? colors.emHi : colors.mutedHi }}>{fmt(w)}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10.5 /* own geometry: fixed 46 wide rack slot */, fontFamily: fonts.mono, fontWeight: '800', color: sel ? colors.emHi : colors.mutedHi }}>{fmt(w)}</Text>
             </Pressable>
           );
         })}

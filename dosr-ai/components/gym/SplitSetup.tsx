@@ -107,7 +107,7 @@ function StepCount({ count, split, onCount, onSplit }: { count: number; split: F
               <Text style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{SPLITS[s].name}</Text>
               {s === best && (
                 <View style={{ backgroundColor: colors.em, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
-                  <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: '#000', letterSpacing: 0.6 }}>BEST FIT</Text>
+                  <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: k.onAccent, letterSpacing: 0.6 }}>BEST FIT</Text>
                 </View>
               )}
             </View>

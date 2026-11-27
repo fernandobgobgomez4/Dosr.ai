@@ -9,7 +9,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES } from '../../lib/lifts';
@@ -23,7 +23,7 @@ import { HornLoader } from '../lifts/HornLoader';
 import { AssistLoader, ASSIST_STEPS, snapAssist } from '../lifts/AssistLoader';
 import { MachineDrawing } from '../lifts/MachineDrawing';
 import { LoaderHeader, LoaderPanel, PanelActions, PanelDivider, PlateTiles, panelPad } from '../lifts/LoaderPanel';
-import { Btn } from '../nutrition/kit';
+import { Btn, useOnAccent } from '../nutrition/kit';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -35,6 +35,7 @@ export function GymLoader({
   note,
   onWeight,
   onAssist,
+  bwCommitRef,
 }: {
   exerciseId: string;
   weight: number; // display unit
@@ -43,6 +44,7 @@ export function GymLoader({
   note?: React.ReactNode;
   onWeight: (w: number) => void;
   onAssist?: (a: number) => void;
+  bwCommitRef?: React.MutableRefObject<(() => number | null) | null>; // the assisted box's commit-now
 }) {
   const { unitSystem, customExercises, machineSetups, setMachineSetups, setWeights } = useAppData();
   const unit = plateUnit(unitSystem);
@@ -66,7 +68,7 @@ export function GymLoader({
   };
   const [stack, setStack] = useState(() => stackFor(unit, weight, stepFor()) ?? { pin: 1, step: stepFor(), addon: 0 });
   // ── plate-loaded horns ──
-  const SLED = unit === 'lb' ? 100 : 45;
+  const SLED = unit === 'lb' ? 100 : 45; // shown only; never in the set's weight (C2 #23)
   const asHorn = (total: number): LoadedPlate[] | null => {
     if (!(total > 0)) return [];
     const { plates: p, remainder } = splitPerSide(unit, total / 2);
@@ -81,7 +83,7 @@ export function GymLoader({
   const shown =
     loader === 'barbell' ? barbellTotal(bar, plates.map((p) => p.w))
       : loader === 'stack' ? r2(stack.pin * stack.step + stack.addon)
-        : loader === 'plates' ? r2(horn.reduce((s, p) => s + p.w, 0) * 2 + (sledOn ? SLED : 0))
+        : loader === 'plates' ? r2(horn.reduce((s, p) => s + p.w, 0) * 2)
           : weight;
   useEffect(() => {
     if (Math.abs(shown - weight) < 0.01) return;
@@ -92,7 +94,7 @@ export function GymLoader({
       const s = stackFor(unit, weight, stack.step);
       if (s) setStack(s);
     } else if (loader === 'plates') {
-      const h = asHorn(weight - (sledOn ? SLED : 0));
+      const h = asHorn(weight);
       if (h) setHorn(h);
     }
     setNewest(null);
@@ -105,7 +107,7 @@ export function GymLoader({
   const makeable =
     loader === 'barbell' ? asPlates(weight, bar) !== null
       : loader === 'stack' ? stackFor(unit, weight, stack.step) !== null
-        : loader === 'plates' ? asHorn(weight - (sledOn ? SLED : 0)) !== null
+        : loader === 'plates' ? asHorn(weight) !== null
           : true;
   if (!makeable && weight > 0) {
     const inc = unit === 'lb' ? 5 : 2.5;
@@ -199,12 +201,11 @@ export function GymLoader({
         onChange={(next, added) => {
           setHorn(next);
           setNewest(added);
-          onWeight(r2(next.reduce((s, p) => s + p.w, 0) * 2 + (sledOn ? SLED : 0)));
+          onWeight(r2(next.reduce((s, p) => s + p.w, 0) * 2));
         }}
-        onSled={(on) => {
-          setSledOn(on);
-          onWeight(r2(horn.reduce((s, p) => s + p.w, 0) * 2 + (on ? SLED : 0)));
-        }}
+        // The sled shows in the loader's total but never counts: the set is plates only, the same
+        // rule as the Log a lift sheet (C2 #23).
+        onSled={setSledOn}
       />
     );
   }
@@ -222,12 +223,14 @@ export function GymLoader({
           onAssist?.(s);
           if (bodyWeight != null) onWeight(Math.max(0, r2(bodyWeight - s)));
         }}
-        onBodyWeight={(d) => {
+        commitRef={bwCommitRef}
+        onBodyWeight={(d, applyLoad = true) => {
           // A body weight typed here is a real reading: it goes into the Body log for today.
           const kg = Math.round((unit === 'lb' ? d / 2.20462 : d) * 100) / 100;
           const date = localDateStr();
           setWeights((prev) => [...prev.filter((x) => x.date !== date), { date, kg }].sort((a, b) => a.date.localeCompare(b.date)));
-          onWeight(Math.max(0, r2(d - a)));
+          // Not when the box is unmounting on a lift change: the current set is then another lift's.
+          if (applyLoad) onWeight(Math.max(0, r2(d - a)));
         }}
       />
     );
@@ -275,14 +278,15 @@ export function goStepFor(exerciseId: string, unitSystem: string, setups: Return
 /** Small "est. 1RM" / PR note for a loader's top-right corner. */
 export function LoaderNote({ pr, est, unit }: { pr: boolean; est: number; unit: string }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C2 #8)
   if (pr) {
     return (
       <View style={{ backgroundColor: colors.em, borderRadius: RADIUS.pill, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
-        <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: '#000' }}>PR pace ↑</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: onAccent }}>PR pace ↑</Text>
       </View>
     );
   }
   if (!est) return null;
-  return <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>est. 1RM {Math.round(est)} {unit}</Text>;
+  return <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>est. 1RM {Math.round(est)} {unit}</Text>;
 }
 

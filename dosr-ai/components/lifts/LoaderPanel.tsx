@@ -9,7 +9,7 @@ import { Pressable } from '../Pressable';
 import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
-import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 
 export function LoaderPanel({ children }: { children: React.ReactNode }) {
@@ -46,21 +46,21 @@ export function LoaderHeader({
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingHorizontal: SPACE.md, paddingTop: SPACE.md, gap: SPACE.md }}>
       <View style={{ flexShrink: 1 }}>
-        <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>
           {label}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs }}>
           {typeof value === 'string' || typeof value === 'number' ? (
-            <Text style={{ fontSize: 36 /* own geometry: the Dumbbell field sizes itself 23 per char at 36 */, lineHeight: 42, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, letterSpacing: -1.2 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 36 /* own geometry: the Dumbbell field sizes itself 23 per char at 36 */, lineHeight: 42, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, letterSpacing: -1.2 }}>
               {value}
             </Text>
           ) : (
             value
           )}
-          <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit}</Text>
         </View>
         {typeof detail === 'string' ? (
-          <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono }}>{detail}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono }}>{detail}</Text>
         ) : (
           detail ?? null
         )}
@@ -81,7 +81,7 @@ export function PlateChips({ label, weights, newest }: { label: string; weights:
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: SPACE.xs, flexWrap: 'wrap' }}>
-      <Text style={{ fontSize: 9.5 /* own geometry: matches the plate chips */, color: colors.muted, fontFamily: fonts.mono, fontWeight: '700', marginRight: 3 }}>{label}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9.5 /* own geometry: matches the plate chips */, color: colors.muted, fontFamily: fonts.mono, fontWeight: '700', marginRight: 3 }}>{label}</Text>
       {weights.map((w, i) => (
         <View
           key={`${w}-${i}`}
@@ -93,7 +93,7 @@ export function PlateChips({ label, weights, newest }: { label: string; weights:
             paddingHorizontal: SPACE.xs,
           }}
         >
-          <Text style={{ fontSize: 9.5 /* own geometry: tiny plate chip */, fontFamily: fonts.mono, fontWeight: '800', color: i === newest ? colors.em : colors.text }}>{w}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9.5 /* own geometry: tiny plate chip */, fontFamily: fonts.mono, fontWeight: '800', color: i === newest ? colors.em : colors.text }}>{w}</Text>
         </View>
       ))}
     </View>
@@ -147,7 +147,7 @@ export function PlateTiles({
                 <Circle cx={20} cy={20} r={2.6} fill="#0e0e11" />
               </Svg>
             </View>
-            <Text style={{ fontSize: 12 /* own geometry: fixed 72 tall tile, several across */, fontFamily: fonts.mono, fontWeight: '800', color: colors.white }}>{fmt(p.weight)}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12 /* own geometry: fixed 72 tall tile, several across */, fontFamily: fonts.mono, fontWeight: '800', color: colors.white }}>{fmt(p.weight)}</Text>
           </Pressable>
         );
       })}
@@ -172,7 +172,7 @@ export function PanelActions({ actions }: { actions: { label: string; onPress: (
           accessibilityState={{ disabled: !!a.disabled }}
           style={{ minHeight: 36, paddingHorizontal: SPACE.md, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: colors.border, justifyContent: 'center', opacity: a.disabled ? 0.45 : 1 }}
         >
-          <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, fontWeight: '700', color: colors.mutedHi }}>{a.label}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, fontWeight: '700', color: colors.mutedHi }}>{a.label}</Text>
         </Pressable>
       ))}
     </View>
@@ -205,7 +205,7 @@ export function MiniSegment<T extends string | number>({
             accessibilityState={{ selected: sel }}
             style={{ minHeight: 28, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, justifyContent: 'center', backgroundColor: sel ? colors.border : 'transparent' }}
           >
-            <Text style={{ fontSize: 10 /* own geometry: segment pill in the header */, fontFamily: fonts.bold, fontWeight: '700', color: sel ? colors.white : colors.mutedHi }}>{o.label}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10 /* own geometry: segment pill in the header */, fontFamily: fonts.bold, fontWeight: '700', color: sel ? colors.white : colors.mutedHi }}>{o.label}</Text>
           </Pressable>
         );
       })}

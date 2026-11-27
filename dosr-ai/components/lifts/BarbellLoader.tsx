@@ -26,7 +26,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Line, Rect } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { LoaderHeader, LoaderPanel, MiniSegment, PanelActions, PanelDivider, PlateChips, PlateTiles, panelPad } from './LoaderPanel';
 import {
@@ -168,7 +168,7 @@ export function BarbellLoader({
         )}
         {label ? (
           <View style={{ position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' }}>
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 width: 40 * k,
                 textAlign: 'center',
@@ -235,12 +235,12 @@ export function BarbellLoader({
           {laid.map((p) => plateView(p, 'R'))}
         </Animated.View>
         {plates.length === 0 && (
-          <Text style={{ position: 'absolute', bottom: 4, alignSelf: 'center', fontSize: 10 /* own geometry: sits inside the drawing */, fontFamily: fonts.mono, fontWeight: '700', color: colors.muted }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ position: 'absolute', bottom: 4, alignSelf: 'center', fontSize: 10 /* own geometry: sits inside the drawing */, fontFamily: fonts.mono, fontWeight: '700', color: colors.muted }}>
             tap a plate to load it
           </Text>
         )}
         {full && (
-          <Text style={{ position: 'absolute', bottom: 0, alignSelf: 'center', fontSize: 10 /* own geometry: sits inside the drawing */, fontFamily: fonts.mono, fontWeight: '700', color: colors.mutedHi }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ position: 'absolute', bottom: 0, alignSelf: 'center', fontSize: 10 /* own geometry: sits inside the drawing */, fontFamily: fonts.mono, fontWeight: '700', color: colors.mutedHi }}>
             sleeve full
           </Text>
         )}
@@ -253,7 +253,7 @@ export function BarbellLoader({
             moves the drawing. */}
         <View style={{ gap: SPACE.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flexWrap: 'wrap' }}>
-            <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>
               Bar
             </Text>
             <MiniSegment
@@ -301,7 +301,7 @@ export function BarbellLoader({
                   textAlign: 'center',
                 }}
               />
-              <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit} bar</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit} bar</Text>
             </View>
           )}
         </View>

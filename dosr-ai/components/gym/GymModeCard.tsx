@@ -1,7 +1,7 @@
 // The Lifts page's Gym Mode card (lab round 7, "hold the K card"): your split, Change split, the
 // panda coach switch, and the week strip; tap a day to see its lifts, edit it, or start it.
 // The rest of the page (Tracked lifts) stays as it was.
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
 import { Toggle } from '../Toggle';
@@ -17,6 +17,8 @@ import { openGym, useGym } from '../../lib/gymSession';
 import { LiftPickerList, PlanEditor } from './GymMode';
 import { SplitSetupSheet } from './SplitSetup';
 import { useGymActions } from './useGymActions';
+import { useToday } from '../../lib/useToday';
+import { parseLocalDate } from '../../lib/dates';
 
 const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -27,8 +29,17 @@ export function GymModeCard() {
   const { all, start, addLift } = useGymActions();
   const g = useGym();
   const week = weekStrip(gymPlan);
-  const todayIdx = (new Date().getDay() + 6) % 7;
+  // Re-derived when the day turns (midnight, or back to the front on a new day), so an app left
+  // open overnight doesn't keep highlighting yesterday (C2 #34).
+  const today = useToday();
+  const todayIdx = (parseLocalDate(today).getDay() + 6) % 7;
   const [sel, setSel] = useState(todayIdx);
+  const prevToday = useRef(todayIdx);
+  useEffect(() => {
+    // Follow the new day only if the old today was still selected; a day you tapped stays.
+    setSel((s) => (s === prevToday.current ? todayIdx : s));
+    prevToday.current = todayIdx;
+  }, [todayIdx]);
   const [sheet, setSheet] = useState<null | 'split' | 'edit' | 'add'>(null);
   const next = nextDay(gymPlan);
   const selDay = week[sel];

@@ -25,7 +25,8 @@ import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, sessionBest1RM, type LiftSession } fr
 import { summarise, shortDate } from '../../lib/liftStats';
 import { liftAnim, liftMuscles, liftPoster } from '../../lib/liftAnim';
 
-export function LiftGuideView({ id, onBack, active = true }: { id?: string; onBack: () => void; active?: boolean }) {
+// backLabel: where Back goes. The Library tab owns it; anything else routed here says "Back" (C2 #18).
+export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library' }: { id?: string; onBack: () => void; active?: boolean; backLabel?: string }) {
   const { colors, accentKey } = useTheme();
   const onAccent = accentKey === 'rose' ? '#fff' : '#000';
   const router = useRouter();
@@ -59,7 +60,7 @@ export function LiftGuideView({ id, onBack, active = true }: { id?: string; onBa
       style={{ alignSelf: 'flex-start', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingLeft: SPACE.md, paddingRight: SPACE.lg, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}
     >
       <Icon name="chevL" size={14} color={colors.em} strokeWidth={2.4} />
-      <Text style={{ fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Library</Text>
+      <Text style={{ fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>{backLabel}</Text>
     </Pressable>
   );
 
