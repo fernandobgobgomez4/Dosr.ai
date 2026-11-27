@@ -4,7 +4,7 @@
 import type { Dose } from './streak';
 import type { Protocol, ProtocolItem } from './AppDataContext';
 import { LIBRARY } from './compounds';
-import { localDateStr } from './dates';
+import { localDateStr, parseLocalDate } from './dates';
 import { parseNum } from './numericField';
 
 // ── Parsers ──────────────────────────────────────────────────────────────────
@@ -62,18 +62,35 @@ export type PKEvent = {
   logged: boolean;
 };
 
+// Hours from `now` to local midnight starting day `key` (+ `addDays`), or null.
+function hoursToDay(key: string | undefined, now: Date, addDays = 0): number | null {
+  if (!key) return null;
+  const d = parseLocalDate(key);
+  if (isNaN(d.getTime())) return null;
+  d.setDate(d.getDate() + addDays);
+  return (d.getTime() - now.getTime()) / 3600000;
+}
+
 // Combine the user's logged doses with their active protocols' projected
 // doses, filtered to the visible window. Same skip rule as the web build —
 // protocol-projected doses within 12h of a real logged dose for the same
 // compound are dropped so users don't see double-counting.
+//
+// Projected doses are FUTURE only (C7 #26): the past half of the chart is what
+// was logged. They run on from the compound's last logged dose (else from now),
+// and only inside the item's / stack's start..end (start + weeks). Half-lives
+// come from the Library, then from `customCompounds` (C7 #28).
 export function buildDoseSchedule(
   loggedDoses: Dose[],
   protocols: Protocol[],
   daysBack = 7,
   daysForward = 7,
+  customCompounds: { name: string; hl?: string }[] = [],
+  now: Date = new Date(),
 ): PKEvent[] {
-  const now = new Date();
   const events: PKEvent[] = [];
+  const halfLifeOf = (name: string) =>
+    parseHalfLife(LIBRARY.find((c) => c.name === name)?.hl ?? customCompounds.find((c) => c.name === name)?.hl);
 
   // Real logged doses
   (loggedDoses || []).forEach((d) => {
@@ -82,8 +99,7 @@ export function buildDoseSchedule(
     const dt = new Date(`${d.date || todayStr}T${d.time || '08:00'}:00`);
     const ageHours = (now.getTime() - dt.getTime()) / 3600000;
     if (ageHours > daysBack * 24 || ageHours < -daysForward * 24) return;
-    const cmp = LIBRARY.find((c) => c.name === d.peptide);
-    const halfLife = parseHalfLife(cmp?.hl);
+    const halfLife = halfLifeOf(d.peptide);
     const doseMg = parseDoseToMg(d.amount, d.unit || 'mg');
     if (!halfLife || !doseMg) return;
     events.push({
@@ -98,8 +114,7 @@ export function buildDoseSchedule(
   // Protocol-projected doses
   (protocols || []).forEach((p) => {
     (p.items || []).forEach((item: ProtocolItem) => {
-      const cmp = LIBRARY.find((c) => c.name === item.compound);
-      const halfLife = parseHalfLife(cmp?.hl);
+      const halfLife = halfLifeOf(item.compound);
       if (!halfLife) return;
       const m =
         typeof item.dose === 'string'
@@ -111,7 +126,25 @@ export function buildDoseSchedule(
       const perDay = FREQ_TO_PER_DAY[freqKey] ?? 1;
       if (perDay === 0 || !doseMg) return;
       const intervalH = 24 / perDay;
-      for (let h = -daysBack * 24; h <= daysForward * 24; h += intervalH) {
+      // Active range, the same one the streak and Home use: item start, else the
+      // stack's; item end date (inclusive), else the stack's last week.
+      const startKey = (item as { startDate?: string }).startDate ?? p.startDate;
+      const endKey = (item as { endDate?: string }).endDate;
+      const startH = hoursToDay(startKey, now) ?? -Infinity;
+      const endH = endKey
+        ? (hoursToDay(endKey, now, 1) ?? Infinity)
+        : p.weeks && p.startDate
+          ? (hoursToDay(p.startDate, now, p.weeks * 7) ?? Infinity)
+          : Infinity;
+      // Next dose after the last logged one (else now), never in the past.
+      const lastLogged = events
+        .filter((e) => e.compound === item.compound && e.logged && e.timeOffset <= 0)
+        .reduce<number | null>((m, e) => (m == null || e.timeOffset > m ? e.timeOffset : m), null);
+      let first = lastLogged == null ? 0 : lastLogged + intervalH;
+      while (first < 0) first += intervalH;
+      if (first < startH) first = startH;
+      const last = Math.min(daysForward * 24, endH);
+      for (let h = first; h <= last; h += intervalH) {
         const sameDayLogged = events.some(
           (e) =>
             e.compound === item.compound && e.logged && Math.abs(e.timeOffset - h) < 12,
@@ -129,6 +162,22 @@ export function buildDoseSchedule(
   });
 
   return events;
+}
+
+// Times to sample the curves at (C7 #27): an even grid of `n` across the window
+// plus each dose time and a hair before it. A first-order bolus peaks at the
+// dose, so short half-lives (GHRP-2 at 17 min) show their real peak instead of
+// whatever grid point happened to land after a dose.
+export function sampleTimes(events: PKEvent[], fromH: number, toH: number, n = 240): number[] {
+  const ts: number[] = [];
+  const step = (toH - fromH) / n;
+  for (let i = 0; i <= n; i++) ts.push(fromH + i * step);
+  for (const e of events) {
+    if (e.timeOffset < fromH || e.timeOffset > toH) continue;
+    ts.push(e.timeOffset);
+    if (e.timeOffset - 1e-3 >= fromH) ts.push(e.timeOffset - 1e-3);
+  }
+  return [...new Set(ts)].sort((a, b) => a - b);
 }
 
 export type ConcentrationSample = {

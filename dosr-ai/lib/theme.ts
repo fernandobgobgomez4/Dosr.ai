@@ -19,6 +19,8 @@ export const C = {
   amberDim:  'rgba(245,158,11,0.12)',
   amberLine: 'rgba(245,158,11,0.28)',
   violet:    '#a78bfa',
+  violetDim: 'rgba(167,139,250,0.12)',
+  violetLine: 'rgba(167,139,250,0.28)',
   cyan:      '#22d3ee',
   white:     '#ffffff',
   text:      '#dcdce0',

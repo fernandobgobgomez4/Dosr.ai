@@ -7,12 +7,15 @@ import { Pressable } from './Pressable';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient as SvgLinearGradient, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '../lib/ThemeContext';
+import { useOnAccent } from './nutrition/kit';
 import { CARD_DEPTH } from '../lib/depth';
 import { useAppData } from '../lib/AppDataContext';
 import type { Protocol } from '../lib/AppDataContext';
 import { haptic } from '../lib/haptics';
 import { C, fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
 import { CATEGORIES } from '../lib/compounds';
+import { cycleInfo } from '../lib/stackStats';
+import { localDateStr } from '../lib/dates';
 import {
   checkInteractions,
   recommendCounters,
@@ -134,8 +137,8 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
     vc === 'green'
       ? { bg: 'rgba(16,185,129,0.10)', line: 'rgba(16,185,129,0.35)', fg: C.em }
       : vc === 'amber'
-        ? { bg: 'rgba(251,191,36,0.10)', line: 'rgba(251,191,36,0.35)', fg: '#fbbf24' }
-        : { bg: 'rgba(239,68,68,0.10)', line: 'rgba(239,68,68,0.35)', fg: C.red };
+        ? { bg: C.amberDim, line: C.amberLine, fg: C.amber }
+        : { bg: C.redDim, line: C.redLine, fg: C.red };
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -335,7 +338,8 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                   </View>
                 </ScanSection>
 
-                {/* Cycle length */}
+                {/* Cycle length. Hidden when nothing could be scanned (C7 #35). */}
+                {analysis.known > 0 && (
                 <ScanSection title="Safe to run for" icon="check" iconColor={colors.cyan}>
                   <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm, marginBottom: SPACE.xs }}>
                     {/* own geometry: the weeks number never shrinks, and 28 would outweigh the 18pt sheet title */}
@@ -350,6 +354,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                     {analysis.cycleLength.note}
                   </Text>
                 </ScanSection>
+                )}
 
                 {/* Concerns */}
                 {analysis.concerns.length > 0 && (
@@ -359,9 +364,9 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                         <View
                           key={i}
                           style={{
-                            backgroundColor: 'rgba(239,68,68,0.06)',
+                            backgroundColor: C.redDim,
                             borderWidth: 1,
-                            borderColor: 'rgba(239,68,68,0.2)',
+                            borderColor: C.redLine,
                             borderRadius: RADIUS.md,
                             paddingVertical: SPACE.sm,
                             paddingHorizontal: SPACE.md,
@@ -576,14 +581,22 @@ function StackPickerSheet({
 // ── Screen ───────────────────────────────────────────────────────────────────
 export function InteractionsView() {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
   const { protocols } = useAppData();
   const [pickStack, setPickStack] = useState(false);
   const [scanningStack, setScanningStack] = useState<Protocol | null>(null);
 
-  const myCompounds = useMemo(
-    () => [...new Set(protocols.flatMap((p) => (Array.isArray(p.items) ? p.items : []).map((i) => i.compound)))],
-    [protocols],
-  );
+  // Every stack that isn't finished (C7 #30): ongoing, running, or planned to start
+  // later (a planned insulin + GLP-1 flags before day 1). A finished insulin stack no
+  // longer flags against a new GLP-1.
+  const myCompounds = useMemo(() => {
+    const today = localDateStr();
+    const running = protocols.filter((p) => {
+      const cycle = cycleInfo(p, today);
+      return !cycle || !cycle.done;
+    });
+    return [...new Set(running.flatMap((p) => (Array.isArray(p.items) ? p.items : []).map((i) => i.compound)))];
+  }, [protocols]);
   // No labs store yet (Bloodwork screen unbuilt) — the one labs-gated rule
   // simply won't fire until then.
   const myInteractions = useMemo(() => checkInteractions(myCompounds, { labs: {} }), [myCompounds]);
@@ -649,8 +662,8 @@ export function InteractionsView() {
               gap: SPACE.sm,
             }}
           >
-            <Icon name="spark" size={15} color="#000" strokeWidth={2.4} />
-            <Text style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
+            <Icon name="spark" size={15} color={onAccent} strokeWidth={2.4} />
+            <Text style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: onAccent, letterSpacing: -0.13 }}>
               Scan one of your stacks
             </Text>
           </Pressable>
@@ -661,7 +674,7 @@ export function InteractionsView() {
           style={{
             backgroundColor: colors.cardHi,
             borderWidth: 1,
-            borderColor: hasHigh ? 'rgba(239,68,68,0.32)' : colors.border,
+            borderColor: hasHigh ? C.redLine : colors.border,
             borderRadius: RADIUS.lg,
             paddingVertical: SPACE.lg,
             paddingHorizontal: SPACE.lg,

@@ -42,7 +42,7 @@ const CATS = [
   { id: 'core', l: 'Core' },
 ] as const;
 
-export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
+export function LibraryLifts({ switcher, hidden = false }: { switcher: React.ReactNode; hidden?: boolean }) {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C2 #8)
   const { liftSessions, customExercises } = useAppData();
@@ -60,16 +60,17 @@ export function LibraryLifts({ switcher }: { switcher: React.ReactNode }) {
     setOpenId(null);
     Animated.timing(slide, { toValue: 0, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start();
   }, [slide]);
+  // Another tab on screen: the kept player stops drawing (battery, and no lag elsewhere).
+  // `hidden`: the Library is showing Compounds; this half stays mounted (C7 #7) but idle.
+  const focused = useIsFocused() && !hidden;
   useEffect(() => {
-    if (!openId) return;
+    if (!openId || !focused) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       closeLift();
       return true;
     });
     return () => sub.remove();
-  }, [openId, closeLift]);
-  // Another tab on screen: the kept player stops drawing (battery, and no lag elsewhere).
-  const focused = useIsFocused();
+  }, [openId, focused, closeLift]);
   // Only while this tab is on screen: the hide is shared with the Gym and rest pills, and a lift page
   // left open behind another tab must not take the rest timer off every screen (Home audit 11-21).
   useHideMascotCorner(openId !== null && focused);

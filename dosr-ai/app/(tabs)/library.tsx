@@ -5,15 +5,22 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MOTION } from '../../lib/motion';
 import { listLayout } from '../../lib/motionAnims';
 import {
+  Animated as RNAnimated,
+  BackHandler,
+  Easing,
   FlatList,
   KeyboardAvoidingView,
   Linking,
   Modal,
   Platform,
   ScrollView,
+  StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
@@ -21,12 +28,13 @@ import Animated, {
   FadeInDown,
 } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
+import { useOnAccent } from '../../components/nutrition/kit';
 import { CARD_DEPTH } from '../../lib/depth';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { useSelectPop } from '../../components/SelectPop';
 import { useAppData } from '../../lib/AppDataContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
-import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, compoundAliases, type Compound } from '../../lib/compounds';
+import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, compoundKey, compoundMatchesQuery, compoundSearchKeys, resolveCompound, type Compound } from '../../lib/compounds';
 import type { CustomCompound , Protocol } from '../../lib/AppDataContext';
 import { getCompoundDetail } from '../../lib/compoundDetails';
 import { haptic } from '../../lib/haptics';
@@ -39,6 +47,7 @@ import {
   registerTourRemeasureHandler,
   registerTourScrollHandler,
   registerTourTarget,
+  requestTourRemeasure,
 } from '../../lib/tourTargets';
 import { useTourFlags } from '../../lib/tourFlags';
 
@@ -135,6 +144,7 @@ function StackPickerSheet({
   onPick: (stackId: number | '__new__') => void;
 }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
@@ -307,14 +317,14 @@ function StackPickerSheet({
               <Icon
                 name="plus"
                 size={15}
-                color={protocols.length === 0 ? '#000' : colors.em}
+                color={protocols.length === 0 ? onAccent : colors.em}
                 strokeWidth={2.5}
               />
               <Text
                 style={{
                   fontSize: SIZE.md,
                   fontFamily: fonts.extrabold,
-                  color: protocols.length === 0 ? '#000' : colors.em,
+                  color: protocols.length === 0 ? onAccent : colors.em,
                   letterSpacing: -0.125,
                   flexShrink: 1,
                 }}
@@ -331,6 +341,7 @@ function StackPickerSheet({
 
 function DetailView({ compound, onBack }: { compound: Compound; onBack: () => void }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
   const win = useWinFeedback();
   const {
     protocols,
@@ -344,7 +355,6 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
   const { isPaid, presentPaywall } = useRevenueCat();
   const { active: tutorialActive } = useTourFlags();
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [justAdded, setJustAdded] = useState<string | null>(null);
 
   // Tour target (step 14): the Add-to-stack button — DESCRIBED by the tour,
   // never pressed for the user. Registered here because the detail view is
@@ -378,15 +388,24 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
   const showSideEffects = detail.sideEffects.length > 0;
 
   // Permanent, so it keeps a confirm, now the app's own sheet (Fernando 11-18, "1-B").
+  // Stacks that hold it lose the item too, and the confirm names them (C7 #11): a
+  // stack item pointing at a deleted compound opens nowhere.
   const confirmDelete = () => {
+    const inStacks = protocols.filter((p) => Array.isArray(p.items) && p.items.some((it) => it.compound === compound.name));
     confirm({
       title: 'Delete this compound?',
       icon: 'flask',
       object: { title: compound.name, meta: 'CUSTOM COMPOUND' },
       keep: ['Doses you already logged stay in your history.'],
-      lose: ["It leaves your library. This can't be undone."],
+      lose: [
+        "It leaves your library. This can't be undone.",
+        ...(inStacks.length ? [`It comes out of ${inStacks.map((p) => p.name).join(', ')}.`] : []),
+      ],
       action: 'Delete compound',
       onConfirm: () => {
+        inStacks.forEach((p) =>
+          updateProtocol(p.id, { items: p.items.filter((it) => it.compound !== compound.name) }),
+        );
         removeCustomCompound(compound.id);
         win.small({ title: 'Compound deleted', icon: 'x' });
         onBack();
@@ -449,10 +468,9 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
       }
       stackName = target?.name ?? 'stack';
     }
-    win.small({ title: 'Added to stack', icon: 'plus' });
+    // One confirmation (C7 #20): the win toast carries the stack name; the page's own pill is gone.
+    win.small({ title: `Added to ${stackName}`, body: compound.name, icon: 'plus' });
     setPickerOpen(false);
-    setJustAdded(stackName);
-    setTimeout(() => setJustAdded(null), 2400);
   };
 
   // Uppercase section header with an optional leading icon.
@@ -584,9 +602,9 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
               {compound.custom && (
                 <View
                   style={{
-                    backgroundColor: 'rgba(167,139,250,0.15)',
+                    backgroundColor: colors.violetDim,
                     borderWidth: 1,
-                    borderColor: 'rgba(167,139,250,0.35)',
+                    borderColor: colors.violetLine,
                     paddingVertical: 2,
                     paddingHorizontal: 7,
                     borderRadius: 5,
@@ -620,12 +638,15 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
           </View>
         </View>
 
-        {/* Description */}
-        <Text
-          style={{ fontSize: SIZE.sm, color: colors.text, lineHeight: 20.6, fontFamily: fonts.regular }}
-        >
-          {compound.desc || 'Description not yet catalogued for this compound.'}
-        </Text>
+        {/* Description. A custom with no notes shows nothing (C7 #34): the custom
+            note below already says only what they entered is shown. */}
+        {(!compound.custom || !!compound.desc) && (
+          <Text
+            style={{ fontSize: SIZE.sm, color: colors.text, lineHeight: 20.6, fontFamily: fonts.regular }}
+          >
+            {compound.desc || 'Description not yet catalogued for this compound.'}
+          </Text>
+        )}
 
         {/* Category / Half-life / Route */}
         <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -697,12 +718,12 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
               gap: SPACE.sm,
             }}
           >
-            <Icon name="plus" size={15} color="#000" strokeWidth={2.6} />
+            <Icon name="plus" size={15} color={onAccent} strokeWidth={2.6} />
             <Text
               style={{
                 fontSize: SIZE.md,
                 fontFamily: fonts.extrabold,
-                color: '#000',
+                color: onAccent,
                 letterSpacing: -0.13,
               }}
             >
@@ -757,21 +778,21 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
               marginTop: SPACE.sm,
               paddingVertical: SPACE.sm,
               paddingHorizontal: SPACE.md,
-              backgroundColor: 'rgba(251,191,36,0.06)',
+              backgroundColor: colors.amberDim,
               borderWidth: 1,
-              borderColor: 'rgba(251,191,36,0.22)',
+              borderColor: colors.amberLine,
               borderRadius: RADIUS.sm,
               flexDirection: 'row',
               alignItems: 'flex-start',
               gap: SPACE.sm,
             }}
           >
-            <Icon name="warn" size={11} color="#fbbf24" strokeWidth={2} />
+            <Icon name="warn" size={11} color={colors.amber} strokeWidth={2} />
             <Text
               style={{
                 flex: 1,
                 fontSize: SIZE.xs,
-                color: '#fbbf24',
+                color: colors.amber,
                 fontFamily: fonts.semibold,
                 lineHeight: 16,
                 letterSpacing: -0.05,
@@ -844,9 +865,9 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                   gap: SPACE.sm,
                   paddingVertical: SPACE.sm,
                   paddingHorizontal: SPACE.md,
-                  backgroundColor: 'rgba(239,68,68,0.06)',
+                  backgroundColor: colors.redDim,
                   borderWidth: 1,
-                  borderColor: 'rgba(239,68,68,0.18)',
+                  borderColor: colors.redLine,
                   borderRadius: RADIUS.sm,
                 }}
               >
@@ -944,10 +965,10 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
             to doses of this compound. Mirrors App.jsx:13229. */}
         {personalHistory && (
           <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(410)}>
-            {sectionHeader('Your side-effect history', '#fbbf24', 'activity')}
+            {sectionHeader('Your side-effect history', colors.amber, 'activity')}
             <View style={{ gap: SPACE.xs }}>
               {personalHistory.map((r) => {
-                const sevC = r.avg >= 7 ? C.red : r.avg >= 4 ? '#fbbf24' : colors.cyan;
+                const sevC = r.avg >= 7 ? C.red : r.avg >= 4 ? colors.amber : colors.cyan;
                 return (
                   <View
                     key={r.sym.id}
@@ -1054,9 +1075,9 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                 gap: SPACE.sm,
                 paddingVertical: SPACE.md,
                 paddingHorizontal: SPACE.md,
-                backgroundColor: 'rgba(167,139,250,0.07)',
+                backgroundColor: colors.violetDim,
                 borderWidth: 1,
-                borderColor: 'rgba(167,139,250,0.22)',
+                borderColor: colors.violetLine,
                 borderRadius: RADIUS.md,
               }}
             >
@@ -1107,40 +1128,6 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         )}
       </ScrollView>
 
-      {/* Add-to-stack confirmation toast */}
-      {justAdded && (
-        <Animated.View
-          pointerEvents="none"
-          entering={FadeIn.duration(MOTION.duration.nav)}
-          style={{
-            position: 'absolute',
-            alignSelf: 'center',
-            bottom: 90,
-            backgroundColor: colors.emDim,
-            borderWidth: 1,
-            borderColor: colors.emLine,
-            borderRadius: RADIUS.md,
-            paddingVertical: SPACE.md,
-            paddingHorizontal: SPACE.lg,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: SPACE.sm,
-          }}
-        >
-          <Icon name="check" size={14} color={colors.em} strokeWidth={2.5} />
-          <Text
-            style={{
-              fontSize: SIZE.sm,
-              fontFamily: fonts.bold,
-              color: colors.em,
-              letterSpacing: -0.12,
-            }}
-          >
-            {compound.name} → {justAdded}
-          </Text>
-        </Animated.View>
-      )}
-
       <StackPickerSheet
         compoundName={compound.name}
         protocols={protocols}
@@ -1153,6 +1140,54 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
   );
 }
 
+// Tiny chip used by the custom compound sheet's Risk / Unit / Category / Route
+// pickers. Module level so a keystroke in the sheet never remounts it (C7 #6, rule 10).
+function Chip({
+  label,
+  active,
+  onPress,
+  accent,
+}: {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+  accent?: string;
+}) {
+  const { colors } = useTheme();
+  const tint = accent || colors.em;
+  const popStyle = useSelectPop(active);
+  return (
+    <Pressable
+      onPress={() => {
+        haptic('tick');
+        onPress();
+      }}
+      hitSlop={6}
+      style={{
+        backgroundColor: active ? `${tint}26` : colors.card,
+        borderWidth: 1,
+        borderColor: active ? tint : colors.border,
+        borderRadius: RADIUS.sm,
+        paddingVertical: SPACE.sm,
+        paddingHorizontal: SPACE.md,
+      }}
+    >
+      <Animated.View style={popStyle}>
+        <Text
+          style={{
+            fontSize: SIZE.sm,
+            fontFamily: fonts.bold,
+            color: active ? tint : colors.text,
+            letterSpacing: -0.06,
+          }}
+        >
+          {label}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 // ── Custom Compound bottom sheet ─────────────────────────────────────────────
 // Lets the user add an off-catalogue compound that surfaces in the Library
 // under the Custom tab and becomes selectable in the dose log and stacks.
@@ -1160,12 +1195,16 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
 function CustomCompoundSheet({
   onClose,
   onSave,
+  onOpenExisting,
 }: {
   onClose: () => void;
   onSave: (c: Omit<CustomCompound, 'id'> & { id?: number }) => void;
+  onOpenExisting: (c: Compound) => void;
 }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
   const win = useWinFeedback();
+  const { customCompounds } = useAppData();
   const [name, setName] = useState('');
   const [cat, setCat] = useState('peptide');
   const [risk, setRisk] = useState<'Low' | 'Medium' | 'High'>('Low');
@@ -1175,8 +1214,19 @@ function CustomCompoundSheet({
   const [route, setRoute] = useState('SubQ');
   const [desc, setDesc] = useState('');
 
+  // A name already in the Library (name or alias) or among their customs, ignoring
+  // case, spaces and dashes: two rows would claim the same doses (C7 #9).
+  const existing = useMemo<Compound | null>(() => {
+    const k = compoundKey(name);
+    if (!k) return null;
+    return (
+      resolveCompound(name) ??
+      ((customCompounds as unknown as Compound[]).find((c) => compoundKey(c.name) === k) || null)
+    );
+  }, [name, customCompounds]);
+
   // Only the name is required now — class/description is optional.
-  const valid = name.trim().length > 0;
+  const valid = name.trim().length > 0 && !existing;
 
   const save = () => {
     if (!valid) return;
@@ -1197,52 +1247,6 @@ function CustomCompoundSheet({
 
   const IS = { ...fieldStyle(colors) };
   const LS = fieldLabel(colors);
-
-  // Tiny chip used by Risk / Unit / Category / Route pickers.
-  const Chip = ({
-    label,
-    active,
-    onPress,
-    accent,
-  }: {
-    label: string;
-    active: boolean;
-    onPress: () => void;
-    accent?: string;
-  }) => {
-    const tint = accent || colors.em;
-    const popStyle = useSelectPop(active);
-    return (
-      <Pressable
-        onPress={() => {
-          haptic('tick');
-          onPress();
-        }}
-        hitSlop={6}
-        style={{
-          backgroundColor: active ? `${tint}26` : colors.card,
-          borderWidth: 1,
-          borderColor: active ? tint : colors.border,
-          borderRadius: RADIUS.sm,
-          paddingVertical: SPACE.sm,
-          paddingHorizontal: SPACE.md,
-        }}
-      >
-        <Animated.View style={popStyle}>
-          <Text
-            style={{
-              fontSize: SIZE.sm,
-              fontFamily: fonts.bold,
-              color: active ? tint : colors.text,
-              letterSpacing: -0.06,
-            }}
-          >
-            {label}
-          </Text>
-        </Animated.View>
-      </Pressable>
-    );
-  };
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -1338,6 +1342,21 @@ function CustomCompoundSheet({
                     autoFocus
                     style={IS}
                   />
+                  {existing && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: SPACE.sm, marginTop: SPACE.sm }}>
+                      <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular }}>
+                        {existing.name} is already in {existing.custom ? 'your compounds' : 'the Library'}
+                      </Text>
+                      <Pressable
+                        onPress={() => onOpenExisting(existing)}
+                        hitSlop={10}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open ${existing.name}`}
+                      >
+                        <Text style={{ fontSize: SIZE.xs, color: colors.em, fontFamily: fonts.bold }}>Open it</Text>
+                      </Pressable>
+                    </View>
+                  )}
                 </View>
 
                 {/* Category chips */}
@@ -1461,11 +1480,11 @@ function CustomCompoundSheet({
                     style={{
                       fontSize: SIZE.md,
                       fontFamily: fonts.extrabold,
-                      color: valid ? '#000' : colors.mutedHi,
+                      color: valid ? onAccent : colors.mutedHi,
                       letterSpacing: -0.13,
                     }}
                   >
-                    {valid ? 'Save Compound' : 'Name and class required'}
+                    {valid ? 'Save Compound' : existing ? 'Already in your library' : 'Add a name'}
                   </Text>
                 </Bounce>
               </View>
@@ -1481,6 +1500,7 @@ function CustomCompoundSheet({
 // Anonymous FormSubmit-backed request form. Same endpoint as App.jsx:13679.
 function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
   const [name, setName] = useState('');
   const [category, setCategory] = useState('');
   const [notes, setNotes] = useState('');
@@ -1821,9 +1841,9 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   {status === 'error' && (
                     <View
                       style={{
-                        backgroundColor: 'rgba(239,68,68,0.08)',
+                        backgroundColor: colors.redDim,
                         borderWidth: 1,
-                        borderColor: 'rgba(239,68,68,0.3)',
+                        borderColor: colors.redLine,
                         borderRadius: RADIUS.md,
                         paddingVertical: SPACE.sm,
                         paddingHorizontal: SPACE.md,
@@ -1883,14 +1903,14 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                         <Icon
                           name="send"
                           size={15}
-                          color={valid ? '#000' : colors.mutedHi}
+                          color={valid ? onAccent : colors.mutedHi}
                           strokeWidth={2.4}
                         />
                         <Text
                           style={{
                             fontSize: SIZE.md,
                             fontFamily: fonts.extrabold,
-                            color: valid ? '#000' : colors.mutedHi,
+                            color: valid ? onAccent : colors.mutedHi,
                             letterSpacing: -0.135,
                           }}
                         >
@@ -1938,19 +1958,211 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
+// One Library row. Memoised with a stable onOpen, so a keystroke re-renders only
+// the rows whose data changed (C7 #21).
+const CompoundRow = React.memo(function CompoundRow({
+  item,
+  firstRowRef,
+  onFirstLayout,
+  onOpen,
+}: {
+  item: Compound;
+  firstRowRef?: React.RefObject<View | null>;
+  onFirstLayout?: () => void;
+  onOpen: (c: Compound) => void;
+}) {
+  const { colors } = useTheme();
+  const meta = categoryMeta(item.cat);
+  const barColor = item.custom ? colors.violet : meta.c;
+  const risk = riskColors(item.risk, colors);
+  return (
+    <Pressable
+      ref={firstRowRef}
+      onLayout={onFirstLayout}
+      onPress={() => onOpen(item)}
+      style={{
+        backgroundColor: colors.card,
+        ...CARD_DEPTH,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: RADIUS.lg,
+        paddingVertical: SPACE.md,
+        paddingHorizontal: SPACE.lg,
+        overflow: 'hidden',
+      }}
+    >
+      {/* Category color bar */}
+      <View
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 12,
+          bottom: 12,
+          width: 3,
+          backgroundColor: barColor,
+          borderTopRightRadius: 2,
+          borderBottomRightRadius: 2,
+          opacity: 0.85,
+        }}
+      />
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          paddingLeft: SPACE.sm,
+        }}
+      >
+        <View style={{ flex: 1 }}>
+          <View
+            style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flexWrap: 'wrap' }}
+          >
+            <Text
+              style={{
+                fontSize: SIZE.md,
+                color: colors.white,
+                fontFamily: fonts.bold,
+                letterSpacing: -0.22,
+              }}
+            >
+              {item.name}
+            </Text>
+            {item.custom && (
+              <View
+                style={{
+                  backgroundColor: colors.violetDim,
+                  borderWidth: 1,
+                  borderColor: colors.violetLine,
+                  paddingVertical: 1.5,
+                  paddingHorizontal: 6,
+                  borderRadius: 4,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 8.5, // own geometry: pill badge
+                    color: colors.violet,
+                    fontFamily: fonts.bold,
+                    letterSpacing: 0.51,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  Custom
+                </Text>
+              </View>
+            )}
+          </View>
+          <Text
+            style={{
+              fontSize: SIZE.xs,
+              color: colors.mutedHi,
+              fontFamily: fonts.mono,
+              fontWeight: '500',
+              marginTop: 2,
+            }}
+          >
+            {item.cls} · t½ {item.hl} · {item.unit}
+          </Text>
+        </View>
+        <View
+          style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginLeft: SPACE.sm }}
+        >
+          <View
+            style={{
+              backgroundColor: risk.bg,
+              borderWidth: 1,
+              borderColor: risk.line,
+              paddingVertical: 3,
+              paddingHorizontal: 7,
+              borderRadius: 5,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 8.5, // own geometry: pill badge
+                color: risk.fg,
+                fontFamily: fonts.bold,
+                letterSpacing: 0.43,
+                textTransform: 'uppercase',
+              }}
+            >
+              {item.risk}
+            </Text>
+          </View>
+          <Icon name="chevR" size={13} color={colors.mutedHi} />
+        </View>
+      </View>
+    </Pressable>
+  );
+});
+
 export default function LibraryScreen() {
-  const { colors, accentKey } = useTheme();
-  const onAccent = accentKey === 'rose' ? '#fff' : '#000';
+  const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
   const { customCompounds, addCustomCompound } = useAppData();
   const { isPaid, presentPaywall } = useRevenueCat();
   const { active: tutorialActive } = useTourFlags();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('all');
   const [catSheet, setCatSheet] = useState(false);
-  const [selected, setSelected] = useState<Compound | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [showRequest, setShowRequest] = useState(false);
   const [section, setSection] = useState<'compounds' | 'lifts'>('compounds');
+  // Lifts mounts on its first visit and then stays (hidden) so its search, filter
+  // and booted 3D player survive the Compounds | Lifts switch (C7 #7).
+  const [liftsMounted, setLiftsMounted] = useState(false);
+  const changeSection = useCallback((s: 'compounds' | 'lifts') => {
+    if (s === 'lifts') setLiftsMounted(true);
+    setSection(s);
+  }, []);
+
+  // The compound page slides in OVER the list, which stays mounted, so back
+  // keeps the scroll and the header never replays (C7 #1, the LibraryLifts
+  // pattern). openId: the page on screen now. shown: the page being drawn,
+  // kept until the slide-out ends.
+  const { width } = useWindowDimensions();
+  const [shown, setShown] = useState<Compound | null>(null);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const slide = useRef(new RNAnimated.Value(0)).current;
+  const openCompound = useCallback(
+    (c: Compound) => {
+      setShown(c);
+      setOpenId(c.id);
+      RNAnimated.timing(slide, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(
+        // The page's mount-time measure ran mid-slide (translateX = width): measure Add to stack again in place.
+        ({ finished }) => finished && requestTourRemeasure('compound:addToStack'),
+      );
+    },
+    [slide],
+  );
+  const closeCompound = useCallback(() => {
+    setOpenId(null);
+    RNAnimated.timing(slide, { toValue: 0, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(
+      ({ finished }) => {
+        // Unmount once off screen (drops its tour target); a re-open mid-slide cancels this.
+        if (finished) setShown(null);
+      },
+    );
+  }, [slide]);
+  const onOpenRow = useCallback(
+    (item: Compound) => {
+      haptic('light');
+      openCompound(item);
+      // Step 13's gate. Hard no-op while the tour is inactive.
+      emitTourEvent('compound:opened', { id: String(item.id) });
+    },
+    [openCompound],
+  );
+  const rowLayout = useMemo(() => listLayout(), []);
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (openId == null || !focused || section !== 'compounds') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      closeCompound();
+      return true;
+    });
+    return () => sub.remove();
+  }, [openId, focused, section, closeCompound]);
 
   // ── Tour target wiring (tour revamp §4.2) ──────────────────────────────────
   // 'library:firstRow' is measured off the first rendered row. FlatList
@@ -1997,23 +2209,28 @@ export default function LibraryScreen() {
     },
     [],
   );
+  // Compounds hidden under Lifts (display:none, C7 #7): no first-row target; back on Compounds, measure again.
+  useEffect(() => {
+    if (section === 'compounds') measureFirstRow();
+    else registerTourTarget('library:firstRow', null);
+  }, [section, measureFirstRow]);
 
   const all = useMemo<Compound[]>(
     () => [...LIBRARY, ...(customCompounds as unknown as Compound[])],
     [customCompounds],
   );
-  const list = useMemo(() => {
-    const ql = q.toLowerCase();
-    return all.filter((p) => {
-      const matchCat = cat === 'all' || p.cat === cat || (cat === 'custom' && p.custom);
-      const matchQ =
-        !q ||
-        p.name.toLowerCase().includes(ql) ||
-        p.cls.toLowerCase().includes(ql) ||
-        compoundAliases(p.name).some((a) => a.toLowerCase().includes(ql));
-      return matchCat && matchQ;
-    });
-  }, [all, q, cat]);
+  // Search keys built once per list: "bpc 157", "pt141", "mk 677 " all match (C7 #5).
+  const searchIndex = useMemo(() => all.map((p) => ({ p, keys: compoundSearchKeys(p) })), [all]);
+  const list = useMemo(
+    () =>
+      searchIndex
+        .filter(({ p, keys }) => {
+          const matchCat = cat === 'all' || p.cat === cat || (cat === 'custom' && p.custom);
+          return matchCat && compoundMatchesQuery(keys, q);
+        })
+        .map(({ p }) => p),
+    [searchIndex, q, cat],
+  );
 
   const catCount = (id: string) =>
     id === 'all'
@@ -2022,6 +2239,11 @@ export default function LibraryScreen() {
         ? customCompounds.length
         : all.filter((p) => p.cat === id).length;
 
+  // The last custom compound deleted: the Custom tab goes, so the filter goes back to All (C7 #8).
+  useEffect(() => {
+    if (cat === 'custom' && customCompounds.length === 0) setCat('all');
+  }, [cat, customCompounds.length]);
+
   // All + the category list + a Custom tab once the user has custom compounds.
   const tabs: { id: string; l: string; c?: string }[] = [
     { id: 'all', l: 'All' },
@@ -2029,11 +2251,22 @@ export default function LibraryScreen() {
     ...(customCompounds.length ? [{ id: 'custom', l: 'Custom', c: colors.violet }] : []),
   ];
 
-  if (selected) return <DetailView compound={selected} onBack={() => setSelected(null)} />;
+  // Deep link: /library?compound=<name or id> opens that compound's page.
+  const router = useRouter();
+  const params = useLocalSearchParams<{ compound?: string }>();
+  useEffect(() => {
+    const key = params.compound;
+    if (!key) return;
+    const hit = all.find((p) => String(p.id) === key || p.name.toLowerCase() === key.toLowerCase());
+    if (hit) {
+      changeSection('compounds');
+      openCompound(hit);
+    }
+    router.setParams({ compound: undefined });
+  }, [params.compound, all, openCompound, changeSection, router]);
 
   // Compounds | Lifts — the shared split header (11-08), drawn the same on
-  // both views. The two views are different trees, so `group` lets the pill
-  // slide across when one replaces the other.
+  // both views. Both halves stay mounted (#7); each draws its own copy.
   const switcher = (
     <SplitHeader
       kicker="Reference"
@@ -2044,10 +2277,9 @@ export default function LibraryScreen() {
         { id: 'lifts', label: 'Lifts', icon: 'activity' },
       ]}
       value={section}
-      onChange={setSection}
+      onChange={changeSection}
     />
   );
-  if (section === 'lifts') return <LibraryLifts switcher={switcher} />;
 
   // Request, moved from the top-right (11-08). Deliberately NOT a box: the
   // search above is a filled field, and this must never read as a second one.
@@ -2097,6 +2329,10 @@ export default function LibraryScreen() {
           onChangeText={setQ}
           placeholder="Search compounds, classes…"
           placeholderTextColor={colors.muted}
+          autoCorrect={false}
+          autoCapitalize="none"
+          spellCheck={false}
+          returnKeyType="search"
           style={{
             backgroundColor: colors.card,
             borderWidth: 1,
@@ -2104,12 +2340,29 @@ export default function LibraryScreen() {
             borderRadius: RADIUS.md,
             paddingVertical: SPACE.md,
             paddingLeft: 36,
-            paddingRight: SPACE.md,
+            paddingRight: q ? 40 : SPACE.md,
             color: colors.white,
             fontSize: SIZE.sm,
             fontFamily: fonts.medium,
           }}
         />
+        {q.length > 0 && (
+          // Clear (x), the same 20 px circle as the kit Input's clear button.
+          <Pressable
+            onPress={() => {
+              haptic('tick');
+              setQ('');
+            }}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+            style={{ position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' }}
+          >
+            <View style={{ width: 20, height: 20, borderRadius: RADIUS.pill, backgroundColor: colors.borderHi, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="x" size={10} color={colors.text} />
+            </View>
+          </Pressable>
+        )}
         </View>
         <Pressable
           onPress={() => {
@@ -2187,6 +2440,7 @@ export default function LibraryScreen() {
     // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
     // Obsidian backdrop sits over it, outside the scroller, so it never scrolls or re-renders with it.
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <View style={{ flex: 1, display: section === 'compounds' ? 'flex' : 'none' }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <Animated.FlatList
@@ -2212,136 +2466,16 @@ export default function LibraryScreen() {
         // created or a filter narrows the list). FlatList recycling makes
         // per-item entering/exiting unreliable, so we use the recycler-safe
         // layout-animation hook instead.
-        itemLayoutAnimation={listLayout()}
-        renderItem={({ item, index }) => {
-          const meta = categoryMeta(item.cat);
-          const barColor = item.custom ? colors.violet : meta.c;
-          const risk = riskColors(item.risk, colors);
-          return (
-            <Pressable
-              ref={index === 0 ? firstRowRef : undefined}
-              onLayout={index === 0 ? measureFirstRow : undefined}
-              onPress={() => {
-                haptic('light');
-                setSelected(item);
-                // Step 13's gate. Hard no-op while the tour is inactive.
-                emitTourEvent('compound:opened', { id: String(item.id) });
-              }}
-              style={{
-                backgroundColor: colors.card,
-                ...CARD_DEPTH,
-                borderWidth: 1,
-                borderColor: colors.border,
-                borderRadius: RADIUS.lg,
-                paddingVertical: SPACE.md,
-                paddingHorizontal: SPACE.lg,
-                overflow: 'hidden',
-              }}
-            >
-              {/* Category color bar */}
-              <View
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  top: 12,
-                  bottom: 12,
-                  width: 3,
-                  backgroundColor: barColor,
-                  borderTopRightRadius: 2,
-                  borderBottomRightRadius: 2,
-                  opacity: 0.85,
-                }}
-              />
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'flex-start',
-                  paddingLeft: SPACE.sm,
-                }}
-              >
-                <View style={{ flex: 1 }}>
-                  <View
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flexWrap: 'wrap' }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: SIZE.md,
-                        color: colors.white,
-                        fontFamily: fonts.bold,
-                        letterSpacing: -0.22,
-                      }}
-                    >
-                      {item.name}
-                    </Text>
-                    {item.custom && (
-                      <View
-                        style={{
-                          backgroundColor: 'rgba(167,139,250,0.15)',
-                          borderWidth: 1,
-                          borderColor: 'rgba(167,139,250,0.35)',
-                          paddingVertical: 1.5,
-                          paddingHorizontal: 6,
-                          borderRadius: 4,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 8.5, // own geometry: pill badge
-                            color: colors.violet,
-                            fontFamily: fonts.bold,
-                            letterSpacing: 0.51,
-                            textTransform: 'uppercase',
-                          }}
-                        >
-                          Custom
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                  <Text
-                    style={{
-                      fontSize: SIZE.xs,
-                      color: colors.mutedHi,
-                      fontFamily: fonts.mono,
-                      fontWeight: '500',
-                      marginTop: 2,
-                    }}
-                  >
-                    {item.cls} · t½ {item.hl} · {item.unit}
-                  </Text>
-                </View>
-                <View
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginLeft: SPACE.sm }}
-                >
-                  <View
-                    style={{
-                      backgroundColor: risk.bg,
-                      borderWidth: 1,
-                      borderColor: risk.line,
-                      paddingVertical: 3,
-                      paddingHorizontal: 7,
-                      borderRadius: 5,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 8.5, // own geometry: pill badge
-                        color: risk.fg,
-                        fontFamily: fonts.bold,
-                        letterSpacing: 0.43,
-                        textTransform: 'uppercase',
-                      }}
-                    >
-                      {item.risk}
-                    </Text>
-                  </View>
-                  <Icon name="chevR" size={13} color={colors.mutedHi} />
-                </View>
-              </View>
-            </Pressable>
-          );
-        }}
+        // No spring while typing: a filter change on every letter moved every visible row (C7 #21).
+        itemLayoutAnimation={q ? undefined : rowLayout}
+        renderItem={({ item, index }) => (
+          <CompoundRow
+            item={item}
+            firstRowRef={index === 0 ? firstRowRef : undefined}
+            onFirstLayout={index === 0 ? measureFirstRow : undefined}
+            onOpen={onOpenRow}
+          />
+        )}
         ListEmptyComponent={
           <Text
             style={{
@@ -2366,6 +2500,10 @@ export default function LibraryScreen() {
             setShowAdd(false);
             setCat('custom');
           }}
+          onOpenExisting={(c) => {
+            setShowAdd(false);
+            openCompound(c);
+          }}
         />
       )}
       {showRequest && <RequestCompoundSheet onClose={() => setShowRequest(false)} />}
@@ -2382,6 +2520,25 @@ export default function LibraryScreen() {
         onClose={() => setCatSheet(false)}
       />
     </SafeAreaView>
+      {shown && (
+        <RNAnimated.View
+          pointerEvents={openId != null ? 'auto' : 'none'}
+          accessibilityElementsHidden={openId == null}
+          importantForAccessibility={openId != null ? 'auto' : 'no-hide-descendants'}
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: colors.bg, transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [width, 0] }) }] },
+          ]}
+        >
+          <DetailView key={shown.id} compound={shown} onBack={closeCompound} />
+        </RNAnimated.View>
+      )}
+    </View>
+      {liftsMounted && (
+        <View style={{ flex: 1, display: section === 'lifts' ? 'flex' : 'none' }}>
+          <LibraryLifts switcher={switcher} hidden={section !== 'lifts'} />
+        </View>
+      )}
     </View>
   );
 }

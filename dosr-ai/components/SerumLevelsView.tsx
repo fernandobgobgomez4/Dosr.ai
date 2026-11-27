@@ -20,6 +20,7 @@ import Svg, {
   G,
 } from 'react-native-svg';
 import { useTheme } from '../lib/ThemeContext';
+import { useOnAccent } from './nutrition/kit';
 import { CARD_DEPTH } from '../lib/depth';
 import { useAppData } from '../lib/AppDataContext';
 import { usePersistentState } from '../lib/storage';
@@ -27,7 +28,7 @@ import { useLocalUserId, scopedKey } from '../lib/localUserId';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { LIBRARY } from '../lib/compounds';
-import { buildDoseSchedule, concentrationAt } from '../lib/pk';
+import { buildDoseSchedule, concentrationAt, sampleTimes } from '../lib/pk';
 import { Icon } from './Icon';
 import { Mascot } from './Mascot';
 
@@ -53,11 +54,12 @@ const PAD_T = 14;
 const PAD_B = 22;
 const INNER_W = W - PAD_L - PAD_R;
 const INNER_H = H - PAD_T - PAD_B;
-const SAMPLES = 80;
+const SAMPLES = 240; // plus a sample at every dose (pk.ts sampleTimes, C7 #27)
 
 export function SerumLevelsView() {
   const { colors } = useTheme();
-  const { doses, protocols, weights, unitSystem } = useAppData();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
+  const { doses, protocols, weights, unitSystem, customCompounds } = useAppData();
   const { userId } = useLocalUserId();
 
   // Body weight that scales the PK model. null = no manual override — follow
@@ -102,19 +104,15 @@ export function SerumLevelsView() {
 
   // Build events + sample concentration curves whenever inputs change.
   const { events, compounds, samples, maxC } = useMemo(() => {
-    const events = buildDoseSchedule(doses, protocols, windowDays, windowDays);
+    const events = buildDoseSchedule(doses, protocols, windowDays, windowDays, customCompounds);
     const compounds = [...new Set(events.map((e) => e.compound))];
-    const totalHours = windowDays * 24 * 2;
-    const stepH = totalHours / SAMPLES;
-    const samples: { t: number; total: number; byCompound: Record<string, number> }[] = [];
-    for (let i = 0; i <= SAMPLES; i++) {
-      const t = -windowDays * 24 + i * stepH;
-      const { total, byCompound } = concentrationAt(events, t, weightKg);
-      samples.push({ t, total, byCompound });
-    }
+    const samples = sampleTimes(events, -windowDays * 24, windowDays * 24, SAMPLES).map((t) => ({
+      t,
+      ...concentrationAt(events, t, weightKg),
+    }));
     const maxC = Math.max(0.001, ...samples.map((s) => s.total));
     return { events, compounds, samples, maxC };
-  }, [doses, protocols, weightKg, windowDays]);
+  }, [doses, protocols, weightKg, windowDays, customCompounds]);
 
   const totalHours = windowDays * 24 * 2;
   const xFor = (t: number) => PAD_L + ((t + windowDays * 24) / totalHours) * INNER_W;
@@ -326,7 +324,7 @@ export function SerumLevelsView() {
                     justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
+                  <Text style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: onAccent, letterSpacing: -0.13 }}>
                     Save
                   </Text>
                 </Pressable>
@@ -375,7 +373,7 @@ export function SerumLevelsView() {
               textAlign: 'center',
             }}
           >
-            Log a dose or activate a protocol to see{'\n'}your serum concentration curves.
+            Log a dose or start a stack to see{'\n'}your serum concentration curves.
           </Text>
         </View>
       ) : (
@@ -439,7 +437,7 @@ export function SerumLevelsView() {
                           fontSize: 12.5, // own geometry: pill label
                           fontWeight: '700',
                           fontFamily: fonts.mono,
-                          color: active ? '#000' : colors.mutedHi,
+                          color: active ? onAccent : colors.mutedHi,
                           letterSpacing: -0.05,
                         }}
                       >
@@ -621,16 +619,18 @@ export function SerumLevelsView() {
           </Text>
           <View style={{ gap: SPACE.sm }}>
             {compoundPeaks.map((cp, ci) => {
-              const cmp = LIBRARY.find((c) => c.name === cp.compound);
+              const cmp = LIBRARY.find((c) => c.name === cp.compound) ?? customCompounds.find((c) => c.name === cp.compound);
               const col = colorFor(ci);
               const isActive = activeCompound === cp.compound;
               const peakOffsetH = cp.peakT;
+              // C7 #38: "now" within an hour either way; days past 48 h.
+              const span = (h: number) => (h >= 48 ? `${Math.round(h / 24)}d` : `${Math.round(h)}h`);
               const peakLabel =
-                peakOffsetH < 0
-                  ? `peaked ${Math.round(-peakOffsetH)}h ago`
-                  : peakOffsetH < 1
-                    ? `peaks now`
-                    : `peaks in ${Math.round(peakOffsetH)}h`;
+                Math.abs(peakOffsetH) < 1
+                  ? 'peaks now'
+                  : peakOffsetH < 0
+                    ? `peaked ${span(-peakOffsetH)} ago`
+                    : `peaks in ${span(peakOffsetH)}`;
               return (
                 <Pressable
                   key={cp.compound}
@@ -699,7 +699,8 @@ export function SerumLevelsView() {
                           letterSpacing: -0.13,
                         }}
                       >
-                        {cp.peak.toFixed(cp.peak >= 1 ? 1 : 3)}
+                        {/* The model is mg/kg (pk.ts: doseMg / weightKg); the label is μg/kg, so ×1000 (C7 #2). */}
+                        {(cp.peak * 1000).toFixed(cp.peak * 1000 >= 1 ? 1 : 3)}
                       </Text>
                       <Text
                         style={{

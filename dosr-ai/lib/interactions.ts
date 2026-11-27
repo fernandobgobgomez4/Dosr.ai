@@ -1,10 +1,21 @@
 // Interaction / conflict database + the stack analyzer. Ported verbatim from
 // the web build (App.jsx.txt:8557-8836, 4533-4678). Pure logic, no React.
-import { LIBRARY, CATEGORIES } from './compounds';
+import { CATEGORIES, compoundByName, resolveCompound } from './compounds';
 import { COMPOUND_DETAILS } from './compoundDetails';
 import type { Protocol } from './AppDataContext';
+import { C } from './theme';
 
 export type Severity = 'high' | 'medium' | 'low';
+
+// Testosterone, by catalogue identity (C7 #3). A catalogue name only counts when
+// it is a steroid, so "RAD-140 (Testolone)" (a SARM) no longer reads as test. A
+// name off the catalogue (a custom) needs "test" as a whole word: "Test E" yes,
+// "Testolone" no.
+export function isTestosterone(name: string): boolean {
+  const lib = resolveCompound(name);
+  if (lib) return lib.cat === 'steroid' && /test/i.test(lib.name);
+  return /\btest(osterone)?\b/i.test(name);
+}
 
 export type Interaction = {
   id: string;
@@ -46,7 +57,7 @@ export const INTERACTIONS: Interaction[] = [
     severity: 'high',
     match: (names, ctx) => {
       const aas = names.some((n) =>
-        /Trenbolone|Anavar|Winstrol|Anadrol|Dianabol|Superdrol|Halotestin|Test/i.test(n),
+        /Trenbolone|Anavar|Winstrol|Anadrol|Dianabol|Superdrol|Halotestin/i.test(n) || isTestosterone(n),
       );
       const hdlLow = ctx?.labs?.hdl != null && ctx.labs.hdl < 40;
       return aas && hdlLow;
@@ -158,7 +169,7 @@ export const INTERACTIONS: Interaction[] = [
     severity: 'medium',
     match: (names) => {
       const ins = names.some((n) => /Insulin|Humalog|Humulin/i.test(n));
-      const aas = names.some((n) => /Trenbolone|Test|Nandrolone|Anadrol|Dianabol/i.test(n));
+      const aas = names.some((n) => /Trenbolone|Nandrolone|Anadrol|Dianabol/i.test(n) || isTestosterone(n));
       return ins && aas;
     },
     title: 'Insulin + AAS — glucose volatility',
@@ -394,20 +405,20 @@ export const recommendCounters = (names: string[]): Counter[] => {
 };
 
 export const sevColor = (s: Severity) =>
-  s === 'high' ? '#ef4444' : s === 'medium' ? '#fbbf24' : '#22d3ee';
+  s === 'high' ? '#ef4444' : s === 'medium' ? C.amber : '#22d3ee';
 export const sevLabel = (s: Severity) =>
   s === 'high' ? 'Danger' : s === 'medium' ? 'Watch' : 'Note';
 export const sevDim = (s: Severity) =>
   s === 'high'
     ? 'rgba(239,68,68,0.12)'
     : s === 'medium'
-      ? 'rgba(251,191,36,0.12)'
+      ? C.amberDim
       : 'rgba(34,211,238,0.12)';
 export const sevLine = (s: Severity) =>
   s === 'high'
     ? 'rgba(239,68,68,0.32)'
     : s === 'medium'
-      ? 'rgba(251,191,36,0.32)'
+      ? C.amberLine
       : 'rgba(34,211,238,0.32)';
 
 // ── Pattern-matched stack analyzer (App.jsx.txt:4533) ────────────────────────
@@ -422,13 +433,15 @@ export type StackAnalysis = {
   sideEffects: string[];
   cycleLength: { weeks: number | string; note: string };
   concerns: StackConcern[];
+  /** At least one item is a Library compound (C7 #35): otherwise there is nothing to scan. */
+  known: number;
 };
 
 export function analyzeStack(stack: Protocol): StackAnalysis {
   const items = Array.isArray(stack.items) ? stack.items : [];
   const compoundData = items.map((it) => ({
     ...it,
-    lib: LIBRARY.find((c) => c.name === it.compound),
+    lib: resolveCompound(it.compound),
     details: COMPOUND_DETAILS[it.compound],
   }));
 
@@ -437,13 +450,20 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
     if (c.lib) composition[c.lib.cat] = (composition[c.lib.cat] || 0) + 1;
   });
 
+  // C7 #35: no Library compound at all (empty, or customs only) says so instead of
+  // "0 compound categories"; one category reads its label, not the raw id.
+  const known = compoundData.filter((c) => c.lib).length;
   let compositionNote = '';
-  if (Object.keys(composition).length === 1) {
+  if (known === 0) {
+    compositionNote =
+      items.length === 0
+        ? 'This stack has no compounds yet.'
+        : "None of these compounds are in the Library, so the scan can't place them in a category.";
+  } else if (Object.keys(composition).length === 1) {
     const onlyCat = Object.keys(composition)[0];
-    compositionNote = `Single-category stack. All ${items.length} compound${
-      items.length !== 1 ? 's are' : ' is'
-    } ${onlyCat}-class — relatively focused profile.`;
-  } else if (composition.aas && composition.peptide) {
+    const label = CATEGORIES.find((c) => c.id === onlyCat)?.l ?? onlyCat;
+    compositionNote = `Single-category stack. ${known === 1 ? 'Its one Library compound is' : `All ${known} Library compounds are`} in ${label} — relatively focused profile.`;
+  } else if (composition.steroid && composition.peptide) {
     compositionNote =
       'Mixed AAS + peptide protocol. The peptides will support recovery and joint health while the steroids drive composition changes. Make sure your support compounds (AI, SERM, blood pressure mgmt) match the AAS load.';
   } else if (composition.peptide && composition.peptide >= 2) {
@@ -471,18 +491,20 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
 
   const hasAAS = compoundData.some((c) => c.lib?.cat === 'steroid');
   const hasSARM = compoundData.some((c) => c.lib?.cat === 'sarm');
-  const hasGLP1 = compoundData.some((c) => c.lib?.cat === 'glp1');
   const hasGH = compoundData.some(
     (c) => c.compound === 'HGH (Somatropin)' || c.compound === 'IGF-1 LR3',
   );
+  // The cycle block (C7 #4, Fernando's call) reads exact catalogue names only, as
+  // before resolveCompound, so its directives don't reach more stacks.
+  const cycleCat = (cat: string) => items.some((it) => compoundByName(it.compound)?.cat === cat);
   let cycleWeeks = 16;
   let cycleNote =
     'Peptide-only stacks can typically run for extended periods, though cycling 8-12 weeks on / 4 weeks off prevents receptor desensitization.';
-  if (hasAAS) {
+  if (cycleCat('steroid')) {
     cycleWeeks = 12;
     cycleNote =
       'Bounded by the AAS in this stack. Standard cycle length is 8-12 weeks; longer creates HPTA suppression that takes proportionally longer to recover from. Plan PCT before starting.';
-  } else if (hasSARM) {
+  } else if (cycleCat('sarm')) {
     cycleWeeks = 8;
     cycleNote =
       'SARMs require 8-week limits to manage suppression and lipid profile changes. Mini-PCT recommended after.';
@@ -490,7 +512,7 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
     cycleWeeks = 16;
     cycleNote =
       'GH/IGF-1 protocols can run 12-24 weeks. Longer is feasible but watch IGF-1 levels and joint discomfort. Cycle off 4-8 weeks before restarting.';
-  } else if (hasGLP1) {
+  } else if (cycleCat('glp1')) {
     cycleWeeks = 999;
     cycleNote =
       'GLP-1 agonists are typically run continuously for weight management. Taper off slowly to avoid rebound; muscle preservation requires high protein + resistance training.';
@@ -498,7 +520,7 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
 
   const concerns: StackConcern[] = [];
   const compoundNames = items.map((i) => i.compound.toLowerCase());
-  const hasTest = compoundNames.some((n) => n.includes('test'));
+  const hasTest = items.some((i) => isTestosterone(i.compound));
   const hasTren = compoundNames.some((n) => n.includes('tren'));
   if (hasTest && hasTren) {
     concerns.push({
@@ -511,7 +533,7 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
     (c) =>
       c.compound === 'HGH (Somatropin)' ||
       c.compound === 'IGF-1 LR3' ||
-      c.compound === 'MK-677' ||
+      c.lib?.name === 'MK-677 (Ibutamoren)' ||
       c.lib?.cls === 'GHRP' ||
       c.lib?.cls === 'GHRH analogue',
   ).length;
@@ -541,18 +563,10 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
         "PT-141 transiently raises blood pressure for 1-3 hours post-dose. Combined with AAS-elevated baseline BP, this can push you into hypertensive territory. Don't dose if your resting BP is already elevated.",
     });
   }
-  if (
-    (hasAAS || hasSARM) &&
-    !compoundNames.some(
-      (n) =>
-        n.includes('aromasin') ||
-        n.includes('anastrozole') ||
-        n.includes('arimidex') ||
-        n.includes('tamoxifen') ||
-        n.includes('nolvadex') ||
-        n.includes('clomid'),
-    )
-  ) {
+  // Any catalogue AI or SERM (Anastrozole, Exemestane, Letrozole, Tamoxifen,
+  // Clomiphene, Enclomiphene, Raloxifene), by name or brand alias (C7 #3).
+  const hasAISERM = compoundData.some((c) => c.lib?.cat === 'ai');
+  if ((hasAAS || hasSARM) && !hasAISERM) {
     concerns.push({
       title: 'No AI/SERM in stack',
       detail:
@@ -563,7 +577,14 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
   let verdict: string;
   let verdictDetail: string;
   let verdictColor: 'green' | 'amber' | 'red';
-  if (concerns.length === 0 && composition.peptide && !hasAAS && !hasSARM) {
+  if (concerns.length === 0 && known === 0) {
+    verdict = 'Nothing to scan yet';
+    verdictDetail =
+      items.length === 0
+        ? 'Add compounds to this stack to scan it.'
+        : "The scan only knows Library compounds. Check each custom compound's own notes.";
+    verdictColor = 'amber';
+  } else if (concerns.length === 0 && composition.peptide && !hasAAS && !hasSARM) {
     verdict = 'Low-risk stack';
     verdictDetail =
       'Peptide-only protocol with well-tolerated compounds. Standard precautions apply.';
@@ -595,5 +616,6 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
     sideEffects,
     cycleLength: { weeks: cycleWeeks === 999 ? '∞' : cycleWeeks, note: cycleNote },
     concerns,
+    known,
   };
 }

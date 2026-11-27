@@ -598,5 +598,29 @@ export const compoundAliases = (name: string): string[] => COMPOUND_ALIASES[name
 export const compoundByName = (name: string): Compound | undefined =>
   LIBRARY.find((c) => c.name === name);
 
+// Match key for compound names: lowercase, letters and digits only, so
+// "BPC 157", "bpc-157" and "BPC157 " are the same key (C7 #3, #5).
+export const compoundKey = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+// Library search (C7 #5): a compound matches when the query's key is inside the
+// key of its name, class or an alias. Keys come from compoundSearchKeys once per
+// list, not per keystroke.
+export const compoundSearchKeys = (c: Pick<Compound, 'name' | 'cls'>): string[] =>
+  [c.name, c.cls || '', ...compoundAliases(c.name)].map(compoundKey).filter(Boolean);
+export const compoundMatchesQuery = (keys: string[], query: string): boolean => {
+  const k = compoundKey(query);
+  return !k || keys.some((x) => x.includes(k));
+};
+
+// Catalogue entry for a name as a person might type it: the exact name, else the
+// same name or one of its aliases under compoundKey ("Aromasin" -> Exemestane).
+export const resolveCompound = (name: string): Compound | undefined => {
+  const exact = compoundByName(name);
+  if (exact) return exact;
+  const k = compoundKey(name);
+  if (!k) return undefined;
+  return LIBRARY.find((c) => compoundKey(c.name) === k || compoundAliases(c.name).some((a) => compoundKey(a) === k));
+};
+
 export const categoryMeta = (catId: string): Category =>
   CATEGORIES.find((c) => c.id === catId) || { id: catId, l: catId, c: '#52525b' };

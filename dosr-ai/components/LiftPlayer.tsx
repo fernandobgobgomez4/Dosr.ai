@@ -100,11 +100,19 @@ export function LiftPlayer({
   // The lift id the player will answer 'loaded' with; a late 'loaded' for another lift is ignored.
   const waitingFor = useRef<string>(lift ?? STILL_POSE);
   const fadeArmed = useRef(false);
+  // The 450 ms reveal fallback, cleared on lift change and unmount (C7 #39).
+  const revealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearRevealTimer = () => {
+    if (revealTimer.current) clearTimeout(revealTimer.current);
+    revealTimer.current = null;
+  };
+  useEffect(() => clearRevealTimer, []);
   // Layout effect, not effect: the cover is back BEFORE the first frame of the new lift's page is
   // drawn, so the previous lift never flashes while the page slides in.
   useLayoutEffect(() => {
     if (lastKey.current === shownKey) return;
     lastKey.current = shownKey;
+    clearRevealTimer();
     fade.stopAnimation();
     fade.setValue(1);
     setCovered(true);
@@ -126,6 +134,12 @@ export function LiftPlayer({
   }, [covered, failed, shownKey, attempt, boot]);
   const retry = () => {
     setFailed(false);
+    // An error after the lift was showing: reload under the cover, like a first load.
+    if (!covered) {
+      fade.stopAnimation();
+      fade.setValue(1);
+      setCovered(true);
+    }
     if (ready) setAttempt((n) => n + 1);
     else setBoot((n) => n + 1);
   };
@@ -159,7 +173,8 @@ export function LiftPlayer({
         // shaders. Fade once the player reports its first phase (sent from inside a drawn frame);
         // the muscle view has no phases, so a short fallback covers it.
         fadeArmed.current = true;
-        setTimeout(reveal, 450);
+        clearRevealTimer();
+        revealTimer.current = setTimeout(reveal, 450);
       } else if (m.ev === 'phase') {
         reveal();
         onPhase?.(m.name);
@@ -199,7 +214,8 @@ export function LiftPlayer({
           )}
         </Animated.View>
       )}
-      {covered && failed && (
+      {/* Whenever it failed, also after the lift was showing (C7 #39). */}
+      {failed && (
         <Pressable onPress={retry} accessibilityRole="button" accessibilityLabel="Couldn't load the 3D view. Try again" style={[styles.retry, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.retryText, { color: colors.text, flexShrink: 1 }]}>Couldn&apos;t load the 3D view</Text>
           <Text style={[styles.retryText, { color: colors.em }]}>Try again</Text>
