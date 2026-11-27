@@ -45,8 +45,9 @@ function Obsidian({ accent }: { accent: string }) {
   );
 }
 
-function Iris({ accent }: { accent: string }) {
-  const { tones, cx, cy, scale } = BACKDROP.iris;
+function Iris({ accent, low }: { accent: string; low?: boolean }) {
+  const { tones, cx, scale } = BACKDROP.iris;
+  const cy = low ? BACKDROP.iris.lowCy : BACKDROP.iris.cy;
   return (
     <>
       <Defs>
@@ -86,13 +87,14 @@ function Iris({ accent }: { accent: string }) {
   );
 }
 
-function BackdropImpl({ kind = 'obsidian' }: { kind?: BackdropKind }) {
+/** low: Iris centred low (behind the lower half), for screens with their own logo up top. */
+function BackdropImpl({ kind = 'obsidian', low }: { kind?: BackdropKind; low?: boolean }) {
   const { accent, themeKey } = useTheme();
   if (themeKey !== 'dark') return null;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <Svg width="100%" height="100%" viewBox={VIEW} preserveAspectRatio="xMaxYMin slice">
-        {kind === 'iris' ? <Iris accent={accent.base} /> : <Obsidian accent={accent.base} />}
+        {kind === 'iris' ? <Iris accent={accent.base} low={low} /> : <Obsidian accent={accent.base} />}
       </Svg>
     </View>
   );

@@ -38,6 +38,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { Backdrop } from '../components/Backdrop';
 import { Pressable } from '../components/Pressable';
 import { Icon } from '../components/Icon';
 import { PillarArt } from '../components/onboarding/PillarArt';
@@ -51,7 +52,7 @@ import { useProfile, type GoalDirection, type Pillar } from '../lib/profile';
 import { TEXT_RULES, applyRule, type TextRule } from '../lib/textRules';
 import { LIBRARY } from '../lib/compounds';
 import type { ActivityId, GoalId } from '../lib/demographics';
-import { fonts } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { providerFirstName } from '../lib/socialAuth';
 import { track } from '../lib/analytics';
@@ -487,7 +488,7 @@ export default function Onboarding() {
       case 'welcome':
         return (
           <>
-            <View style={{ marginTop: 18, marginBottom: 22 }}>
+            <View style={{ marginTop: SPACE.lg, marginBottom: SPACE.xl }}>
               <ShutterOpen size={92} reduced={reduced} />
             </View>
             {title(<>One app for your {em('training')}, your {em('food')} and your {em('stack')}.</>)}
@@ -522,7 +523,7 @@ export default function Onboarding() {
             {title(<>What are you here for, {em(firstName)}?</>)}
             {sub('Pick any. The rest stay a tap away.')}
             {quipLine}
-            <View style={{ gap: 10 }}>
+            <View style={{ gap: SPACE.md }}>
               {PILLARS.map((p) => {
                 const on = focus.includes(p.id);
                 return (
@@ -704,9 +705,9 @@ export default function Onboarding() {
             {title('Running anything now?')}
             {sub('Optional. Search the library, or add your own. You set each dose on Home.')}
             {/* The privacy promise where people decide whether to trust us with it (research #6). */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.md }}>
               <Icon name="shield" size={12} color={colors.em} />
-              <Text style={{ flex: 1, fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.regular }}>Private to you. Never sold. Name them however you like.</Text>
+              <Text style={{ flex: 1, fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular }}>Private to you. Never sold. Name them however you like.</Text>
             </View>
             <FocusBox style={[s.search, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Icon name="search" size={16} color={colors.mutedHi} />
@@ -727,7 +728,7 @@ export default function Onboarding() {
             </FocusBox>
             {hint ? note(hint, true) : null}
             {!q && label('Most logged')}
-            <View style={{ gap: 4, marginBottom: 12 }}>
+            <View style={{ gap: SPACE.xs, marginBottom: SPACE.md }}>
               {hits.map((c) => {
                 const on = stack.includes(c);
                 return (
@@ -783,7 +784,7 @@ export default function Onboarding() {
           <>
             {title('Build your food plan now?')}
             {sub('About two minutes. Your stats and training days are already in.')}
-            <View style={{ gap: 10 }}>
+            <View style={{ gap: SPACE.md }}>
               {(
                 [
                   { id: 'now', l: 'Build it now', sub: 'Meals, water, then your targets' },
@@ -926,7 +927,12 @@ export default function Onboarding() {
   const chrome = step !== 'welcome' && step !== 'done';
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there). On Dark Premium the welcome
+    // is one of the big moments, so it gets Iris (the full mark as dark glass); every other step is
+    // Obsidian. One Backdrop, outside the ScrollView, so it never scrolls or remounts per step.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop kind={step === 'welcome' ? 'iris' : 'obsidian'} low />
+    <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
       <ShutterWatermark lit={lit} step={index} visible={chrome} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={s.head}>
@@ -993,6 +999,7 @@ export default function Onboarding() {
       {step === 'level' && <PandaPeek name={name.trim()} reduced={reduced} />}
       {finale && <ShutterFinale onDone={endFinale} />}
     </SafeAreaView>
+    </View>
   );
 }
 
@@ -1100,72 +1107,76 @@ function PandaPeek({ name, reduced }: { name: string; reduced: boolean }) {
 
 const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, height: 48 },
-  headText: { fontSize: 13, fontFamily: fonts.regular },
-  prog: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  progText: { fontSize: 11, fontFamily: fonts.mono },
-  strip: { marginHorizontal: 22, borderWidth: 1, borderStyle: 'dashed', borderRadius: 10, paddingVertical: 6, paddingHorizontal: 10 },
-  stripText: { fontSize: 10.5, fontFamily: fonts.mono, letterSpacing: 0.4 },
-  body: { paddingHorizontal: 22, paddingTop: 14, paddingBottom: 20 },
-  foot: { paddingHorizontal: 22, paddingTop: 8, paddingBottom: 8 },
-  cta: { borderRadius: 14, minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  ctaText: { fontSize: 15, fontFamily: fonts.bold, fontWeight: '700' },
-  title: { fontSize: 24, lineHeight: 28, letterSpacing: -0.7, fontFamily: fonts.bold, fontWeight: '700', marginBottom: 6 },
-  sub: { fontSize: 13, lineHeight: 18, fontFamily: fonts.regular, marginBottom: 14 },
-  label: { fontSize: 10, letterSpacing: 1.2, textTransform: 'uppercase', fontFamily: fonts.mono, marginBottom: 6 },
-  note: { fontSize: 11.5, lineHeight: 16, fontFamily: fonts.regular, paddingTop: 10 },
-  quip: { fontSize: 11.5, fontFamily: fonts.mono, minHeight: 18, marginBottom: 8 },
-  field: { borderWidth: 1, borderRadius: 12, padding: 14, fontSize: 16, fontFamily: fonts.regular },
-  ticker: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6, marginBottom: 18 },
-  tick: { borderWidth: 1, borderRadius: 6, paddingVertical: 3, paddingHorizontal: 7 },
-  tickText: { fontSize: 11, fontFamily: fonts.mono },
-  opt: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14 },
-  optTitle: { fontSize: 15, fontFamily: fonts.bold, fontWeight: '700' },
-  optSub: { fontSize: 12, lineHeight: 16, fontFamily: fonts.regular },
-  check: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  block: { borderWidth: 1, borderRadius: 16, padding: 12, paddingBottom: 2, marginBottom: 10 },
-  blockTitle: { fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', marginBottom: 8 },
-  seg: { flexDirection: 'row', borderWidth: 1, borderRadius: 11, padding: 3, gap: 3, marginBottom: 12 },
-  segBtn: { flex: 1, borderRadius: 8, paddingVertical: 8, alignItems: 'center', borderWidth: 1, borderColor: 'transparent' },
-  segText: { fontSize: 12, fontFamily: fonts.bold, fontWeight: '700' },
-  days: { flexDirection: 'row', gap: 4, marginBottom: 12 },
-  day: { flex: 1, aspectRatio: 1, borderRadius: 9, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  dayText: { fontSize: 11, fontFamily: fonts.mono, fontWeight: '700' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
-  chip: { borderWidth: 1, borderRadius: 20, paddingVertical: 7, paddingHorizontal: 12 },
-  chipText: { fontSize: 12, fontFamily: fonts.bold, fontWeight: '700' },
+  headText: { fontSize: SIZE.sm, fontFamily: fonts.regular },
+  prog: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  progText: { fontSize: SIZE.xs, fontFamily: fonts.mono },
+  // 22 side gutter kept: the three-up segments ("A cycle or two") already run edge to edge at 375pt.
+  strip: { marginHorizontal: 22, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
+  stripText: { fontSize: SIZE.xs, fontFamily: fonts.mono, letterSpacing: 0.4 },
+  body: { paddingHorizontal: 22, paddingTop: SPACE.lg, paddingBottom: 20 },
+  foot: { paddingHorizontal: 22, paddingTop: SPACE.sm, paddingBottom: SPACE.sm },
+  cta: { borderRadius: RADIUS.lg, minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: SPACE.lg },
+  ctaText: { fontSize: SIZE.md, fontFamily: fonts.bold },
+  title: { fontSize: SIZE.xl, lineHeight: 28, letterSpacing: -0.7, fontFamily: fonts.bold, marginBottom: SPACE.sm },
+  sub: { fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, marginBottom: SPACE.lg },
+  label: { fontSize: SIZE.xs, letterSpacing: 1.2, textTransform: 'uppercase', fontFamily: fonts.mono, marginBottom: SPACE.sm },
+  note: { fontSize: SIZE.xs, lineHeight: 16, fontFamily: fonts.regular, paddingTop: SPACE.md },
+  quip: { fontSize: SIZE.xs, fontFamily: fonts.mono, minHeight: 18, marginBottom: SPACE.sm },
+  field: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.lg, fontSize: SIZE.md, fontFamily: fonts.regular },
+  ticker: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginTop: SPACE.sm, marginBottom: SPACE.lg },
+  tick: { borderWidth: 1, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm },
+  tickText: { fontSize: SIZE.xs, fontFamily: fonts.mono },
+  opt: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderWidth: 1, borderRadius: RADIUS.lg, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg },
+  optTitle: { fontSize: SIZE.md, fontFamily: fonts.bold },
+  optSub: { fontSize: SIZE.sm, lineHeight: 16, fontFamily: fonts.regular },
+  check: { width: 20, height: 20, borderRadius: RADIUS.pill, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  block: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.md, paddingBottom: 2, marginBottom: SPACE.md },
+  blockTitle: { fontSize: SIZE.sm, fontFamily: fonts.bold, marginBottom: SPACE.sm },
+  seg: { flexDirection: 'row', borderWidth: 1, borderRadius: RADIUS.md, padding: 3, gap: 3, marginBottom: SPACE.md },
+  segBtn: { flex: 1, borderRadius: RADIUS.sm, paddingVertical: SPACE.sm, alignItems: 'center', borderWidth: 1, borderColor: 'transparent' },
+  // own geometry: three-up cells of about 95pt on a 375pt phone; 13 truncates "A cycle or two".
+  segText: { fontSize: 12, fontFamily: fonts.bold },
+  days: { flexDirection: 'row', gap: SPACE.xs, marginBottom: SPACE.md },
+  day: { flex: 1, aspectRatio: 1, borderRadius: RADIUS.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  dayText: { fontSize: SIZE.xs, fontFamily: fonts.mono, fontWeight: '700' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: SPACE.md },
+  chip: { borderWidth: 1, borderRadius: RADIUS.pill, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
+  chipText: { fontSize: SIZE.sm, fontFamily: fonts.bold },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  nums: { flexDirection: 'row', gap: 8, marginBottom: 14 },
-  num: { flex: 1, borderWidth: 1, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 11 },
-  numLabel: { fontSize: 9.5, letterSpacing: 1, textTransform: 'uppercase', fontFamily: fonts.mono },
-  numInput: { fontSize: 19, fontFamily: fonts.mono, fontWeight: '700', paddingVertical: 2, paddingHorizontal: 0 },
-  dirs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
-  dir: { flexBasis: '47%', flexGrow: 1, borderWidth: 1, borderRadius: 14, padding: 12, gap: 4 },
-  gw: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, marginBottom: 12 },
-  gwInput: { width: 64, fontSize: 18, fontFamily: fonts.mono, fontWeight: '700', paddingVertical: 2 },
-  gwDelta: { marginLeft: 'auto', fontSize: 11, fontFamily: fonts.mono },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, marginBottom: 6 },
-  searchInput: { flex: 1, fontSize: 15, fontFamily: fonts.regular, paddingVertical: 12 },
-  res: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12, gap: 8 },
-  resText: { fontSize: 13, fontFamily: fonts.regular, flexShrink: 1 },
-  resMeta: { fontSize: 11, fontFamily: fonts.mono },
-  stack: { borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
-  stackHead: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, paddingHorizontal: 12 },
-  stackRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 12, borderTopWidth: 1 },
-  empty: { fontSize: 12, fontFamily: fonts.regular, padding: 12, borderTopWidth: 1 },
-  file: { borderWidth: 1, borderRadius: 18, padding: 14, paddingBottom: 10, overflow: 'hidden' },
-  fileKicker: { fontSize: 10, letterSpacing: 1.3, fontFamily: fonts.mono },
-  fileName: { fontSize: 22, letterSpacing: -0.4, fontFamily: fonts.bold, fontWeight: '700', marginTop: 8, marginBottom: 6 },
-  fileRow: { flexDirection: 'row', gap: 12, paddingVertical: 1.5 },
+  nums: { flexDirection: 'row', gap: SPACE.sm, marginBottom: SPACE.lg },
+  num: { flex: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
+  numLabel: { fontSize: SIZE.xs, letterSpacing: 1, textTransform: 'uppercase', fontFamily: fonts.mono },
+  numInput: { fontSize: SIZE.lg, fontFamily: fonts.mono, fontWeight: '700', paddingVertical: 2, paddingHorizontal: 0 },
+  dirs: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginBottom: SPACE.lg },
+  dir: { flexBasis: '47%', flexGrow: 1, borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.md, gap: SPACE.xs },
+  gw: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, marginBottom: SPACE.md },
+  gwInput: { width: 64, fontSize: SIZE.lg, fontFamily: fonts.mono, fontWeight: '700', paddingVertical: 2 },
+  gwDelta: { marginLeft: 'auto', fontSize: SIZE.xs, fontFamily: fonts.mono },
+  search: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, marginBottom: SPACE.sm },
+  searchInput: { flex: 1, fontSize: SIZE.md, fontFamily: fonts.regular, paddingVertical: SPACE.md },
+  res: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, gap: SPACE.sm },
+  resText: { fontSize: SIZE.sm, fontFamily: fonts.regular, flexShrink: 1 },
+  resMeta: { fontSize: SIZE.xs, fontFamily: fonts.mono },
+  stack: { borderWidth: 1, borderRadius: RADIUS.lg, overflow: 'hidden' },
+  stackHead: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
+  stackRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderTopWidth: 1 },
+  empty: { fontSize: SIZE.sm, fontFamily: fonts.regular, padding: SPACE.md, borderTopWidth: 1 },
+  file: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.lg, paddingBottom: SPACE.md, overflow: 'hidden' },
+  fileKicker: { fontSize: SIZE.xs, letterSpacing: 1.3, fontFamily: fonts.mono },
+  fileName: { fontSize: SIZE.xl, letterSpacing: -0.4, fontFamily: fonts.bold, marginTop: SPACE.sm, marginBottom: SPACE.sm },
+  fileRow: { flexDirection: 'row', gap: SPACE.md, paddingVertical: 1.5 },
+  // own geometry: a 64pt key column; "HERE FOR" at 11 crowds it.
   fileKey: { width: 64, fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', fontFamily: fonts.mono, paddingTop: 2 },
-  fileVal: { flex: 1, fontSize: 12, lineHeight: 17, fontFamily: fonts.regular },
-  fileId: { marginTop: 10, fontSize: 10, letterSpacing: 1.3, fontFamily: fonts.mono },
-  stamp: { position: 'absolute', right: 12, bottom: 10, borderWidth: 1.5, borderRadius: 6, paddingVertical: 3, paddingHorizontal: 7 },
-  stampText: { fontSize: 10, letterSpacing: 1.4, fontFamily: fonts.mono, fontWeight: '700' },
+  fileVal: { flex: 1, fontSize: SIZE.sm, lineHeight: 17, fontFamily: fonts.regular },
+  fileId: { marginTop: SPACE.md, fontSize: SIZE.xs, letterSpacing: 1.3, fontFamily: fonts.mono },
+  // own geometry: the rubber stamp is art (it lands from 2.2x scale, tilted -8deg).
+  stamp: { position: 'absolute', right: 12, bottom: 10, borderWidth: 1.5, borderRadius: RADIUS.sm, paddingVertical: 3, paddingHorizontal: 7 },
+  stampText: { fontSize: 10, letterSpacing: 1.4, fontFamily: fonts.mono, fontWeight: '700' }, // own geometry
   sheen: { position: 'absolute', top: -20, bottom: -20, left: 0, width: 70, backgroundColor: 'rgba(255,255,255,0.07)' },
-  next: { borderWidth: 1, borderRadius: 14, paddingVertical: 11, paddingHorizontal: 14, marginTop: 12 },
-  coach: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 12 },
-  bubble: { borderWidth: 1, borderRadius: 14, borderBottomLeftRadius: 4, paddingVertical: 9, paddingHorizontal: 12, marginBottom: 22 },
-  bubbleText: { fontSize: 12.5, lineHeight: 17, fontFamily: fonts.regular },
+  next: { borderWidth: 1, borderRadius: RADIUS.lg, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, marginTop: SPACE.md },
+  coach: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: SPACE.md }, // own geometry: panda + bubble
+  bubble: { borderWidth: 1, borderRadius: RADIUS.lg, borderBottomLeftRadius: 4, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, marginBottom: SPACE.xl },
+  bubbleText: { fontSize: SIZE.sm, lineHeight: 17, fontFamily: fonts.regular },
   peek: { position: 'absolute', right: 18, bottom: 60 },
-  peekBubble: { position: 'absolute', right: 112, bottom: 96, maxWidth: 180, borderWidth: 1, borderRadius: 14, borderBottomRightRadius: 4, paddingVertical: 8, paddingHorizontal: 11 },
+  peekBubble: { position: 'absolute', right: 112, bottom: 96, maxWidth: 180, borderWidth: 1, borderRadius: RADIUS.lg, borderBottomRightRadius: 4, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
 });

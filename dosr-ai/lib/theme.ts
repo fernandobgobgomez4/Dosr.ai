@@ -152,6 +152,9 @@ export const BACKDROP = {
   iris: {
     tones: ['#1b1b22', '#101015', '#212129', '#0c0c10', '#17171d'],
     cx: 220, cy: 250, scale: 9,
+    // Low centre: for a screen that already shows a logo near the top (onboarding welcome), so the
+    // two marks sit clearly apart instead of stacking off-register (verifier 11-26).
+    lowCy: 640,
   },
 } as const;
 
