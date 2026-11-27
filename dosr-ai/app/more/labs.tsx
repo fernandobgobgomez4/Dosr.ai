@@ -17,7 +17,8 @@ import { CARD_DEPTH } from '../../lib/depth';
 import { useAppData } from '../../lib/AppDataContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { haptic } from '../../lib/haptics';
-import { fonts } from '../../lib/theme';
+import { C, fonts, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 import {
   ALL_MARKERS,
   BLOODWORK_PANELS,
@@ -54,19 +55,19 @@ function SummaryStat({ label, count, color }: { label: string; count: number; co
         backgroundColor: colors.surface,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 11,
+        borderRadius: RADIUS.md,
         paddingVertical: 10,
-        paddingHorizontal: 8,
+        paddingHorizontal: SPACE.sm,
         alignItems: 'center',
       }}
     >
       <AnimatedNumber
         value={count}
-        style={{ fontSize: 18, fontWeight: '800', color, fontFamily: fonts.extrabold, letterSpacing: -0.45 }}
+        style={{ fontSize: SIZE.lg, fontWeight: '800', color, fontFamily: fonts.extrabold, letterSpacing: -0.45 }}
       />
       <Text
         style={{
-          fontSize: 9,
+          fontSize: 9, // own geometry: three-up stat tiles; 'BORDERLINE' at 11 would wrap on a 375pt phone
           color: colors.mutedHi,
           fontWeight: '700',
           fontFamily: fonts.bold,
@@ -103,9 +104,9 @@ function ActionTile({
         ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 12,
-        paddingVertical: 13,
-        paddingHorizontal: 11,
+        borderRadius: RADIUS.md,
+        paddingVertical: SPACE.md,
+        paddingHorizontal: SPACE.md,
         minHeight: 44,
         gap: 6,
       }}
@@ -114,7 +115,7 @@ function ActionTile({
         style={{
           width: 28,
           height: 28,
-          borderRadius: 8,
+          borderRadius: RADIUS.sm,
           backgroundColor: colors.emDim,
           borderWidth: 1,
           borderColor: colors.emLine,
@@ -127,7 +128,7 @@ function ActionTile({
       <View>
         <Text
           style={{
-            fontSize: 12.5,
+            fontSize: SIZE.sm,
             fontWeight: '800',
             color: colors.white,
             fontFamily: fonts.extrabold,
@@ -138,7 +139,7 @@ function ActionTile({
         </Text>
         <Text
           style={{
-            fontSize: 10.5,
+            fontSize: SIZE.xs,
             color: colors.mutedHi,
             fontFamily: fonts.regular,
             marginTop: 2,
@@ -172,13 +173,13 @@ function FlaggedMarkerCard({
         ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: `${color}55`,
-        borderRadius: 11,
+        borderRadius: RADIUS.md,
         paddingVertical: 10,
-        paddingHorizontal: 12,
-        gap: 8,
+        paddingHorizontal: SPACE.md,
+        gap: SPACE.sm,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
         {/* 3pt status stripe — the app-wide card accent signature width. */}
         <View
           style={{ width: 3, height: 36, borderRadius: 2, backgroundColor: color, flexShrink: 0 }}
@@ -186,7 +187,7 @@ function FlaggedMarkerCard({
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text
             style={{
-              fontSize: 12.5,
+              fontSize: SIZE.sm,
               fontWeight: '700',
               color: colors.white,
               fontFamily: fonts.bold,
@@ -197,7 +198,7 @@ function FlaggedMarkerCard({
           </Text>
           <Text
             style={{
-              fontSize: 10.5,
+              fontSize: SIZE.xs,
               color: colors.mutedHi,
               marginTop: 1,
               fontFamily: fonts.mono,
@@ -208,19 +209,19 @@ function FlaggedMarkerCard({
           </Text>
         </View>
         {flagged && (
-          <View style={{ flexShrink: 0, marginRight: 4 }}>
+          <View style={{ flexShrink: 0, marginRight: SPACE.xs }}>
             <Mascot pose="worried" size={28} />
           </View>
         )}
         <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
           <Text
-            style={{ fontSize: 14, fontWeight: '800', color, fontFamily: fonts.mono, letterSpacing: -0.28 }}
+            style={{ fontSize: SIZE.md, fontWeight: '800', color, fontFamily: fonts.mono, letterSpacing: -0.28 }}
           >
             {value}
           </Text>
           <Text
             style={{
-              fontSize: 9,
+              fontSize: SIZE.xs,
               color: colors.mutedHi,
               fontWeight: '700',
               letterSpacing: 0.45,
@@ -235,7 +236,7 @@ function FlaggedMarkerCard({
       </View>
       {!!note && (
         <Text
-          style={{ fontSize: 11, color: colors.text, lineHeight: 16, fontFamily: fonts.regular, paddingLeft: 17 }}
+          style={{ fontSize: SIZE.xs, color: colors.text, lineHeight: 16, fontFamily: fonts.regular, paddingLeft: SPACE.lg }}
         >
           {note}
         </Text>
@@ -280,22 +281,23 @@ function MarkerRow({
           onToggle();
         }}
         style={{
-          paddingVertical: 11,
+          paddingVertical: SPACE.md,
           paddingHorizontal: 14,
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 11,
+          gap: SPACE.md,
         }}
       >
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text
               style={{
-                fontSize: 12.5,
+                fontSize: SIZE.sm,
                 fontWeight: '700',
                 color: colors.white,
                 fontFamily: fonts.bold,
                 letterSpacing: -0.125,
+                flexShrink: 1,
               }}
             >
               {marker.name}
@@ -307,13 +309,13 @@ function MarkerRow({
                   borderWidth: 1,
                   borderColor: colors.emLine,
                   paddingVertical: 1.5,
-                  paddingHorizontal: 5,
+                  paddingHorizontal: SPACE.xs,
                   borderRadius: 4,
                 }}
               >
                 <Text
                   style={{
-                    fontSize: 8.5,
+                    fontSize: 8.5, // own geometry: pill beside the marker name
                     color: colors.em,
                     fontWeight: '800',
                     fontFamily: fonts.extrabold,
@@ -333,7 +335,7 @@ function MarkerRow({
               height: 6,
               backgroundColor: colors.bg,
               borderRadius: 3,
-              marginTop: 8,
+              marginTop: SPACE.sm,
               overflow: 'hidden',
             }}
           >
@@ -365,13 +367,13 @@ function MarkerRow({
             style={{
               flexDirection: 'row',
               justifyContent: 'space-between',
-              marginTop: 5,
+              marginTop: 5, // own geometry: range bar labels sit under the drawn bar
             }}
           >
-            <Text style={{ fontSize: 9.5, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>
+            <Text style={{ fontSize: SIZE.xs, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>
               {min}
             </Text>
-            <Text style={{ fontSize: 9.5, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>
+            <Text style={{ fontSize: SIZE.xs, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>
               {max} {marker.unit}
             </Text>
           </View>
@@ -383,13 +385,13 @@ function MarkerRow({
         )}
         <View style={{ alignItems: 'flex-end', flexShrink: 0, minWidth: 60 }}>
           <Text
-            style={{ fontSize: 14, fontWeight: '800', color, fontFamily: fonts.mono, letterSpacing: -0.28 }}
+            style={{ fontSize: SIZE.md, fontWeight: '800', color, fontFamily: fonts.mono, letterSpacing: -0.28 }}
           >
             {value}
           </Text>
           <Text
             style={{
-              fontSize: 9,
+              fontSize: 9, // own geometry: tight marker row value column
               color: colors.mutedHi,
               fontWeight: '700',
               letterSpacing: 0.45,
@@ -408,25 +410,25 @@ function MarkerRow({
         </View>
       </Pressable>
       {isOpen && (
-        <Animated.View entering={FadeIn.duration(MOTION.duration.fast)} style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
+        <Animated.View entering={FadeIn.duration(MOTION.duration.fast)} style={{ paddingHorizontal: 14, paddingBottom: SPACE.md }}>
           {!!note && (
             <View
               style={{
                 backgroundColor: `${color}14`,
                 borderWidth: 1,
                 borderColor: `${color}40`,
-                borderRadius: 9,
-                paddingVertical: 8,
+                borderRadius: RADIUS.md,
+                paddingVertical: SPACE.sm,
                 paddingHorizontal: 10,
                 flexDirection: 'row',
                 alignItems: 'flex-start',
-                gap: 8,
+                gap: SPACE.sm,
               }}
             >
               <View style={{ marginTop: 1 }}>
                 <Icon name="info" size={13} color={color} />
               </View>
-              <Text style={{ flex: 1, fontSize: 11, color: colors.text, fontFamily: fonts.regular, lineHeight: 16 }}>
+              <Text style={{ flex: 1, fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.regular, lineHeight: 16 }}>
                 {note}
               </Text>
             </View>
@@ -437,19 +439,19 @@ function MarkerRow({
                 backgroundColor: `${color}14`,
                 borderWidth: 1,
                 borderColor: `${color}40`,
-                borderRadius: 9,
-                paddingVertical: 8,
+                borderRadius: RADIUS.md,
+                paddingVertical: SPACE.sm,
                 paddingHorizontal: 10,
                 marginTop: note ? 6 : 0,
                 flexDirection: 'row',
                 alignItems: 'flex-start',
-                gap: 8,
+                gap: SPACE.sm,
               }}
             >
               <View style={{ marginTop: 1 }}>
                 <Icon name="info" size={13} color={color} />
               </View>
-              <Text style={{ flex: 1, fontSize: 11, color: colors.text, fontFamily: fonts.regular, lineHeight: 16 }}>
+              <Text style={{ flex: 1, fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.regular, lineHeight: 16 }}>
                 {marker.alert}
               </Text>
             </View>
@@ -487,15 +489,15 @@ function OverviewDrawChip({
           backgroundColor: selected ? colors.emDim : colors.card,
           borderWidth: 1,
           borderColor: selected ? colors.emLine : colors.border,
-          borderRadius: 10,
-          paddingVertical: 9,
-          paddingHorizontal: 11,
+          borderRadius: RADIUS.md,
+          paddingVertical: SPACE.sm,
+          paddingHorizontal: SPACE.md,
         }}
       >
         <Animated.View style={popStyle}>
           <Text
             style={{
-              fontSize: 11,
+              fontSize: SIZE.xs,
               fontWeight: '800',
               fontFamily: fonts.extrabold,
               color: selected ? colors.em : colors.mutedHi,
@@ -506,7 +508,7 @@ function OverviewDrawChip({
           </Text>
           <Text
             style={{
-              fontSize: 9.5,
+              fontSize: SIZE.xs,
               color: colors.mutedHi,
               fontFamily: fonts.mono,
               marginTop: 1,
@@ -543,15 +545,15 @@ function CompareDrawChip({
         backgroundColor: selected ? `${accent}22` : colors.bg,
         borderWidth: 1,
         borderColor: selected ? `${accent}55` : colors.border,
-        borderRadius: 8,
-        paddingVertical: 9,
+        borderRadius: RADIUS.sm,
+        paddingVertical: SPACE.sm,
         paddingHorizontal: 10,
       }}
     >
       <Animated.View style={popStyle}>
         <Text
           style={{
-            fontSize: 11,
+            fontSize: SIZE.xs,
             fontWeight: '700',
             fontFamily: fonts.bold,
             color: selected ? accent : colors.mutedHi,
@@ -562,7 +564,7 @@ function CompareDrawChip({
         </Text>
         <Text
           style={{
-            fontSize: 9,
+            fontSize: SIZE.xs,
             fontWeight: '500',
             fontFamily: fonts.mono,
             color: colors.mutedHi,
@@ -603,25 +605,25 @@ function ComparePicker({
         ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 11,
+        borderRadius: RADIUS.md,
         paddingVertical: 10,
-        paddingHorizontal: 12,
+        paddingHorizontal: SPACE.md,
       }}
     >
       <Text
         style={{
-          fontSize: 9.5,
+          fontSize: SIZE.xs,
           fontWeight: '800',
           color: accent,
           letterSpacing: 0.76,
           textTransform: 'uppercase',
           fontFamily: fonts.extrabold,
-          marginBottom: 8,
+          marginBottom: SPACE.sm,
         }}
       >
         {label}
       </Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SPACE.xs }}>
         {draws.map((d, i) => {
           const locked = i < lockBefore;
           if (locked) {
@@ -637,8 +639,8 @@ function ComparePicker({
                   backgroundColor: colors.bg,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 8,
-                  paddingVertical: 7,
+                  borderRadius: RADIUS.sm,
+                  paddingVertical: SPACE.sm,
                   paddingHorizontal: 10,
                   opacity: 0.55,
                   alignItems: 'center',
@@ -646,8 +648,8 @@ function ComparePicker({
                   minWidth: 50,
                 }}
               >
-                <Text style={{ fontSize: 13, fontFamily: fonts.regular }}>🔒</Text>
-                <View style={{ height: 7, width: 26, borderRadius: 4, backgroundColor: colors.sub, marginTop: 4 }} />
+                <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.regular }}>🔒</Text>
+                <View style={{ height: 7, width: 26, borderRadius: 4, backgroundColor: colors.sub, marginTop: SPACE.xs }} />
               </Pressable>
             );
           }
@@ -690,7 +692,7 @@ function CompareRow({
   const goodDirection: boolean | null =
     onStatus === 'ok' ? true : preStatus === 'ok' ? false : null;
   const arrow = direction === 'up' ? '↑' : direction === 'down' ? '↓' : '→';
-  const changeColor = goodDirection === true ? '#10b981' : goodDirection === false ? '#ef4444' : colors.mutedHi;
+  const changeColor = goodDirection === true ? C.em : goodDirection === false ? C.red : colors.mutedHi;
 
   return (
     <View
@@ -699,18 +701,18 @@ function CompareRow({
         ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 11,
-        paddingVertical: 11,
-        paddingHorizontal: 13,
+        borderRadius: RADIUS.md,
+        paddingVertical: SPACE.md,
+        paddingHorizontal: SPACE.md,
       }}
     >
       <View
-        style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}
+        style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACE.sm }}
       >
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text
             style={{
-              fontSize: 12.5,
+              fontSize: SIZE.sm,
               fontWeight: '700',
               color: colors.white,
               fontFamily: fonts.bold,
@@ -721,7 +723,7 @@ function CompareRow({
           </Text>
           <Text
             style={{
-              fontSize: 10.5,
+              fontSize: SIZE.xs,
               color: colors.mutedHi,
               marginTop: 1,
               fontFamily: fonts.mono,
@@ -733,7 +735,7 @@ function CompareRow({
         </View>
         <Text
           style={{
-            fontSize: 13,
+            fontSize: SIZE.sm,
             fontWeight: '800',
             color: changeColor,
             fontFamily: fonts.mono,
@@ -743,21 +745,21 @@ function CompareRow({
           {arrow} {Math.abs(pct).toFixed(0)}%
         </Text>
       </View>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
         <View
           style={{
             flex: 1,
             backgroundColor: colors.surface,
             borderWidth: 1,
             borderColor: colors.border,
-            borderRadius: 8,
-            paddingVertical: 7,
-            paddingHorizontal: 9,
+            borderRadius: RADIUS.sm,
+            paddingVertical: SPACE.sm,
+            paddingHorizontal: SPACE.sm,
           }}
         >
           <Text
             style={{
-              fontSize: 9,
+              fontSize: SIZE.xs,
               color: colors.cyan,
               fontWeight: '800',
               letterSpacing: 0.72,
@@ -769,7 +771,7 @@ function CompareRow({
           </Text>
           <Text
             style={{
-              fontSize: 13,
+              fontSize: SIZE.sm,
               fontWeight: '800',
               color: statusColor(preStatus),
               fontFamily: fonts.mono,
@@ -786,14 +788,14 @@ function CompareRow({
             backgroundColor: colors.surface,
             borderWidth: 1,
             borderColor: colors.border,
-            borderRadius: 8,
-            paddingVertical: 7,
-            paddingHorizontal: 9,
+            borderRadius: RADIUS.sm,
+            paddingVertical: SPACE.sm,
+            paddingHorizontal: SPACE.sm,
           }}
         >
           <Text
             style={{
-              fontSize: 9,
+              fontSize: SIZE.xs,
               color: colors.em,
               fontWeight: '800',
               letterSpacing: 0.72,
@@ -805,7 +807,7 @@ function CompareRow({
           </Text>
           <Text
             style={{
-              fontSize: 13,
+              fontSize: SIZE.sm,
               fontWeight: '800',
               color: statusColor(onStatus),
               fontFamily: fonts.mono,
@@ -839,8 +841,8 @@ function InsightCard({ marker, value }: { marker: EnrichedMarker; value: number 
         ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: `${color}55`,
-        borderRadius: 13,
-        paddingVertical: 13,
+        borderRadius: RADIUS.lg,
+        paddingVertical: SPACE.md,
         paddingHorizontal: 14,
       }}
     >
@@ -856,7 +858,7 @@ function InsightCard({ marker, value }: { marker: EnrichedMarker; value: number 
             style={{
               width: 32,
               height: 32,
-              borderRadius: 9,
+              borderRadius: RADIUS.md,
               backgroundColor: `${color}22`,
               borderWidth: 1,
               borderColor: `${color}55`,
@@ -871,7 +873,7 @@ function InsightCard({ marker, value }: { marker: EnrichedMarker; value: number 
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text
             style={{
-              fontSize: 13,
+              fontSize: SIZE.sm,
               fontWeight: '800',
               color: colors.white,
               fontFamily: fonts.extrabold,
@@ -882,7 +884,7 @@ function InsightCard({ marker, value }: { marker: EnrichedMarker; value: number 
           </Text>
           <Text
             style={{
-              fontSize: 10.5,
+              fontSize: SIZE.xs,
               color: colors.mutedHi,
               marginTop: 1,
               fontFamily: fonts.mono,
@@ -897,14 +899,14 @@ function InsightCard({ marker, value }: { marker: EnrichedMarker; value: number 
             backgroundColor: `${color}1a`,
             borderWidth: 1,
             borderColor: `${color}55`,
-            paddingVertical: 3,
-            paddingHorizontal: 8,
+            paddingVertical: SPACE.xs,
+            paddingHorizontal: SPACE.sm,
             borderRadius: 5,
           }}
         >
           <Text
             style={{
-              fontSize: 9.5,
+              fontSize: 9.5, // own geometry: status pill
               color,
               fontWeight: '800',
               letterSpacing: 0.475,
@@ -916,7 +918,7 @@ function InsightCard({ marker, value }: { marker: EnrichedMarker; value: number 
           </Text>
         </View>
       </View>
-      <Text style={{ fontSize: 12, color: colors.text, lineHeight: 18, fontFamily: fonts.regular }}>
+      <Text style={{ fontSize: SIZE.sm, color: colors.text, lineHeight: 18, fontFamily: fonts.regular }}>
         {recommendation}
       </Text>
     </View>
@@ -1021,26 +1023,19 @@ function BloodworkView() {
     { id: 'insights', l: 'Insights' },
   ];
 
-  const kicker = {
-    fontSize: 10,
-    color: colors.mutedHi,
-    fontWeight: '700' as const,
-    fontFamily: fonts.bold,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase' as const,
-  };
+  const kicker = { ...TYPE.kicker, color: colors.mutedHi };
 
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: SPACE.md }}>
       {/* 4-tab strip */}
       <View
         style={{
           flexDirection: 'row',
-          gap: 4,
+          gap: SPACE.xs,
           backgroundColor: colors.card,
           ...CARD_DEPTH,
-          padding: 4,
-          borderRadius: 11,
+          padding: SPACE.xs,
+          borderRadius: RADIUS.md,
           borderWidth: 1,
           borderColor: colors.border,
         }}
@@ -1057,8 +1052,8 @@ function BloodworkView() {
               style={{
                 flex: 1,
                 backgroundColor: active ? colors.em : 'transparent',
-                borderRadius: 8,
-                paddingVertical: 11,
+                borderRadius: RADIUS.sm,
+                paddingVertical: SPACE.md,
                 minHeight: 44,
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -1066,7 +1061,7 @@ function BloodworkView() {
             >
               <Text
                 style={{
-                  fontSize: 11,
+                  fontSize: SIZE.xs,
                   fontWeight: '700',
                   fontFamily: fonts.bold,
                   color: active ? '#000' : colors.mutedHi,
@@ -1081,12 +1076,12 @@ function BloodworkView() {
 
       {/* Your uploads: Upload first, then every draw oldest → newest, one row */}
       {sortedDraws.length > 0 && (
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: SPACE.sm }}>
           <Text style={kicker}>Your uploads</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 6, alignItems: 'stretch', paddingRight: 4 }}
+            contentContainerStyle={{ gap: 6, alignItems: 'stretch', paddingRight: SPACE.xs }}
           >
             <Pressable
               onPress={() => {
@@ -1097,17 +1092,17 @@ function BloodworkView() {
               accessibilityLabel="Upload a lab"
               style={{
                 backgroundColor: colors.em,
-                borderRadius: 10,
-                paddingVertical: 9,
-                paddingHorizontal: 13,
+                borderRadius: RADIUS.md,
+                paddingVertical: SPACE.sm,
+                paddingHorizontal: SPACE.md,
                 minHeight: 44,
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 5,
+                gap: SPACE.xs,
               }}
             >
               <Icon name="plus" size={13} color={onAccent} strokeWidth={2.6} />
-              <Text style={{ fontSize: 11.5, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent }}>Upload</Text>
+              <Text style={{ fontSize: SIZE.xs, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent }}>Upload</Text>
             </Pressable>
             {sortedDraws.map((d, i) => {
               const locked = i < lockBefore;
@@ -1125,17 +1120,17 @@ function BloodworkView() {
                       ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
-                      borderRadius: 10,
-                      paddingVertical: 7,
-                      paddingHorizontal: 11,
+                      borderRadius: RADIUS.md,
+                      paddingVertical: SPACE.sm,
+                      paddingHorizontal: SPACE.md,
                       opacity: 0.55,
                       alignItems: 'center',
                       justifyContent: 'center',
                       minWidth: 56,
                     }}
                   >
-                    <Text style={{ fontSize: 14, fontFamily: fonts.regular }}>🔒</Text>
-                    <View style={{ height: 7, width: 30, borderRadius: 4, backgroundColor: colors.sub, marginTop: 4 }} />
+                    <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.regular }}>🔒</Text>
+                    <View style={{ height: 7, width: 30, borderRadius: 4, backgroundColor: colors.sub, marginTop: SPACE.xs }} />
                   </Pressable>
                 );
               }
@@ -1164,19 +1159,19 @@ function BloodworkView() {
             borderWidth: 1,
             borderColor: colors.border,
             borderStyle: 'dashed',
-            borderRadius: 14,
+            borderRadius: RADIUS.lg,
             paddingTop: 32,
             paddingHorizontal: 18,
             paddingBottom: 32,
             alignItems: 'center',
           }}
         >
-          <View style={{ marginBottom: 12 }}>
+          <View style={{ marginBottom: SPACE.md }}>
             <Mascot pose="idle" size={88} />
           </View>
           <Text
             style={{
-              fontSize: 14,
+              fontSize: SIZE.md,
               fontWeight: '800',
               color: colors.white,
               fontFamily: fonts.extrabold,
@@ -1188,9 +1183,9 @@ function BloodworkView() {
           </Text>
           <Text
             style={{
-              fontSize: 11.5,
+              fontSize: SIZE.xs,
               color: colors.mutedHi,
-              marginTop: 5,
+              marginTop: SPACE.xs,
               fontFamily: fonts.regular,
               lineHeight: 17,
               textAlign: 'center',
@@ -1207,20 +1202,20 @@ function BloodworkView() {
             style={{
               marginTop: 18,
               backgroundColor: colors.em,
-              borderRadius: 11,
-              paddingVertical: 16,
+              borderRadius: RADIUS.md,
+              paddingVertical: SPACE.lg,
               paddingHorizontal: 22,
               minHeight: 52,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 7,
+              gap: SPACE.sm,
             }}
           >
             <Icon name="save" size={15} color="#000" strokeWidth={2.5} />
             <Text
               style={{
-                fontSize: 15,
+                fontSize: SIZE.md,
                 fontWeight: '800',
                 fontFamily: fonts.extrabold,
                 color: '#000',
@@ -1232,7 +1227,7 @@ function BloodworkView() {
           </Pressable>
         </View>
       ) : (
-        <Animated.View key={tab} entering={FadeIn.duration(MOTION.duration.nav)} style={{ gap: 12 }}>
+        <Animated.View key={tab} entering={FadeIn.duration(MOTION.duration.nav)} style={{ gap: SPACE.md }}>
           {/* ── OVERVIEW ─────────────────────────────────────────────── */}
           {tab === 'overview' && (
             <>
@@ -1252,14 +1247,14 @@ function BloodworkView() {
                     backgroundColor: colors.emDim,
                     borderWidth: 1,
                     borderColor: colors.emLine,
-                    borderRadius: 10,
-                    paddingVertical: 8,
+                    borderRadius: RADIUS.md,
+                    paddingVertical: SPACE.sm,
                   }}
                 >
-                  <Text style={{ fontSize: 11, fontFamily: fonts.regular }}>🔒</Text>
+                  <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular }}>🔒</Text>
                   <Text
                     style={{
-                      fontSize: 11.5,
+                      fontSize: SIZE.xs,
                       color: colors.em,
                       fontWeight: '700',
                       fontFamily: fonts.bold,
@@ -1278,9 +1273,9 @@ function BloodworkView() {
                   backgroundColor: colors.cardHi,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 16,
+                  borderRadius: RADIUS.lg,
                   paddingVertical: 14,
-                  paddingHorizontal: 16,
+                  paddingHorizontal: SPACE.lg,
                 }}
               >
                 <View
@@ -1295,11 +1290,11 @@ function BloodworkView() {
                     <Text style={kicker}>Latest Draw</Text>
                     <Text
                       style={{
-                        fontSize: 15,
+                        fontSize: SIZE.md,
                         color: colors.white,
                         fontWeight: '800',
                         fontFamily: fonts.extrabold,
-                        marginTop: 3,
+                        marginTop: SPACE.xs,
                         letterSpacing: -0.225,
                       }}
                     >
@@ -1307,7 +1302,7 @@ function BloodworkView() {
                     </Text>
                     <Text
                       style={{
-                        fontSize: 11,
+                        fontSize: SIZE.xs,
                         color: colors.mutedHi,
                         fontFamily: fonts.mono,
                         marginTop: 1,
@@ -1319,25 +1314,25 @@ function BloodworkView() {
                   <AnimatedNumber
                     value={flagged.length}
                     style={{
-                      fontSize: 30,
+                      fontSize: SIZE.xxl,
                       fontWeight: '800',
-                      color: flagged.length > 0 ? '#ef4444' : colors.em,
+                      color: flagged.length > 0 ? C.red : colors.em,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -1.2,
                     }}
                   />
                 </View>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
-                  <SummaryStat label="In range" count={inRange} color="#10b981" />
+                  <SummaryStat label="In range" count={inRange} color={C.em} />
                   <SummaryStat label="Borderline" count={borderline.length} color="#fbbf24" />
-                  <SummaryStat label="Heads up" count={flagged.length} color="#ef4444" />
+                  <SummaryStat label="Heads up" count={flagged.length} color={C.red} />
                 </View>
               </Animated.View>
 
               {/* Quick actions */}
               <Animated.View
                 entering={FadeInDown.duration(MOTION.duration.base).delay(110)}
-                style={{ flexDirection: 'row', gap: 8 }}
+                style={{ flexDirection: 'row', gap: SPACE.sm }}
               >
                 <ActionTile
                   icon="save"
@@ -1362,8 +1357,8 @@ function BloodworkView() {
               {/* Flagged markers preview */}
               {flagged.length > 0 && (
                 <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(165)}>
-                  <Text style={[kicker, { marginBottom: 8 }]}>Out of range</Text>
-                  <View style={{ gap: 8 }}>
+                  <Text style={[kicker, { marginBottom: SPACE.sm }]}>Out of range</Text>
+                  <View style={{ gap: SPACE.sm }}>
                     {flagged.slice(0, 4).map(({ marker, value }) => (
                       <FlaggedMarkerCard key={marker.id} marker={marker} value={value} />
                     ))}
@@ -1378,17 +1373,17 @@ function BloodworkView() {
                   backgroundColor: colors.emDim,
                   borderWidth: 1,
                   borderColor: colors.emLine,
-                  borderRadius: 14,
+                  borderRadius: RADIUS.lg,
                   paddingVertical: 14,
                   paddingHorizontal: 14,
                 }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 9 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: SPACE.sm }}>
                   <View
                     style={{
                       width: 32,
                       height: 32,
-                      borderRadius: 9,
+                      borderRadius: RADIUS.md,
                       backgroundColor: colors.emDim,
                       borderWidth: 1,
                       borderColor: colors.emLine,
@@ -1401,7 +1396,7 @@ function BloodworkView() {
                   <View style={{ flex: 1 }}>
                     <Text
                       style={{
-                        fontSize: 13,
+                        fontSize: SIZE.sm,
                         fontWeight: '800',
                         color: colors.white,
                         fontFamily: fonts.extrabold,
@@ -1412,7 +1407,7 @@ function BloodworkView() {
                     </Text>
                     <Text
                       style={{
-                        fontSize: 10.5,
+                        fontSize: SIZE.xs,
                         color: colors.mutedHi,
                         marginTop: 1,
                         fontFamily: fonts.regular,
@@ -1430,8 +1425,8 @@ function BloodworkView() {
                   style={{
                     borderWidth: 1,
                     borderColor: colors.emLine,
-                    borderRadius: 9,
-                    paddingVertical: 12,
+                    borderRadius: RADIUS.md,
+                    paddingVertical: SPACE.md,
                     minHeight: 44,
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -1439,7 +1434,7 @@ function BloodworkView() {
                 >
                   <Text
                     style={{
-                      fontSize: 11.5,
+                      fontSize: SIZE.xs,
                       fontWeight: '800',
                       fontFamily: fonts.extrabold,
                       color: colors.em,
@@ -1472,7 +1467,7 @@ function BloodworkView() {
                       ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
-                      borderRadius: 14,
+                      borderRadius: RADIUS.lg,
                       overflow: 'hidden',
                     }}
                   >
@@ -1480,8 +1475,8 @@ function BloodworkView() {
                       style={{
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 11,
-                        paddingVertical: 12,
+                        gap: SPACE.md,
+                        paddingVertical: SPACE.md,
                         paddingHorizontal: 14,
                         borderBottomWidth: 1,
                         borderBottomColor: colors.sub,
@@ -1491,7 +1486,7 @@ function BloodworkView() {
                         style={{
                           width: 34,
                           height: 34,
-                          borderRadius: 10,
+                          borderRadius: RADIUS.md,
                           backgroundColor: `${panel.color}22`,
                           borderWidth: 1,
                           borderColor: `${panel.color}55`,
@@ -1505,7 +1500,7 @@ function BloodworkView() {
                       <View style={{ flex: 1 }}>
                         <Text
                           style={{
-                            fontSize: 13.5,
+                            fontSize: SIZE.sm,
                             fontWeight: '800',
                             color: colors.white,
                             fontFamily: fonts.extrabold,
@@ -1516,7 +1511,7 @@ function BloodworkView() {
                         </Text>
                         <Text
                           style={{
-                            fontSize: 10.5,
+                            fontSize: SIZE.xs,
                             color: colors.mutedHi,
                             marginTop: 1,
                             fontFamily: fonts.regular,
@@ -1528,18 +1523,18 @@ function BloodworkView() {
                       {flaggedInPanel > 0 && (
                         <View
                           style={{
-                            backgroundColor: 'rgba(239,68,68,0.12)',
+                            backgroundColor: C.redDim,
                             borderWidth: 1,
                             borderColor: 'rgba(239,68,68,0.32)',
-                            paddingVertical: 3,
-                            paddingHorizontal: 8,
+                            paddingVertical: SPACE.xs,
+                            paddingHorizontal: SPACE.sm,
                             borderRadius: 5,
                           }}
                         >
                           <Text
                             style={{
-                              fontSize: 10,
-                              color: '#ef4444',
+                              fontSize: 10, // own geometry: status pill
+                              color: C.red,
                               fontWeight: '800',
                               fontFamily: fonts.extrabold,
                               letterSpacing: 0.5,
@@ -1580,8 +1575,8 @@ function BloodworkView() {
 
           {/* ── COMPARE ─────────────────────────────────────────────── */}
           {tab === 'compare' && (
-            <View style={{ gap: 11 }}>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ gap: SPACE.md }}>
+              <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                 <ComparePicker
                   label="Pre-cycle"
                   value={comparePre}
@@ -1603,7 +1598,7 @@ function BloodworkView() {
               </View>
 
               <Text style={kicker}>Priority markers</Text>
-              <View style={{ gap: 7 }}>
+              <View style={{ gap: SPACE.sm }}>
                 {ALL_MARKERS.filter((m) => m.priority).map((m) => (
                   <CompareRow
                     key={m.id}
@@ -1613,8 +1608,8 @@ function BloodworkView() {
                   />
                 ))}
               </View>
-              <Text style={[kicker, { marginTop: 4 }]}>All other markers</Text>
-              <View style={{ gap: 7 }}>
+              <Text style={[kicker, { marginTop: SPACE.xs }]}>All other markers</Text>
+              <View style={{ gap: SPACE.sm }}>
                 {ALL_MARKERS.filter((m) => !m.priority).map((m) => {
                   const pre = readVal(comparePre, m.id);
                   const on = readVal(compareOn, m.id);
@@ -1638,17 +1633,17 @@ function BloodworkView() {
                   ...CARD_DEPTH,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 14,
+                  borderRadius: RADIUS.lg,
                   paddingVertical: 14,
                   paddingHorizontal: 14,
                   marginTop: 6,
                 }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: 10 }}>
                   <Icon name="dna" size={16} color={colors.em} />
                   <Text
                     style={{
-                      fontSize: 13,
+                      fontSize: SIZE.sm,
                       fontWeight: '800',
                       color: colors.white,
                       fontFamily: fonts.extrabold,
@@ -1660,7 +1655,7 @@ function BloodworkView() {
                 </View>
                 <Text
                   style={{
-                    fontSize: 11.5,
+                    fontSize: SIZE.xs,
                     color: colors.mutedHi,
                     fontFamily: fonts.regular,
                     lineHeight: 17,
@@ -1680,13 +1675,13 @@ function BloodworkView() {
                       style={{
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 9,
-                        paddingVertical: 9,
-                        paddingHorizontal: 11,
+                        gap: SPACE.sm,
+                        paddingVertical: SPACE.sm,
+                        paddingHorizontal: SPACE.md,
                         backgroundColor: colors.surface,
                         borderWidth: 1,
                         borderColor: colors.border,
-                        borderRadius: 9,
+                        borderRadius: RADIUS.md,
                       }}
                     >
                       <View
@@ -1695,7 +1690,7 @@ function BloodworkView() {
                       <View style={{ flex: 1 }}>
                         <Text
                           style={{
-                            fontSize: 12,
+                            fontSize: SIZE.sm,
                             fontWeight: '700',
                             color: colors.white,
                             fontFamily: fonts.bold,
@@ -1706,7 +1701,7 @@ function BloodworkView() {
                         </Text>
                         <Text
                           style={{
-                            fontSize: 10,
+                            fontSize: SIZE.xs,
                             color: colors.mutedHi,
                             marginTop: 1,
                             fontFamily: fonts.regular,
@@ -1757,13 +1752,17 @@ export default function LabsScreen() {
   const [tab, setTab] = useState<'bloodwork' | 'serum'>('bloodwork');
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // Obsidian backdrop sits over it, outside the ScrollView, so it never scrolls or re-renders with it.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 16,
+          paddingHorizontal: SPACE.lg,
+          paddingTop: SPACE.lg,
           paddingBottom: 138,
-          gap: 12,
+          gap: SPACE.md,
         }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -1783,5 +1782,6 @@ export default function LabsScreen() {
         {tab === 'bloodwork' ? <BloodworkView /> : <SerumLevelsView />}
       </ScrollView>
     </SafeAreaView>
+    </View>
   );
 }
