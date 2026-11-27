@@ -11,7 +11,7 @@ import { Icon } from '../Icon';
 import { capColor } from '../VialGlyph';
 import { useTheme } from '../../lib/ThemeContext';
 import { useDepth } from '../../lib/depth';
-import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { dosesLeft, type Vial } from '../../lib/vials';
 import type { Protocol } from '../../lib/AppDataContext';
@@ -31,7 +31,7 @@ import {
   type DayState,
 } from '../../lib/stackStats';
 
-const PAD = 16;
+const PAD = SPACE.lg;
 const CELL = 16;
 const CELL_GAP = 5;
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -74,8 +74,8 @@ function Stat({
 }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flex: 1, minWidth: 0, paddingVertical: 12, paddingLeft: first ? PAD : 12, paddingRight: 8, gap: 5, borderLeftWidth: first ? 0 : 1, borderLeftColor: colors.border }}>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.kicker, fontSize: 11, color: colors.mutedHi }}>
+    <View style={{ flex: 1, minWidth: 0, paddingVertical: SPACE.md, paddingLeft: first ? PAD : SPACE.md, paddingRight: SPACE.sm, gap: SPACE.xs, borderLeftWidth: first ? 0 : 1, borderLeftColor: colors.border }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.kicker, color: colors.mutedHi }}>
         {label}
       </Text>
       <Text
@@ -111,15 +111,15 @@ export function StacksSummary({ protocols, doses, next }: { protocols: Protocol[
   );
   const sched = useMemo(() => adherence(protocols, doses, today), [protocols, doses, today]);
   return (
-    <View style={[{ flexDirection: 'row', borderWidth: 1, borderRadius: 16 }, depth.card]}>
-      <Stat first label="Adherence" value={pct(sched)} unit={sched == null ? undefined : '%'} sub="Last 28 days" size={22} />
-      <Stat label="This week" value={`${week.logged}`} unit={`/${week.due}`} sub="Doses logged" size={22} />
+    <View style={[{ flexDirection: 'row', borderWidth: 1, borderRadius: RADIUS.lg }, depth.card]}>
+      <Stat first label="Adherence" value={pct(sched)} unit={sched == null ? undefined : '%'} sub="Last 28 days" size={SIZE.xl} />
+      <Stat label="This week" value={`${week.logged}`} unit={`/${week.due}`} sub="Doses logged" size={SIZE.xl} />
       <Stat
         label="Next"
         value={next ? shortDay(next.day, today) : '—'}
         sub={next ? next.compound : 'Nothing due'}
         subColor={next ? colors.em : undefined}
-        size={22}
+        size={SIZE.xl}
       />
     </View>
   );
@@ -142,20 +142,20 @@ export function RestockLine({ item, onPress }: { item: { compound: string; left:
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
-        paddingVertical: 11,
-        paddingHorizontal: 14,
-        borderRadius: 12,
+        gap: SPACE.md,
+        paddingVertical: SPACE.md,
+        paddingHorizontal: SPACE.lg,
+        borderRadius: RADIUS.md,
         borderWidth: 1,
         borderColor: item.status === 'red' ? colors.redLine : colors.amberLine,
         backgroundColor: item.status === 'red' ? colors.redDim : colors.amberDim,
       }}
     >
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tone }} />
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ flex: 1, fontSize: 12.5, lineHeight: 17, fontFamily: fonts.regular, color: colors.text }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ flex: 1, fontSize: SIZE.sm, lineHeight: 17, fontFamily: fonts.regular, color: colors.text }}>
         <Text style={{ fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>{item.compound}</Text> · {msg}
       </Text>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: tone }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: tone }}>
         Vials
       </Text>
       <Icon name="chevR" size={11} color={tone} />
@@ -167,7 +167,7 @@ export function RestockLine({ item, onPress }: { item: { compound: string; left:
 export function SectionRow({ label, count }: { label: string; count?: string }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 2, marginTop: 6 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 2, marginTop: SPACE.sm }}>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi }}>{label}</Text>
       {count ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, color: colors.muted }}>{count}</Text> : null}
     </View>
@@ -202,14 +202,14 @@ function WeekHeader() {
   const { colors } = useTheme();
   const todayIdx = weekKeys().indexOf(localDateStr());
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: PAD, paddingTop: 11, paddingBottom: 7 }}>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, fontSize: 11, color: colors.muted, flex: 1 }}>This week</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: PAD, paddingTop: SPACE.md, paddingBottom: SPACE.sm }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.muted, flex: 1 }}>This week</Text>
       <View style={{ flexDirection: 'row', gap: CELL_GAP }}>
         {DAY_LETTERS.map((l, i) => (
           <Text
             key={i}
             maxFontSizeMultiplier={1}
-            style={{ width: CELL, textAlign: 'center', fontSize: 11, fontFamily: fonts.bold, fontWeight: '700', color: i === todayIdx ? colors.white : colors.muted }}
+            style={{ width: CELL, textAlign: 'center', fontSize: SIZE.xs, fontFamily: fonts.bold, fontWeight: '700', color: i === todayIdx ? colors.white : colors.muted }}
           >
             {l}
           </Text>
@@ -263,14 +263,14 @@ export function StackCard({
   const lastTime = last ? clock(last.time) : '';
 
   return (
-    <View style={[{ borderWidth: 1, borderRadius: 16, overflow: 'hidden' }, depth.card]}>
+    <View style={[{ borderWidth: 1, borderRadius: RADIUS.lg, overflow: 'hidden' }, depth.card]}>
       {/* Head: the whole top is the "open" target; ⋯ holds the rest */}
       <Pressable onPress={onOpen} feel="dim" accessibilityRole="button" accessibilityLabel={`Edit ${protocol.name}`}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', paddingTop: 14, paddingLeft: PAD, paddingRight: 6 }}>
-          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', paddingTop: SPACE.lg, paddingLeft: PAD, paddingRight: SPACE.sm }}>
+          <View style={{ flex: 1, minWidth: 0, gap: SPACE.xs }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
               <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: color }} />
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flexShrink: 1, fontSize: 17, lineHeight: 22, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.35 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flexShrink: 1, fontSize: SIZE.lg, lineHeight: 22, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.35 }}>
                 {protocol.name}
               </Text>
             </View>
@@ -292,9 +292,9 @@ export function StackCard({
 
       {/* Cycle: a timeline with a tick per week, or a quiet prompt to set one */}
       {cyc ? (
-        <Pressable onPress={onCycle} feel="dim" accessibilityRole="button" accessibilityLabel="Edit cycle" style={{ paddingHorizontal: PAD, paddingTop: 14, paddingBottom: 14, gap: 8 }}>
+        <Pressable onPress={onCycle} feel="dim" accessibilityRole="button" accessibilityLabel="Edit cycle" style={{ paddingHorizontal: PAD, paddingTop: SPACE.lg, paddingBottom: SPACE.lg, gap: SPACE.sm }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...NUM, fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...NUM, fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>
               {cyc.done ? 'Cycle complete' : `Week ${cyc.week}`}
               {!cyc.done && <Text style={{ fontFamily: fonts.medium, fontWeight: '500', color: colors.mutedHi }}> of {cyc.weeks}</Text>}
             </Text>
@@ -314,11 +314,11 @@ export function StackCard({
             )}
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, fontSize: 11, color: colors.muted }}>{dateLabel(cyc.start)}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, color: colors.muted }}>{dateLabel(cyc.start)}</Text>
             {cyc.offFrom && (
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, fontSize: 11, color: colors.muted }}>Off weeks from {dateLabel(cyc.offFrom)}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, color: colors.muted }}>Off weeks from {dateLabel(cyc.offFrom)}</Text>
             )}
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, fontSize: 11, color: colors.muted }}>{dateLabel(cyc.end)}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, color: colors.muted }}>{dateLabel(cyc.end)}</Text>
           </View>
         </Pressable>
       ) : (
@@ -327,17 +327,18 @@ export function StackCard({
           feel="dim"
           accessibilityRole="button"
           accessibilityLabel="Set a cycle length"
-          style={{ marginHorizontal: PAD, marginVertical: 14, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderHi, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}
+          style={{ marginHorizontal: PAD, marginVertical: SPACE.lg, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderHi, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.md }}
         >
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, fontFamily: fonts.regular, color: colors.mutedHi }}>Not tracked as a cycle</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>Set a length</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.mutedHi }}>Not tracked as a cycle</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>Set a length</Text>
             <Icon name="chevR" size={11} color={colors.text} />
           </View>
         </Pressable>
       )}
 
       {/* Numbers */}
+      {/* own geometry: three stat cells share the row, so their 16 px values stay */}
       <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.border }}>
         <Stat first label="Adherence" value={pct(sched)} unit={sched == null ? undefined : '%'} sub="28 days" size={16} />
         <Stat label="This week" value={`${week.logged}`} unit={`/${week.due}`} sub="logged" size={16} />
@@ -353,13 +354,13 @@ export function StackCard({
             const hasVial = vials.some((v) => v.compound.toLowerCase().trim() === it.compound.toLowerCase().trim());
             const warn = low.find((l) => l.compound.toLowerCase().trim() === it.compound.toLowerCase().trim());
             return (
-              <View key={`${it.compound}-${j}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: PAD, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border }}>
+              <View key={`${it.compound}-${j}`} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingHorizontal: PAD, paddingVertical: SPACE.md, borderTopWidth: 1, borderTopColor: colors.border }}>
                 <View style={{ width: 3, height: 30, borderRadius: 2, backgroundColor: capColor(it.compound) }} />
-                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowTitle, fontSize: 13.5, color: colors.white }}>
+                <View style={{ flex: 1, minWidth: 0, gap: SPACE.xs }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.white }}>
                     {it.compound}
                   </Text>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowSub, fontSize: 11, color: colors.mutedHi }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowSub, color: colors.mutedHi }}>
                     {freqLabel(it.freq)}
                     {hasVial ? (
                       <Text style={{ color: warn ? (warn.status === 'red' ? colors.red : colors.amber) : colors.mutedHi }}>
@@ -381,9 +382,9 @@ export function StackCard({
       )}
 
       {sites.length > 0 && (
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, paddingHorizontal: PAD, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface }}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, fontSize: 11, color: colors.muted }}>Last sites</Text>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ flex: 1, fontSize: 12, lineHeight: 16, fontFamily: fonts.regular, color: colors.text }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm, paddingHorizontal: PAD, paddingVertical: SPACE.md, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.muted }}>Last sites</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ flex: 1, fontSize: SIZE.sm, lineHeight: 16, fontFamily: fonts.regular, color: colors.text }}>
             {sites.join(', ')}
           </Text>
         </View>
@@ -402,15 +403,15 @@ export function TemplateRow({ t, first, onPress }: { t: ProtocolTemplate; first?
       feel="dim"
       accessibilityRole="button"
       accessibilityLabel={`Template: ${t.name}`}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border }}
     >
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowTitle, fontSize: 13.5, color: colors.white }}>{t.name}</Text>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ fontSize: 11.5, lineHeight: 15, fontFamily: fonts.regular, color: colors.mutedHi }}>{t.desc}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.white }}>{t.name}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ fontSize: SIZE.xs, lineHeight: 15, fontFamily: fonts.regular, color: colors.mutedHi }}>{t.desc}</Text>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 2 }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, fontSize: 11, color: colors.muted }}>{t.weeks ? `${t.weeks} wk` : 'Ongoing'}</Text>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, fontSize: 11, color: colors.muted }}>{n} compound{n === 1 ? '' : 's'}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, color: colors.muted }}>{t.weeks ? `${t.weeks} wk` : 'Ongoing'}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, color: colors.muted }}>{n} compound{n === 1 ? '' : 's'}</Text>
       </View>
       <Icon name="chevR" size={13} color={colors.muted} />
     </Pressable>
@@ -420,7 +421,7 @@ export function TemplateRow({ t, first, onPress }: { t: ProtocolTemplate; first?
 export function TemplateList({ templates, onPick }: { templates: ProtocolTemplate[]; onPick: (t: ProtocolTemplate) => void }) {
   const depth = useDepth();
   return (
-    <View style={[{ borderWidth: 1, borderRadius: 14, overflow: 'hidden' }, depth.card]}>
+    <View style={[{ borderWidth: 1, borderRadius: RADIUS.lg, overflow: 'hidden' }, depth.card]}>
       {templates.map((t, i) => (
         <TemplateRow key={t.id} t={t} first={i === 0} onPress={() => onPick(t)} />
       ))}

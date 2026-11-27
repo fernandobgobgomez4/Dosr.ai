@@ -7,7 +7,7 @@ import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { ROUTE_DIFF, routeInfo } from '../../lib/routeInfo';
@@ -23,7 +23,7 @@ export function RouteNote({ compound }: { compound: string }) {
   if (!info) return null;
 
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: SPACE.sm }}>
       <Pressable
         onPress={() => {
           haptic('light');
@@ -33,27 +33,28 @@ export function RouteNote({ compound }: { compound: string }) {
         accessibilityState={{ expanded: open }}
         accessibilityLabel={`${info.chip}. ${open ? 'Hide' : 'Show'} the difference`}
         hitSlop={6}
-        style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.emLine, backgroundColor: colors.emDim, borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4 }}
+        style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.emLine, backgroundColor: colors.emDim, borderRadius: RADIUS.pill, paddingHorizontal: 10, paddingVertical: SPACE.xs }}
       >
         <Icon name="droplet" size={11} color={colors.em} />
+        {/* own geometry: the route pill keeps its label size */}
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5, fontFamily: fonts.bold, color: colors.em }}>{info.chip}</Text>
         <Icon name={open ? 'chevU' : 'chevD'} size={10} color={colors.em} />
       </Pressable>
 
       {open && (
-        <View style={{ gap: 10, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10 }}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, fontSize: 13, color: colors.text }}>{info.line}</Text>
+        <View style={{ gap: SPACE.md, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: SPACE.md }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, color: colors.text }}>{info.line}</Text>
           <View style={{ gap: 6 }}>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
               <View style={{ width: 56 }} />
-              <Text style={{ flex: 1, fontSize: 10.5, fontFamily: fonts.bold, color: colors.mutedHi, letterSpacing: 0.4 }}>UNDER THE SKIN</Text>
-              <Text style={{ flex: 1, fontSize: 10.5, fontFamily: fonts.bold, color: colors.mutedHi, letterSpacing: 0.4 }}>INTO THE MUSCLE</Text>
+              <Text style={{ flex: 1, fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.mutedHi, letterSpacing: 0.4 }}>UNDER THE SKIN</Text>
+              <Text style={{ flex: 1, fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.mutedHi, letterSpacing: 0.4 }}>INTO THE MUSCLE</Text>
             </View>
             {ROUTE_DIFF.map((r) => (
-              <View key={r.title} style={{ flexDirection: 'row', gap: 8 }}>
-                <Text style={{ width: 56, fontSize: 11.5, fontFamily: fonts.bold, color: colors.white }}>{r.title}</Text>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: 11.5, lineHeight: 16, fontFamily: fonts.regular, color: info.kind === 'IM' ? colors.mutedHi : colors.text }}>{r.skin}</Text>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: 11.5, lineHeight: 16, fontFamily: fonts.regular, color: info.kind === 'SubQ' ? colors.mutedHi : colors.text }}>{r.muscle}</Text>
+              <View key={r.title} style={{ flexDirection: 'row', gap: SPACE.sm }}>
+                <Text style={{ width: 56, fontSize: 11.5 /* own geometry: the fixed 56 px name column */, fontFamily: fonts.bold, color: colors.white }}>{r.title}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.xs, lineHeight: 16, fontFamily: fonts.regular, color: info.kind === 'IM' ? colors.mutedHi : colors.text }}>{r.skin}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.xs, lineHeight: 16, fontFamily: fonts.regular, color: info.kind === 'SubQ' ? colors.mutedHi : colors.text }}>{r.muscle}</Text>
               </View>
             ))}
           </View>
@@ -65,9 +66,9 @@ export function RouteNote({ compound }: { compound: string }) {
                 router.push({ pathname: '/learn/[id]', params: { id } } as never);
               }}
               accessibilityRole="button"
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}
             >
-              <Text style={{ flex: 1, fontSize: 12.5, fontFamily: fonts.bold, color: colors.em }}>{LESSON_TITLE[id]}</Text>
+              <Text style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.em }}>{LESSON_TITLE[id]}</Text>
               <Icon name="chevR" size={12} color={colors.em} />
             </Pressable>
           ))}

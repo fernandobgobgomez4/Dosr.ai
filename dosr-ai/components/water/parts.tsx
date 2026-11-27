@@ -6,7 +6,7 @@ import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
-import { fonts, TYPE, waterColor } from '../../lib/theme';
+import { C, fonts, RADIUS, SIZE, SPACE, TYPE, waterColor } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { type WaterButtonKind } from '../../lib/water';
 
@@ -23,11 +23,11 @@ export function Header({
 }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingTop: 10, paddingBottom: 8 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: SPACE.sm }}>
       <RoundButton icon="chevL" label="Go back" onPress={onBack} />
       <View style={{ alignItems: 'center' }}>
-        <Text style={{ fontSize: 20, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.5 }}>{title}</Text>
-        {sub ? <Text style={{ fontSize: 11, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{sub}</Text> : null}
+        <Text style={{ fontSize: SIZE.xl, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.5 }}>{title}</Text>
+        {sub ? <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{sub}</Text> : null}
       </View>
       {right ?? <View style={{ width: 36 }} />}
     </View>
@@ -53,7 +53,7 @@ export function RoundButton({
       style={{
         width: 36,
         height: 36,
-        borderRadius: 10,
+        borderRadius: RADIUS.md,
         backgroundColor: colors.sub,
         borderWidth: 1,
         borderColor: colors.border,
@@ -94,17 +94,17 @@ export function Row({ title, sub, children }: { title: string; sub?: string; chi
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: 12,
+        gap: SPACE.md,
         minHeight: 54,
-        paddingVertical: 8,
-        paddingHorizontal: 14,
-        borderRadius: 11,
+        paddingVertical: SPACE.sm,
+        paddingHorizontal: SPACE.lg,
+        borderRadius: RADIUS.md,
         backgroundColor: colors.surface,
       }}
     >
       <View style={{ flex: 1, gap: 1 }}>
         <Text style={{ ...TYPE.rowTitle, color: colors.white }}>{title}</Text>
-        {sub ? <Text style={{ fontSize: 11.5, fontFamily: fonts.regular, color: colors.mutedHi }}>{sub}</Text> : null}
+        {sub ? <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi }}>{sub}</Text> : null}
       </View>
       {children}
     </View>
@@ -137,9 +137,9 @@ export function Segment<T extends string>({
             }}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
-            style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 8, backgroundColor: on ? color ?? waterColor() : 'transparent' }}
+            style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: RADIUS.sm, backgroundColor: on ? color ?? waterColor() : 'transparent' }}
           >
-            <Text style={{ fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: on ? '#070709' : colors.mutedHi }}>{o.label}</Text>
+            <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: on ? C.bg : colors.mutedHi }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -158,15 +158,17 @@ export function Stepper({ value, onMinus, onPlus }: { value: string; onMinus: ()
       accessibilityRole="button"
       accessibilityLabel={label === '−' ? 'Less' : 'More'}
       hitSlop={4}
+      // own geometry: a fixed 32 px stepper button; its #23232b edge has no exact token, so the line stays as is
       style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: colors.card, borderWidth: 1, borderColor: '#23232b', alignItems: 'center', justifyContent: 'center' }}
     >
+      {/* own geometry: the sign sits in a fixed 32 px button */}
       <Text style={{ fontSize: 16, fontFamily: fonts.bold, color: colors.white }}>{label}</Text>
     </Pressable>
   );
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       {btn('−', onMinus)}
-      <Text style={{ fontFamily: fonts.mono, fontSize: 14, color: waterColor(), minWidth: 58, textAlign: 'center' }}>{value}</Text>
+      <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.md, color: waterColor(), minWidth: 58, textAlign: 'center' }}>{value}</Text>
       {btn('+', onPlus)}
     </View>
   );

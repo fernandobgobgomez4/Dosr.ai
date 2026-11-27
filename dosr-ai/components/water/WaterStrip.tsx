@@ -8,7 +8,7 @@ import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
-import { fonts, waterColor } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, waterColor } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { dayFraction, fmt, toUnit, useWater } from '../../lib/water';
 
@@ -32,25 +32,25 @@ export function WaterStrip() {
         ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 13,
-        paddingVertical: 12,
-        paddingHorizontal: 14,
-        gap: 10,
+        borderRadius: RADIUS.lg,
+        paddingVertical: SPACE.md,
+        paddingHorizontal: SPACE.lg,
+        gap: SPACE.md,
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View>
-          <Text style={{ fontSize: 12.5, color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>Water</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5, marginTop: 2 }}>
-            <Text style={{ fontSize: 22, fontFamily: fonts.bold, fontWeight: '700', color: waterColor(), letterSpacing: -0.8 }}>
+          <Text style={{ fontSize: SIZE.sm, color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>Water</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs, marginTop: 2 }}>
+            <Text style={{ fontSize: SIZE.xl, fontFamily: fonts.bold, fontWeight: '700', color: waterColor(), letterSpacing: -0.8 }}>
               {toUnit(totalOz, plan.units).toLocaleString()}
             </Text>
-            <Text style={{ fontSize: 12, fontFamily: fonts.mono, color: colors.mutedHi }}>/ {fmt(goalOz, plan.units)}</Text>
+            <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>/ {fmt(goalOz, plan.units)}</Text>
           </View>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
           {behindOz >= 8 && totalOz < goalOz && (
-            <Text style={{ fontSize: 11.5, fontFamily: fonts.bold, color: colors.text }}>{fmt(behindOz, plan.units)} behind</Text>
+            <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.text }}>{fmt(behindOz, plan.units)} behind</Text>
           )}
           <Icon name="chevR" size={15} color={colors.muted} strokeWidth={2.2} />
         </View>
@@ -63,7 +63,7 @@ export function WaterStrip() {
           <View style={{ position: 'absolute', left: `${pace * 100}%`, top: 0, bottom: 0, width: 3, marginLeft: -1.5, borderRadius: 2, backgroundColor: colors.white }} />
         )}
       </View>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
         {quick.map((b) => (
           <Pressable
             key={b.id}
@@ -73,9 +73,9 @@ export function WaterStrip() {
             }}
             accessibilityRole="button"
             accessibilityLabel={`Log ${b.label}, ${fmt(b.oz, plan.units)}`}
-            style={{ flex: 1, height: 40, borderRadius: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+            style={{ flex: 1, height: 40, borderRadius: RADIUS.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: waterColor() }}>+{fmt(b.oz, plan.units)}</Text>
+            <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: waterColor() }}>+{fmt(b.oz, plan.units)}</Text>
           </Pressable>
         ))}
       </View>

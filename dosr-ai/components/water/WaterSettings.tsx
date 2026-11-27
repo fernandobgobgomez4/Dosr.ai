@@ -12,6 +12,7 @@ import { TimePickerField } from '../TimePickerField';
 import { Vessel } from './parts';
 import { A, BOLD, Btn, Chip, MONO, Row, Seg, Stepper, useKit } from '../nutrition/kit';
 import { haptic } from '../../lib/haptics';
+import { RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { requestNotificationPermission } from '../../lib/notifications';
 import {
   DEFAULT_BED,
@@ -59,32 +60,33 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
 
   const label = (text: string, right?: string) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-      <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{text}</Text>
-      {right ? <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{right}</Text> : null}
+      <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{text}</Text>
+      {right ? <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{right}</Text> : null}
     </View>
   );
   const timePill = (text: string, which: Edit) => (
     <Pressable
       onPress={() => setEdit(edit === which ? null : which)}
       accessibilityRole="button"
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 36, paddingHorizontal: 12, borderRadius: 10, backgroundColor: k.card, borderWidth: 2, borderColor: edit === which ? k.accent : k.line }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, height: 36, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: k.card, borderWidth: 2, borderColor: edit === which ? k.accent : k.line }}
     >
+      {/* own geometry: the time sits in a fixed 36 px pill */}
       <Text style={{ fontSize: 12.5, ...MONO, color: k.white }}>{text}</Text>
       <Icon name="chevD" size={11} color={A.muted} strokeWidth={3} />
     </Pressable>
   );
   const rangeEditor = (from: string, to: string | undefined, onFrom: (v: string) => void, onTo: (v: string) => void, hint: string) => (
-    <View style={{ gap: 8, padding: 12, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: k.accent }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+    <View style={{ gap: SPACE.sm, padding: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.accent }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
         <View style={{ flex: 1 }}>
           <TimePickerField value={from} onChange={onFrom} />
         </View>
-        <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>to</Text>
+        <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>to</Text>
         <View style={{ flex: 1 }}>
           <TimePickerField value={to ?? from} onChange={onTo} />
         </View>
       </View>
-      <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>{hint}</Text>
+      <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>{hint}</Text>
     </View>
   );
 
@@ -92,19 +94,19 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
   const food = foodWaterOz(base);
 
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: SPACE.lg }}>
       {/* Daily goal */}
-      <View style={{ gap: 8 }}>
+      <View style={{ gap: SPACE.sm }}>
         {label('Daily goal')}
-        <View style={{ gap: 10, padding: 14, borderRadius: 16, backgroundColor: k.tile }}>
+        <View style={{ gap: SPACE.md, padding: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ fontSize: 28, ...MONO, color: A.water, letterSpacing: -0.8 }}>
+            <Text style={{ fontSize: SIZE.xxl, ...MONO, color: A.water, letterSpacing: -0.8 }}>
               {toUnit(goalTraining, u)}
-              <Text style={{ fontSize: 13, color: A.muted, ...BOLD }}> {u} · training days</Text>
+              <Text style={{ fontSize: SIZE.sm, color: A.muted, ...BOLD }}> {u} · training days</Text>
             </Text>
-            <Text style={{ fontSize: 16, ...MONO, color: k.white }}>
+            <Text style={{ fontSize: SIZE.md, ...MONO, color: k.white }}>
               {toUnit(goalRest, u)}
-              <Text style={{ fontSize: 11, color: A.muted, ...BOLD }}> rest</Text>
+              <Text style={{ fontSize: SIZE.xs, color: A.muted, ...BOLD }}> rest</Text>
             </Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -112,13 +114,13 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
             <Chip label="I'll set it" on={manual} height={38} onPress={() => setPlan((p) => ({ ...p, goalMode: 'manual', manualOz: p.manualOz || goalTraining, restOz: p.restOz ?? goalRest }))} />
           </View>
           {manual ? (
-            <View style={{ gap: 8 }}>
+            <View style={{ gap: SPACE.sm }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>Training days</Text>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>Training days</Text>
                 <Stepper value={fmt(plan.manualOz, u)} color={A.water} size={30} minWidth={64} onMinus={() => setPlan((p) => ({ ...p, manualOz: Math.max(16, p.manualOz - 4) }))} onPlus={() => setPlan((p) => ({ ...p, manualOz: Math.min(256, p.manualOz + 4) }))} />
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>Rest days</Text>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>Rest days</Text>
                 <Stepper
                   value={fmt(plan.restOz ?? plan.manualOz, u)}
                   color={A.water}
@@ -130,7 +132,7 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
               </View>
             </View>
           ) : (
-            <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted, lineHeight: 16 }}>
+            <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted, lineHeight: 16 }}>
               {auto.weightLb ? `${auto.weightLb} lb × ½ oz = ${base}` : `No weight on file, so ${base} oz to start`} · +{TRAINING_BONUS_OZ} on training days · about {food} more comes from food (est.). Recalculates when your weight or schedule changes.
             </Text>
           )}
@@ -143,16 +145,16 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
       </Row>
 
       {/* Log buttons */}
-      <View style={{ gap: 8 }}>
+      <View style={{ gap: SPACE.sm }}>
         {label('Your log buttons', 'reorder · first = main')}
         {plan.buttons.map((b, i) => (
           <Row
             key={b.id}
             titleNode={
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                 <Vessel kind={b.kind} size={24} />
-                <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>{b.label}</Text>
-                {i === 0 && <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>main</Text>}
+                <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>{b.label}</Text>
+                {i === 0 && <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>main</Text>}
               </View>
             }
           >
@@ -184,15 +186,15 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
           <Pressable
             onPress={() => setPlan((p) => ({ ...p, buttons: [...p.buttons, { id: `c${Date.now()}`, label: 'Custom', kind: 'custom', oz: 16 }] }))}
             accessibilityRole="button"
-            style={{ height: 44, borderRadius: 14, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}
+            style={{ height: 44, borderRadius: RADIUS.lg, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>+ Add a size</Text>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>+ Add a size</Text>
           </Pressable>
         )}
       </View>
 
       {/* Your day: sets the pace line */}
-      <View style={{ gap: 8 }}>
+      <View style={{ gap: SPACE.sm }}>
         {label('Your day · sets the pace line')}
         <Row title="Wake up" sub="a range is fine">
           {timePill(rangeLabel(plan.wake, plan.wakeTo, DEFAULT_WAKE), 'wake')}
@@ -233,7 +235,7 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
       </Row>
 
       {/* Reminders */}
-      <View style={{ gap: 8 }}>
+      <View style={{ gap: SPACE.sm }}>
         {label('Reminders')}
         <Row title="Nudge me when I'm behind" sub="only when under the pace line">
           <Toggle on={plan.nudge} onToggle={toggleNudge} />
@@ -250,7 +252,7 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
           rangeEditor(plan.quietFrom ?? DEFAULT_QUIET_FROM, plan.quietTo ?? DEFAULT_QUIET_TO, (v) => setPlan((p) => ({ ...p, quietFrom: v })), (v) => setPlan((p) => ({ ...p, quietTo: v })), 'No nudges between these times.')}
       </View>
 
-      <Btn label="Save" onPress={onDone} kind="primary" size="xl" style={{ height: 52, marginTop: 6 }} />
+      <Btn label="Save" onPress={onDone} kind="primary" size="xl" style={{ height: 52, marginTop: SPACE.sm }} />
     </View>
   );
 }
