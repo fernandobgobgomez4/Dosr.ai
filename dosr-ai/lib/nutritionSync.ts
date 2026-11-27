@@ -189,12 +189,10 @@ function reviveWater(v: unknown): WaterV2 | null {
   };
 }
 
-export async function pullNutritionV2(userId: string): Promise<NutritionV2 | null> {
-  const { data, error } = await supabase
-    .from('nutrition_prefs')
-    .select('plan_v2, water_v2')
-    .eq('user_id', userId)
-    .maybeSingle();
+export async function pullNutritionV2(userId: string, signal?: AbortSignal): Promise<NutritionV2 | null> {
+  let q = supabase.from('nutrition_prefs').select('plan_v2, water_v2').eq('user_id', userId);
+  if (signal) q = q.abortSignal(signal); // the water push lane's timeout (lib/waterSync.ts)
+  const { data, error } = await q.maybeSingle();
   if (error) {
     console.warn('[nutritionSync] v2 pull failed:', error.message);
     return null;
@@ -207,13 +205,18 @@ export async function pullNutritionV2(userId: string): Promise<NutritionV2 | nul
   };
 }
 
-export async function pushNutritionV2(userId: string, doc: { plan: NutritionPlan; water: WaterV2 }): Promise<boolean> {
-  const { error } = await supabase.from('nutrition_prefs').upsert({
+export async function pushNutritionV2(
+  userId: string,
+  body: { plan: NutritionPlan; water: WaterV2 },
+  signal?: AbortSignal,
+): Promise<boolean> {
+  const q = supabase.from('nutrition_prefs').upsert({
     user_id: userId,
-    plan_v2: doc.plan,
-    water_v2: doc.water,
+    plan_v2: body.plan,
+    water_v2: body.water,
     updated_at: new Date().toISOString(),
   });
+  const { error } = await (signal ? q.abortSignal(signal) : q);
   if (error) {
     console.warn('[nutritionSync] v2 push failed:', error.message);
     return false;

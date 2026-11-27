@@ -75,6 +75,7 @@ import {
   type WaterV2,
 } from './nutritionSync';
 import { merge3By, merge3Record, merge3Set, pick3 } from './merge3';
+import { createWaterSync, type WaterSyncDeps } from './waterSync';
 import { usePersistentState } from './storage';
 import { scopedKey } from './localUserId';
 import { DEFAULT_PLAN as DEFAULT_NUTRITION_PLAN, NUTRITION_PLAN_KEY, type NutritionPlan } from './nutritionPlan';
@@ -82,6 +83,7 @@ import {
   DEFAULT_PLAN as DEFAULT_WATER_PLAN,
   EMPTY_WATER_DAY,
   WATER_KEYS,
+  sumOz,
   type WaterDay,
   type WaterHistory,
   type WaterPlan,
@@ -1196,9 +1198,20 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [nutritionV2SyncReady, setNutritionV2SyncReady] = useState(false);
   const nutritionV2SnapshotRef = useRef('');
 
+  // The base as the push lane sees it (lib/waterSync.ts): set by this pull and by each successful
+  // push, read when a push runs, never from a stale render. The session token drops the results of
+  // a push that was still out when the account changed.
+  const nutritionV2BaseRef = useRef<NutritionV2 | null>(null);
+  const nutritionV2Session = useRef(0);
+  // nutritionV2SyncReady as the lane sees it: off in the same tick the account changes, not a render later.
+  const nutritionV2ReadyRef = useRef(false);
+
   useEffect(() => {
     setNutritionV2SyncReady(false);
     nutritionV2SnapshotRef.current = '';
+    nutritionV2Session.current += 1;
+    nutritionV2BaseRef.current = null; // no base until this account's pull sets one
+    nutritionV2ReadyRef.current = false;
     if (!userId || !hydrated || !v2Hydrated) return;
     let active = true;
     (async () => {
@@ -1223,10 +1236,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setWaterPlanV2(waterDoc.plan);
       setWaterDayV2(day);
       setWaterHistoryV2(history);
+      nutritionV2BaseRef.current = cloud;
       setNutritionV2Base(cloud);
       const merged = JSON.stringify({ plan, water: waterDoc });
       // Push only if the merge added something the cloud lacks.
       nutritionV2SnapshotRef.current = merged === JSON.stringify({ plan: cloud.plan, water: cw }) ? merged : '';
+      nutritionV2ReadyRef.current = true;
       setNutritionV2SyncReady(true);
     })();
     return () => {
@@ -1236,29 +1251,42 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, hydrated, v2Hydrated]);
 
+  // Push = pull, merge today's drinks, push (C3 #20), one run at a time: see lib/waterSync.ts.
+  const waterSyncDeps = useRef<WaterSyncDeps | null>(null);
+  useEffect(() => {
+    waterSyncDeps.current = {
+      session: () => ({ userId: userId ?? null, token: nutritionV2Session.current }),
+      ready: () => nutritionV2ReadyRef.current,
+      latest: () => v2Latest.current,
+      getSnapshot: () => nutritionV2SnapshotRef.current,
+      setSnapshot: (snap) => {
+        nutritionV2SnapshotRef.current = snap;
+      },
+      getBase: () => nutritionV2BaseRef.current,
+      setBase: (b) => {
+        nutritionV2BaseRef.current = b;
+        setNutritionV2Base(b);
+      },
+      pull: pullNutritionV2,
+      push: pushNutritionV2,
+      setDay: setWaterDayV2,
+      setHistory: setWaterHistoryV2,
+      dayOz: (day) => sumOz(day.entries, v2Latest.current.waterPlan),
+      today: localDateStr,
+      begin: () => {
+        const gen = syncGen();
+        return (ok, e) => noteSync('nutritionV2', ok, e, gen);
+      },
+    };
+  });
+  const [waterSync] = useState(() => createWaterSync(() => waterSyncDeps.current!));
+
   useEffect(() => {
     if (!userId || !hydrated || !nutritionV2SyncReady) return;
-    const v2State = {
-      plan: nutritionPlanV2,
-      water: { plan: waterPlanV2, day: waterDayV2, history: waterHistoryV2 },
-    };
-    const t = setTimeout(() => {
-      const current = JSON.stringify(v2State);
-      if (current === nutritionV2SnapshotRef.current) return;
-      const gen = syncGen();
-      pushNutritionV2(userId, v2State)
-        .then((ok) => {
-          noteSync('nutritionV2', ok, undefined, gen);
-          if (!ok) return;
-          nutritionV2SnapshotRef.current = current;
-          setNutritionV2Base(v2State);
-        })
-        .catch((e) => noteSync('nutritionV2', false, e, gen));
-    }, PUSH_DEBOUNCE_MS);
+    // The compare (and everything else) runs when the timer fires, on the newest state.
+    const t = setTimeout(waterSync.kick, PUSH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-    // setNutritionV2Base is stable (usePersistentState).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [syncRetry.nutritionV2, userId, hydrated, nutritionV2SyncReady, nutritionPlanV2, waterPlanV2, waterDayV2, waterHistoryV2]);
+  }, [syncRetry.nutritionV2, userId, hydrated, nutritionV2SyncReady, nutritionPlanV2, waterPlanV2, waterDayV2, waterHistoryV2, waterSync]);
 
   // ── Kitchen: pantry + recipes + grocery (nutrition_prefs.kitchen_v2, 0027) ──
   // Pull is the same three-way merge by id (lib/merge3.ts), so a deletion here
