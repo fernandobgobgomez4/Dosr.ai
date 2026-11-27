@@ -9,6 +9,7 @@ import { Pressable } from '../../components/Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
+import { useOnAccent } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
 import { localDateStr } from '../../lib/dates';
 import { useAppData } from '../../lib/AppDataContext';
@@ -32,6 +33,7 @@ type Fix = null | 'weigh' | 'lift' | 'meal' | 'checkin' | 'dose' | 'bp' | 'measu
 
 export default function BladePage() {
   const { colors, accentKey } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C6 #6)
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string }>();
   const id: BladeId = (BLADE_ORDER as readonly string[]).includes(params.id ?? '') ? (params.id as BladeId) : 'body';
@@ -180,7 +182,7 @@ export default function BladePage() {
       </ScrollView>
 
       {fix === 'weigh' && <PastWeighInSheet onClose={() => setFix(null)} />}
-      {fix === 'checkin' && <CheckInSheet last={lastCheck} onSave={P.saveCheckIn} onClose={() => setFix(null)} />}
+      {fix === 'checkin' && <CheckInSheet last={lastCheck} editing={P.checkedInThisWeek ? lastCheck : undefined} onSave={P.saveCheckIn} onClose={() => setFix(null)} />}
       {fix === 'bp' && <BPSheet onClose={() => setFix(null)} />}
       {fix === 'measures' && <BodyMeasuresSheet onClose={() => setFix(null)} />}
       {fix === 'stats' && <DemographicsSheet initial={demo} onClose={() => setFix(null)} onSave={(d) => { app.setDemographics(d); setFix(null); }} />}
@@ -208,7 +210,7 @@ export default function BladePage() {
             <DatePickerField value={mealDate} onChange={setMealDate} />
           </View>
           <Pressable onPress={() => { setFix(null); router.push({ pathname: '/more/quick-log', params: { date: mealDate } }); }} style={[s.btn, { backgroundColor: colors.em }]}>
-            <Text style={{ color: '#000', fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>Continue</Text>
+            <Text style={{ color: onAccent, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>Continue</Text>
           </Pressable>
         </PSheet>
       )}

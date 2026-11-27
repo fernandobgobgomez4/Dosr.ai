@@ -6,7 +6,7 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import Svg, { Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { Pressable } from '../../components/Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
@@ -50,18 +50,24 @@ export default function StackTimeline() {
   const { lanes, events, from } = useMemo(() => {
     const since = dayOffset(today, -180);
     const ds = [...P.input.doses].filter((d) => d.date.slice(0, 10) > since).sort((a, b) => a.date.localeCompare(b.date));
-    const names = [...new Set(ds.map((d) => d.peptide))];
+    // One lane per compound ignoring case and spaces, like the Consistency score ("BPC-157" and
+    // "bpc-157" were two lanes); it shows the most recent spelling (C6 #36).
+    const key = (name: string) => (name || '').toLowerCase().trim();
+    const keys = [...new Set(ds.map((d) => key(d.peptide)))];
+    const shown = new Map(keys.map((k) => [k, ds.filter((d) => key(d.peptide) === k).pop()!.peptide]));
+    const names = keys.map((k) => shown.get(k)!);
     const evs: Ev[] = [];
-    names.forEach((n) => {
-      const mine = ds.filter((d) => d.peptide === n);
-      const everFirst = P.input.doses.filter((d) => d.peptide === n).map((d) => d.date.slice(0, 10)).sort()[0];
+    keys.forEach((k) => {
+      const n = shown.get(k)!;
+      const mine = ds.filter((d) => key(d.peptide) === k);
+      const everFirst = P.input.doses.filter((d) => key(d.peptide) === k).map((d) => d.date.slice(0, 10)).sort()[0];
       if (everFirst > since) evs.push({ date: everFirst, compound: n, kind: 'Started', label: amt(mine[0]) });
       mine.forEach((d, k) => { if (k && amt(d) && amt(mine[k - 1]) && amt(d) !== amt(mine[k - 1])) evs.push({ date: d.date.slice(0, 10), compound: n, kind: 'Changed', label: `${amt(mine[k - 1])} → ${amt(d)}` }); });
       const last = mine[mine.length - 1].date.slice(0, 10);
       if (dnum(today) - dnum(last) > 14) evs.push({ date: last, compound: n, kind: 'Stopped', label: 'Last dose' });
     });
     const first = ds[0]?.date.slice(0, 10) ?? today;
-    return { lanes: names.map((n) => ({ name: n, days: ds.filter((d) => d.peptide === n).map((d) => d.date.slice(0, 10)) })), events: evs.sort((a, b) => a.date.localeCompare(b.date)), from: dayOffset(first, -7) };
+    return { lanes: keys.map((k, i) => ({ name: names[i], days: ds.filter((d) => key(d.peptide) === k).map((d) => d.date.slice(0, 10)) })), events: evs.sort((a, b) => a.date.localeCompare(b.date)), from: dayOffset(first, -7) };
   }, [P.input.doses, today]);
 
   const [sel, setSel] = useState(Math.max(0, events.length - 1));
@@ -113,7 +119,11 @@ export default function StackTimeline() {
                       <Rect x={0} y={y + 15} width={W} height={8} rx={4} fill={colors.sub} />
                       {ln.days.map((d) => <Rect key={d} x={x(d) - 1} y={y + 15} width={2.2} height={8} fill={lit ? colors.em : colors.borderHi} />)}
                       {events.map((e, j) => e.compound === ln.name && ( // index key: chart marks, read-only; the index is also the selection id
-                        <Path key={j} d={`M${x(e.date)},${y + 12} l5,7 l-5,7 l-5,-7 Z`} fill={j === sel ? colors.amber : lit ? colors.em : colors.mutedHi} stroke={colors.card} strokeWidth={1.5} onPress={() => { haptic('tick'); setSel(j); }} />
+                        <G key={j} onPress={() => { haptic('tick'); setSel(j); }}>
+                          {/* an invisible 34 px target behind the 10 px diamond (C6 #29); capped at the 34 px lane gap so it never reaches the next lane */}
+                          <Circle cx={x(e.date)} cy={y + 19} r={17} fill="#000" fillOpacity={0.001} />
+                          <Path d={`M${x(e.date)},${y + 12} l5,7 l-5,7 l-5,-7 Z`} fill={j === sel ? colors.amber : lit ? colors.em : colors.mutedHi} stroke={colors.card} strokeWidth={1.5} />
+                        </G>
                       ))}
                     </React.Fragment>
                   );

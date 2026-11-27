@@ -1,17 +1,32 @@
 // Progress tab v2: everything the screen needs, from the app's real data.
 // Builds the engine's input (lib/progress/score.ts) from AppData, nutrition,
 // blood pressure, check-ins and the onboarding profile, then scores it.
-import { useMemo } from 'react';
 import { useAppData } from '../AppDataContext';
 import { useNutrition } from '../nutritionPlan';
 import { useBloodPressure } from '../bloodPressure';
 import { useProfile } from '../profile';
 import { localDateStr } from '../dates';
+import { useToday } from '../useToday';
 import { sessionBest1RM } from '../lifts';
-import { useCheckIns, useBodyMeasures, navyBodyFat } from './checkins';
-import { ratePctPerWeek, trendSeries, weekChange, type DayFuel, type Goal, type ScoreInput } from './score';
+import { useCheckIns, useBodyMeasures, navyBodyFat, type BodyMeasures } from './checkins';
+import { ratePctPerWeek, trendSeries, weekChange, type CheckIn, type DayFuel, type Goal, type ScoreInput } from './score';
 
-const KG_TO_LB = 2.20462;
+// One result per data change, shared by every Progress screen (C6 #20). Each screen used to
+// rebuild the input and score the shutter twice (now + a week ago) on its own; opening a part
+// page from the tab did it all again. The key is the data itself: AppData arrays by identity
+// (one provider, so every screen sees the same arrays) and the per-hook values (check-ins,
+// blood pressure, profile, targets) by value, since each hook instance holds its own copy.
+type Slot<T> = { key?: unknown[]; value?: T };
+function shared<T>(slot: Slot<T>, key: unknown[], make: () => T): T {
+  if (!slot.key || slot.key.length !== key.length || slot.key.some((k, i) => !Object.is(k, key[i]))) {
+    slot.value = make();
+    slot.key = key;
+  }
+  return slot.value as T;
+}
+const INPUT: Slot<ScoreInput> = {};
+const SCORED: Slot<ReturnType<typeof weekChange>> = {};
+const SIGNALS: Slot<ReturnType<typeof buildSignals>> = {};
 
 export function useProgress() {
   const app = useAppData();
@@ -20,9 +35,14 @@ export function useProgress() {
   const [profile] = useProfile();
   const { checkins, saveCheckIn, hydrated: ckHydrated } = useCheckIns();
   const { measures } = useBodyMeasures();
-  const today = localDateStr();
+  const today = useToday(); // rolls over at midnight; the tab is freezeOnBlur (C6 #11)
 
-  const input = useMemo<ScoreInput>(() => {
+  const ckKey = JSON.stringify(checkins);
+  const key = [
+    app.nutritionLogs, app.weights, app.liftSessions, app.doses, app.protocols, app.bloodworkDraws, app.symptomEntries, app.siteLogs, app.demographics, app.nutritionCustomFoods,
+    targets?.cal, targets?.p, hasTargets, profile?.direction, profile?.goalWeightKg, profile?.trainingDays?.length, ckKey, JSON.stringify(bp || []), today,
+  ];
+  const input = shared(INPUT, key, (): ScoreInput => {
     // Meals → one total per day.
     const perDay = new Map<string, DayFuel>();
     (app.nutritionLogs || []).forEach((l) => {
@@ -34,7 +54,9 @@ export function useProgress() {
       cur.protein += (f.p || 0) * (l.servings || 1);
       perDay.set(d, cur);
     });
-    const goal: Goal = profile?.direction === 'muscle' ? 'muscle' : profile?.direction === 'maintain' ? 'maintain' : 'fat';
+    // "both" is recomp; no direction is scored as maintain, never as fat loss (C6 #7).
+    const dir = profile?.direction;
+    const goal: Goal = dir === 'fat' ? 'fat' : dir === 'muscle' ? 'muscle' : dir === 'both' ? 'recomp' : 'maintain';
     const anyLog = [
       ...(app.doses || []).map((d) => d.date),
       ...(app.nutritionLogs || []).map((l) => l.date),
@@ -47,6 +69,7 @@ export function useProgress() {
     return {
       today,
       goal,
+      goalUnset: !dir,
       sex: app.demographics?.gender === 'female' ? 'female' : 'male',
       weights: app.weights || [],
       checkins,
@@ -61,39 +84,50 @@ export function useProgress() {
       draws: app.bloodworkDraws || [],
       bp: bp || [],
     };
-  }, [app.nutritionLogs, app.weights, app.liftSessions, app.doses, app.protocols, app.bloodworkDraws, app.symptomEntries, app.siteLogs, app.demographics, findFood, targets, hasTargets, profile, checkins, bp, today]);
+  });
 
-  const scored = useMemo(() => weekChange(input), [input]);
-
-  // Signals: measures most people never track, each only when its data exists.
-  const signals = useMemo(() => {
-    const heightIn = app.demographics?.heightCm ? app.demographics.heightCm / 2.54 : null;
-    const lastWaist = [...checkins].reverse().find((c) => c.waistIn)?.waistIn ?? null;
-    const rate = ratePctPerWeek(input.weights, today);
-    const fuel7 = input.fuel.filter((f) => f.date > dayOffset(today, -7));
-    const p7 = fuel7.length >= 4 ? fuel7.reduce((t, f) => t + f.protein, 0) / fuel7.length : null;
-    const goalLb = profile?.goalWeightKg ? profile.goalWeightKg * KG_TO_LB : null;
-    const tr = trendSeries(input.weights, dayOffset(today, -90), today);
-    const tNow = tr[today], t90 = tr[dayOffset(today, -90)];
-    // Muscle check: the most-logged lift's best e1RM in the last 28 days vs 90 days ago.
-    const counts = new Map<string, number>();
-    input.lifts.forEach((s) => counts.set(s.exerciseId, (counts.get(s.exerciseId) || 0) + 1));
-    const topLift = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-    const best = (from: number, to: number) => Math.max(0, ...input.lifts.filter((s) => s.exerciseId === topLift && s.date > dayOffset(today, -to) && s.date <= dayOffset(today, -from)).map((s) => sessionBest1RM(s.sets)));
-    const liftNow = topLift ? best(0, 28) : 0, lift90 = topLift ? best(76, 104) : 0;
-    const bf = !app.demographics?.gender ? null : navyBodyFat(input.sex, heightIn || 0, lastWaist ?? undefined, measures.neckIn, measures.hipsIn);
-    return {
-      rate: rate != null && input.weights.length >= 6 ? rate : null,
-      whtr: lastWaist && heightIn ? lastWaist / heightIn : null,
-      proteinPerLb: p7 != null && goalLb ? p7 / goalLb : null,
-      muscle: liftNow && lift90 && tNow != null && t90 != null ? { liftKg: liftNow - lift90, weightKg: tNow - t90, liftId: topLift! } : null,
-      bodyFat: bf,
-      trendKg: tNow ?? null,
-    };
-  }, [input, checkins, measures, profile, app.demographics, today]);
+  const scored = shared(SCORED, [input], () => weekChange(input));
+  const signals = shared(SIGNALS, [input, ckKey, JSON.stringify(measures), profile?.goalWeightKg, app.demographics, today], () => buildSignals(input, checkins, measures, profile?.goalWeightKg ?? null, app.demographics, today));
 
   const checkedInThisWeek = checkins.some((c) => c.date > dayOffset(today, -7));
   return { input, ...scored, signals, checkins, saveCheckIn, checkedInThisWeek, hydrated: ckHydrated, goal: input.goal, goalWeightKg: profile?.goalWeightKg ?? null };
+}
+
+/** Signals: measures most people never track, each only when its data exists. */
+function buildSignals(
+  input: ScoreInput,
+  checkins: CheckIn[],
+  measures: BodyMeasures,
+  goalWeightKg: number | null,
+  demographics: ReturnType<typeof useAppData>['demographics'],
+  today: string,
+) {
+  const heightIn = demographics?.heightCm ? demographics.heightCm / 2.54 : null;
+  const lastWaist = [...checkins].reverse().find((c) => c.waistIn)?.waistIn ?? null;
+  const rate = ratePctPerWeek(input.weights, today);
+  const fuel7 = input.fuel.filter((f) => f.date > dayOffset(today, -7));
+  const p7 = fuel7.length >= 4 ? fuel7.reduce((t, f) => t + f.protein, 0) / fuel7.length : null;
+  const tr = trendSeries(input.weights, dayOffset(today, -90), today);
+  const tNow = tr[today], t90 = tr[dayOffset(today, -90)];
+  // Protein per kg of goal weight, or of trend weight when no goal weight was asked (maintain,
+  // recomp): the screen shows it per lb or per kg by the unit setting (C6 #8).
+  const refKg = goalWeightKg || tNow || null;
+  // Muscle check: the most-logged lift's best e1RM in the last 28 days vs 90 days ago.
+  const counts = new Map<string, number>();
+  input.lifts.forEach((s) => counts.set(s.exerciseId, (counts.get(s.exerciseId) || 0) + 1));
+  const topLift = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const best = (from: number, to: number) => Math.max(0, ...input.lifts.filter((s) => s.exerciseId === topLift && s.date > dayOffset(today, -to) && s.date <= dayOffset(today, -from)).map((s) => sessionBest1RM(s.sets)));
+  const liftNow = topLift ? best(0, 28) : 0, lift90 = topLift ? best(76, 104) : 0;
+  const bf = !demographics?.gender ? null : navyBodyFat(input.sex, heightIn || 0, lastWaist ?? undefined, measures.neckIn, measures.hipsIn);
+  return {
+    rate: rate != null && input.weights.length >= 6 ? rate : null,
+    whtr: lastWaist && heightIn ? lastWaist / heightIn : null,
+    proteinPerKg: p7 != null && refKg ? p7 / refKg : null,
+    proteinRef: (goalWeightKg ? 'goal' : 'body') as 'goal' | 'body',
+    muscle: liftNow && lift90 && tNow != null && t90 != null ? { liftKg: liftNow - lift90, weightKg: tNow - t90, liftId: topLift! } : null,
+    bodyFat: bf,
+    trendKg: tNow ?? null,
+  };
 }
 
 export function dayOffset(d: string, n: number): string {

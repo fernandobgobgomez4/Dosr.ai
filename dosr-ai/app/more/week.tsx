@@ -17,7 +17,8 @@ import { useAppData } from '../../lib/AppDataContext';
 import { PHASES, ZERO, addTotals, mealTargets, mealsForDay, toMinutes, totalsOf, useNutrition, type Totals } from '../../lib/nutritionPlan';
 import { useKitchen } from '../../lib/kitchen';
 import { fromPlanned } from '../../lib/nutritionAi';
-import { daysBetween, localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
+import { daysBetween, parseLocalDate, shiftDays } from '../../lib/dates';
+import { useToday } from '../../lib/useToday';
 
 const LB = 2.20462;
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -96,12 +97,13 @@ export default function WeekScreen() {
   const { unitSystem, nutritionLogs, liftSessions } = useAppData();
   const n = useNutrition();
   const kitchen = useKitchen();
-  const { plan, targets } = n;
+  const { plan, targets, findFood } = n; // findFood is stable; `n` is a new object every render (C6 #32)
   const metric = unitSystem === 'metric';
 
-  const today = localDateStr();
+  const today = useToday(); // rolls over at midnight and on return to the app (C6 #11)
   const [weekOffset, setWeekOffset] = useState(0);
-  const days = useMemo(() => weekOf(shiftDays(weekOffset * 7)), [weekOffset]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- today: rebuild the week when the day rolls over
+  const days = useMemo(() => weekOf(shiftDays(weekOffset * 7)), [weekOffset, today]);
   const [picked, setPicked] = useState<string | null>(null);
 
   const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
@@ -119,7 +121,7 @@ export default function WeekScreen() {
         const eatenBy: Record<string, Totals> = {};
         let eaten: Totals = { ...ZERO };
         for (const l of logs) {
-          const f = n.findFood(l.foodId);
+          const f = findFood(l.foodId);
           if (!f) continue;
           const t = totalsOf(f, l.servings);
           eaten = addTotals(eaten, t);
@@ -139,7 +141,7 @@ export default function WeekScreen() {
         const expected = isToday ? meals.filter((m) => toMinutes(m.time) <= nowMin).reduce((s, m) => s + (perMeal[m.id]?.cal ?? 0), 0) : 0;
         return { date, when, isToday, meals, perMeal, eaten, eatenBy, planned, plannedBy, hasLogs: logs.length > 0, hasPlanned: Object.values(plannedDay).some((e) => e.length > 0), training, expected };
       }),
-    [days, liftSessions, plan, targets, nutritionLogs, kitchen.planned, kitchen.find, kitchen.recipes, n, today, nowMin],
+    [days, liftSessions, plan, targets, nutritionLogs, kitchen.planned, kitchen.find, kitchen.recipes, findFood, today, nowMin],
   );
 
   const selected = week.find((d) => d.date === picked) ?? week.find((d) => d.isToday) ?? week[0];

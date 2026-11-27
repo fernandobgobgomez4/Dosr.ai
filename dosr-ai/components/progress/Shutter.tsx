@@ -4,10 +4,13 @@
 // the score, a thin line for last week, an amber edge on the focus blade, a tag
 // outside each leaf, and the lens in the middle (overall score ring, aperture
 // ticks, dark glass). Taps open that part's page.
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { MOTION } from '../../lib/motion';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, G, Line, Path, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
+import { useCalmMotion } from '../../lib/useCalmMotion';
 import { C, fonts, MUTED_ACCENT, partAccents, type AccentKey } from '../../lib/theme';
 import { BLADE_ORDER, statusWord, type BladeId, type BladeResult } from '../../lib/progress/score';
 
@@ -75,22 +78,17 @@ export function Shutter({
   const ink = light ? colors.text : '#fff', base = light ? '#ffffff' : '#0b0b0e';
   const { width } = useWindowDimensions();
   const w = size ?? Math.min(width - 32, 420), h = (w * VH) / VW;
-  // Opening animation: one pass on mount, ~1 s, eased.
-  const [p, setP] = useState(still ? 1 : 0);
-  useEffect(() => {
-    if (still) return;
-    let raf = 0; const t0 = Date.now();
-    const step = () => { const k = Math.min(1, (Date.now() - t0) / 1000); setP(1 - Math.pow(1 - k, 3)); if (k < 1) raf = requestAnimationFrame(step); };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [still]);
+  // Opening: one fade-and-settle on mount, run on the UI thread (C6 #19). It used to re-render the
+  // whole SVG from JS ~60 times while the tab mounted. Held still for Reduce Motion / Low Power.
+  const calm = useCalmMotion();
+  const entering = still || calm ? undefined : FadeIn.duration(MOTION.duration.slow);
 
   const rr = R0 - 6;
-  const ov = overall == null ? 0 : overall * p;
+  const ov = overall == null ? 0 : overall;
   const ringEnd = (() => { const t = ((Math.min(99.9, ov) * 3.6 - 90) * Math.PI) / 180; return [CX + rr * Math.cos(t), CY + rr * Math.sin(t)]; })();
 
   return (
-    <View style={{ width: w, height: h, alignSelf: 'center' }}>
+    <Animated.View entering={entering} style={{ width: w, height: h, alignSelf: 'center' }}>
       <Svg width={w} height={h} viewBox={`0 0 ${VW} ${VH}`}>
         <Defs>
           <RadialGradient id="lens" cx="50%" cy="38%" r="65%">
@@ -104,7 +102,7 @@ export function Shutter({
           const b = blades.find((x) => x.id === id)!;
           const a0 = k * 60, a1 = (k + 1) * 60, c = bladeColor(id, colors.em, accentKey);
           const on = b.state !== 'off' && b.score != null;
-          const s = on ? b.score! * p : 0;
+          const s = on ? b.score! : 0;
           const rf = R0 + (R1 - R0) * (s / 100);
           const d = change[id];
           const rp = on && d != null && d !== 0 ? R0 + (R1 - R0) * ((b.score! - d) / 100) : null;
@@ -113,8 +111,8 @@ export function Shutter({
               <Path d={leaf(a0, a1, R1)} fill={light ? '#ececef' : '#111115'} stroke={colors.border} strokeWidth={1} />
               {rf > R0 + 1 && <Path d={leaf(a0, a1, rf)} fill={mixHex(c, base, 0.22 + 0.3 * (b.score! / 100))} stroke={c} strokeOpacity={0.45} strokeWidth={1} />}
               {rf > R0 + 1 && <Path d={arc(a0, a1, rf)} fill="none" stroke={c} strokeWidth={2.2} />}
-              {rp != null && p >= 1 && <Path d={arc(a0 + 8, a1 - 8, rp)} fill="none" stroke={ink} strokeOpacity={0.5} strokeWidth={1} />}
-              {focus === id && p >= 1 && <Path d={arc(a0, a1, R1 + 7)} fill="none" stroke={colors.amber} strokeWidth={2} strokeLinecap="round" />}
+              {rp != null && <Path d={arc(a0 + 8, a1 - 8, rp)} fill="none" stroke={ink} strokeOpacity={0.5} strokeWidth={1} />}
+              {focus === id && <Path d={arc(a0, a1, R1 + 7)} fill="none" stroke={colors.amber} strokeWidth={2} strokeLinecap="round" />}
             </G>
           );
         })}
@@ -171,13 +169,15 @@ export function Shutter({
           </>
         )}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
 /** A mini shutter with one leaf lit to its score: each metric's own icon. */
-export function BladeGlyph({ id, score, size = 22 }: { id: BladeId; score: number | null; size?: number }) {
-  const { colors, accentKey } = useTheme();
+/** `card`: drawn on the always-dark share card, so it reads the static dark palette C, not the theme (C6 #23). */
+export function BladeGlyph({ id, score, size = 22, card }: { id: BladeId; score: number | null; size?: number; card?: boolean }) {
+  const { colors: theme, accentKey } = useTheme();
+  const colors = card ? { ...theme, card: C.card, sub: C.sub } : theme;
   const k = BLADE_ORDER.indexOf(id), c = bladeColor(id, colors.em, accentKey);
   const P = (a: number, r: number): [number, number] => { const t = ((a - 90) * Math.PI) / 180; return [50 + r * Math.cos(t), 50 + r * Math.sin(t)]; };
   const r0 = 15, r1 = 47, skw = 16, gp = 5;

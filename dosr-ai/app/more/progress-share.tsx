@@ -2,14 +2,17 @@
 // personal is on it unless switched on here: weight change is off by default,
 // and compounds are never on it.
 import React, { useRef, useState } from 'react';
-import { ScrollView, Share, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { C, fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
+import { useOnAccent } from '../../components/nutrition/kit';
+import { Toggle } from '../../components/Toggle';
 import { haptic } from '../../lib/haptics';
+import { notice } from '../../lib/dialogs';
 import { useAppData } from '../../lib/AppDataContext';
 import { useProgress, dayOffset } from '../../lib/progress/useProgress';
 import { statusWord, trendSeries } from '../../lib/progress/score';
@@ -28,6 +31,7 @@ const LB = 2.20462;
 
 export default function ProgressShare() {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C6 #6)
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { unitSystem } = useAppData();
@@ -42,7 +46,10 @@ export default function ProgressShare() {
   const today = P.input.today!;
   const tr = trendSeries(P.input.weights, dayOffset(today, -35), today);
   const w0 = tr[dayOffset(today, -28)], w1 = tr[today];
-  const wChange = w0 != null && w1 != null && P.input.weights.length >= 4 ? w1 - w0 : null;
+  // "in 4 weeks" needs a trend that reaches back 4 weeks and 4 weigh-ins inside them (C6 #1).
+  const w28 = P.input.weights.filter((w) => w.date > dayOffset(today, -28) && w.date <= today).length;
+  const wChange = w0 != null && w1 != null && w28 >= 4 ? w1 - w0 : null;
+  const wNeeds = w0 == null ? 'Shows once your weigh-ins go back 4 weeks' : 'Needs 4 weigh-ins in the last 4 weeks';
   const active = P.now.blades.filter((b) => b.state !== 'off' && b.score != null);
   const range = `${new Date(Date.now() - 27 * 864e5).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
 
@@ -50,8 +57,12 @@ export default function ProgressShare() {
     haptic('medium');
     setBusy(true);
     try {
+      // A failed capture falls back to the text share instead of doing nothing (C6 #21).
+      let uri: string | null = null;
       if (captureRef && card.current) {
-        const uri = await captureRef(card, { format: 'png', quality: 1 });
+        try { uri = await captureRef(card, { format: 'png', quality: 1 }); } catch { uri = null; }
+      }
+      if (uri) {
         const Sharing = await import('expo-sharing');
         if (await Sharing.isAvailableAsync()) {
           await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'My week' });
@@ -67,21 +78,11 @@ export default function ProgressShare() {
       ].filter(Boolean);
       await Share.share({ message: lines.join('\n') });
     } catch {
-      // share sheet dismissed or capture failed: nothing to do
+      notice({ title: 'Couldn’t share', body: 'Something went wrong opening the share sheet. Try again.', warn: true, action: { label: 'Try again', onPress: () => { void share(); } } });
     } finally {
       setBusy(false);
     }
   };
-
-  const Toggle = ({ l, sub, v, set, disabled }: { l: string; sub: string; v: boolean; set: (b: boolean) => void; disabled?: boolean }) => (
-    <View style={[st.toggle, { borderColor: colors.border, opacity: disabled ? 0.45 : 1 }]}>
-      <View style={{ flex: 1 }}>
-        <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md }}>{l}</Text>
-        <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: SIZE.sm }}>{sub}</Text>
-      </View>
-      <Switch value={v} disabled={disabled} onValueChange={(b) => { haptic('tick'); set(b); }} trackColor={{ true: colors.em, false: colors.sub }} thumbColor="#fff" />
-    </View>
-  );
 
   return (
     // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
@@ -115,7 +116,7 @@ export default function ProgressShare() {
             <View style={st.parts}>
               {active.map((b) => (
                 <View key={b.id} style={st.part}>
-                  <BladeGlyph id={b.id} score={b.score} size={14} />
+                  <BladeGlyph id={b.id} score={b.score} size={14} card />
                   <Text style={st.partTxt}>{BLADE_NAME[b.id]}</Text>
                   <Text style={st.partNum}>{Math.round(b.score!)}</Text>
                 </View>
@@ -131,16 +132,30 @@ export default function ProgressShare() {
           </View>
         </View>
 
-        <Toggle l="Overall score" sub="The number in the middle" v={showScore} set={setShowScore} disabled={P.now.overall == null} />
-        <Toggle l="The six parts" sub="Each part’s score under the dial" v={showParts} set={setShowParts} />
-        <Toggle l="Weight change" sub={wChange == null ? 'Needs 4 weigh-ins this month' : 'Off by default. Your call.'} v={showWeight} set={setShowWeight} disabled={wChange == null} />
+        <ShareRow l="Overall score" sub="The number in the middle" v={showScore} set={setShowScore} disabled={P.now.overall == null} />
+        <ShareRow l="The six parts" sub="Each part’s score under the dial" v={showParts} set={setShowParts} />
+        <ShareRow l="Weight change" sub={wChange == null ? wNeeds : 'Off by default. Your call.'} v={showWeight} set={setShowWeight} disabled={wChange == null} />
         <Text style={{ color: colors.muted, fontFamily: fonts.regular, fontSize: SIZE.xs }}>Compounds and doses are never on the card.</Text>
 
         <Pressable onPress={busy ? undefined : share} style={[st.btn, { backgroundColor: colors.em, opacity: busy ? 0.6 : 1 }]}>
-          <Text style={{ color: '#000', fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>{busy ? 'Preparing…' : 'Share'}</Text>
+          <Text style={{ color: onAccent, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>{busy ? 'Preparing…' : 'Share'}</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>
+    </View>
+  );
+}
+
+/** One switch row under the card. Module level, so a toggle never remounts the rows (gate rule 10). */
+function ShareRow({ l, sub, v, set, disabled }: { l: string; sub: string; v: boolean; set: (b: boolean) => void; disabled?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[st.toggle, { borderColor: colors.border, opacity: disabled ? 0.45 : 1 }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md }}>{l}</Text>
+        <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: SIZE.sm }}>{sub}</Text>
+      </View>
+      <Toggle on={v} onToggle={() => { if (!disabled) set(!v); }} />
     </View>
   );
 }

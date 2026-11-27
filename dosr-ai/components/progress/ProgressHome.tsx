@@ -2,7 +2,7 @@
 // focus, the weekly check-in, six metric cards, four signals, and doors to the
 // stack timeline, photos and share card. Everything reads from useProgress().
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useRouter, type Href } from 'expo-router';
@@ -13,7 +13,7 @@ import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useProgress } from '../../lib/progress/useProgress';
 import { BLADE_ORDER, statusWord, type BladeId, type BladeResult } from '../../lib/progress/score';
-import { FOCUS_TIP, SIGNAL_INFO, type SignalId } from '../../lib/progress/copy';
+import { FOCUS_TIP, RATE_ZONE, SIGNAL_INFO, type SignalId } from '../../lib/progress/copy';
 import { BladeGlyph, BLADE_NAME, Shutter, bladeColor } from './Shutter';
 import { CheckInSheet, ExplainSheet, SignalSheet } from './Sheets';
 
@@ -24,6 +24,10 @@ export function ProgressHome() {
   const router = useRouter();
   const { unitSystem } = useAppData();
   const P = useProgress();
+  const { width } = useWindowDimensions();
+  // Until check-ins load, hold the shutter's space empty: no flash of "0/6 CLOSED" and
+  // Getting started on a cold start or an account switch (C6 #27).
+  const ready = P.hydrated;
   const [sheet, setSheet] = useState<null | 'checkin' | 'explain' | { signal: SignalId; value: string | null }>(null);
   const imp = unitSystem === 'imperial';
   const blades = P.now.blades;
@@ -37,11 +41,13 @@ export function ProgressHome() {
   const g = P.goal;
   const rateV = sg.rate == null ? null : g === 'fat' ? -sg.rate : sg.rate;
   const rateRange: [number, number] = g === 'fat' ? [-0.5, 1.5] : g === 'muscle' ? [-0.5, 1] : [-1, 1];
+  const proteinV = sg.proteinPerKg == null ? null : imp ? sg.proteinPerKg / LB : sg.proteinPerKg;
   const rateZone: [number, number] = g === 'fat' ? [0.5, 1] : g === 'muscle' ? [0.25, 0.5] : [-0.15, 0.15];
   const signals: { id: SignalId; value: string | null; sub: string; v: number | null; range: [number, number]; zone: [number, number] }[] = [
     { id: 'rate', value: rateV == null ? null : `${Math.abs(sg.rate!).toFixed(2)}%`, sub: sg.rate == null ? 'per week' : `${sg.rate < 0 ? 'down' : 'up'} per week`, v: rateV, range: rateRange, zone: rateZone },
     { id: 'whtr', value: sg.whtr == null ? null : sg.whtr.toFixed(2), sub: 'waist ÷ height', v: sg.whtr, range: [0.35, 0.65], zone: [0.35, 0.5] },
-    { id: 'protein', value: sg.proteinPerLb == null ? null : `${sg.proteinPerLb.toFixed(2)} g`, sub: 'per lb goal weight', v: sg.proteinPerLb, range: [0.3, 1.3], zone: [0.7, 1.0] },
+    // g per lb for imperial, g per kg for metric; same zone (0.7–1.0 g/lb = 1.6–2.2 g/kg).
+    { id: 'protein', value: proteinV == null ? null : `${proteinV.toFixed(imp ? 2 : 1)} g`, sub: `per ${imp ? 'lb' : 'kg'} ${sg.proteinRef === 'goal' ? 'goal' : 'body'} weight`, v: proteinV, range: imp ? [0.3, 1.3] : [0.7, 2.9], zone: imp ? [0.7, 1.0] : [1.6, 2.2] },
     {
       id: 'muscle',
       value: sg.muscle == null ? null : `${sg.muscle.liftKg >= 0 ? '+' : '−'}${Math.abs(imp ? sg.muscle.liftKg * LB : sg.muscle.liftKg).toFixed(0)} ${imp ? 'lb' : 'kg'}`,
@@ -63,15 +69,19 @@ export function ProgressHome() {
           </Pressable>
         </View>
 
-        <Shutter blades={blades} change={P.blades} focus={focus} overall={P.now.overall} open={P.now.open} onPress={openBlade} />
-        {P.overall != null && P.overall !== 0 && (
+        {ready ? (
+          <Shutter blades={blades} change={P.blades} focus={focus} overall={P.now.overall} open={P.now.open} onPress={openBlade} />
+        ) : (
+          <View style={{ height: (Math.min(width - 32, 420) * 330) / 440 }} />
+        )}
+        {ready && P.overall != null && P.overall !== 0 && (
           <Text style={[st.center, { color: P.overall > 0 ? colors.em : colors.mutedHi }]}>
             {P.overall > 0 ? '▲' : '▼'} {Math.abs(P.overall)} since last week
           </Text>
         )}
 
         {/* this week's focus */}
-        {focusBlade ? (
+        {!ready ? null : focusBlade ? (
           <Pressable onPress={() => openBlade(focusBlade.id)} style={[st.card, { backgroundColor: colors.card, borderColor: colors.amberLine }]}>
             <View style={st.rowBetween}>
               <Text style={[st.kicker, { color: colors.amber }]}>THIS WEEK’S FOCUS</Text>
@@ -88,6 +98,7 @@ export function ProgressHome() {
         )}
 
         {/* weekly check-in */}
+        {ready && (
         <Pressable onPress={() => { haptic('light'); setSheet('checkin'); }} style={[st.card, st.rowBetween, { backgroundColor: P.checkedInThisWeek ? colors.card : colors.emDim, borderColor: P.checkedInThisWeek ? colors.border : colors.emLine }]}>
           <View style={{ flex: 1 }}>
             <Text style={[st.kicker, { color: P.checkedInThisWeek ? colors.mutedHi : colors.emHi }]}>{P.checkedInThisWeek ? 'CHECKED IN THIS WEEK' : 'WEEKLY CHECK-IN · 30 SEC'}</Text>
@@ -97,8 +108,11 @@ export function ProgressHome() {
           </View>
           <Text style={{ color: P.checkedInThisWeek ? colors.mutedHi : colors.emHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{P.checkedInThisWeek ? 'Edit' : 'Start ›'}</Text>
         </Pressable>
+        )}
 
-        {/* six metric cards */}
+        {/* six metric cards and the signals wait for check-ins too: no cold-start "Not tracked" flash */}
+        {ready && (
+        <>
         <Text style={[st.section, { color: colors.mutedHi }]}>THE SIX PARTS</Text>
         <View style={st.grid}>
           {BLADE_ORDER.map((id) => (
@@ -119,6 +133,9 @@ export function ProgressHome() {
           ))}
         </View>
 
+        </>
+        )}
+
         {/* doors */}
         <Text style={[st.section, { color: colors.mutedHi }]}>MORE</Text>
         {[
@@ -137,9 +154,9 @@ export function ProgressHome() {
         <Text style={[st.center, { color: colors.muted, fontSize: SIZE.xs }]}>A guide to your habits, not a medical assessment.</Text>
       </ScrollView>
 
-      {sheet === 'checkin' && <CheckInSheet last={lastCheck} onSave={P.saveCheckIn} onClose={() => setSheet(null)} />}
+      {sheet === 'checkin' && <CheckInSheet last={lastCheck} editing={P.checkedInThisWeek ? lastCheck : undefined} onSave={P.saveCheckIn} onClose={() => setSheet(null)} />}
       {sheet === 'explain' && <ExplainSheet onClose={() => setSheet(null)} />}
-      {sheet && typeof sheet === 'object' && <SignalSheet id={sheet.signal} value={sheet.value} onClose={() => setSheet(null)} />}
+      {sheet && typeof sheet === 'object' && <SignalSheet id={sheet.signal} value={sheet.value} zone={sheet.signal === 'rate' ? RATE_ZONE[P.goal] : undefined} onClose={() => setSheet(null)} />}
     </SafeAreaView>
   );
 }

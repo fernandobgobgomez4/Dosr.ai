@@ -10,7 +10,8 @@ import React, { useMemo } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, MACRO, RADIUS, SIZE, SPACE } from '../../lib/theme';
+import { useOnAccent } from '../nutrition/kit';
+import { C, fonts, MACRO, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
 import { useNutrition } from '../../lib/nutritionPlan';
 import { LIFT_EXERCISES, sessionBest1RM } from '../../lib/lifts';
@@ -18,7 +19,7 @@ import { ALL_MARKERS, markerStatus } from '../../lib/bloodworkPanels';
 import { bpBand, ratePctPerWeek, trendSeries, type ScoreInput } from '../../lib/progress/score';
 import { dayOffset } from '../../lib/progress/useProgress';
 import { FEEL_LABEL } from '../../lib/progress/copy';
-import { bladeColor } from './Shutter';
+import { bladeColor, mixHex } from './Shutter';
 
 const LB = 2.20462;
 const useW = () => Math.min(useWindowDimensions().width - 32 - 28, 400);
@@ -69,7 +70,8 @@ export function BodyChart({ input, goalKg }: { input: ScoreInput; goalKg: number
   const y = (kg: number) => pt + (1 - (kg - lo) / (hi - lo)) * (H - pt - pb);
   const c = bladeColor('body', colors.em, accentKey);
   const line = data.pts.map(([d, v], i) => `${i ? 'L' : 'M'}${x(d).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  const show = (kg: number) => (imp ? kg * LB : kg).toFixed(0);
+  // A flat 1-2 kg range read "80 · 80 · 81": one decimal when the shown span is under 3 units (C6 #35).
+  const show = (kg: number) => (imp ? kg * LB : kg).toFixed((imp ? (hi - lo) * LB : hi - lo) < 3 ? 1 : 0);
   const ticks = [lo + (hi - lo) * 0.2, lo + (hi - lo) * 0.5, lo + (hi - lo) * 0.8];
   return (
     <View>
@@ -164,8 +166,8 @@ export function FuelChart({ input }: { input: ScoreInput }) {
   const { findFood } = useNutrition();
   const W = useW(), H = 130, pb = 18, pt = 12;
   const today = input.today!;
-  const days = Array.from({ length: 14 }, (_, i) => dayOffset(today, i - 13));
-  const byDay = new Map(input.fuel.map((f) => [f.date, f]));
+  const days = useMemo(() => Array.from({ length: 14 }, (_, i) => dayOffset(today, i - 13)), [today]);
+  const byDay = useMemo(() => new Map(input.fuel.map((f) => [f.date, f])), [input.fuel]);
   // No target line or "hit" colouring until the targets are theirs (11-18).
   const showTarget = !input.defaultTargets;
   const target = input.targets.protein;
@@ -218,39 +220,55 @@ export function FuelChart({ input }: { input: ScoreInput }) {
   );
 }
 
+/** Dark ink on a light tile (the Light theme's pale low weeks), white on a dark one. */
+function tileInk(hex: string) {
+  const n = parseInt(hex.replace('#', ''), 16);
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return C.white;
+  const lum = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+  return lum > 0.55 ? C.bg : C.white;
+}
+
 // ── Recovery ─────────────────────────────────────────────────────────────
 export function RecoveryChart({ input }: { input: ScoreInput }) {
   const { colors, accentKey } = useTheme();
   const c = bladeColor('recovery', colors.em, accentKey);
   const today = input.today!;
-  // 8 weeks, oldest first; each week = the check-in inside it (latest wins).
-  const weeks = Array.from({ length: 8 }, (_, i) => {
-    const end = dayOffset(today, -7 * (7 - i)), start = dayOffset(end, -6);
-    const ck = [...input.checkins].reverse().find((x) => x.date >= start && x.date <= end && x.feel);
-    const starts = [...new Set(input.doses.map((d) => d.peptide))].filter((name) => {
-      const first = input.doses.filter((d) => d.peptide === name).map((d) => d.date.slice(0, 10)).sort()[0];
-      return first >= start && first <= end;
+  // 8 weeks, oldest first; each week = the check-in inside it (latest wins). Memoised, and each
+  // compound's first dose found once instead of per compound per week (C6 #33).
+  const weeks = useMemo(() => {
+    const firsts: string[] = [];
+    const seen = new Map<string, string>();
+    input.doses.forEach((d) => { const k = d.date.slice(0, 10), f = seen.get(d.peptide); if (!f || k < f) seen.set(d.peptide, k); });
+    seen.forEach((f) => firsts.push(f));
+    return Array.from({ length: 8 }, (_, i) => {
+      const end = dayOffset(today, -7 * (7 - i)), start = dayOffset(end, -6);
+      const ck = [...input.checkins].reverse().find((x) => x.date >= start && x.date <= end && x.feel);
+      const starts = firsts.filter((first) => first >= start && first <= end);
+      const trained = new Set(input.lifts.filter((s) => s.date.slice(0, 10) >= start && s.date.slice(0, 10) <= end).map((s) => s.date.slice(0, 10))).size;
+      return { start, feel: ck?.feel ?? null, starts, trained };
     });
-    const trained = new Set(input.lifts.filter((s) => s.date.slice(0, 10) >= start && s.date.slice(0, 10) <= end).map((s) => s.date.slice(0, 10))).size;
-    return { start, feel: ck?.feel ?? null, starts, trained };
-  });
+  }, [input.checkins, input.doses, input.lifts, today]);
   if (!weeks.some((w) => w.feel)) return <Empty text="Your weekly check-ins fill these tiles." />;
   return (
     <View>
       {/* own geometry: eight week tiles share the row; gap and the 9 px labels under them are kept */}
       <View style={{ flexDirection: 'row', gap: 5 }}>
-        {weeks.map((w) => (
+        {weeks.map((w) => {
+          const fill = w.feel ? mixHex(c, colors.card, 0.25 + 0.75 * (w.feel / 5)) : colors.sub;
+          return (
           <View key={w.start} style={{ flex: 1, alignItems: 'center' }}>
             <View style={{ height: 14, justifyContent: 'flex-end' }}>
               {w.starts.length > 0 && <View style={{ width: 0, height: 0, borderLeftWidth: 4, borderRightWidth: 4, borderTopWidth: 6, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: colors.amber }} />}
             </View>
-            <View style={{ width: '100%', aspectRatio: 0.7, borderRadius: RADIUS.sm, marginTop: 3, backgroundColor: w.feel ? c : colors.sub, opacity: w.feel ? 0.25 + 0.75 * (w.feel / 5) : 1, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: w.feel ? '#fff' : colors.muted, fontFamily: fonts.mono, fontSize: SIZE.sm, fontWeight: '700' }}>{w.feel ?? '·'}</Text>
+            {/* The depth is in the fill only, so the numeral stays full strength on low weeks (C6 #30). */}
+            <View style={{ width: '100%', aspectRatio: 0.7, borderRadius: RADIUS.sm, marginTop: 3, backgroundColor: fill, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: w.feel ? tileInk(fill) : colors.muted, fontFamily: fonts.mono, fontSize: SIZE.sm, fontWeight: '700' }}>{w.feel ?? '·'}</Text>
             </View>
             <Text style={[cs.mono(colors.muted), { fontSize: 9, marginTop: SPACE.xs }]}>{shortDay(w.start).split(' ')[1] ?? ''}</Text>
             <Text style={[cs.mono(w.trained >= 7 ? colors.amber : colors.muted), { fontSize: 9 }]}>{w.trained}d</Text>
           </View>
-        ))}
+          );
+        })}
       </View>
       <Text style={{ color: colors.muted, fontFamily: fonts.regular, fontSize: SIZE.xs, marginTop: SPACE.md }}>
         Each tile is a week’s check-in, 1 {FEEL_LABEL[0]} to 5 {FEEL_LABEL[4]}. Below it: days trained. An amber mark is a week you started a compound.
@@ -262,6 +280,7 @@ export function RecoveryChart({ input }: { input: ScoreInput }) {
 // ── Consistency ──────────────────────────────────────────────────────────
 export function ConsistencyChart({ input }: { input: ScoreInput }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C6 #6)
   const today = input.today!;
   const doseDays = new Set(input.doses.map((d) => d.date.slice(0, 10)));
   const anyDays = new Set(input.anyLogDays);
@@ -278,7 +297,7 @@ export function ConsistencyChart({ input }: { input: ScoreInput }) {
             const dose = doseDays.has(d), any = anyDays.has(d), ck = ckDays.has(d);
             return (
               <View key={d} style={{ flex: 1, height: 30, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: dose ? em : any ? colors.emLine : colors.border, backgroundColor: dose ? em : any ? colors.emDim : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: dose ? '#000' : any ? colors.emHi : colors.muted, fontFamily: fonts.mono, fontSize: 10 /* own geometry: fixed 30 px pill */, fontWeight: dose ? '700' : '400' }}>{Number(d.slice(8))}</Text>
+                <Text style={{ color: dose ? onAccent : any ? colors.emHi : colors.muted, fontFamily: fonts.mono, fontSize: 10 /* own geometry: fixed 30 px pill */, fontWeight: dose ? '700' : '400' }}>{Number(d.slice(8))}</Text>
                 {ck && <View style={{ position: 'absolute', top: 3, right: 5, width: 4, height: 4, borderRadius: 2, backgroundColor: colors.amber }} />}
               </View>
             );

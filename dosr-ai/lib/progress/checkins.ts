@@ -12,16 +12,26 @@ import { scopedKey, useLocalUserId } from '../localUserId';
 import { localDateStr } from '../dates';
 import type { CheckIn } from './score';
 
+/** A save: a field left undefined keeps what was stored, null clears it. */
+export type CheckInPatch = { date?: string } & { [K in Exclude<keyof CheckIn, 'date'>]?: CheckIn[K] | null };
+
 export type BodyMeasures = { neckIn?: number; hipsIn?: number; neckDate?: string };
 
 export function useCheckIns() {
   const { userId } = useLocalUserId();
   const [checkins, setCheckins, hydrated] = usePersistentState<CheckIn[]>(scopedKey('checkins', userId), []);
-  /** Save today's (or a given day's) check-in; a second save on the same day replaces it. */
+  /** Save today's (or a given day's) check-in. A second save on the same day merges into it:
+   *  undefined keeps what was there (updating the weight never wipes the waist, feel or photo,
+   *  C6 #2), null clears that field. */
   const saveCheckIn = useCallback(
-    (c: Omit<CheckIn, 'date'> & { date?: string }) => {
+    (c: CheckInPatch) => {
       const date = c.date || localDateStr();
-      setCheckins((prev) => [...(prev || []).filter((x) => x.date !== date), { ...c, date }].sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-260));
+      setCheckins((prev) => {
+        const list = prev || [];
+        const next: Record<string, unknown> = { ...list.find((x) => x.date === date) };
+        Object.entries(c).forEach(([k, v]) => { if (v === null) delete next[k]; else if (v !== undefined) next[k] = v; });
+        return [...list.filter((x) => x.date !== date), { ...next, date } as CheckIn].sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-260);
+      });
     },
     [setCheckins],
   );

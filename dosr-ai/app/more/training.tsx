@@ -6,5 +6,5 @@ import React from 'react';
 import { ProgressScreen } from './progress';
 
 export default function TrainingScreen() {
-  return <ProgressScreen mode="lifts" />;
+  return <ProgressScreen />;
 }

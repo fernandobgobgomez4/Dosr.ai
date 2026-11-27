@@ -1,6 +1,6 @@
 // Words for the Progress tab v2: what each blade means, the focus tips, and the
 // signal explainers. Kept apart from the screens so copy edits never touch layout.
-import type { BladeId } from './score';
+import type { BladeId, Goal } from './score';
 
 export const BLADE_BLURB: Record<BladeId, string> = {
   body: 'Is your weight moving at the right pace for your goal, and is your waist following?',
@@ -38,7 +38,7 @@ export const SIGNAL_INFO: Record<SignalId, { title: string; what: string; zone: 
     what: 'How fast your trend weight is moving each week, as a share of your body weight. Slower than the zone wastes time; faster tends to cost muscle.',
     zone: 'Fat loss 0.5–1.0% a week · muscle gain 0.25–0.5% a week',
     source: 'Helms, Aragon & Fitschen 2014 (fat loss); Iraki et al. 2019 (gain)',
-    unlock: 'Weigh in 6 times to unlock',
+    unlock: 'Weigh in 6 times over 2 weeks to unlock',
   },
   whtr: {
     title: 'Waist ÷ height',
@@ -48,11 +48,11 @@ export const SIGNAL_INFO: Record<SignalId, { title: string; what: string; zone: 
     unlock: 'Add your waist at a check-in to unlock',
   },
   protein: {
-    title: 'Protein per pound',
-    what: 'Your 7-day protein average divided by your goal weight. Enough protein keeps muscle while you lose and builds it while you gain.',
+    title: 'Protein per weight',
+    what: 'Your 7-day protein average divided by your goal weight, or by your trend weight if you have no goal weight. Enough protein keeps muscle while you lose and builds it while you gain.',
     zone: '0.7–1.0 g per lb (1.6–2.2 g per kg)',
     source: 'Morton et al., British Journal of Sports Medicine 2018',
-    unlock: 'Log meals 4 days this week and set a goal weight to unlock',
+    unlock: 'Log meals on 4 of the last 7 days and weigh in once to unlock',
   },
   muscle: {
     title: 'Muscle check',
@@ -61,6 +61,14 @@ export const SIGNAL_INFO: Record<SignalId, { title: string; what: string; zone: 
     source: 'A DOSR-AI pattern, not a clinical measure',
     unlock: 'Log the same lift for 3 months to unlock',
   },
+};
+
+/** The Rate signal's zone for the person's own goal (maintain and recomp hold weight). */
+export const RATE_ZONE: Record<Goal, string> = {
+  fat: 'Fat loss 0.5–1.0% a week',
+  muscle: 'Muscle gain 0.25–0.5% a week',
+  maintain: 'Holding steady: within 0.15% a week either way',
+  recomp: 'Holding steady: within 0.15% a week either way, while your waist comes down',
 };
 
 export const FEEL_LABEL = ['Drained', 'Low', 'OK', 'Good', 'Great'] as const;

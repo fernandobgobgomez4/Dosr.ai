@@ -11,11 +11,13 @@ import { SignedImage } from '../../components/SignedImage';
 import { useTheme } from '../../lib/ThemeContext';
 import { C, fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
+import { useOnAccent } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
 import { localDateStr } from '../../lib/dates';
 import { useAppData } from '../../lib/AppDataContext';
-import { pickProgressPhoto } from '../../components/progress/Sheets';
+import { PSheet, pickProgressPhoto, redateProgressPhoto, weightOnDay } from '../../components/progress/Sheets';
+import { DatePickerField } from '../../components/DatePickerField';
 import type { ProgressPhoto } from '../../lib/lifts';
 import { deleteProgressPhotoCloud } from '../../lib/progressSync';
 
@@ -24,6 +26,7 @@ const fmt = (d: string) => { const [y, m, dd] = d.split('-').map(Number); return
 
 export default function ProgressPhotos() {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C6 #6)
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { progressPhotos, setProgressPhotos, unitSystem, weights } = useAppData();
@@ -54,9 +57,14 @@ export default function ProgressPhotos() {
   const add = async (src: 'camera' | 'library') => {
     haptic('light');
     const last = weights.length ? weights[weights.length - 1].kg : null;
-    const id = await pickProgressPhoto(setProgressPhotos, localDateStr(), last, src);
-    if (id) jumpToEnd.current = true;
+    const today = localDateStr();
+    const got = await pickProgressPhoto(setProgressPhotos, today, (d) => (d === today ? last : weightOnDay(weights, d)), src);
+    if (!got) return;
+    jumpToEnd.current = true;
+    if (!got.dated) setAsk({ id: got.id, date: got.date });
   };
+  // A library photo with no date in it: ask when it was taken (C6 #13).
+  const [ask, setAsk] = useState<{ id: string; date: string } | null>(null);
   // A new photo lands at the end: jump there once the list has it.
   const jumpToEnd = useRef(false);
   useEffect(() => {
@@ -93,7 +101,7 @@ export default function ProgressPhotos() {
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <View style={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm, gap: SPACE.xs }}>
-        <Pressable onPress={() => router.back()} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: 4 }} accessibilityRole="button" accessibilityLabel="Back">
+        <Pressable onPress={() => router.back()} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: SPACE.xs }} accessibilityRole="button" accessibilityLabel="Back">
           <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>‹ Progress</Text>
         </Pressable>
         <Text style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: SIZE.xxl, letterSpacing: -0.5 }}>Photos</Text>
@@ -115,6 +123,10 @@ export default function ProgressPhotos() {
             pagingEnabled
             showsHorizontalScrollIndicator={false}
             initialScrollIndex={idx}
+            // Full-size photos: keep only the neighbours decoded, not ~20 (C6 #34).
+            windowSize={3}
+            initialNumToRender={1}
+            maxToRenderPerBatch={2}
             getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
             onMomentumScrollEnd={(e) => setIdx(Math.round(e.nativeEvent.contentOffset.x / width))}
             style={{ flexGrow: 0, marginTop: 14 }}
@@ -135,27 +147,41 @@ export default function ProgressPhotos() {
             </View>
             {photos.length > 1 && (
               <Pressable onPress={() => { haptic('light'); if (!playing && idx === photos.length - 1) go(0, false); setPlaying((p) => !p); }} style={[st.play, { backgroundColor: playing ? colors.cardHi : colors.em }]} accessibilityLabel={playing ? 'Pause time-lapse' : 'Play time-lapse'}>
-                <Text style={{ color: playing ? colors.text : '#000', fontFamily: fonts.bold, fontSize: SIZE.sm }}>{playing ? 'Pause' : 'Play'}</Text>
+                <Text style={{ color: playing ? colors.text : onAccent, fontFamily: fonts.bold, fontSize: SIZE.sm }}>{playing ? 'Pause' : 'Play'}</Text>
               </Pressable>
             )}
           </View>
           {photos.length > 1 && (
             <View style={st.strip}>
               {photos.map((p, i) => (
-                <Pressable key={p.id} onPress={() => { setPlaying(false); go(i); }} feel="none" hitSlop={4} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i <= idx ? colors.em : colors.sub }} />
+                // A 44 px tall target around the 4 px bar; the strip's margins absorb the extra so nothing moves (C6 #29).
+                <Pressable key={p.id} onPress={() => { setPlaying(false); go(i); }} feel="none" accessibilityLabel={`Photo ${i + 1} of ${photos.length}`} style={{ flex: 1, height: 44, justifyContent: 'center' }}>
+                  <View style={{ height: 4, borderRadius: 2, backgroundColor: i <= idx ? colors.em : colors.sub }} />
+                </Pressable>
               ))}
             </View>
           )}
         </>
       )}
 
-      <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginTop: 18 }}>
+      <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: SPACE.lg, marginTop: 18 }}>
         {(['camera', 'library'] as const).map((src) => (
           <Pressable key={src} onPress={() => add(src)} style={[st.btn, { borderColor: colors.border, backgroundColor: colors.card }]}>
             <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{src === 'camera' ? 'Take photo' : 'From library'}</Text>
           </Pressable>
         ))}
       </View>
+
+      {ask && (
+        <PSheet title="When was this taken?" sub="This photo has no date in it. Pick the day so it sits in the right place in your time-lapse." onClose={() => setAsk(null)}>
+          <View style={{ marginTop: SPACE.lg }}>
+            <DatePickerField value={ask.date} onChange={(d) => setAsk({ ...ask, date: d })} />
+          </View>
+          <Pressable onPress={() => { haptic('success'); redateProgressPhoto(setProgressPhotos, ask.id, ask.date, weightOnDay(weights, ask.date)); setAsk(null); }} style={[st.save, { backgroundColor: colors.em }]}>
+            <Text style={{ color: onAccent, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>Save date</Text>
+          </Pressable>
+        </PSheet>
+      )}
 
       {full != null && (
       <Modal visible transparent={false} animationType="fade" onRequestClose={() => setFull(null)}>
@@ -166,6 +192,9 @@ export default function ProgressPhotos() {
             horizontal
             pagingEnabled
             initialScrollIndex={full ?? 0}
+            windowSize={3}
+            initialNumToRender={1}
+            maxToRenderPerBatch={2}
             getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
             onMomentumScrollEnd={(e) => setFull(Math.round(e.nativeEvent.contentOffset.x / width))}
             showsHorizontalScrollIndicator={false}
@@ -174,7 +203,7 @@ export default function ProgressPhotos() {
           <SafeAreaView style={st.fullBar} edges={['top']}>
             <Pressable onPress={() => setFull(null)} hitSlop={10} style={st.fullBtn}><Text style={st.fullTxt}>Close</Text></Pressable>
             <Text style={[st.fullTxt, { opacity: 0.8 }]}>{full != null && photos[full] ? fmt(photos[full].date) : ''}</Text>
-            <Pressable onPress={() => full != null && photos[full] && remove(photos[full])} hitSlop={10} style={st.fullBtn}><Text style={[st.fullTxt, { color: '#f87171' }]}>Delete</Text></Pressable>
+            <Pressable onPress={() => full != null && photos[full] && remove(photos[full])} hitSlop={10} style={st.fullBtn}><Text style={[st.fullTxt, { color: colors.red }]}>Delete</Text></Pressable>
           </SafeAreaView>
         </View>
       </Modal>
@@ -186,9 +215,11 @@ export default function ProgressPhotos() {
 
 const st = StyleSheet.create({
   empty: { alignSelf: 'center', marginTop: SPACE.lg, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
-  meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.lg, marginTop: SPACE.md },
+  meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.lg, marginTop: SPACE.md, zIndex: 1 },
   play: { borderRadius: RADIUS.pill, paddingHorizontal: 18, paddingVertical: 9 },
-  strip: { flexDirection: 'row', gap: 3, paddingHorizontal: SPACE.lg, marginTop: SPACE.md },
+  // own geometry: 44 px targets, the bar stays where it was. The meta row sits above (zIndex) so Play keeps its taps.
+  strip: { flexDirection: 'row', gap: 3, paddingHorizontal: SPACE.lg, marginTop: SPACE.md - 20, marginBottom: -20 },
+  save: { marginTop: SPACE.lg, height: 50, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
   btn: { flex: 1, height: 46, borderWidth: 1, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
   fullBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm },
   fullBtn: { backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: RADIUS.pill, paddingHorizontal: 14, paddingVertical: SPACE.sm },
