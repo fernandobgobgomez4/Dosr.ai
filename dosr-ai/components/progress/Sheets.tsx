@@ -15,7 +15,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { Pressable } from '../Pressable';
 import { DatePickerField } from '../DatePickerField';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TYPE } from '../../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { deleteProgressPhotoCloud } from '../../lib/progressSync';
@@ -96,10 +96,10 @@ function Field({ label, unit, value, onChange, placeholder }: { label: string; u
           keyboardType="decimal-pad"
           placeholder={placeholder}
           placeholderTextColor={colors.muted}
-          style={{ flex: 1, color: colors.white, fontFamily: fonts.mono, fontSize: 20 }}
+          style={{ flex: 1, color: colors.white, fontFamily: fonts.mono, fontSize: 20 /* own geometry: fixed 52 px field, two share a row */ }}
           maxLength={6}
         />
-        <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: 12 }}>{unit}</Text>
+        <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: 12 }}>{unit}</Text>{/* own geometry: fixed 52px field */}
       </FocusBox>
     </View>
   );
@@ -109,7 +109,7 @@ function PrimaryBtn({ label, on, onPress }: { label: string; on: boolean; onPres
   const { colors } = useTheme();
   return (
     <Pressable onPress={on ? onPress : undefined} style={[s.btn, { backgroundColor: on ? colors.em : colors.sub }]}>
-      <Text style={{ color: on ? '#000' : colors.muted, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: 15 }}>{label}</Text>
+      <Text style={{ color: on ? '#000' : colors.muted, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>{label}</Text>
     </Pressable>
   );
 }
@@ -152,36 +152,37 @@ export function CheckInSheet({ last, onSave, onClose }: { last?: CheckIn; onSave
 
   return (
     <PSheet title="Weekly check-in" sub="Four quick things. Skip any you don't have." onClose={onClose}>
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+      <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.lg }}>
         <Field label="WEIGHT" unit={imp ? 'lb' : 'kg'} value={w} onChange={setW} placeholder={lastKg ? (imp ? lastKg * LB : lastKg).toFixed(1) : '—'} />
         <Field label="WAIST" unit={imp ? 'in' : 'cm'} value={waist} onChange={setWaist} placeholder={last?.waistIn ? (imp ? last.waistIn : last.waistIn * 2.54).toFixed(1) : '—'} />
       </View>
       <Text style={[s.hint, { color: colors.muted }]}>Waist: tape at the belly button, relaxed, after breathing out.</Text>
 
-      <Text style={[s.label, { color: colors.mutedHi, marginTop: 14 }]}>HOW DID THIS WEEK FEEL?</Text>
+      <Text style={[s.label, { color: colors.mutedHi, marginTop: SPACE.lg }]}>HOW DID THIS WEEK FEEL?</Text>
+      {/* own geometry: five feel buttons share the row, gap kept */}
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {FEEL_LABEL.map((l, i) => {
           const v = (i + 1) as Feel, on = feel === v;
           return (
             <Pressable key={l} onPress={() => { haptic('tick'); setFeel(on ? null : v); }} style={[s.feel, on ? { backgroundColor: colors.emDim, borderColor: colors.emLine } : { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Text style={{ color: on ? colors.emHi : colors.mutedHi, fontFamily: fonts.mono, fontSize: 14, fontWeight: '700' }}>{v}</Text>
-              <Text style={{ color: on ? colors.emHi : colors.text, fontFamily: fonts.semibold, fontSize: 11 }}>{l}</Text>
+              <Text style={{ color: on ? colors.emHi : colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.sm, fontWeight: '700' }}>{v}</Text>
+              <Text style={{ color: on ? colors.emHi : colors.text, fontFamily: fonts.semibold, fontSize: SIZE.xs }}>{l}</Text>
             </Pressable>
           );
         })}
       </View>
 
-      <Text style={[s.label, { color: colors.mutedHi, marginTop: 14 }]}>PHOTO · ONLY YOU CAN SEE IT</Text>
+      <Text style={[s.label, { color: colors.mutedHi, marginTop: SPACE.lg }]}>PHOTO · ONLY YOU CAN SEE IT</Text>
       {photoId ? (
         <View style={[s.row, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}>
-          <Text style={{ color: colors.emHi, fontFamily: fonts.semibold, fontSize: 13, flex: 1 }}>Photo added to your time-lapse</Text>
-          <Pressable onPress={() => { const id = photoId; undoPhoto(id); setPhotoId(null); }} hitSlop={8}><Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: 12 }}>Undo</Text></Pressable>
+          <Text style={{ color: colors.emHi, fontFamily: fonts.semibold, fontSize: SIZE.sm, flex: 1 }}>Photo added to your time-lapse</Text>
+          <Pressable onPress={() => { const id = photoId; undoPhoto(id); setPhotoId(null); }} hitSlop={8}><Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: 12 }}>Undo</Text></Pressable>{/* own geometry: fixed 46px row */}
         </View>
       ) : (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
           {(['camera', 'library'] as const).map((src) => (
             <Pressable key={src} onPress={async () => { const id = await pickProgressPhoto(setProgressPhotos, today, kg ?? lastKg, src); if (id) setPhotoId(id); }} style={[s.row, { flex: 1, borderColor: colors.border, backgroundColor: colors.card, justifyContent: 'center' }]}>
-              <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 13 }}>{src === 'camera' ? 'Take photo' : 'From library'}</Text>
+              <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{src === 'camera' ? 'Take photo' : 'From library'}</Text>
             </Pressable>
           ))}
         </View>
@@ -204,7 +205,7 @@ export function PastWeighInSheet({ onClose }: { onClose: () => void }) {
   const ok = kg != null && kg > 25 && kg < 350;
   return (
     <PSheet title="Add a past weigh-in" sub="It counts on the day you pick. Your trend and score update." onClose={onClose}>
-      <View style={{ marginTop: 14, gap: 10 }}>
+      <View style={{ marginTop: SPACE.lg, gap: SPACE.md }}>
         <DatePickerField value={date} onChange={setDate} />
         <Field label="WEIGHT" unit={imp ? 'lb' : 'kg'} value={w} onChange={setW} placeholder="—" />
       </View>
@@ -237,14 +238,14 @@ export function BodyMeasuresSheet({ onClose }: { onClose: () => void }) {
   };
   return (
     <PSheet title="Body measurements" sub={female ? 'Neck and hips. With your waist and height, they give a body-fat estimate.' : 'Your neck. With your waist and height, it gives a body-fat estimate.'} onClose={onClose}>
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+      <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.lg }}>
         <Field label="NECK" unit={imp ? 'in' : 'cm'} value={neck} onChange={setNeckTxt} placeholder="—" />
         {female && <Field label="HIPS" unit={imp ? 'in' : 'cm'} value={hips} onChange={setHipsTxt} placeholder="—" />}
       </View>
       <Text style={[s.hint, { color: colors.muted }]}>Neck: just below the Adam’s apple, tape sloping slightly down to the front.{female ? ' Hips: around the widest part.' : ''} Stand relaxed, tape snug but not pressing.</Text>
       {((neck && !okN) || (female && hips && !okH)) ? <Text style={[s.hint, { color: colors.amber }]}>That number looks off. Check the unit.</Text> : null}
       <PrimaryBtn label="Save" on={okN && okH} onPress={save} />
-      <Text style={[s.hint, { color: colors.muted, marginTop: 10 }]}>We’ll ask again in 3 months. Only you can see it.</Text>
+      <Text style={[s.hint, { color: colors.muted, marginTop: SPACE.md }]}>We’ll ask again in 3 months. Only you can see it.</Text>
     </PSheet>
   );
 }
@@ -273,13 +274,13 @@ export function ExplainSheet({ onClose }: { onClose: () => void }) {
   const { colors } = useTheme();
   return (
     <PSheet title="How your score works" sub="Six parts of your health, each 0–100, from the last 4 weeks of what you log." onClose={onClose}>
-      <View style={{ marginTop: 12, gap: 10 }}>
+      <View style={{ marginTop: SPACE.md, gap: SPACE.md }}>
         {BLADE_ORDER.map((id) => (
-          <View key={id} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+          <View key={id} style={{ flexDirection: 'row', gap: SPACE.md, alignItems: 'flex-start' }}>
             <BladeGlyph id={id} score={70} size={20} />
             <View style={{ flex: 1 }}>
-              <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: 13.5 }}>{BLADE_NAME[id]}</Text>
-              <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: 12.5, lineHeight: 17 }}>{BLADE_BLURB[id]}</Text>
+              <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{BLADE_NAME[id]}</Text>
+              <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: SIZE.sm, lineHeight: 17 }}>{BLADE_BLURB[id]}</Text>
             </View>
           </View>
         ))}
@@ -296,23 +297,23 @@ export function ExplainSheet({ onClose }: { onClose: () => void }) {
           <Text style={[s.body, { color: colors.text, marginTop: 0 }]}>{v}</Text>
         </View>
       ))}
-      <Text style={[s.hint, { color: colors.muted, marginTop: 12 }]}>A guide to your habits, not a medical assessment.</Text>
+      <Text style={[s.hint, { color: colors.muted, marginTop: SPACE.md }]}>A guide to your habits, not a medical assessment.</Text>
     </PSheet>
   );
 }
 
 const s = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  sheet: { borderWidth: 1, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, paddingBottom: 34 },
-  grab: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 12 },
-  sub: { fontSize: 12.5, fontFamily: 'Geist-Regular', marginTop: 2 },
-  label: { fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1, marginBottom: 6 },
-  hint: { fontFamily: fonts.regular, fontSize: 11.5, marginTop: 6 },
-  input: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, height: 52, gap: 6 },
-  feel: { flex: 1, borderWidth: 1, borderRadius: 11, paddingVertical: 9, alignItems: 'center', gap: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, height: 46 },
-  btn: { marginTop: 18, height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  big: { fontFamily: fonts.mono, fontSize: 30, fontWeight: '700', marginTop: 10 },
-  body: { fontFamily: fonts.regular, fontSize: 13.5, lineHeight: 19, marginTop: 8 },
-  kv: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, marginTop: 12 },
+  backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
+  sheet: { borderWidth: 1, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, padding: SPACE.lg, paddingBottom: 34 }, // paddingBottom: own geometry, home-indicator clearance
+  grab: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: SPACE.md },
+  sub: { fontSize: SIZE.sm, fontFamily: 'Geist-Regular', marginTop: 2 },
+  label: { fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1, marginBottom: SPACE.sm },
+  hint: { fontFamily: fonts.regular, fontSize: SIZE.xs, marginTop: SPACE.sm },
+  input: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, height: 52, gap: SPACE.sm },
+  feel: { flex: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, alignItems: 'center', gap: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.lg, height: 46 },
+  btn: { marginTop: SPACE.lg, height: 50, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
+  big: { fontFamily: fonts.mono, fontSize: SIZE.xxl, fontWeight: '700', marginTop: SPACE.md },
+  body: { fontFamily: fonts.regular, fontSize: SIZE.sm, lineHeight: 19, marginTop: SPACE.sm },
+  kv: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: SPACE.md, marginTop: SPACE.md },
 });

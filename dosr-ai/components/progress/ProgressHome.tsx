@@ -8,7 +8,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { useRouter, type Href } from 'expo-router';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useProgress } from '../../lib/progress/useProgress';
@@ -52,14 +52,14 @@ export function ProgressHome() {
 
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 172, gap: 12 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: 172 /* own geometry: clears the tab bar */, gap: SPACE.md }} showsVerticalScrollIndicator={false}>
         <View style={st.head}>
           <View>
             <Text style={[st.kicker, { color: colors.mutedHi }]}>LAST 4 WEEKS</Text>
             <Text style={[st.title, { color: colors.white }]}>Progress</Text>
           </View>
           <Pressable onPress={() => setSheet('explain')} hitSlop={8} style={[st.pill, { borderColor: colors.border, backgroundColor: colors.card }]} accessibilityRole="button" accessibilityLabel="How your score works">
-            <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: 12 }}>How it works</Text>
+            <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>How it works</Text>
           </Pressable>
         </View>
 
@@ -75,7 +75,7 @@ export function ProgressHome() {
           <Pressable onPress={() => openBlade(focusBlade.id)} style={[st.card, { backgroundColor: colors.card, borderColor: colors.amberLine }]}>
             <View style={st.rowBetween}>
               <Text style={[st.kicker, { color: colors.amber }]}>THIS WEEK’S FOCUS</Text>
-              <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: 11 }}>{Math.round(focusBlade.score!)}/100 ›</Text>
+              <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{Math.round(focusBlade.score!)}/100 ›</Text>
             </View>
             <Text style={[st.h2, { color: colors.white }]}>{BLADE_NAME[focusBlade.id]}</Text>
             <Text style={[st.body, { color: colors.text }]}>{FOCUS_TIP[focusBlade.id]}</Text>
@@ -95,7 +95,7 @@ export function ProgressHome() {
               {P.checkedInThisWeek ? `Last on ${fmtDay(lastCheck.date)}. Tap to update it.` : 'Weight, waist, a photo, and how the week felt.'}
             </Text>
           </View>
-          <Text style={{ color: P.checkedInThisWeek ? colors.mutedHi : colors.emHi, fontFamily: fonts.semibold, fontSize: 13 }}>{P.checkedInThisWeek ? 'Edit' : 'Start ›'}</Text>
+          <Text style={{ color: P.checkedInThisWeek ? colors.mutedHi : colors.emHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{P.checkedInThisWeek ? 'Edit' : 'Start ›'}</Text>
         </Pressable>
 
         {/* six metric cards */}
@@ -114,7 +114,7 @@ export function ProgressHome() {
               <Text style={[st.kicker, { color: colors.mutedHi }]} numberOfLines={1}>{SIGNAL_INFO[x.id].title.toUpperCase()}</Text>
               <ArcGauge v={x.v} range={x.range} zone={x.zone} />
               <Text style={[st.sigVal, { color: x.value ? colors.white : colors.muted }]} numberOfLines={1}>{x.value ?? 'Locked'}</Text>
-              <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: 11, textAlign: 'center' }} numberOfLines={1}>{x.value ? x.sub : 'tap to unlock'}</Text>
+              <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: SIZE.xs, textAlign: 'center' }} numberOfLines={1}>{x.value ? x.sub : 'tap to unlock'}</Text>
             </Pressable>
           ))}
         </View>
@@ -126,15 +126,15 @@ export function ProgressHome() {
           { label: 'Photos', sub: 'Your time-lapse, week by week', go: () => router.push('/more/progress-photos' as Href) },
           { label: 'Share my week', sub: 'A clean card, no numbers you don’t pick', go: () => router.push('/more/progress-share' as Href) },
         ].map((d) => (
-          <Pressable key={d.label} onPress={() => { haptic('light'); d.go(); }} style={[st.card, st.rowBetween, { backgroundColor: colors.card, borderColor: colors.border, paddingVertical: 14 }]}>
+          <Pressable key={d.label} onPress={() => { haptic('light'); d.go(); }} style={[st.card, st.rowBetween, { backgroundColor: colors.card, borderColor: colors.border, paddingVertical: SPACE.lg }]}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: 14.5 }}>{d.label}</Text>
-              <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: 12, marginTop: 2 }}>{d.sub}</Text>
+              <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md }}>{d.label}</Text>
+              <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: SIZE.sm, marginTop: 2 }}>{d.sub}</Text>
             </View>
-            <Text style={{ color: colors.mutedHi, fontSize: 18 }}>›</Text>
+            <Text style={{ color: colors.mutedHi, fontSize: SIZE.lg }}>›</Text>
           </Pressable>
         ))}
-        <Text style={[st.center, { color: colors.muted, fontSize: 11 }]}>A guide to your habits, not a medical assessment.</Text>
+        <Text style={[st.center, { color: colors.muted, fontSize: SIZE.xs }]}>A guide to your habits, not a medical assessment.</Text>
       </ScrollView>
 
       {sheet === 'checkin' && <CheckInSheet last={lastCheck} onSave={P.saveCheckIn} onClose={() => setSheet(null)} />}
@@ -152,23 +152,23 @@ function MetricCard({ b, delta, focus, onPress }: { b: BladeResult; delta: numbe
   return (
     <Pressable onPress={onPress} style={[st.half, { backgroundColor: colors.card, borderColor: focus ? colors.amberLine : colors.border, alignItems: 'stretch', opacity: on ? 1 : 0.75 }]}>
       <View style={st.rowBetween}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
           <BladeGlyph id={b.id} score={on ? b.score : null} size={20} />
-          <Text numberOfLines={1} style={{ flexShrink: 1, color: c, fontFamily: fonts.semibold, fontSize: 13.5 }}>{BLADE_NAME[b.id]}</Text>
+          <Text numberOfLines={1} style={{ flexShrink: 1, color: c, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{BLADE_NAME[b.id]}</Text>
         </View>
         {on && delta != null && delta !== 0 && (
-          <Text style={{ color: delta > 0 ? colors.em : colors.mutedHi, fontFamily: fonts.mono, fontSize: 11 }}>{delta > 0 ? '+' : '−'}{Math.abs(Math.round(delta))}</Text>
+          <Text style={{ color: delta > 0 ? colors.em : colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{delta > 0 ? '+' : '−'}{Math.abs(Math.round(delta))}</Text>
         )}
       </View>
       {/* One line, never wraps: a wrapped "NOT / TRACKED" put the dash between the words (11-08).
           Off blades show the word alone, no dash. The word takes the blade's hue. */}
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 10, minHeight: 30 }}>
-        {on && <Text style={{ color: colors.white, fontFamily: fonts.mono, fontSize: 24, fontWeight: '700' }}>{Math.round(b.score!)}</Text>}
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm, marginTop: SPACE.md, minHeight: 30 }}>
+        {on && <Text style={{ color: colors.white, fontFamily: fonts.mono, fontSize: SIZE.xl, fontWeight: '700' }}>{Math.round(b.score!)}</Text>}
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.8}
-          style={{ flexShrink: 1, color: b.state === 'stale' || focus ? colors.amber : c, fontFamily: fonts.mono, fontSize: on ? 10 : 12, letterSpacing: 0.6, alignSelf: on ? 'auto' : 'center' }}
+          style={{ flexShrink: 1, color: b.state === 'stale' || focus ? colors.amber : c, fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 0.6, alignSelf: on ? 'auto' : 'center' }}
         >
           {word.toUpperCase()}
         </Text>
@@ -176,7 +176,7 @@ function MetricCard({ b, delta, focus, onPress }: { b: BladeResult; delta: numbe
       <View style={[st.bar, { backgroundColor: colors.sub }]}>
         {on && <View style={{ width: `${Math.max(2, b.score!)}%`, height: '100%', borderRadius: 2, backgroundColor: c }} />}
       </View>
-      <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: 11, marginTop: 7 }} numberOfLines={2}>
+      <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: SIZE.xs, marginTop: SPACE.sm }} numberOfLines={2}>
         {on ? b.note ?? topPart(b) : b.invite ?? 'Log to light this up'}
       </Text>
     </Pressable>
@@ -201,7 +201,7 @@ function ArcGauge({ v, range, zone }: { v: number | null; range: [number, number
   const inZone = v != null && v >= zone[0] && v <= zone[1];
   const m = v != null ? P(ang(t(v))) : null;
   return (
-    <Svg width={W} height={H} style={{ alignSelf: 'center', marginTop: 6 }}>
+    <Svg width={W} height={H} style={{ alignSelf: 'center', marginTop: 6 /* own geometry: pairs with sigVal's -8 */ }}>
       <Path d={arc(A0, A1)} stroke={colors.sub} strokeWidth={6} fill="none" strokeLinecap="round" />
       <Path d={arc(ang(t(zone[0])), ang(t(zone[1])))} stroke={v == null ? colors.borderHi : colors.emLine} strokeWidth={6} fill="none" />
       {m && <Circle cx={m[0]} cy={m[1]} r={5.5} fill={inZone ? colors.em : colors.amber} stroke={colors.card} strokeWidth={2.5} />}
@@ -217,17 +217,17 @@ function fmtDay(d?: string) {
 
 const st = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  kicker: { fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1.1 },
-  title: { fontFamily: fonts.extrabold, fontSize: 28, letterSpacing: -0.6, marginTop: 2 },
-  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
-  center: { textAlign: 'center', fontFamily: fonts.mono, fontSize: 12, marginTop: -4 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 14 },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  h2: { fontFamily: fonts.bold, fontSize: 18, marginTop: 6 },
-  body: { fontFamily: fonts.regular, fontSize: 13.5, lineHeight: 19, marginTop: 4 },
-  section: { fontFamily: fonts.mono, fontSize: 10.5, letterSpacing: 1.2, marginTop: 10 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  half: { width: '48.4%', borderWidth: 1, borderRadius: 16, padding: 12, alignItems: 'center' },
-  bar: { height: 4, borderRadius: 2, marginTop: 10, overflow: 'hidden' },
-  sigVal: { fontFamily: fonts.mono, fontSize: 17, fontWeight: '700', marginTop: -8 },
+  kicker: { fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1.1 },
+  title: { fontFamily: fonts.extrabold, fontSize: SIZE.xxl, letterSpacing: -0.6, marginTop: 2 },
+  pill: { borderWidth: 1, borderRadius: RADIUS.pill, paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm },
+  center: { textAlign: 'center', fontFamily: fonts.mono, fontSize: SIZE.xs, marginTop: -SPACE.xs },
+  card: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.lg },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.md },
+  h2: { fontFamily: fonts.bold, fontSize: SIZE.lg, marginTop: SPACE.sm },
+  body: { fontFamily: fonts.regular, fontSize: SIZE.sm, lineHeight: 19, marginTop: SPACE.xs },
+  section: { fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1.2, marginTop: SPACE.md },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, // own geometry: two 48.4% cards leave 11 px, so 12 would wrap
+  half: { width: '48.4%', borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.md, alignItems: 'center' },
+  bar: { height: 4, borderRadius: 2, marginTop: SPACE.md, overflow: 'hidden' },
+  sigVal: { fontFamily: fonts.mono, fontSize: SIZE.lg, fontWeight: '700', marginTop: -8 }, // marginTop: own geometry, tucks under the arc
 });

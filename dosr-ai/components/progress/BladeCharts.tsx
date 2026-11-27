@@ -10,7 +10,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, MACRO } from '../../lib/theme';
+import { fonts, MACRO, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
 import { useNutrition } from '../../lib/nutritionPlan';
 import { LIFT_EXERCISES, sessionBest1RM } from '../../lib/lifts';
@@ -26,16 +26,16 @@ const shortDay = (d: string) => { const [y, m, dd] = d.split('-').map(Number); r
 
 function Empty({ text }: { text: string }) {
   const { colors } = useTheme();
-  return <Text style={{ color: colors.muted, fontFamily: fonts.regular, fontSize: 12.5, paddingVertical: 18, textAlign: 'center' }}>{text}</Text>;
+  return <Text style={{ color: colors.muted, fontFamily: fonts.regular, fontSize: SIZE.sm, paddingVertical: SPACE.lg, textAlign: 'center' }}>{text}</Text>;
 }
 function Legend({ items }: { items: { c: string; l: string; dash?: boolean; hollow?: boolean }[] }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 10 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.md, marginTop: SPACE.md }}>
       {items.map((x) => (
-        <View key={x.l} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+        <View key={x.l} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
           <View style={{ width: x.dash ? 12 : 8, height: x.dash ? 0 : 8, borderRadius: 4, backgroundColor: x.hollow || x.dash ? 'transparent' : x.c, borderWidth: x.hollow ? 1.5 : x.dash ? 0 : 0, borderColor: x.c, borderTopWidth: x.dash ? 1.5 : x.hollow ? 1.5 : 0, borderStyle: x.dash ? 'dashed' : 'solid' }} />
-          <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: 11 }}>{x.l}</Text>
+          <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: SIZE.xs }}>{x.l}</Text>
         </View>
       ))}
     </View>
@@ -123,7 +123,7 @@ export function StrengthChart({ input }: { input: ScoreInput }) {
   if (!rows.length) return <Empty text="Log a lift twice and its barbell shows here." />;
   const show = (kg: number) => Math.round(imp ? kg * LB : kg);
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: SPACE.lg }}>
       {rows.map((r) => {
         const vals = [r.then, r.now].filter((v): v is number => v != null && v > 0);
         const lo = Math.min(...vals) * 0.9, hi = Math.max(...vals) * 1.06;
@@ -132,12 +132,12 @@ export function StrengthChart({ input }: { input: ScoreInput }) {
         return (
           <View key={r.id}>
             <View style={cs.rowBetween}>
-              <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: 13 }}>{r.name}</Text>
-              <Text style={{ color: ch == null ? colors.muted : ch >= 0 ? colors.em : colors.amber, fontFamily: fonts.mono, fontSize: 11.5 }}>
+              <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{r.name}</Text>
+              <Text style={{ color: ch == null ? colors.muted : ch >= 0 ? colors.em : colors.amber, fontFamily: fonts.mono, fontSize: SIZE.xs }}>
                 {ch == null ? 'new' : `${ch >= 0 ? '+' : '−'}${Math.abs(ch).toFixed(1)}%`}
               </Text>
             </View>
-            <View style={{ height: 22, justifyContent: 'center', marginTop: 4 }}>
+            <View style={{ height: 22, justifyContent: 'center', marginTop: SPACE.xs }}>
               <View style={{ height: 3, borderRadius: 2, backgroundColor: colors.sub }} />
               {r.then != null && r.now != null && (
                 <View style={{ position: 'absolute', height: 3, backgroundColor: c, opacity: 0.55, left: pos(Math.min(r.then, r.now)), width: `${(Math.abs(r.now - r.then) / (hi - lo || 1)) * 100}%` }} />
@@ -152,7 +152,7 @@ export function StrengthChart({ input }: { input: ScoreInput }) {
           </View>
         );
       })}
-      <Text style={{ color: colors.muted, fontFamily: fonts.regular, fontSize: 11 }}>Estimated one-rep max. Each lift sits on its own scale, so small lifts aren’t dwarfed by big ones.</Text>
+      <Text style={{ color: colors.muted, fontFamily: fonts.regular, fontSize: SIZE.xs }}>Estimated one-rep max. Each lift sits on its own scale, so small lifts aren’t dwarfed by big ones.</Text>
     </View>
   );
 }
@@ -200,16 +200,16 @@ export function FuelChart({ input }: { input: ScoreInput }) {
       </Svg>
       {showTarget ? <Legend items={[{ c, l: 'Hit 90% of protein' }, { c: colors.borderHi, l: 'Under' }, { c: colors.white, l: 'Target', dash: true }]} /> : <Legend items={[{ c: colors.borderHi, l: 'Protein eaten · build your plan for a target' }]} />}
       {split && (
-        <View style={{ marginTop: 16 }}>
+        <View style={{ marginTop: SPACE.lg }}>
           <Text style={cs.mono(colors.mutedHi)}>THIS WEEK’S CALORIES BY MACRO</Text>
-          <View style={{ flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', marginTop: 8, gap: 2 }}>
+          <View style={{ flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', marginTop: SPACE.sm, gap: 2 }}>
             <View style={{ flex: split.p, backgroundColor: MACRO.p }} />
             <View style={{ flex: split.c, backgroundColor: MACRO.c }} />
             <View style={{ flex: split.f, backgroundColor: MACRO.f }} />
           </View>
-          <View style={[cs.rowBetween, { marginTop: 6 }]}>
+          <View style={[cs.rowBetween, { marginTop: SPACE.sm }]}>
             {([['Protein', split.p, MACRO.p], ['Carbs', split.c, MACRO.c], ['Fat', split.f, MACRO.f]] as const).map(([l, v, col]) => (
-              <Text key={l} style={{ color: col, fontFamily: fonts.mono, fontSize: 11 }}>{l} {Math.round(v * 100)}%</Text>
+              <Text key={l} style={{ color: col, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{l} {Math.round(v * 100)}%</Text>
             ))}
           </View>
         </View>
@@ -237,21 +237,22 @@ export function RecoveryChart({ input }: { input: ScoreInput }) {
   if (!weeks.some((w) => w.feel)) return <Empty text="Your weekly check-ins fill these tiles." />;
   return (
     <View>
+      {/* own geometry: eight week tiles share the row; gap and the 9 px labels under them are kept */}
       <View style={{ flexDirection: 'row', gap: 5 }}>
         {weeks.map((w) => (
           <View key={w.start} style={{ flex: 1, alignItems: 'center' }}>
             <View style={{ height: 14, justifyContent: 'flex-end' }}>
               {w.starts.length > 0 && <View style={{ width: 0, height: 0, borderLeftWidth: 4, borderRightWidth: 4, borderTopWidth: 6, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: colors.amber }} />}
             </View>
-            <View style={{ width: '100%', aspectRatio: 0.7, borderRadius: 7, marginTop: 3, backgroundColor: w.feel ? c : colors.sub, opacity: w.feel ? 0.25 + 0.75 * (w.feel / 5) : 1, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: w.feel ? '#fff' : colors.muted, fontFamily: fonts.mono, fontSize: 13, fontWeight: '700' }}>{w.feel ?? '·'}</Text>
+            <View style={{ width: '100%', aspectRatio: 0.7, borderRadius: RADIUS.sm, marginTop: 3, backgroundColor: w.feel ? c : colors.sub, opacity: w.feel ? 0.25 + 0.75 * (w.feel / 5) : 1, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: w.feel ? '#fff' : colors.muted, fontFamily: fonts.mono, fontSize: SIZE.sm, fontWeight: '700' }}>{w.feel ?? '·'}</Text>
             </View>
-            <Text style={[cs.mono(colors.muted), { fontSize: 9, marginTop: 4 }]}>{shortDay(w.start).split(' ')[1] ?? ''}</Text>
+            <Text style={[cs.mono(colors.muted), { fontSize: 9, marginTop: SPACE.xs }]}>{shortDay(w.start).split(' ')[1] ?? ''}</Text>
             <Text style={[cs.mono(w.trained >= 7 ? colors.amber : colors.muted), { fontSize: 9 }]}>{w.trained}d</Text>
           </View>
         ))}
       </View>
-      <Text style={{ color: colors.muted, fontFamily: fonts.regular, fontSize: 11, marginTop: 10 }}>
+      <Text style={{ color: colors.muted, fontFamily: fonts.regular, fontSize: SIZE.xs, marginTop: SPACE.md }}>
         Each tile is a week’s check-in, 1 {FEEL_LABEL[0]} to 5 {FEEL_LABEL[4]}. Below it: days trained. An amber mark is a week you started a compound.
       </Text>
     </View>
@@ -272,12 +273,12 @@ export function ConsistencyChart({ input }: { input: ScoreInput }) {
   return (
     <View>
       {weeks.map((wk, wi) => (
-        <View key={wi} style={{ flexDirection: 'row', gap: 5, marginBottom: 5 }}>
+        <View key={wi} style={{ flexDirection: 'row', gap: 5, marginBottom: 5 }}>{/* own geometry: seven day pills per row, gaps kept */}
           {wk.map((d) => {
             const dose = doseDays.has(d), any = anyDays.has(d), ck = ckDays.has(d);
             return (
-              <View key={d} style={{ flex: 1, height: 30, borderRadius: 15, borderWidth: 1, borderColor: dose ? em : any ? colors.emLine : colors.border, backgroundColor: dose ? em : any ? colors.emDim : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: dose ? '#000' : any ? colors.emHi : colors.muted, fontFamily: fonts.mono, fontSize: 10, fontWeight: dose ? '700' : '400' }}>{Number(d.slice(8))}</Text>
+              <View key={d} style={{ flex: 1, height: 30, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: dose ? em : any ? colors.emLine : colors.border, backgroundColor: dose ? em : any ? colors.emDim : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: dose ? '#000' : any ? colors.emHi : colors.muted, fontFamily: fonts.mono, fontSize: 10 /* own geometry: fixed 30 px pill */, fontWeight: dose ? '700' : '400' }}>{Number(d.slice(8))}</Text>
                 {ck && <View style={{ position: 'absolute', top: 3, right: 5, width: 4, height: 4, borderRadius: 2, backgroundColor: colors.amber }} />}
               </View>
             );
@@ -306,7 +307,7 @@ export function HealthChart({ input }: { input: ScoreInput }) {
     : [];
   if (!rows.length && bp28.length < 3) return <Empty text="Add bloodwork or 3 blood-pressure readings to see this." />;
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: SPACE.md }}>
       {latest && <Text style={cs.mono(colors.mutedHi)}>LATEST DRAW · {shortDay(latest.date).toUpperCase()}{prev ? ` · VS ${shortDay(prev.date).toUpperCase()}` : ''}</Text>}
       {rows.map(({ m, v, pv }) => {
         const [a, b] = m.range, span = b - a;
@@ -317,8 +318,8 @@ export function HealthChart({ input }: { input: ScoreInput }) {
         return (
           <View key={m.id}>
             <View style={cs.rowBetween}>
-              <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 12.5 }}>{m.name}</Text>
-              <Text style={{ color: ok ? colors.mutedHi : colors.amber, fontFamily: fonts.mono, fontSize: 11.5 }}>{v} {m.unit}</Text>
+              <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{m.name}</Text>
+              <Text style={{ color: ok ? colors.mutedHi : colors.amber, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{v} {m.unit}</Text>
             </View>
             <View style={{ height: 16, justifyContent: 'center', marginTop: 3 }}>
               <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.sub }} />
@@ -334,9 +335,9 @@ export function HealthChart({ input }: { input: ScoreInput }) {
         const sys = Math.round(bp28.reduce((t, b) => t + b.sys, 0) / bp28.length), dia = Math.round(bp28.reduce((t, b) => t + b.dia, 0) / bp28.length);
         const band = bpBand(sys, dia);
         return (
-          <View style={[cs.rowBetween, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingTop: 10 }]}>
-            <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 12.5 }}>Blood pressure · 28-day average</Text>
-            <Text style={{ color: band.score >= 75 ? colors.mutedHi : colors.amber, fontFamily: fonts.mono, fontSize: 11.5 }}>{sys}/{dia} · {band.label}</Text>
+          <View style={[cs.rowBetween, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingTop: SPACE.md }]}>
+            <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>Blood pressure · 28-day average</Text>
+            <Text style={{ color: band.score >= 75 ? colors.mutedHi : colors.amber, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{sys}/{dia} · {band.label}</Text>
           </View>
         );
       })()}
@@ -348,5 +349,5 @@ const cs = {
   rowBetween: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const },
   plate: { position: 'absolute' as const, width: 8, height: 20, marginLeft: -4, borderRadius: 2, borderWidth: 1.5 },
   dot: { position: 'absolute' as const, width: 10, height: 10, marginLeft: -5, borderRadius: 5, borderWidth: 1.5 },
-  mono: (c: string) => ({ color: c, fontFamily: fonts.mono, fontSize: 10.5, letterSpacing: 0.4 }),
+  mono: (c: string) => ({ color: c, fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 0.4 }),
 };

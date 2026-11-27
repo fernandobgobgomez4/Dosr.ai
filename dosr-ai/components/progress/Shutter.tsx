@@ -8,7 +8,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, G, Line, Path, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, MUTED_ACCENT, partAccents, type AccentKey } from '../../lib/theme';
+import { C, fonts, MUTED_ACCENT, partAccents, type AccentKey } from '../../lib/theme';
 import { BLADE_ORDER, statusWord, type BladeId, type BladeResult } from '../../lib/progress/score';
 
 export const BLADE_NAME: Record<BladeId, string> = { body: 'Body', strength: 'Strength', fuel: 'Fuel', recovery: 'Recovery', consistency: 'Consistency', health: 'Health' };
@@ -166,7 +166,7 @@ export function Shutter({
           </>
         ) : (
           <>
-            <Text style={[styles.num, { fontSize: 20, color: ink }]}>{open}/6</Text>
+            <Text style={[styles.num, { fontSize: 20 /* own geometry: inside the lens */, color: ink }]}>{open}/6</Text>
             <Text style={[styles.word, { color: colors.mutedHi }]}>{open ? 'OPENING' : 'CLOSED'}</Text>
           </>
         )}
@@ -198,9 +198,10 @@ export function BladeGlyph({ id, score, size = 22 }: { id: BladeId; score: numbe
   );
 }
 
+// num, sup and word sit inside the lens (R0 in the 440-wide viewBox), so their sizes are own geometry.
 const styles = StyleSheet.create({
   center: { position: 'absolute', left: 0, right: 0, alignItems: 'center', transform: [{ translateY: -20 }] },
-  num: { fontFamily: fonts.mono, fontSize: 25, fontWeight: '700', color: '#fff', letterSpacing: -1 },
-  sup: { fontFamily: fonts.mono, fontSize: 9, color: '#71717a', fontWeight: '500', letterSpacing: 0 },
+  num: { fontFamily: fonts.mono, fontSize: 25, fontWeight: '700', color: C.white, letterSpacing: -1 },
+  sup: { fontFamily: fonts.mono, fontSize: 9, color: C.mutedHi, fontWeight: '500', letterSpacing: 0 },
   word: { fontFamily: fonts.mono, fontSize: 9.5, letterSpacing: 0.8, marginTop: 2 },
 });
