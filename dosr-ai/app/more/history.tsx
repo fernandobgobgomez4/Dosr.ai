@@ -799,7 +799,7 @@ const LockedDoseRow = React.memo(function LockedDoseRow({
           opacity: 0.5,
         }}
       >
-        <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.regular }}>🔒</Text>
+        <Icon name="lock" size={SIZE.sm} color={colors.mutedHi} />
         <View style={{ flex: 1, gap: 6 }}>
           <View style={{ height: 9, width: '55%', borderRadius: 4, backgroundColor: colors.sub }} />
           <View style={{ height: 8, width: '35%', borderRadius: 4, backgroundColor: colors.sub }} />
@@ -837,7 +837,7 @@ const DayFooter = React.memo(function DayFooter({
             paddingVertical: SPACE.sm,
           }}
         >
-          <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular }}>🔒</Text>
+          <Icon name="lock" size={SIZE.xs} color={colors.em} />
           <Text
             style={{
               fontSize: SIZE.xs,

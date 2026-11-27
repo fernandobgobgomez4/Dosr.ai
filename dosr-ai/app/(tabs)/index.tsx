@@ -34,7 +34,7 @@ import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { VerifyEmailBanner } from '../../components/VerifyEmailBanner';
 import { StreakDetailModal } from '../../components/StreakFlame';
 import { StreakChip } from '../../components/home/StreakChip';
-import { useNextSite } from '../../components/home/NextDoseCard';
+import { useNextSite } from '../../components/home/useNextSite';
 import { FirstWeekCard } from '../../components/home/FirstWeekCard';
 import { GoalReachedCard } from '../../components/home/GoalReachedCard';
 import { WeekRecapCard } from '../../components/home/WeekRecapCard';

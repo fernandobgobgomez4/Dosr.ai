@@ -648,7 +648,7 @@ function ComparePicker({
                   minWidth: 50,
                 }}
               >
-                <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.regular }}>🔒</Text>
+                <Icon name="lock" size={SIZE.sm} color={colors.mutedHi} />
                 <View style={{ height: 7, width: 26, borderRadius: 4, backgroundColor: colors.sub, marginTop: SPACE.xs }} />
               </Pressable>
             );
@@ -1129,7 +1129,7 @@ function BloodworkView() {
                       minWidth: 56,
                     }}
                   >
-                    <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.regular }}>🔒</Text>
+                    <Icon name="lock" size={SIZE.sm} color={colors.mutedHi} />
                     <View style={{ height: 7, width: 30, borderRadius: 4, backgroundColor: colors.sub, marginTop: SPACE.xs }} />
                   </Pressable>
                 );
@@ -1251,7 +1251,7 @@ function BloodworkView() {
                     paddingVertical: SPACE.sm,
                   }}
                 >
-                  <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular }}>🔒</Text>
+                  <Icon name="lock" size={SIZE.xs} color={colors.em} />
                   <Text
                     style={{
                       fontSize: SIZE.xs,

@@ -8,6 +8,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
+import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
 import { C, fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
@@ -194,7 +195,10 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
         }}
         style={{ marginTop: SPACE.md, alignSelf: 'flex-start' }}
       >
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={styles.red}>⚠ Something feels wrong?</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
+          <Icon name="warn" size={SIZE.sm} color={styles.red.color} />
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.red, { flexShrink: 1 }]}>Something feels wrong?</Text>
+        </View>
       </Pressable>
       <Pressable onPress={() => router.push('/learn/path/anabolics' as never)} style={{ marginTop: SPACE.sm, alignSelf: 'flex-start' }}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.red, { color: colors.em }]}>Learn: Health on anabolics ›</Text>

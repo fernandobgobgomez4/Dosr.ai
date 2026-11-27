@@ -254,9 +254,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                         gap: SPACE.sm,
                       }}
                     >
-                      <Text style={{ fontSize: SIZE.lg, fontFamily: fonts.regular }}>
-                        {analysis.verdictColor === 'green' ? '✓' : '⚠'}
-                      </Text>
+                      <Icon name={analysis.verdictColor === 'green' ? 'check' : 'warn'} size={SIZE.lg} color={vc.fg} />
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontSize: SIZE.sm, color: vc.fg, fontFamily: fonts.extrabold }}>
                           {analysis.verdict}

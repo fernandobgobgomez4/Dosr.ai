@@ -177,7 +177,7 @@ export function CalendarView() {
           <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>This month</Text>
           {monthLocked ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: SPACE.xs }}>
-              <Text style={{ fontSize: SIZE.md, fontFamily: fonts.regular }}>🔒</Text>
+              <Icon name="lock" size={SIZE.md} color={colors.mutedHi} />
               <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
                 Locked
               </Text>
@@ -370,7 +370,11 @@ export function CalendarView() {
                   ))}
                 </View>
               )}
-              {cellLocked && rawCnt > 0 && <Text style={{ fontSize: 7, /* own geometry: lock in a fixed cell */ marginTop: 1, fontFamily: fonts.regular }}>🔒</Text>}
+              {cellLocked && rawCnt > 0 && (
+                <View style={{ marginTop: 1 }}>
+                  <Icon name="lock" size={7} /* own geometry: lock in a fixed cell */ color={colors.mutedHi} strokeWidth={2.4} />
+                </View>
+              )}
             </Pressable>
           );
         })}

@@ -1,5 +1,5 @@
-// The next day in the user's split, read from lift history (Home's lift card,
-// components/home/NextLiftCard.tsx). Pure, no React. See the card for the rules.
+// The next day in the user's split, read from lift history (used by Home to
+// plan the next lift). Pure, no React.
 import { topSetOf, type LiftExercise, type LiftSession } from './lifts';
 
 const RECENT_DAYS = 16;
