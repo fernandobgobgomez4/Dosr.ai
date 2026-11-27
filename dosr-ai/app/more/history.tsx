@@ -1,7 +1,7 @@
 // Dose History — every logged dose grouped by day, with stat tiles, an Edit
 // Dose sheet, and CSV bulk import. Ported fresh from the web build's
 // DoseLogScreen (App.jsx.txt:14193) and its EditDoseModal / CSVImportModal.
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { listLayout } from '../../lib/motionAnims';
 import {
   useVials } from '../../lib/useVials';
@@ -10,8 +10,12 @@ import {
   Modal,
   Platform,
   ScrollView,
+  SectionList,
   Text,
   View,
+  type LayoutChangeEvent,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
 import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
@@ -25,7 +29,7 @@ import { useAppData } from '../../lib/AppDataContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { haptic } from '../../lib/haptics';
 import { MOTION } from '../../lib/motion';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS } from '../../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES } from '../../lib/compounds';
 import { INJECTION_SITES, siteLogIdForDose } from '../../lib/sites';
 import { doseKey, legacyDoseKey, sameCompound } from '../../lib/vials';
@@ -702,6 +706,267 @@ function CSVImportSheet({
   );
 }
 
+// ── History list rows ────────────────────────────────────────────────────────
+// The History tab is a SectionList (one section = one day) so only the days
+// on screen are built (B2 #4). Every piece of a day is its own top-level,
+// memoised component; the spacing the old ScrollView got from `gap` is
+// reproduced with margins/padding: 7 under a day's title, 6 between rows,
+// 7 above the locked banner, 13 between days.
+// key = the date, so a day keeps its cells when days above it come or go (SectionList keys cells
+// by section.key, else by position, which remounts every later day on delete/undo).
+type DaySection = { key: string; date: string; data: Dose[]; first: boolean; last: boolean };
+
+// Every list cell (day header, row, footer) is an Animated.View with the list layout transition,
+// so rows below a delete slide up as they did in the old ScrollView. Same thing Reanimated's
+// itemLayoutAnimation does for FlatList (library.tsx), which SectionList doesn't have.
+function LayoutCell({ children, style, onLayout }: { children?: React.ReactNode; style?: StyleProp<ViewStyle>; onLayout?: (e: LayoutChangeEvent) => void }) {
+  return (
+    <Animated.View layout={listLayout()} style={style} onLayout={onLayout}>
+      {children}
+    </Animated.View>
+  );
+}
+
+const DAY_GAP = 13;
+const NO_SECTIONS: DaySection[] = [];
+
+function dayLabel(date: string, count: number) {
+  return `${parseLocalDate(date).toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+  })} · ${count} dose${count > 1 ? 's' : ''}`;
+}
+
+const DayHeader = React.memo(function DayHeader({
+  date,
+  count,
+  locked,
+  onLockedPress,
+}: {
+  date: string;
+  count: number;
+  locked: boolean;
+  onLockedPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const label = (
+    <Text
+      style={{
+        fontSize: 10,
+        color: locked ? colors.muted : colors.mutedHi,
+        fontWeight: '700',
+        fontFamily: fonts.bold,
+        letterSpacing: 1.2,
+        textTransform: 'uppercase',
+        paddingLeft: 2,
+      }}
+    >
+      {dayLabel(date, count)}
+    </Text>
+  );
+  if (!locked) return <View>{label}</View>;
+  return <Pressable onPress={onLockedPress}>{label}</Pressable>;
+});
+
+// Locked day (free tier, older than the cutoff): the row is obscured, has no
+// Edit/Delete, and taps through to the paywall. The 7/6 spacing above it is
+// padding inside the Pressable, so the gaps tap through too, like the old
+// one-Pressable-per-day group.
+const LockedDoseRow = React.memo(function LockedDoseRow({
+  first,
+  onPress,
+}: {
+  first: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable onPress={onPress} style={{ paddingTop: first ? 7 : 6 }}>
+      <View
+        style={{
+          backgroundColor: colors.card,
+          ...CARD_DEPTH,
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: 11,
+          paddingVertical: 11,
+          paddingHorizontal: 12,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+          opacity: 0.5,
+        }}
+      >
+        <Text style={{ fontSize: 13, fontFamily: fonts.regular }}>🔒</Text>
+        <View style={{ flex: 1, gap: 6 }}>
+          <View style={{ height: 9, width: '55%', borderRadius: 4, backgroundColor: colors.sub }} />
+          <View style={{ height: 8, width: '35%', borderRadius: 4, backgroundColor: colors.sub }} />
+        </View>
+      </View>
+    </Pressable>
+  );
+});
+
+const DayFooter = React.memo(function DayFooter({
+  locked,
+  last,
+  onLockedPress,
+}: {
+  locked: boolean;
+  last: boolean;
+  onLockedPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const gapBelow = last ? 0 : DAY_GAP;
+  if (!locked) return <View style={{ height: gapBelow }} />;
+  return (
+    <View style={{ marginBottom: gapBelow }}>
+      <Pressable onPress={onLockedPress} style={{ paddingTop: 7 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            backgroundColor: colors.emDim,
+            borderWidth: 1,
+            borderColor: colors.emLine,
+            borderRadius: RADIUS.md,
+            paddingVertical: 8,
+          }}
+        >
+          <Text style={{ fontSize: 11, fontFamily: fonts.regular }}>🔒</Text>
+          <Text
+            style={{
+              fontSize: 11.5,
+              color: colors.em,
+              fontWeight: '700',
+              fontFamily: fonts.bold,
+              letterSpacing: 0.3,
+            }}
+          >
+            Unlock with Pro
+          </Text>
+        </View>
+      </Pressable>
+    </View>
+  );
+});
+
+const DoseRow = React.memo(function DoseRow({
+  dose: d,
+  first,
+  hero,
+  onEdit,
+  onDelete,
+}: {
+  dose: Dose;
+  first: boolean;
+  hero: boolean;
+  onEdit: (d: Dose) => void;
+  onDelete: (d: Dose) => void;
+}) {
+  const { colors } = useTheme();
+  const compound = LIBRARY.find((c) => c.name === d.peptide);
+  const barColor = compound ? CATEGORIES.find((c) => c.id === compound.cat)?.c ?? colors.muted : colors.muted;
+  const siteName = d.site ? INJECTION_SITES.find((s) => s.id === d.site)?.name : null;
+  return (
+    <Animated.View
+      entering={FadeInDown.duration(MOTION.duration.base)}
+      exiting={FadeOut.duration(MOTION.duration.fast)}
+      layout={listLayout()}
+      style={{
+        marginTop: first ? 7 : 6,
+        backgroundColor: colors.card,
+        ...(hero ? heroGlow(colors.em) : CARD_DEPTH),
+        borderWidth: 1,
+        borderColor: hero ? colors.emLine : colors.border,
+        borderRadius: 11,
+        paddingVertical: 11,
+        paddingHorizontal: 12,
+        overflow: 'hidden',
+      }}
+    >
+      <View
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 11,
+          bottom: 11,
+          width: 3,
+          backgroundColor: barColor,
+          borderTopRightRadius: 2,
+          borderBottomRightRadius: 2,
+          opacity: 0.85,
+        }}
+      />
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          paddingLeft: 7,
+        }}
+      >
+        <View style={{ flex: 1 }}>
+          <Text
+            style={{
+              fontSize: 13,
+              fontWeight: '700',
+              color: colors.white,
+              fontFamily: fonts.bold,
+              letterSpacing: -0.13,
+            }}
+          >
+            {d.peptide}
+          </Text>
+          <Text
+            style={{
+              fontSize: 11.5,
+              color: colors.mutedHi,
+              marginTop: 2,
+              fontFamily: fonts.mono,
+              fontWeight: '500',
+            }}
+          >
+            {d.amount}
+            {d.unit} · {d.route || 'SubQ'} · {d.time}
+            {siteName ? ` · ${siteName}` : ''}
+          </Text>
+          {!!d.notes && (
+            <Text
+              style={{
+                fontSize: 11.5,
+                color: colors.text,
+                marginTop: 5,
+                fontFamily: fonts.regular,
+                fontStyle: 'italic',
+                opacity: 0.8,
+              }}
+            >
+              &quot;{d.notes}&quot;
+            </Text>
+          )}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 14 }}>
+          <Pressable onPress={() => onEdit(d)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 6 }} accessibilityLabel="Edit dose" style={{ padding: 7 }}>
+            <Icon name="edit" size={13} color={colors.mutedHi} strokeWidth={2} />
+          </Pressable>
+          <Pressable
+            onPress={() => onDelete(d)}
+            accessibilityLabel="Delete dose"
+            hitSlop={{ top: 12, bottom: 12, left: 6, right: 12 }}
+            style={{ padding: 7 }}
+          >
+            <Icon name="x" size={13} color={colors.muted} />
+          </Pressable>
+        </View>
+      </View>
+    </Animated.View>
+  );
+});
+
 // ── Screen ───────────────────────────────────────────────────────────────────
 export default function DoseLogScreen() {
   const { colors } = useTheme();
@@ -723,30 +988,116 @@ export default function DoseLogScreen() {
       return acc;
     }, {});
   }, [doses]);
-  const sortedDates = Object.keys(grouped).sort().reverse();
+  const sortedDates = useMemo(() => Object.keys(grouped).sort().reverse(), [grouped]);
+  const sections = useMemo<DaySection[]>(
+    () =>
+      sortedDates.map((date, i) => ({
+        key: date,
+        date,
+        data: grouped[date],
+        first: i === 0,
+        last: i === sortedDates.length - 1,
+      })),
+    [grouped, sortedDates],
+  );
 
-  const stats = [
-    { l: 'Total', v: doses.length, c: colors.em },
-    {
-      l: 'This week',
-      // Lexical compare on local day-keys — `new Date(d.date)` would read the
-      // stored day as UTC midnight and misclassify the 7-day boundary.
-      v: doses.filter((d) => (d.date || '') >= shiftDays(-6)).length,
-      c: colors.em,
-    },
-    {
-      l: 'Today',
-      v: doses.filter((d) => (d.date || '').startsWith(localDateStr())).length,
-      c: colors.em,
-    },
-  ];
+  const today = localDateStr();
+  const stats = useMemo(() => {
+    // Lexical compare on local day-keys — `new Date(d.date)` would read the
+    // stored day as UTC midnight and misclassify the 7-day boundary.
+    const weekStart = shiftDays(-6);
+    let week = 0;
+    let todayCount = 0;
+    for (const d of doses) {
+      const day = d.date || '';
+      if (day >= weekStart) week++;
+      if (day.startsWith(today)) todayCount++;
+    }
+    return [
+      { l: 'Total', v: doses.length },
+      { l: 'This week', v: week },
+      { l: 'Today', v: todayCount },
+    ];
+  }, [doses, today]);
 
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 138, gap: 13 }}
-        showsVerticalScrollIndicator={false}
-      >
+  // Stable handlers so the memoised rows skip re-rendering. Delete reads the
+  // latest site logs and vials through refs; it only runs on a tap.
+  const siteLogsRef = useRef(siteLogs);
+  const vialsRef = useRef(allVials);
+  useEffect(() => {
+    siteLogsRef.current = siteLogs;
+    vialsRef.current = allVials;
+  }, [siteLogs, allVials]);
+
+  const openPaywall = useCallback(() => {
+    haptic('light');
+    presentPaywall();
+  }, [presentPaywall]);
+
+  const onDelete = useCallback(
+    (d: Dose) => {
+      haptic('light');
+      // What Undo needs, read before anything changes.
+      const site = siteLogsRef.current.find((l) => l.id === siteLogIdForDose(d.id));
+      const vials = vialsRef.current;
+      const fromVial = vials.find((v) => v.drew?.includes(doseKey(d))) ?? vials.find((v) => sameCompound(v.compound, d.peptide) && v.drew?.includes(legacyDoseKey(d)));
+      const drawKey = fromVial?.drew?.includes(doseKey(d)) ? doseKey(d) : legacyDoseKey(d);
+      removeDose(d.id);
+      // A dose drawn from a vial goes back into it.
+      giveBackDose(d);
+      // Its injection site goes too, so rotation doesn't skip a site never used (audit 11-18 #6).
+      setSiteLogs((prev) => prev.filter((l) => l.id !== siteLogIdForDose(d.id)));
+      // One tap, then Undo for 5 s (audit 11-21 #4): dose, vial draw and site all come back.
+      undoable({
+        label: 'Dose deleted',
+        restore: () => {
+          addDose(d);
+          if (fromVial) retakeDraw(fromVial.id, drawKey, fromVial.emptied);
+          if (site) setSiteLogs((prev) => (prev.some((l) => l.id === site.id) ? prev : [...prev, site]));
+        },
+      });
+    },
+    [removeDose, giveBackDose, setSiteLogs, addDose, retakeDraw],
+  );
+
+  // entitlementsKnown: never redact a Pro user's own history during the
+  // cold-start window before the entitlement resolves.
+  const isLocked = useCallback(
+    (date: string) => entitlementsKnown && !isPaid && date < historyCutoff,
+    [entitlementsKnown, isPaid, historyCutoff],
+  );
+
+  const renderSectionHeader = useCallback(
+    ({ section }: { section: DaySection }) => (
+      <DayHeader date={section.date} count={section.data.length} locked={isLocked(section.date)} onLockedPress={openPaywall} />
+    ),
+    [isLocked, openPaywall],
+  );
+
+  const renderItem = useCallback(
+    ({ item, index, section }: { item: Dose; index: number; section: DaySection }) => {
+      // Locked day: header + count stay (you see THAT entries exist), but the
+      // content is obscured, Edit/Delete are removed, and every part of the
+      // day taps through to the paywall.
+      if (isLocked(section.date)) return <LockedDoseRow first={index === 0} onPress={openPaywall} />;
+      // The top entry is the screen's one hero.
+      return (
+        <DoseRow dose={item} first={index === 0} hero={section.first && index === 0} onEdit={setEditing} onDelete={onDelete} />
+      );
+    },
+    [isLocked, openPaywall, onDelete],
+  );
+
+  const renderSectionFooter = useCallback(
+    ({ section }: { section: DaySection }) => (
+      <DayFooter locked={isLocked(section.date)} last={section.last} onLockedPress={openPaywall} />
+    ),
+    [isLocked, openPaywall],
+  );
+
+  const header = (
+    <View style={{ marginBottom: 13 }}>
+      <View style={{ gap: 13 }}>
         {/* Header: back + action on one row, the title centred under them (11-10, like Lifts) */}
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -872,328 +1223,107 @@ export default function DoseLogScreen() {
           })}
         </View>
 
+        {/* Summary stats */}
         {tab === 'history' && (
-          <View style={{ gap: 13 }}>
-            {/* Summary stats */}
-        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(0)} style={{ flexDirection: 'row', gap: 7 }}>
-          {stats.map((s) => (
-            <View
-              key={s.l}
-              style={{
-                flex: 1,
-                backgroundColor: colors.card,
-                ...CARD_DEPTH,
-                borderWidth: 1,
-                borderColor: colors.border,
-                borderRadius: 11,
-                paddingVertical: 10,
-                paddingHorizontal: 8,
-                alignItems: 'center',
-              }}
-            >
-              <Text
+          <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(0)} style={{ flexDirection: 'row', gap: 7 }}>
+            {stats.map((s) => (
+              <View
+                key={s.l}
                 style={{
-                  fontSize: 9,
-                  color: colors.mutedHi,
-                  fontWeight: '700',
-                  fontFamily: fonts.bold,
-                  letterSpacing: 0.9,
-                  textTransform: 'uppercase',
+                  flex: 1,
+                  backgroundColor: colors.card,
+                  ...CARD_DEPTH,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 11,
+                  paddingVertical: 10,
+                  paddingHorizontal: 8,
+                  alignItems: 'center',
                 }}
               >
-                {s.l}
-              </Text>
-              <AnimatedNumber
-                value={s.v}
-                style={{ fontSize: 18, fontWeight: '800', color: s.c, marginTop: 4, fontFamily: fonts.extrabold, letterSpacing: -0.45 }}
-              />
-            </View>
-          ))}
-        </Animated.View>
-
-        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(55)} style={{ gap: 13 }}>
-        {sortedDates.length === 0 ? (
-          <View
-            style={{
-              backgroundColor: colors.card,
-              ...CARD_DEPTH,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderStyle: 'dashed',
-              borderRadius: 14,
-              paddingTop: 22,
-              paddingHorizontal: 16,
-              paddingBottom: 26,
-              alignItems: 'center',
-            }}
-          >
-            <View style={{ marginBottom: 10 }}>
-              <Mascot pose="idle" size={84} />
-            </View>
-            <Text
-              style={{ fontSize: 13, color: colors.text, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13, textAlign: 'center' }}
-            >
-              Log your first dose and I&apos;ll start from there.
-            </Text>
-            <Text
-              style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular, lineHeight: 17.25, textAlign: 'center' }}
-            >
-              Use the Log button on Home — everything you record shows up in this history.
-            </Text>
-          </View>
-        ) : (
-          sortedDates.map((date, dateIdx) => {
-            // entitlementsKnown: never redact a Pro user's own history during
-            // the cold-start window before the entitlement resolves.
-            const locked = entitlementsKnown && !isPaid && date < historyCutoff;
-            const dayCount = grouped[date].length;
-            // Locked day: header + count stay (you see THAT entries exist), but the
-            // content is obscured, Edit/Delete are removed, and the whole group taps
-            // through to the paywall.
-            if (locked) {
-              return (
-                <Pressable
-                  key={date}
-                  onPress={() => {
-                    haptic('light');
-                    presentPaywall();
+                <Text
+                  style={{
+                    fontSize: 9,
+                    color: colors.mutedHi,
+                    fontWeight: '700',
+                    fontFamily: fonts.bold,
+                    letterSpacing: 0.9,
+                    textTransform: 'uppercase',
                   }}
-                  style={{ gap: 7 }}
                 >
-                  <Text
-                    style={{
-                      fontSize: 10,
-                      color: colors.muted,
-                      fontWeight: '700',
-                      fontFamily: fonts.bold,
-                      letterSpacing: 1.2,
-                      textTransform: 'uppercase',
-                      paddingLeft: 2,
-                    }}
-                  >
-                    {parseLocalDate(date).toLocaleDateString('en-US', {
-                      weekday: 'long',
-                      month: 'short',
-                      day: 'numeric',
-                    })}{' '}
-                    · {dayCount} dose{dayCount > 1 ? 's' : ''}
-                  </Text>
-                  <View style={{ gap: 6 }}>
-                    {grouped[date].map((d) => (
-                      <View
-                        key={d.id}
-                        style={{
-                          backgroundColor: colors.card,
-                          ...CARD_DEPTH,
-                          borderWidth: 1,
-                          borderColor: colors.border,
-                          borderRadius: 11,
-                          paddingVertical: 11,
-                          paddingHorizontal: 12,
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 10,
-                          opacity: 0.5,
-                        }}
-                      >
-                        <Text style={{ fontSize: 13, fontFamily: fonts.regular }}>🔒</Text>
-                        <View style={{ flex: 1, gap: 6 }}>
-                          <View style={{ height: 9, width: '55%', borderRadius: 4, backgroundColor: colors.sub }} />
-                          <View style={{ height: 8, width: '35%', borderRadius: 4, backgroundColor: colors.sub }} />
-                        </View>
-                      </View>
-                    ))}
-                  </View>
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 6,
-                      backgroundColor: colors.emDim,
-                      borderWidth: 1,
-                      borderColor: colors.emLine,
-                      borderRadius: 10,
-                      paddingVertical: 8,
-                    }}
-                  >
-                    <Text style={{ fontSize: 11, fontFamily: fonts.regular }}>🔒</Text>
-                    <Text
-                      style={{
-                        fontSize: 11.5,
-                        color: colors.em,
-                        fontWeight: '700',
-                        fontFamily: fonts.bold,
-                        letterSpacing: 0.3,
-                      }}
-                    >
-                      Unlock with Pro
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            }
-            return (
-            <View key={date} style={{ gap: 7 }}>
-              <Text
-                style={{
-                  fontSize: 10,
-                  color: colors.mutedHi,
-                  fontWeight: '700',
-                  fontFamily: fonts.bold,
-                  letterSpacing: 1.2,
-                  textTransform: 'uppercase',
-                  paddingLeft: 2,
-                }}
-              >
-                {parseLocalDate(date).toLocaleDateString('en-US', {
-                  weekday: 'long',
-                  month: 'short',
-                  day: 'numeric',
-                })}{' '}
-                · {grouped[date].length} dose{grouped[date].length > 1 ? 's' : ''}
-              </Text>
-              <View style={{ gap: 6 }}>
-                {grouped[date].map((d, doseIdx) => {
-                  // The top entry is the screen's one hero.
-                  const hero = dateIdx === 0 && doseIdx === 0;
-                  const compound = LIBRARY.find((c) => c.name === d.peptide);
-                  const barColor = compound
-                    ? CATEGORIES.find((c) => c.id === compound.cat)?.c ?? colors.muted
-                    : colors.muted;
-                  const siteName = d.site
-                    ? INJECTION_SITES.find((s) => s.id === d.site)?.name
-                    : null;
-                  return (
-                    <Animated.View
-                      key={d.id}
-                      entering={FadeInDown.duration(MOTION.duration.base)}
-                      exiting={FadeOut.duration(MOTION.duration.fast)}
-                      layout={listLayout()}
-                      style={{
-                        backgroundColor: colors.card,
-                        ...(hero ? heroGlow(colors.em) : CARD_DEPTH),
-                        borderWidth: 1,
-                        borderColor: hero ? colors.emLine : colors.border,
-                        borderRadius: 11,
-                        paddingVertical: 11,
-                        paddingHorizontal: 12,
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <View
-                        style={{
-                          position: 'absolute',
-                          left: 0,
-                          top: 11,
-                          bottom: 11,
-                          width: 3,
-                          backgroundColor: barColor,
-                          borderTopRightRadius: 2,
-                          borderBottomRightRadius: 2,
-                          opacity: 0.85,
-                        }}
-                      />
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          justifyContent: 'space-between',
-                          alignItems: 'flex-start',
-                          paddingLeft: 7,
-                        }}
-                      >
-                        <View style={{ flex: 1 }}>
-                          <Text
-                            style={{
-                              fontSize: 13,
-                              fontWeight: '700',
-                              color: colors.white,
-                              fontFamily: fonts.bold,
-                              letterSpacing: -0.13,
-                            }}
-                          >
-                            {d.peptide}
-                          </Text>
-                          <Text
-                            style={{
-                              fontSize: 11.5,
-                              color: colors.mutedHi,
-                              marginTop: 2,
-                              fontFamily: fonts.mono,
-                              fontWeight: '500',
-                            }}
-                          >
-                            {d.amount}
-                            {d.unit} · {d.route || 'SubQ'} · {d.time}
-                            {siteName ? ` · ${siteName}` : ''}
-                          </Text>
-                          {!!d.notes && (
-                            <Text
-                              style={{
-                                fontSize: 11.5,
-                                color: colors.text,
-                                marginTop: 5,
-                                fontFamily: fonts.regular,
-                                fontStyle: 'italic',
-                                opacity: 0.8,
-                              }}
-                            >
-                              &quot;{d.notes}&quot;
-                            </Text>
-                          )}
-                        </View>
-                        <View style={{ flexDirection: 'row', gap: 14 }}>
-                          <Pressable onPress={() => setEditing(d)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 6 }} accessibilityLabel="Edit dose" style={{ padding: 7 }}>
-                            <Icon name="edit" size={13} color={colors.mutedHi} strokeWidth={2} />
-                          </Pressable>
-                          <Pressable
-                            onPress={() => {
-                              haptic('light');
-                              // What Undo needs, read before anything changes.
-                              const site = siteLogs.find((l) => l.id === siteLogIdForDose(d.id));
-                              const fromVial = allVials.find((v) => v.drew?.includes(doseKey(d))) ?? allVials.find((v) => sameCompound(v.compound, d.peptide) && v.drew?.includes(legacyDoseKey(d)));
-                              const drawKey = fromVial?.drew?.includes(doseKey(d)) ? doseKey(d) : legacyDoseKey(d);
-                              removeDose(d.id);
-                              // A dose drawn from a vial goes back into it.
-                              giveBackDose(d);
-                              // Its injection site goes too, so rotation doesn't skip a site never used (audit 11-18 #6).
-                              setSiteLogs((prev) => prev.filter((l) => l.id !== siteLogIdForDose(d.id)));
-                              // One tap, then Undo for 5 s (audit 11-21 #4): dose, vial draw and site all come back.
-                              undoable({
-                                label: 'Dose deleted',
-                                restore: () => {
-                                  addDose(d);
-                                  if (fromVial) retakeDraw(fromVial.id, drawKey, fromVial.emptied);
-                                  if (site) setSiteLogs((prev) => (prev.some((l) => l.id === site.id) ? prev : [...prev, site]));
-                                },
-                              });
-                            }}
-                            accessibilityLabel="Delete dose"
-                            hitSlop={{ top: 12, bottom: 12, left: 6, right: 12 }}
-                            style={{ padding: 7 }}
-                          >
-                            <Icon name="x" size={13} color={colors.muted} />
-                          </Pressable>
-                        </View>
-                      </View>
-                    </Animated.View>
-                  );
-                })}
+                  {s.l}
+                </Text>
+                <AnimatedNumber
+                  value={s.v}
+                  style={{ fontSize: 18, fontWeight: '800', color: colors.em, marginTop: 4, fontFamily: fonts.extrabold, letterSpacing: -0.45 }}
+                />
               </View>
-            </View>
-            );
-          })
-        )}
-        </Animated.View>
-          </View>
-        )}
-
-        {tab === 'calendar' && (
-          <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(0)}>
-            <CalendarView />
+            ))}
           </Animated.View>
         )}
-      </ScrollView>
+      </View>
+    </View>
+  );
+
+  const empty =
+    tab === 'history' ? (
+      <Animated.View
+        entering={FadeInDown.duration(MOTION.duration.base).delay(55)}
+        style={{
+          backgroundColor: colors.card,
+          ...CARD_DEPTH,
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderStyle: 'dashed',
+          borderRadius: RADIUS.lg,
+          paddingTop: 22,
+          paddingHorizontal: 16,
+          paddingBottom: 26,
+          alignItems: 'center',
+        }}
+      >
+        <View style={{ marginBottom: 10 }}>
+          <Mascot pose="idle" size={84} />
+        </View>
+        <Text
+          style={{ fontSize: 13, color: colors.text, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13, textAlign: 'center' }}
+        >
+          Log your first dose and I&apos;ll start from there.
+        </Text>
+        <Text
+          style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular, lineHeight: 17.25, textAlign: 'center' }}
+        >
+          Use the Log button on Home — everything you record shows up in this history.
+        </Text>
+      </Animated.View>
+    ) : null;
+
+  const calendar =
+    tab === 'calendar' ? (
+      <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(0)}>
+        <CalendarView />
+      </Animated.View>
+    ) : null;
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+      <SectionList<Dose, DaySection>
+        sections={tab === 'history' ? sections : NO_SECTIONS}
+        keyExtractor={(d) => String(d.id)}
+        CellRendererComponent={LayoutCell}
+        renderItem={renderItem}
+        renderSectionHeader={renderSectionHeader}
+        renderSectionFooter={renderSectionFooter}
+        ListHeaderComponent={header}
+        ListEmptyComponent={empty}
+        ListFooterComponent={calendar}
+        stickySectionHeadersEnabled={false}
+        initialNumToRender={16}
+        maxToRenderPerBatch={16}
+        windowSize={9}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 138 }}
+        showsVerticalScrollIndicator={false}
+      />
 
       {editing && (
         <EditDoseSheet
